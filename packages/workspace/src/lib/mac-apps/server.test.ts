@@ -38,6 +38,45 @@ function recording(answer: RunResult) {
   return { backend, helper, scripts };
 }
 
+const EVENT = {
+  allDay: false,
+  attendees: [{ email: "maya@example.com", name: "Maya Lee" }],
+  calendar: "Work",
+  end: "2026-10-29T15:00:00-07:00",
+  id: "E1",
+  link: "ical://ekevent/20261029T210000Z/E1?method=show&options=more",
+  location: null,
+  notes: null,
+  repeats: false,
+  start: "2026-10-29T14:00:00-07:00",
+  title: "Q4 review",
+  url: null,
+};
+
+const REMINDER = {
+  completed: false,
+  due: null,
+  id: "R1",
+  link: "x-apple-reminderkit://REMCDReminder/R1",
+  list: "Reminders",
+  notes: null,
+  priority: null,
+  title: "Try the update",
+};
+
+const CONTACT = {
+  addresses: [],
+  birthday: "--04-12",
+  emails: [],
+  id: "C1:ABPerson",
+  jobTitle: null,
+  link: "addressbook://C1%3AABPerson",
+  name: "Maya",
+  nickname: null,
+  organization: null,
+  phones: [{ label: "mobile", value: "555-0100" }],
+};
+
 const clients: Client[] = [];
 
 afterEach(async () => {
@@ -115,10 +154,115 @@ describe("the helper apps' arguments", () => {
       { search: "Maya" },
       ["contacts", "--search", "Maya"],
     ],
+    [
+      "apple-calendar",
+      "update_event",
+      { all_day: false, id: "E1#1793000000", location: "", span: "future" },
+      [
+        "update-event",
+        "--id",
+        "E1#1793000000",
+        "--location",
+        "",
+        "--span",
+        "future",
+        "--all-day",
+        "false",
+      ],
+    ],
+    [
+      "apple-calendar",
+      "delete_event",
+      { id: "E1" },
+      ["delete-event", "--id", "E1"],
+    ],
+    [
+      "apple-reminders",
+      "complete_reminder",
+      { id: "R1", undo: true },
+      ["complete-reminder", "--id", "R1", "--undo"],
+    ],
+    [
+      "apple-reminders",
+      "update_reminder",
+      { due: "", id: "R1", list: "Home", priority: "high" },
+      [
+        "update-reminder",
+        "--due",
+        "",
+        "--id",
+        "R1",
+        "--list",
+        "Home",
+        "--priority",
+        "high",
+      ],
+    ],
+    [
+      "apple-reminders",
+      "delete_reminder",
+      { id: "R1" },
+      ["delete-reminder", "--id", "R1"],
+    ],
+    [
+      "apple-contacts",
+      "add_contact",
+      {
+        birthday: "--04-12",
+        given_name: "Maya",
+        phones: [{ label: "mobile", value: "555-0100" }],
+      },
+      [
+        "add-contact",
+        "--birthday",
+        "04-12",
+        "--given-name",
+        "Maya",
+        "--phones",
+        '[{"label":"mobile","value":"555-0100"}]',
+      ],
+    ],
+    [
+      "apple-contacts",
+      "update_contact",
+      { id: "C1:ABPerson", job_title: "Editor" },
+      ["update-contact", "--id", "C1:ABPerson", "--job-title", "Editor"],
+    ],
+    [
+      "apple-contacts",
+      "delete_contact",
+      { id: "C1:ABPerson" },
+      ["delete-contact", "--id", "C1:ABPerson"],
+    ],
+    ["apple-contacts", "list_groups", {}, ["groups"]],
+    [
+      "apple-contacts",
+      "add_to_group",
+      { group: "Old", ids: ["C1:ABPerson", "C2:ABPerson"] },
+      ["add-to-group", "--group", "Old", "--ids", "C1:ABPerson,C2:ABPerson"],
+    ],
+    [
+      "apple-contacts",
+      "remove_from_group",
+      { group: "Old", ids: ["C1:ABPerson"] },
+      ["remove-from-group", "--group", "Old", "--ids", "C1:ABPerson"],
+    ],
   ])("%s %s", async (server, tool, args, expected) => {
+    const deleted = '{"deleted":"Q4 review","id":"E1"}';
+    const group = '{"count":1,"id":"G1:ABGroup","link":null,"name":"Old"}';
     const answers: Record<string, string> = {
-      add_event: '{"added":"Q4 review","calendar":"Work","start":null}',
-      add_reminder: '{"added":"Try the update","list":"Reminders"}',
+      add_contact: JSON.stringify(CONTACT),
+      add_event: JSON.stringify(EVENT),
+      add_reminder: JSON.stringify(REMINDER),
+      add_to_group: group,
+      complete_reminder: JSON.stringify(REMINDER),
+      delete_contact: deleted,
+      delete_event: deleted,
+      delete_reminder: deleted,
+      remove_from_group: group,
+      update_contact: JSON.stringify(CONTACT),
+      update_event: JSON.stringify(EVENT),
+      update_reminder: JSON.stringify(REMINDER),
     };
     const { backend, helper } = recording(ok(answers[tool] ?? "[]"));
     const client = await connect(server, backend);
@@ -150,21 +294,25 @@ describe("the helper apps' arguments", () => {
   });
 
   it("answers with the helper's data, parsed", async () => {
-    const event = {
-      allDay: false,
-      calendar: "Work",
-      end: "2026-10-29T15:00:00-07:00",
-      location: null,
-      start: "2026-10-29T14:00:00-07:00",
-      title: "Q4 review",
-    };
-    const { backend } = recording(ok(JSON.stringify([event])));
+    const { backend } = recording(ok(JSON.stringify([EVENT])));
     const client = await connect("apple-calendar", backend);
     const result = await client.callTool({
       arguments: {},
       name: "list_events",
     });
-    expect(result.structuredContent).toEqual({ events: [event] });
+    expect(result.structuredContent).toEqual({ events: [EVENT] });
+  });
+
+  it("says what a delete removed", async () => {
+    const { backend } = recording(ok('{"deleted":"Q4 review","id":"E1"}'));
+    const client = await connect("apple-calendar", backend);
+    const result = await client.callTool({
+      arguments: { id: "E1" },
+      name: "delete_event",
+    });
+    expect(result.content).toEqual([
+      { text: 'Deleted "Q4 review".', type: "text" },
+    ]);
   });
 });
 

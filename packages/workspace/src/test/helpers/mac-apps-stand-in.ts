@@ -8,6 +8,8 @@
  * what a call adds or changes (an event, a note, an album) is kept in its
  * `store`, so a later call that reads it back finds it, as it would in the
  * real app.
+ * Contacts starts with a few people (`SEED_CONTACTS`) and Photos with a
+ * small library; the rest start empty.
  */
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
@@ -45,11 +47,48 @@ const AlbumSchema = z.object({
   photos: z.array(z.string()),
 });
 
+/**
+ * The people in Contacts before any call changes them, by the helper's
+ * flags: two from one company, so an ask can gather them in a group.
+ */
+const SEED_CONTACTS: Record<string, unknown>[] = [
+  {
+    emails: [{ label: "work", value: "priya@acme.example" }],
+    "family-name": "Shah",
+    "given-name": "Priya",
+    id: "A1:ABPerson",
+    "job-title": "Designer",
+    link: "addressbook://A1%3AABPerson",
+    organization: "Acme",
+  },
+  {
+    "family-name": "Price",
+    "given-name": "Jordan",
+    id: "A2:ABPerson",
+    link: "addressbook://A2%3AABPerson",
+    organization: "Acme",
+    phones: [{ label: "work", value: "(415) 555-0142" }],
+  },
+  {
+    emails: [{ label: "home", value: "sam.ortiz@example.com" }],
+    "family-name": "Ortiz",
+    "given-name": "Sam",
+    id: "A3:ABPerson",
+    link: "addressbook://A3%3AABPerson",
+  },
+];
+
 const StoreSchema = z.object({
   albums: z.array(AlbumSchema).default([]),
+  contacts: z
+    .array(z.record(z.string(), z.unknown()))
+    .default(() => structuredClone(SEED_CONTACTS)),
   events: z.array(z.record(z.string(), z.unknown())).default([]),
   favorites: z.array(z.string()).default([]),
   imported: z.array(z.object({ file: z.string(), id: z.string() })).default([]),
+  groups: z
+    .array(z.object({ members: z.array(z.string()), name: z.string() }))
+    .default([]),
   notes: z.array(NoteSchema).default([]),
   reminders: z.array(z.record(z.string(), z.unknown())).default([]),
 });
@@ -391,39 +430,256 @@ function helperAnswer(args: string[]): string {
       return JSON.stringify(readStore().reminders);
     }
     case "contacts": {
-      return "[]";
+      const search = flag(args, "search")?.toLowerCase().split(/\s+/) ?? [];
+      return JSON.stringify(
+        readStore()
+          .contacts.filter((contact) =>
+            search.every((word) =>
+              JSON.stringify(contact).toLowerCase().includes(word),
+            ),
+          )
+          .map(contactAnswer),
+      );
+    }
+    case "groups": {
+      const store = readStore();
+      return JSON.stringify(store.groups.map((group) => groupAnswer(group)));
     }
     case "add-event": {
-      const event = {
-        allDay: false,
-        calendar: flag(args, "calendar") ?? "Home",
-        end: flag(args, "end") ?? null,
-        location: flag(args, "location") ?? null,
-        start: flag(args, "start") ?? null,
-        title: flag(args, "title") ?? "",
-      };
-      changeStore((store) => store.events.push(event));
-      return JSON.stringify({
-        added: event.title,
-        calendar: event.calendar,
-        start: event.start,
+      const event = changeStore((store) => {
+        const id = `E${store.events.length + 1}`;
+        const made = {
+          allDay: false,
+          attendees: [],
+          calendar: flag(args, "calendar") ?? "Home",
+          end: flag(args, "end") ?? null,
+          id,
+          link: `ical://ekevent/20261029T210000Z/${id}?method=show&options=more`,
+          location: flag(args, "location") ?? null,
+          notes: flag(args, "notes") ?? null,
+          repeats: false,
+          start: flag(args, "start") ?? null,
+          title: flag(args, "title") ?? "",
+          url: null,
+        };
+        store.events.push(made);
+        return made;
       });
+      return JSON.stringify(event);
     }
     case "add-reminder": {
-      const reminder = {
-        completed: false,
-        due: flag(args, "due") ?? null,
-        list: flag(args, "list") ?? "Reminders",
-        notes: flag(args, "notes") ?? null,
-        title: flag(args, "title") ?? "",
-      };
-      changeStore((store) => store.reminders.push(reminder));
-      return JSON.stringify({ added: reminder.title, list: reminder.list });
+      const reminder = changeStore((store) => {
+        const id = `R${store.reminders.length + 1}`;
+        const made = {
+          completed: false,
+          due: flag(args, "due") ?? null,
+          id,
+          link: `x-apple-reminderkit://REMCDReminder/${id}`,
+          list: flag(args, "list") ?? "Reminders",
+          notes: flag(args, "notes") ?? null,
+          priority: null,
+          title: flag(args, "title") ?? "",
+        };
+        store.reminders.push(made);
+        return made;
+      });
+      return JSON.stringify(reminder);
+    }
+    case "update-event":
+    case "complete-reminder":
+    case "update-reminder": {
+      const kind = args[0] === "update-event" ? "events" : "reminders";
+      return JSON.stringify(
+        changeStore((store) => {
+          const item = itemWithId(store[kind], flag(args, "id"));
+          if (args[0] === "complete-reminder") {
+            item.completed = !args.includes("--undo");
+          }
+          for (const field of CHANGED_FIELDS) {
+            const value = flag(args, field === "allDay" ? "all-day" : field);
+            if (value !== undefined) {
+              item[field] =
+                field === "allDay"
+                  ? value === "true"
+                  : value === "" || (field === "priority" && value === "none")
+                    ? null
+                    : value;
+            }
+          }
+          return item;
+        }),
+      );
+    }
+    case "delete-event":
+    case "delete-reminder":
+    case "delete-contact": {
+      const kind = (
+        {
+          "delete-contact": "contacts",
+          "delete-event": "events",
+          "delete-reminder": "reminders",
+        } as const
+      )[args[0]];
+      return JSON.stringify(
+        changeStore((store) => {
+          const item = itemWithId(store[kind], flag(args, "id"));
+          store[kind].splice(store[kind].indexOf(item), 1);
+          return {
+            deleted:
+              typeof item.title === "string"
+                ? item.title
+                : contactAnswer(item).name,
+            id: item.id,
+          };
+        }),
+      );
+    }
+    case "add-contact":
+    case "update-contact": {
+      return JSON.stringify(
+        changeStore((store) => {
+          let contact: StoreItem;
+          if (args[0] === "add-contact") {
+            let count = store.contacts.length + 1;
+            while (
+              store.contacts.some((each) => each.id === `C${count}:ABPerson`)
+            ) {
+              count += 1;
+            }
+            const id = `C${count}:ABPerson`;
+            contact = { birthday: null, id, link: contactsLink(id) };
+            store.contacts.push(contact);
+          } else {
+            contact = itemWithId(store.contacts, flag(args, "id"));
+          }
+          for (const field of CONTACT_FIELDS) {
+            const value = flag(args, field);
+            if (value !== undefined) {
+              contact[field] = ["emails", "phones"].includes(field)
+                ? JSON.parse(value)
+                : value || null;
+            }
+          }
+          return contactAnswer(contact);
+        }),
+      );
+    }
+    case "add-to-group":
+    case "remove-from-group": {
+      return JSON.stringify(
+        changeStore((store) => {
+          const groupName = flag(args, "group") ?? "";
+          let group = store.groups.find((each) => each.name === groupName);
+          if (group === undefined) {
+            if (args[0] === "remove-from-group") {
+              throw new StandInFailure(`There is no group named ${groupName}.`);
+            }
+            group = { members: [], name: groupName };
+            store.groups.push(group);
+          }
+          for (const id of (flag(args, "ids") ?? "").split(",")) {
+            itemWithId(store.contacts, id);
+            group.members =
+              args[0] === "add-to-group"
+                ? [...new Set([...group.members, id])]
+                : group.members.filter((member) => member !== id);
+          }
+          return groupAnswer(group);
+        }),
+      );
     }
     default: {
       return "[]";
     }
   }
+}
+
+/** A sentence the helper would write to stderr, exiting 1. */
+class StandInFailure extends Error {}
+
+/** The helper's run of `args`: its answer, or the sentence it fails with. */
+function helperRun(args: string[]): RunResult {
+  try {
+    return ok(`${helperAnswer(args)}\n`);
+  } catch (error) {
+    if (error instanceof StandInFailure) {
+      return { exitCode: 1, stderr: `${error.message}\n`, stdout: "" };
+    }
+    throw error;
+  }
+}
+
+type StoreItem = Record<string, unknown>;
+
+function itemWithId(items: StoreItem[], id: string | undefined): StoreItem {
+  const found = items.find((item) => item.id === id);
+  if (found === undefined) {
+    throw new StandInFailure(
+      `Nothing has the id ${id ?? ""}; list them again.`,
+    );
+  }
+  return found;
+}
+
+/** The fields update-event and update-reminder set, by the helper's flag. */
+const CHANGED_FIELDS = [
+  "allDay",
+  "calendar",
+  "due",
+  "end",
+  "list",
+  "location",
+  "notes",
+  "priority",
+  "start",
+  "title",
+];
+
+/** The fields add-contact and update-contact set, by the helper's flag. */
+const CONTACT_FIELDS = [
+  "birthday",
+  "emails",
+  "family-name",
+  "given-name",
+  "job-title",
+  "nickname",
+  "organization",
+  "phones",
+];
+
+function contactsLink(id: string): string {
+  return `addressbook://${encodeURIComponent(id)}`;
+}
+
+/** A stored contact as the helper's `contacts` writes one. */
+function contactAnswer(contact: StoreItem) {
+  const text = (key: string) =>
+    typeof contact[key] === "string" ? contact[key] : null;
+  const fullName = [text("given-name"), text("family-name")]
+    .filter(Boolean)
+    .join(" ");
+  return {
+    addresses: [],
+    birthday: text("birthday"),
+    emails: contact.emails ?? [],
+    id: contact.id,
+    jobTitle: text("job-title"),
+    link: contact.link,
+    name: fullName || (text("organization") ?? ""),
+    nickname: text("nickname"),
+    organization: text("organization"),
+    phones: contact.phones ?? [],
+  };
+}
+
+function groupAnswer(group: { members: string[]; name: string }) {
+  const id = `G-${group.name}:ABGroup`;
+  return {
+    count: group.members.length,
+    id,
+    link: contactsLink(id),
+    name: group.name,
+  };
 }
 
 const US = "\u001f";
@@ -534,7 +790,7 @@ const server = createMacAppServer(app, {
           }
         : PHOTOS_CHANGES.has(args[0] ?? "")
           ? photosChange(args)
-          : ok(`${helperAnswer(args)}\n`),
+          : helperRun(args),
     );
   },
   script: (script, values) => {

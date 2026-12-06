@@ -1547,15 +1547,27 @@ If you encounter "Cannot find module" errors or the package doesn't work, run \`
 \`instrument app call apple-calendar <tool> '<json>'\` runs a tool, and \`instrument app tool apple-calendar <tool>\` shows the JSON it takes.
 
 - list_calendars(): Every calendar, with its account and whether it takes new events.
-- list_events(account?, calendar?, from?, limit?, search?, to?): Events between two days, earliest first: today's when no days are given, and one day's with only from. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
-- add_event(account?, calendar?, end?, location?, notes?, start, title): Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- list_events(account?, calendar?, from?, limit?, search?, to?): Events between two days, earliest first, with their notes, attendees and whether they repeat: today's when no days are given, and one day's with only from. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- add_event(account?, calendar?, end?, location?, notes?, start, title): Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. It can't invite people. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- update_event(account?, all_day?, calendar?, end?, id, location?, notes?, span?, start?, title?): Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too. It can't invite people. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- delete_event(id, span?): Delete an event from its calendar, on every device and for everyone the calendar is shared with.
+
+An item's \`link\` opens it in Calendar; when the person would want to open the item, put the link in a Markdown link in your reply.
 
 The first time a chat uses Calendar, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Calendar: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
     "Contacts on this Mac, with every account added to it.
 
 \`instrument app call apple-contacts <tool> '<json>'\` runs a tool, and \`instrument app tool apple-contacts <tool>\` shows the JSON it takes.
 
-- search_contacts(limit?, search?): People whose name, nickname, company, title, email or phone holds every word of search, with their emails, phones and birthday; everyone without search.
+- search_contacts(limit?, search?): People whose name, nickname, company, title, email or phone holds every word of search, with their emails, phones, addresses and birthday; everyone without search.
+- add_contact(birthday?, emails?, family_name?, given_name?, job_title?, nickname?, organization?, phones?): Add a card to the default account, with a name or an organization.
+- update_contact(birthday?, emails?, family_name?, given_name?, job_title?, nickname?, organization?, phones?, id): Change a card: each field given is set, and the rest stay as they are. An empty name, nickname, organization or job title clears it.
+- delete_contact(id): Delete a card from Contacts, on every device its account syncs to.
+- list_groups(): Every group, with how many people are in it.
+- add_to_group(group, ids): Add people to a group by their ids, making the group in the default account when there is none by that name. A group's link shows the person its cards together, to look over or delete at once.
+- remove_from_group(group, ids): Take people out of a group by their ids. Their cards stay in Contacts.
+
+An item's \`link\` opens it in Contacts; when the person would want to open the item, put the link in a Markdown link in your reply.
 
 The first time a chat uses Contacts, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Contacts: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
     "Mail on this Mac, with every account added to it, Gmail and Exchange ones included. It can't flag a message or save its attachments, and a reply goes out as a new message rather than in its thread.
@@ -1571,6 +1583,8 @@ The first time a chat uses Contacts, macOS may ask the person. Exit code 2 means
 - send_message(attachments?, bcc?, body?, cc?, from?, subject?, to): Send a message now. Send only what the person asked you to send, worded as they saw it.
 - move_message(account?, id, mailbox?, to_mailbox): Move a message to another mailbox of its own account, such as Archive or Trash. account and mailbox say where it is now, as list_messages printed them.
 
+An item's \`link\` opens it in Mail; when the person would want to open the item, put the link in a Markdown link in your reply.
+
 The first time a chat uses Mail, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Mail: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
     "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, tell the person that first, in a sentence, before any screenshot, export or file-picker fallback, and let them choose. People are named from Contacts where Instrument is allowed into it; \`with\` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.
 
@@ -1581,6 +1595,8 @@ The first time a chat uses Mail, macOS may ask the person. Exit code 2 means mac
 - read_conversation(after?, around?, at?, before?, chat?, with?): One conversation in order, oldest first, for the context around a message: around a message by its id, around a date, or its latest messages. Each message as search_messages gives it.
 - send_message(sms?, text, to): Send a message to one person, as an iMessage, or as a text with sms, which needs their iPhone to forward texts to this Mac. Send only what the person asked you to send, worded as they saw it.
 
+An item's \`link\` opens it in Messages; when the person would want to open the item, put the link in a Markdown link in your reply.
+
 The first time a chat uses Messages, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Messages: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
     "Music on this Mac: its playlists, and the songs in its library with plays, ratings and when each was added and last played. It only reads.
 
@@ -1588,6 +1604,8 @@ The first time a chat uses Messages, macOS may ask the person. Exit code 2 means
 
 - list_playlists(): Every playlist, with how many songs it has: the person's own and the smart ones Music keeps.
 - find_songs(album?, artist?, genre?, kind?, limit?, playlist?, search?, sort?): Songs and other items in the library, newest added first (a playlist in its own order), with artist, album, genre, year, length in seconds, plays, the person's rating in stars, and when each was added and last played. search matches every word against title, artist, album, genre and composer; the rest narrow it.
+
+An item's \`link\` opens it in Music; when the person would want to open the item, put the link in a Markdown link in your reply.
 
 The first time a chat uses Music, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Music: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
     "Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read or changed, and a note with attachments can't be added to.
@@ -1600,6 +1618,8 @@ The first time a chat uses Music, macOS may ask the person. Exit code 2 means ma
 - read_note(id): One note's text, by the id list_notes or search_notes printed.
 - create_note(account?, body?, folder?, title?): Make a new note. Without a title, its first line is its title, as in Notes. Without a folder it goes where Notes puts new notes. Each line of body becomes a line of the note.
 - append_to_note(id, text): Add lines to the end of a note, each line of text a line of the note.
+
+An item's \`link\` opens it in Notes; when the person would want to open the item, put the link in a Markdown link in your reply.
 
 The first time a chat uses Notes, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Notes: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
     "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It copies photos into a folder, imports files, makes albums and fills them, and marks favorites; it never deletes a photo.
@@ -1615,6 +1635,8 @@ The first time a chat uses Notes, macOS may ask the person. Exit code 2 means ma
 - import_photos(album?, files): Import image and video files into the library, and into one of the person's own albums when album is given. The files stay where they are.
 - set_favorite(favorite?, ids): Mark photos and videos as favorites, or take the mark off with favorite false.
 
+An item's \`link\` opens it in Photos; when the person would want to open the item, put the link in a Markdown link in your reply.
+
 The first time a chat uses Photos, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Photos: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
     "Reminders on this Mac, with every list synced to it, iCloud's included.
 
@@ -1623,6 +1645,11 @@ The first time a chat uses Photos, macOS may ask the person. Exit code 2 means m
 - list_lists(): Every reminder list, with its account and whether it takes new reminders.
 - list_reminders(account?, all?, due_after?, due_before?, limit?, list?, search?): Reminders not yet done, or every one with all. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
 - add_reminder(account?, due?, list?, notes?, title): Add a reminder, to the default list unless list names another. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- complete_reminder(id, undo?): Mark a reminder done, or not done again with undo.
+- update_reminder(account?, due?, id, list?, notes?, priority?, title?): Change a reminder: each field given is set, and the rest stay as they are. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- delete_reminder(id): Delete a reminder from its list, on every device and for everyone the list is shared with.
+
+An item's \`link\` opens it in Reminders; when the person would want to open the item, put the link in a Markdown link in your reply.
 
 The first time a chat uses Reminders, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Reminders: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
   ],

@@ -8,6 +8,10 @@ import Foundation
 // and a non-zero exit.
 //
 //   instrument-mac contacts [--search <words>] [--limit <n>]
+//   instrument-mac add-contact|update-contact [--id <id>] [--given-name <n>] [--family-name <n>] [--nickname <n>] [--organization <o>] [--job-title <t>] [--emails <json>] [--phones <json>] [--birthday <date>]
+//   instrument-mac delete-contact --id <id>
+//   instrument-mac groups
+//   instrument-mac add-to-group|remove-from-group --group <name> --ids <id,id>
 //   instrument-mac access calendars|reminders|contacts|photos|music [--request]
 //   instrument-mac calendars
 //   instrument-mac lists
@@ -15,6 +19,11 @@ import Foundation
 //   instrument-mac reminders [--list <name>] [--due-before <date>] [--due-after <date>] [--all] [--search <words>] [--limit <n>]
 //   instrument-mac add-event --title <t> --start <date> [--end <date>] [--calendar <name>] [--location <l>] [--notes <n>]
 //   instrument-mac add-reminder --title <t> [--list <name>] [--due <date>] [--notes <n>]
+//   instrument-mac update-event --id <id> [--title <t>] [--start <date>] [--end <date>] [--all-day true|false] [--calendar <name>] [--location <l>] [--notes <n>] [--span this|future]
+//   instrument-mac delete-event --id <id> [--span this|future]
+//   instrument-mac complete-reminder --id <id> [--undo]
+//   instrument-mac update-reminder --id <id> [--title <t>] [--list <name>] [--due <date>] [--priority none|low|medium|high] [--notes <n>]
+//   instrument-mac delete-reminder --id <id>
 //   instrument-mac albums
 //   instrument-mac photos [--from <date>] [--to <date>] [--album <id or name>] [--favorites] [--kind photo|video] [--ids <id,id>] [--words <words>] [--oldest] [--limit <n>]
 //   instrument-mac export --to <folder> --ids <id,id> [--size large|original]
@@ -30,7 +39,8 @@ import Foundation
 //
 // A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30
 // (local time), with an optional Z or offset. A calendar or list is named
-// by its title; when two accounts share one, --account says which.
+// by its title; when two accounts share one, --account says which. An
+// empty value clears a field a change command is given.
 
 struct Failure: Error {
   let message: String
@@ -252,14 +262,7 @@ case "events":
   let found = store.events(matching: predicate).filter {
     $0.startDate < to && matches(given["search"], [$0.title, $0.location, $0.notes])
   }
-  emit(
-    limited(found.sorted { $0.startDate < $1.startDate }).map { event in
-      [
-        "allDay": event.isAllDay, "calendar": event.calendar.title, "end": iso(event.endDate),
-        "location": event.location ?? NSNull(), "start": iso(event.startDate),
-        "title": event.title ?? "",
-      ] as [String: Any]
-    })
+  emit(limited(found.sorted { $0.startDate < $1.startDate }).map(eventAnswer))
 
 case "reminders":
   await requireAccess(to: .reminder)
@@ -276,58 +279,35 @@ case "reminders":
   let found = await fetchReminders(predicate).filter {
     matches(given["search"], [$0.title, $0.notes])
   }
-  emit(
-    limited(found).map { reminder in
-      [
-        "completed": reminder.isCompleted,
-        "due": iso(reminder.dueDateComponents.flatMap { Calendar.current.date(from: $0) }),
-        "list": reminder.calendar.title, "notes": reminder.notes ?? NSNull(),
-        "title": reminder.title ?? "",
-      ] as [String: Any]
-    })
+  emit(limited(found).map(reminderAnswer))
 
 case "add-event":
   await requireAccess(to: .event)
-  guard let title = given["title"], let start = given["start"] else {
-    fail("add-event needs --title and --start.")
-  }
-  let event = EKEvent(eventStore: store)
-  event.title = title
-  event.startDate = parseDate(start)
-  event.endDate = given["end"].map { parseDate($0) } ?? event.startDate.addingTimeInterval(3600)
-  guard
-    let calendar = calendarNamed(
-      given["calendar"], account: given["account"], for: .event, writing: true)
-      ?? store.defaultCalendarForNewEvents
-  else { fail("There is no calendar to add to; name one with --calendar.") }
-  event.calendar = calendar
-  event.location = given["location"]
-  event.notes = given["notes"]
-  do { try store.save(event, span: .thisEvent) } catch {
-    fail("Could not add the event: \(error.localizedDescription)")
-  }
-  emit(["added": title, "calendar": event.calendar.title, "start": iso(event.startDate)])
+  emit(addEventAnswer())
+
+case "update-event":
+  await requireAccess(to: .event)
+  emit(updateEventAnswer())
+
+case "delete-event":
+  await requireAccess(to: .event)
+  emit(deleteEventAnswer())
 
 case "add-reminder":
   await requireAccess(to: .reminder)
-  guard let title = given["title"] else { fail("add-reminder needs --title.") }
-  let reminder = EKReminder(eventStore: store)
-  reminder.title = title
-  guard
-    let list = calendarNamed(
-      given["list"], account: given["account"], for: .reminder, writing: true)
-      ?? store.defaultCalendarForNewReminders()
-  else { fail("There is no reminder list to add to; name one with --list.") }
-  reminder.calendar = list
-  if let due = given["due"] {
-    reminder.dueDateComponents = Calendar.current.dateComponents(
-      [.year, .month, .day, .hour, .minute], from: parseDate(due))
-  }
-  reminder.notes = given["notes"]
-  do { try store.save(reminder, commit: true) } catch {
-    fail("Could not add the reminder: \(error.localizedDescription)")
-  }
-  emit(["added": title, "list": reminder.calendar.title])
+  emit(addReminderAnswer())
+
+case "complete-reminder":
+  await requireAccess(to: .reminder)
+  emit(completeReminderAnswer())
+
+case "update-reminder":
+  await requireAccess(to: .reminder)
+  emit(updateReminderAnswer())
+
+case "delete-reminder":
+  await requireAccess(to: .reminder)
+  emit(deleteReminderAnswer())
 
 case "access":
   // Where the user stands on one kind of data, for a page that asks ahead
@@ -379,14 +359,9 @@ case "access":
 
 case "contacts":
   await requireContactsAccess()
-  let keys: [CNKeyDescriptor] = [
-    CNContactGivenNameKey, CNContactFamilyNameKey, CNContactNicknameKey,
-    CNContactOrganizationNameKey, CNContactJobTitleKey, CNContactEmailAddressesKey,
-    CNContactPhoneNumbersKey, CNContactBirthdayKey,
-  ].map { $0 as CNKeyDescriptor }
   var found: [CNContact] = []
   do {
-    try contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: keys)) {
+    try contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: contactKeys)) {
       contact, _ in
       let texts: [String?] =
         [
@@ -399,23 +374,27 @@ case "contacts":
   } catch {
     fail("Could not read contacts: \(error.localizedDescription)")
   }
-  emit(
-    limited(found).map { contact in
-      let name = [contact.givenName, contact.familyName].filter { !$0.isEmpty }.joined(
-        separator: " ")
-      return [
-        "birthday": contact.birthday.map { birthday -> String in
-          birthday.year.map { String(format: "%04d-%02d-%02d", $0, birthday.month ?? 0, birthday.day ?? 0) }
-            ?? String(format: "--%02d-%02d", birthday.month ?? 0, birthday.day ?? 0)
-        } ?? NSNull(),
-        "emails": labeled(contact.emailAddresses) { String($0) },
-        "jobTitle": contact.jobTitle.isEmpty ? NSNull() : contact.jobTitle,
-        "name": name.isEmpty ? contact.organizationName : name,
-        "nickname": contact.nickname.isEmpty ? NSNull() : contact.nickname,
-        "organization": contact.organizationName.isEmpty ? NSNull() : contact.organizationName,
-        "phones": labeled(contact.phoneNumbers) { $0.stringValue },
-      ] as [String: Any]
-    })
+  emit(limited(found).map(contactAnswer))
+
+case "add-contact":
+  await requireContactsAccess()
+  emit(addContactAnswer())
+
+case "update-contact":
+  await requireContactsAccess()
+  emit(updateContactAnswer())
+
+case "delete-contact":
+  await requireContactsAccess()
+  emit(deleteContactAnswer())
+
+case "groups":
+  await requireContactsAccess()
+  emit(allGroups().map(groupAnswer))
+
+case "add-to-group", "remove-from-group":
+  await requireContactsAccess()
+  emit(groupMembersAnswer(adding: command == "add-to-group"))
 
 case "albums":
   await requirePhotosAccess()
@@ -519,6 +498,6 @@ case "pick-photos":
 
 default:
   fail(
-    "\(command) is not a command: calendars, lists, events, reminders, add-event, add-reminder, contacts, albums, photos, export, icloud-folders, finder-favorites, pick-photos, or access."
+    "\(command) is not a command: calendars, lists, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, icloud-folders, finder-favorites, pick-photos, or access."
   )
 }

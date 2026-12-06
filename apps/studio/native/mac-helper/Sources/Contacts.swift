@@ -1,0 +1,220 @@
+import Contacts
+import Foundation
+
+// Contacts through the Contacts framework: reading people, adding, changing
+// and deleting them, and the groups they are in. Each person is named by
+// CNContact.identifier, and a link opens their card in Contacts.
+
+let contactKeys: [CNKeyDescriptor] = [
+  CNContactGivenNameKey, CNContactFamilyNameKey, CNContactNicknameKey,
+  CNContactOrganizationNameKey, CNContactJobTitleKey, CNContactEmailAddressesKey,
+  CNContactPhoneNumbersKey, CNContactBirthdayKey, CNContactPostalAddressesKey,
+].map { $0 as CNKeyDescriptor }
+
+/// Characters a URL keeps as they are; the rest are percent-encoded.
+let urlUnreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+
+/// The address that opens a card or a group in Contacts: its identifier,
+/// whose `:ABPerson` or `:ABGroup` colon is encoded.
+func contactsLink(_ identifier: String) -> String {
+  "addressbook://" + (identifier.addingPercentEncoding(withAllowedCharacters: urlUnreserved)
+    ?? identifier)
+}
+
+func birthdayText(_ birthday: DateComponents) -> String {
+  birthday.year.map { String(format: "%04d-%02d-%02d", $0, birthday.month ?? 0, birthday.day ?? 0) }
+    ?? String(format: "--%02d-%02d", birthday.month ?? 0, birthday.day ?? 0)
+}
+
+/// A birthday: 1990-04-12, or 04-12 without a year (the answers write
+/// --04-12, which would read as an option).
+func parseBirthday(_ text: String) -> DateComponents {
+  var parts = text.split(separator: "-").map { Int($0) }
+  if parts.count == 2 { parts.insert(nil, at: 0) }
+  guard parts.count == 3, let month = parts[1], let day = parts[2], (1...12).contains(month),
+    (1...31).contains(day), text.split(separator: "-").count == 2 || parts[0] != nil
+  else { fail("\(text) is not a birthday this reads: 1990-04-12, or 04-12 without a year.") }
+  return DateComponents(year: parts[0], month: month, day: day)
+}
+
+func contactName(_ contact: CNContact) -> String {
+  let name = [contact.givenName, contact.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+  return name.isEmpty ? contact.organizationName : name
+}
+
+func contactAnswer(_ contact: CNContact) -> [String: Any] {
+  let addresses = CNPostalAddressFormatter()
+  return [
+    "addresses": labeled(contact.postalAddresses) {
+      addresses.string(from: $0).split(separator: "\n").joined(separator: ", ")
+    },
+    "birthday": contact.birthday.map(birthdayText) ?? NSNull(),
+    "emails": labeled(contact.emailAddresses) { String($0) },
+    "id": contact.identifier,
+    "jobTitle": contact.jobTitle.isEmpty ? NSNull() : contact.jobTitle,
+    "link": contactsLink(contact.identifier),
+    "name": contactName(contact),
+    "nickname": contact.nickname.isEmpty ? NSNull() : contact.nickname,
+    "organization": contact.organizationName.isEmpty ? NSNull() : contact.organizationName,
+    "phones": labeled(contact.phoneNumbers) { $0.stringValue },
+  ]
+}
+
+func contactWithId(_ id: String, keys: [CNKeyDescriptor] = contactKeys) -> CNContact {
+  do { return try contactStore.unifiedContact(withIdentifier: id, keysToFetch: keys) } catch {
+    fail("No contact has the id \(id); search for it again.")
+  }
+}
+
+/// A list of ids, from `--<name> a,b`.
+func idsGiven(_ name: String = "ids") -> [String] {
+  let ids = (given[name] ?? "").split(separator: ",").map(String.init).filter { !$0.isEmpty }
+  if ids.isEmpty { fail("--\(name) takes one id or more, separated by commas.") }
+  return ids
+}
+
+func execute(_ request: CNSaveRequest, _ what: String) {
+  do { try contactStore.execute(request) } catch {
+    fail("Could not \(what): \(error.localizedDescription)")
+  }
+}
+
+struct LabeledInput: Decodable {
+  let label: String?
+  let value: String
+}
+
+/// `--emails` or `--phones` as a JSON list of `{label, value}`.
+func labeledInput(_ name: String) -> [LabeledInput]? {
+  guard let raw = given[name] else { return nil }
+  guard let values = try? JSONDecoder().decode([LabeledInput].self, from: Data(raw.utf8)) else {
+    fail("--\(name) takes a JSON list of {label, value}.")
+  }
+  return values
+}
+
+/// The framework's own label for the words a person uses, so Contacts shows
+/// it in their language; any other word stays as written.
+func contactLabel(_ label: String?) -> String? {
+  guard let label, !label.isEmpty else { return nil }
+  switch label.lowercased() {
+  case "home": return CNLabelHome
+  case "work": return CNLabelWork
+  case "school": return CNLabelSchool
+  case "other": return CNLabelOther
+  case "mobile", "cell": return CNLabelPhoneNumberMobile
+  case "iphone": return CNLabelPhoneNumberiPhone
+  case "main": return CNLabelPhoneNumberMain
+  default: return label
+  }
+}
+
+/// Sets each field given; an empty value clears it, and a list given
+/// replaces the whole list.
+func applyContactFields(_ contact: CNMutableContact) {
+  if let value = given["given-name"] { contact.givenName = value }
+  if let value = given["family-name"] { contact.familyName = value }
+  if let value = given["nickname"] { contact.nickname = value }
+  if let value = given["organization"] { contact.organizationName = value }
+  if let value = given["job-title"] { contact.jobTitle = value }
+  if let emails = labeledInput("emails") {
+    contact.emailAddresses = emails.map {
+      CNLabeledValue(label: contactLabel($0.label), value: $0.value as NSString)
+    }
+  }
+  if let phones = labeledInput("phones") {
+    contact.phoneNumbers = phones.map {
+      CNLabeledValue(label: contactLabel($0.label), value: CNPhoneNumber(stringValue: $0.value))
+    }
+  }
+  if let value = given["birthday"] { contact.birthday = value.isEmpty ? nil : parseBirthday(value) }
+}
+
+func addContactAnswer() -> [String: Any] {
+  let contact = CNMutableContact()
+  applyContactFields(contact)
+  if contact.givenName.isEmpty && contact.familyName.isEmpty && contact.organizationName.isEmpty {
+    fail("add-contact needs a name or an organization.")
+  }
+  let request = CNSaveRequest()
+  request.add(contact, toContainerWithIdentifier: nil)
+  execute(request, "add the contact")
+  return contactAnswer(contactWithId(contact.identifier))
+}
+
+func updateContactAnswer() -> [String: Any] {
+  guard let id = given["id"] else { fail("update-contact needs --id.") }
+  guard let contact = contactWithId(id).mutableCopy() as? CNMutableContact else {
+    fail("Could not change the contact.")
+  }
+  applyContactFields(contact)
+  let request = CNSaveRequest()
+  request.update(contact)
+  execute(request, "change the contact")
+  return contactAnswer(contactWithId(id))
+}
+
+func deleteContactAnswer() -> [String: Any] {
+  guard let id = given["id"] else { fail("delete-contact needs --id.") }
+  let found = contactWithId(id)
+  guard let contact = found.mutableCopy() as? CNMutableContact else {
+    fail("Could not delete the contact.")
+  }
+  let request = CNSaveRequest()
+  request.delete(contact)
+  execute(request, "delete the contact")
+  return ["deleted": contactName(found), "id": id]
+}
+
+func groupAnswer(_ group: CNGroup) -> [String: Any] {
+  let members =
+    (try? contactStore.unifiedContacts(
+      matching: CNContact.predicateForContactsInGroup(withIdentifier: group.identifier),
+      keysToFetch: [CNContactIdentifierKey as CNKeyDescriptor])) ?? []
+  return [
+    "count": members.count, "id": group.identifier, "link": contactsLink(group.identifier),
+    "name": group.name,
+  ]
+}
+
+func allGroups() -> [CNGroup] {
+  do { return try contactStore.groups(matching: nil) } catch {
+    fail("Could not read the groups: \(error.localizedDescription)")
+  }
+}
+
+func groupNamed(_ name: String) -> CNGroup? {
+  allGroups().first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+}
+
+/// Adds or removes the people `--ids` names in the group `--group`; adding
+/// makes the group, in the default account, when there is none by that name.
+func groupMembersAnswer(adding: Bool) -> [String: Any] {
+  guard let name = given["group"], !name.isEmpty else { fail("This needs --group <name>.") }
+  let ids = idsGiven()
+  var group = groupNamed(name)
+  if group == nil {
+    guard adding else {
+      let names = allGroups().map(\.name).joined(separator: ", ")
+      fail("There is no group named \(name). There are: \(names.isEmpty ? "none" : names).")
+    }
+    let made = CNMutableGroup()
+    made.name = name
+    let request = CNSaveRequest()
+    request.add(made, toContainerWithIdentifier: nil)
+    execute(request, "make the group \(name)")
+    group = groupNamed(name) ?? made
+  }
+  guard let group else { fail("Could not find the group \(name).") }
+  let request = CNSaveRequest()
+  for id in ids {
+    let contact = contactWithId(id, keys: [CNContactIdentifierKey as CNKeyDescriptor])
+    if adding {
+      request.addMember(contact, to: group)
+    } else {
+      request.removeMember(contact, from: group)
+    }
+  }
+  execute(request, adding ? "add to the group \(name)" : "remove from the group \(name)")
+  return groupAnswer(group)
+}

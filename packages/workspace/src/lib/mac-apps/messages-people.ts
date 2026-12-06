@@ -86,7 +86,16 @@ export async function readPeople(context: ToolContext): Promise<People> {
   if (listed.exitCode !== 0) {
     return unavailable("unreadable");
   }
-  const contacts = z.array(ContactSchema).parse(JSON.parse(listed.stdout));
+  const contacts = z
+    .array(
+      ContactSchema.pick({
+        emails: true,
+        name: true,
+        nickname: true,
+        phones: true,
+      }),
+    )
+    .parse(JSON.parse(listed.stdout));
   return {
     available: true,
     contacts: contacts.map((contact) => ({

@@ -118,7 +118,16 @@ describe("a call to a Mac app", () => {
     );
     expect(result.stderr).toBe("");
     expect(JSON.parse(result.stdout)).toEqual({
-      reminder: { list: "Reminders", title: "Call the roofer" },
+      reminder: {
+        completed: false,
+        due: "tomorrow",
+        id: "R1",
+        link: "x-apple-reminderkit://REMCDReminder/R1",
+        list: "Reminders",
+        notes: null,
+        priority: null,
+        title: "Call the roofer",
+      },
     });
     expect(asks).toEqual([]);
     expect(standIn.calls()).toEqual([
@@ -133,6 +142,74 @@ describe("a call to a Mac app", () => {
         server: "apple-reminders",
       },
     ]);
+  }, 30_000);
+
+  it("changes and deletes a reminder by the id it was added with", async () => {
+    const chat = await chatWith("mac-app-reminder-change", "apple-reminders");
+    const call = async (tool: string, args: object) => {
+      const { result } = await chat.exec(
+        `instrument app call apple-reminders ${tool} '${JSON.stringify(args)}'`,
+      );
+      expect(result.stderr).toBe("");
+      return JSON.parse(result.stdout) as unknown;
+    };
+    await call("add_reminder", { title: "Call the roofer" });
+    await call("complete_reminder", { id: "R1" });
+    await call("update_reminder", { id: "R1", notes: "", priority: "high" });
+    expect(await call("list_reminders", { all: true })).toMatchObject({
+      reminders: [{ completed: true, id: "R1", notes: null, priority: "high" }],
+    });
+    expect(await call("delete_reminder", { id: "R1" })).toEqual({
+      deleted: "Call the roofer",
+      id: "R1",
+    });
+    expect(await call("list_reminders", { all: true })).toEqual({
+      reminders: [],
+    });
+    const missing = await chat.exec(
+      `instrument app call apple-reminders delete_reminder '{"id": "R1"}'`,
+    );
+    expect(missing.result.exitCode).not.toBe(0);
+    expect(missing.result.stderr).toContain("R1");
+  }, 30_000);
+
+  it("puts contacts in a group, making it, and deletes one", async () => {
+    const chat = await chatWith("mac-app-contacts-group", "apple-contacts");
+    const call = async (tool: string, args: object) => {
+      const { result } = await chat.exec(
+        `instrument app call apple-contacts ${tool} '${JSON.stringify(args)}'`,
+      );
+      expect(result.stderr).toBe("");
+      return JSON.parse(result.stdout) as unknown;
+    };
+    expect(
+      await call("add_contact", {
+        emails: [{ label: "work", value: "maya@example.com" }],
+        family_name: "Lee",
+        given_name: "Maya",
+      }),
+    ).toMatchObject({
+      contact: {
+        emails: [{ label: "work", value: "maya@example.com" }],
+        id: "C4:ABPerson",
+        link: "addressbook://C4%3AABPerson",
+        name: "Maya Lee",
+      },
+    });
+    await call("update_contact", { id: "C4:ABPerson", job_title: "Editor" });
+    expect(
+      await call("add_to_group", {
+        group: "Old",
+        ids: ["A1:ABPerson", "C4:ABPerson"],
+      }),
+    ).toMatchObject({ group: { count: 2, name: "Old" } });
+    expect(await call("search_contacts", { search: "maya" })).toMatchObject({
+      contacts: [{ jobTitle: "Editor", name: "Maya Lee" }],
+    });
+    expect(await call("delete_contact", { id: "C4:ABPerson" })).toEqual({
+      deleted: "Maya Lee",
+      id: "C4:ABPerson",
+    });
   }, 30_000);
 
   // The denial the server names is macOS's own, so it becomes the card

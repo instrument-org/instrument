@@ -4,6 +4,7 @@ import {
   defineTool,
   helperFlags,
   type MacAppDefinition,
+  type ToolContext,
   runHelper,
 } from "./tool";
 
@@ -29,32 +30,148 @@ const CalendarSchema = z.object({
 
 const EventSchema = z.object({
   allDay: z.boolean(),
+  attendees: z.array(
+    z.object({ email: z.string().nullable(), name: z.string().nullable() }),
+  ),
   calendar: z.string(),
   end: z.string().nullable(),
+  id: z.string(),
+  link: z.string().nullable(),
   location: z.string().nullable(),
+  notes: z.string().nullable(),
+  repeats: z.boolean(),
   start: z.string().nullable(),
   title: z.string(),
+  url: z.string().nullable(),
 });
 
 const ReminderSchema = z.object({
   completed: z.boolean(),
   due: z.string().nullable(),
+  id: z.string(),
+  link: z.string().nullable(),
   list: z.string(),
   notes: z.string().nullable(),
+  priority: z.enum(["high", "medium", "low"]).nullable(),
   title: z.string(),
 });
 
 const LabeledSchema = z.object({ label: z.string(), value: z.string() });
 
 export const ContactSchema = z.object({
+  addresses: z.array(LabeledSchema),
   birthday: z.string().nullable(),
   emails: z.array(LabeledSchema),
+  id: z.string(),
   jobTitle: z.string().nullable(),
+  link: z.string().nullable(),
   name: z.string(),
   nickname: z.string().nullable(),
   organization: z.string().nullable(),
   phones: z.array(LabeledSchema),
 });
+
+const GroupSchema = z.object({
+  count: z.int(),
+  id: z.string(),
+  link: z.string().nullable(),
+  name: z.string(),
+});
+
+/** What a delete answers: the item's title or name, and the id it went by. */
+const DeletedSchema = z.object({ deleted: z.string(), id: z.string() });
+
+const Id = (what: string) =>
+  z
+    .string()
+    .min(1)
+    .meta({ description: `The ${what}'s id, as listed.` });
+
+/** A field a change sets, or clears when empty. */
+const Clearable = z
+  .string()
+  .optional()
+  .meta({ description: "Empty clears it." });
+
+const Span = z.enum(["this", "future"]).optional().meta({
+  description:
+    "For a repeating event: this one only (the default), or this one and every one after it.",
+});
+
+const LabeledInput = z
+  .array(
+    z.object({
+      label: z.string().optional().meta({
+        description: "home, work, mobile, iPhone, main, other, or any word.",
+      }),
+      value: z.string().min(1),
+    }),
+  )
+  .optional()
+  .meta({ description: "Replaces every one the card has." });
+
+const ContactFields = {
+  birthday: z.string().optional().meta({
+    description: "1990-04-12, or 04-12 without a year. Empty clears it.",
+  }),
+  emails: LabeledInput,
+  family_name: z.string().optional(),
+  given_name: z.string().optional(),
+  job_title: z.string().optional(),
+  nickname: z.string().optional(),
+  organization: z.string().optional(),
+  phones: LabeledInput,
+};
+
+/** The helper's flags for a contact's fields, its lists as JSON. */
+function contactFlags({
+  birthday,
+  emails,
+  family_name,
+  given_name,
+  job_title,
+  phones,
+  ...rest
+}: z.output<z.ZodObject<typeof ContactFields>>): string[] {
+  return helperFlags({
+    ...rest,
+    // Without a year, a birthday reads --04-12, which the helper takes for a flag.
+    birthday: birthday?.replace(/^--/, ""),
+    emails: emails && JSON.stringify(emails),
+    "family-name": family_name,
+    "given-name": given_name,
+    "job-title": job_title,
+    phones: phones && JSON.stringify(phones),
+  });
+}
+
+/** A delete: the helper's answer, and a line saying what went. */
+async function deleteItem(context: ToolContext, args: string[]) {
+  const deleted = await runHelper(context, args, DeletedSchema);
+  return { structured: deleted, text: `Deleted "${deleted.deleted}".` };
+}
+
+/** Adds or takes people out of a group, by their ids. */
+async function changeGroup(
+  context: ToolContext,
+  command: "add-to-group" | "remove-from-group",
+  { group, ids }: { group: string; ids: string[] },
+) {
+  return {
+    structured: {
+      group: await runHelper(
+        context,
+        [command, ...helperFlags({ group, ids: ids.join(",") })],
+        GroupSchema,
+      ),
+    },
+  };
+}
+
+const GroupMembers = {
+  group: z.string().min(1).meta({ description: "The group's name." }),
+  ids: z.array(z.string().min(1)).min(1),
+};
 
 export const CALENDAR_APP: MacAppDefinition = {
   about:
@@ -82,7 +199,7 @@ export const CALENDAR_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Events between two days, earliest first: today's when no days are given, and one day's with only from. A date is ${DATE_WORDS}.`,
+      description: `Events between two days, earliest first, with their notes, attendees and whether they repeat: today's when no days are given, and one day's with only from. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         calendar: z
@@ -116,7 +233,7 @@ export const CALENDAR_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. A date is ${DATE_WORDS}.`,
+      description: `Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. It can't invite people. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         calendar: z.string().min(1).optional(),
@@ -127,35 +244,64 @@ export const CALENDAR_APP: MacAppDefinition = {
         title: z.string().min(1),
       },
       name: "add_event",
-      output: {
-        event: z.object({
-          calendar: z.string(),
-          start: z.string().nullable(),
-          title: z.string(),
-        }),
-      },
+      output: { event: EventSchema },
       readOnly: false,
-      run: async (input, context) => {
-        const added = await runHelper(
-          context,
-          ["add-event", ...helperFlags(input)],
-          z.object({
-            added: z.string(),
-            calendar: z.string(),
-            start: z.string().nullable(),
-          }),
-        );
-        return {
-          structured: {
-            event: {
-              calendar: added.calendar,
-              start: added.start,
-              title: added.added,
-            },
-          },
-          text: `Added "${added.added}" to ${added.calendar} at ${added.start ?? input.start}.`,
-        };
+      run: async (input, context) => ({
+        structured: {
+          event: await runHelper(
+            context,
+            ["add-event", ...helperFlags(input)],
+            EventSchema,
+          ),
+        },
+      }),
+    }),
+    defineTool({
+      description: `Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too. It can't invite people. A date is ${DATE_WORDS}.`,
+      input: {
+        account: Account,
+        all_day: z.boolean().optional(),
+        calendar: z
+          .string()
+          .min(1)
+          .optional()
+          .meta({ description: "Move it to this calendar." }),
+        end: z.string().min(1).optional(),
+        id: Id("event"),
+        location: Clearable,
+        notes: Clearable,
+        span: Span,
+        start: z.string().min(1).optional(),
+        title: z.string().min(1).optional(),
       },
+      name: "update_event",
+      output: { event: EventSchema },
+      readOnly: false,
+      run: async ({ all_day, ...rest }, context) => ({
+        structured: {
+          event: await runHelper(
+            context,
+            [
+              "update-event",
+              ...helperFlags({
+                ...rest,
+                "all-day": all_day === undefined ? undefined : String(all_day),
+              }),
+            ],
+            EventSchema,
+          ),
+        },
+      }),
+    }),
+    defineTool({
+      description:
+        "Delete an event from its calendar, on every device and for everyone the calendar is shared with.",
+      input: { id: Id("event"), span: Span },
+      name: "delete_event",
+      output: DeletedSchema.shape,
+      readOnly: false,
+      run: (input, context) =>
+        deleteItem(context, ["delete-event", ...helperFlags(input)]),
     }),
   ],
 };
@@ -231,21 +377,71 @@ export const REMINDERS_APP: MacAppDefinition = {
         title: z.string().min(1),
       },
       name: "add_reminder",
-      output: {
-        reminder: z.object({ list: z.string(), title: z.string() }),
-      },
+      output: { reminder: ReminderSchema },
       readOnly: false,
-      run: async (input, context) => {
-        const added = await runHelper(
-          context,
-          ["add-reminder", ...helperFlags(input)],
-          z.object({ added: z.string(), list: z.string() }),
-        );
-        return {
-          structured: { reminder: { list: added.list, title: added.added } },
-          text: `Added "${added.added}" to ${added.list}${input.due ? `, due ${input.due}` : ""}.`,
-        };
+      run: async (input, context) => ({
+        structured: {
+          reminder: await runHelper(
+            context,
+            ["add-reminder", ...helperFlags(input)],
+            ReminderSchema,
+          ),
+        },
+      }),
+    }),
+    defineTool({
+      description: "Mark a reminder done, or not done again with undo.",
+      input: { id: Id("reminder"), undo: z.boolean().optional() },
+      name: "complete_reminder",
+      output: { reminder: ReminderSchema },
+      readOnly: false,
+      run: async (input, context) => ({
+        structured: {
+          reminder: await runHelper(
+            context,
+            ["complete-reminder", ...helperFlags(input)],
+            ReminderSchema,
+          ),
+        },
+      }),
+    }),
+    defineTool({
+      description: `Change a reminder: each field given is set, and the rest stay as they are. A date is ${DATE_WORDS}.`,
+      input: {
+        account: Account,
+        due: Clearable,
+        id: Id("reminder"),
+        list: z
+          .string()
+          .min(1)
+          .optional()
+          .meta({ description: "Move it to this list." }),
+        notes: Clearable,
+        priority: z.enum(["none", "low", "medium", "high"]).optional(),
+        title: z.string().min(1).optional(),
       },
+      name: "update_reminder",
+      output: { reminder: ReminderSchema },
+      readOnly: false,
+      run: async (input, context) => ({
+        structured: {
+          reminder: await runHelper(
+            context,
+            ["update-reminder", ...helperFlags(input)],
+            ReminderSchema,
+          ),
+        },
+      }),
+    }),
+    defineTool({
+      description:
+        "Delete a reminder from its list, on every device and for everyone the list is shared with.",
+      input: { id: Id("reminder") },
+      name: "delete_reminder",
+      output: DeletedSchema.shape,
+      readOnly: false,
+      run: (input, context) =>
+        deleteItem(context, ["delete-reminder", ...helperFlags(input)]),
     }),
   ],
 };
@@ -259,7 +455,7 @@ export const CONTACTS_APP: MacAppDefinition = {
   tools: [
     defineTool({
       description:
-        "People whose name, nickname, company, title, email or phone holds every word of search, with their emails, phones and birthday; everyone without search.",
+        "People whose name, nickname, company, title, email or phone holds every word of search, with their emails, phones, addresses and birthday; everyone without search.",
       input: { limit: Limit, search: z.string().min(1).optional() },
       name: "search_contacts",
       output: { contacts: z.array(ContactSchema) },
@@ -273,6 +469,80 @@ export const CONTACTS_APP: MacAppDefinition = {
           ),
         },
       }),
+    }),
+    defineTool({
+      description:
+        "Add a card to the default account, with a name or an organization.",
+      input: ContactFields,
+      name: "add_contact",
+      output: { contact: ContactSchema },
+      readOnly: false,
+      run: async (input, context) => ({
+        structured: {
+          contact: await runHelper(
+            context,
+            ["add-contact", ...contactFlags(input)],
+            ContactSchema,
+          ),
+        },
+      }),
+    }),
+    defineTool({
+      description:
+        "Change a card: each field given is set, and the rest stay as they are. An empty name, nickname, organization or job title clears it.",
+      input: { ...ContactFields, id: Id("contact") },
+      name: "update_contact",
+      output: { contact: ContactSchema },
+      readOnly: false,
+      run: async ({ id, ...fields }, context) => ({
+        structured: {
+          contact: await runHelper(
+            context,
+            ["update-contact", ...helperFlags({ id }), ...contactFlags(fields)],
+            ContactSchema,
+          ),
+        },
+      }),
+    }),
+    defineTool({
+      description:
+        "Delete a card from Contacts, on every device its account syncs to.",
+      input: { id: Id("contact") },
+      name: "delete_contact",
+      output: DeletedSchema.shape,
+      readOnly: false,
+      run: (input, context) =>
+        deleteItem(context, ["delete-contact", ...helperFlags(input)]),
+    }),
+    defineTool({
+      description: "Every group, with how many people are in it.",
+      input: {},
+      name: "list_groups",
+      output: { groups: z.array(GroupSchema) },
+      readOnly: true,
+      run: async (_input, context) => ({
+        structured: {
+          groups: await runHelper(context, ["groups"], z.array(GroupSchema)),
+        },
+      }),
+    }),
+    defineTool({
+      description:
+        "Add people to a group by their ids, making the group in the default account when there is none by that name. A group's link shows the person its cards together, to look over or delete at once.",
+      input: GroupMembers,
+      name: "add_to_group",
+      output: { group: GroupSchema },
+      readOnly: false,
+      run: (input, context) => changeGroup(context, "add-to-group", input),
+    }),
+    defineTool({
+      description:
+        "Take people out of a group by their ids. Their cards stay in Contacts.",
+      input: GroupMembers,
+      name: "remove_from_group",
+      output: { group: GroupSchema },
+      readOnly: false,
+      run: (input, context) => changeGroup(context, "remove-from-group", input),
     }),
   ],
 };

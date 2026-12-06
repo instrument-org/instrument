@@ -1,0 +1,250 @@
+import EventKit
+import Foundation
+
+// Calendar events and reminders through EventKit, as the answers write them,
+// and the commands that change or delete one by its id.
+//
+// Every occurrence of a repeating event shares its eventIdentifier, and
+// fetching by it gives the first, so an occurrence's id adds the moment it
+// was scheduled for: "<eventIdentifier>#<seconds since 1970>". A detached
+// occurrence's eventIdentifier is "<series>/RID=<n>".
+
+func utcStamp(_ date: Date) -> String {
+  let formatter = DateFormatter()
+  formatter.locale = Locale(identifier: "en_US_POSIX")
+  formatter.timeZone = TimeZone(identifier: "UTC")
+  formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+  return formatter.string(from: date)
+}
+
+func repeats(_ event: EKEvent) -> Bool { event.hasRecurrenceRules || event.isDetached }
+
+func eventId(_ event: EKEvent) -> String {
+  let base = event.eventIdentifier ?? event.calendarItemIdentifier
+  guard repeats(event), let occurrence = event.occurrenceDate else { return base }
+  return "\(base)#\(Int(occurrence.timeIntervalSince1970))"
+}
+
+func eventLink(_ event: EKEvent) -> String {
+  let item =
+    event.calendarItemIdentifier.addingPercentEncoding(withAllowedCharacters: urlUnreserved)
+    ?? event.calendarItemIdentifier
+  return "ical://ekevent/\(utcStamp(event.startDate))/\(item)?method=show&options=more"
+}
+
+func eventAnswer(_ event: EKEvent) -> [String: Any] {
+  [
+    "allDay": event.isAllDay,
+    "attendees": (event.attendees ?? []).map { attendee -> [String: Any] in
+      let address = attendee.url.absoluteString
+      return [
+        "email": address.lowercased().hasPrefix("mailto:")
+          ? String(address.dropFirst("mailto:".count)) : NSNull(),
+        "name": attendee.name ?? NSNull(),
+      ]
+    },
+    "calendar": event.calendar.title, "end": iso(event.endDate), "id": eventId(event),
+    "link": eventLink(event), "location": event.location ?? NSNull(),
+    "notes": event.notes ?? NSNull(), "repeats": repeats(event), "start": iso(event.startDate),
+    "title": event.title ?? "", "url": event.url?.absoluteString ?? NSNull(),
+  ]
+}
+
+func eventWithId(_ id: String) -> EKEvent {
+  var base = id
+  var occurrence: Int?
+  if let hash = id.lastIndex(of: "#"), let seconds = Int(id[id.index(after: hash)...]) {
+    base = String(id[..<hash])
+    occurrence = seconds
+  }
+  let series = base.range(of: "/RID=").map { String(base[..<$0.lowerBound]) } ?? base
+  guard let first = store.event(withIdentifier: base) ?? store.event(withIdentifier: series) else {
+    fail("No event has the id \(id); list the events again.")
+  }
+  guard let occurrence else { return first }
+  // A detached occurrence may have moved from when it was scheduled, so the
+  // search spans a month either side.
+  let at = Date(timeIntervalSince1970: TimeInterval(occurrence))
+  let month: TimeInterval = 31 * 24 * 3600
+  let predicate = store.predicateForEvents(
+    withStart: at - month, end: at + month, calendars: [first.calendar])
+  let match = store.events(matching: predicate).first {
+    guard let identifier = $0.eventIdentifier, let scheduled = $0.occurrenceDate else {
+      return false
+    }
+    return (identifier == series || identifier.hasPrefix(series + "/"))
+      && Int(scheduled.timeIntervalSince1970) == occurrence
+  }
+  guard let match else {
+    fail("That occurrence of \(first.title ?? "the event") is no longer there; list the events again.")
+  }
+  return match
+}
+
+/// `--span future` for this occurrence and the ones after it.
+func spanGiven() -> EKSpan {
+  switch given["span"] {
+  case nil, "this": return .thisEvent
+  case "future": return .futureEvents
+  case let other?: fail("--span takes this or future, not \(other).")
+  }
+}
+
+func addEventAnswer() -> [String: Any] {
+  guard let title = given["title"], let start = given["start"] else {
+    fail("add-event needs --title and --start.")
+  }
+  let event = EKEvent(eventStore: store)
+  event.title = title
+  event.startDate = parseDate(start)
+  event.endDate = given["end"].map { parseDate($0) } ?? event.startDate.addingTimeInterval(3600)
+  guard
+    let calendar = calendarNamed(
+      given["calendar"], account: given["account"], for: .event, writing: true)
+      ?? store.defaultCalendarForNewEvents
+  else { fail("There is no calendar to add to; name one with --calendar.") }
+  event.calendar = calendar
+  event.location = given["location"]
+  event.notes = given["notes"]
+  do { try store.save(event, span: .thisEvent) } catch {
+    fail("Could not add the event: \(error.localizedDescription)")
+  }
+  return eventAnswer(event)
+}
+
+func updateEventAnswer() -> [String: Any] {
+  guard let id = given["id"] else { fail("update-event needs --id.") }
+  let event = eventWithId(id)
+  if !event.calendar.allowsContentModifications {
+    fail("\(event.title ?? "The event") is on \(event.calendar.title), which is read-only.")
+  }
+  if let title = given["title"] { event.title = title }
+  if let start = given["start"] {
+    let length = event.endDate.timeIntervalSince(event.startDate)
+    event.startDate = parseDate(start)
+    event.endDate = event.startDate.addingTimeInterval(length)
+  }
+  if let end = given["end"] { event.endDate = parseDate(end) }
+  switch given["all-day"] {
+  case nil: break
+  case "true": event.isAllDay = true
+  case "false": event.isAllDay = false
+  case let other?: fail("--all-day takes true or false, not \(other).")
+  }
+  if event.endDate < event.startDate { fail("The event would end before it starts.") }
+  if let location = given["location"] { event.location = location.isEmpty ? nil : location }
+  if let notes = given["notes"] { event.notes = notes.isEmpty ? nil : notes }
+  if let calendar = calendarNamed(
+    given["calendar"], account: given["account"], for: .event, writing: true)
+  {
+    event.calendar = calendar
+  }
+  do { try store.save(event, span: spanGiven(), commit: true) } catch {
+    fail("Could not change the event: \(error.localizedDescription)")
+  }
+  return eventAnswer(event)
+}
+
+func deleteEventAnswer() -> [String: Any] {
+  guard let id = given["id"] else { fail("delete-event needs --id.") }
+  let event = eventWithId(id)
+  let title = event.title ?? ""
+  do { try store.remove(event, span: spanGiven(), commit: true) } catch {
+    fail("Could not delete the event: \(error.localizedDescription)")
+  }
+  return ["deleted": title, "id": id]
+}
+
+func priorityName(_ priority: Int) -> Any {
+  switch priority {
+  case 1...4: return "high"
+  case 5: return "medium"
+  case 6...9: return "low"
+  default: return NSNull()
+  }
+}
+
+func reminderAnswer(_ reminder: EKReminder) -> [String: Any] {
+  [
+    "completed": reminder.isCompleted,
+    "due": iso(reminder.dueDateComponents.flatMap { Calendar.current.date(from: $0) }),
+    "id": reminder.calendarItemIdentifier,
+    "link": "x-apple-reminderkit://REMCDReminder/\(reminder.calendarItemIdentifier)",
+    "list": reminder.calendar.title, "notes": reminder.notes ?? NSNull(),
+    "priority": priorityName(reminder.priority), "title": reminder.title ?? "",
+  ]
+}
+
+func reminderWithId(_ id: String) -> EKReminder {
+  guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else {
+    fail("No reminder has the id \(id); list the reminders again.")
+  }
+  return reminder
+}
+
+func dueComponents(_ text: String) -> DateComponents {
+  Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: parseDate(text))
+}
+
+func saveReminder(_ reminder: EKReminder, _ what: String) {
+  do { try store.save(reminder, commit: true) } catch {
+    fail("Could not \(what): \(error.localizedDescription)")
+  }
+}
+
+func addReminderAnswer() -> [String: Any] {
+  guard let title = given["title"] else { fail("add-reminder needs --title.") }
+  let reminder = EKReminder(eventStore: store)
+  reminder.title = title
+  guard
+    let list = calendarNamed(
+      given["list"], account: given["account"], for: .reminder, writing: true)
+      ?? store.defaultCalendarForNewReminders()
+  else { fail("There is no reminder list to add to; name one with --list.") }
+  reminder.calendar = list
+  if let due = given["due"] { reminder.dueDateComponents = dueComponents(due) }
+  reminder.notes = given["notes"]
+  saveReminder(reminder, "add the reminder")
+  return reminderAnswer(reminder)
+}
+
+func completeReminderAnswer() -> [String: Any] {
+  guard let id = given["id"] else { fail("complete-reminder needs --id.") }
+  let reminder = reminderWithId(id)
+  reminder.isCompleted = given["undo"] == nil
+  saveReminder(reminder, "change the reminder")
+  return reminderAnswer(reminder)
+}
+
+func updateReminderAnswer() -> [String: Any] {
+  guard let id = given["id"] else { fail("update-reminder needs --id.") }
+  let reminder = reminderWithId(id)
+  if let title = given["title"] { reminder.title = title }
+  if let notes = given["notes"] { reminder.notes = notes.isEmpty ? nil : notes }
+  if let due = given["due"] { reminder.dueDateComponents = due.isEmpty ? nil : dueComponents(due) }
+  switch given["priority"] {
+  case nil: break
+  case "none": reminder.priority = 0
+  case "high": reminder.priority = 1
+  case "medium": reminder.priority = 5
+  case "low": reminder.priority = 9
+  case let other?: fail("--priority takes none, low, medium or high, not \(other).")
+  }
+  if let list = calendarNamed(
+    given["list"], account: given["account"], for: .reminder, writing: true)
+  {
+    reminder.calendar = list
+  }
+  saveReminder(reminder, "change the reminder")
+  return reminderAnswer(reminder)
+}
+
+func deleteReminderAnswer() -> [String: Any] {
+  guard let id = given["id"] else { fail("delete-reminder needs --id.") }
+  let reminder = reminderWithId(id)
+  let title = reminder.title ?? ""
+  do { try store.remove(reminder, commit: true) } catch {
+    fail("Could not delete the reminder: \(error.localizedDescription)")
+  }
+  return ["deleted": title, "id": id]
+}

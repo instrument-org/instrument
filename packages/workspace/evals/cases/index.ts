@@ -69,6 +69,7 @@ import { PERMISSIONS_EVALS } from "./permissions";
 import { PICK_FILES_EVALS } from "./pick-files";
 import { QUESTIONS_EVALS } from "./questions";
 import { REACH_EVALS } from "./reach";
+import { MAC_APP_LINKS_EVALS } from "./mac-app-links";
 import { REPLY_LINKS_EVALS } from "./reply-links";
 import { REPLY_LINKS_HARD_EVALS } from "./reply-links-hard";
 import { REPLY_LANGUAGE_EVALS } from "./reply-language";
@@ -179,6 +180,7 @@ export const EVALS = [
   ...PICK_FILES_EVALS,
   ...QUESTIONS_EVALS,
   ...REACH_EVALS,
+  ...MAC_APP_LINKS_EVALS,
   ...REPLY_LINKS_EVALS,
   ...REPLY_LINKS_HARD_EVALS,
   ...REPLY_LANGUAGE_EVALS,

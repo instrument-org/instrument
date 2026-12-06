@@ -10,23 +10,18 @@ import { agentIdOf } from "./tab-history";
 import { chatOfTab } from "./tab-model";
 
 /**
- * Whether closing a chat's tab stops it: an agent of its at work, or a
- * question or card waiting on the person. A chat that is only unread has
- * nothing to stop.
+ * Whether closing a chat's tab stops it: something of the chat's at work,
+ * which is when its composer shows Stop. A card waiting on the person stays
+ * in the chat to answer later, so it asks nothing.
  */
-function isStoppedByClose(chat: Pick<Chat, "status" | "working">): boolean {
-  return chat.working || chat.status === "working" || chat.status === "waiting";
-}
-
-/** Whether the chat only waits on the person, with nothing of its at work. */
-export function isOnlyWaiting(chat: Pick<Chat, "status" | "working">): boolean {
-  return chat.status === "waiting" && !chat.working;
+function isStoppedByClose(chat: Pick<Chat, "working">): boolean {
+  return chat.working;
 }
 
 /**
  * The chats a close of these tabs stops, each once, in tab order: every chat
- * one of them shows that is at work or waiting, whether or not another tab
- * shows it too. None while the list has not been read.
+ * one of them shows that is at work, whether or not another tab shows it
+ * too. None while the list has not been read.
  */
 export function chatsStoppedByClose(
   tabs: readonly WindowTab[],
@@ -57,8 +52,9 @@ export interface StoppedByPage {
 
 /**
  * The chats a close of these tabs stops since an agent of theirs is on a page
- * among them (`inUse`), each once with the first such page in tab order. A
- * chat the list does not have has nobody to ask about.
+ * among them (`inUse`), each once with the first such page in tab order,
+ * while the chat is at work. A chat the list does not have has nobody to
+ * ask about.
  */
 export function chatsStoppedByPages(
   tabs: readonly WindowTab[],
@@ -73,7 +69,12 @@ export function chatsStoppedByPages(
     const target = browserTargetOf(tab.id);
     return (inUse ?? []).flatMap(({ chatId, targetId }) => {
       const chat = chats?.find((each) => each.id === chatId);
-      if (targetId !== target || chat === undefined || seen.has(chatId)) {
+      if (
+        targetId !== target ||
+        chat === undefined ||
+        !isStoppedByClose(chat) ||
+        seen.has(chatId)
+      ) {
         return [];
       }
       seen.add(chatId);
@@ -103,7 +104,6 @@ export function stopQuestionCopy({
   chats,
   closes,
   isUsingPage = false,
-  isWaiting = false,
   what,
 }: {
   chats: readonly Pick<Chat, "title">[];
@@ -111,8 +111,6 @@ export function stopQuestionCopy({
   closes: number;
   /** The one chat is stopped by the close of the page its agent is on. */
   isUsingPage?: boolean;
-  /** Each chat only waits on the person (a card or a question), so the close cancels what it asked rather than stopping work. */
-  isWaiting?: boolean;
   what: ClosingWhat;
 }): { description: string; title: string } {
   const closing =
@@ -136,16 +134,8 @@ export function stopQuestionCopy({
         ? what === "tab" && closes === 1
           ? `${using} is using this page. Closing this tab stops what it’s working on.`
           : `${using} is using a page in ${closing}. Closing it stops the chat’s work.`
-        : isWaiting
-          ? `${using} is waiting on you. Closing ${closing} cancels the request.`
-          : `Closing ${closing} stops what ${named} is working on.`,
+        : `Closing ${closing} stops what ${named} is working on.`,
       title: "Stop this chat?",
-    };
-  }
-  if (isWaiting) {
-    return {
-      description: `These chats are waiting on you. Closing ${closing} cancels their requests.`,
-      title: `Stop ${chats.length.toString()} chats?`,
     };
   }
   return {

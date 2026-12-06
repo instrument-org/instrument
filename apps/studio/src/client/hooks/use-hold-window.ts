@@ -1,4 +1,7 @@
-import { windowHoldsAtom } from "@/client/atoms/tab-navigation-block";
+import {
+  type ChordAnswer,
+  windowHoldsAtom,
+} from "@/client/atoms/tab-navigation-block";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { useStore } from "jotai";
 import { useEffect, useRef } from "react";
@@ -9,7 +12,8 @@ import { useEffect, useRef } from "react";
  * the row): the tab chords and history cannot move the tab behind, and back
  * and Cmd+W run `onClose`, the same way out the surface's own Escape and
  * close button take. Leave `onClose` out while the surface cannot be left
- * (a delete under way), and the chords simply wait.
+ * (a delete under way), and the chords simply wait. `answer` runs on its
+ * close chord in place of closing.
  *
  * Pass `active` when the caller stays mounted while closed (a controlled
  * `<Dialog open={open}>`); components that mount only while open can take
@@ -19,11 +23,13 @@ export function useHoldWindow(
   active = true,
   {
     ancestors,
+    answer,
     back = true,
     key,
     onClose,
   }: {
     ancestors?: readonly object[];
+    answer?: ChordAnswer;
     back?: boolean;
     key?: object;
     onClose?: () => boolean | void;
@@ -31,12 +37,15 @@ export function useHoldWindow(
 ) {
   const store = useStore();
   const latest = useRef(onClose);
+  const latestAnswer = useRef(answer);
   const latestAncestors = useRef(ancestors);
   useEffect(() => {
     latest.current = onClose;
+    latestAnswer.current = answer;
     latestAncestors.current = ancestors;
   });
   const canClose = onClose !== undefined;
+  const answersChord = answer?.chord;
   useEffect(() => {
     if (!active) {
       return;
@@ -44,6 +53,16 @@ export function useHoldWindow(
     const hold = {
       key,
       ancestors: latestAncestors.current,
+      ...(answersChord
+        ? {
+            answer: {
+              chord: answersChord,
+              run: () => {
+                latestAnswer.current?.run();
+              },
+            },
+          }
+        : {}),
       ...(canClose
         ? {
             close: () => {
@@ -67,7 +86,7 @@ export function useHoldWindow(
         holds.filter((other) => other !== hold),
       );
     };
-  }, [active, canClose, key, store]);
+  }, [active, answersChord, canClose, key, store]);
   useModalBack(
     () => {
       latest.current?.();

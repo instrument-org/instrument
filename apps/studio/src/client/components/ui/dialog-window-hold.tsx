@@ -1,5 +1,6 @@
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useHoldWindow } from "@/client/hooks/use-hold-window";
+import { type ChordAnswer } from "@/client/atoms/tab-navigation-block";
 import { createContext, useContext, useState } from "react";
 
 export const DialogWindowContext = createContext<{
@@ -37,12 +38,12 @@ export function useDialogWindowState({
 
 /**
  * Tab chords dismiss a dialog only when its Escape handler permits it, or
- * run `onCloseTab` in its place where the dialog gives Cmd+W an answer of
- * its own.
+ * run `answer` in its place where the dialog gives a close chord an answer
+ * of its own.
  */
 export function useDialogWindowHold(
   onEscapeKeyDown?: (event: KeyboardEvent) => void,
-  onCloseTab?: () => void,
+  answer?: ChordAnswer,
 ) {
   const dialog = useContext(DialogWindowContext);
   const isActiveTab = useIsActiveTab();
@@ -50,11 +51,8 @@ export function useDialogWindowHold(
     back: false,
     key: dialog?.key,
     ancestors: dialog?.ancestors,
+    ...(answer && { answer }),
     onClose: () => {
-      if (onCloseTab) {
-        onCloseTab();
-        return true;
-      }
       const event = new KeyboardEvent("keydown", {
         key: "Escape",
         cancelable: true,

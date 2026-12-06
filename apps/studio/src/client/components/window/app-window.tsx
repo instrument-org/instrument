@@ -1,3 +1,4 @@
+import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { Button } from "@/client/components/ui/button";
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
@@ -1204,23 +1205,38 @@ function WindowShell({
     windowTabs.allTabs.filter(
       (tab) => tab.group !== undefined && closing.includes(tab.group),
     );
-  const askToCloseGroups = (closing: string[], keep?: string) => {
-    stopping.ask(tabsOfGroups(closing), "group", () => {
-      closers.closeGroups(closing, keep);
-    });
+  const askToCloseGroups = (
+    closing: string[],
+    keep?: string,
+    chord?: CloseChord,
+  ) => {
+    stopping.ask(
+      tabsOfGroups(closing),
+      "group",
+      () => {
+        closers.closeGroups(closing, keep);
+      },
+      undefined,
+      chord,
+    );
   };
-  const askToCloseTab = (id: string, options: { up?: string } = {}) => {
+  const askToCloseTab = (
+    id: string,
+    { chord, ...options }: { chord?: CloseChord; up?: string } = {},
+  ) => {
     stopping.ask(
       windowTabs.allTabs.filter((tab) => tab.id === id),
       "tab",
       () => {
         closers.requestClose(id, options);
       },
+      undefined,
+      chord,
     );
   };
   // What the window's arrows and chords walk: the tab up's history.
   const windowSteps = useWindowSteps({ closeTab: askToCloseTab });
-  const askToCloseSide = (id: string) => {
+  const askToCloseSide = (id: string, chord?: CloseChord) => {
     const group = windowTabs.allTabs.find((tab) => tab.id === id)?.group;
     const layout = group === undefined ? undefined : windowTabs.layoutOf(group);
     const side = layout && sideIndexOf(layout, id);
@@ -1228,9 +1244,15 @@ function WindowShell({
       layout && side !== undefined && layout.sides.length > 1
         ? (layout.sides[side]?.tabs ?? [])
         : tabsOfGroups(group === undefined ? [] : [group]);
-    stopping.ask(sideTabs, "split", () => {
-      closers.closeSideOf(id);
-    });
+    stopping.ask(
+      sideTabs,
+      "split",
+      () => {
+        closers.closeSideOf(id);
+      },
+      undefined,
+      chord,
+    );
   };
   // Closing the window, which main asks about before it goes: every chat
   // in its tab groups.
@@ -1712,9 +1734,9 @@ function WindowShell({
           return;
         }
         if (up) {
-          askToCloseTab(up.id);
+          askToCloseTab(up.id, { chord: "closeTab" });
         } else {
-          askToCloseGroups([group]);
+          askToCloseGroups([group], undefined, "closeTab");
         }
       },
       forward: () => {
@@ -1994,7 +2016,7 @@ function WindowShell({
         const layout = windowTabs.layoutOf(group);
         const first = layout.sides[layout.focused]?.tabs[0];
         if (layout.sides.length === 2 && first) {
-          askToCloseSide(first.id);
+          askToCloseSide(first.id, "closeSplit");
         }
       },
       // The tab group on screen closed, asking first when a chat in it is
@@ -2002,7 +2024,7 @@ function WindowShell({
       closeGroup: () => {
         const group = windowTabs.groupOnScreen;
         if (group !== undefined) {
-          askToCloseGroups([group]);
+          askToCloseGroups([group], undefined, "closeGroup");
         }
       },
       receiveGroupTab: groupTabMoves.receive,

@@ -1,3 +1,4 @@
+import { type ChordAnswer } from "@/client/atoms/tab-navigation-block";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { buttonVariants } from "@/client/components/ui/button";
 import { type ShortcutAccelerator } from "@/shared/shortcuts";
@@ -124,7 +125,7 @@ function AlertDialogContent({
   maxWidth = "32rem",
   onAnimationEnd,
   onCloseAutoFocus,
-  onCloseTab,
+  answer,
   onExitComplete,
   onEscapeKeyDown,
   onKeyDown,
@@ -133,8 +134,8 @@ function AlertDialogContent({
   style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
-  /** What Cmd+W does while the dialog is up, where it does more than dismiss it. */
-  onCloseTab?: () => void;
+  /** What a close chord does while the dialog is up, where it does more than dismiss it. */
+  answer?: ChordAnswer;
   /** Intrinsic height the dialog wants, capped by the window. Omit for as tall as fits. */
   maxHeight?: string;
   /** Intrinsic width the dialog wants, capped by the window. */
@@ -145,7 +146,7 @@ function AlertDialogContent({
   // had time to play instead of guessing its duration.
   onExitComplete?: () => void;
 }) {
-  useDialogWindowHold(onEscapeKeyDown, onCloseTab);
+  useDialogWindowHold(onEscapeKeyDown, answer);
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />

@@ -13,7 +13,6 @@ import { type Chat } from "./chats";
 import {
   chatsStoppedByClose,
   chatsStoppedByPages,
-  isOnlyWaiting,
   stopQuestionCopy,
 } from "./close-stops";
 import { chatHref } from "./window-href";
@@ -54,7 +53,8 @@ describe("the chats a close stops", () => {
       { status: "waiting", working: true },
       true,
     ],
-    ["waiting on a question", { status: "waiting" }, true],
+    ["only waiting on a card", { status: "waiting" }, false],
+    ["marked working with nothing at work", { status: "working" }, false],
     ["only unread", { unread: true }, false],
     ["stopped", { status: "stopped" }, false],
     ["idle", {}, false],
@@ -77,7 +77,7 @@ describe("the chats a close stops", () => {
       tabOf("t5", chatHref(ROME)),
     ];
     const chats = [
-      chat(LISBON, { status: "waiting" }),
+      chat(LISBON, { working: true }),
       chat(PARIS, { status: "working", working: true }),
       chat(ROME),
     ];
@@ -102,7 +102,8 @@ it("stops a chat whose agent is on a closing page, once, and no other", () => {
   const inUse = ids
     .slice(0, 2)
     .map((id) => ({ chatId: LISBON, targetId: browserTargetOf(id) }));
-  const chats = [chat(LISBON)];
+  const chats = [chat(LISBON, { working: true })];
+  expect(chatsStoppedByPages(tabs, [chat(LISBON)], inUse)).toEqual([]);
   expect(
     chatsStoppedByPages(tabs, chats, inUse).map(({ chat: { id }, tab }) => ({
       id,
@@ -177,36 +178,5 @@ describe("the question's words", () => {
       "“Trip plan” is using this page. Closing this tab stops what it’s working on.",
       "This chat is using a page in this tab group. Closing it stops the chat’s work.",
     ]);
-  });
-
-  it("says a chat that only waits on the person has a request to cancel", () => {
-    const asked = (titles: string[], what: "group" | "tab") =>
-      stopQuestionCopy({
-        chats: titles.map((title) => ({ title })),
-        closes: 1,
-        isWaiting: true,
-        what,
-      }).description;
-    expect([
-      asked(["Access to my photo library"], "group"),
-      asked([""], "tab"),
-      asked(["Trip plan", "Budget"], "group"),
-    ]).toMatchInlineSnapshot(`
-      [
-        "“Access to my photo library” is waiting on you. Closing this tab group cancels the request.",
-        "This chat is waiting on you. Closing this tab cancels the request.",
-        "These chats are waiting on you. Closing this tab group cancels their requests.",
-      ]
-    `);
-  });
-
-  it("counts a chat waiting with a task at work as working", () => {
-    expect(
-      [
-        chat(LISBON, { status: "waiting" }),
-        chat(PARIS, { status: "waiting", working: true }),
-        chat(ROME, { status: "working", working: true }),
-      ].map(isOnlyWaiting),
-    ).toEqual([true, false, false]);
   });
 });

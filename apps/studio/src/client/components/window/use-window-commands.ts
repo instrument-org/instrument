@@ -578,8 +578,12 @@ export function useWindowCommands(
             // The tab chords stay the window's: Cmd+W closes the innermost
             // hold (a grown draft or chat shrinks), and Cmd+T puts every hold
             // away and opens the window's new tab, as it would with none up.
-            // A hold that cannot be left (a delete under way) keeps both.
-            if (command === "closeTab") {
+            // A hold that cannot be left (a delete under way) keeps both. A
+            // hold answering a close chord of its own runs that instead.
+            const answer = holds.at(-1)?.answer;
+            if (answer?.chord === command) {
+              answer.run();
+            } else if (command === "closeTab") {
               holds.at(-1)?.close?.();
             } else if (
               command === "newTab" &&

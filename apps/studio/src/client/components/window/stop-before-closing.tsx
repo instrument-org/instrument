@@ -1,3 +1,4 @@
+import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import { type WindowTab } from "@/client/atoms/window";
 import {
   AlertDialog,
@@ -24,7 +25,6 @@ import {
   chatsStoppedByPages,
   type StoppedByPage,
   type ClosingWhat,
-  isOnlyWaiting,
   stopQuestionCopy,
 } from "./close-stops";
 
@@ -40,6 +40,8 @@ interface Asking {
   /** Each close asked for while the question was up, run in order on Stop and Close; each is handed the stops, settled. */
   closes: ((stopped: Promise<unknown>) => void)[];
   cancels: (() => void)[];
+  /** The close chord the close came from, which Stop and Close shows and answers to; Return alone after a click. */
+  chord?: CloseChord;
   what: ClosingWhat;
 }
 
@@ -50,7 +52,8 @@ interface Asking {
  * Stop and Close stops each chat as the composer's Stop does, then closes.
  * A close that stops nothing goes ahead at once. Closes asked for while the
  * question is up (Close Other Tabs closing tab by tab) join it, so one
- * question covers them all.
+ * question covers them all. A close from a chord (`chord`) shows that chord
+ * on Stop and Close, and pressing it again answers.
  */
 export function useStopBeforeClosing() {
   const queryClient = useQueryClient();
@@ -74,12 +77,13 @@ export function useStopBeforeClosing() {
     what: ClosingWhat,
     close: (stopped: Promise<unknown>) => void,
     cancel?: () => void,
+    chord?: CloseChord,
   ) => {
     const pages = tabs
       .filter((tab) => tab.kind === "page")
       .map((tab) => browserTargetOf(tab.id));
     if (pages.length === 0) {
-      askToStop(tabs, what, close, cancel);
+      askToStop(tabs, what, close, cancel, chord);
       return;
     }
     leaving.current = leaving.current.then(() =>
@@ -88,7 +92,7 @@ export function useStopBeforeClosing() {
         .catch(() => true)
         .then((isLeaving) => {
           if (isLeaving) {
-            askToStop(tabs, what, close, cancel);
+            askToStop(tabs, what, close, cancel, chord);
           } else {
             cancel?.();
           }
@@ -101,6 +105,7 @@ export function useStopBeforeClosing() {
     what: ClosingWhat,
     close: (stopped: Promise<unknown>) => void,
     cancel?: () => void,
+    chord?: CloseChord,
   ) => {
     const listed = queryClient.getQueryData(chatListOptions().queryKey);
     const own = chatsStoppedByClose(tabs, listed);
@@ -129,6 +134,7 @@ export function useStopBeforeClosing() {
           cancels: cancel ? [...before.cancels, cancel] : before.cancels,
           chats: unique([...before.chats, ...chats], (chat) => chat.id),
           closes: [...before.closes, close],
+          ...(before.chord && { chord: before.chord }),
           what: before.what,
         }
       : {
@@ -136,6 +142,7 @@ export function useStopBeforeClosing() {
           cancels: cancel ? [cancel] : [],
           chats,
           closes: [close],
+          ...(chord && { chord }),
           what,
         };
     asking.current = next;
@@ -182,7 +189,6 @@ export function useStopBeforeClosing() {
       chats: shown.chats,
       closes: shown.closes.length,
       isUsingPage: shown.byPage.length > 0,
-      isWaiting: shown.byPage.length === 0 && shown.chats.every(isOnlyWaiting),
       what: shown.what,
     });
   const dialog = (
@@ -194,12 +200,17 @@ export function useStopBeforeClosing() {
       }}
       open={isOpen}
     >
-      {/* Cmd+W again stops and closes, as it closes a pinned tab group the
-          second time. */}
+      {/* The chord that asked, pressed again, stops and closes, as Cmd+W
+          closes a pinned tab group the second time. */}
       <AlertDialogContent
-        onCloseTab={() => {
-          settle(true);
-        }}
+        {...(shown?.chord && {
+          answer: {
+            chord: shown.chord,
+            run: () => {
+              settle(true);
+            },
+          },
+        })}
       >
         <AlertDialogHeader>
           <AlertDialogTitle>{copy?.title}</AlertDialogTitle>
@@ -211,7 +222,9 @@ export function useStopBeforeClosing() {
             onClick={() => {
               settle(true);
             }}
-            keys={WINDOW_SHORTCUTS.closeTab.accelerator}
+            {...(shown?.chord && {
+              keys: WINDOW_SHORTCUTS[shown.chord].accelerator,
+            })}
             variant="destructive"
           >
             Stop and Close

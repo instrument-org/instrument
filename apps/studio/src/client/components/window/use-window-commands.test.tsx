@@ -245,6 +245,34 @@ describe("useWindowCommands", () => {
     expect(inner).toHaveBeenCalledTimes(1);
   });
 
+  // A dialog asked by Shift+Cmd+W answers that chord again, and Cmd+W
+  // under it only closes it.
+  it("runs the innermost hold's answer on its own close chord", async () => {
+    const close = vi.fn();
+    const run = vi.fn();
+    getDefaultStore().set(windowHoldsAtom, [
+      { answer: { chord: "closeGroup", run }, close },
+    ]);
+    renderWithDefaultStore(<Window />);
+    stream.push("closeGroup");
+    await vi.waitFor(
+      () => {
+        expect(run).toHaveBeenCalledTimes(1);
+      },
+      { interval: 1 },
+    );
+    stream.push("closeTab");
+    await vi.waitFor(
+      () => {
+        expect(close).toHaveBeenCalledTimes(1);
+      },
+      { interval: 1 },
+    );
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(handlers.closeGroup).not.toHaveBeenCalled();
+    getDefaultStore().set(windowHoldsAtom, []);
+  });
+
   it("shows Activity from the History menu's Show Activity", async () => {
     renderWithDefaultStore(<Window />);
     stream.push("showActivity");

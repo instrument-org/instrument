@@ -2130,6 +2130,7 @@ export function ComputerPage({
     return {
       ...menuActionsForOne(item),
       kept: picked.map(keptInPlace).find(Boolean),
+      spacePagesPreview: hasPreviewSpace,
       onCopy: () => void copyFiles(picked),
       onCut: () => void cutFiles(picked),
       onDuplicate: () => void duplicate(picked),

@@ -106,6 +106,8 @@ export type FolderMenuActions = {
   onOpenInSplit?: (() => void) | undefined;
   /** Left out where nothing shows a file over the page. */
   onQuickLook: (() => void) | undefined;
+  /** Space pages the List's preview beside the rows, so Preview shows no key. */
+  spacePagesPreview?: boolean;
   /** Left out where there is no field to type a name in. */
   onRename?: () => void;
   onReveal: () => void;
@@ -296,6 +298,7 @@ export function FolderMenuItems({
   onTrash,
   opensOutside,
   paste,
+  spacePagesPreview,
   favorite,
   group,
 }: FolderMenuActions & {
@@ -475,7 +478,7 @@ export function FolderMenuItems({
               info: keys.info,
               // The key opens the one row the keyboard is on.
               open: several ? undefined : keys.open,
-              preview: keys.preview,
+              preview: spacePagesPreview ? undefined : keys.preview,
               rename: keys.rename,
               trash: keys.trash,
             }}

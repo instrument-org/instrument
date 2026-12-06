@@ -145,28 +145,6 @@ async function stoppedTurnWritten(id: ChatId, sessionId: StoreId.Session) {
 }
 
 /**
- * Take over on a page the chat is working in: the chat stops as Stop stops
- * it, and a note that starts no turn says the person has the page, which the
- * chat reads with whatever starts its next turn. The transcript draws the
- * note as the paused line with Continue.
- */
-const takeOver = base
-  .input(z.object({ id: ChatIdSchema, tab: z.string() }))
-  .handler(async ({ context, input }) => {
-    await call(stop, { id: input.id }, { context });
-    const sessionId = sessionOfChat(input.id);
-    const page = await chatPage(input.id, input.tab);
-    if (sessionId === undefined || page === undefined) {
-      return;
-    }
-    await stoppedTurnWritten(input.id, sessionId);
-    await saveNote(input.id, sessionId, {
-      data: { page, stage: "taken", tab: input.tab },
-      type: "data-pageTakeover",
-    });
-  });
-
-/**
  * Continue after Take over: the chat is woken with the page as it stands
  * now, and picks the work up from there.
  */
@@ -287,5 +265,4 @@ export const session = {
   run,
   stop,
   stopOnClose,
-  takeOver,
 };

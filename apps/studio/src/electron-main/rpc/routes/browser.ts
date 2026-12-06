@@ -946,7 +946,7 @@ const popup = {
     }),
   /**
    * The agent's overlay over a popup (`popup-agent-overlay.ts`), laid over
-   * it while the window listens here, yielding each press of its Take over.
+   * it while the window listens here, yielding a press of its X.
    */
   agentOverlay: base
     .input(
@@ -959,7 +959,7 @@ const popup = {
           }),
           glow: z.string(),
           label: z.string(),
-          words: z.object({ label: z.string(), take: z.string() }),
+          words: z.object({ dismiss: z.string(), label: z.string() }),
         }),
       }),
     )
@@ -971,7 +971,7 @@ const popup = {
         input.targetId,
         input.look,
         () => {
-          publisher.publish("browser.popup-take-over", {
+          publisher.publish("browser.popup-agent-overlay-dismiss", {
             targetId: input.targetId,
           });
         },
@@ -981,11 +981,11 @@ const popup = {
       }
       try {
         for await (const event of publisher.subscribe(
-          "browser.popup-take-over",
+          "browser.popup-agent-overlay-dismiss",
           { signal },
         )) {
           if (event.targetId === input.targetId) {
-            yield { takeOver: true };
+            yield { dismiss: true };
           }
         }
       } finally {

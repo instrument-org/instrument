@@ -1,21 +1,25 @@
 import { BorderSweep } from "@/client/components/shimmer-sweep";
 import { Button } from "@/client/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/client/components/ui/tooltip";
 import { shakeInPlace } from "@/client/components/ui/dialog-dismiss";
 import { useTargetsAgentActivity } from "@/client/hooks/use-target-agent-activity";
 import { captureException } from "@/client/lib/capture-exception";
 import { isPopupTarget } from "@/client/lib/popup-pool";
-import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { type RPCInput, rpcClient } from "@/client/rpc/client";
 import {
   type BrowserTargetId,
   browserTargetOf,
   type ChatId,
-  TAKEOVER_WORDS,
 } from "@instrument-org/workspace/client";
 import { CursorClickIcon } from "@phosphor-icons/react/CursorClick";
-import { HandIcon } from "@phosphor-icons/react/Hand";
-import { useMutation } from "@tanstack/react-query";
+import { XIcon } from "@phosphor-icons/react/X";
+import { useQuery } from "@tanstack/react-query";
+import { atom, useAtom, useSetAtom } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { type WindowTab } from "@/client/atoms/window";
 
@@ -31,21 +35,55 @@ import { agentIdOf } from "./tab-history";
 const OVER_PAGE = "pointer-events-none absolute inset-0 z-10 rounded-b-pane";
 
 const USING_WORDS = "Instrument is using this page";
+/** The chip's X: what pressing it lets the person do. */
+const DISMISS_WORDS = "Use this page";
+
+/**
+ * Pages whose chip the person dismissed, each by the chat whose turn was
+ * using it then. Kept outside the overlay, which only the tab that is up
+ * draws, so a dismissal lasts the turn across tab switches.
+ */
+const dismissedAtom = atom<ReadonlyMap<BrowserTargetId, ChatId>>(new Map());
+
+/**
+ * Forgets each dismissal once its chat's turn no longer uses the page, so
+ * the next turn there shows the chip, and blocks presses, again. Mounted
+ * once per window.
+ */
+export function useForgetDismissedChips() {
+  const { data: inUse } = useQuery(
+    rpcClient.workspace.browser.live.inUse.experimental_liveOptions(),
+  );
+  const setDismissed = useSetAtom(dismissedAtom);
+  useEffect(() => {
+    if (inUse === undefined) {
+      return;
+    }
+    setDismissed((dismissed) => {
+      const kept = [...dismissed].filter(([target, chat]) =>
+        inUse.some((use) => use.targetId === target && use.chatId === chat),
+      );
+      return kept.length === dismissed.size ? dismissed : new Map(kept);
+    });
+  }, [inUse, setDismissed]);
+}
 
 /**
  * What a chat's page says about the agent over the page itself: while the
  * chat waits on the person there (`instrument window wait`), an amber glow
  * until they are in the page, whose banner (`PageWaitBanner`) says what to
  * do; while its agent is using the page, a glow, the arc round its edge and a
- * chip with Take over, which stops the chat and hands the page to the
- * person. Nothing otherwise.
+ * chip whose X dismisses it. Nothing otherwise.
  *
- * While the agent uses the page, presses, scrolls and right clicks meant for
- * the page stop at the overlay, so nothing the person does lands under the
- * agent or shows a hover there; a press shakes the chip, whose Take over is
- * the one way in. The waiting glow lets everything through, since there the
+ * While the agent uses the page and the chip is up, presses, scrolls and
+ * right clicks meant for the page stop at the overlay, so a stray press never
+ * lands under the agent or shows a hover there; a press shakes the chip,
+ * whose X is the way in. Dismissing it lets everything through for the rest
+ * of the turn, with the agent still at work, and leaves the glow and arc as
+ * the sign of it. The waiting glow lets everything through, since there the
  * person is meant to act. A popup's page is a native view over all of this,
- * so main lays a copy of the glow and chip over it (`popup-agent-overlay.ts`).
+ * so main lays a copy of the glow and chip over it (`popup-agent-overlay.ts`),
+ * which goes as the chip is dismissed.
  */
 export function PageAgentOverlay({
   askingChat,
@@ -80,36 +118,35 @@ export function PageAgentOverlay({
     );
   }
   return usingChat === undefined ? null : (
-    <UsingOverlay tabId={tabId} target={target} usingChat={usingChat} />
+    <UsingOverlay target={target} usingChat={usingChat} />
   );
 }
 
 function UsingOverlay({
-  tabId,
   target,
   usingChat,
 }: {
-  /** The page's tab, by the id agents name it by, which a take over names it by too. */
-  tabId: string;
   target: BrowserTargetId;
   usingChat: ChatId;
 }) {
-  const takeOver = useMutation(
-    rpcClient.workspace.session.takeOver.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t take over the page", { cause: error });
-      },
-    }),
-  );
+  const [dismissed, setDismissed] = useAtom(dismissedAtom);
+  const isDismissed = dismissed.get(target) === usingChat;
+  const dismiss = () => {
+    setDismissed((now) => new Map(now).set(target, usingChat));
+  };
 
   const over = useRef<HTMLDivElement>(null);
   const glow = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLSpanElement>(null);
-  // A press on the page stops in the window's capture, ahead of the side
-  // taking the keyboard for it (which would then send the keyboard into the
-  // page) and of the window's own press handling. The chip takes its presses.
+  // While the chip is up, a press on the page stops in the window's capture,
+  // ahead of the side taking the keyboard for it (which would then send the
+  // keyboard into the page) and of the window's own press handling. The chip
+  // takes its presses.
   useEffect(() => {
+    if (isDismissed) {
+      return;
+    }
     const refuse = (event: Event) => {
       const pressed = event.target;
       if (
@@ -134,15 +171,15 @@ function UsingOverlay({
         window.removeEventListener(type, refuse, { capture: true });
       }
     };
-  }, []);
+  }, [isDismissed]);
 
   // A popup's page covers this overlay, so main lays its own over it, drawn
-  // as this one is, and hands back each press of its Take over.
-  const popupTakeOver = useEffectEvent(() => {
-    takeOver.mutate({ id: usingChat, tab: tabId });
-  });
+  // as this one is, until its X is pressed: a view over the popup takes every
+  // press, so a dismissed chip takes its glow with it there.
+  const popupDismiss = useEffectEvent(dismiss);
   useEffect(() => {
     if (
+      isDismissed ||
       !isPopupTarget(target) ||
       !chip.current ||
       !glow.current ||
@@ -159,60 +196,67 @@ function UsingOverlay({
       },
       glow: getComputedStyle(glow.current).boxShadow,
       label: getComputedStyle(label.current).color,
-      words: { label: USING_WORDS, take: TAKEOVER_WORDS.take },
+      words: { dismiss: DISMISS_WORDS, label: USING_WORDS },
     };
     const controller = new AbortController();
-    void overlayPopup(target, look, controller.signal, popupTakeOver);
+    void overlayPopup(target, look, controller.signal, popupDismiss);
     return () => {
       controller.abort();
     };
-  }, [target]);
+  }, [isDismissed, target]);
 
   return (
-    <div className={cn(OVER_PAGE, "pointer-events-auto")} ref={over}>
+    <div
+      className={cn(OVER_PAGE, !isDismissed && "pointer-events-auto")}
+      ref={over}
+    >
       <div className="page-glow" ref={glow} />
       {/* Turned smoothly rather than at the card glint's 15 fps: across a
           whole page each step jumps the arc's head by about 100px, and the
           glow's breathing has the compositor drawing every frame anyway. */}
       <BorderSweep className="p-0.5 [--border-sweep-color:var(--brand-300)] after:[animation-timing-function:linear]" />
-      <div className="absolute inset-x-0 bottom-4 flex justify-center">
-        <div
-          className="flex h-8 items-center gap-1 rounded-full border border-border bg-background/95 pr-1 pl-3 text-[12.5px] shadow-md"
-          ref={chip}
-          role="status"
-        >
-          <CursorClickIcon className="size-3.5 text-muted-foreground" />
-          <span className="pr-1.5 text-foreground/80" ref={label}>
-            {USING_WORDS}
-          </span>
-          <span aria-hidden className="h-4 w-px bg-border" />
-          <Button
-            className="h-6 gap-1 rounded-full px-2 text-[12.5px]"
-            disabled={takeOver.isPending}
-            onClick={() => {
-              takeOver.mutate({ id: usingChat, tab: tabId });
-            }}
-            size="sm"
-            variant="ghost"
+      {isDismissed ? null : (
+        <div className="absolute inset-x-0 bottom-4 flex justify-center">
+          <div
+            className="flex h-8 items-center gap-1 rounded-full border border-border bg-background/95 pr-1 pl-3 text-[12.5px] shadow-md"
+            ref={chip}
+            role="status"
           >
-            <HandIcon className="size-3.5" />
-            {TAKEOVER_WORDS.take}
-          </Button>
+            <CursorClickIcon className="size-3.5 text-muted-foreground" />
+            <span className="pr-1.5 text-foreground/80" ref={label}>
+              {USING_WORDS}
+            </span>
+            <span aria-hidden className="h-4 w-px bg-border" />
+            <Tooltip delayDuration={300} disableHoverableContent>
+              <TooltipTrigger asChild>
+                <Button
+                  aria-label={DISMISS_WORDS}
+                  className="size-6 rounded-full"
+                  onClick={dismiss}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <XIcon className="size-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">{DISMISS_WORDS}</TooltipContent>
+            </Tooltip>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
 /**
  * Has main lay its overlay over a popup's view until `signal` aborts,
- * calling `onTakeOver` for each press of its Take over.
+ * calling `onDismiss` for a press of its X.
  */
 async function overlayPopup(
   target: BrowserTargetId,
   look: RPCInput["browser"]["popup"]["agentOverlay"]["look"],
   signal: AbortSignal,
-  onTakeOver: () => void,
+  onDismiss: () => void,
 ) {
   try {
     const presses = await rpcClient.browser.popup.agentOverlay.call(
@@ -220,7 +264,7 @@ async function overlayPopup(
       { signal },
     );
     for await (const _press of presses) {
-      onTakeOver();
+      onDismiss();
     }
   } catch (error) {
     if (!signal.aborted) {

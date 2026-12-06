@@ -133,9 +133,9 @@ interface PublisherEvents {
     openerId: BrowserTargetId;
     targetId: BrowserTargetId;
   };
-  // A person pressed Take over on the agent's overlay over a popup, which
-  // the window takes the page over for as it does for any tab.
-  "browser.popup-take-over": { targetId: BrowserTargetId };
+  // A person pressed the X on the agent's overlay over a popup, which the
+  // window dismisses the chip for, closing the overlay.
+  "browser.popup-agent-overlay-dismiss": { targetId: BrowserTargetId };
   // A link a person asked a page's menu to keep (Add Link to Bookmarks…),
   // named by its text; the window opens the bookmark editor on it.
   "browser.bookmark-link": {

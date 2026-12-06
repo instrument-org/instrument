@@ -110,6 +110,7 @@ import {
   withTabClosed,
 } from "./closed-tabs";
 import { useStopBeforeClosing } from "./stop-before-closing";
+import { useForgetDismissedChips } from "./page-agent-overlay";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { IconContext } from "@phosphor-icons/react/dist/lib/context";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
@@ -1177,6 +1178,8 @@ function WindowShell({
   // (`useStopBeforeClosing`); an agent's own closes ask no one. A close runs
   // once answered, so it reaches the closers as they stand then.
   const stopping = useStopBeforeClosing();
+  // A page's dismissed agent chip comes back with the next turn there.
+  useForgetDismissedChips();
   const closers = useSteadyCallbacks({
     closeGroups,
     closeSideOf,

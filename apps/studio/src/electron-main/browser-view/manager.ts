@@ -341,7 +341,7 @@ export interface BrowserViewManager {
   overlayPopup: (
     targetId: BrowserTargetId,
     look: PopupAgentOverlayLook,
-    onTakeOver: () => void,
+    onDismiss: () => void,
   ) => null | (() => void);
   // Record whether a slot in the window shows a guest or the pool parks it,
   // as the renderer pool reports each change.
@@ -2438,7 +2438,7 @@ function createBrowserViewManager(): BrowserViewManager {
           ?.place(view.getVisible() ? view.getBounds() : null);
       }
     },
-    overlayPopup: (targetId, look, onTakeOver) => {
+    overlayPopup: (targetId, look, onDismiss) => {
       const entry = entries.get(targetId);
       const popupView = entry?.popupView;
       const host = hostOf(targetId);
@@ -2452,7 +2452,7 @@ function createBrowserViewManager(): BrowserViewManager {
       popupOverlays.get(targetId)?.close();
       const overlay = openPopupAgentOverlay({
         look,
-        onTakeOver,
+        onDismiss,
         popupView,
         window,
       });

@@ -186,7 +186,7 @@ Letters go to the finding; a `plus N similar` names siblings with the same root 
 ### AD. `background-processes.md` describes controls that do not exist and contradicts itself on who counts a chat's processes
 
 - Status: open
-- Where: [background-processes.md:157](/docs/architecture/background-processes.md#L157), [background-processes.md:163](/docs/architecture/background-processes.md#L163), [running-badge.tsx:33](/apps/studio/src/client/components/task/running-badge.tsx#L33), [chat-header.tsx:131](/apps/studio/src/client/components/window/chat-header.tsx#L131)
+- Where: [background-processes.md:157](/docs/architecture/background-processes.md#L157), [background-processes.md:163](/docs/architecture/background-processes.md#L163), `running-badge.tsx:33`, [chat-header.tsx:131](/apps/studio/src/client/components/window/chat-header.tsx#L131)
 - What: the doc's pill says "2 jobs running" with a popover "headed Still running", a Stop all and a two-hour note; the badge says "2 commands running" and the popover is a list of rows with one stop each, no heading, no Stop all, no cap note. Line 163 says nothing outside a task's page counts its processes, while line 157 and the chat header say the chat counts them all. A reader picks up finished work as open.
 
 ### AE. `system-overview.md` names a bus call that does not exist and mis-states what `appChanged` publishes

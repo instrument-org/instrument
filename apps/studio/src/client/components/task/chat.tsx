@@ -1592,6 +1592,9 @@ export function ChatConversation({
                             <MessageEditingContext value={messageEditing}>
                               <MessageCardSendsContext value={messageCardSends}>
                                 <TranscriptStream
+                                  chatEnd={
+                                    isLookingBack ? undefined : { isWaiting }
+                                  }
                                   chatId={chatId}
                                   hasOlder={
                                     messagesQuery.data?.hasOlder ?? false

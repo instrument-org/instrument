@@ -34,7 +34,6 @@ import { AssistantMessagesFooter } from "../assistant-messages-footer";
 import { SentFileChips } from "../sent-file-chips";
 import { PickedFilesLine } from "./picked-files-line";
 import { SessionMarkdown } from "../session-markdown";
-import { CommandCard } from "../task/command-card";
 import { ChatSeparatorRow } from "../chat-separator";
 import { ModelChangeNote } from "../model-change-note";
 import { InstructionsChangesNote } from "../instructions-changes-note";
@@ -75,8 +74,6 @@ import { useStage } from "./stage/stage-context";
 import { renderDataPart } from "./note-part";
 import { PageTakeoverNote } from "./page-takeover-note";
 import { WorkCardView } from "./work-card";
-import { TranscriptSurfaceContext } from "./surface";
-import { useTranscriptCommands } from "./transcript-data";
 import { TranscriptActionsContext } from "./transcript-actions";
 import { TaskCardRow } from "./task-card";
 import { formatClock, usePassed, useTicking } from "./time";
@@ -513,9 +510,6 @@ function TurnBody({
           }
         />
       )}
-      {turn.phase !== "working" && !isHolding && (
-        <CommandCards sessionId={sessionId} turn={turn} />
-      )}
       {isLast && turn.phase !== "working" && !isHolding && <StoppedLine />}
       {replyEnd?.hasFooter && !isHolding && (
         <ReplyFoot
@@ -535,47 +529,6 @@ function TurnBody({
       {turn.branchedFrom && <BranchedFromLine part={turn.branchedFrom} />}
     </>
   );
-}
-
-/**
- * The commands that outlasted this turn, under its reply: those still going and
- * those that ended after it. One that ended while the turn went on is part of
- * the work the reply already covers.
- */
-function CommandCards({
-  sessionId,
-  turn,
-}: {
-  sessionId: StoreId.Session;
-  turn: Turn;
-}) {
-  const surface = use(TranscriptSurfaceContext);
-  const commands = useTranscriptCommands();
-  const endedAt = turn.endedAt?.getTime() ?? 0;
-  const started = new Set(
-    turn.rows.flatMap((row) =>
-      row.kind === "activity"
-        ? row.steps.flatMap((step) => step.processId ?? [])
-        : [],
-    ),
-  );
-  return commands
-    .filter(
-      (command) =>
-        command.sessionId === sessionId &&
-        started.has(command.id) &&
-        (command.ranMs === undefined ||
-          command.startedAt.getTime() + command.ranMs > endedAt),
-    )
-    .map((command) => (
-      <CommandCard
-        command={command}
-        key={command.id}
-        onStop={() => {
-          surface?.onStopCommand(command);
-        }}
-      />
-    ));
 }
 
 /**

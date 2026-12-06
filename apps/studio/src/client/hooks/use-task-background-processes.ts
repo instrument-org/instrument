@@ -45,31 +45,11 @@ export function useRunningBackgroundProcess({
 }
 
 /**
- * Every command a chat and its tasks started that the registry remembers, those
- * still running and those that ended with how long they ran. None without a
- * chat.
- */
-export function useChatCommands(chatId: ChatId | undefined) {
-  const running = useTaskBackgroundProcesses(chatId);
-  const { data: ended } = useQuery(
-    rpcClient.workspace.chats.backgroundProcesses.ended.queryOptions({
-      input: chatId === undefined ? skipToken : { id: chatId },
-    }),
-  );
-  return [
-    ...running,
-    ...(ended ?? []).map(({ durationMs, ...process }) => ({
-      ...process,
-      ranMs: durationMs,
-    })),
-  ];
-}
-
-/**
  * What this task still has running, kept current.
  *
- * Shared by the header pill and by the transcript, which need the same answer
- * for different reasons: the pill is asking whether to draw at all, and a
+ * Shared by what still runs (the line at the chat's end and the head's badge)
+ * and by the transcript, which need the same answer for different reasons:
+ * the first is asking which commands to list, and a
  * promoted `bash` row is asking whether it is still the live thing it was when
  * the call returned. Both read one query key, so a transcript full of promoted
  * calls costs a single request however many rows ask.

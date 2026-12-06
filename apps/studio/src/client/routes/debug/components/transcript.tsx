@@ -1297,6 +1297,7 @@ function FrameTranscript({
       <TranscriptSurfaceContext value={debugSurface}>
         <TranscriptRecordsContext value={records}>
           <Transcript
+            chatEnd={{ isWaiting: false }}
             chatId={chat ?? DEBUG_CHAT}
             hasOlder={from > 0}
             isDeveloperMode={isDeveloperMode}

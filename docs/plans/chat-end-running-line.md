@@ -1,6 +1,6 @@
 # One line for what still runs at a chat's end
 
-Status: open. Designed and wireframed, not started. It lands before [scheduled chats](scheduled-chats.md), whose schedule line takes the same spot once nothing runs.
+Status: done. Built as planned, with these differences: the line is drawn inside the transcript (a `chatEnd` prop a chat's own conversation passes) rather than beside `LeftOpenLine` in `chat.tsx`, so the debug page's records and the surface's stop and open reach it; with only commands running the line's mark is a terminal window and it doesn't move, since a command outliving its call is not the agent at work; the rating card waits with the footer; a timer command's row says when it ends and counts down; the ended-commands route, read only by the command cards, is gone; and the checks are a jsdom test of the transcript plus node tests of the list, since nothing they check needs layout. [Scheduled chats](scheduled-chats.md) puts its schedule line in the same spot once nothing runs.
 
 ## Problem
 

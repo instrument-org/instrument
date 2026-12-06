@@ -1,0 +1,103 @@
+import { type ChildTask, type StoreId } from "@instrument-org/workspace/client";
+
+import { type CommandFacts } from "./surface";
+
+/** A task of the chat's that is working, or a command it or a task left running. */
+export type RunningItem =
+  | {
+      kind: "task";
+      id: StoreId.Session;
+      startedAt: Date;
+      /** What it is doing now. */
+      step: string;
+      stoppable: boolean;
+      title: string;
+    }
+  | {
+      command: string;
+      /** When a command that starts by sleeping, as a timer does, is due. */
+      dueAt?: number;
+      kind: "command";
+      id: string;
+      sessionId: StoreId.Session;
+      startedAt: Date;
+      title: string;
+    };
+
+/** When a command that starts by sleeping a number of seconds, as a timer does, is due. */
+function dueAt({
+  command,
+  startedAt,
+}: Pick<CommandFacts, "command" | "startedAt">): number | undefined {
+  const seconds = /^\s*sleep\s+(\d+)(?=[\s;&|]|$)/.exec(command)?.[1];
+  return seconds === undefined
+    ? undefined
+    : startedAt.getTime() + Number(seconds) * 1000;
+}
+
+const byStart = (a: RunningItem, b: RunningItem) =>
+  a.startedAt.getTime() - b.startedAt.getTime();
+
+/**
+ * What of a chat still runs: its working tasks, then the commands still
+ * going, each oldest first. A finished task and an ended command are left out.
+ */
+export function runningWorkOf(
+  tasks: readonly ChildTask[],
+  commands: readonly CommandFacts[],
+): RunningItem[] {
+  // A task's clock is its last stretch's, from the message that sent it the
+  // work it is doing now.
+  const working = tasks.flatMap((task): RunningItem[] =>
+    task.working
+      ? [
+          {
+            id: task.id,
+            kind: "task",
+            startedAt: task.slices.at(-1)?.startedAt ?? task.createdAt,
+            step: task.step ?? "Starting",
+            stoppable: task.stoppable,
+            title: task.title,
+          },
+        ]
+      : [],
+  );
+  const going = commands.flatMap((command): RunningItem[] => {
+    if (command.ranMs !== undefined) {
+      return [];
+    }
+    const due = dueAt(command);
+    return [
+      {
+        command: command.command,
+        ...(due !== undefined && { dueAt: due }),
+        id: command.id,
+        kind: "command",
+        sessionId: command.sessionId,
+        startedAt: command.startedAt,
+        title: command.explanation ?? command.command,
+      },
+    ];
+  });
+  return [...working.toSorted(byStart), ...going.toSorted(byStart)];
+}
+
+/** "1 task", "3 commands", or "a task" beside the other kind. */
+function counted(count: number, noun: string, isAlone: boolean): string {
+  if (count !== 1) {
+    return `${count.toString()} ${noun}s`;
+  }
+  return isAlone ? `1 ${noun}` : `a ${noun}`;
+}
+
+/** What still runs, in a few words: "2 tasks and a command running". */
+export function runningWorkLabel(items: readonly RunningItem[]): string {
+  const tasks = items.filter((item) => item.kind === "task").length;
+  const commands = items.length - tasks;
+  if (tasks > 0 && commands > 0) {
+    return `${counted(tasks, "task", false)} and ${counted(commands, "command", false)} running`;
+  }
+  return tasks > 0
+    ? `${counted(tasks, "task", true)} running`
+    : `${counted(commands, "command", true)} running`;
+}

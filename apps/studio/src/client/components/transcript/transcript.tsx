@@ -55,7 +55,9 @@ import {
   MessageEditSourcesContext,
 } from "./message-edit-sources";
 import { KeptOpen, KeptOpenContext } from "./kept-open";
-import { useIsCardAway } from "./transcript-data";
+import { ROW_GAP, TURN_GAP } from "./card-motion";
+import { RunningLine } from "./running-line";
+import { useIsCardAway, useRunningWork } from "./transcript-data";
 import { TurnView } from "./turn-view";
 
 /** What only a developer reads, loaded only for a developer. */
@@ -70,6 +72,7 @@ const DeveloperNotesLayer = lazy(() => import("./developer-notes-layer"));
  * decided in one place, with the same messages always giving the same turns.
  */
 export function Transcript({
+  chatEnd,
   chatId,
   hasOlder = false,
   isDeveloperMode = false,
@@ -86,6 +89,13 @@ export function Transcript({
   onRunAgain,
   sessionId,
 }: {
+  /**
+   * Given for a chat's own conversation, whose end shows what of the chat
+   * still runs once its turn has ended, and whose last reply's footer waits
+   * for its tasks. `isWaiting`: a card waits for the person, which ends the
+   * chat with nothing under it.
+   */
+  chatEnd?: { isWaiting: boolean };
   chatId: ChatId;
   /** There are earlier turns than these, asked for as the reader nears them. */
   hasOlder?: boolean;
@@ -153,6 +163,11 @@ export function Transcript({
     sessionId,
   );
   const replies = repliesOf(turns);
+  const running = useRunningWork();
+  // The last reply's footer and card wait for the chat's tasks, so the chat
+  // never reads as finished while its work goes on.
+  const isTaskRunning =
+    chatEnd !== undefined && running.some((item) => item.kind === "task");
   const editing = use(MessageEditingContext)?.editing;
   const editedAt =
     editing === undefined
@@ -179,7 +194,11 @@ export function Transcript({
             isLast={turn === last}
 
             carriesOn={replies.carriedOn.has(turn.id)}
-            replyEnd={replies.ends.get(turn.id)}
+            replyEnd={
+              turn === last && isTaskRunning
+                ? undefined
+                : replies.ends.get(turn.id)
+            }
             separator={turn.opener && separators.get(turn.opener.message.id)}
             sessionId={sessionId}
             turn={turn}
@@ -207,6 +226,15 @@ export function Transcript({
           </EarlierInTheChat>
         )}
         {own.map(drawTurn)}
+        {chatEnd && !chatEnd.isWaiting && !isRunning && running.length > 0 && (
+          <MessageScrollerItem
+            className="flex flex-col"
+            key="running"
+            style={{ marginTop: ROW_GAP - TURN_GAP }}
+          >
+            <RunningLine items={running} />
+          </MessageScrollerItem>
+        )}
         {pausedAtMaxSteps && onContinue && (
           <MessageScrollerItem key="continue">
             <Alert className="mt-4" variant="warning">

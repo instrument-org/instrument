@@ -2,7 +2,7 @@ import { type WindowTab } from "@/client/atoms/window";
 import { useGuestNavigation } from "@/client/hooks/use-guest-navigation";
 import { useHostPaths } from "@/client/hooks/use-host-paths";
 import { type LoadStage } from "@/client/lib/load-stage";
-import { useChatCommands } from "@/client/hooks/use-task-background-processes";
+import { useTaskBackgroundProcesses } from "@/client/hooks/use-task-background-processes";
 import { rpcClient } from "@/client/rpc/client";
 import {
   browserTargetOf,
@@ -27,6 +27,7 @@ import { tasksOfHref } from "../window/tab-location";
 import { useWindowTabs } from "../window/window-tabs";
 import { type CommandFacts, type TaskCardFacts } from "./surface";
 import { drivenTabOf, isPageCardAway, pagesOf } from "./driven-tab";
+import { type RunningItem, runningWorkOf } from "./running-work";
 import { taskCardFacts } from "./task-card-facts";
 import { transcriptFeedOptions } from "./use-transcript-feed";
 
@@ -113,11 +114,15 @@ export function useTranscriptHostPaths(
     : found;
 }
 
-/** The commands the chat and its tasks left going, and those that have since ended. */
-export function useTranscriptCommands(): readonly CommandFacts[] {
+/** What of the transcript's chat still runs: its working tasks and the commands still going. */
+export function useRunningWork(): RunningItem[] {
   const records = use(TranscriptRecordsContext);
-  const live = useChatCommands(useLiveChat());
-  return records ? records.commands : live;
+  const chat = useLiveChat();
+  const tasks = useChatTasks(chat).data;
+  const commands = useTaskBackgroundProcesses(chat);
+  return records
+    ? runningWorkOf(records.tasks, records.commands)
+    : runningWorkOf(tasks ?? [], commands);
 }
 
 /**

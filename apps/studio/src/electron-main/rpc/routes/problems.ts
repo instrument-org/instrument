@@ -7,6 +7,7 @@ import {
   FeedbackImageRefusedError,
   FeedbackTooLargeError,
   feedbackReportInput,
+  listPendingProblems,
   pendingProblemsAsShown,
   readFeedbackImages,
   reportAccounts,
@@ -125,10 +126,17 @@ const send = base
   )
   .handler(async ({ errors, input }) => {
     try {
-      const sent = await sendReport({
-        ...input.report,
-        title: await reportTitleAsSent(input.report.title),
-      });
+      const pending = listPendingProblems().find(
+        (problem) => problem.fingerprint === input.pending,
+      );
+      const sent = await sendReport(
+        {
+          ...input.report,
+          title: await reportTitleAsSent(input.report.title),
+        },
+        [],
+        pending?.version,
+      );
       if (input.pending) {
         clearPendingProblem(input.pending);
       }

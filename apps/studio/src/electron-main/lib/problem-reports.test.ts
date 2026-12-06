@@ -410,6 +410,21 @@ describe("problem reports", () => {
     expect(reports.listPendingProblems()).toEqual([]);
   });
 
+  it("files a problem from an earlier session under the build it happened in", async () => {
+    const send = vi.fn((_url: string, _init: RequestInit) =>
+      Promise.resolve(Response.json({ id: "r1" })),
+    );
+    vi.stubGlobal("fetch", send);
+    preferences.sendErrorReportsAutomatically = true;
+    ended({ crashRecord: crashEvent(), previousVersion: "2.0.4" });
+
+    await reports.sendPendingAutomatically();
+
+    expect(send.mock.calls[0]?.[1].headers).toMatchObject({
+      "x-client-version": "2.0.4",
+    });
+  });
+
   it("says a report couldn't reach us when Chromium's request fails", async () => {
     vi.stubGlobal(
       "fetch",

@@ -185,6 +185,8 @@ export const PendingProblemSchema = z.object({
   kind: z.enum(["crash", "hang"]),
   lastAt: z.number(),
   title: z.string(),
+  /** The build the problem happened in, which a report names in place of this one. */
+  version: z.string().optional(),
 });
 
 export type PendingProblem = z.output<typeof PendingProblemSchema>;

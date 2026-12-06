@@ -247,6 +247,7 @@ export function recordEndedSession(session: EndedSession) {
     events,
     lastAt: session.endedAt,
     title: reportRedactor({}).text(problem.title),
+    version: session.previousVersion,
   });
 }
 
@@ -272,15 +273,19 @@ export async function sendPendingAutomatically() {
   }
   for (const problem of redactPending(pending, { accounts, people })) {
     try {
-      await sendReport({
-        automatic: true,
-        details: problem.details,
-        events: problem.events,
-        fingerprint: problem.fingerprint,
-        kind: problem.kind,
-        surface: problem.kind,
-        title: problem.title,
-      });
+      await sendReport(
+        {
+          automatic: true,
+          details: problem.details,
+          events: problem.events,
+          fingerprint: problem.fingerprint,
+          kind: problem.kind,
+          surface: problem.kind,
+          title: problem.title,
+        },
+        [],
+        problem.version,
+      );
       clearPendingProblem(problem.fingerprint);
     } catch (error) {
       log.warn(
@@ -553,11 +558,14 @@ export async function readFeedbackImages(
  * Sends one report to the API, which hands it to the reports service, and
  * answers its id. A signed-in report carries the account's token, the way every request to us does, so
  * it can be answered; one from someone not signed in goes without. Images
- * make it a multipart request; without them it is JSON.
+ * make it a multipart request; without them it is JSON. `version` is the
+ * build a problem from an earlier session happened in, sent as the client
+ * version so the report is filed under that build rather than this one.
  */
 export async function sendReport(
   input: ReportInput,
   images: readonly ReportImage[] = [],
+  version?: string,
 ): Promise<{ id: string }> {
   // Chromium's network stack rather than Node's: undici gives up on a body
   // it writes in one piece once 300 s pass without response headers, which a
@@ -565,8 +573,10 @@ export async function sendReport(
   // Without cookies, which the API never reads from the app.
   let response: Response;
   try {
+    const { body, headers } = reportRequestBody(reportBody(input), images);
     response = await net.fetch(new URL("/reports", platformApiBaseUrl()).href, {
-      ...reportRequestBody(reportBody(input), images),
+      body,
+      headers: version ? { ...headers, "x-client-version": version } : headers,
       credentials: "omit",
       method: "POST",
     });

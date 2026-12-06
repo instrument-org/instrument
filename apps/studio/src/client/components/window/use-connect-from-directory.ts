@@ -23,6 +23,29 @@ export const signInsDueAtom = atom<
 >(new Map());
 
 /**
+ * Connect presses made off a service's own page, by the directory entry's
+ * slug, and whether each asks for another account: the press opens the
+ * page, which connects (`useDueConnect`), so what connecting asks of the
+ * person (macOS's go-ahead, a sign-in) comes up over the app it is for,
+ * and the page shows how it ended.
+ */
+export const connectsDueAtom = atom<ReadonlyMap<string, { another: boolean }>>(
+  new Map(),
+);
+
+/**
+ * Connect on a service the directory lists, from anywhere but its own page:
+ * notes the connect as due and leaves opening the page to the caller, whose
+ * surface knows where its pages open.
+ */
+export function useConnectOnPage() {
+  const setConnectsDue = useSetAtom(connectsDueAtom);
+  return (entry: { slug: string }, { another = false } = {}) => {
+    setConnectsDue((current) => new Map(current).set(entry.slug, { another }));
+  };
+}
+
+/**
  * Connect on a service the directory lists: set up from the directory's
  * own way in, with no conversation, and open the app's page, which starts
  * the sign-in there and then, or asks for the key. A way in the directory
@@ -66,8 +89,8 @@ export function useConnectFromDirectory() {
   };
   const setSignInsDue = useSetAtom(signInsDueAtom);
   // Settled here rather than in `mutate`'s own callbacks, which never run
-  // once the pressed control is gone: a row offering a service leaves the
-  // list as soon as the app it set up is there, before the answer comes.
+  // once the pressed control is gone: the set-up card on the app's page
+  // can go as soon as the app it set up is there, before the answer comes.
   const setUp = useMutation({
     mutationFn: async ({
       another,

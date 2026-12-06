@@ -6,17 +6,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppFront } from "./app-front";
 import { WindowContext, type WindowContextValue } from "./context";
 import { type GroupTab, GroupTabContext } from "./group-tab";
-import { signInsDueAtom } from "./use-connect-from-directory";
+import { connectsDueAtom, signInsDueAtom } from "./use-connect-from-directory";
 
 const served = vi.hoisted(() => ({
   apps: [] as unknown[],
+  calls: [] as [string, unknown][],
   catalog: [] as unknown[],
   extensions: [] as unknown[],
   mutations: [] as [string, unknown][],
 }));
 
 // Every call the page makes answers with nothing, but the apps and the
-// directory, which the test serves. Each mutation is noted by its path.
+// directory, which the test serves. Each mutation and call is noted by its path.
 vi.mock("@/client/rpc/client", () => {
   const answers: Record<string, () => unknown> = {
     "apps.live.catalog": () => served.catalog,
@@ -48,7 +49,10 @@ vi.mock("@/client/rpc/client", () => {
           });
         }
         if (key === "call") {
-          return async () => null;
+          return async (input: unknown) => {
+            served.calls.push([named, input]);
+            return null;
+          };
         }
         return at([...path, key]);
       },
@@ -157,6 +161,7 @@ function setApps(
 }
 
 beforeEach(() => {
+  served.calls = [];
   served.mutations = [];
 });
 
@@ -313,6 +318,23 @@ describe("a service not yet connected", () => {
     ).toBeTruthy();
     expect(screen.getByText("Things to ask")).toBeTruthy();
     expect(screen.getByText("What did my team send me today?")).toBeTruthy();
+  });
+
+  it("connects once when a Connect pressed elsewhere opened it", async () => {
+    const { onToApps, wrap } = setUp([]);
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    await screen.findByText("Connect Gmail");
+    act(() => {
+      store.set(connectsDueAtom, new Map([["gmail", { another: false }]]));
+    });
+    await waitFor(() => {
+      expect(served.calls.filter(([path]) => path === "apps.setUp")).toEqual([
+        ["apps.setUp", { slug: "gmail" }],
+      ]);
+    });
+    expect(store.get(connectsDueAtom).size).toBe(0);
   });
 });
 

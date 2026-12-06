@@ -36,13 +36,20 @@ import {
   type MenuComponents,
 } from "@/client/components/ui/menu-components";
 import { type OpenDestination } from "@/client/hooks/use-open-target";
-import { useConnectFromDirectory } from "@/client/components/window/use-connect-from-directory";
+import { WindowContext } from "@/client/components/window/context";
+import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
 import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Fragment, type ReactElement, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactElement,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 
@@ -148,7 +155,8 @@ function useAppMenu({
   const entry = catalog.data?.find(
     (candidate) => candidate.slug === (app.service ?? slug),
   );
-  const { connect, isConnecting } = useConnectFromDirectory();
+  const connectOnPage = useConnectOnPage();
+  const appWindow = useContext(WindowContext);
   const [isNaming, setIsNaming] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isConfirmingRemove, setConfirmingRemove] = useState(false);
@@ -263,10 +271,10 @@ function useAppMenu({
       ),
       entry && scope === "all" && !isMacApp ? (
         <Item
-          disabled={isConnecting}
           key="another"
           onSelect={() => {
-            connect(entry, { another: true });
+            connectOnPage(entry, { another: true });
+            appWindow?.openScreen(`/apps/${entry.slug}`);
           }}
         >
           Connect Another Account

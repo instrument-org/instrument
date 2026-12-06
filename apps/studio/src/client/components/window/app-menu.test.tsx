@@ -34,10 +34,7 @@ vi.mock("@/client/rpc/client", () => {
 });
 
 vi.mock("./use-connect-from-directory", () => ({
-  useConnectFromDirectory: () => ({
-    connect: () => undefined,
-    isConnecting: false,
-  }),
+  useConnectOnPage: () => () => undefined,
 }));
 
 type App = ComponentProps<typeof AppMenuButton>["app"];

@@ -36,6 +36,7 @@ import {
   waitingLine,
 } from "@/client/components/window/apps-home";
 import {
+  connectsDueAtom,
   signInsDueAtom,
   useConnectFromDirectory,
 } from "@/client/components/window/use-connect-from-directory";
@@ -84,7 +85,7 @@ import { UserIcon } from "@phosphor-icons/react/User";
 import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { withoutWww, APP_NAME_SLUG } from "@instrument-org/shared";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
 
@@ -230,6 +231,31 @@ export function AppFront({
       /^https?:\/\/(?:127\.|localhost|\[::1\])/.test(app.endpoint));
   const [reading, setReading] = useState<InspectorReading>();
   const { connect, isConnecting } = useConnectFromDirectory();
+  // A Connect pressed off this page opened it to connect here
+  // (`connectsDueAtom`). Taken from the store at once, so a second page of
+  // the same service drawn in the window doesn't connect it again.
+  const store = useStore();
+  const isConnectDue = useAtomValue(connectsDueAtom).has(entry?.slug ?? "");
+  const connectDue = useEffectEvent(() => {
+    const due =
+      entry === undefined
+        ? undefined
+        : store.get(connectsDueAtom).get(entry.slug);
+    if (entry === undefined || due === undefined) {
+      return;
+    }
+    store.set(connectsDueAtom, (current) => {
+      const next = new Map(current);
+      next.delete(entry.slug);
+      return next;
+    });
+    connect(entry, due.another ? { another: true, opensPage: false } : {});
+  });
+  useEffect(() => {
+    if (isConnectDue) {
+      connectDue();
+    }
+  }, [isConnectDue]);
   const screen = {
     app: {
       name,
@@ -447,7 +473,13 @@ export function AppFront({
             storeId={extensionWay.storeId}
           />
         ) : isSettingUp ? (
-          <AppSetUp app={app} entry={entry} name={name} slug={slug} />
+          <AppSetUp
+            app={app}
+            entry={entry}
+            isConnectingHere={isConnecting}
+            name={name}
+            slug={slug}
+          />
         ) : null}
 
         {/* What it is good for, before it is connected and there is a box to
@@ -963,15 +995,29 @@ function AccountAvatar({ title }: { title?: string }) {
 function AppSetUp({
   app,
   entry,
+  isConnectingHere,
   name,
   slug,
 }: {
   app: App | undefined;
   entry: CatalogEntry | undefined;
+  /** The page's own Connect running, as one pressed off the page runs it. */
+  isConnectingHere: boolean;
   name: string;
   slug: string;
 }) {
-  const { askAgent, connect, isConnecting } = useConnectFromDirectory();
+  const {
+    askAgent,
+    connect,
+    isConnecting: isConnectPressed,
+  } = useConnectFromDirectory();
+  // Until the set-up answers, whatever it has written so far (an app
+  // waiting on macOS's go-ahead) offers nothing to press.
+  const isConnecting = isConnectPressed || isConnectingHere;
+  // One of the Mac's own apps, not set up yet: Connect asks macOS.
+  const isMacApp =
+    entry?.family === "apple" &&
+    entry.interfaces.some((way) => way.format === "mac-app");
   const test = useAppTest(name);
   const openPrivacySettings = useMutation(
     rpcClient.features.openPrivacySettings.mutationOptions(),
@@ -1087,7 +1133,7 @@ function AppSetUp({
     ) : app?.status === "needs-sign-in" &&
       app.connection?.connectedAt !== undefined ? (
       `You’ve been signed out of ${name}.`
-    ) : isBundled ? (
+    ) : isBundled || (app === undefined && isMacApp) ? (
       `macOS will ask you once before Instrument uses ${name}.`
     ) : (
       gets
@@ -1125,7 +1171,11 @@ function AppSetUp({
   return (
     <AskCard
       end={
-        signInKind !== undefined ? (
+        isConnecting ? (
+          <Button disabled size="sm" variant="brand">
+            Connecting…
+          </Button>
+        ) : signInKind !== undefined ? (
           controls
         ) : asksForKey ? undefined : isBundled && runs ? (
           runs
@@ -1155,7 +1205,6 @@ function AppSetUp({
           </div>
         ) : entry ? (
           <Button
-            disabled={isConnecting}
             onClick={() => {
               connect(entry);
             }}

@@ -87,7 +87,7 @@ vi.mock("@/client/components/window/context", () => ({
   useWindow: () => ({ ask: served.ask }),
 }));
 vi.mock("@/client/components/window/use-connect-from-directory", () => ({
-  useConnectFromDirectory: () => ({ connect: served.connect }),
+  useConnectOnPage: () => served.connect,
 }));
 vi.mock("@/client/components/window/app-menu", () => ({
   AppContextMenu: ({ children }: { children: React.ReactNode }) => children,
@@ -576,7 +576,7 @@ describe("AppsHome ready to set up", () => {
     expect(screen.queryByText("Ready to set up")).toBeNull();
   });
 
-  it("opens the service's page from its row, and sets it up from Set up", async () => {
+  it("opens the service's page from its row, and from Set up to connect there", async () => {
     served.fromBrowser = [{ host: "www.figma.com", slug: "figma" }];
     served.onThisMac = [];
     const { onOpenApp } = page();
@@ -584,10 +584,13 @@ describe("AppsHome ready to set up", () => {
     expect(onOpenApp).toHaveBeenCalledWith("figma");
     expect(served.opened).toEqual([]);
     expect(served.connect).not.toHaveBeenCalled();
+    onOpenApp.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "Set up" }));
     expect(served.connect).toHaveBeenCalledWith(
       expect.objectContaining({ slug: "figma" }),
+      undefined,
     );
+    expect(onOpenApp).toHaveBeenCalledWith("figma");
   });
 
   it("closes a row for good: it leaves at once and main is told which", async () => {

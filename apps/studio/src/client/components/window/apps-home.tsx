@@ -36,7 +36,7 @@ import {
   readyShownFirst,
   readyToSetUp,
 } from "@/client/components/window/ready-to-set-up";
-import { useConnectFromDirectory } from "@/client/components/window/use-connect-from-directory";
+import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
 import { AppContextMenu } from "@/client/components/window/app-menu";
 import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
 import { PageSection } from "@/client/components/window/page-section";
@@ -163,7 +163,8 @@ function readyLine(ready: ReadyService<unknown>[]): string {
  * shelves' rows. A search on any of them is of every app and takes the
  * page's place.
  *
- * A row opens the app's page, which is where it is set up and managed. An
+ * A row opens the app's page, which is where it is set up and managed: Set
+ * up opens it too, and the page connects (`connectsDueAtom`). An
  * app the person has carries Open at its row's end, which opens the app as
  * its icon on their line does (`useAppPress`).
  *
@@ -232,7 +233,13 @@ export function AppsHome({
     ask(`Connect ${typed}`, { from });
     setQuery("");
   };
-  const { connect } = useConnectFromDirectory();
+  const connectOnPage = useConnectOnPage();
+  // Connect opens the app's page where a press on its row would, and the
+  // page connects.
+  const connect = (entry: CatalogEntry, asked?: { another?: boolean }) => {
+    connectOnPage(entry, asked);
+    onOpenApp(entry.slug);
+  };
   const { close, ready } = useReadyToSetUp({
     isListRead: listData !== undefined,
     listed,

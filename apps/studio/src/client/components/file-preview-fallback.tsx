@@ -15,12 +15,9 @@ import {
   describeViewerError,
   ViewerErrorContext,
 } from "./document-viewers/viewer-error";
-import {
-  FileTypeIcon,
-  formatByteSize,
-  formatTimestamp,
-  itemKindLabel,
-} from "./extend/file-system";
+import { FileTypeIcon } from "./extend/file-system-icons";
+import { formatByteSize, formatTimestamp } from "./extend/file-system-format";
+import { itemKindLabel } from "./extend/file-system-kinds";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { OpenFileButton } from "./open-file-button";
 import { SystemPicture } from "./system-picture";

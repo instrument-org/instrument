@@ -1,5 +1,5 @@
 import { CountedMark } from "@/client/components/counted-mark";
-import { FileTypeIcon } from "@/client/components/extend/file-system";
+import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { Favicon } from "@/client/components/favicon";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
 import {

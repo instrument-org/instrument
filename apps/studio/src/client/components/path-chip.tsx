@@ -2,7 +2,7 @@ import { fileAddressOf } from "@/client/bookmarks/address";
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
-} from "@/client/components/extend/file-system";
+} from "@/client/components/extend/file-system-icons";
 import {
   ChipButton,
   INLINE_CHIP_CLASS_NAME,

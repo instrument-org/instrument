@@ -2,7 +2,7 @@ import {
   FileSystemFolderGlyph,
   FileTypeGlyph,
   resolveFileTypeIcon,
-} from "@/client/components/extend/file-system";
+} from "@/client/components/extend/file-system-icons";
 import {
   FILE_NAME_ALIASES,
   FILE_TYPE_ALIASES,

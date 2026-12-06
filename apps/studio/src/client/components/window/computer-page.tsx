@@ -20,17 +20,17 @@ import {
   finderPlacesWidthAtom,
 } from "@/client/atoms/window";
 import { isWindowHeld } from "@/client/atoms/tab-navigation-block";
-import {
-  FileSystem,
-  type FileSystemFileItem,
-  itemKindLabel,
-  type FileSystemHandle,
-  type FileSystemItem,
-  type SearchKinds,
-  type FileSystemGroupKey,
-  type FileSystemSortState,
-  type FileSystemView,
-} from "@/client/components/extend/file-system";
+import { FileSystem } from "@/client/components/extend/file-system";
+import type {
+  FileSystemFileItem,
+  FileSystemHandle,
+  FileSystemItem,
+  SearchKinds,
+  FileSystemGroupKey,
+  FileSystemSortState,
+  FileSystemView,
+} from "@/client/components/extend/file-system-types";
+import { itemKindLabel } from "@/client/components/extend/file-system-kinds";
 import { isQuickLookPress } from "@/client/components/extend/file-system-keys";
 import { outermostOf } from "@/client/components/extend/file-system-selection";
 import {

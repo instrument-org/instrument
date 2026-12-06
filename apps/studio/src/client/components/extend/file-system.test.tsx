@@ -24,13 +24,13 @@ import {
   vi,
 } from "vitest";
 
-import {
-  FileSystem,
-  type FileSystemHandle,
-  type FileSystemItem,
-  FileSystemRowGlyph,
-  type FileSystemView,
-} from "./file-system";
+import { FileSystem } from "./file-system";
+import type {
+  FileSystemHandle,
+  FileSystemItem,
+  FileSystemView,
+} from "./file-system-types";
+import { FileSystemRowGlyph } from "./file-system-row-glyph";
 import { TYPE_AHEAD_RESET_MS } from "./file-system-keys";
 
 const FILES = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"].map(

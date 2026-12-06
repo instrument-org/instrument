@@ -105,7 +105,7 @@ import { splitMarkdownBlocks } from "../lib/split-markdown-blocks";
 import { cn } from "../lib/utils";
 import { AgentFilesBlock } from "./agent-files-block";
 import { MarkdownCodeBlock } from "./code-block";
-import { FileTypeIcon } from "./extend/file-system";
+import { FileTypeIcon } from "./extend/file-system-icons";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { FrontMatter } from "./front-matter";
 import {

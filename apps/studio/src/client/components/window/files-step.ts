@@ -1,4 +1,4 @@
-import type { FileSystemView } from "@/client/components/extend/file-system";
+import type { FileSystemView } from "@/client/components/extend/file-system-types";
 
 import { isInside } from "./host-path";
 

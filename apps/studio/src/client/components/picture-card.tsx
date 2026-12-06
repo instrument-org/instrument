@@ -24,7 +24,7 @@ import {
 
 import { useTimedFlag } from "../hooks/use-timed-flag";
 import { CardVersionContext } from "./card-version";
-import { formatByteSize } from "./extend/file-system";
+import { formatByteSize } from "./extend/file-system-format";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { OpenFileButton } from "./open-file-button";
 import {

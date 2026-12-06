@@ -1,8 +1,8 @@
 import { type FileTab } from "@/client/atoms/window";
-import {
-  type FileSystemFileItem,
-  type FileSystemItem,
-} from "@/client/components/extend/file-system";
+import type {
+  FileSystemFileItem,
+  FileSystemItem,
+} from "@/client/components/extend/file-system-types";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { currentOs, isMacOS } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";

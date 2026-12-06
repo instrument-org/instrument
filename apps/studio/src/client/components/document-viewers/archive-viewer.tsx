@@ -8,7 +8,10 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { type FileEntry } from "@zip.js/zip.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
-import { FileSystemFolderGlyph, FileTypeIcon } from "../extend/file-system";
+import {
+  FileSystemFolderGlyph,
+  FileTypeIcon,
+} from "../extend/file-system-icons";
 import { FileLoading } from "../file-loading";
 import { OpenTargetIcon } from "../open-target-icon";
 import { Button } from "../ui/button";

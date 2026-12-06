@@ -4,7 +4,7 @@ import { type WindowTab } from "@/client/atoms/window";
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
-} from "@/client/components/extend/file-system";
+} from "@/client/components/extend/file-system-icons";
 import {
   Tooltip,
   TooltipContent,

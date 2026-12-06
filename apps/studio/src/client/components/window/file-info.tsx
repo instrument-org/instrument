@@ -3,11 +3,13 @@ import { WINDOW_ID } from "@instrument-org/workspace/client";
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
+} from "@/client/components/extend/file-system-icons";
+import {
   formatByteSize,
   formatDateSpan,
   formatTimestamp,
-  itemKindLabel,
-} from "@/client/components/extend/file-system";
+} from "@/client/components/extend/file-system-format";
+import { itemKindLabel } from "@/client/components/extend/file-system-kinds";
 import { FolderTrail } from "@/client/components/folder-trail";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { OpenTargetIcon } from "@/client/components/open-target-icon";

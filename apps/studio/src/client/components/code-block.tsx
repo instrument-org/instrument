@@ -9,7 +9,7 @@ import { useSyntaxHighlighting } from "../hooks/use-syntax-highlighting";
 import { getLanguageDisplayName } from "../lib/file-extension-to-language";
 import { cn } from "../lib/utils";
 import { CopyButton } from "./copy-button";
-import { FileTypeIcon } from "./extend/file-system";
+import { FileTypeIcon } from "./extend/file-system-icons";
 import { useStreamBlockFade } from "./markdown-chat-context";
 import { useKeptOpen } from "./transcript/kept-open";
 import { useReleaseAutoScroll } from "./transcript-scroll-context";

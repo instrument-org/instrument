@@ -6,7 +6,7 @@ import {
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
-} from "@/client/components/extend/file-system";
+} from "@/client/components/extend/file-system-icons";
 import { PageFavicon } from "@/client/components/favicon";
 import { ModelMakerIcon } from "@/client/components/model-maker-icon";
 import { ScreenMark } from "@/client/components/window/app-chip";

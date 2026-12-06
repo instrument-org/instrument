@@ -1,4 +1,4 @@
-import { FileSystemFolderGlyph } from "@/client/components/extend/file-system";
+import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { Button } from "@/client/components/ui/button";
 import { rpcClient } from "@/client/rpc/client";
 import { type ComputerRefusal } from "@instrument-org/workspace/client";

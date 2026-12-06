@@ -1,5 +1,5 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
-import { formatByteSize } from "@/client/components/extend/file-system";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import {

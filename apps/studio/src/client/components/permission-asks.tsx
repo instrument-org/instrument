@@ -2,7 +2,7 @@ import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { PageFavicon } from "@/client/components/favicon";
 import { rpcClient } from "@/client/rpc/client";
 import { FolderRow } from "@/client/components/folder-row";
-import { FileTypeIcon } from "@/client/components/extend/file-system";
+import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { isInside, segmentsOf } from "@/client/components/window/host-path";
 import { agentNamedTab } from "@/client/components/window/hosted-page";
 import { toast } from "@/client/lib/toast";

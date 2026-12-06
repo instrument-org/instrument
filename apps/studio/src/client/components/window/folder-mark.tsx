@@ -1,5 +1,5 @@
 import { DesktopIcon } from "@phosphor-icons/react/Desktop";
-import { FileSystemFolderGlyph } from "@/client/components/extend/file-system";
+import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { instrumentFolderGlyphUrl } from "@/client/components/icons/folder-glyph";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";

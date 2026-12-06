@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { renderWithProviders } from "../../tests/render";
-import { resolveFileTypeIcon } from "./extend/file-system";
+import { resolveFileTypeIcon } from "./extend/file-system-icons";
 import { OpenTargetIcon } from "./open-target-icon";
 
 describe("OpenTargetIcon", () => {

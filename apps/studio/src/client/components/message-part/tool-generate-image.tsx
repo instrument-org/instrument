@@ -21,7 +21,7 @@ import { filenameFromFilePath } from "../../lib/path-utils";
 import { cn } from "../../lib/utils";
 import { AIProviderIcon } from "../ai-provider-icon";
 import { ConfirmedIconButton } from "../confirmed-icon-button";
-import { FileTypeIcon } from "../extend/file-system";
+import { FileTypeIcon } from "../extend/file-system-icons";
 import { IconButton } from "../icon-button";
 import { ImageWithFallback } from "../image-with-fallback";
 import { ImageWaitBloom } from "./image-wait-bloom";

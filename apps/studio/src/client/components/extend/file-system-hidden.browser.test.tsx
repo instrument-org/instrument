@@ -2,11 +2,8 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import {
-  FileSystem,
-  type FileSystemItem,
-  type FileSystemView,
-} from "./file-system";
+import { FileSystem } from "./file-system";
+import type { FileSystemItem, FileSystemView } from "./file-system-types";
 
 // A folder opened while its window cannot draw: a tab restored by an
 // automatic restart while the computer sleeps lays out before anything has

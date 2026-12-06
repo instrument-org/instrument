@@ -1,9 +1,9 @@
 import { type ChosenItem } from "@/shared/drafts";
-import {
-  type FileSystemListColumn,
-  type FileSystemGroupKey,
-  type FileSystemSortState,
-} from "@/client/components/extend/file-system";
+import type {
+  FileSystemListColumn,
+  FileSystemGroupKey,
+  FileSystemSortState,
+} from "@/client/components/extend/file-system-types";
 import { type TabHistory as ScreenHistory } from "@/shared/tabs";
 import {
   type ChatId,

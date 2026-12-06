@@ -2,7 +2,7 @@
 // tagged release of Material Icon Theme: each file extension it draws, the
 // icon it draws it with, and those icons as one SVG sprite. Studio draws a
 // file with one of them only where its own set has no icon for the type
-// (file-system.tsx). Run it again with a newer TAG to take Material's
+// (file-system-icons.tsx). Run it again with a newer TAG to take Material's
 // additions: `pnpm --filter @instrument-org/studio material-icons:generate`.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

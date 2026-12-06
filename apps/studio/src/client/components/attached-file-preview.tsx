@@ -1,7 +1,7 @@
 import { formatBytes } from "@instrument-org/workspace/client";
 
 import { AttachedItemPreview } from "./attached-item-preview";
-import { FileTypeIcon } from "./extend/file-system";
+import { FileTypeIcon } from "./extend/file-system-icons";
 import { ImageWithFallback } from "./image-with-fallback";
 import { Badge } from "./ui/badge";
 

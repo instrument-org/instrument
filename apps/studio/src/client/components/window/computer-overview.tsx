@@ -1,4 +1,4 @@
-import { formatByteSize } from "@/client/components/extend/file-system";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { folderGlyphUrl } from "@/client/components/icons/folder-glyph";
 import {
   ContextMenu,

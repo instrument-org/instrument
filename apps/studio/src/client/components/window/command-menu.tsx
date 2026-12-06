@@ -25,7 +25,7 @@ import { useSearchPicks } from "@/client/hooks/use-search-picks";
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
-} from "@/client/components/extend/file-system";
+} from "@/client/components/extend/file-system-icons";
 import { settingsTabTitle } from "@/client/components/settings/settings-index";
 import { useSettingsTabs } from "@/client/components/settings/use-settings-tabs";
 import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";

@@ -1,4 +1,4 @@
-import { FileTypeIcon } from "@/client/components/extend/file-system";
+import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
 

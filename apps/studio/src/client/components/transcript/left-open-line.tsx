@@ -19,7 +19,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { useQuery } from "@tanstack/react-query";
 import { use, useState } from "react";
 
-import { FileTypeIcon } from "../extend/file-system";
+import { FileTypeIcon } from "../extend/file-system-icons";
 import { PageFavicon } from "../favicon";
 import { describedTab } from "../window/group-awareness";
 import { useGroupTab } from "../window/group-tab";

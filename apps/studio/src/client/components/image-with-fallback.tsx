@@ -5,7 +5,7 @@ import {
 import { cn } from "@/client/lib/utils";
 import { useState } from "react";
 
-import { FileTypeIcon } from "./extend/file-system";
+import { FileTypeIcon } from "./extend/file-system-icons";
 
 export function ImageWithFallback({
   alt,

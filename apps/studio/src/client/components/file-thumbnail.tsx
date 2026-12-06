@@ -6,7 +6,7 @@ import { cn } from "@/client/lib/utils";
 import { type ReactNode, useState } from "react";
 import { tv } from "tailwind-variants";
 
-import { FileTypeIcon } from "./extend/file-system";
+import { FileTypeIcon } from "./extend/file-system-icons";
 import { ImageWithFallback } from "./image-with-fallback";
 import { useTheme } from "./theme-provider";
 

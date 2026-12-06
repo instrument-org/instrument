@@ -1,7 +1,7 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileOpenTarget } from "@/client/hooks/use-file-open-target";
 
-import { FileTypeIcon } from "./extend/file-system";
+import { FileTypeIcon } from "./extend/file-system-icons";
 import { IconWithFallback } from "./icon-with-fallback";
 import { nameOf } from "./window/host-path";
 

@@ -1,7 +1,7 @@
-import {
-  type FileSystemFileItem,
-  type FileSystemItem,
-} from "@/client/components/extend/file-system";
+import type {
+  FileSystemFileItem,
+  FileSystemItem,
+} from "@/client/components/extend/file-system-types";
 import { instrumentFolderGlyphUrl } from "@/client/components/icons/folder-glyph";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import {

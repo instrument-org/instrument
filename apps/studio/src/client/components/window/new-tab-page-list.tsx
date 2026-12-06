@@ -1,7 +1,7 @@
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
-} from "@/client/components/extend/file-system";
+} from "@/client/components/extend/file-system-icons";
 import { Favicon, PageFavicon } from "@/client/components/favicon";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Kbd } from "@/client/components/ui/kbd";

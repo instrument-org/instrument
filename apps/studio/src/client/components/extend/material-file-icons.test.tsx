@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from "vitest";
 
-import { resolveFileTypeIcon } from "@/client/components/extend/file-system";
+import { resolveFileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { loadMaterialFileIcons } from "@/client/components/extend/material-file-icons";
 
 beforeAll(async () => {

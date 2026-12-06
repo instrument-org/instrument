@@ -1,8 +1,6 @@
 import { computerHiddenFilesAtom, type FileTab } from "@/client/atoms/window";
-import {
-  FileSystemFolderGlyph,
-  formatTimestamp,
-} from "@/client/components/extend/file-system";
+import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
+import { formatTimestamp } from "@/client/components/extend/file-system-format";
 import { FileViewer } from "@/client/components/file-viewer";
 import { Button } from "@/client/components/ui/button";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";

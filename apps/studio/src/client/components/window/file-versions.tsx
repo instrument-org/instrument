@@ -1,5 +1,5 @@
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
-import { formatByteSize } from "@/client/components/extend/file-system";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { FileActionsMenuItems } from "@/client/components/file-actions-menu";
 import { ShownVersionContext } from "@/client/components/file-preview-fallback";
 import { OpenInAppButton } from "@/client/components/open-in-app";

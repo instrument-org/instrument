@@ -4,7 +4,7 @@ import { useShowChatFile } from "../../hooks/use-show-chat-file";
 import { getLanguageFromFilePath } from "../../lib/file-extension-to-language";
 import { filenameFromFilePath } from "../../lib/path-utils";
 import { CodeBlock } from "../code-block";
-import { FileTypeIcon } from "../extend/file-system";
+import { FileTypeIcon } from "../extend/file-system-icons";
 import { IconButton } from "../icon-button";
 import { useToolCallSession } from "./tool-call-session";
 import {

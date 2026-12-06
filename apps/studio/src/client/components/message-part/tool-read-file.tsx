@@ -3,7 +3,7 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
 import { filenameFromFilePath } from "../../lib/path-utils";
-import { FileTypeIcon } from "../extend/file-system";
+import { FileTypeIcon } from "../extend/file-system-icons";
 import { IconButton } from "../icon-button";
 import { ImageWithFallback } from "../image-with-fallback";
 import { StepSentence } from "./step-sentence";

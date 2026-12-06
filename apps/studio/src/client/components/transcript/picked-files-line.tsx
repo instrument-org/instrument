@@ -6,7 +6,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 
-import { FileTypeIcon } from "../extend/file-system";
+import { FileTypeIcon } from "../extend/file-system-icons";
 import { ImageWithFallback } from "../image-with-fallback";
 import { useTranscriptHostPaths } from "./transcript-data";
 

@@ -1,7 +1,7 @@
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { targetOfAddress } from "@/client/bookmarks/address";
 import { PageFavicon } from "@/client/components/favicon";
-import { FileSystemFolderGlyph } from "@/client/components/extend/file-system";
+import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { cn } from "@/client/lib/utils";
 import {

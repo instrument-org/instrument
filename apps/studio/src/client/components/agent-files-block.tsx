@@ -21,7 +21,7 @@ import { fork } from "radashi";
 import { useContext } from "react";
 
 import { type CardVersion } from "./card-version";
-import { FileTypeIcon } from "./extend/file-system";
+import { FileTypeIcon } from "./extend/file-system-icons";
 import { FolderRowCard, UnreachableFileRowCard } from "./file-preview-card";
 import { FilesGrid, rowCardLayout } from "./files-grid";
 import { FilesLayoutContext } from "./files-layout-context";

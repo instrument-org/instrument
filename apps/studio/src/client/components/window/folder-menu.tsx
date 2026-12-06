@@ -1,8 +1,8 @@
-import {
-  type FileSystemItem,
-  type FileSystemSortKey,
-  type FileSystemSortState,
-} from "@/client/components/extend/file-system";
+import type {
+  FileSystemItem,
+  FileSystemSortKey,
+  FileSystemSortState,
+} from "@/client/components/extend/file-system-types";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { listingKeys } from "@/client/components/extend/file-system-keys";
 import { IconWithFallback } from "@/client/components/icon-with-fallback";

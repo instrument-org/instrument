@@ -32,7 +32,7 @@ import {
   rootItems,
 } from "@/shared/bookmarks";
 import { folderHref } from "@/shared/computer-href";
-import { FileSystemFolderGlyph } from "@/client/components/extend/file-system";
+import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { StarIcon } from "@phosphor-icons/react/Star";
 import { useAtomValue } from "jotai";

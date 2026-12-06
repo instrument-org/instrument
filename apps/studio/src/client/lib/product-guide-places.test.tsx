@@ -67,7 +67,7 @@ import {
 import { type WindowTabs } from "@/client/components/window/tab-model";
 import { WindowSpaceMenu } from "@/client/components/window/window-space-menu";
 import { HeldTabsContext } from "@/client/components/window/window-tabs";
-import { type FileSystemItem } from "@/client/components/extend/file-system";
+import type { FileSystemItem } from "@/client/components/extend/file-system-types";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { APP_PROTOCOL } from "@instrument-org/shared";
 import { MessageBubble } from "@/client/components/user-message";

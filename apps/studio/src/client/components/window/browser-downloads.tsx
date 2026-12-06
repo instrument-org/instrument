@@ -1,4 +1,4 @@
-import { FileTypeIcon } from "@/client/components/extend/file-system";
+import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { OpenTargetIcon } from "@/client/components/open-target-icon";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";

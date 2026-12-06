@@ -1115,7 +1115,7 @@ describe("the picture", () => {
     expect(openTabPicture).toHaveBeenCalledWith(from, pageArea);
   });
 
-  it("grows into the pressed window when that is what leaves, and has nothing to do for a strip", async () => {
+  it("grows into the pressed window when that is what leaves", async () => {
     press(withUsedPage());
     moveTo(IN_THE_OPEN);
     await letGo();

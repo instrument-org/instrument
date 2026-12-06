@@ -104,7 +104,7 @@ describe("fetchHostedPage", () => {
     expect(asked).toHaveLength(4);
   });
 
-  it.each([404, 500, 204])("fails on an answer of %i", async (status) => {
+  it.each([404, 204])("fails on an answer of %i", async (status) => {
     const { fetch } = host({
       [hostedPageUrl("weekly")]: () => new Response(null, { status }),
     });

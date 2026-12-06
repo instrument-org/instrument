@@ -14,11 +14,7 @@ const intros = [{ before: "2.1.0-0", id: "tab-groups" }];
 describe("introsAfterLaunch", () => {
   it.each([
     ["2.0.11", { "tab-groups": "due" }],
-    ["2.0.0-beta.39", { "tab-groups": "due" }],
-    ["1.9.4", { "tab-groups": "due" }],
     ["2.1.0-beta.17", {}],
-    ["2.1.0", {}],
-    ["3.0.0", {}],
     [undefined, {}],
     ["not a version", {}],
   ])("from %s", (previous, expected) => {

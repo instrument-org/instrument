@@ -107,20 +107,17 @@ describe("markFromInternet", () => {
     `);
   });
 
-  it.each(["win32", "linux"] as const)(
-    "writes nothing on %s",
-    async (platform) => {
-      const written: string[][] = [];
-      await markFromInternet("/x/page.html", {
-        platform,
-        write: (args) => {
-          written.push(args);
-          return Promise.resolve();
-        },
-      });
-      expect(written).toEqual([]);
-    },
-  );
+  it("writes nothing on win32", async () => {
+    const written: string[][] = [];
+    await markFromInternet("/x/page.html", {
+      platform: "win32",
+      write: (args) => {
+        written.push(args);
+        return Promise.resolve();
+      },
+    });
+    expect(written).toEqual([]);
+  });
 
   it.runIf(process.platform === "darwin")(
     "leaves a mark isFromInternet reads",

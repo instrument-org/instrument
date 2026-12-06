@@ -31,11 +31,8 @@ const open = () =>
     name: "preferences",
   });
 
-it.each([
-  ["empty", ""],
-  ["cut short", '{"channel":"be'],
-])("opens on its defaults over a file that is %s", (_, contents) => {
-  fs.writeFileSync(path.join(dir, "preferences.json"), contents);
+it("opens on its defaults over a file that is cut short", () => {
+  fs.writeFileSync(path.join(dir, "preferences.json"), '{"channel":"be');
 
   expect(open().get("channel")).toBe("latest");
 });

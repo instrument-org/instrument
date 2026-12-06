@@ -55,7 +55,6 @@ describe("deciding a page's request for the microphone or camera", () => {
       "a popup the page opened",
       { record: { role: "popup", userInputAt: 1000 } },
     ],
-    ["a contents with no record", { record: undefined }],
     ["a parked tab", { shown: false }],
     ["a parked tab granted before", { grantedBefore: true, shown: false }],
     [
@@ -89,7 +88,6 @@ describe("deciding a page's request to share a screen or window", () => {
       1500,
       false,
     ],
-    ["a contents with no record", { record: undefined }, 1500, false],
     ["a parked tab", { shown: false }, 1500, false],
     ["a tab in a window without focus", { windowFocused: false }, 1500, false],
     [

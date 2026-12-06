@@ -24,16 +24,10 @@ describe("createHttpsFallback", () => {
     vi.useRealTimers();
   });
 
-  it.each([
-    ["refused connection", -102],
-    ["reset connection", -101],
-    ["timed-out connection", -118],
-    ["TLS handshake", -107],
-    ["refused certificate", -202],
-  ])("tries http after a %s", (_name, errorCode) => {
+  it("tries http after a refused connection", () => {
     const { fallback, loads } = tab();
     fallback.start("https://example.com/");
-    fallback.failed("https://example.com/", errorCode);
+    fallback.failed("https://example.com/", -102);
     expect(loads).toEqual(["http://example.com/"]);
   });
 

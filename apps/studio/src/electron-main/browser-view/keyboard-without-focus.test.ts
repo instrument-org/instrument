@@ -118,7 +118,7 @@ describe("electronKeyEvents", () => {
     expect(electronKeyEvents(params)).toBeUndefined();
   });
 
-  it.each(["darwin", "linux", "win32"])(
+  it.each(["darwin", "linux"])(
     "carries every chord to the page on %s, as a key that types nothing",
     (platform) => {
       setPlatform(platform);

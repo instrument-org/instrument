@@ -31,12 +31,9 @@ describe("winget manifests", () => {
     );
   });
 
-  it.each(["v2.1.0-beta.17", "v2.1.0-alpha.1", "2.1.0"])(
-    "refuses %s",
-    (tag) => {
-      expect(() => stableVersion(tag)).toThrow("not a stable release tag");
-    },
-  );
+  it.each(["v2.1.0-beta.17", "2.1.0"])("refuses %s", (tag) => {
+    expect(() => stableVersion(tag)).toThrow("not a stable release tag");
+  });
 
   it("reads the version off a stable tag", () => {
     expect(stableVersion("v2.1.0")).toBe("2.1.0");

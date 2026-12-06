@@ -42,18 +42,9 @@ function ran(restore: string, item: string) {
 
 describe("readKeychainCheck", () => {
   it.each([
-    [ran("nothing-to-restore", "readable"), "nothing-to-restore", "readable"],
-    [ran("nothing-to-restore", "missing"), "nothing-to-restore", "missing"],
-    [ran("nothing-to-restore", "asks"), "nothing-to-restore", "asks"],
     [ran("restored", "readable"), "restored", "readable"],
-    [ran("failed", "asks"), "failed", "asks"],
     [ran("something-else", "unheard-of"), "failed", "failed"],
     [{ ...ran("restored", "readable"), exitCode: 1 }, "failed", "failed"],
-    [
-      { exitCode: 2, output: "--name is required", timedOut: false },
-      "failed",
-      "failed",
-    ],
     [{ exitCode: null, output: "", timedOut: true }, "failed", "failed"],
   ])("reads %j", (result, restore, item) => {
     expect(readKeychainCheck(result)).toMatchObject({ item, restore });

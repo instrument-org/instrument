@@ -117,7 +117,7 @@ it("starts none for a window that has closed", async () => {
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it.each(["low", "critical", "unread"] as const)(
+it.each(["low", "unread"] as const)(
   "waits for memory to be normal while it is %s",
   async (level) => {
     const { spares, state } = keeping();

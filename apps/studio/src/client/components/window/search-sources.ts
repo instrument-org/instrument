@@ -55,7 +55,8 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
  * and the one that goes by a page or file in front,
  * the tabs open in them but the one in front, a new tab nobody has written
  * in, the one its group goes by, and a chat's, which the chat's own row goes
- * to, the chats but the ones a group goes by, the projects, the
+ * to, the chats but the ones a group goes by and the archived ones not
+ * kept as a bookmark, the projects, the
  * Files sidebar's folders, the files opened lately, and the bookmarks and
  * pages visited. A tab on a page or file one of those rows lists is left to
  * that row, which says the tab is open (Switch to tab), so the page or file
@@ -192,8 +193,14 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
     ];
   });
 
+  // An archived chat is found in the chat list's search, unless it is kept
+  // as a bookmark.
   const chatsNamed: NamedOf<"chat">[] = chats
-    .filter((chat) => !chatsLeading.has(chat.id))
+    .filter(
+      (chat) =>
+        !chatsLeading.has(chat.id) &&
+        (!chat.archived || bookmarkedChats.has(chat.id)),
+    )
     .map((chat) => ({
       id: `chat:${chat.id}`,
       name: chat.title,

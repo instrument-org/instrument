@@ -390,6 +390,24 @@ describe("a name one wrong letter away", () => {
   });
 });
 
+describe("an archived chat", () => {
+  it("is left out of what the words find", async () => {
+    shell.chats = [REVIEW, { ...PHONE, archived: true }, FARMERS];
+    renderWithProviders(<MenuRows words="wireframes" />);
+
+    await screen.findByRole("button", { name: REVIEW.title });
+    expect(listed()).toMatchInlineSnapshot(`
+      [
+        "# Top result",
+        "wireframes",
+        "# Chats",
+        "Review the wireframes",
+        "Search the web for “wireframes”",
+      ]
+    `);
+  });
+});
+
 describe("the command menu with nothing typed", () => {
   it("lists the chats talked to last, newest first, then All chats and a few commands", async () => {
     renderWithProviders(<MenuRows words="" />);

@@ -100,6 +100,7 @@ export function TabLocationRow({
   onForward,
   onSite,
   onVisit,
+  tabId,
   reload,
   title,
   trailing,
@@ -136,6 +137,8 @@ export function TabLocationRow({
   onSite?: (url: string) => void;
   /** Where a screen typed into the field goes, for a row over a tab the router does not follow. */
   onVisit?: (href: string) => void;
+  /** The group's tab the row is over, beside which the site card asks for skills. */
+  tabId?: string;
   /** A page's reload, beside the arrows where a browser keeps it. */
   reload?: ReactNode;
   /** What a bookmark of the tab is called until renamed; the place's own name unless given (a page's title). */
@@ -321,7 +324,11 @@ export function TabLocationRow({
               location.kind === "newTab" ||
               location.kind === "newChat" ||
               isWebStart ? undefined : (
-                <Field location={location} {...(onVisit ? { onVisit } : {})} />
+                <Field
+                  location={location}
+                  {...(onVisit ? { onVisit } : {})}
+                  {...(tabId === undefined ? {} : { tabId })}
+                />
               )
             }
           />
@@ -434,9 +441,11 @@ export function TabRowControl({
 function Field({
   location,
   onVisit,
+  tabId,
 }: {
   location: TabLocation;
   onVisit?: (href: string) => void;
+  tabId?: string;
 }) {
   // The disks the sidebar lists, which name where a path outside the home
   // folder starts. Asked for only where a path is on screen, and answered
@@ -510,7 +519,7 @@ function Field({
         {isExtensionPage ? (
           <ExtensionPageBadge url={location.url} />
         ) : (
-          <SiteInfo onVisit={onVisit} url={location.url} />
+          <SiteInfo onVisit={onVisit} tabId={tabId} url={location.url} />
         )}
         <span className="min-w-0 flex-1 truncate select-text">
           <span className="text-muted-foreground">{host}</span>

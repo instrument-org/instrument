@@ -46,6 +46,7 @@ import { ScreenToolsRow, useRowSlots } from "./row-slots";
 import { PlanSignInBar } from "./plan-sign-in";
 import { SiteSignInBar } from "./site-sign-in";
 import { ConnectBanner } from "./connect-banner";
+import { SkillOffer } from "./skill-offer";
 import { BrowserExtensionButtons } from "./browser-extension-buttons";
 import { PageAgentOverlay } from "./page-agent-overlay";
 import { PageWaitBanner } from "./page-wait-banner";
@@ -379,6 +380,7 @@ export function GroupItem({
           onForward={goForward}
           onSite={openHere}
           onVisit={visitHere}
+          tabId={up.id}
           {...(up.kind === "page" ? { title: up.title } : {})}
           {...rowProps}
           {...(isReloaded
@@ -483,7 +485,9 @@ export function GroupItem({
             {sidePanel}
             <SiteSignInBar tabId={up.id} />
             <PlanSignInBar tabId={up.id} />
-            <ConnectBanner tabId={up.id} url={up.url} />
+            <SkillOffer tabId={up.id} url={up.url}>
+              <ConnectBanner tabId={up.id} url={up.url} />
+            </SkillOffer>
             <PageWaitBanner askingChat={chatId} tab={up} />
           </>
         }

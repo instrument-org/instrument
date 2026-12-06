@@ -7,11 +7,13 @@ import { SiteInfo } from "./site-info";
 const { mocks } = vi.hoisted(() => ({
   mocks: {
     addSite: vi.fn<(input: object) => Promise<unknown>>(),
+    ask: vi.fn(),
     markWebSignedIn: vi.fn<(input: object) => Promise<unknown>>(),
     ownApps: vi.fn<() => unknown[]>(),
     service: vi.fn<() => Promise<unknown>>(),
     setUp: vi.fn<(input: object) => Promise<unknown>>(),
     siteName: vi.fn<() => Promise<unknown>>(),
+    siteSkills: vi.fn<() => Promise<unknown> | undefined>(),
     standing: vi.fn<() => string | undefined>(),
     startPlan: vi.fn(),
   },
@@ -63,7 +65,33 @@ vi.mock("@/client/rpc/client", () => {
       browsingData: {
         site: { queryOptions: () => query("site", { cookies: 0 }) },
       },
+      skillOffers: {
+        ofSite: {
+          queryOptions: () => ({
+            queryFn: () => mocks.siteSkills() ?? Promise.resolve(null),
+            queryKey: ["ofSite"],
+          }),
+        },
+      },
+      workspace: {
+        skill: {
+          list: {
+            queryOptions: (options: object) => ({
+              ...options,
+              ...query("skills", [{ id: "docx", name: "docx" }]),
+            }),
+          },
+        },
+      },
     },
+  };
+});
+
+vi.mock("./context", async (importOriginal) => {
+  const { createContext } = await import("react");
+  return {
+    ...(await importOriginal<object>()),
+    WindowContext: createContext({ ask: mocks.ask }),
   };
 });
 
@@ -407,5 +435,64 @@ describe("the card of a site the directory doesn't list", () => {
     });
     expect(within(card).queryByRole("button", { name: "Add" })).toBeNull();
     expect(mocks.siteName).not.toHaveBeenCalled();
+  });
+});
+
+describe("a site that publishes skills", () => {
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) {
+      mock.mockReset();
+    }
+    mocks.ownApps.mockReturnValue([]);
+    mocks.service.mockResolvedValue(null);
+    mocks.siteSkills.mockResolvedValue({
+      from: "docs.example",
+      skills: [
+        {
+          description: "Take payments.",
+          name: "payments",
+          source: "https://docs.example/payments/SKILL.md",
+        },
+        {
+          description: "Refund orders.",
+          name: "refunds",
+          source: "https://docs.example/refunds/SKILL.md",
+        },
+        {
+          description: "Edit Word documents.",
+          name: "docx",
+          source: "https://docs.example/docx/SKILL.md",
+        },
+      ],
+    });
+  });
+
+  it("shows its count beside the address once, and adds the skills picked in its card", async () => {
+    renderWithProviders(<SiteInfo url="https://docs.example/guide" />);
+    // The skill the workspace already has is left out of the count.
+    fireEvent.click(await screen.findByRole("button", { name: "2 skills" }));
+    const card = await screen.findByRole("dialog");
+    expect(within(card).getByText("Skills from this site")).toBeTruthy();
+    fireEvent.click(within(card).getByRole("checkbox", { name: /refunds/ }));
+    fireEvent.click(within(card).getByRole("button", { name: "Add 1 skill" }));
+    expect(mocks.ask).toHaveBeenCalledWith(
+      "Add the skill at https://docs.example/refunds/SKILL.md to my skills.",
+      { from: undefined },
+    );
+  });
+
+  it("lists them as a row of the card", async () => {
+    const card = await openCard(
+      "https://docs.example/guide",
+      "View site information",
+    );
+    fireEvent.click(
+      await within(card).findByRole("button", {
+        name: /2 skills from this site/,
+      }),
+    );
+    expect(
+      within(card).getByRole("button", { name: "Add skills" }),
+    ).toHaveProperty("disabled", true);
   });
 });

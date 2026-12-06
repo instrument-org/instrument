@@ -28,13 +28,22 @@ import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CertificateIcon } from "@phosphor-icons/react/Certificate";
 import { CookieIcon } from "@phosphor-icons/react/Cookie";
+import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { InfoIcon } from "@phosphor-icons/react/Info";
 import { LockSimpleIcon } from "@phosphor-icons/react/LockSimple";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
-import { type ComponentType, type ReactNode, useRef, useState } from "react";
+import { atom, useAtom } from "jotai";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { AppIcon } from "./app-icon";
 import { appsOfPage } from "./app-visits";
@@ -46,29 +55,34 @@ import { addOfferLine, useAddOnSite } from "./connect-banner";
 import { SiteSettings, usePageCaptures } from "./page-capture-mark";
 import { useSiteSignIn } from "./site-sign-in";
 import { useAppTest } from "./use-app-test";
+import { SkillChooser, useAddSkills, useSkillsToOffer } from "./skill-offer";
 import { useOwnApps } from "./use-own-apps";
 import { useShowAppPage } from "./use-show-app-page";
 import { Added, Connected, WebsiteAndPlan } from "./website-and-plan";
 
 type Service = NonNullable<RPCOutput["apps"]["serviceAt"]>;
 type OwnApp = ReturnType<typeof useOwnApps>[number];
-type Page = "certificate" | "connection" | "main";
+type Page = "certificate" | "connection" | "main" | "skills";
 
 /**
  * The control at the start of a page's address field and the card it opens
  * about the site, where a browser keeps its page info: the app the site
- * belongs to, or Add for one, the connection and its certificate, the site's cookies, and
- * the camera and microphone once the site has asked for them. An app the
+ * belongs to, or Add for one, the skills the site publishes, the connection and its
+ * certificate, the site's cookies, and the camera and microphone once the site has asked
+ * for them. An app the
  * person added wears its chip, gray while it can't be used here; a site the
  * directory knows wears the same chip gray; plain http and a certificate let
  * through say Not secure; every other page wears the site controls glyph.
  */
 export function SiteInfo({
   onVisit,
+  tabId,
   url,
 }: {
   /** Goes to an app address in place, a step Back undoes; with none, an app's page comes up as its own tab. */
   onVisit?: ((href: string) => void) | undefined;
+  /** The group's tab the page is in, beside which the site's skills are asked for. */
+  tabId?: string | undefined;
   url: string;
 }) {
   const [isOpen, setOpen] = useState(false);
@@ -106,6 +120,16 @@ export function SiteInfo({
       staleTime: 60_000,
     }),
   );
+  const { data: siteSkillsOffer } = useQuery(
+    rpcClient.skillOffers.ofSite.queryOptions({
+      input: parsed?.protocol === "https:" ? { url: parsed.origin } : skipToken,
+      refetchOnWindowFocus: false,
+      retry: false,
+      staleTime: Infinity,
+    }),
+  );
+  const siteSkills = useSkillsToOffer(siteSkillsOffer) ?? [];
+  const addSkills = useAddSkills(tabId);
   if (!parsed || !isWeb) {
     return null;
   }
@@ -228,6 +252,15 @@ export function SiteInfo({
               )}
               <ConnectionWarning connection={connection} host={parsed.host} />
               <div className="px-1.5 pb-1.5">
+                {siteSkills.length > 0 && addSkills !== undefined && (
+                  <Row
+                    Icon={CubeIcon}
+                    label={skillsLine(siteSkills.length)}
+                    onClick={() => {
+                      go("skills");
+                    }}
+                  />
+                )}
                 {connection === "secure" && parsed.protocol === "https:" && (
                   <Row
                     Icon={LockSimpleIcon}
@@ -256,6 +289,17 @@ export function SiteInfo({
               </div>
               <CaptureRows origin={parsed.origin} />
             </>
+          ) : page === "skills" ? (
+            <>
+              <SubpageHead onBack={back} title="Skills from this site" />
+              <SkillChooser
+                onAdd={(chosen) => {
+                  open(false);
+                  addSkills?.(chosen);
+                }}
+                skills={siteSkills}
+              />
+            </>
           ) : page === "connection" ? (
             <>
               <SubpageHead onBack={back} title="Connection is secure" />
@@ -283,6 +327,17 @@ export function SiteInfo({
           )}
         </PopoverContent>
       </Popover>
+      {siteSkills.length > 0 && addSkills !== undefined && (
+        <SkillsFlash
+          count={siteSkills.length}
+          key={parsed.origin}
+          onOpen={() => {
+            open(true);
+            setPage("skills");
+          }}
+          origin={parsed.origin}
+        />
+      )}
       <Dialog onOpenChange={setDataOpen} open={isDataOpen}>
         {isDataOpen && (
           <SiteDataDialog
@@ -295,6 +350,71 @@ export function SiteInfo({
         )}
       </Dialog>
     </>
+  );
+}
+
+function skillsLine(count: number) {
+  return count === 1
+    ? "1 skill from this site"
+    : `${count} skills from this site`;
+}
+
+/** The sites whose skills count has shown beside the address in this window. */
+const skillsFlashedAtom = atom<ReadonlySet<string>>(new Set<string>());
+/** How long the skills count stays beside the address, in milliseconds. */
+const SKILLS_FLASH_MS = 4_000;
+
+/**
+ * The count of a site's skills, shown beside the address for a moment the
+ * first time the window lands on the site, so a site that publishes skills
+ * says so once without a strip over the page. Pressing it opens the site
+ * card at its skills.
+ */
+function SkillsFlash({
+  count,
+  onOpen,
+  origin,
+}: {
+  count: number;
+  onOpen: () => void;
+  origin: string;
+}) {
+  const [flashed, setFlashed] = useAtom(skillsFlashedAtom);
+  const [isShown, setShown] = useState(() => !flashed.has(origin));
+  const isReduced = useReducedMotion() === true;
+  useEffect(() => {
+    if (!isShown) {
+      return;
+    }
+    setFlashed((current) => new Set(current).add(origin));
+    const timer = setTimeout(() => {
+      setShown(false);
+    }, SKILLS_FLASH_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isShown, origin, setFlashed]);
+  return (
+    <AnimatePresence initial={!isReduced}>
+      {isShown && (
+        <motion.span
+          animate={{ opacity: 1, width: "auto" }}
+          className="flex shrink-0 overflow-hidden"
+          exit={{ opacity: 0, width: 0 }}
+          initial={{ opacity: 0, width: 0 }}
+          transition={{ duration: isReduced ? 0 : 0.3, ease: [0.2, 0, 0, 1] }}
+        >
+          <button
+            className="mr-2 flex cursor-default items-center gap-1 rounded-full bg-foreground/8 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-foreground/80 hover:bg-foreground/12"
+            onClick={onOpen}
+            type="button"
+          >
+            <CubeIcon className="size-3" />
+            {count === 1 ? "1 skill" : `${count} skills`}
+          </button>
+        </motion.span>
+      )}
+    </AnimatePresence>
   );
 }
 

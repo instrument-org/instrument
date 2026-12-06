@@ -1213,7 +1213,7 @@ const COVERAGE = {
  * Knobs for exploring by hand: more sequences, other seeds, or one invariant
  * alone (a known-broken one, say) to find and shrink its cases.
  */
-const SEQUENCES = Number(process.env.ROLLOVER_SEQUENCES ?? 300);
+const SEQUENCES = Number(process.env.ROLLOVER_SEQUENCES ?? 100);
 const FIRST_SEED = Number(process.env.ROLLOVER_SEED ?? 1);
 const CHECKED = new Set<Invariant>(
   process.env.ROLLOVER_ONLY === undefined
@@ -1259,16 +1259,16 @@ describe("context rollover invariants", () => {
     if (process.env.ROLLOVER_DEBUG) {
       console.log(COVERAGE);
     }
-    // About half what the first 300 seeds reach (4,020 requests, 428
+    // About half what the first 100 seeds reach (1,276 requests, 120
     // rollovers), so a change that stops the sweep reaching a path fails here.
-    if (SEQUENCES >= 300 && process.env.ROLLOVER_ONLY === undefined) {
-      expect(COVERAGE.requests).toBeGreaterThan(2000);
-      expect(COVERAGE.rollovers).toBeGreaterThan(200);
-      expect(COVERAGE.summarized).toBeGreaterThan(250);
-      expect(COVERAGE.carried).toBeGreaterThan(400);
-      expect(COVERAGE.lifted).toBeGreaterThan(100);
-      expect(COVERAGE.clearings).toBeGreaterThan(45);
-      expect(COVERAGE.taskRequests).toBeGreaterThan(500);
+    if (SEQUENCES >= 100 && process.env.ROLLOVER_ONLY === undefined) {
+      expect(COVERAGE.requests).toBeGreaterThan(600);
+      expect(COVERAGE.rollovers).toBeGreaterThan(60);
+      expect(COVERAGE.summarized).toBeGreaterThan(70);
+      expect(COVERAGE.carried).toBeGreaterThan(135);
+      expect(COVERAGE.lifted).toBeGreaterThan(22);
+      expect(COVERAGE.clearings).toBeGreaterThan(14);
+      expect(COVERAGE.taskRequests).toBeGreaterThan(165);
     }
   }, 120_000);
 

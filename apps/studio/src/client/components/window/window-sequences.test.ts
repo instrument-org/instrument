@@ -12,9 +12,10 @@ import {
 vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
 
 /**
- * Off unless `WINDOW_SEQUENCES` gives the number of sequences to run;
- * `WINDOW_SEQUENCES_SEED` picks other ones. Run after a change to how tabs or
- * groups move between windows, or how a window closes or comes back:
+ * Runs 200 sequences, or as many as `WINDOW_SEQUENCES` gives;
+ * `WINDOW_SEQUENCES_SEED` picks other ones. Run thousands
+ * after a change to how tabs or groups move between windows, or how a window
+ * closes or comes back:
  *
  *   WINDOW_SEQUENCES=25000 pnpm --filter @instrument-org/studio exec vitest run src/client/components/window/window-sequences.test.ts
  */
@@ -30,7 +31,7 @@ function play(actions: readonly WindowAction[]) {
   return windows;
 }
 
-it.runIf(env.WINDOW_SEQUENCES)(
+it(
   "no sequence of actions across windows breaks a rule",
   { timeout: 600_000 },
   () => {
@@ -40,7 +41,7 @@ it.runIf(env.WINDOW_SEQUENCES)(
         (actions) => !play(actions).steps.at(-1)?.violations.length,
       ),
       {
-        numRuns: Number(env.WINDOW_SEQUENCES),
+        numRuns: Number(env.WINDOW_SEQUENCES ?? 200),
         seed: Number(env.WINDOW_SEQUENCES_SEED ?? 1),
       },
     );

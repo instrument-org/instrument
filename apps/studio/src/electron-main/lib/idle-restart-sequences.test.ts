@@ -20,7 +20,7 @@ import {
  * recorded as `recordAutomaticInstall` records it. The rules are checked
  * against what really held over time, never against the policy's own state.
  *
- * Off unless `RESTART_SEQUENCES` gives the number of sequences to run;
+ * Runs 200 sequences, or as many as `RESTART_SEQUENCES` gives;
  * `RESTART_SEQUENCES_SEED` picks other ones:
  *
  *   RESTART_SEQUENCES=5000 pnpm --filter @instrument-org/studio exec vitest run src/electron-main/lib/idle-restart-sequences.test.ts
@@ -299,7 +299,7 @@ function play(stretches: readonly Stretch[]): Computer {
   return computer;
 }
 
-it.runIf(env.RESTART_SEQUENCES)(
+it(
   "no stretch of a computer's life breaks a restart rule",
   { timeout: 600_000 },
   () => {
@@ -309,7 +309,7 @@ it.runIf(env.RESTART_SEQUENCES)(
         (stretches) => !play(stretches).steps.at(-1)?.violations.length,
       ),
       {
-        numRuns: Number(env.RESTART_SEQUENCES),
+        numRuns: Number(env.RESTART_SEQUENCES ?? 200),
         seed: Number(env.RESTART_SEQUENCES_SEED ?? 1),
       },
     );

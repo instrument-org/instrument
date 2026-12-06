@@ -65,7 +65,7 @@ function listen(
 }
 
 /** Long enough for the first read and the watchers behind it. */
-const settled = () => new Promise((resolve) => setTimeout(resolve, 600));
+const settled = () => new Promise((resolve) => setTimeout(resolve, 250));
 
 async function write(relative: string, text: string) {
   const file = path.join(dir, relative);

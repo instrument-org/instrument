@@ -86,6 +86,7 @@ export function PaneTabs({
   onSelect,
   newMenu,
   onTabPress,
+  pressedId,
   reopen,
   tabs,
   taskTitles,
@@ -111,6 +112,8 @@ export function PaneTabs({
   onSelect: (id: string) => void;
   /** A press on a tab, by its strip key, which may become a drag. */
   onTabPress?: (key: string, event: React.PointerEvent<HTMLElement>) => void;
+  /** A tab whose page a press put up ahead of the render, drawn selected in the strip until the render makes it `chosenId`. */
+  pressedId?: string | undefined;
   /** What a right click on the plus offers: the tabs and groups closed lately (`RecentlyClosedMenu`). */
   newMenu?: ReactNode;
   /** The last thing the window closed back, as Shift+Cmd+T does; with it, the row's empty space has the window's menu. */
@@ -362,7 +365,7 @@ export function PaneTabs({
         : {}),
     };
   });
-  const chosen = tabs.find((tab) => tab.id === chosenId);
+  const chosen = tabs.find((tab) => tab.id === (pressedId ?? chosenId));
   const menuTab = menu ? tabOf(menu.key) : undefined;
 
   return (

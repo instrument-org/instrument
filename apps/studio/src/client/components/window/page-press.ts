@@ -95,18 +95,34 @@ export function isPageAsking(
   return lists.some((list) => list?.some((each) => each.targetId === targetId));
 }
 
+/** A tab drawn chosen in its strip ahead of the render, with the tab its side drew up when it was pressed. */
+export type ChosenAhead = { from: string | undefined; id: string };
+
+/**
+ * The tab a press put up ahead of the render, while the side still draws
+ * up the tab it was pressed from; none once a render has drawn another.
+ */
+export function pressedAhead(
+  ahead: ChosenAhead | undefined,
+  up: string | undefined,
+): string | undefined {
+  return ahead !== undefined && ahead.from === up ? ahead.id : undefined;
+}
+
 /**
  * Selects the pressed tab, putting its page up from the press when
  * `pagesToSwap` and the pool allow: the selection is then a transition, so
  * the frame showing the page is drawn before the render, and the leaving
  * tab's row (its address, reload and controls, all still the leaving page's
- * until the render) takes no input meanwhile. Otherwise the selection is the
- * ordinary synchronous one.
+ * until the render) takes no input meanwhile, and the strip is told to draw
+ * the arriving tab chosen in the same frame (`markChosen`). Otherwise the
+ * selection is the ordinary synchronous one.
  */
 export function selectPressedTab({
   isUp,
   layoutWidth,
   leavingScreen,
+  markChosen,
   select,
   swap,
 }: {
@@ -115,7 +131,14 @@ export function selectPressedTab({
   /** The arriving page's slot's (see showOverSlot). */
   layoutWidth: number | undefined;
   /** The leaving tab's screen, whose row belongs to the leaving page until the render. */
-  leavingScreen: HTMLElement | null;
+  leavingScreen: null | Pick<HTMLElement, "inert">;
+  /**
+   * Told true once the arriving page is up ahead of the render, for an
+   * urgent update that draws its tab chosen in the strip, and false when a
+   * render undoes the press. A press that held is left for the strip to drop
+   * once it draws another tab up.
+   */
+  markChosen: (isChosen: boolean) => void;
   select: () => void;
   swap: ReturnType<typeof pagesToSwap>;
 }) {
@@ -139,13 +162,22 @@ export function selectPressedTab({
   const isShown = showInPlaceOf(arriving, leaving, {
     isUp,
     layoutWidth,
-    onSettled: () => {
+    onSettled: (isSwitched) => {
       if (isQuieted) {
         leavingScreen.inert = false;
       }
+      // A switch that held leaves the strip to draw the arriving tab up as
+      // its own render reaches it, which can be a commit after this one.
+      if (!isSwitched) {
+        markChosen(false);
+      }
     },
   });
-  if (isShown && isQuieted) {
+  if (!isShown) {
+    return;
+  }
+  if (isQuieted) {
     leavingScreen.inert = true;
   }
+  markChosen(true);
 }

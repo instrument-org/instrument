@@ -46,7 +46,13 @@ import {
 } from "react";
 
 import { type PageChromeSlots, withAgentLayoutWidth } from "./browser-tabs";
-import { isPageAsking, pagesToSwap, selectPressedTab } from "./page-press";
+import {
+  type ChosenAhead,
+  isPageAsking,
+  pagesToSwap,
+  pressedAhead,
+  selectPressedTab,
+} from "./page-press";
 import { tabCarryViewAtom } from "./tab-carry-view";
 import { useWindow } from "./context";
 import { FeedbackButton } from "./feedback-button";
@@ -718,6 +724,16 @@ function SideCard({
       : undefined;
   const { tabs } = side;
   const up = tabs.find((tab) => tab.id === side.up);
+  // A tab whose page a press put up ahead of the render (`page-press.ts`),
+  // set outside the press's transition so the strip draws it chosen in the
+  // frame its page comes up. It goes once the side draws another tab up,
+  // which for a switch that held is the arriving one: the window's page can
+  // settle the press a commit before the side catches up.
+  const [chosenAhead, setChosenAhead] = useState<ChosenAhead>();
+  const pressedId = pressedAhead(chosenAhead, up?.id);
+  if (chosenAhead !== undefined && pressedId === undefined) {
+    setChosenAhead(undefined);
+  }
   const cardRef = useRef<HTMLDivElement>(null);
   const strip = () =>
     cardRef.current?.querySelector<HTMLElement>("[data-group-tabs]");
@@ -1007,6 +1023,9 @@ function SideCard({
           cardRef.current?.querySelector<HTMLElement>(
             `[${SCREEN_UP}] > :first-child`,
           ) ?? null,
+        markChosen: (isChosen) => {
+          setChosenAhead(isChosen ? { from: up?.id, id } : undefined);
+        },
         select: () => {
           windowTabs.select(id);
         },
@@ -1156,6 +1175,7 @@ function SideCard({
           newMenu={<RecentlyClosedMenu />}
           reopen={shell.reopenTab}
           onTabPress={stripWays.onTabPress}
+          pressedId={drawn.chosenId === undefined ? pressedId : undefined}
           side={sideIndex}
           split={split}
           tabs={drawn.tabs}

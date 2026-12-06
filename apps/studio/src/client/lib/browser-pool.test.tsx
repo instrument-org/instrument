@@ -988,7 +988,7 @@ describe("a page put up on a tab's press", () => {
     setPaintHost(behind, leavingSlot);
     showOverSlot(target, inlineBounds, arrivingSlot);
     settlePress(target);
-    expect(onSettled).toHaveBeenCalledOnce();
+    expect(onSettled.mock.calls).toEqual([[true]]);
     expect(shown().arriving).toBe("700px 1");
 
     // The press left no claim behind: the slot letting go parks the page.
@@ -1009,7 +1009,7 @@ describe("a page put up on a tab's press", () => {
     press();
     isUp = false;
     settlePress(behind);
-    expect(onSettled).toHaveBeenCalledOnce();
+    expect(onSettled.mock.calls).toEqual([[false]]);
     expect(shown()).toMatchInlineSnapshot(`
       {
         "arriving": "0px 0.001",

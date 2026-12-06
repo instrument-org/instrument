@@ -1949,7 +1949,7 @@ let pressed:
       /** Whether the window's tabs have `arriving` up. */
       isUp: () => boolean;
       leaving: BrowserTargetId;
-      onSettled: () => void;
+      onSettled: (isSwitched: boolean) => void;
     }
   | undefined;
 
@@ -2014,8 +2014,8 @@ export function showInPlaceOf(
     isUp: () => boolean;
     /** The arriving page's slot's own (see showOverSlot). */
     layoutWidth: number | undefined;
-    /** Called once a render has settled the press, or undone it. */
-    onSettled: () => void;
+    /** Called once a render has settled the press (true when it switched to `arriving`) or undone it (false). */
+    onSettled: (isSwitched: boolean) => void;
   },
 ): boolean {
   const claim = shownClaim(leaving);
@@ -2052,7 +2052,8 @@ export function settlePress(shown: BrowserTargetId | undefined) {
     return;
   }
   const { arriving, isUp, leaving, onSettled } = pressed;
-  if (isUp() !== (shown === arriving)) {
+  const isSwitched = shown === arriving;
+  if (isUp() !== isSwitched) {
     return;
   }
   pressed = undefined;
@@ -2066,7 +2067,7 @@ export function settlePress(shown: BrowserTargetId | undefined) {
   if (slotClaims.has(leaving)) {
     placeGuest(leaving);
   }
-  onSettled();
+  onSettled(isSwitched);
 }
 
 /** The claim of the slot showing a page, when one does. */

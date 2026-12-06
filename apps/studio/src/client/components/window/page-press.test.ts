@@ -1,9 +1,32 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isPageAsking, pagesToSwap, type PressFacts } from "./page-press";
+import {
+  isPageAsking,
+  pagesToSwap,
+  pressedAhead,
+  type PressFacts,
+  selectPressedTab,
+} from "./page-press";
+
+const pool = vi.hoisted(() => ({
+  canShow: true,
+  isShown: true,
+  onSettled: undefined as ((isSwitched: boolean) => void) | undefined,
+}));
+vi.mock("@/client/lib/browser-pool", () => ({
+  canShowInPlaceOf: () => pool.canShow,
+  showInPlaceOf: (
+    _arriving: string,
+    _leaving: string,
+    { onSettled }: { onSettled: (isSwitched: boolean) => void },
+  ) => {
+    pool.onSettled = onSettled;
+    return pool.isShown;
+  },
+}));
 
 vi.mock("@/client/rpc/client", () => {
   const live = (name: string) => ({
@@ -124,5 +147,96 @@ describe("isPageAsking", () => {
     },
   ])("says $expected when $case", ({ expected, lists }) => {
     expect(isPageAsking(cached(lists), target)).toBe(expected);
+  });
+});
+
+describe("selectPressedTab", () => {
+  let selected = false;
+  const marks: boolean[] = [];
+  const press = (facts: { isUp?: boolean } = {}) => {
+    const leavingScreen = { inert: false };
+    selectPressedTab({
+      isUp: () => selected && facts.isUp !== false,
+      layoutWidth: undefined,
+      leavingScreen,
+      markChosen: (isChosen) => {
+        marks.push(isChosen);
+      },
+      select: () => {
+        selected = true;
+      },
+      swap: pagesToSwap(swapping),
+    });
+    return leavingScreen;
+  };
+
+  beforeEach(() => {
+    selected = false;
+    marks.length = 0;
+    Object.assign(pool, { canShow: true, isShown: true, onSettled: undefined });
+  });
+
+  it("draws the pressed tab chosen with its page up, and leaves a switch that held to the strip", () => {
+    const leavingScreen = press();
+    expect(selected).toBe(true);
+    expect(leavingScreen.inert).toBe(true);
+    expect(marks).toEqual([true]);
+
+    // The window's page can settle a commit before the strip draws the
+    // arriving tab up, so the strip keeps it chosen until it does.
+    pool.onSettled?.(true);
+    expect(leavingScreen.inert).toBe(false);
+    expect(marks).toEqual([true]);
+  });
+
+  it("draws the tab up again when a render undoes the press", () => {
+    const leavingScreen = press();
+    pool.onSettled?.(false);
+    expect(leavingScreen.inert).toBe(false);
+    expect(marks).toEqual([true, false]);
+  });
+
+  it.each([
+    {
+      case: "the pool cannot put the page up",
+      facts: {},
+      pooled: { canShow: false },
+    },
+    {
+      case: "the pool refuses the swap",
+      facts: {},
+      pooled: { isShown: false },
+    },
+    {
+      case: "the tabs refuse the selection",
+      facts: { isUp: false },
+      pooled: {},
+    },
+  ])("leaves the strip to the render when $case", ({ facts, pooled }) => {
+    Object.assign(pool, pooled);
+    const leavingScreen = press(facts);
+    expect(selected).toBe(true);
+    expect(leavingScreen.inert).toBe(false);
+    expect(marks).toEqual([]);
+  });
+});
+
+describe("pressedAhead", () => {
+  const pressed = { from: "a", id: "b" };
+
+  it.each([
+    { case: "a press is ahead of the render", expected: "b", up: "a" },
+    {
+      case: "the render drew the pressed tab up",
+      expected: undefined,
+      up: "b",
+    },
+    { case: "the render drew another tab up", expected: undefined, up: "c" },
+  ])("says $expected when $case", ({ expected, up }) => {
+    expect(pressedAhead(pressed, up)).toBe(expected);
+  });
+
+  it("says none with no press waiting", () => {
+    expect(pressedAhead(undefined, "a")).toBeUndefined();
   });
 });

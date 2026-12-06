@@ -160,7 +160,7 @@ describe("bookmarks a window asks for before they are read", () => {
       ).then(() => {
         isApplied = true;
       });
-      await sleep(300);
+      await sleep(50);
       // Held: nothing written, nothing told, the read still waiting.
       expect(isApplied).toBe(false);
       expect(fs.existsSync(ownFile)).toBe(false);

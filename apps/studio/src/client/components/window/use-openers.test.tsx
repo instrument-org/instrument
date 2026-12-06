@@ -489,24 +489,28 @@ describe("a link a file tab's page opens elsewhere", () => {
 
 describe("an agent's asks after one that goes wrong", () => {
   it("are answered though a page never answers the read before them", async () => {
-    const browser = {
-      readPageText: () => new Promise<never>(() => {}),
-    } as Partial<BrowserTabsHandle> as BrowserTabsHandle;
-    windowOnTwoSides({ browser });
-    agent.ask({
-      action: { kind: "read", tabId: RIGHT_UP },
-      requestId: "unanswered",
-    });
-    agent.ask({ action: { kind: "show", tabId: LEFT_PAGE }, requestId: "r3" });
-    await waitFor(
-      () => {
-        expect(tabDone).toHaveBeenCalledWith({
-          requestId: "r3",
-          tabId: LEFT_PAGE,
-        });
-      },
-      { timeout: 3000 },
-    );
+    vi.useFakeTimers();
+    try {
+      const browser = {
+        readPageText: () => new Promise<never>(() => {}),
+      } as Partial<BrowserTabsHandle> as BrowserTabsHandle;
+      windowOnTwoSides({ browser });
+      agent.ask({
+        action: { kind: "read", tabId: RIGHT_UP },
+        requestId: "unanswered",
+      });
+      agent.ask({
+        action: { kind: "show", tabId: LEFT_PAGE },
+        requestId: "r3",
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(tabDone).toHaveBeenCalledWith({
+        requestId: "r3",
+        tabId: LEFT_PAGE,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("are answered though the one before them threw, which says so", async () => {

@@ -261,14 +261,20 @@ describe("a page's alert and confirm", () => {
         { defaultPromptText: "", dialogType: kind, messageText: "Sure?" },
         reply,
       );
-      await vi.waitFor(() => {
-        expect(dialogs.list()).toHaveLength(1);
-      });
+      await vi.waitFor(
+        () => {
+          expect(dialogs.list()).toHaveLength(1);
+        },
+        { interval: 1 },
+      );
       expect(sheet).not.toHaveBeenCalled();
       dialogs.answer(dialogs.list()[0]!.id, answer);
-      await vi.waitFor(() => {
-        expect(reply).toHaveBeenCalledWith(...replied);
-      });
+      await vi.waitFor(
+        () => {
+          expect(reply).toHaveBeenCalledWith(...replied);
+        },
+        { interval: 1 },
+      );
     },
   );
 
@@ -286,9 +292,12 @@ describe("a page's alert and confirm", () => {
       { defaultPromptText: "", dialogType: "alert", messageText: "Hi" },
       reply,
     );
-    await vi.waitFor(() => {
-      expect(dialogs.list()).toHaveLength(1);
-    });
+    await vi.waitFor(
+      () => {
+        expect(dialogs.list()).toHaveLength(1);
+      },
+      { interval: 1 },
+    );
     guest.emit("-cancel-dialogs");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(dialogs.list()).toEqual([]);
@@ -297,6 +306,10 @@ describe("a page's alert and confirm", () => {
 });
 
 describe("closing a page that holds its going up", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   /** A guest whose `beforeunload` answers a close with `proceed`, the page asking first when it holds the close up. */
   const guestAnswering = (proceed: boolean) => {
     const guest = Object.assign(new EventEmitter(), {
@@ -346,6 +359,7 @@ describe("closing a page that holds its going up", () => {
   ] as const)(
     "asks Leave site? in the tab when the page holds it up: %o closes %s",
     async (answer, closes) => {
+      vi.useFakeTimers();
       const dialogs = createPageDialogs(vi.fn());
       const { guest } = guestAnswering(false);
       guardPageLeaving(
@@ -358,13 +372,16 @@ describe("closing a page that holds its going up", () => {
         { targetId: tab } as BrowserEntry,
         { dialogs },
       );
-      await vi.waitFor(() => {
-        expect(dialogs.list().map(({ kind }) => kind)).toEqual(["leave"]);
-      });
+      await vi.waitFor(
+        () => {
+          expect(dialogs.list().map(({ kind }) => kind)).toEqual(["leave"]);
+        },
+        { interval: 1 },
+      );
       dialogs.answer(dialogs.list()[0]!.id, answer);
       await expect(asked).resolves.toBe(closes);
       // The close's own hold never also asks as a navigation would.
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await vi.advanceTimersByTimeAsync(200);
       expect(dialogs.list()).toEqual([]);
     },
   );

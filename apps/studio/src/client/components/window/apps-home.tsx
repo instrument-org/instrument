@@ -40,7 +40,11 @@ import { useConnectOnPage } from "@/client/components/window/use-connect-from-di
 import { AppContextMenu } from "@/client/components/window/app-menu";
 import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
 import { PageSection } from "@/client/components/window/page-section";
-import { websiteOfApp } from "@/client/components/window/app-website";
+import {
+  isUncheckedWebApp,
+  isUsableApp,
+  websiteOfApp,
+} from "@/client/components/window/app-website";
 import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import { useFindTarget } from "@/client/hooks/use-find-target";
@@ -1066,9 +1070,11 @@ function OwnLine({
 }
 
 /**
- * One of the person's apps on their line: its icon over its name, dimmed
- * while it waits on something. Pressing it opens the app (`useAppPress`),
- * and a right click raises the app's own menu.
+ * One of the person's apps on their line: its icon over its name, or, while
+ * it waits on something, its icon dimmed over what it waits for, with the
+ * name left to the icon and the button's label. Pressing it opens the app
+ * (`useAppPress`), its page while it waits, and a right click raises the
+ * app's own menu.
  */
 function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
   const press = useAppPress({
@@ -1077,7 +1083,7 @@ function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
     slug: app.slug,
     website: websiteOfApp(app),
   });
-  const isUsable = app.status === "connected" || isUncheckedWebApp(app);
+  const isUsable = isUsableApp(app);
   return (
     <AppContextMenu
       app={app}
@@ -1101,9 +1107,15 @@ function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
           plate
           site={app.site}
         />
-        <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
-          {app.name}
-        </span>
+        {isUsable ? (
+          <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
+            {app.name}
+          </span>
+        ) : (
+          <span className="line-clamp-2 max-w-full px-0.5 text-center text-[11px] leading-tight text-muted-foreground">
+            {waitingLine(app)}
+          </span>
+        )}
       </button>
     </AppContextMenu>
   );
@@ -1352,25 +1364,6 @@ function useAppPress({
     },
     shortcut: { title: name, url: website },
   };
-}
-
-/**
- * A web app added and not yet seen signed in or out on this computer: usable
- * as far as anyone knows, since a chat that uses it looks at its site first
- * and asks for a sign-in only if it loads signed out. Its rows and its chip
- * show it as added, not as waiting. `connectedAt` tells a sign-in that lapsed
- * from one never made.
- */
-export function isUncheckedWebApp(
-  app: Pick<App, "connection" | "status" | "type">,
-): boolean {
-  return (
-    app.type === "web" &&
-    (app.status === "untested" ||
-      (app.status === "needs-sign-in" &&
-        app.connection?.connectedAt === undefined &&
-        app.connection?.site === undefined))
-  );
 }
 
 /** What an app not yet connected is waiting for, in a few words under its name. */

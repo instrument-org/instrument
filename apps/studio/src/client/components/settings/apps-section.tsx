@@ -4,10 +4,8 @@ import { Card } from "@/client/components/ui/card";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { AppIcon } from "@/client/components/window/app-icon";
 import { AppContextMenu } from "@/client/components/window/app-menu";
-import {
-  isUncheckedWebApp,
-  waitingLine,
-} from "@/client/components/window/apps-home";
+import { isUncheckedWebApp } from "@/client/components/window/app-website";
+import { waitingLine } from "@/client/components/window/apps-home";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";

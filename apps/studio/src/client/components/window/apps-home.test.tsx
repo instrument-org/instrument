@@ -1,6 +1,6 @@
 import { osConventions } from "@/client/lib/utils";
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RPCOutput } from "@/client/rpc/client";
@@ -384,12 +384,16 @@ describe("AppsHome your apps", () => {
     expect(screen.queryByRole("button", { name: /^All \d/ })).toBeNull();
   });
 
-  it("says an app that waits on something is waiting", async () => {
+  it("says what an app that waits on something waits for, in place of its name, and opens its page", async () => {
     served.apps = [{ ...connected(figma), status: "needs-sign-in" }];
-    page();
-    expect(
-      await screen.findByRole("button", { name: "Figma, Needs a sign-in" }),
-    ).toBeTruthy();
+    const { onOpenApp } = page();
+    const cell = await screen.findByRole("button", {
+      name: "Figma, Needs a sign-in",
+    });
+    expect(within(cell).getByText("Needs a sign-in")).toBeTruthy();
+    expect(within(cell).queryByText("Figma")).toBeNull();
+    fireEvent.click(cell);
+    expect(onOpenApp).toHaveBeenCalledWith("figma");
   });
 
   it.each([

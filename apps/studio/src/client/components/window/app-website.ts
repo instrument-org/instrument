@@ -8,12 +8,16 @@ type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
  * The website a press on one of the workspace's apps opens: the service's
  * signed-in web app, for an app worked on its site and for a service the
  * directory lists. None for one of the Mac's own apps, a server the
- * directory does not know, or an AI whose website is not connected, which a
- * plan connected through its own sign-in leaves signed out; a press on one
- * of those opens its page in Instrument.
+ * directory does not know, an AI whose website is not connected, which a
+ * plan connected through its own sign-in leaves signed out, or an app chats
+ * can't use here yet (`isUsableApp`), whose page says what it waits for; a
+ * press on one of those opens its page in Instrument.
  */
 export function websiteOfApp(
-  app: Pick<App, "home" | "service" | "slug" | "status" | "type">,
+  app: Pick<
+    App,
+    "connection" | "home" | "service" | "slug" | "status" | "type"
+  >,
 ): string | undefined {
   if (app.type !== "web" && app.service === undefined) {
     return undefined;
@@ -21,7 +25,36 @@ export function websiteOfApp(
   if (app.status !== "connected" && planOfApp(app) !== undefined) {
     return undefined;
   }
+  if (!isUsableApp(app)) {
+    return undefined;
+  }
   return app.home;
+}
+
+/** Whether chats can use the app here as it stands: connected, or a web app nobody has seen signed out (`isUncheckedWebApp`). */
+export function isUsableApp(
+  app: Pick<App, "connection" | "status" | "type">,
+): boolean {
+  return app.status === "connected" || isUncheckedWebApp(app);
+}
+
+/**
+ * A web app added and not yet seen signed in or out on this computer: usable
+ * as far as anyone knows, since a chat that uses it looks at its site first
+ * and asks for a sign-in only if it loads signed out. Its rows and its chip
+ * show it as added, not as waiting. `connectedAt` tells a sign-in that lapsed
+ * from one never made.
+ */
+export function isUncheckedWebApp(
+  app: Pick<App, "connection" | "status" | "type">,
+): boolean {
+  return (
+    app.type === "web" &&
+    (app.status === "untested" ||
+      (app.status === "needs-sign-in" &&
+        app.connection?.connectedAt === undefined &&
+        app.connection?.site === undefined))
+  );
 }
 
 /**

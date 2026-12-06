@@ -26,6 +26,28 @@ describe("websiteOfApp", () => {
       "https://www.figma.com/files",
     ],
     [
+      "a server the directory lists opens its page while it waits on a sign-in",
+      {
+        home: "https://www.notion.so",
+        service: "notion",
+        slug: "notion",
+        status: "untested",
+        type: "mcp",
+      },
+      undefined,
+    ],
+    [
+      "a web app opens its page once its sign-in lapsed",
+      {
+        connection: { connectedAt: 1, status: "needs-sign-in", updatedAt: 2 },
+        home: "https://www.costco.com",
+        slug: "costco",
+        status: "needs-sign-in",
+        type: "web",
+      },
+      undefined,
+    ],
+    [
       "a server the directory does not know opens its page",
       {
         home: "https://example.dev",

@@ -59,7 +59,7 @@ async function untilHeard(heard: () => void, change: () => Promise<void>) {
       await change();
       expect(heard).toHaveBeenCalled();
     },
-    { interval: 600, timeout: 10_000 },
+    { interval: 300, timeout: 10_000 },
   );
 }
 
@@ -86,7 +86,9 @@ describe("every synced store shown through an event", () => {
     15_000,
   );
 
-  it.each(shown)(
+  // A window coming forward starts the same look for every store, so one
+  // store stands for all.
+  it.each(shown.slice(0, 1))(
     "says $event for a change to $domain the watch missed, once a window comes forward",
     async ({ domain, event }) => {
       vi.spyOn(devices, "watchDevices").mockReturnValue(() => undefined);

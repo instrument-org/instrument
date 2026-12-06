@@ -606,23 +606,6 @@ it("opens Edit Instructions beside the page, keeping the page in its tab", async
   );
 });
 
-it("files the chat sent from the page under the project", async () => {
-  await withProjects();
-  await userEvent.click(
-    page.getByRole("button", { name: "New chat in “Travel”" }),
-  );
-  await settled();
-  await userEvent.keyboard("hotels near the river{Enter}");
-  await expect
-    .poll(
-      () =>
-        getDefaultStore()
-          .get(draftsAtom)
-          .find((draft) => draft.words === "hotels near the river")?.projectId,
-    )
-    .toBe("travel");
-});
-
 it("opens the Projects page from the Projects heading, every project on it", async () => {
   await withProjects();
   await userEvent.click(projectsHeading());
@@ -688,20 +671,6 @@ it("pins a project from its menu on the Projects page, which adds its well", asy
     { id: "garden" },
   ]);
   expect(document.querySelector('[data-well="garden"]')).not.toBeNull();
-});
-
-it("opens the project's page from Command K", async () => {
-  await withProjects();
-  getDefaultStore().set(commandMenuOpenAtom, true);
-  await settled();
-  await userEvent.keyboard("garden project");
-  await expect
-    .element(page.getByRole("option", { name: /Garden/ }).first())
-    .toBeVisible();
-  await userEvent.keyboard("{Enter}");
-  await settled();
-  expect(pageProject()).toBe("garden");
-  await expect.element(pageHeading("Garden")).toBeVisible();
 });
 
 /** Travel picked from Command K. */

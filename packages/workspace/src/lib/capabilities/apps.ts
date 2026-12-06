@@ -13,6 +13,7 @@ import { isMcpManifest } from "../apps/manifest";
 import {
   bundledMacApp,
   callNeedsAutomation,
+  connectionsAsMacosSays,
   toolReachesApp,
   macosRefusalCard,
   withReadableFiles,
@@ -1404,10 +1405,11 @@ export const appsList = defineCapability({
   }),
   async run() {
     const config = getWorkspaceConfig();
-    const [{ apps, invalid }, connections] = await Promise.all([
+    const [{ apps, invalid }, recorded] = await Promise.all([
       listApps(),
       config.apps.connections.list(),
     ]);
+    const connections = await connectionsAsMacosSays(apps, recorded);
     const elsewhere = await connectedElsewhere(apps);
     return {
       apps: apps.map((app) => ({

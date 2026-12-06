@@ -79,6 +79,7 @@ import {
   setUpSite,
   askMacosForBundledApp,
   bundledMacApp,
+  connectionsAsMacosSays,
   readConnection,
   recordSiteSeen,
   type AppSlug,
@@ -378,7 +379,10 @@ const AppListSchema = z.object({
 
 const list = base.output(AppListSchema).handler(async () => {
   const { apps, invalid } = await listApps();
-  const connections = await appConnectionStore.list();
+  const connections = await connectionsAsMacosSays(
+    apps,
+    await appConnectionStore.list(),
+  );
   const elsewhere = await connectedElsewhere(apps);
   return {
     apps: await Promise.all(

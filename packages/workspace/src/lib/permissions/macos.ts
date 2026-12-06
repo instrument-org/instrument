@@ -288,6 +288,16 @@ export async function macosAppCard(
  */
 const lastAnswers = new Map<string, "allowed" | "denied">();
 
+type MacAppStatus = Awaited<ReturnType<typeof macAppStatus>>;
+
+/**
+ * Where macOS stood on each app the last time it was looked at without
+ * asking, by bundle id, for readers that run often (every list of apps,
+ * every chat's turn). Every answer noted replaces it, and
+ * `lookAgainAtMacApps` reads each one again.
+ */
+const looks = new Map<string, { app: MacApp; status: Promise<MacAppStatus> }>();
+
 function answerKey(app: MacApp, automation: true | undefined): string {
   return automation ? `${app.bundleId} automation` : app.bundleId;
 }
@@ -299,6 +309,39 @@ export function noteMacAppAnswer(
   { automation }: { automation?: true } = {},
 ): void {
   lastAnswers.set(answerKey(app, automation), answer);
+  if (!automation) {
+    looks.set(app.bundleId, { app, status: Promise.resolve(answer) });
+  }
+}
+
+/**
+ * Where macOS stands on the app reaching `app` (`macAppStatus`), asking
+ * nothing: what was last found, looked at now when it never was.
+ */
+export function lookedAtMacAppStatus(app: MacApp): Promise<MacAppStatus> {
+  const known = looks.get(app.bundleId);
+  if (known !== undefined) {
+    return known.status;
+  }
+  const status = macAppStatus(app);
+  looks.set(app.bundleId, { app, status });
+  return status;
+}
+
+/**
+ * Looks again at every app looked at before, since macOS says nothing when
+ * its settings change: answers whether any answer moved. A reader meanwhile
+ * gets the answer from before.
+ */
+export async function lookAgainAtMacApps(): Promise<boolean> {
+  const moved = await Promise.all(
+    [...looks.values()].map(async ({ app, status }) => {
+      const [before, now] = await Promise.all([status, macAppStatus(app)]);
+      looks.set(app.bundleId, { app, status: Promise.resolve(now) });
+      return before !== now;
+    }),
+  );
+  return moved.includes(true);
 }
 
 /**

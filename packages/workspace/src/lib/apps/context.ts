@@ -17,6 +17,7 @@ import {
   isConnected,
 } from "./connection";
 import { connectedElsewhere } from "./elsewhere";
+import { connectionsAsMacosSays } from "./mac-app";
 import { signsInDirectly } from "./site";
 import { grokPlanSignedIn, isXApp } from "./x-site";
 import { type AppInfo, listApps, readAppGuide } from "./store";
@@ -32,7 +33,10 @@ import { type AppInfo, listApps, readAppGuide } from "./store";
 export async function buildAppsContextText(): Promise<string> {
   const { apps: config } = getWorkspaceConfig();
   const { apps, invalid } = await listApps();
-  const connections = await config.connections.list();
+  const connections = await connectionsAsMacosSays(
+    apps,
+    await config.connections.list(),
+  );
   const elsewhere = await connectedElsewhere(apps);
 
   const rows = apps.map(

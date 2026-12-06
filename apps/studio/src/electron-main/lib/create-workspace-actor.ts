@@ -73,6 +73,7 @@ import {
   killAllBackgroundProcesses,
   linkOfficeIfInstalled,
   loadChatIndex,
+  lookAgainAtBundledMacApps,
   prepareBundledSkills,
   setBashWorkerFactory,
   setWorkspaceInFront,
@@ -311,6 +312,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   setWorkspaceInFront(BrowserWindow.getFocusedWindow() !== null);
   app.on("browser-window-focus", () => {
     setWorkspaceInFront(true);
+    // The person may have come back from System Settings.
+    void lookAgainAtBundledMacApps();
   });
   app.on("browser-window-blur", () => {
     // After the focus moving to another of the app's windows lands.

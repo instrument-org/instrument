@@ -1,13 +1,19 @@
+import { APP_NAME } from "@instrument-org/shared";
+
+import { publisher } from "../../rpc/publisher";
 import { type Asker } from "../chat/asks";
 import { MAC_APPS, macAppNamed } from "../mac-apps/apps";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { type MacAppDefinition } from "../mac-apps/tool";
 import {
+  lookAgainAtMacApps,
+  lookedAtMacAppStatus,
   macAppStatus,
   macosAppCard,
   noteMacAppAnswer,
 } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
+import type { AppConnection } from "./connection";
 import { type AppManifest } from "./manifest";
 
 /**
@@ -155,4 +161,68 @@ export async function askMacosForBundledApp(
 ): Promise<"allowed" | "denied" | "not-asked" | "unknown" | undefined> {
   const app = bundledMacApp(manifest);
   return app === undefined ? undefined : macAppStatus(app, { request: true });
+}
+
+/**
+ * An app's connection as macOS stands on the Mac app it runs the bundled
+ * server of, looked at without asking: connected where macOS never asked
+ * reads as waiting on Connect, which asks it, and connected where macOS
+ * refuses reads as failed. Everything else, and an app macOS can't say
+ * about now (one it answers for only while it runs), reads as recorded.
+ * Nothing of this is written.
+ */
+export async function connectionAsMacosSays(
+  manifest: AppManifest,
+  connection: AppConnection | undefined,
+): Promise<AppConnection | undefined> {
+  const app = bundledMacApp(manifest);
+  if (app === undefined || connection?.status !== "connected") {
+    return connection;
+  }
+  switch (await lookedAtMacAppStatus(app)) {
+    case "not-asked": {
+      return { ...connection, status: "needs-approval" };
+    }
+    case "denied": {
+      return {
+        ...connection,
+        error: `macOS is keeping ${APP_NAME} out of ${app.name}.`,
+        status: "failed",
+      };
+    }
+    default: {
+      return connection;
+    }
+  }
+}
+
+/** Every app's connection by slug, each as `connectionAsMacosSays` reads it. */
+export async function connectionsAsMacosSays(
+  apps: { manifest: AppManifest; slug: string }[],
+  connections: Record<string, AppConnection>,
+): Promise<Record<string, AppConnection>> {
+  const read = { ...connections };
+  await Promise.all(
+    apps.map(async ({ manifest, slug }) => {
+      const connection = await connectionAsMacosSays(
+        manifest,
+        connections[slug],
+      );
+      if (connection !== undefined) {
+        read[slug] = connection;
+      }
+    }),
+  );
+  return read;
+}
+
+/**
+ * Looks again at where macOS stands on the Mac apps looked at before, which
+ * macOS sends no word of, and has every list of apps read again when that
+ * moved.
+ */
+export async function lookAgainAtBundledMacApps(): Promise<void> {
+  if (await lookAgainAtMacApps()) {
+    publisher.publish("app.updated", null);
+  }
 }

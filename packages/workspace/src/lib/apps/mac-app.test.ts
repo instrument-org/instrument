@@ -23,12 +23,15 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { openPermissionAsks } from "../chat/asks";
 import { ChatWrites } from "../chat-writes";
 import { createLocalBashEnv } from "../create-bash-env";
-import { noteMacAppAnswer } from "../permissions/macos";
+import { publisher } from "../../rpc/publisher";
+import { lookAgainAtMacApps, noteMacAppAnswer } from "../permissions/macos";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { workDir } from "../work-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { readConnection } from "./connection";
+import { connectionAsMacosSays, lookAgainAtBundledMacApps } from "./mac-app";
+import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
 import { loadApp, readAppGuide } from "./store";
 
@@ -401,5 +404,87 @@ describe("connecting a Mac app from the directory", () => {
     expect(await setUpFromDirectory({ slug: "apple-mail" })).toEqual({
       kind: "agent",
     });
+  });
+});
+
+describe("a Mac app's connection as macOS says", () => {
+  const reminders = AppManifestSchema.parse({
+    auth: { kind: "none" },
+    package: "apple-reminders",
+    runtime: "bundled",
+    type: "mcp-local",
+  });
+  const connected = {
+    manifestHash: "tested",
+    status: "connected",
+    updatedAt: 1,
+  } as const;
+
+  /** macOS answering `answer` for Reminders, looked at again. */
+  async function macosSays(
+    answer: "allowed" | "denied" | "not-asked" | "unknown",
+  ) {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      macAppAccess: () => Promise.resolve(answer),
+    });
+    await lookAgainAtMacApps();
+  }
+
+  // In this order: macOS not saying falls back to its last answer.
+  it.each([
+    ["allowed", "connected", undefined],
+    ["unknown", "connected", undefined],
+    ["not-asked", "needs-approval", undefined],
+    ["denied", "failed", "macOS is keeping Instrument out of Reminders."],
+  ] as const)(
+    "reads macOS answering %s as %s",
+    async (answer, status, error) => {
+      await macosSays(answer);
+      const read = await connectionAsMacosSays(reminders, connected);
+      expect(read?.status).toBe(status);
+      expect(read?.error).toBe(error);
+    },
+  );
+
+  it("leaves a connection that isn't connected, and other apps, as recorded", async () => {
+    await macosSays("denied");
+    const waiting = { status: "needs-approval", updatedAt: 1 } as const;
+    expect(await connectionAsMacosSays(reminders, waiting)).toBe(waiting);
+    expect(await connectionAsMacosSays(reminders, undefined)).toBeUndefined();
+    const fromNpm = AppManifestSchema.parse({
+      auth: { kind: "none" },
+      package: "notes-server",
+      runtime: "node",
+      type: "mcp-local",
+    });
+    expect(await connectionAsMacosSays(fromNpm, connected)).toBe(connected);
+  });
+
+  it("has every list of apps read again only when macOS's answer moved", async () => {
+    await macosSays("allowed");
+    await connectionAsMacosSays(reminders, connected);
+    const reads = vi.fn();
+    const stop = publisher.subscribe("app.updated", reads);
+    try {
+      await lookAgainAtBundledMacApps();
+      expect(reads).not.toHaveBeenCalled();
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        macAppAccess: () => Promise.resolve("not-asked"),
+      });
+      await lookAgainAtBundledMacApps();
+      expect(reads).toHaveBeenCalledOnce();
+    } finally {
+      stop();
+    }
+    // An answer a call learns is what the next read finds.
+    noteMacAppAnswer(
+      { bundleId: "com.apple.reminders", name: "Reminders" },
+      "allowed",
+    );
+    expect((await connectionAsMacosSays(reminders, connected))?.status).toBe(
+      "connected",
+    );
   });
 });

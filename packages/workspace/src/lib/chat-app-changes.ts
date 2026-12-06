@@ -7,6 +7,7 @@ import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { type ToldApps } from "../schemas/told";
 import { type AppConnection, isConnected } from "./apps/connection";
+import { connectionsAsMacosSays } from "./apps/mac-app";
 import { signsInDirectly } from "./apps/site";
 import { type AppInfo, appFingerprint, listApps } from "./apps/store";
 import { ChatReads } from "./chat-reads";
@@ -17,7 +18,10 @@ import { getWorkspaceConfig } from "./workspace-config";
 export async function currentChatApps(): Promise<ToldApps> {
   const { apps: config, deviceId } = getWorkspaceConfig();
   const { apps } = await listApps();
-  const connections = await config.connections.list();
+  const connections = await connectionsAsMacosSays(
+    apps,
+    await config.connections.list(),
+  );
   return Object.fromEntries(
     await Promise.all(
       apps.map(

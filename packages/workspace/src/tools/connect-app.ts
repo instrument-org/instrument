@@ -12,6 +12,7 @@ import {
   recordSiteSeen,
 } from "../lib/apps/connection";
 import { lookupAppKeys } from "../lib/apps/credential-origin";
+import { connectionAsMacosSays } from "../lib/apps/mac-app";
 import { type LocalMcpAppManifest } from "../lib/apps/manifest";
 import { describeLocalLaunch } from "../lib/apps/mcp/local-server";
 import { onSameSite } from "../lib/apps/same-site";
@@ -161,7 +162,10 @@ async function askFor(
     };
   }
   const { manifest, manifestHash, name, slug } = loaded.value;
-  const connection = await readConnection(slug);
+  const connection = await connectionAsMacosSays(
+    manifest,
+    await readConnection(slug),
+  );
   const connected = isConnected(connection, manifestHash);
   // X's search runs on the Grok plan, which X asked for with none signed in
   // here asks for once a search needs it: its site is signed in already, or

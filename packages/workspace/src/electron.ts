@@ -127,7 +127,12 @@ export {
   setUpSite,
 } from "./lib/apps/set-up";
 export { catalogSignInKind, catalogWayIn } from "./lib/apps/way-in";
-export { askMacosForBundledApp, bundledMacApp } from "./lib/apps/mac-app";
+export {
+  askMacosForBundledApp,
+  bundledMacApp,
+  connectionsAsMacosSays,
+  lookAgainAtBundledMacApps,
+} from "./lib/apps/mac-app";
 export {
   AccountNameRefused,
   addAppToWorkspace,

@@ -10,21 +10,20 @@ How to drive and inspect the Studio Electron app.
 `studio-drive.mjs` is the way in, and a script in the product's words is the way to use it: tabs, groups, sides, the composer, the omnibar, menus by item name, dialogs. Every word finds its target by role and accessible name, acts with real input, and returns once the app has settled, so a script never sleeps; a miss fails with what is on screen, the nearest names and a picture.
 
 ```bash
-DRIVE=$(git rev-parse --show-toplevel)/.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs
 F="--workspace documents --as mine"
 
-node $DRIVE boot --purpose "split" $F                 # once; off screen
-node $DRIVE run $F -e 'await menu("New Tab in Split"); await composer.type("hi"); return state()'
-node $DRIVE run $F sequence.js --args '{"chat":"red-and-blue-squares"}'
-node $DRIVE run $F split                              # a scene: scripts/drive/scenes/split.js
-node $DRIVE stop $F                                   # once
+scripts/studio-drive boot --purpose "split" $F                 # once; off screen
+scripts/studio-drive run $F -e 'await menu("New Tab in Split"); await composer.type("hi"); return state()'
+scripts/studio-drive run $F sequence.js --args '{"chat":"red-and-blue-squares"}'
+scripts/studio-drive run $F split                              # a scene: scripts/drive/scenes/split.js
+scripts/studio-drive stop $F                                   # once
 ```
 
 `run --purpose <p>` boots first when nothing is up. One `run` is one held connection, so twelve steps take about a second where twelve commands take minutes: write the sequence, and reach for a single command only for one question. The generic `chrome-devtools` skills know nothing of Studio (the port, a restart from a crash); read them only for the profiler ([The CLI](#the-cli-for-what-it-alone-can-do)).
 
 ## Words
 
-A script is statements with every word in scope, `args` for `--args`, and a `return` for what to print; each step prints one line with its time. The same body runs from `-e`, a file, stdin (`run -`) or a scene name, so an inline script that earned its keep becomes a scene by saving it to `scripts/drive/scenes/<name>.js`. A file that default-exports `(app, args)` gets the lower-level `app` ([A module](#a-module-run-with-app)) with the words at `app.words`. `node $DRIVE words` prints this list from the code:
+A script is statements with every word in scope, `args` for `--args`, and a `return` for what to print; each step prints one line with its time. The same body runs from `-e`, a file, stdin (`run -`) or a scene name, so an inline script that earned its keep becomes a scene by saving it to `scripts/drive/scenes/<name>.js`. A file that default-exports `(app, args)` gets the lower-level `app` ([A module](#a-module-run-with-app)) with the words at `app.words`. `scripts/studio-drive words` prints this list from the code:
 
 <!-- words:start -->
 - `thing.nth(i)`: the i-th of several things with one name (0 first, -1 last)
@@ -108,8 +107,8 @@ Several checkouts can run Studio at once: dev skips the single-instance lock, an
 A plain `boot` uses the shared dev application-data directory, so what a run can reach depends on what that machine did last. `--workspace <fixture>` boots against a disposable one built from a committed description:
 
 ```bash
-node $DRIVE boot --purpose "document viewer" --workspace documents
-node $DRIVE goto /chats/red-and-blue-squares --workspace documents
+scripts/studio-drive boot --purpose "document viewer" --workspace documents
+scripts/studio-drive goto /chats/red-and-blue-squares --workspace documents
 ```
 
 It seeds when the fixture or the seeder is absent or has changed (`--fresh` forces a rebuild), and a boot that would reuse a running instance refuses when its seed is out of date, or when what answers on its port is not this checkout's app. It starts each boot with no tabs or tab groups restored from earlier runs (`--keep-tabs` keeps them), points the fixture's output folder at `<fixture>-output` beside it (`INSTRUMENT_OUTPUT_FOLDER`) and its chats' work folders and granted folders at `<fixture>-home` (`INSTRUMENT_DATA_HOME`), so its agents never write into the developer's real `~/Instrument Dev` or `~/.instrument-dev/work`, and reports what it seeded: each chat by its id, which is its fixture key, and each task by its session in its chat's store (a task's page is `/tasks/<session>?chat=<chat-id>`), so a script addresses a chat by name instead of grepping for one. `--workspace` belongs on every command of the run: it picks the port and the instance record, so a fixture run and a plain dev run can both be up. `pnpm workspace:seed --list` shows what exists; `fixtures/workspaces/README.md` covers adding one.
@@ -117,8 +116,8 @@ It seeds when the fixture or the seeder is absent or has changed (`--fresh` forc
 `--clean-room <name>` is the other kind of isolation: a blank workspace with no chats, opened by a second process on the developer's own application data and pinned to it with `INSTRUMENT_WORKSPACE`, so the developer's instance keeps its own workspace. It shares the machine's toolchain and caches, so it boots as fast as a plain run, and `--with-sign-ins` copies the developer's Instrument account and API keys into it (not a ChatGPT account, whose rotating refresh token would sign the developer's own instance out), so it can run a real agent turn, which a fixture cannot. `--with-sign-ins` works on a fixture too (`--workspace documents --with-sign-ins`), for seeded chats and a real turn in one instance, and it copies the sign-ins again on every boot. Either way the launch chooses a model the way signing in does, and since the session is the developer's own, Sign out there forgets the copy without ending it. A fixture or scenario talks to the API server the developer's own instance is set to (Settings › Developer), unless `--account` names one. An instance on the developer's application data (a clean room, or a plain boot) keeps its crash and hang diagnostics in a folder of its own, so the bell shows only its own crashes. Like `--workspace`, it goes on every command and starts each boot with no tabs or tab groups from earlier runs (`--keep-tabs` keeps them), and its chats' work folders go in `<name>-home` beside it (`INSTRUMENT_DATA_HOME`). Clean rooms live beside the fixture caches, are reaped after 3 days unbooted, and `--fresh` empties one first. A checkout's caches go with it: the next boot from any checkout drops those of a checkout that no longer exists.
 
 ```bash
-node $DRIVE boot --purpose "first chat" --clean-room first-chat --with-sign-ins
-node $DRIVE rpc workspaces.current '{}' --clean-room first-chat
+scripts/studio-drive boot --purpose "first chat" --clean-room first-chat --with-sign-ins
+scripts/studio-drive rpc workspaces.current '{}' --clean-room first-chat
 ```
 
 To show a real chat in a clean room, copy its records into the clean room's `.instrument/chats/<chat id>/` before booting: an eval run's `record/` folder from `eval-results.local`, or the `chat/` folder `reports files <id>` downloads. The id is the `chat` field on the session log's first line. A report's records show redacted inputs as `<N chars>`.
@@ -126,14 +125,14 @@ To show a real chat in a clean room, copy its records into the clean room's `.in
 `--account <file>` on `boot` signs a fixture, a clean room or a scenario in as a given Instrument account and points that instance at the account's API, so a run can start as an account in a particular state instead of signing in and working up to it. The file is JSON with the API's address (`api`) and a session token on it (`token`); the platform's own tooling writes them, and how is documented there. It replaces whatever session the workspace held, and an instance already running signed in as someone else is refused rather than reused, since the API it talks to is fixed when it boots.
 
 ```bash
-node $DRIVE boot --purpose "near limit" --workspace documents --account ~/.instrument/accounts/scenario-near-limit-4fa6.json
+scripts/studio-drive boot --purpose "near limit" --workspace documents --account ~/.instrument/accounts/scenario-near-limit-4fa6.json
 ```
 
 Fixtures and clean rooms set `SKIP_ONBOARDING`, so they open on the app window whatever setup would say, and pin their workspace with `INSTRUMENT_WORKSPACE`, which a run that skips setup has to name. `--scenario <name>` is for the states setup reads: it builds application data of its own from `fixtures/scenarios/<name>.yaml` (a workspace, where the folder is, sentinel sign-ins, setup's record, and the notification and network status a development build takes from the environment), rebuilds it on every boot, and leaves setup to decide. Like `--workspace`, it goes on every command. Read where setup landed from its state rather than the screen: `setup.live.state` is a live route, so take its first value in an `eval`, as below. `setup.answer`, `setup.finish` and `setup.dev.reset` go through `rpc`. `fixtures/scenarios/README.md` lists the scenarios and the file's keys; the App states debug page's "Run setup again" forgets the record in any instance.
 
 ```bash
-node $DRIVE boot --purpose "setup" --scenario beta-tester
-node $DRIVE eval '(async () => { const it = await window.__studioDebug.rpc("setup.live.state"); const { value } = await it.next(); await it.return?.(); return value; })()' --scenario beta-tester
+scripts/studio-drive boot --purpose "setup" --scenario beta-tester
+scripts/studio-drive js '(async () => { const it = await window.__studioDebug.rpc("setup.live.state"); const { value } = await it.next(); await it.return?.(); return value; })()' --scenario beta-tester
 ```
 
 An instance started from a terminal answers to the terminal's macOS privacy grants, so it usually has Full Disk Access and never sees a protected folder refuse it or ask. `boot --own-privacy` (macOS) starts Electron through a launcher that makes it responsible for its own grants, so Documents asks on first read and a Full Disk Access folder (`~/Library/Mail`) comes back refused, the way an installed app's would. Electron stays in the instance's process group, so `stop` ends it like any other. The grants belong to the instance's dev Electron clone, not a signed build: each clone has its own bundle identifier, `com.github.Electron.<checkout folder>.<instance name>` (`devBundleId` in `apps/studio/scripts/dev-supervisor.ts`), and they outlive the instance: an answer given to a prompt holds for every later `--own-privacy` run of that checkout and purpose until `tccutil reset All <that identifier>` clears it. Reading a protected folder from one opens a system prompt on the developer's screen, so say so before a run that will.
@@ -151,9 +150,9 @@ A file that default-exports `async (app, args) => …` gets `scripts/studio-app.
 `rpc` calls any oRPC route on the renderer's real client, through `window.__studioDebug` (`client/lib/debug-rpc-bridge.ts`):
 
 ```bash
-node $DRIVE rpc workspace.chats.tasks '{"id":"<chat-id>"}'
-node $DRIVE rpc workspace.chats.byId '{"id":"red-and-blue-squares"}'
-node $DRIVE rpc gateway.models.list
+scripts/studio-drive rpc workspace.chats.tasks '{"id":"<chat-id>"}'
+scripts/studio-drive rpc workspace.chats.byId '{"id":"red-and-blue-squares"}'
+scripts/studio-drive rpc gateway.models.list
 ```
 
 The input is one JSON argument, and the routes are the ones in `packages/workspace/src/rpc/routes/` under `workspace.`, plus Studio's own (`apps/studio/src/electron-main/rpc/routes/`) at the top level.
@@ -167,8 +166,8 @@ Reach for this before the DOM whenever the question is about state rather than a
 `bash` runs one command in a chat's real sandbox and returns `stdout`, `stderr`, `exitCode`, and `durationMs`, through `workspace.debug.runBash`:
 
 ```bash
-node $DRIVE bash 'curl -sS -o /dev/null -w "%{http_code}" https://example.com' --chat <chat-id>
-node $DRIVE bash 'ffprobe /nope.mp4 2>/dev/null; echo exit=$?' --chat <chat-id> --task <session-id>
+scripts/studio-drive bash 'curl -sS -o /dev/null -w "%{http_code}" https://example.com' --chat <chat-id>
+scripts/studio-drive bash 'ffprobe /nope.mp4 2>/dev/null; echo exit=$?' --chat <chat-id> --task <session-id>
 ```
 
 It runs as the chat's own session unless `--task` names one of its tasks by session. Without `--chat` it takes the chat or task the active tab is showing, which a packaged build cannot read, so there it needs an explicit `--chat`.
@@ -184,15 +183,15 @@ This is not `run-bash`, and the difference decides which one answers a question.
 Two routes start a chat and send its first prompt, the way the window's composer does, and no part of this has to go through the composer (whose ProseMirror editor is its own trap, see [references/repro-recipes.md](references/repro-recipes.md)). The chat's session id is the caller's to choose: `ses_` and a ULID.
 
 ```bash
-node $DRIVE rpc gateway.models.list                  # pick one; build <author>/<canonicalId>?provider=…&providerConfigId=…
+scripts/studio-drive rpc gateway.models.list                  # pick one; build <author>/<canonicalId>?provider=…&providerConfigId=…
 SES="ses_0$(LC_ALL=C tr -dc '0-9A-HJKMNP-TV-Z' </dev/urandom | head -c 25)"
-node $DRIVE rpc workspace.chats.ensure "{\"sessionId\":\"$SES\",\"firstWords\":\"smoke\"}"   # -> {id}
-node $DRIVE rpc workspace.message.create "{\"id\":\"<chat-id>\",\"newSessionId\":\"$SES\",\"modelURI\":\"<uri>\",\"prompt\":\"…\"}"
-node $DRIVE wait --idle --chat <chat-id>
-node $DRIVE rpc workspace.message.list "{\"id\":\"<chat-id>\",\"sessionId\":\"$SES\"}"
+scripts/studio-drive rpc workspace.chats.ensure "{\"sessionId\":\"$SES\",\"firstWords\":\"smoke\"}"   # -> {id}
+scripts/studio-drive rpc workspace.message.create "{\"id\":\"<chat-id>\",\"newSessionId\":\"$SES\",\"modelURI\":\"<uri>\",\"prompt\":\"…\"}"
+scripts/studio-drive wait --idle --chat <chat-id>
+scripts/studio-drive rpc workspace.message.list "{\"id\":\"<chat-id>\",\"sessionId\":\"$SES\"}"
 ```
 
-`scripts/chat-turn.mjs` does all of that in one `run`, and returns the turn as one short line per step (text, tool call, refusal) rather than the full `message.list`, stopping early when one of the chat's own cards is waiting (`waitingOn` lists them): `node $DRIVE run .agents/skills/studio-chrome-devtools/scripts/chat-turn.mjs --quiet --args '{"prompt":"…"}'`, then `{"chat":"<id>","prompt":"…"}` to follow up, `{"chat":"<id>","answer":"allowed"}` (or `always`, `declined`) to answer its cards and read on, or just `{"chat":"<id>"}` to read the latest turn. `"wait": false` returns once the prompt is sent, for a turn that starts a long task. Cards and turns are read per chat over RPC, so several chats can be driven at once.
+`scripts/chat-turn.mjs` does all of that in one `run`, and returns the turn as one short line per step (text, tool call, refusal) rather than the full `message.list`, stopping early when one of the chat's own cards is waiting (`waitingOn` lists them): `scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/chat-turn.mjs --quiet --args '{"prompt":"…"}'`, then `{"chat":"<id>","prompt":"…"}` to follow up, `{"chat":"<id>","answer":"allowed"}` (or `always`, `declined`) to answer its cards and read on, or just `{"chat":"<id>"}` to read the latest turn. `"wait": false` returns once the prompt is sent, for a turn that starts a long task. Cards and turns are read per chat over RPC, so several chats can be driven at once.
 
 `message.create` with `sessionId` instead of `newSessionId` sends a follow-up into the same session. Tasks the chat starts show up in `chats.tasks`; read one's transcript with `message.list` and its session. A seeded fixture workspace holds no credentials unless booted with `--with-sign-ins`.
 
@@ -201,8 +200,8 @@ node $DRIVE rpc workspace.message.list "{\"id\":\"<chat-id>\",\"sessionId\":\"$S
 `wait --idle` polls the chat's routes until nothing in it is at work, which is the signal the app itself uses. Without `--chat` it takes the chat or task the active tab is showing.
 
 ```bash
-node $DRIVE wait --idle --chat <chat-id>                       # blocks for the turn, default timeout 10m
-node $DRIVE wait --idle --chat <chat-id> --task <session-id>   # one task in it
+scripts/studio-drive wait --idle --chat <chat-id>                       # blocks for the turn, default timeout 10m
+scripts/studio-drive wait --idle --chat <chat-id> --task <session-id>   # one task in it
 ```
 
 Two things about that status are worth knowing before trusting a wait built on it by hand:
@@ -223,8 +222,8 @@ In `state`, `path` is authoritative; `tabs[].pathname` mirrors it a moment later
 `scripts/sweep-screens.mjs` walks every screen of the app window and reports the console errors, warnings and uncaught exceptions each one produced, named by screen:
 
 ```bash
-node $DRIVE run $(dirname $DRIVE)/sweep-screens.mjs
-node $DRIVE run $(dirname $DRIVE)/sweep-screens.mjs --args '{"reload":true}'
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/sweep-screens.mjs
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/sweep-screens.mjs --args '{"reload":true}'
 ```
 
 It reads an app slug, a chat and one of its tasks off the running app, so the parameterized screens are covered without an id written down here going stale and turning an unvisited screen into a clean result. `reload` restarts the renderer first, which is the only way to see what a screen logs while it _mounts_; it costs the wait, so it is off by default.
@@ -238,7 +237,7 @@ It also reports each control a press cannot reach because it lies in the window'
 `scripts/align-audit.mjs` finds what sits a pixel or two off what it should line up with: an icon (an `svg`, the tile it sits on, or a small ringed mark such as a choice's number) whose middle is off the middle of its label's capitals, and a row in a stack whose first letter or first icon's middle starts 1 to 4px from where the other rows' do. It walks the same screens plus a chat's transcript and task, a stand-in chat with a question card, the command menu and each Settings section, a page at a time down each scroller, opening every popup trigger and resting the pointer on each kind of row that shows more under it. Each offset of `threshold` px or more (default 1) is written to `out` as three crops: as drawn, with the measurement drawn beside it, and moved by the offset. `findings.json` lists them worst first, with the components they sit in. `zoom` sweeps at another UI zoom, and `here` measures only the screen up now. Icons in this app sit about 0.4px above the capitals' middle, so that is the baseline, not a finding.
 
 ```bash
-node $DRIVE run $(dirname $DRIVE)/align-audit.mjs --workspace documents --args '{"out":"<dir>","chat":"red-and-blue-squares","threshold":0.75}'
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/align-audit.mjs --workspace documents --args '{"out":"<dir>","chat":"red-and-blue-squares","threshold":0.75}'
 ```
 
 ## Measuring the renderer
@@ -246,8 +245,8 @@ node $DRIVE run $(dirname $DRIVE)/align-audit.mjs --workspace documents --args '
 Count before timing. This machine is usually busy, so a frame time from one run says little about the next, while a count of what happened does not move with load: how many commits, which components rendered and why, how many RPC messages and bytes each procedure sent. `perf-probe-page.js` records those from ahead of the renderer's first script, and two sequences install it and report per scenario:
 
 ```bash
-node $DRIVE run $(dirname $DRIVE)/perf-screens.mjs --allow-reload --workspace documents
-node $DRIVE run $(dirname $DRIVE)/perf-chat-turns.mjs --allow-reload --clean-room perf \
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/perf-screens.mjs --allow-reload --workspace documents
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/perf-chat-turns.mjs --allow-reload --clean-room perf \
   --args '{"prompts":["Without using any tools, write 600 words on lighthouses."],"watch":["MessageScrollerItem"]}'
 ```
 
@@ -258,13 +257,13 @@ Long animation frames come back too, and those do depend on load: compare them o
 `perf-tab-groups` builds a window of five groups and eighteen tabs (Files, a chat and its task, the browser and a page, the app's own screens, an empty group up front), then counts commits, fibers, the components behind them and RPC per procedure over an idle, every group switch and every tab switch, with median, low and high per kind. It opens screens by plain `goto`, which files each into the group up, so the window has one window tab as a person's does. `skip` leaves screens out for an A/B.
 
 ```bash
-node $DRIVE run $(dirname $DRIVE)/perf-tab-groups.mjs --allow-reload --quiet --workspace documents
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/perf-tab-groups.mjs --allow-reload --quiet --workspace documents
 ```
 
 `hidden-tabs-quiet` checks that tabs behind the one up go quiet, since a tab stays mounted while another is up and whatever it polls keeps going unseen. It opens one tab per kind of screen in the group up (Files at a folder, with a file open, Recents and This Computer; the browser's start and a page; Apps and an app's page; the chat list, a chat and a task; Extensions, release notes, a new tab), puts a fresh new tab in front, and counts every RPC frame per procedure over an idle (`idleSeconds`, 30). A `requests` entry is a hidden screen polling or re-reading: it fails the run (`quiet: false`, exit 1), and `alsoInBaseline` marks one that also went out from the shell before those screens were opened. `inbound` lists live streams that pushed, which should be only for a real change (a hidden page's guest put to sleep pushes `browser.live.targets` once). Tabs restored by its reload pile up across runs in one instance, so boot again for a count of only its own.
 
 ```bash
-node $DRIVE run $(dirname $DRIVE)/hidden-tabs-quiet.mjs --allow-reload --quiet --workspace documents
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/hidden-tabs-quiet.mjs --allow-reload --quiet --workspace documents
 ```
 
 ## Measuring the main thread
@@ -272,28 +271,27 @@ node $DRIVE run $(dirname $DRIVE)/hidden-tabs-quiet.mjs --allow-reload --quiet -
 Typing and pasting wait on the main process's thread twice: once for the key to reach the page and once for the paste's clipboard read. So input lag is a main-thread question, and the renderer's own timestamps cannot see it (`KeyboardEvent.timeStamp` is when the renderer got the event). Boot with the main process's inspector open and sample it:
 
 ```bash
-node $DRIVE boot --purpose "main stalls" --inspect 9339
-node $(dirname $DRIVE)/main-stalls.mjs --port 9339 --seconds 15
-node $(dirname $DRIVE)/main-stalls.mjs --port 9339 --seconds 15 --profile main.cpuprofile
+scripts/studio-drive boot --purpose "main stalls" --inspect 9339
+node .agents/skills/studio-chrome-devtools/scripts/main-stalls.mjs --port 9339 --seconds 15
+node .agents/skills/studio-chrome-devtools/scripts/main-stalls.mjs --port 9339 --seconds 15 --profile main.cpuprofile
 ```
 
 It drives nothing, so it is safe while someone is at the machine. Read `stallsOver.60` first: a paste-based dictation tool that restores the clipboard after 60 ms loses text on any stall past about 40 ms. A quiet main thread has none over 30 ms. `--profile` writes a CPU profile of the same window for DevTools' Performance panel, which names what held the thread.
 
 A packaged build refuses `--inspect` (a fuse), and `NODE_OPTIONS=--cpu-prof` writes nothing. Profile its launch with Chromium's own tracing instead: `--trace-startup=devtools.timeline,v8,v8.execute,disabled-by-default-v8.cpu_profiler,toplevel --trace-startup-file=<file> --trace-startup-duration=10`, whose CPU samples cover main's JS too, named but without script URLs. The file is Perfetto protobuf unless `--trace-startup-format=json`; read it with `uv run --with perfetto python` and `TraceProcessor`.
 
-To measure at a real workspace's scale, boot against a copy of it. `cp -cR` makes an instant copy-on-write clone of an Application Support `workspace` folder into a directory of your own, and `boot` hands its environment to the app, so `ELECTRON_USER_DATA_DIR=<that directory> INSTRUMENT_WORKSPACE=<that directory>/workspace SKIP_ONBOARDING=true node $DRIVE boot …` opens the copy (a run that skips setup names its workspace, or the app refuses to start). A copy has no provider credentials, so it measures the app, not a model turn.
+To measure at a real workspace's scale, boot against a copy of it. `cp -cR` makes an instant copy-on-write clone of an Application Support `workspace` folder into a directory of your own, and `boot` hands its environment to the app, so `ELECTRON_USER_DATA_DIR=<that directory> INSTRUMENT_WORKSPACE=<that directory>/workspace SKIP_ONBOARDING=true scripts/studio-drive boot …` opens the copy (a run that skips setup names its workspace, or the app refuses to start). A copy has no provider credentials, so it measures the app, not a model turn.
 
 ## Measuring a launch
 
 A launch change is timed against the build before it, never guessed from one run: `launch-ab.mjs` launches two production builds in turn (A B B A, repeated) against copies of one seeded fixture, off screen, each from the warm state its own earlier launches left, and reads every boot mark the main log writes (`(boot) <name> at <n>ms`, `electron-main/lib/boot-timing.ts`) plus the window's first contentful paint over CDP:
 
 ```bash
-LAB=$(dirname $DRIVE)/launch-ab.mjs
 INSTRUMENT_PREVIEW_NAME=launchab pnpm --filter @instrument-org/studio build
-node $LAB snapshot before                     # keeps apps/studio/out by name
+node .agents/skills/studio-chrome-devtools/scripts/launch-ab.mjs snapshot before                     # keeps apps/studio/out by name
 # ...make the change, build again the same way...
-node $LAB --a before --b . --runs 10          # a snapshot, an out folder or a built checkout
-node $LAB --a origin/main --b HEAD            # two revisions, each built once in a detached worktree
+node .agents/skills/studio-chrome-devtools/scripts/launch-ab.mjs --a before --b . --runs 10          # a snapshot, an out folder or a built checkout
+node .agents/skills/studio-chrome-devtools/scripts/launch-ab.mjs --a origin/main --b HEAD            # two revisions, each built once in a detached worktree
 ```
 
 Build in a worktree of your own, since a build replaces the `out/` every dev instance of its checkout runs from. A lone `out` folder runs with this checkout's Electron, `node_modules` and `resources`, so both builds must share a lockfile. A revision's worktree and the snapshots stay in the fixture cache (`launch-ab/`) for the next run; `git worktree remove` one when done. An unpackaged build counts as development to the app, which is what lets the script hold its windows off screen.
@@ -305,11 +303,10 @@ It prints, per mark, each build's median, quartiles and range in ms from spawnin
 How a page feels in the in-app browser is timed from what a person does in it, and against Chrome on the same computer: `browser-feel.mjs` drives one tab of either over its debugging port, on test pages it serves itself and three sites.
 
 ```bash
-FEEL=$(dirname $DRIVE)/browser-feel.mjs
-node $FEEL run --cdp $(node $DRIVE port $F) --label instrument --out instrument.json &   # waits for the tab
-node $DRIVE run $F -e 'await omnibar.go("http://127.0.0.1:48911/start")'
-node $FEEL run --cdp <chrome's port> --label chrome --open --out chrome.json
-node $FEEL report chrome.json instrument.json
+node .agents/skills/studio-chrome-devtools/scripts/browser-feel.mjs run --cdp $(scripts/studio-drive port $F) --label instrument --out instrument.json &   # waits for the tab
+scripts/studio-drive run $F -e 'await omnibar.go("http://127.0.0.1:48911/start")'
+node .agents/skills/studio-chrome-devtools/scripts/browser-feel.mjs run --cdp <chrome's port> --label chrome --open --out chrome.json
+node .agents/skills/studio-chrome-devtools/scripts/browser-feel.mjs report chrome.json instrument.json
 ```
 
 Start Chrome with `--remote-debugging-port`, a `--user-data-dir` of its own and a `--window-size` whose page matches the app's (the report's first lines give each page's size), and run the two one after the other with the other one quit. It reports medians over its rounds: first paint and load for a local page of 300 uncached files and for each site, frames drawn late during a wheel scroll, the wait from a key to the frame that shows it, and Back with whether the browser kept the page. The main log's `Main thread delay` line for the same minutes says how late the main thread ran. A development build's numbers are the browser's; its window's own are slower than a packaged build's.
@@ -319,12 +316,12 @@ Start Chrome with `--remote-debugging-port`, a `--user-data-dir` of its own and 
 What a person feels moving between many tabs that show web pages is timed from their input to the frame that shows the result: `tab-feel.mjs` opens 5, then 20, then 50 local page tabs across tab groups in a running instance and times a switch to a page tab and to a tab group whose page is awake (parked under 5 s), asleep or discarded, and a new page tab opened at an address, then drags the sidebar's edge and resizes the window with a page up.
 
 ```bash
-node $DRIVE boot --purpose "tab feel" --clean-room tab-feel
-node $DRIVE run $(dirname $DRIVE)/tab-feel.mjs --allow-reload --quiet --clean-room tab-feel --args '{"out":"normal.json"}'
-node $DRIVE stop --clean-room tab-feel
-taskpolicy -c background node $DRIVE boot --purpose "tab feel" --clean-room tab-feel   # a slower computer's stand-in
-node $DRIVE run $(dirname $DRIVE)/tab-feel.mjs --quiet --clean-room tab-feel --args '{"label":"background","counts":false,"out":"background.json"}'
-node $(dirname $DRIVE)/tab-feel.mjs report normal.json background.json
+scripts/studio-drive boot --purpose "tab feel" --clean-room tab-feel
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/tab-feel.mjs --allow-reload --quiet --clean-room tab-feel --args '{"out":"normal.json"}'
+scripts/studio-drive stop --clean-room tab-feel
+taskpolicy -c background scripts/studio-drive boot --purpose "tab feel" --clean-room tab-feel   # a slower computer's stand-in
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/tab-feel.mjs --quiet --clean-room tab-feel --args '{"label":"background","counts":false,"out":"background.json"}'
+node .agents/skills/studio-chrome-devtools/scripts/tab-feel.mjs report normal.json background.json
 ```
 
 Every time is in ms from the input event's own timestamp, as median (worst): `handler` (the window's main thread taking the input), `parked` (the pool taking the page left off its slot), `placed` (the pool putting the guest over its slot, which is all the app's own work), `mount` (a new guest's element), `request` (the page's request reaching the local server, so the app's setup shows apart from the network), `navigate`, `paint` (the page's own first contentful paint) and `shown`. `shown` is the one a person sees: each test page is one flat color, and it is the first screencast picture of the window whose pane has the page's color, so it holds whether the guest was parked, asleep or gone, to one frame. `blank` is how long before it the pane showed neither the page left nor the page asked for. A parked guest is painted while hidden, so nothing in the page can say when it came into sight; that is why `shown` is read from the window's pictures.
@@ -340,7 +337,7 @@ To find where an action's time goes, pass `only` (the actions to run, by their n
 `flicker.mjs` reads every frame the window draws during an action (a CDP screencast at half size; `burst`'s pictures are 50 ms apart and would miss a flash of a frame or two) and reports what flickered: a region that left a look it had held and was back at it within 400 ms, and an area that dropped to the window's bare background between two looks. It opens a new tab, opens a chat in a new tab, switches tabs, opens and switches tab groups, and streams a long Markdown reply from the stand-in model, paced a few words at a time.
 
 ```bash
-node $DRIVE run $(dirname $DRIVE)/flicker.mjs --quiet --clean-room flicker --args '{"out":"<folder>"}'
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/flicker.mjs --quiet --clean-room flicker --args '{"out":"<folder>"}'
 ```
 
 Per action it gives the frames read, the frames with flicker, the largest area, the frames with a bare area, and each finding with the box around it and three pictures in `out`: the frame before, its worst frame and the frame after. `only` names the actions to run. It detects only: a mark meant to pulse once and settle reads as a finding, and the pictures tell which it is.
@@ -354,7 +351,7 @@ Both have a control on the App states debug page (`/debug/app-states`):
 
 The quit prompt is a native `showMessageBox`, outside the web contents. CDP cannot capture it.
 
-Dictation needs a microphone, and a real one raises the system's permission prompt in front of whoever is at the machine. Boot with `FAKE_MICROPHONE=true node $DRIVE boot …` and the app records Chromium's test tone instead, with access reported as granted. To dictate real words, set it to the path of a WAV file instead (`FAKE_MICROPHONE=/path/speech.wav`), which the fake device plays on a loop; `say -o speech.wav --data-format=LEI16@16000 "…"` makes one. Main reads it at launch, so it takes a fresh boot.
+Dictation needs a microphone, and a real one raises the system's permission prompt in front of whoever is at the machine. Boot with `FAKE_MICROPHONE=true scripts/studio-drive boot …` and the app records Chromium's test tone instead, with access reported as granted. To dictate real words, set it to the path of a WAV file instead (`FAKE_MICROPHONE=/path/speech.wav`), which the fake device plays on a loop; `say -o speech.wav --data-format=LEI16@16000 "…"` makes one. Main reads it at launch, so it takes a fresh boot.
 
 Offline is two states. A scenario's `network` (`INSTRUMENT_NETWORK_STATUS`) moves only main's status; to take the page offline too, send `Network.emulateNetworkConditions` with `offline: true` from a `run` script, which fires the page's `offline` event and pauses remote queries while main's own requests still go through. A dead API is `INSTRUMENT_PLATFORM_API=http://localhost:<unused port>` on `boot`, which wins over the API server set in Settings (a plain boot otherwise talks to whatever the developer picked there).
 
@@ -405,7 +402,7 @@ Which reloads the app, and therefore cannot answer what an in-page interaction c
 
 - `--browserUrl` belongs on `start`; later subcommands talk to the daemon.
 - The daemon outlives invocations and keeps its old version after a package upgrade. `stop` then `start` to pick up a new one, or to clear a stale socket behind an `ENOENT`.
-- `evaluate_script` requires an anonymous `function () { ... }` string, not an arrow or a bare expression. (`studio-drive eval` accepts either.)
+- `evaluate_script` requires an anonymous `function () { ... }` string, not an arrow or a bare expression. (`scripts/studio-drive js` accepts either.)
 - Input commands exist beyond the obvious ones: `press_key` takes combinations like `Control+Shift+R`, plus `type_text`, `handle_dialog`, `upload_file`, `screencast_start`. `studio-drive` covers the same ground without the daemon.
 
 ## Reference

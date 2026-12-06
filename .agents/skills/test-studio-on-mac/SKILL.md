@@ -8,7 +8,6 @@ description: Install, start, stop and drive Instrument preview builds on a macOS
 ```bash
 HOST=<ssh-host>
 MAC_HOST=.agents/skills/test-studio-on-mac/scripts/mac-studio-host.mjs
-DRIVE=.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs
 ```
 
 `studio-chrome-devtools` owns the driver for Studio's own window; `drive-host-desktop` drives everything outside it (macOS privacy dialogs, Safari during sign-in, Finder, System Settings). This skill adds the preview lifecycle and the VM reset. Its siblings, `test-studio-on-windows` and `test-studio-on-linux`, are shaped alike.
@@ -22,7 +21,7 @@ node "$MAC_HOST" reset-vm --base <clean-vm> --vm <run-vm> --host "$HOST" [--dir 
 node "$MAC_HOST" install-preview --host "$HOST" --run <run-id>              # into /Applications
 node "$MAC_HOST" start --host "$HOST" [--name <preview-name>]
 node "$MAC_HOST" tunnel --host "$HOST"                                     # prints its local port
-node "$DRIVE" snapshot --page onboarding --port <local-port>
+scripts/studio-drive snapshot --page onboarding --port <local-port>
 node "$MAC_HOST" stop --host "$HOST"
 node "$MAC_HOST" status --host "$HOST"
 node "$MAC_HOST" release --host "$HOST"                                    # when done with the host

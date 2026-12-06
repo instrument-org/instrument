@@ -36,10 +36,9 @@ Write down where the report's explanation and the code disagree. That's usually 
 Boot a disposable fixture (`studio-chrome-devtools` skill), never the developer's own instance:
 
 ```bash
-DRIVE=.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs
-node $DRIVE boot --purpose bug-picture --workspace documents
-node $DRIVE run shots.mjs --workspace documents   # --workspace on every command
-node $DRIVE stop --workspace documents
+scripts/studio-drive boot --purpose bug-picture --workspace documents
+scripts/studio-drive run shots.mjs --workspace documents   # --workspace on every command
+scripts/studio-drive stop --workspace documents
 ```
 
 Set state up through RPC, not clicks: it's faster and doesn't break when copy moves. [`recipes.md`](recipes.md) has the setups that came up so far and the selector traps. One `run` script per item or two, each saving `<letter>-before.png`.

@@ -7,13 +7,12 @@ Read `.agents/skills/studio-chrome-devtools/SKILL.md` for the general picture. T
 ## Drive it with studio-drive.mjs
 
 ```bash
-DRIVE=$(git rev-parse --show-toplevel)/.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs
 
-node $DRIVE boot --purpose "ui review"              # your own instance, on its own port
-node $DRIVE goto /skills
-node $DRIVE modal settings
-node $DRIVE shot shots/settings.png --selector '[role=dialog]' --pad 8
-node $DRIVE stop
+scripts/studio-drive boot --purpose "ui review"              # your own instance, on its own port
+scripts/studio-drive goto /skills
+scripts/studio-drive modal settings
+scripts/studio-drive shot shots/settings.png --selector '[role=dialog]' --pad 8
+scripts/studio-drive stop
 ```
 
 `boot` starts an instance this run owns rather than attaching to whatever is on the conventional port, which is usually a window a person is working in. Boot from the same checkout the range came from, and confirm nothing landed after your range that touches these surfaces: a worktree on a feature branch will show UI that is not in the queue.

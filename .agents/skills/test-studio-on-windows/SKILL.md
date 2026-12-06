@@ -10,7 +10,6 @@ Use the host profile and helper rather than embedding a machine's paths, task na
 ```bash
 HOST=<ssh-host>
 WINDOWS_HOST=.agents/skills/test-studio-on-windows/scripts/windows-studio-host.mjs
-DRIVE=.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs
 ```
 
 `studio-chrome-devtools` owns that driver and carries what holds wherever Studio is driven: the page model, the traps, and why real input is not `element.click()`. Read it too; this skill adds only what the remote Windows host changes. Anything on the host outside Studio's window, such as a native dialog or the system browser during sign-in, goes through `drive-host-desktop`.
@@ -101,7 +100,7 @@ This target needs two things, and `status` only reports the first: `devSeeded` e
 ```bash
 node "$WINDOWS_HOST" start --host "$HOST" --target dev-seeded --workspace documents
 node "$WINDOWS_HOST" tunnel --host "$HOST" --target dev-seeded --local-port 49162
-node "$DRIVE" goto /chats/red-and-blue-squares --port 49162
+scripts/studio-drive goto /chats/red-and-blue-squares --port 49162
 ```
 
 Seeding is idempotent, so starting the same fixture again reuses what is on disk. Pass `--fresh` to rebuild a workspace the app has written to since. Neither seeds a workspace a running instance has open: stop that target first.
@@ -121,12 +120,12 @@ A seeded workspace has no provider credentials and must not have any, so the com
 Against a development build:
 
 ```bash
-node "$DRIVE" state --port 49160
-node "$DRIVE" goto /release-notes --port 49160
-node "$DRIVE" click --text "New chat" --port 49160
-node "$DRIVE" shot /tmp/windows-dev.png --port 49160
-node "$DRIVE" rpc workspace.chats.byId '{"id":"<chat-id>"}' --port 49160
-node "$DRIVE" wait --idle --chat <chat-id> --port 49160
+scripts/studio-drive state --port 49160
+scripts/studio-drive goto /release-notes --port 49160
+scripts/studio-drive click --text "New chat" --port 49160
+scripts/studio-drive shot /tmp/windows-dev.png --port 49160
+scripts/studio-drive rpc workspace.chats.byId '{"id":"<chat-id>"}' --port 49160
+scripts/studio-drive wait --idle --chat <chat-id> --port 49160
 ```
 
 Every `--port` here is the local end of the tunnel, so the whole driver works against a remote host unchanged: it only ever needs a CDP endpoint. That includes running a chat end to end without the UI (`studio-chrome-devtools`), with one caveat this platform adds nothing to — the seeded workspace carries no credentials, so a live turn needs the `dev` target rather than `dev-seeded`.
@@ -134,12 +133,12 @@ Every `--port` here is the local end of the tunnel, so the whole driver works ag
 Against an installed build:
 
 ```bash
-node "$DRIVE" wait 'document.readyState === "complete"' --port 49161
-node "$DRIVE" eval --port 49161 '({ title: document.title, readyState: document.readyState })'
-node "$DRIVE" eval --port 49161 'Array.from(document.querySelectorAll("button, a, [role=button]"), (element) => element.innerText?.trim() || element.getAttribute("aria-label")).filter(Boolean)'
-node "$DRIVE" click --text "<visible control from the inspection>" --port 49161
-node "$DRIVE" press Escape --port 49161
-node "$DRIVE" shot /tmp/windows-installed.png --port 49161
+scripts/studio-drive wait 'document.readyState === "complete"' --port 49161
+scripts/studio-drive js --port 49161 '({ title: document.title, readyState: document.readyState })'
+scripts/studio-drive js --port 49161 'Array.from(document.querySelectorAll("button, a, [role=button]"), (element) => element.innerText?.trim() || element.getAttribute("aria-label")).filter(Boolean)'
+scripts/studio-drive click --text "<visible control from the inspection>" --port 49161
+scripts/studio-drive press Escape --port 49161
+scripts/studio-drive shot /tmp/windows-installed.png --port 49161
 ```
 
 Do not use `state`, `goto`, or `modal` against the installed build. They wait for a dev-only handle that packaged builds intentionally omit.
@@ -147,7 +146,7 @@ Do not use `state`, `goto`, or `modal` against the installed build. They wait fo
 `rpc` is the exception, and it is why enumerating the DOM should not be the first move on this target. It goes through a different handle (`window.__studioDebug`) that does ship in a packaged build, so the installed product can be asked what it holds rather than read off what it painted:
 
 ```bash
-node "$DRIVE" rpc workspace.chats.tasks '{"id":"<chat-id>"}' --port 49161
+scripts/studio-drive rpc workspace.chats.tasks '{"id":"<chat-id>"}' --port 49161
 ```
 
 Two things it needs on a remote host. Developer Mode has to be on in that machine's own settings, because the preference is checked per call and the bridge cannot turn itself on; a call made while it is off says exactly that. And `wait --idle` needs an explicit `--chat` here, since without one it asks the dev-only handle which chat the active tab is showing.

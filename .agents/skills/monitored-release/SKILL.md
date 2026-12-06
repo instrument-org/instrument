@@ -69,11 +69,10 @@ When a change adds something people will ask about, add a question in the same s
 **6. Check that every button takes a press.** A drag area under a control moves the window instead of pressing it, and neither a screenshot nor CI's smoke test shows that (`docs/findings/a-drag-area-under-a-screen-still-takes-the-press.md`). From the verify worktree, so it reads what you are about to tag, walk setup over a workspace and sweep the app's screens, about two minutes:
 
 ```bash
-DRIVE=.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs
-node $DRIVE boot --purpose "release drag" --scenario quit-after-chatgpt
-node $DRIVE run $(dirname $DRIVE)/drag-audit.mjs --args '{"setup":true}' --scenario quit-after-chatgpt --quiet
-node $DRIVE run $(dirname $DRIVE)/sweep-screens.mjs --scenario quit-after-chatgpt --quiet
-node $DRIVE stop --scenario quit-after-chatgpt
+scripts/studio-drive boot --purpose "release drag" --scenario quit-after-chatgpt
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/drag-audit.mjs --args '{"setup":true}' --scenario quit-after-chatgpt --quiet
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/sweep-screens.mjs --scenario quit-after-chatgpt --quiet
+scripts/studio-drive stop --scenario quit-after-chatgpt
 ```
 
 `clean: false` from the audit, or a `window drag` problem from the sweep, names the control and the drag area over it, and holds the tag: a button nobody can press is a broken release.

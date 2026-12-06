@@ -20,7 +20,7 @@ Only type into the composer when the composer _is_ the thing under test. To get 
 `composer.type(text)`, `composer.send(text)` and `composer.clear()` in a `run` use real keys, so the editor sees the change:
 
 ```bash
-node $DRIVE run -e 'await composer.send("your message here")'
+scripts/studio-drive run -e 'await composer.send("your message here")'
 ```
 
 Other CLI gotchas hit along the way:
@@ -34,7 +34,7 @@ Other CLI gotchas hit along the way:
 Never `sleep` for this, and never regex the page text for a spinner. Both are guesses about how long a turn takes, and a guess that comes back short produces a half-written transcript that reads like a bug in what you were testing.
 
 ```bash
-node $DRIVE wait --idle --chat <chat-id>
+scripts/studio-drive wait --idle --chat <chat-id>
 ```
 
 It blocks on the same state the app's own indicators read (the chat's `working` from `chats.byId`, or with `--task <session-id>` that task's row in `chats.tasks`) and returns when nothing there is at work. The main SKILL.md covers what "no live agent" means and the `sawBusy` field.

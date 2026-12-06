@@ -123,7 +123,7 @@ a browser eval either way.
 ## Rung 4: the running app
 
 ```bash
-node .agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs boot --purpose "change check"
+scripts/studio-drive boot --purpose "change check"
 ```
 
 Start it this way and no other, replacing the purpose with one or two short

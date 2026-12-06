@@ -12,7 +12,6 @@ Use the host profile and helper rather than embedding a machine's paths, unit na
 ```bash
 HOST=<ssh-host>
 LINUX_HOST=.agents/skills/test-studio-on-linux/scripts/linux-studio-host.mjs
-DRIVE=.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs
 ```
 
 `studio-chrome-devtools` owns that driver and carries what holds wherever Studio is driven: the page model, the traps, and why real input is not `element.click()`. Read it too; this skill adds only what the remote Linux host changes. Anything on the host outside Studio's window, such as a native dialog or the system browser during sign-in, goes through `drive-host-desktop`. `test-studio-on-windows` is its sibling and the two are deliberately shaped alike, so what you know from one transfers.
@@ -82,12 +81,12 @@ curl --fail --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:49171
 ## Drive and collect evidence
 
 ```bash
-node "$DRIVE" wait 'document.readyState === "complete"' --port 49171
-node "$DRIVE" eval --port 49171 '({ title: document.title, readyState: document.readyState })'
-node "$DRIVE" eval --port 49171 'Array.from(document.querySelectorAll("button, a, [role=button]"), (element) => element.innerText?.trim() || element.getAttribute("aria-label")).filter(Boolean)'
-node "$DRIVE" click --text "<visible control from the inspection>" --port 49171
-node "$DRIVE" press Escape --port 49171
-node "$DRIVE" shot /tmp/linux-installed.png --port 49171
+scripts/studio-drive wait 'document.readyState === "complete"' --port 49171
+scripts/studio-drive js --port 49171 '({ title: document.title, readyState: document.readyState })'
+scripts/studio-drive js --port 49171 'Array.from(document.querySelectorAll("button, a, [role=button]"), (element) => element.innerText?.trim() || element.getAttribute("aria-label")).filter(Boolean)'
+scripts/studio-drive click --text "<visible control from the inspection>" --port 49171
+scripts/studio-drive press Escape --port 49171
+scripts/studio-drive shot /tmp/linux-installed.png --port 49171
 ```
 
 Do not use `state`, `goto`, or `modal`. They wait for a dev-only handle that packaged builds intentionally omit.
@@ -95,7 +94,7 @@ Do not use `state`, `goto`, or `modal`. They wait for a dev-only handle that pac
 `rpc` is the exception, and it is why enumerating the DOM should not be the first move on this target. It goes through a different handle (`window.__studioDebug`) that does ship in a packaged build, so the installed product can be asked what it holds rather than read off what it painted:
 
 ```bash
-node "$DRIVE" rpc workspace.chats.tasks '{"id":"<chat-id>"}' --port 49171
+scripts/studio-drive rpc workspace.chats.tasks '{"id":"<chat-id>"}' --port 49171
 ```
 
 Two things it needs on a remote host. Developer Mode has to be on in that machine's own settings, because the preference is checked per call and the bridge cannot turn itself on; a call made while it is off says exactly that. And `wait --idle`, which blocks until a chat's agents go quiet, needs an explicit `--chat` here, since without one it asks the dev-only handle which chat the active tab is showing.

@@ -2,7 +2,7 @@
 // the window's drag said at each stop (`window.__studioDrive.drag()`), with
 // screenshots and frame bursts on the way.
 //
-//   node $DRIVE run .agents/skills/studio-chrome-devtools/scripts/drag-drive.mjs \
+//   scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/drag-drive.mjs \
 //     --workspace documents --args @drag.json
 //
 // The args:

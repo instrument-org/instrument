@@ -59,11 +59,14 @@ export function isPageFile(name: string) {
  * shown as `page` when the surface draws one.
  */
 export function LookedAtFile({
+  className,
   file,
   onClose,
   onOpen,
   page,
 }: {
+  /** Added to the viewer's card, for a surface that draws it differently. */
+  className?: string;
   file: FileTab;
   onClose?: () => void;
   /** Opens the file where its folder opens files. */
@@ -77,7 +80,7 @@ export function LookedAtFile({
   return (
     <FileViewer
       autoPlay
-      className="h-full"
+      className={cn("h-full", className)}
       file={{
         filename: file.name,
         hostPath: file.hostPath,

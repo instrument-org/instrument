@@ -482,7 +482,7 @@ function createBrowserViewManager(): BrowserViewManager {
     dialogs: pageDialogs,
     entryOf: (guestId) => guests.entryOf(guestId),
     personUsedAt: (guestId) => guests.get(guestId)?.userInputAt,
-    window: guideWindow,
+    windows: guideWindow,
   });
   countGuestsWith(() => {
     const counts = { asleep: 0, live: 0, shown: 0 };

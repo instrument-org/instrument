@@ -1,5 +1,5 @@
 import { createDraftAtom } from "@/client/drafts/store";
-import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
+import { groupTabRouterWithin } from "@/client/lib/group-tab-router-registry";
 import { logger } from "@/client/lib/logger";
 import { createMessageOptions } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
@@ -76,58 +76,51 @@ export function useGuideCommands({
           chats.map((chat) => [chat.id, stepStatusOf(chat.status)]),
         ),
       })
-      .catch(() => undefined);
+      .catch(() => {
+        // Main keeps the last statuses it heard, and the next change to the
+        // chat list sends them all again.
+      });
   }, [chats]);
 
   /** Starts a chat with `words` in a new tab beside the guide's. */
-  const startBeside = (tabId: string, words: string) =>
-    new Promise<ChatId | undefined>((resolve) => {
-      const { defaultModelURI: modelURI } = latest.current;
-      if (!modelURI) {
-        resolve(undefined);
-        return;
-      }
-      const now = Date.now();
-      const draft: Draft = {
-        createdAt: now,
-        id: ulid(),
-        updatedAt: now,
-        words,
-      };
-      store.set(createDraftAtom, draft);
-      const opened = windowTabs.openScreenBeside(newChatHref(draft.id), {
-        chatTab: tabId,
-        gesture: "newTab",
-      });
-      if (!opened) {
-        resolve(undefined);
-        return;
-      }
-      // The chat starts in its tab once the tab is drawn.
-      const until = Date.now() + TAB_DRAWN_MS;
-      const start = () => {
-        if (!getGroupTabRouter(opened.id)) {
-          if (Date.now() > until) {
-            logger.warn("A guide's chat tab was never drawn");
-            resolve(undefined);
-            return;
-          }
-          requestAnimationFrame(start);
-          return;
-        }
-        latest.current.startChat(
-          draft.id,
-          {
-            modelChoice: latest.current.defaultModelChoice,
-            modelURI,
-            prompt: words,
-          },
-          opened.id,
-          { onChat: resolve },
-        );
-      };
-      requestAnimationFrame(start);
+  const startBeside = async (tabId: string, words: string) => {
+    const { defaultModelURI: modelURI } = latest.current;
+    if (!modelURI) {
+      return undefined;
+    }
+    const now = Date.now();
+    const draft: Draft = {
+      createdAt: now,
+      id: ulid(),
+      updatedAt: now,
+      words,
+    };
+    store.set(createDraftAtom, draft);
+    const opened = windowTabs.openScreenBeside(newChatHref(draft.id), {
+      chatTab: tabId,
+      gesture: "newTab",
     });
+    if (!opened) {
+      return undefined;
+    }
+    // The chat starts in its tab once the tab is drawn.
+    if (!(await groupTabRouterWithin(opened.id, TAB_DRAWN_MS))) {
+      logger.warn("Tab for a guide chat was never drawn");
+      return undefined;
+    }
+    return new Promise<ChatId | undefined>((resolve) => {
+      latest.current.startChat(
+        draft.id,
+        {
+          modelChoice: latest.current.defaultModelChoice,
+          modelURI,
+          prompt: words,
+        },
+        opened.id,
+        { onChat: resolve },
+      );
+    });
+  };
 
   /** Sends `words` to `chat` and brings it up beside the guide's tab. */
   const sendTo = async (tabId: string, chat: ChatId, words: string) => {
@@ -179,7 +172,7 @@ export function useGuideCommands({
       const tabId = tabOfGuide(pageTab);
       void (chat ? sendTo(tabId, chat, words) : startBeside(tabId, words))
         .catch((error: unknown) => {
-          logger.warn("A guide's chat did not start", { error });
+          logger.warn("Guide chat did not start", { error });
           return undefined;
         })
         .then((started) =>
@@ -188,7 +181,10 @@ export function useGuideCommands({
             requestId,
           }),
         )
-        .catch(() => undefined);
+        .catch(() => {
+          // Main gives up on the answer after a wait and tells the guide its
+          // chat did not start.
+        });
     },
   };
 }

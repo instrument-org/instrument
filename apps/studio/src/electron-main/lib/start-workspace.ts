@@ -1,3 +1,4 @@
+import { writeGuidesAs } from "../browser-view/page-guides";
 import { openBookmarks } from "../bookmarks/serve-bookmarks";
 import { call } from "@orpc/server";
 import {
@@ -95,6 +96,7 @@ export function startWorkspace(): Promise<void> {
     // waits for them. On a synced folder after a restart, reading them has
     // taken most of a minute.
     void timeBootStep("serveBookmarks", () => openBookmarks(deviceId));
+    writeGuidesAs(deviceId);
     // Lists this computer's open tab groups in the workspace, for its other
     // computers to open a copy of from History.
     timeBootStepSync("startTabGroupsFile", () => {

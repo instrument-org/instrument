@@ -122,6 +122,15 @@ export function useWindowCommands(
     newChat: () => void;
     /** A draft of a new chat with the words a link from outside brought, under the project it named. */
     newChatFromLink: (words: string, projectId?: string) => void;
+    /** A guide in a tab here asked to open an address beside itself. */
+    guideOpen: (tabId: string, url: string) => void;
+    /** A guide in a tab here asked for a step's chat (`useGuideCommands`). */
+    guideStart: (ask: {
+      chat?: ChatId;
+      requestId: string;
+      tabId: string;
+      words: string;
+    }) => void;
     newTab: () => void;
     /** How many files a link from outside named past the most one link opens: said. */
     notOpened: (count: number) => void;
@@ -556,6 +565,10 @@ export function useWindowCommands(
                   shown: latest.current.showTab(command.href),
                 }),
               );
+            } else if (command.type === "guideStart") {
+              latest.current.guideStart(command);
+            } else if (command.type === "guideOpen") {
+              latest.current.guideOpen(command.tabId, command.url);
             } else {
               answer(latest.current, command);
             }

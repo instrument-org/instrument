@@ -57,6 +57,10 @@ Studio's main process owns the bookmarks (`electron-main/bookmarks/`): the `book
 
 At launch, a `bookmarks.json` an earlier build kept in `.instrument/` is taken into this device's file, each bookmark as of the file's last change, and removed: no build reads it.
 
+## Guides
+
+Studio's main process owns the `guides` store (`electron-main/browser-view/page-guides.ts`): a key per guide id whose value is each step's chat and whether the person ticked it. See [guides.md](guides.md).
+
 ## Projects and memories
 
 A project's folder and a memory's file have only the person's words in them; what the app knows about each is a synced store beside them. Anything new the app keeps about one (an id, an emoji, a color, a date) goes in its store too, never in front matter, so another agent can rewrite the file freely. The folder and its files are read and written asynchronously too, and a change to a project (its record, its folder and its `AGENTS.md`) is one `exclusive` run.

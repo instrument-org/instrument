@@ -3,7 +3,7 @@ import { BrowserExtensionButtons } from "@/client/components/window/browser-exte
 import { BrowserFindCard } from "@/client/components/window/browser-find-card";
 import { BrowserPageMenu } from "@/client/components/window/browser-page-menu";
 import {
-  PageDialogSheet,
+  PageDialogOver,
   useGuestPageDialog,
 } from "@/client/components/window/browser-page-dialog";
 import {
@@ -1057,8 +1057,9 @@ export function BrowserPanel({
               className="pointer-events-none absolute inset-0 z-10 bg-card"
             />
           )}
-          {pageDialog && (
-            <PageDialogSheet dialog={pageDialog} key={pageDialog.id} />
+          {/* Portalled like the find card, so only while this panel is seen. */}
+          {pageDialog && isVisible && (
+            <PageDialogOver dialog={pageDialog} key={pageDialog.id} />
           )}
           {pageHang && !pageDialog && <PageHangCard targetId={targetId} />}
           {!blankPage && !loadError && !asking && (

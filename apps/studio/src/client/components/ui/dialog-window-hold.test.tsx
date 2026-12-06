@@ -43,6 +43,8 @@ function Commands({
       listChat: vi.fn(),
       newChat: vi.fn(),
       newChatFromLink: vi.fn(),
+      guideOpen: vi.fn(),
+      guideStart: vi.fn(),
       notOpened: vi.fn(),
       pageNotOpened: vi.fn(),
       linkNotOpened: vi.fn(),

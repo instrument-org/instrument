@@ -301,6 +301,20 @@ export type WindowCommand =
   | { key: string; landing: GroupTabLanding; type: "receiveGroupTab" }
   /** Another window asked for what a tab here shows: bring it up and say so (`window.tabShown`). */
   | { href: string; requestId: string; type: "showTab" }
+  /**
+   * A guide in a tab here (`tabId`) asked for a step's chat: send `words` to
+   * `chat` and bring it up beside the guide, or start a new chat beside it
+   * with them; then say which chat (`window.guideStarted`).
+   */
+  | {
+      chat?: ChatId;
+      requestId: string;
+      tabId: string;
+      type: "guideStart";
+      words: string;
+    }
+  /** A guide in a tab here (`tabId`) asked to open an address beside itself. */
+  | { tabId: string; type: "guideOpen"; url: string }
   | { index: number; type: "selectTab" }
   | { index: number; type: "selectGroup" }
   /** An extension's shortcut for its button: press it, as a click does. */

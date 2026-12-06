@@ -54,12 +54,16 @@ export interface WindowShell {
   onNewDraftProject: (draftId: string, name?: string) => void;
   setDefaultModelChoice: (choice: ModelChoice | undefined) => void;
   setDefaultModelURI: (modelURI: AIGatewayModelURI.Type) => void;
-  /** Starts the chat a draft is for, from what its composer sends, in the tab it was written in; `fromPage` keeps the page the box was on for back, and `withPage` sends it as where the chat was asked. */
+  /** Starts the chat a draft is for, from what its composer sends, in the tab it was written in; `fromPage` keeps the page the box was on for back, `withPage` sends it as where the chat was asked, and `onChat` hears the chat once sent (undefined when none started). */
   startChat: (
     id: string,
     send: DraftSend,
     tabId: string,
-    options?: { fromPage?: boolean; withPage?: boolean },
+    options?: {
+      fromPage?: boolean;
+      onChat?: (chat: ChatId | undefined) => void;
+      withPage?: boolean;
+    },
   ) => void;
   /**
    * Brings up a project's page, by its id: a new tab whose new chat is filed

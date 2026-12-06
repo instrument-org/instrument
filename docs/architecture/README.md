@@ -7,6 +7,7 @@ Nothing here carries a status or a date. If a statement stops being true, correc
 ## Index
 
 - [system-overview.md](system-overview.md) — the top-level map: packages and layering, chats, tasks, and the app window, main-vs-renderer topology, on-disk layout, and how an agent turn flows end to end. **Start here.**
+- [guides.md](guides.md): local HTML pages that declare themselves a guide: the declaration main reads from disk, `window.instrument.guide`, leave once per file, and chats and step status beside the guide.
 - [drafts.md](drafts.md): drafts of new chats and replies waiting in chats: the one writer of `.instrument/drafts/` in main, the ops windows send and the snapshots they get back, the folder changing under the app, and the three steps of a send.
 - [chat-records.md](chat-records.md) — a chat as a folder of append-only logs: the files and who writes them, the one door in and the one door out, what a part still arriving is, the index over them, and the way in from a `chat.db`.
 - [action-log.md](action-log.md): what the person did in Instrument, kept on this computer: the action log, the history and the chats' permissions each fact is kept in once and the reader that puts them together, where each is captured, the kinds-only note and `instrument activity` the chat's agent gets, clearing, and the report row.

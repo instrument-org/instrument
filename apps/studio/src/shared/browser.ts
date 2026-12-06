@@ -65,8 +65,9 @@ export type GuestLastLoad =
 /**
  * A page's own dialog waiting on an answer, which the tab shows over its
  * page: a message (`alert`), a question with OK and Cancel (`confirm`), a
- * question with a text field (`prompt`), or the page asking whether to leave
- * with changes it has not saved (`leave`, its `beforeunload`).
+ * question with a text field (`prompt`), the page asking whether to leave
+ * with changes it has not saved (`leave`, its `beforeunload`), or the app
+ * asking whether a guide may work with it (`guide`).
  */
 export interface PageDialog {
   /**
@@ -77,8 +78,13 @@ export interface PageDialog {
   /** What a `prompt` offers as the answer before anything is typed. */
   defaultValue?: string;
   id: string;
-  /** `leave` and `reload` are a page's `beforeunload` asking before it goes, for a navigation or close and for a reload. */
-  kind: "alert" | "confirm" | "leave" | "prompt" | "reload";
+  /**
+   * `leave` and `reload` are a page's `beforeunload` asking before it goes,
+   * for a navigation or close and for a reload. `guide` asks whether a page
+   * that declares itself a guide may work with the app, its `message` the
+   * page's title.
+   */
+  kind: "alert" | "confirm" | "guide" | "leave" | "prompt" | "reload";
   message: string;
   /** The host of the page asking, with its port when not the default. */
   site: string;

@@ -580,9 +580,9 @@ export function useWindowCommands(
             // away and opens the window's new tab, as it would with none up.
             // A hold that cannot be left (a delete under way) keeps both. A
             // hold answering a close chord of its own runs that instead.
-            const answer = holds.at(-1)?.answer;
-            if (answer?.chord === command) {
-              answer.run();
+            const holdAnswer = holds.at(-1)?.answer;
+            if (holdAnswer?.chord === command) {
+              holdAnswer.run();
             } else if (command === "closeTab") {
               holds.at(-1)?.close?.();
             } else if (

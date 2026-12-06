@@ -128,7 +128,7 @@ function Group({
   const shown = folds && !isAll ? items.slice(0, count) : items;
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 text-xs font-medium text-foreground">{label}</p>
+      <p className="mb-1.5 text-xs text-muted-foreground">{label}</p>
       {/* One quiet list per group, each row handed to `onPick`. */}
       <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
         {shown.map((item) => (
@@ -141,7 +141,7 @@ function Group({
               title={item.detail}
               type="button"
             >
-              <span className="block truncate text-[13px] leading-5 font-medium">
+              <span className="block truncate text-[13px] leading-5">
                 {item.label}
               </span>
               {hasDetails && item.detail ? (
@@ -155,7 +155,7 @@ function Group({
         {folds ? (
           <li>
             <button
-              className="w-full px-3 py-2 text-left text-xs font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+              className="w-full px-3 py-2 text-left text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground"
               onClick={() => {
                 if (onMore) {
                   onMore();

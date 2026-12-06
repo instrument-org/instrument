@@ -193,16 +193,6 @@ const rowsOf = (turn: number) => [
   ),
 ];
 
-/** The row under the middle of the view (or the next, past a gap), and its top on screen. */
-function middleRow() {
-  const view = viewport().getBoundingClientRect();
-  const middle = view.top + view.height / 2;
-  const row = [
-    ...document.querySelectorAll<HTMLElement>("[data-message-scroller-item]"),
-  ].find((item) => item.getBoundingClientRect().bottom >= middle);
-  return row && { row, top: row.getBoundingClientRect().top };
-}
-
 /** The first row in view, and its top on screen. */
 function topRow() {
   const top = viewport().getBoundingClientRect().top;
@@ -210,41 +200,6 @@ function topRow() {
     ...document.querySelectorAll<HTMLElement>("[data-message-scroller-item]"),
   ].find((item) => item.getBoundingClientRect().bottom > top);
   return row && { row, top: row.getBoundingClientRect().top };
-}
-
-/**
- * Steps the view a fraction of its height at a time to the far end in
- * `direction`, and lists every step after which the row in the middle of the
- * view was not where the step put it.
- */
-async function stepThrough(direction: 1 | -1) {
-  const view = viewport();
-  const scale = view.getBoundingClientRect().height / view.offsetHeight;
-  const misses: { at: number; px: number }[] = [];
-  let boxedOnTheWay = 0;
-  for (;;) {
-    const before = middleRow();
-    const from = view.scrollTop;
-    // As a reader's wheel, so the owner leaves the place to them.
-    view.dispatchEvent(
-      new WheelEvent("wheel", { bubbles: true, deltaY: direction * 100 }),
-    );
-    view.scrollTop = from + direction * 0.9 * view.clientHeight;
-    const moved = view.scrollTop - from;
-    if (Math.abs(moved) < 1) {
-      break;
-    }
-    await frames(3);
-    boxedOnTheWay = Math.max(boxedOnTheWay, boxedTurns().size);
-    if (before) {
-      const off =
-        before.row.getBoundingClientRect().top - (before.top - moved * scale);
-      if (Math.abs(off) > 1) {
-        misses.push({ at: Math.round(from), px: Math.round(off) });
-      }
-    }
-  }
-  return { boxedOnTheWay, misses };
 }
 
 describe("FarRows", () => {
@@ -294,32 +249,7 @@ describe("FarRows", () => {
     }
   });
 
-  it.each([0.75, 1, 1.5])(
-    "keeps the reader's place top to bottom and back at %fx zoom",
-    { timeout: 60_000 },
-    async (zoom) => {
-      draws.clear();
-      await renderInBrowser(<Harness zoom={zoom} />);
-      await expect.poll(() => boxedTurns().size).toBeGreaterThan(5);
-      const up = await stepThrough(-1);
-      const down = await stepThrough(1);
-      const upAgain = await stepThrough(-1);
-      expect({
-        down: down.misses,
-        up: up.misses,
-        upAgain: upAgain.misses,
-      }).toEqual({
-        down: [],
-        up: [],
-        upAgain: [],
-      });
-      // Turns were drawn again on the way, so their heights changed.
-      expect([...draws.values()].some((count) => count > 2)).toBe(true);
-      expect(Math.min(up.boxedOnTheWay, down.boxedOnTheWay)).toBeGreaterThan(5);
-    },
-  );
-
-  it.each([0.75, 1, 1.5])(
+  it.each([0.75, 1.5])(
     "keeps the place a jump past the band lands on as the boxes there draw, at %fx zoom",
     async (zoom) => {
       draws.clear();

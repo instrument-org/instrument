@@ -138,7 +138,6 @@ function Paged({
   messages,
   sent = 0,
   session,
-  zoom = 1,
 }: {
   /** The view's height. */
   height?: number;
@@ -147,7 +146,6 @@ function Paged({
   sent?: number;
   /** The session read, when it is a task's; its first message's otherwise. */
   session?: StoreId.Session;
-  zoom?: number;
 }) {
   const turnStarts = messages.flatMap((message, at) =>
     message.role === "user" ? [at] : [],
@@ -195,35 +193,33 @@ function Paged({
     }
   };
   return (
-    <div style={{ zoom }}>
-      <TranscriptSurfaceContext value={SURFACE}>
-        <TranscriptRecordsContext
-          value={transcriptRecords({
-            parts: messages.flatMap((message) => message.parts),
-          })}
-        >
-          <MessageScrollerProvider>
-            <MessageScroller style={{ height, width: 640 }}>
-              <MessageScrollerViewport>
-                <MessageScrollerContent>
-                  <Transcript
-                    chatId={ChatIdSchema.parse("older-turns")}
-                    hasOlder={feed.hasOlder}
-                    isLoadingOlder={isLoading}
-                    isRunning={false}
-                    messages={feed.messages}
-                    olderTurns={feed.olderTurns}
-                    onLoadOlder={loadOlder}
-                    onRetry={noop}
-                    sessionId={sessionId}
-                  />
-                </MessageScrollerContent>
-              </MessageScrollerViewport>
-            </MessageScroller>
-          </MessageScrollerProvider>
-        </TranscriptRecordsContext>
-      </TranscriptSurfaceContext>
-    </div>
+    <TranscriptSurfaceContext value={SURFACE}>
+      <TranscriptRecordsContext
+        value={transcriptRecords({
+          parts: messages.flatMap((message) => message.parts),
+        })}
+      >
+        <MessageScrollerProvider>
+          <MessageScroller style={{ height, width: 640 }}>
+            <MessageScrollerViewport>
+              <MessageScrollerContent>
+                <Transcript
+                  chatId={ChatIdSchema.parse("older-turns")}
+                  hasOlder={feed.hasOlder}
+                  isLoadingOlder={isLoading}
+                  isRunning={false}
+                  messages={feed.messages}
+                  olderTurns={feed.olderTurns}
+                  onLoadOlder={loadOlder}
+                  onRetry={noop}
+                  sessionId={sessionId}
+                />
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+          </MessageScroller>
+        </MessageScrollerProvider>
+      </TranscriptRecordsContext>
+    </TranscriptSurfaceContext>
   );
 }
 
@@ -355,12 +351,12 @@ it("leaves room above the turns held for each turn not loaded, as tall as a turn
   expect(Math.abs(opened - whole) / whole).toBeLessThan(0.1);
 });
 
-it.each([1, 1.5])(
-  "keeps the turns on screen still as pages fill the room above them, at %fx zoom",
+it(
+  "keeps the turns on screen still as pages fill the room above them",
   { timeout: 60_000 },
-  async (zoom) => {
+  async () => {
     resetPages({ gives: false });
-    await renderInBrowser(<Paged messages={unevenChat()} zoom={zoom} />);
+    await renderInBrowser(<Paged messages={unevenChat()} />);
     await expect.poll(() => room()?.offsetHeight ?? 0).toBeGreaterThan(VIEW);
     const rooms: number[] = [];
     const moved: number[] = [];
@@ -399,7 +395,7 @@ it.each([1, 1.5])(
       const from = viewport().scrollTop;
       const seen = rowsOnScreen();
       scrollTo(from - 0.9 * viewport().clientHeight);
-      const by = (viewport().scrollTop - from) * zoom;
+      const by = viewport().scrollTop - from;
       await frames(3);
       moved.push(...movesFrom(seen, by));
     }

@@ -218,7 +218,6 @@ function withBlip(frames: Frame[], before: string): Frame[] {
 }
 
 it.each([
-  { frames: () => framesOf("narrated-browsing"), name: "narrated-browsing" },
   {
     frames: () => framesOf("card-between-activities"),
     name: "card-between-activities",

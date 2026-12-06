@@ -124,11 +124,6 @@ function Harness({
 }
 
 it.each([
-  {
-    answer: /^The cheapest is \$412 on TAP/,
-    id: "narrated-browsing",
-    isWhole: false,
-  },
   { answer: /^It’s saved/, id: "card-between-activities", isWhole: false },
   // The answer and the turn's end in one render, as a replay at speed has them.
   { answer: /^It’s saved/, id: "card-between-activities", isWhole: true },

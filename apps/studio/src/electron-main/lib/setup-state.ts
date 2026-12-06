@@ -131,7 +131,8 @@ export async function setupStateKnown(): Promise<void> {
  */
 function isAnsweredAndPlaced() {
   return (
-    getWorkspaceRun().kind !== "unplaced" && isEveryStepAnswered(readRecord())
+    getWorkspaceRun().kind !== "unplaced" &&
+    isEveryStepAnswered(readRecord(), process.platform)
   );
 }
 

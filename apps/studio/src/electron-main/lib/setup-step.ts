@@ -7,6 +7,38 @@ import {
 } from "@/shared/setup";
 
 /**
+ * When the Mac app's bundle ID changed (3.0.0). macOS keys notification
+ * permission by bundle ID, so an answer recorded before it was given to the
+ * old app and leaves the new one never asked.
+ */
+const MAC_BUNDLE_ID_CHANGED_AT = Date.parse("2026-12-04T21:18:46Z");
+
+function isAnsweredBeforeBundleIdChange(record: SetupRecord): boolean {
+  const at = record.answered.notifications;
+  return at !== undefined && Date.parse(at) < MAC_BUNDLE_ID_CHANGED_AT;
+}
+
+/**
+ * Whether `step` has an answer that still counts. A notifications answer
+ * from before the bundle ID changed doesn't while macOS can still ask
+ * (`notificationsAskable`, which only a Mac reads as true).
+ */
+function isAnswered(
+  facts: SetupFacts,
+  record: SetupRecord,
+  step: SetupStep,
+): boolean {
+  if (record.answered[step] === undefined) {
+    return false;
+  }
+  return !(
+    step === "notifications" &&
+    facts.notificationsAskable &&
+    isAnsweredBeforeBundleIdChange(record)
+  );
+}
+
+/**
  * When each step has something to ask, by the facts and the record. A step
  * a person can't do here (notifications off macOS) is never needed, so it
  * is skipped rather than shown. Choosing AI also asks an Instrument account
@@ -35,7 +67,8 @@ const NEEDED: Record<
  * The step setup is on: the first one that is needed and not answered, or
  * none. Before finishing, a fact settles a step as surely as an answer
  * does. Finishing answers every step, so afterwards only a step a later
- * build added can come up, and a fact that turns (signing out of every AI,
+ * build added (or notifications answered before the bundle ID changed) can
+ * come up, and a fact that turns (signing out of every AI,
  * the folder back in app data) never reopens setup. With no workspace yet,
  * whatever the record says, the folder step is the one: nothing else can
  * run until it places one.
@@ -49,8 +82,7 @@ export function currentSetupStep(
   }
   return (
     SETUP_STEPS.find(
-      (step) =>
-        record.answered[step] === undefined && NEEDED[step](facts, record),
+      (step) => !isAnswered(facts, record, step) && NEEDED[step](facts, record),
     ) ?? null
   );
 }
@@ -67,9 +99,19 @@ export function isNewStepOnly(facts: SetupFacts, record: SetupRecord): boolean {
   );
 }
 
-/** Whether every step this build knows is answered, so no fact can bring setup up. */
-export function isEveryStepAnswered(record: SetupRecord): boolean {
-  return SETUP_STEPS.every((step) => record.answered[step] !== undefined);
+/**
+ * Whether every step this build knows is answered, so no fact can bring
+ * setup up. On a Mac, a notifications answer from before the bundle ID
+ * changed leaves it to the notification status.
+ */
+export function isEveryStepAnswered(
+  record: SetupRecord,
+  platform: NodeJS.Platform,
+): boolean {
+  return (
+    SETUP_STEPS.every((step) => record.answered[step] !== undefined) &&
+    !(platform === "darwin" && isAnsweredBeforeBundleIdChange(record))
+  );
 }
 
 export function answeredStep(

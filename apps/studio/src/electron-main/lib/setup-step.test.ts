@@ -40,7 +40,7 @@ const NEW: SetupFacts = {
 const PLACED: SetupFacts = { ...NEW, folderSettled: true, hasWorkspace: true };
 
 const EMPTY: SetupRecord = { answered: {} };
-const AT = new Date("2026-10-21T12:00:00.000Z");
+const AT = new Date("2026-12-05T12:00:00.000Z");
 
 function answered(...steps: (typeof SETUP_STEPS)[number][]): SetupRecord {
   return steps.reduce((record, step) => answeredStep(record, step, AT), EMPTY);
@@ -328,6 +328,46 @@ describe("after finishing", () => {
     ).toBeNull();
   });
 
+  it.each<[string, string, boolean, null | "notifications"]>([
+    [
+      "before the bundle ID changed, macOS can ask",
+      "2026-12-01T00:00:00.000Z",
+      true,
+      "notifications",
+    ],
+    [
+      "after the bundle ID changed, macOS can ask",
+      "2026-12-05T00:00:00.000Z",
+      true,
+      null,
+    ],
+    [
+      "before the bundle ID changed, macOS can't ask",
+      "2026-12-01T00:00:00.000Z",
+      false,
+      null,
+    ],
+  ])(
+    "with notifications answered %s, shows %s",
+    (_name, at, notificationsAskable, expected) => {
+      const record = answeredStep(finished, "notifications", new Date(at));
+      const facts = { ...PLACED, hasUsableAI: true, notificationsAskable };
+      expect(currentSetupStep(facts, record)).toBe(expected);
+      expect(isNewStepOnly(facts, record)).toBe(expected !== null);
+    },
+  );
+
+  it("waits on the notification status at launch only on a Mac with an answer from before the bundle ID changed", () => {
+    const before = answeredStep(
+      finished,
+      "notifications",
+      new Date("2026-12-01T00:00:00.000Z"),
+    );
+    expect(isEveryStepAnswered(before, "darwin")).toBe(false);
+    expect(isEveryStepAnswered(before, "win32")).toBe(true);
+    expect(isEveryStepAnswered(finished, "darwin")).toBe(true);
+  });
+
   it("never brings Welcome back once finished", () => {
     const { "welcome-back": _added, ...older } = finished.answered;
     expect(
@@ -355,19 +395,19 @@ describe("the record", () => {
       {
         "answered": {
           "a-step-from-a-newer-build": "2026-01-01T00:00:00.000Z",
-          "choose-ai": "2026-10-21T12:00:00.000Z",
-          "folder": "2026-10-21T12:00:00.000Z",
-          "free-account": "2026-10-21T12:00:00.000Z",
-          "look": "2026-10-21T12:00:00.000Z",
+          "choose-ai": "2026-12-05T12:00:00.000Z",
+          "folder": "2026-12-05T12:00:00.000Z",
+          "free-account": "2026-12-05T12:00:00.000Z",
+          "look": "2026-12-05T12:00:00.000Z",
           "model": "2026-10-01T00:00:00.000Z",
-          "notifications": "2026-10-21T12:00:00.000Z",
-          "welcome-back": "2026-10-21T12:00:00.000Z",
+          "notifications": "2026-12-05T12:00:00.000Z",
+          "welcome-back": "2026-12-05T12:00:00.000Z",
         },
-        "finishedAt": "2026-10-21T12:00:00.000Z",
+        "finishedAt": "2026-12-05T12:00:00.000Z",
       }
     `);
-    expect(isEveryStepAnswered(record)).toBe(true);
-    expect(isEveryStepAnswered(EMPTY)).toBe(false);
+    expect(isEveryStepAnswered(record, "darwin")).toBe(true);
+    expect(isEveryStepAnswered(EMPTY, "darwin")).toBe(false);
   });
 
   it("keeps the first finishing time", () => {
@@ -414,7 +454,7 @@ describe("placing a first launch's workspace", () => {
     expect(answeredByPlacing(earlier, AT)).toMatchInlineSnapshot(`
       {
         "answered": {
-          "folder": "2026-10-21T12:00:00.000Z",
+          "folder": "2026-12-05T12:00:00.000Z",
           "welcome-back": "2026-10-01T00:00:00.000Z",
         },
       }
@@ -498,10 +538,10 @@ describe("a record an earlier build wrote", () => {
     });
     expect(record.answered).toMatchInlineSnapshot(`
       {
-        "choose-ai": "2026-10-21T12:00:00.000Z",
-        "way-in": "2026-10-21T12:00:00.000Z",
+        "choose-ai": "2026-12-05T12:00:00.000Z",
+        "way-in": "2026-12-05T12:00:00.000Z",
       }
     `);
-    expect(isEveryStepAnswered(record)).toBe(false);
+    expect(isEveryStepAnswered(record, "darwin")).toBe(false);
   });
 });

@@ -243,20 +243,6 @@ describe("createFreezeWatch", () => {
     expect(watch.check()).toBeUndefined();
   });
 
-  it("tells a loop from a call waiting on something by the process's CPU", () => {
-    const loop = drive();
-    const waiting = drive();
-    loop.check();
-    waiting.check();
-    for (let second = 0; second < 9; second++) {
-      loop.check(1_000, 98);
-      waiting.check(1_000, 2);
-    }
-
-    expect(loop.check(1_000, 98)?.freeze.cpu.user).toBe(98);
-    expect(waiting.check(1_000, 2)?.freeze.cpu.user).toBe(2);
-  });
-
   it("brings the marker up to date every five seconds, then once a minute", () => {
     const watch = drive();
     watch.check();

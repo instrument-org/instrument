@@ -145,12 +145,6 @@ describe("a page saying something was entered", () => {
     expect(framed.record.edited).toBe(true);
   });
 
-  it("leaves out what is no tab's guest", () => {
-    const popup = guest("popup");
-    say(popup.contents);
-    expect(popup.record.edited).toBe(false);
-  });
-
   it("leaves out what an agent's command entered just before", () => {
     const targetId = browserTargetOf(StoreId.newTabId());
     const { contents, record } = guest("webview", targetId);

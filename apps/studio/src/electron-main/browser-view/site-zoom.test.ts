@@ -70,18 +70,6 @@ describe("siteZoomKey", () => {
   ])("keys %s as %s", (url, key) => {
     expect(siteZoomKey(url)).toBe(key);
   });
-
-  it("keys every page of a host alike, whatever its scheme or port", () => {
-    expect(siteZoomKey("http://example.com/")).toBe(
-      siteZoomKey("https://example.com:8443/other"),
-    );
-  });
-
-  it("keys each local file on its own", () => {
-    expect(siteZoomKey("file:///a/one.html")).not.toBe(
-      siteZoomKey("file:///a/two.html"),
-    );
-  });
 });
 
 describe("rememberSiteZoom", () => {

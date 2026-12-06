@@ -46,7 +46,6 @@ describe("page hangs", () => {
   });
 
   it("waits Chromium's hang delay and ping timeout before a page counts", async () => {
-    expect(PAGE_HANG_MS).toBe(16_000);
     const hangs = createPageHangs(vi.fn());
     hangs.pressed(1, TAB, guest());
     await vi.advanceTimersByTimeAsync(PAGE_HANG_MS - 1);

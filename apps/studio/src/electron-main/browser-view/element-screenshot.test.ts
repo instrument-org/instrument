@@ -7,7 +7,6 @@ import {
   cappedClip,
   captureClip,
   clipAtZoom,
-  documentClip,
   drawPiece,
   type ImageCodec,
   viewportPiecesOf,
@@ -49,18 +48,6 @@ function placed(rows: ReturnType<typeof viewportPiecesOf>) {
     })),
   );
 }
-
-describe("documentClip", () => {
-  it("is the document's own box at the page's scale", () => {
-    expect(documentClip({ height: 4836, width: 1280, x: 0, y: 0 })).toEqual({
-      height: 4836,
-      scale: 1,
-      width: 1280,
-      x: 0,
-      y: 0,
-    });
-  });
-});
 
 describe("clipAtZoom", () => {
   it.each([

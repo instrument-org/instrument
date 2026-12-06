@@ -87,6 +87,7 @@ import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { useFrontTabActions } from "@/client/components/window/tab-actions";
 import { useMenuCommands } from "@/client/components/window/command-menu-commands";
+import { useRestartToUpdate } from "@/client/components/update-status-indicator";
 import { ProjectMark } from "@/client/components/window/project-mark";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
@@ -198,10 +199,16 @@ const DEBUG_INDEX_HREF = "/debug";
 
 /**
  * The commands listed before anything is typed: the ones worth reaching
- * often, each with its chord. The rest (the theme, clearing browsing data,
- * updates) are found by typing.
+ * often, each with its chord, and Restart to Update while an update shows as
+ * ready. The rest (the theme, clearing browsing data, checking for updates)
+ * are found by typing.
  */
-const LISTED_COMMANDS = new Set(["new-group", "new-tab", "settings"]);
+const LISTED_COMMANDS = new Set([
+  "new-group",
+  "new-tab",
+  "restart-to-update",
+  "settings",
+]);
 /**
  * How many actions for the tab in front are listed before anything is
  * typed. The rest are found by typing.
@@ -398,6 +405,15 @@ export function useCommandMenuRows({
   const simulateNoUpdate = useMutation(
     rpcClient.debug.trigger.testNoUpdateNotification.mutationOptions(),
   );
+  const { data: updateState } = useQuery(
+    rpcClient.updates.live.status.experimental_liveOptions(),
+  );
+  const { restart } = useRestartToUpdate(updateState?.type);
+  // Ready by the ?'s rule: one that installs by itself waits its day first.
+  const readyUpdate =
+    updateState?.type === "downloaded" && updateState.notifyUser
+      ? updateState
+      : undefined;
 
   // What the tab up on the side with the keyboard offers, under what it is.
   const { frontTab, titleOfTab } = sources;
@@ -574,18 +590,28 @@ export function useCommandMenuRows({
           setTheme(value);
         },
       })),
-    {
-      icon: <ArrowsClockwiseIcon />,
-      id: "check-for-updates",
-      label: "Check for Updates",
-      run: () => {
-        if (import.meta.env.DEV) {
-          simulateNoUpdate.mutate(undefined);
-        } else {
-          checkForUpdates.mutate();
+    readyUpdate
+      ? {
+          detail: readyUpdate.updateInfo?.version,
+          icon: <ArrowsClockwiseIcon />,
+          id: "restart-to-update",
+          label: "Restart to Update",
+          run: () => {
+            void restart();
+          },
         }
-      },
-    },
+      : {
+          icon: <ArrowsClockwiseIcon />,
+          id: "check-for-updates",
+          label: "Check for Updates",
+          run: () => {
+            if (import.meta.env.DEV) {
+              simulateNoUpdate.mutate(undefined);
+            } else {
+              checkForUpdates.mutate();
+            }
+          },
+        },
   ];
   // The app's own pages, each found by its name among the pages.
   const settingsPage: Omit<Item, "ranges" | "type"> = {

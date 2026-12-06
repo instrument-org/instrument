@@ -18,18 +18,21 @@ const KEPT_MS = 30 * 60_000;
  */
 export function AppCapabilities({
   hasDetails = true,
-  limit,
   name,
+  onMore,
   onPick,
+  shown = SHOWN,
   slug,
 }: {
   /** Whether each row carries the app's own first sentence under its label. */
   hasDetails?: boolean;
-  /** The most of a group shown, with no "Show more": the surface around the list reaches the rest. */
-  limit?: number;
   name: string;
+  /** What "Show more" does, where it opens somewhere else; without it the list unfolds in place. */
+  onMore?: () => void;
   /** What a press on an action does with it. */
   onPick: (item: Capability) => void;
+  /** How many of a group show before the rest wait behind "Show more". */
+  shown?: number;
   slug: string;
 }) {
   const tools = useQuery({
@@ -77,8 +80,9 @@ export function AppCapabilities({
               hasDetails={hasDetails}
               items={capabilities.finds}
               label="Look up"
-              limit={limit}
+              onMore={onMore}
               onPick={onPick}
+              shown={shown}
             />
           ) : null}
           {capabilities.does.length > 0 ? (
@@ -86,8 +90,9 @@ export function AppCapabilities({
               hasDetails={hasDetails}
               items={capabilities.does}
               label="Change"
-              limit={limit}
+              onMore={onMore}
               onPick={onPick}
+              shown={shown}
             />
           ) : null}
         </>
@@ -105,25 +110,22 @@ function Group({
   hasDetails,
   items,
   label,
-  limit,
+  onMore,
   onPick,
+  shown: count,
 }: {
   hasDetails: boolean;
   items: Capability[];
   label: string;
-  limit: number | undefined;
+  onMore: (() => void) | undefined;
   onPick: (item: Capability) => void;
+  shown: number;
 }) {
   const [isAll, setIsAll] = useState(false);
   // Held back only when a few would be left over, since a button that shows
   // one or two more costs as much room as the rows it hides.
-  const folds = limit === undefined && items.length > SHOWN + 2;
-  const shown =
-    limit === undefined
-      ? folds && !isAll
-        ? items.slice(0, SHOWN)
-        : items
-      : items.slice(0, limit);
+  const folds = items.length > count + 2;
+  const shown = folds && !isAll ? items.slice(0, count) : items;
   return (
     <div className="min-w-0">
       <p className="mb-1.5 text-xs font-medium text-foreground">{label}</p>
@@ -155,11 +157,15 @@ function Group({
             <button
               className="w-full px-3 py-2 text-left text-xs font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground"
               onClick={() => {
-                setIsAll((value) => !value);
+                if (onMore) {
+                  onMore();
+                } else {
+                  setIsAll((value) => !value);
+                }
               }}
               type="button"
             >
-              {isAll ? "Show fewer" : `Show ${items.length - SHOWN} more`}
+              {isAll ? "Show fewer" : `Show ${items.length - count} more`}
             </button>
           </li>
         ) : null}

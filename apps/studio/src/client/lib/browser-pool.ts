@@ -453,6 +453,7 @@ export function takeSpareId({
       attachedTargets.has(pooled.targetId)
     ) {
       pooled.spare = false;
+      delete pooled.container.dataset.spare;
       pooled.blankStart = loads;
       rpcClient.browser.spareTaken
         .call({ targetId: pooled.targetId })
@@ -1182,6 +1183,8 @@ function ensureWebview(
   }
 
   const container = document.createElement("div");
+  // Read by perf scripts that count the window's page guests.
+  if (spare) container.dataset.spare = "";
   // `webview` is a custom element (enabled by webviewTag on the host window);
   // cast to the subset of its tag API we drive.
   const webview = document.createElement("webview") as WebviewElement;

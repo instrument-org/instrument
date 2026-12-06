@@ -203,7 +203,7 @@ const IN_WINDOW = `(() => {
   };
   const tabOf = (webview) => decodeURIComponent((webview.getAttribute("partition") ?? "").split(":").pop());
   const isGuest = (node) =>
-    node instanceof HTMLElement && node.firstElementChild?.tagName === "WEBVIEW" && tabOf(node.firstElementChild).startsWith("tab_");
+    node instanceof HTMLElement && !("spare" in node.dataset) && node.firstElementChild?.tagName === "WEBVIEW" && tabOf(node.firstElementChild).startsWith("tab_");
   const containers = () => [...document.querySelectorAll("body > div")].filter(isGuest);
   const styleOf = (container) => ({
     opacity: container.style.opacity,

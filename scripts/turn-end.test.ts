@@ -77,7 +77,7 @@ it.each([
   expect(due(file, text)).toEqual(expected);
 });
 
-it("marks every test that runs on every landing but the compiler's, which the turn's end asks file by file", () => {
+it("marks every test that runs on every landing", () => {
   const landing = execFileSync(
     "git",
     ["grep", "-l", "^// land: every landing", "--", "*.test.ts", "*.test.tsx"],
@@ -86,7 +86,5 @@ it("marks every test that runs on every landing but the compiler's, which the tu
     .trim()
     .split("\n");
   const marked = new Set(tests.map(({ file }) => file));
-  expect(landing.filter((file) => !marked.has(file))).toEqual([
-    "apps/studio/src/client/react-compiler-coverage.test.ts",
-  ]);
+  expect(landing.filter((file) => !marked.has(file))).toEqual([]);
 });

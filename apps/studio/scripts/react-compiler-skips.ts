@@ -1,7 +1,8 @@
 // What the React Compiler skips in the files named, over the skips recorded
 // here, and the scopes it lets go of in the components named in PRUNED. The
 // whole client takes the compiler 20 seconds, so a turn's end asks about the
-// files it edited (scripts/turn-end.ts) and the test asks about all.
+// files it edited (scripts/turn-end.ts), a landing about the files it changes
+// (scripts/land-checks.sh), and the test about all.
 //
 //   node scripts/react-compiler-skips.ts [file under src/client, or a path to it]...
 //
@@ -186,6 +187,13 @@ export function skipDifferences(files: string[]) {
   };
 }
 
+/** The keys in SKIPPED and PRUNED whose file is gone, which compile nothing to find. */
+export const staleKeys = () =>
+  [...Object.keys(SKIPPED), ...Object.keys(PRUNED)].filter((key) => {
+    const file = key.slice(0, key.indexOf("#"));
+    return !isCompiled(file) || !fs.existsSync(path.join(CLIENT, file));
+  });
+
 if (import.meta.main) {
   const files = process.argv
     .slice(2)
@@ -222,6 +230,12 @@ if (import.meta.main) {
       `${key}: the React Compiler lets go of ${now.toString()} of its scopes now; lower its count in PRUNED in apps/studio/scripts/react-compiler-skips.ts to ${now.toString()}.`,
     );
   }
+  const stale = staleKeys();
+  for (const key of stale) {
+    console.log(
+      `${key}: no such file; take its entry out of apps/studio/scripts/react-compiler-skips.ts.`,
+    );
+  }
   for (const key of missingPruned) {
     console.log(
       `${key}: the React Compiler compiles no such function; move or remove its entry in PRUNED in apps/studio/scripts/react-compiler-skips.ts.`,
@@ -232,7 +246,8 @@ if (import.meta.main) {
       nowCompiled.length +
       morePruned.length +
       fewerPruned.length +
-      missingPruned.length >
+      missingPruned.length +
+      stale.length >
     0
       ? 1
       : 0;

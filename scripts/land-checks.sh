@@ -103,6 +103,20 @@ run_checks() {
       fail "Studio's startup bundle is over budget or takes in a banned package; see apps/studio/scripts/check-startup-bundle.ts"
   fi
 
+  # What the React Compiler skips in the client files the branch changes
+  # (apps/studio/scripts/react-compiler-skips.ts). A changed lockfile can move
+  # the compiler itself, so it gets the whole client, as the unit test does; a
+  # change to the skips file runs that test as one related to it, below.
+  client=$(grep -E '^apps/studio/src/client/' <<< "$changed" | sed 's#^apps/studio/src/client/##' || true)
+  if grep -qx 'pnpm-lock.yaml' <<< "$changed"; then
+    (cd apps/studio && CI=true pnpm exec vitest run --project node src/client/react-compiler-coverage.test.ts) ||
+      fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records"
+  elif [[ -n "$client" ]]; then
+    # shellcheck disable=SC2086
+    node apps/studio/scripts/react-compiler-skips.ts $client ||
+      fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records; fix what is printed"
+  fi
+
   # The tests that import a changed source file, and the ones marked
   # `// land: every landing`, which read source as text and so are related to
   # no change, run in the package that owns them and in the projects its

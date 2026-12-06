@@ -1,8 +1,12 @@
-import { COMPUTER_ROOT, fileHref, folderHref } from "@/shared/computer-href";
+import {
+  COMPUTER_ROOT,
+  fileHref,
+  folderHref,
+  RECENTS_ROOT,
+} from "@/shared/computer-href";
 import { describe, expect, it } from "vitest";
 
 import { tabTooltip } from "./app-tab-strip";
-import { RECENTS_ROOT } from "./computer-page";
 
 describe("tabTooltip", () => {
   it.each([

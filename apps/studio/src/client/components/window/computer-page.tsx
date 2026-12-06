@@ -1,196 +1,96 @@
-import { undoOnShow } from "@/client/lib/undo-toast";
-import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
-import { useLatest } from "@/client/hooks/use-latest";
-import { useIsNarrower } from "@/client/hooks/use-is-narrower";
-import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
-import { type ChosenItem } from "@/shared/drafts";
 import {
   computerColumnWidthAtom,
-  type ComputerFolderView,
-  computerFolderViewsAtom,
   computerHiddenFilesAtom,
   computerListColumnsAtom,
   computerListColumnWidthsAtom,
   computerOpenFoldersAtom,
   computerViewAtom,
   type FileTab,
-  filesCutAtom,
   filesPreviewWidthAtom,
-  finderPlacesOpenAtom,
   finderPlacesWidthAtom,
 } from "@/client/atoms/window";
-import { isWindowHeld } from "@/client/atoms/tab-navigation-block";
 import { FileSystem } from "@/client/components/extend/file-system";
 import type {
-  FileSystemFileItem,
   FileSystemHandle,
   FileSystemItem,
-  SearchKinds,
-  FileSystemGroupKey,
-  FileSystemSortState,
   FileSystemView,
 } from "@/client/components/extend/file-system-types";
-import { itemKindLabel } from "@/client/components/extend/file-system-kinds";
-import { isQuickLookPress } from "@/client/components/extend/file-system-keys";
-import { outermostOf } from "@/client/components/extend/file-system-selection";
 import {
   type RailBounds,
   StudioSidebarRail,
 } from "@/client/components/studio-sidebar-rail";
 import { useTheme } from "@/client/components/theme-provider";
-import { Button } from "@/client/components/ui/button";
 import {
   ContextMenu,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import { Spinner } from "@/client/components/ui/spinner";
-import {
-  refreshWhileShown,
-  useIsActiveTab,
-  useTabId,
-} from "@/client/hooks/use-active-tab";
-import { drivePage, onPageEdge, pageHasLayer } from "@/client/lib/browser-pool";
-import { giveKeyboardTo } from "@/client/lib/page-keyboard";
-import { afterNextPaint } from "@/client/lib/tab-view-state";
-import { HOSTED_PAGE_GROUP_PREFIX } from "@/shared/kept-state";
+import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
-import {
-  useBookmarkRow,
-  useWindowPlaces,
-} from "@/client/hooks/use-open-target";
-import { useBookmarkActions } from "@/client/bookmarks/actions";
-import { fileAddressOf } from "@/client/bookmarks/address";
 import { keptPathsAtom } from "@/client/bookmarks/store";
-import { getFileType, opensInSystemApp } from "@/client/lib/get-file-type";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
-import {
-  endOwnFileDrag,
-  isOwnFileDragOf,
-  isSelfFileDrag,
-  ownFileDragInAir,
-  sawOwnFileDrag,
-  releaseSelfFileDrag,
-} from "@/client/lib/self-file-drag";
-import {
-  cn,
-  commandKeyHeld,
-  currentOs,
-  isMacOS,
-  osConventions,
-} from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import {
-  COMPUTER_ROOT,
-  fileHref,
-  folderHref,
-  RECENTS_ROOT,
-} from "@/shared/computer-href";
+import { rpcClient } from "@/client/rpc/client";
+import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
-import { expandHomePath, folderNameFromPath } from "@instrument-org/shared";
+import { folderNameFromPath } from "@instrument-org/shared";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
-import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
-import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 import {
   keepPreviousData,
-  skipToken,
-  useMutation,
-  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  getDefaultStore,
-  useAtom,
-  useAtomValue,
-  useSetAtom,
-  useStore,
-} from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import ms from "ms";
-import { noop, unique } from "radashi";
+import { noop } from "radashi";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "@/client/lib/toast";
-import { pictureHoldingKeyboard } from "@/client/lib/picture-keys";
+import { drivePage } from "@/client/lib/browser-pool";
 
-import { openInNewWindow } from "./app-tabs";
 import { useWindow } from "./context";
-import { type OpenAsk } from "./open-ask";
 import { DROP_LOOK } from "./drag/tone";
-import { carriesFiles, whenUnheard } from "./drag/native-drag";
-import { filesOfDrop } from "./drag/held-tabs";
-import { arrivalView } from "./files-step";
 import { useGroupTab } from "./group-tab";
-import { dragAtom } from "./drag/session";
-import { maySpring, SPRING_FLASH_MS, springTimer } from "./spring-loading";
 import { type GoFiles } from "./use-files-step";
-import { FileThumbnail } from "./file-thumbnail";
 import { ComputerOverview } from "./computer-overview";
+import { cutRowsStyle } from "./computer-page-rows";
+import { macosAsksFirst, prefixesOf } from "./computer-folder-paths";
 import { type FileInfoItem, TITLED_NAME } from "./file-info";
-import { lookPathOf, type LookTarget } from "./look-at";
-import { isPageFile } from "./look-view";
-import { useHostedPagePreview } from "./hosted-page";
-import {
-  FilesPreviewBody,
-  hasPreviewRoom,
-  type PreviewPick,
-  previewBounds,
-  scrollPreviewByScreen,
-  useFilesPreview,
-  useWidthOf,
-} from "./files-preview";
-import {
-  folderOf,
-  homeRelative,
-  isInside,
-  joinHostPath,
-  nameOf,
-  parentFolderOf,
-  relativeHostPath,
-  segmentsOf,
-} from "./host-path";
-import { createPasteTarget } from "./paste-target";
-import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
-
+import { renderFileStage } from "./file-stage";
+import { type LookTarget } from "./look-at";
+import { FilesPreviewBody, previewBounds } from "./files-preview";
+import { isInside, joinHostPath, segmentsOf } from "./host-path";
+import { ICloudAccessBanner } from "./icloud-access-banner";
 import { FinderPlaces, placeMenuOf } from "./finder-places";
-import {
-  FolderMenu,
-  type FolderMenuActions,
-  FolderOverflowMenu,
-  SORT_BY,
-} from "./folder-menu";
+import { FolderMenu, FolderOverflowMenu, SORT_BY } from "./folder-menu";
 import { NotPermitted } from "./not-permitted";
-import { combineListings, previewOf, useListedItems } from "./use-listed-items";
+import { useListedItems } from "./use-listed-items";
+import { hostPathOfItem, refusalLine, useKeptInPlace } from "./finder-actions";
+import { useFinderFileActions } from "./use-finder-file-actions";
+import { useFolderDrop } from "./use-folder-drop";
+import { useFolderListings } from "./use-folder-listings";
+import { useFolderLook } from "./use-folder-look";
+import { useFolderMenus } from "./use-folder-menus";
+import { useFolderPaste } from "./use-folder-paste";
+import { useFolderPreview } from "./use-folder-preview";
+import { useFolderSearch } from "./use-folder-search";
+import { useOpenItems } from "./use-open-items";
+import { usePlacesSidebar } from "./use-places-sidebar";
+import { useRootNotFound } from "./use-root-not-found";
 import {
-  dropEffectOf,
-  fileActionFailed,
-  fileTabOf,
-  filesToPaste,
-  hostPathOfItem,
-  keptInPlaceToast,
-  refusalLine,
-  rowPress,
-  undoFailed,
-  undoInTurn,
-  useKeptInPlace,
-} from "./finder-actions";
-import { usePlaceInto } from "./place-into";
-/**
- * How many folders' layouts are kept. Past it the one left alone longest goes
- * back to opening the way a folder never set does.
- */
-const FOLDER_VIEWS_KEPT = 500;
-const OPEN_FOLDERS_KEPT = 500;
+  type FolderOnScreen,
+  useTellFolder,
+  useTellInfo,
+} from "./use-tell-folder";
 
-/** Below this width, in CSS px (Tailwind's `@xl`), the places stand over the folder rather than beside it. */
-const NARROW_FINDER_PX = 576;
+const OPEN_FOLDERS_KEPT = 500;
 
 /**
  * How narrow and how wide the Finder's sidebar can be dragged, in CSS px,
@@ -204,41 +104,8 @@ const PLACES_BOUNDS: RailBounds = {
   min: 140,
 };
 
-/** A page's width over its height, the shape a document's picture is drawn in. */
-const PAGE_ASPECT = 0.78;
-
 /** How often the recent files and the disks are read again, and how long a listing read ahead stays fresh. */
 const REFRESH_MS = ms("4 seconds");
-
-export { RECENTS_ROOT };
-
-/** The order a folder never sorted by hand opens in. */
-const NAME_SORT: FileSystemSortState = { direction: "asc", key: "name" };
-
-/** The order the recents open in: the most recently opened first. */
-const RECENTS_SORT: FileSystemSortState = {
-  direction: "desc",
-  key: "openedAt",
-};
-
-/** The folder the user is looking at, for the conversation. */
-export interface FolderOnScreen {
-  /** As the person writes it: `~/Documents`. */
-  display: string;
-  hostPath: string;
-  /** How the agent reaches it, when a granted folder covers it. */
-  mount?: string;
-  /** Names selected in it, a folder's with a trailing slash. */
-  selected: string[];
-  /** What is selected in it, by host path and kind. */
-  selectedItems: ChosenItem[];
-  /**
-   * As the person walked to it, which is how the location bar names it.
-   * Differs from `display` where the folder lives somewhere other than
-   * where it is shown: an iCloud Drive app folder.
-   */
-  walked: string;
-}
 
 /**
  * This Mac, browsed the way the Finder browses it: a sidebar of the places a
@@ -310,10 +177,7 @@ export function ComputerPage({
   /** The layout this step of the tab's history shows the folder in. */
   view: FileSystemView;
 }) {
-  const { openPage, openScreen, rowLead, rowTail } = useWindow();
-  const placesOf = useWindowPlaces();
-  const bookmarkRow = useBookmarkRow();
-  const { bookmarkOf } = useBookmarkActions();
+  const { rowLead, rowTail } = useWindow();
   const keptPaths = useAtomValue(keptPathsAtom);
   const [rowTools, setRowTools] = useState<HTMLElement | null>(null);
   const { resolvedTheme } = useTheme();
@@ -323,7 +187,6 @@ export function ComputerPage({
   // layout and order are kept per folder, below; this is the layout a folder
   // of no layout of its own opens in when arrived at directly.
   const setDefaultView = useSetAtom(computerViewAtom);
-  const [folderViews, setFolderViews] = useAtom(computerFolderViewsAtom);
   const [openFolderPaths, setOpenFolderPaths] = useAtom(
     computerOpenFoldersAtom,
   );
@@ -372,31 +235,23 @@ export function ComputerPage({
       path: place,
     }),
   );
-  // Folder prefixes under the root whose listings are held, root first. The
-  // browser asks for a folder's children only once the folder is in its
-  // index, so the folder it opens on needs every folder above it listed. The
-  // root they are under is held with them: a prefix means nothing without it,
-  // and reading the two apart asked the other computer for `~/Downloads`'s
-  // folders under `~/Documents` for the render before the effect caught up.
-  const [loaded, setLoaded] = useState<{
-    prefixes: readonly string[];
-    root: string;
-  }>(() => ({ prefixes: prefixesOf(path), root }));
-  // A folder arriving takes its own listing and every one above it, held
-  // with the rest under the same root.
-  const isLoaded =
-    loaded.root === root &&
-    prefixesOf(path).every((prefix) => loaded.prefixes.includes(prefix));
-  if (!isLoaded) {
-    setLoaded((previous) => ({
-      prefixes:
-        previous.root === root
-          ? unique([...previous.prefixes, ...prefixesOf(path)])
-          : prefixesOf(path),
+  // `~` names the home folder, which the workspace expands for a folder it is
+  // being asked to read. Nothing else does: a path this hands to an action
+  // reaches the filesystem as it is, so those pass the expanded root instead.
+  // The browser's own prefixes are written with slashes whatever computer this
+  // is, so the names are taken out of one and spelled the way the root is.
+  const hostPathOf = (prefix: string, base = root) =>
+    joinHostPath(base, prefix);
+  const { listings, loaded, pendingFolders, prefixes, refusalOf, setLoaded } =
+    useFolderListings({
+      homePath,
+      hostPathOf,
+      isFolderless,
+      isRecents,
+      path,
+      recents,
       root,
-    }));
-  }
-  const prefixes = loaded.root === root ? loaded.prefixes : prefixesOf(path);
+    });
   // The folder the browser lists from, as it last said, with the root it said
   // it under: the step's folder, or in the columns the first of them.
   const [listedFrom, setListedFrom] = useState({ path, root });
@@ -419,91 +274,9 @@ export function ComputerPage({
         ? selectedPaths
         : [selectedPath];
 
-  // `~` names the home folder, which the workspace expands for a folder it is
-  // being asked to read. Nothing else does: a path this hands to an action
-  // reaches the filesystem as it is, so those pass the expanded root instead.
-  // The browser's own prefixes are written with slashes whatever computer this
-  // is, so the names are taken out of one and spelled the way the root is.
-  const hostPathOf = (prefix: string, base = root) =>
-    joinHostPath(base, prefix);
-
-  // What the folder's own menu is open on. Nothing means the menu came up on
-  // the folder's empty space, where the things to do are to the folder.
-  const [menuItem, setMenuItem] = useState<FileSystemItem>();
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  // What a menu item asked for that needs the keyboard, done once the menu
-  // has let go of it. A closing menu keeps it for as long as it takes to fade
-  // out, so a name field opened any sooner lost it at once, and a field that
-  // loses the keyboard with its name unchanged closes.
-  const afterMenu = useRef<(() => void) | null>(null);
   // The browser itself, asked to type over a name where it sits.
   const fileSystemRef = useRef<FileSystemHandle>(null);
 
-  // Each folder on screen stays current while its tab is up. Tabs behind the
-  // one up stay mounted, so their listings stop following the folder there,
-  // and coming back up reads them again at once.
-  const { enabled: whileShown } = refreshWhileShown(useIsActiveTab(), false);
-  const listings = useQueries({
-    combine: combineListings,
-    queries: isFolderless
-      ? []
-      : prefixes.map((prefix) => ({
-          ...computerFolderOptions(
-            { id: WINDOW_ID, path: hostPathOf(prefix) },
-            { follow: true },
-          ),
-          enabled: whileShown,
-        })),
-  });
-  // The folders not yet read the first time, which the browser shows as
-  // loading rather than as empty: a slow disk is not an empty one.
-  const pendingFolders = new Set(
-    isRecents
-      ? recents.isPending
-        ? [""]
-        : []
-      : prefixes.filter(
-          (_prefix, index) => listings[index]?.isPending === true,
-        ),
-  );
-  // A folder that has gone (thrown away here, moved in the Finder) ends its
-  // listing with a failed read, and is let go of. Opening it again brings it
-  // back. A folder the system refused is an answer rather than a failure, and
-  // is kept: the main process reads a refused folder again every few seconds,
-  // which is what fills it the moment the refusal is undone.
-  const goneFolder = prefixes.find(
-    (prefix, index) => prefix !== "" && listings[index]?.isError === true,
-  );
-  // The refusal the operating system gave for a folder, by its prefix.
-  // Unknown until the folder has been read once, which the browser shows as
-  // loading meanwhile.
-  const refusalOf = (prefix: string) =>
-    listings[prefixes.indexOf(prefix)]?.refusal;
-  useEffect(() => {
-    if (goneFolder === undefined) {
-      return;
-    }
-    setLoaded((previous) => ({
-      ...previous,
-      prefixes: previous.prefixes.filter(
-        (prefix) => !prefix.startsWith(goneFolder),
-      ),
-    }));
-  }, [goneFolder]);
-  // A folder listed here is one the system lets the app read, so a search
-  // from above it goes into it without asking.
-  const listedFolders = prefixes
-    .filter((_prefix, index) => listings[index]?.data !== undefined)
-    .map((prefix) => expandHomePath(hostPathOf(prefix), homePath))
-    .join("\n");
-  useEffect(() => {
-    for (const folder of listedFolders.split("\n")) {
-      if (folder !== "")
-        rpcClient.files.folderListed.call({ path: folder }).catch(() => {
-          // Unkept, a search from above only asks about the folder again.
-        });
-    }
-  }, [listedFolders]);
   const recentEntries = recents.files;
   const { items, recentKeys } = useListedItems({
     instrumentPath,
@@ -515,117 +288,27 @@ export function ComputerPage({
     showHiddenFiles,
     workspaceFolder,
   });
-  // A search reads everything under the folder the browser lists from once,
-  // as the search starts, and matches it in the main process as it is typed,
-  // so only the matches come here; what it lists is that moment's, while the
-  // folders on screen stay current. Nothing is read for a search opened with
-  // nothing typed or picked in it.
-  const [searchKinds, setSearchKinds] = useState<null | SearchKinds>(null);
-  const isSearching = (query ?? "").trim() !== "" || searchKinds !== null;
-  const walkedFrom = expandHomePath(hostPathOf(current), homePath);
-  // One walk per search: a new one for each search started, in each folder,
-  // and once a folder it stepped over is let in.
-  const [walkOwner] = useState(() => crypto.randomUUID());
-  const [walkRound, setWalkRound] = useState(0);
-  const [wasSearching, setWasSearching] = useState(false);
-  if (isSearching !== wasSearching) {
-    setWasSearching(isSearching);
-    if (isSearching) setWalkRound((round) => round + 1);
-  }
-  const walkId = `${walkOwner}:${walkRound}:${walkedFrom}`;
-  const folderSearch = useQuery(
-    rpcClient.files.searchFolder.queryOptions({
-      input:
-        isSearching && !isFolderless
-          ? {
-              ...(searchKinds ? { kinds: searchKinds } : {}),
-              path: walkedFrom,
-              query: query ?? "",
-              walkId,
-            }
-          : skipToken,
-      // The last keystroke's matches stay up while the next one's come, within
-      // one search; a new search starts blank.
-      placeholderData: (previous) =>
-        previous?.walkId === walkId ? previous : undefined,
-      refetchOnWindowFocus: false,
-      retry: false,
-    }),
-  );
-  // Spotlight fills in the folders the walk stepped over, from those macOS
-  // lets this app read, by the longest word typed; a kind alone asks nothing.
-  const spotlightWord = useDebouncedValue(
-    (query ?? "")
-      .trim()
-      .split(/\s+/)
-      .reduce(
-        (longest, word) => (word.length > longest.length ? word : longest),
-        "",
-      ),
-    250,
-  );
-  const spotlightAsked =
-    isSearching &&
-    spotlightWord !== "" &&
-    folderSearch.data?.steppedOver === true;
-  const spotlight = useQuery(
-    rpcClient.files.spotlightMatches.queryOptions({
-      input: spotlightAsked
-        ? { path: walkedFrom, word: spotlightWord }
-        : skipToken,
-      refetchOnWindowFocus: false,
-      retry: false,
-    }),
-  );
-  const askFolder = useMutation(rpcClient.files.askFolder.mutationOptions());
-  const openPrivacySettings = useMutation(
-    rpcClient.features.openPrivacySettings.mutationOptions(),
-  );
-  const walkedMatches = folderSearch.data?.matches ?? [];
-  const walkedPaths = new Set(walkedMatches.map((entry) => entry.path));
-  const searchMatches = [
-    ...walkedMatches,
-    ...(spotlight.data ?? []).filter((entry) => !walkedPaths.has(entry.path)),
-  ];
-  // The places below the folder searched that the sidebar names, such as
-  // iCloud Drive in the home folder, which the Folder column says by name.
-  const searchRoot = walkedFrom.replace(/[\\/]+$/, "");
-  const searchPlaces = (places.data?.volumes ?? []).flatMap((volume) =>
-    volume.path.startsWith(`${searchRoot}/`) ||
-    volume.path.startsWith(`${searchRoot}\\`)
-      ? [
-          {
-            name: volume.name,
-            path: `${current}${volume.path
-              .slice(searchRoot.length + 1)
-              .replaceAll("\\", "/")}/`,
-          },
-        ]
-      : [],
-  );
-  const searchItems = searchMatches.map((entry): FileSystemItem => {
-    const stamps = {
-      createdAt: new Date(entry.createdAt).toISOString(),
-      updatedAt: new Date(entry.modifiedAt).toISOString(),
-    };
-    const prefix = entry.folder === "" ? current : `${current}${entry.folder}/`;
-    if (entry.isFolder) {
-      return {
-        ...stamps,
-        hasChildren: true,
-        kind: "folder",
-        metadata: { hostPath: entry.path },
-        path: `${prefix}${entry.name}/`,
-      };
-    }
-    return {
-      ...stamps,
-      kind: "file",
-      metadata: { hostPath: entry.path },
-      path: `${prefix}${entry.name}`,
-      ...previewOf(entry, resolvedTheme),
-      ...(entry.size === undefined ? {} : { size: entry.size }),
-    };
+  const {
+    askFolder,
+    folderSearch,
+    isSearching,
+    openPrivacySettings,
+    searchItems,
+    searchMatches,
+    searchPlaces,
+    setSearchKinds,
+    setWalkRound,
+    spotlight,
+    spotlightAsked,
+    walkedFrom,
+  } = useFolderSearch({
+    current,
+    homePath,
+    hostPathOf,
+    isFolderless,
+    places,
+    query,
+    resolvedTheme,
   });
   // Listed as files and opened as one, but folders inside, which the menu's
   // Show Package Contents goes into.
@@ -721,278 +404,11 @@ export function ComputerPage({
     );
   };
 
-  // The Finder's own actions on the user's own files. Nothing here is the
-  // agent's: these run because the person browsing asked for them, from the
-  // folder they are looking at.
-  const newFolderIn = async (parent: { hostPath: string; prefix: string }) => {
-    let made: { path: string };
-    try {
-      made = await rpcClient.files.newFolder.call({
-        parent: parent.hostPath,
-      });
-    } catch (error) {
-      fileActionFailed("Couldn’t make a new folder", error);
-      return;
-    }
-    reread();
-    // Made and named in one move, the way the Finder does it: the field
-    // opens on the row as soon as the re-read puts the folder there.
-    fileSystemRef.current?.startRename(`${parent.prefix}${nameOf(made.path)}/`);
-  };
-  // A failure is said and thrown on, so the browser opens the name field
-  // again with what was typed.
-  const rename = async (item: FileSystemItem, name: string) => {
-    const hostPath = hostPathOfItem(item);
-    if (!hostPath) {
-      throw new Error("Nothing on this computer to rename");
-    }
-    const shownName = item.name ?? item.path;
-    let renamed: string;
-    try {
-      ({ path: renamed } = await rpcClient.files.rename.call({
-        name,
-        path: hostPath,
-      }));
-    } catch (error) {
-      fileActionFailed(`Couldn’t rename “${shownName}”`, error);
-      throw error;
-    }
-    // The thing renamed stays selected under its new name, so the column it
-    // sits in stays open rather than closing under a selection that has gone;
-    // a press elsewhere that put the name field away chose something else,
-    // which the step has by the time the rename is written.
-    go({
-      from: item.path,
-      host: { from: hostPath, to: renamed },
-      to: siblingPath(item.path, name),
-      type: "rename",
-    });
-    reread();
-  };
-  const duplicate = async (selected: FileSystemItem[]) => {
-    const picked = outermostOf(selected);
-    const kept = picked.map(keptInPlace).find(Boolean);
-    if (kept) {
-      keptInPlaceToast("Couldn’t make a copy", kept);
-      return;
-    }
-    const copyEach = async () => {
-      for (const item of picked) {
-        const hostPath = hostPathOfItem(item);
-        if (!hostPath) {
-          continue;
-        }
-        const copy = await rpcClient.files.duplicate.call({ path: hostPath });
-        // The copy is what the Finder leaves selected, and where the keyboard
-        // carries on from. Several copied leave the several selected.
-        if (picked.length === 1) {
-          setSelectedPath(siblingPath(item.path, nameOf(copy.path)));
-        }
-      }
-    };
-    try {
-      await copyEach();
-      focusBrowser();
-    } catch (error) {
-      fileActionFailed("Couldn’t make a copy", error);
-    }
-    reread();
-  };
-  // Where each thing sits on the Mac, as a terminal, a Finder window or
-  // another app takes it, one to a line. The browser's own path names a place
-  // inside the browser and is no use anywhere else.
-  // The things themselves, as the file manager's Copy puts them on the
-  // clipboard, so a paste here or in any other app copies them. What is
-  // inside a selected folder goes with the folder (`outermostOf`).
-  const store = useStore();
-  const copyFiles = async (selected: FileSystemItem[]) => {
-    const hostPaths = outermostOf(selected).map(hostPathOfItem).filter(Boolean);
-    if (hostPaths.length === 0) {
-      return;
-    }
-    try {
-      await rpcClient.files.copyToClipboard.call({ paths: hostPaths });
-      store.set(filesCutAtom, []);
-      focusBrowser();
-    } catch (error) {
-      fileActionFailed("Couldn’t copy that", error);
-    }
-  };
-  const cutFiles = async (selected: FileSystemItem[]) => {
-    const hostPaths = outermostOf(selected).map(hostPathOfItem).filter(Boolean);
-    if (hostPaths.length === 0) {
-      return;
-    }
-    const kept = hostPaths.map(keptInPlace).find(Boolean);
-    if (kept) {
-      keptInPlaceToast("Couldn’t move that", kept);
-      return;
-    }
-    try {
-      await rpcClient.files.copyToClipboard.call({ paths: hostPaths });
-      store.set(filesCutAtom, hostPaths);
-      focusBrowser();
-    } catch (error) {
-      fileActionFailed("Couldn’t cut that", error);
-    }
-  };
-  const copyPaths = async (picked: FileSystemItem[]) => {
-    const hostPaths = picked.map(hostPathOfItem).filter(Boolean);
-    if (hostPaths.length === 0) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(hostPaths.join("\n"));
-      focusBrowser();
-    } catch (error) {
-      fileActionFailed("Couldn’t copy the path", error);
-    }
-  };
-  const trash = async (selected: FileSystemItem[]) => {
-    const picked = outermostOf(selected);
-    const hostPaths = picked.map(hostPathOfItem).filter(Boolean);
-    if (hostPaths.length === 0) {
-      return;
-    }
-    const kept = hostPaths.map(keptInPlace).find(Boolean);
-    if (kept) {
-      keptInPlaceToast(
-        `Couldn’t move that to the ${osConventions().trash}`,
-        kept,
-      );
-      return;
-    }
-    // Read before they go, while their rows still say what follows them.
-    const next =
-      fileSystemRef.current?.rowAfter(picked.map((item) => item.path)) ?? null;
-    const toTrash = hostPaths;
-    // What went, by the journal entries that bring each back: the toast's
-    // Undo is about these whatever is done after them.
-    const undoable: string[] = [];
-    let moved = 0;
-    let failed = false;
-    try {
-      await trashInTurn(toTrash, (journalId) => {
-        moved += 1;
-        if (journalId !== null) {
-          undoable.push(journalId);
-        }
-      });
-    } catch (error) {
-      failed = true;
-      fileActionFailed(
-        `Couldn’t move that to the ${osConventions().trash}`,
-        error,
-      );
-    }
-    if (!failed) {
-      // The row after what went is selected, the way the Finder leaves it,
-      // so another press of the key trashes that one too. With nothing
-      // after it, the columns open as far as the selection reaches, so they
-      // stay in the folder that held what went, with that folder selected.
-      const first = picked[0]?.path;
-      const holder =
-        first === undefined
-          ? current
-          : first.slice(0, first.lastIndexOf("/", first.length - 2) + 1);
-      if (next !== null) {
-        fileSystemRef.current?.select([next]);
-      } else {
-        setSelectedPath(
-          view === "columns" && holder !== current ? holder : null,
-        );
-      }
-      focusBrowser();
-    }
-    reread();
-    if (moved > 0) {
-      const [only] = toTrash;
-      // Offered only when the app found every one of them in the Trash
-      // and so can put them all back.
-      toastWithUndo(
-        moved === 1 && only
-          ? `Moved “${segmentsOf(only).at(-1) ?? only}” to the ${osConventions().trash}`
-          : `Moved ${moved} items to the ${osConventions().trash}`,
-        undoable.length === moved
-          ? {
-              journalIds: undoable,
-              undo: () => {
-                void undoJournaled(undoable);
-              },
-            }
-          : null,
-      );
-    }
-  };
-  // Copies things into a folder of this computer, as a drop from outside or
-  // a paste does, or moves the Finder's own rows there, as a drop of them
-  // does (`usePlaceInto`). What lands in the folder on screen, or in the
-  // columns in any column on screen, is selected once the re-read lists it,
-  // as the Finder selects it.
-  const placing = usePlaceInto({
-    focus: focusBrowser,
-    onPlaced: ({ folders, into: { prefix }, placed }) => {
-      if (
-        prefix !== undefined &&
-        (view === "columns"
-          ? prefix.startsWith(current) && onScreen.startsWith(prefix)
-          : prefix === onScreen)
-      ) {
-        selectWhenListed(
-          placed.map(
-            (each) =>
-              `${prefix}${nameOf(each.path)}${folders.has(each.from) ? "/" : ""}`,
-          ),
-        );
-      }
-    },
-    undo: (journalIds) => {
-      void undoJournaled(journalIds);
-    },
-  });
-  const { placeInto } = placing;
-  const copyInto = (
-    sources: { hostPath: string; isFolder: boolean }[],
-    into: { hostPath: string; prefix?: string },
-    how?: { numbersInPlace?: boolean },
-  ) => placeInto("copy", sources, into, how);
-  const moveInto = (
-    sources: { hostPath: string; isFolder: boolean }[],
-    into: { hostPath: string; prefix?: string },
-  ) => placeInto("move", sources, into);
-  // What a drop just put in the folder on screen, selected once the re-read
-  // lists it: until then there is no row to select.
-  const selectingWhenListed = useRef<null | readonly string[]>(null);
-  const selectWhenListed = (paths: readonly string[]) => {
-    selectingWhenListed.current = paths;
-  };
-  useEffect(() => {
-    const paths = selectingWhenListed.current;
-    const listed = new Set(items.map((item) => item.path));
-    if (paths === null || !paths.every((each) => listed.has(each))) {
-      return;
-    }
-    selectingWhenListed.current = null;
-    fileSystemRef.current?.select(paths);
-  }, [items]);
-  // The toast's Undo: each of them back, the last first, stopping at the
-  // first that cannot come back and saying why. One already put back another
-  // way, by ⌘Z say, is passed over quietly.
-  const undoJournaled = async (journalIds: string[]) => {
-    let first: null | RPCOutput["files"]["undo"] = null;
-    try {
-      await undoInTurn(journalIds, (undone) => {
-        withdrawUndoOffer(undone.journalId);
-        first = undone;
-      });
-    } catch (error) {
-      fileActionFailed("Couldn’t put that back", error);
-    }
-    reread();
-    if (first) {
-      selectUndone(first);
-    }
-  };
+  // The folder on screen: the step's own. In the columns a selected folder
+  // shows its contents in the next column, so selecting one there is
+  // standing in it, and the step moves with it (`nextStep`). Every other
+  // layout shows the step's folder whatever is selected in it.
+  const onScreen = path;
 
   const listingOf = (prefix: string) =>
     listings[prefixes.indexOf(prefix)]?.data;
@@ -1008,90 +424,51 @@ export function ComputerPage({
       : root.startsWith("~/")
         ? homePath && joinHostPath(homePath, root.slice(2))
         : root;
-  // The folder the tab is rooted at going ends its listing with a failed
-  // read, as a folder under it does, and the listing the cache still holds
-  // would go on showing what was in it. The tab stays at it, as a browser
-  // tab stays at a page that failed to load, and says so where its contents
-  // were, with the way up to the nearest folder above it still there. A read
-  // that failed for a folder still there shows what it last listed.
-  const isRootUnread = settled && listings[0]?.isError === true;
-  const [goneRoot, setGoneRoot] = useState<{ root: string; there: string }>();
-  useEffect(() => {
-    if (!isRootUnread || !rootHostPath) {
-      return;
-    }
-    let isCurrent = true;
-    void nearestFolderThere(rootHostPath)
-      .then((there) => {
-        if (isCurrent && there !== rootHostPath) {
-          setGoneRoot({ root, there });
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      isCurrent = false;
-    };
-  }, [isRootUnread, rootHostPath, root]);
-  const isRootNotFound =
-    isRootUnread && rootHostPath !== undefined && goneRoot?.root === root;
-  // Asked again while it is on screen, so a folder put back shows again.
-  const rereadRoot = () => {
-    void queryClient.invalidateQueries({
-      queryKey: computerFolderOptions({ id: WINDOW_ID, path: hostPathOf("") })
-        .queryKey,
-    });
-  };
-  // Asks whether the folder is back before reading it: a read of a listing
-  // that never had one goes back to loading until it fails again, which
-  // flashed the loading state in place of this one every few seconds.
-  const recheckRoot = useEffectEvent(() => {
-    if (!rootHostPath) {
-      return;
-    }
-    void rpcClient.files.missing
-      .call({ paths: [rootHostPath] })
-      .then(({ missing }) => {
-        if (!missing.includes(rootHostPath)) {
-          rereadRoot();
-        }
-      })
-      .catch(() => {
-        // The next tick asks again, and the page already says the folder
-        // is gone, so a failed check has nothing new to show.
-      });
-  });
-  const isRootNotFoundShown = useIsActiveTab() && isRootNotFound;
-  useEffect(() => {
-    if (!isRootNotFoundShown) {
-      return;
-    }
-    const timer = setInterval(recheckRoot, ROOT_RECHECK_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [isRootNotFoundShown]);
-  const rootNotFound =
-    isRootNotFound && rootHostPath && goneRoot ? (
-      <NotFound
-        hostPath={rootHostPath}
-        kind="folder"
-        onShowFolder={() => {
-          go({ path: "", root: goneRoot.there, type: "walk" });
-        }}
-        onTryAgain={rereadRoot}
-      />
-    ) : null;
+  const currentListing = listingOf(onScreen);
+  // The folder standing on screen, by its path: the listing's own once it has
+  // arrived, the root the sidebar resolved until then. The recents are a list
+  // rather than a folder, and have none.
+  const folderOnScreenPath = isFolderless
+    ? undefined
+    : (currentListing?.path ?? hostPathOf(onScreen, rootHostPath ?? root));
 
-  // The layout and order go the way a Finder window's do. The layout belongs
-  // to the tab: walking from folder to folder (a double-click, the columns,
-  // back and forward) keeps it, and each step of the tab's history holds the
-  // layout it was shown in. Arriving at a folder directly (a place, a new
-  // tab, a typed path) is the one time a folder's own layout counts
-  // (`arrivalViewOf`). The order belongs to the folder however it is reached,
-  // and one never set is by name; the recents are a list of their own and
-  // open newest first.
-  const folderKeyOf = (prefix: string) => folderViewKey(root, prefix, homePath);
-  const currentKey = folderKeyOf(current);
+  // The screen's own frame, which says whether a key was pressed in the folder.
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const {
+    copyFiles,
+    copyInto,
+    copyPaths,
+    cutFiles,
+    duplicate,
+    moveInto,
+    newFolderIn,
+    placing,
+    rename,
+    trash,
+  } = useFinderFileActions({
+    current,
+    fileSystemRef,
+    focusBrowser,
+    frameRef,
+    go,
+    isRecents,
+    items,
+    keptInPlace,
+    onScreen,
+    reread,
+    rootHostPath,
+    setSelectedPath,
+    view,
+  });
+  const rootNotFound = useRootNotFound({
+    go,
+    hostPathOf,
+    listings,
+    root,
+    rootHostPath,
+    settled,
+  });
+
   // The List leads each page with the title it gives itself, read for the
   // files listed while it is the layout, and again for a file once it is
   // written.
@@ -1124,96 +501,18 @@ export function ComputerPage({
         return item.kind === "file" && title ? { ...item, title } : item;
       })
     : items;
-  const sortOf = (key: string) =>
-    folderViews[key]?.sort ?? (isRecents ? RECENTS_SORT : NAME_SORT);
-  const groupOf = (key: string) => folderViews[key]?.group ?? null;
-  const [shown, setShown] = useState(() => ({
-    at: currentKey,
-    group: groupOf(currentKey),
-    sort: sortOf(currentKey),
-  }));
-  // Set during render rather than in an effect, so the folder is drawn in its
-  // own order from its first frame. A new root arrives a render ahead of the
-  // folder under it, so nothing is taken until the two agree.
-  if (settled && shown.at !== currentKey) {
-    setShown({
-      at: currentKey,
-      group: groupOf(currentKey),
-      sort: sortOf(currentKey),
-    });
-  }
+  const { groupBy, keepLook, shown, sortBy } = useFolderLook({
+    current,
+    homePath,
+    isRecents,
+    onScreen,
+    root,
+    settled,
+    view,
+  });
 
-  // The folder on screen: the step's own. In the columns a selected folder
-  // shows its contents in the next column, so selecting one there is
-  // standing in it, and the step moves with it (`nextStep`). Every other
-  // layout shows the step's folder whatever is selected in it.
-  const onScreen = path;
-  const currentListing = listingOf(onScreen);
-  // The folder standing on screen, by its path: the listing's own once it has
-  // arrived, the root the sidebar resolved until then. The recents are a list
-  // rather than a folder, and have none.
-  const folderOnScreenPath = isFolderless
-    ? undefined
-    : (currentListing?.path ?? hostPathOf(onScreen, rootHostPath ?? root));
-
-  // The folder on screen is one the operating system would not let this app
-  // read. On a Mac the first read of a protected folder is the system's own
-  // ask, so this is what a declined ask looks like, and where it is undone.
-  const isCurrentNotPermitted = refusalOf(onScreen) !== undefined;
-  // A change is kept for the folder the window is showing. In the columns that
-  // is the last column's folder, which is where leaving the columns goes.
-  const keepLook = (look: ComputerFolderView) => {
-    setShown((previous) => ({
-      ...previous,
-      group: look.group ?? null,
-      sort: look.sort,
-    }));
-    const key = folderKeyOf(view === "columns" ? onScreen : current);
-    // Newest last, so the oldest are the ones let go of past the cap.
-    setFolderViews((previous) => {
-      const kept: [string, ComputerFolderView][] = [
-        ...Object.entries(previous).filter(([at]) => at !== key),
-        [key, look],
-      ];
-      return Object.fromEntries(kept.slice(-FOLDER_VIEWS_KEPT));
-    });
-  };
-  const sortBy = (sort: FileSystemSortState) => {
-    keepLook({ group: shown.group, sort, view });
-  };
-  const groupBy = (group: FileSystemGroupKey | null) => {
-    keepLook({ group, sort: shown.sort, view });
-  };
-  // Files dropped on the folder are copied into it: onto a folder's row, into
-  // that folder; onto a file's row, into the folder that lists it; anywhere
-  // else, into the folder the pointer is over (a column's own, in the
-  // columns). The folder taking it is outlined while the drag is over it:
-  // its row when the drag is on that, and otherwise, in the columns, its
-  // column. The Finder takes the drop before anything around it can.
-  const [dropInto, setDropInto] = useState<null | {
-    folder: string;
-    isOnItsRow: boolean;
-  }>(null);
   // A search in the columns lists its results in a table instead.
   const areColumnsDrawn = view === "columns" && !query;
-  const dropIntoOf = (target: EventTarget | null) => {
-    if (!(target instanceof Element)) {
-      return current;
-    }
-    const row = target
-      .closest("[data-file-system-item]")
-      ?.getAttribute("data-file-system-item");
-    if (row !== undefined && row !== null) {
-      return itemsByPath.get(row)?.kind === "folder"
-        ? row
-        : row.slice(0, row.lastIndexOf("/", row.length - 2) + 1);
-    }
-    return (
-      target
-        .closest("[data-file-system-folder]")
-        ?.getAttribute("data-file-system-folder") || current
-    );
-  };
   // A folder's listing read before it is opened, unless reading it would
   // have macOS ask the person first.
   const readAhead = (prefix: string) => {
@@ -1227,341 +526,32 @@ export function ComputerPage({
       ),
     );
   };
-  // The folder whose own row or tile a drag is over, if it opens under a
-  // drag that rests there (`maySpring`). macOS asks about a guarded folder
-  // once, at its top, so one listed inside another it guards, or one read
-  // before, opens without a question.
-  const springFolderOf = (target: EventTarget | null) => {
-    const row =
-      target instanceof Element
-        ? target
-            .closest("[data-file-system-item]")
-            ?.getAttribute("data-file-system-item")
-        : null;
-    if (!row || itemsByPath.get(row)?.kind !== "folder") {
-      return null;
-    }
-    const read = hostPathOf(row);
-    const asksFirst =
-      macosAsksFirst(read) &&
-      !macosAsksFirst(folderOf(read)) &&
-      queryClient.getQueryData(
-        rpcClient.workspace.computer.list.queryKey({
-          input: { id: WINDOW_ID, path: read },
-        }),
-      ) === undefined;
-    return maySpring({
-      asksFirst,
-      carried: ownFileDragInAir(),
-      folder: row,
-      hostPath: hostPathOf(row, rootHostPath ?? root),
-      onScreen: path,
-      refused: refusalOf(row) !== undefined,
-    })
-      ? row
-      : null;
-  };
   const isDropOpen = !isRecents && settled;
   const dropHostPathOf = (prefix: string) =>
     hostPathOf(prefix, rootHostPath ?? root);
-  const dropHandlers = useSteadyCallbacks({
+  const { dropHandlers, dropInto } = useFolderDrop({
+    browserRef,
     copyInto,
+    current,
     dropHostPathOf,
-    dropIntoOf,
     go,
+    hostPathOf,
+    isDropOpen,
+    itemsByPath,
     moveInto,
+    path,
     readAhead,
-    springFolderOf,
+    refusalOf,
+    root,
+    rootHostPath,
   });
-  useEffect(() => {
-    const browser = browserRef.current;
-    if (!browser || !isDropOpen) {
-      return;
-    }
-    const clear = () => {
-      unheard.stop();
-      setDropInto(null);
-    };
-    // `dragover` repeats while the drag is over the folder, so its silence
-    // means the drag went somewhere this did not hear about.
-    const unheard = whenUnheard(clear);
-    // A drag resting on a folder opens it, so the drag can go on into a
-    // folder inside it, and so on down. The folders it opened stand in place
-    // of the step on screen until the drag ends: dropped here, the tab stays
-    // where it dropped, and otherwise it goes back to where the drag began.
-    let hasSprung = false;
-    // The ring goes out for a moment just before the folder opens.
-    let flashUntil = 0;
-    const spring = springTimer(
-      (folder) => {
-        hasSprung = true;
-        dropHandlers.go({ path: folder, type: "spring" });
-      },
-      {
-        flash: () => {
-          flashUntil = performance.now() + SPRING_FLASH_MS;
-          setDropInto(null);
-        },
-      },
-    );
-    const endSpring = (dropped: boolean) => {
-      spring.stop();
-      if (hasSprung) {
-        hasSprung = false;
-        dropHandlers.go({ dropped, type: "endSpring" });
-      }
-    };
-    // The system owns a drag, from here or from another app, and the page
-    // hears no pointer events until it is over. So the first one heard with
-    // folders still sprung open is a drag that ended somewhere else.
-    const pointerBack = () => {
-      endSpring(false);
-    };
-    const over = (event: DragEvent) => {
-      if (!event.dataTransfer || !carriesFiles(event)) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      const prefix = dropHandlers.dropIntoOf(event.target);
-      const into = dropHandlers.dropHostPathOf(prefix);
-      const carried = ownFileDragInAir();
-      // Files this app is dragging, over the folder they are in already or
-      // inside themselves, go nowhere there (the drop below keeps none of
-      // them), so the folder offers nothing, unless Option asks for copies.
-      const goesNowhere =
-        !event.altKey &&
-        carried.length > 0 &&
-        movableInto(
-          carried.map((hostPath) => ({ hostPath })),
-          into,
-        ).length === 0;
-      event.dataTransfer.dropEffect = goesNowhere
-        ? "none"
-        : dropEffectOf({ altKey: event.altKey, carried, into });
-      setDropInto(
-        goesNowhere || performance.now() < flashUntil
-          ? null
-          : {
-              folder: prefix,
-              isOnItsRow:
-                event.target instanceof Element &&
-                event.target
-                  .closest("[data-file-system-item]")
-                  ?.getAttribute("data-file-system-item") === prefix,
-            },
-      );
-      sawOwnFileDrag();
-      const resting = dropHandlers.springFolderOf(event.target);
-      if (resting !== null && event.type === "dragenter") {
-        dropHandlers.readAhead(resting);
-      }
-      spring.rest(resting);
-      unheard.heard();
-    };
-    const leave = (event: DragEvent) => {
-      if (
-        !(event.relatedTarget instanceof Node) ||
-        !browser.contains(event.relatedTarget)
-      ) {
-        clear();
-      }
-      // A folder opening takes the row under the drag away, which is a leave
-      // to nowhere with the drag still over the listing.
-      const box = browser.getBoundingClientRect();
-      const isOver =
-        event.clientX > box.left &&
-        event.clientX < box.right &&
-        event.clientY > box.top &&
-        event.clientY < box.bottom;
-      if (
-        event.relatedTarget instanceof Node
-          ? !browser.contains(event.relatedTarget)
-          : !isOver
-      ) {
-        endSpring(false);
-      }
-    };
-    const drop = (event: DragEvent) => {
-      if (!event.dataTransfer || !carriesFiles(event)) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      clear();
-      spring.stop();
-      hasSprung = false;
-      // Dropped in a folder a rest opened, here or on a place of the
-      // sidebar, the tab stays there.
-      dropHandlers.go({ dropped: true, type: "endSpring" });
-      const wasSelfDrag = isSelfFileDrag();
-      releaseSelfFileDrag();
-      const prefix = dropHandlers.dropIntoOf(event.target);
-      const dropped = { hostPath: dropHandlers.dropHostPathOf(prefix), prefix };
-      // Read while the drop is being dispatched: the items empty after.
-      const sources = filesOfDrop(event.dataTransfer);
-      const isRowDrag = isOwnFileDragOf(
-        sources.map((source) => source.hostPath),
-      );
-      endOwnFileDrag();
-      const copies = isRowDrag && event.altKey;
-      // A folder Option-dragged onto itself is copied beside itself.
-      const into =
-        copies && sources.some((each) => each.hostPath === dropped.hostPath)
-          ? {
-              hostPath: folderOf(dropped.hostPath),
-              prefix: parentPrefixOf(prefix),
-            }
-          : dropped;
-      // A row of this Finder let go of where it already is, or inside
-      // itself, is a drag that went nowhere, as in the Finder, unless Option
-      // asks for a copy of it there.
-      const kept =
-        !copies && (isRowDrag || wasSelfDrag)
-          ? movableInto(sources, into.hostPath)
-          : sources;
-      // The Finder's own rows move, as its own drag does, unless Option is
-      // held; everything from outside the app is copied in.
-      void (isRowDrag && !event.altKey
-        ? dropHandlers.moveInto(kept, into)
-        : dropHandlers.copyInto(kept, into, {
-            numbersInPlace: copies && isMacOS(),
-          }));
-    };
-    // Where the window takes the drag itself (a page's edge), it never
-    // reaches the listing, which would otherwise keep its ring and its rest.
-    const drags = getDefaultStore();
-    const stopWatching = drags.sub(dragAtom, () => {
-      if (drags.get(dragAtom)?.landing) {
-        clear();
-        spring.rest(null);
-      }
-    });
-    browser.addEventListener("dragenter", over);
-    browser.addEventListener("dragover", over);
-    browser.addEventListener("dragleave", leave);
-    browser.addEventListener("drop", drop);
-    window.addEventListener("pointermove", pointerBack, { capture: true });
-    window.addEventListener("pointerdown", pointerBack, { capture: true });
-    return () => {
-      clear();
-      spring.stop();
-      stopWatching();
-      window.removeEventListener("pointermove", pointerBack, {
-        capture: true,
-      });
-      window.removeEventListener("pointerdown", pointerBack, {
-        capture: true,
-      });
-      browser.removeEventListener("dragenter", over);
-      browser.removeEventListener("dragover", over);
-      browser.removeEventListener("dragleave", leave);
-      browser.removeEventListener("drop", drop);
-    };
-  }, [dropHandlers, isDropOpen]);
-
-  // A paste lands in the folder the keyboard is in: the column it is in, in
-  // the columns, and the folder on screen otherwise, or the folder a menu's
-  // Paste named. It is heard only while the keyboard is in this Finder and
-  // out of any field, since that is the only place the window sends it.
-  const [pasteTarget] = useState(() => createPasteTarget());
-  const pasteDestination = (
-    target: EventTarget | null,
-    named?: null | string,
-  ) => {
-    const prefix =
-      named ??
-      (target instanceof Element
-        ? target
-            .closest("[data-file-system-folder]")
-            ?.getAttribute("data-file-system-folder")
-        : undefined) ??
-      current;
-    return {
-      hostPath: dropHandlers.dropHostPathOf(prefix || current),
-      prefix: prefix || current,
-    };
-  };
-  // What the clipboard has, moved rather than copied: ⌥⌘V, or the menu's row.
-  const moveClipboardInto = (into: { hostPath: string; prefix: string }) => {
-    void rpcClient.files.clipboardFiles
-      .call()
-      .catch(() => ({ files: [] }))
-      .then(({ files }) => {
-        store.set(filesCutAtom, []);
-        return dropHandlers.moveInto(
-          movableInto(filesToPaste(files, []), into.hostPath),
-          into,
-        );
-      });
-  };
-  // Esc puts a cut down, and the rows go back to how they were.
-  const cutPaths = useAtomValue(filesCutAtom);
-  const isAnythingCut = cutPaths.length > 0;
-  useEffect(() => {
-    if (!isAnythingCut) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        store.set(filesCutAtom, []);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isAnythingCut, store]);
-  const paste = useEffectEvent((event: ClipboardEvent) => {
-    const named = pasteTarget.take();
-    if (!event.clipboardData || isTypingTarget(event.target)) {
-      return;
-    }
-    // Read while the paste is being dispatched: the items empty after.
-    const pasted = [...event.clipboardData.items].flatMap((item) => {
-      const file = item.kind === "file" ? item.getAsFile() : null;
-      const hostPath = file ? window.api.getFilePath(file) : "";
-      return hostPath
-        ? [
-            {
-              hostPath,
-              isFolder: item.webkitGetAsEntry()?.isDirectory ?? false,
-            },
-          ]
-        : [];
-    });
-    event.preventDefault();
-    const into = pasteDestination(event.target, named);
-    // The page sees only the first of several files the Finder copied, so
-    // the computer's own list comes first where there is one.
-    void rpcClient.files.clipboardFiles
-      .call()
-      .catch(() => ({ files: [] }))
-      .then(({ files }) => {
-        const sources = filesToPaste(files, pasted);
-        const cut = store.get(filesCutAtom);
-        store.set(filesCutAtom, []);
-        return isSamePathSet(
-          cut,
-          sources.map((source) => source.hostPath),
-        )
-          ? dropHandlers.moveInto(movableInto(sources, into.hostPath), into)
-          : dropHandlers.copyInto(sources, into);
-      });
-  });
-  useEffect(() => {
-    const browser = browserRef.current;
-    if (!browser || !isDropOpen) {
-      return;
-    }
-    const onPaste = (event: ClipboardEvent) => {
-      paste(event);
-    };
-    browser.addEventListener("paste", onPaste);
-    return () => {
-      browser.removeEventListener("paste", onPaste);
-    };
-  }, [isDropOpen]);
+  const {
+    cutPaths,
+    isAnythingCut,
+    moveClipboardInto,
+    pasteDestination,
+    pasteTarget,
+  } = useFolderPaste({ browserRef, current, dropHandlers, isDropOpen });
 
   // The arrows work the moment a folder is on screen: the first row takes
   // the keyboard on each opening, or the browser where there is no row, unless
@@ -1573,8 +563,6 @@ export function ComputerPage({
   const isActiveTab = useIsActiveTab();
   const groupTab = useGroupTab();
   const hasKeyboard = groupTab?.hasKeyboard ?? true;
-  // The screen's own frame, which says whether a key was pressed in the folder.
-  const frameRef = useRef<HTMLDivElement | null>(null);
   // An opening is the address moving on its own, or a new root.
   const opening = `${root}#${arrivals}`;
   useEffect(() => {
@@ -1598,508 +586,110 @@ export function ComputerPage({
     // its side comes up.
   }, [opening, hasRows, isActiveTab, hasKeyboard]);
 
-  // A folder the system refused has no listing to say where it is, so where
-  // it is comes from the root and the prefix instead: the tab row and the
-  // conversation still name the folder the person is standing in.
-  const refusedHostPath = isCurrentNotPermitted
-    ? hostPathOf(onScreen, rootHostPath ?? root)
-    : undefined;
-  // What the conversation is told "this folder" means. At the recents that is
-  // where the selected file lives, since the list itself is nowhere; with
-  // nothing selected there, there is no folder to name.
-  const recentFolder = selectedRecent
-    ? folderOf(selectedRecent.path)
-    : undefined;
-  const display = isRecents
-    ? recentFolder && homeRelative(recentFolder, homePath)
-    : (currentListing?.display ??
-      (refusedHostPath && homeRelative(refusedHostPath, homePath)));
-  // Where the person walked to the folder, which is how the location bar
-  // names it: an iCloud Drive app folder under iCloud Drive, though it lives
-  // in its app's container.
-  const walked =
-    isRecents || display === undefined
-      ? display
-      : homeRelative(hostPathOf(onScreen, rootHostPath ?? root), homePath);
-  const hostPath = isRecents
-    ? recentFolder
-    : (currentListing?.path ?? refusedHostPath);
-  const mount = isRecents
-    ? selectedRecent?.access && folderOf(selectedRecent.access.shellPath)
-    : currentListing?.access?.shellPath;
-  // Named from the folder on screen: a file in a folder opened in place in
-  // the list is that folder's name and its own. The folder the columns are
-  // showing is the folder itself rather than something selected in it.
-  const selectedOnScreen = selectedItems.flatMap((item) => {
-    const name = isRecents
-      ? item.name
-      : item.path !== onScreen && item.path.startsWith(onScreen)
-        ? item.path.slice(onScreen.length).replace(/\/$/, "")
-        : undefined;
-    const itemHostPath = hostPathOfItem(item);
-    return name && itemHostPath
-      ? [
-          {
-            item: { kind: item.kind, path: itemHostPath } satisfies ChosenItem,
-            // A folder's name ends in a slash, so a reader of the name alone
-            // can tell it from a file's.
-            name: item.kind === "folder" ? `${name}/` : name,
-          },
-        ]
-      : [];
+  useTellFolder({
+    currentListing,
+    homePath,
+    hostPathOf,
+    isRecents,
+    onFolderChange,
+    onScreen,
+    refusalOf,
+    root,
+    rootHostPath,
+    selectedItems,
+    selectedRecent,
   });
-  // One value for the selection, so the effect below runs when it changes
-  // rather than on every re-read that rebuilds the same rows.
-  const selectedKey = JSON.stringify(selectedOnScreen);
-  const tellFolder = useEffectEvent(() => {
-    // The recents with nothing selected, or a folder not yet read: no folder
-    // is on screen, and the one that was is not still the answer.
-    if (display === undefined || hostPath === undefined) {
-      onFolderChange?.(null);
-      return;
-    }
-    onFolderChange?.({
-      display,
-      hostPath,
-      ...(mount === undefined ? {} : { mount }),
-      selected: selectedOnScreen.map(({ name }) => name),
-      selectedItems: selectedOnScreen.map(({ item }) => item),
-      walked: walked ?? display,
-    });
+  const {
+    handOff,
+    isApp,
+    openFile,
+    openInTabs,
+    openInWindow,
+    openSeveral,
+    opensOutside,
+  } = useOpenItems({ onOpenFile, packagePaths });
+  const {
+    folderWidth,
+    hasPreviewSpace,
+    preview,
+    previewPage,
+    setBrowserBox,
+    setPreviewBody,
+  } = useFolderPreview({
+    browserRef,
+    fileSystemRef,
+    isRecents,
+    onOpenFile,
+    onQuickLook,
+    onQuickLookFollow,
+    quickLookOpen,
+    selectedItem,
+    selectedItems,
+    view,
   });
-  // The selection by its key: the rows are rebuilt on every re-read.
-  useEffect(() => {
-    tellFolder();
-  }, [display, hostPath, mount, onFolderChange, selectedKey, walked]);
-
-  // A type with no viewer here goes to the app the computer would use, the way
-  // a double-click in the system's file manager does: a disk image mounts and
-  // shows its window. Where that fails, the tab's card says why and offers
-  // what is left.
-  //
-  // An app is launched too. `opensInSystemApp` holds back what runs the moment
-  // it opens, since nothing about such a file says it is a program; an app the
-  // Finder lists as one is drawn with its own icon and called an Application,
-  // so opening it is asking to run it.
-  const handOff = useMutation(rpcClient.utils.openPath.mutationOptions());
-  const isApp = (tab: { hostPath: string; name: string }) =>
-    /\.app$/i.test(tab.name) && packagePaths.has(tab.hostPath);
-  const opensOutside = (tab: { hostPath: string; name: string }) =>
-    opensInSystemApp(tab.name) || isApp(tab);
-  const openFile = (file: FileSystemFileItem) => {
-    const tab = fileTabOf(file);
-    if (!tab) {
-      return;
-    }
-    if (opensOutside(tab)) {
-      handOff.mutate(
-        { filepath: tab.hostPath },
-        {
-          onError: () => {
-            onOpenFile(tab);
-          },
-        },
-      );
-      return;
-    }
-    onOpenFile(tab);
-  };
-
-  // Space on a selected file or folder, the way the Finder shows one over
-  // everything.
-  const quickLookTab = selectedItem ? lookTargetOf(selectedItem) : undefined;
-  const quickLookKey = quickLookTab && lookPathOf(quickLookTab);
-
-  // The List's preview beside its rows, where the folder is wide enough for
-  // both: what is selected, the way Quick Look shows it.
-  const [browserBox, setBrowserBox] = useState<HTMLDivElement | null>(null);
-  const folderWidth = useWidthOf(browserBox);
-  const hasPreviewSpace = !isRecents && hasPreviewRoom(view, folderWidth);
-  const previewPick: PreviewPick = !hasPreviewSpace
-    ? { kind: "none" }
-    : selectedItems.length > 1
-      ? { count: selectedItems.length, kind: "several" }
-      : quickLookTab
-        ? { kind: "look", target: quickLookTab }
-        : { kind: "none" };
-  const appTabId = useTabId();
-  const preview = useFilesPreview({
-    group: `${HOSTED_PAGE_GROUP_PREFIX}preview-${groupTab?.id ?? appTabId}`,
-    isActive: isActiveTab && hasPreviewSpace,
-    pick: previewPick,
+  useTellInfo({ onInfoSelection, selectedItems });
+  const {
+    isNarrow,
+    isPlacesOpen,
+    isPlacesShown,
+    leaveRoot,
+    placeActions,
+    rootTo,
+    setFrame,
+    setPlacesOpen,
+    setPlacesShown,
+    sidebar,
+  } = usePlacesSidebar({
+    copyInto,
+    dropHostPathOf,
+    go,
+    homePath,
+    isRecents,
+    moveInto,
+    onScreen,
+    places,
+    rootHostPath,
+    sidebarChangeFailed,
   });
-  const previewPage = preview.pageTarget;
-  const [previewBody, setPreviewBody] = useState<HTMLDivElement | null>(null);
-  // A link followed in the preview's page opens beside the folder, as a file
-  // double-clicked there does, and the preview stays on the file.
-  useHostedPagePreview(previewPage, preview.pageUrl, (step) => {
-    if (step.kind === "site") {
-      openPage(
-        step.url,
-        groupTab
-          ? { from: { kind: "besideTab", tab: groupTab.id } }
-          : { gesture: "newTab" },
-      );
-      return;
-    }
-    onOpenFile({
-      hostPath: step.path,
-      name: step.path.split(/[\\/]/).at(-1) ?? step.path,
-    });
-  });
-  // The arrows a page in the preview had no use for walk the folder, and the
-  // keyboard goes on into the page the next file shows as; an Escape it had
-  // no use for hands the keyboard back to the folder.
-  const latestLook = useLatest(quickLookTab);
-  useEffect(() => {
-    if (previewPage === undefined) {
-      return;
-    }
-    return onPageEdge(previewPage, (edge) => {
-      if (edge === "escape") {
-        fileSystemRef.current?.focusSelection();
-        return;
-      }
-      if (fileSystemRef.current?.step(edge) !== true) {
-        return;
-      }
-      // After the step has put the keyboard on the row it landed on.
-      void afterNextPaint().then(() => {
-        const next = latestLook.current;
-        if (next?.kind === "file" && isPageFile(next.tab.name)) {
-          giveKeyboardTo(previewPage);
-        }
-      });
-    });
-  }, [latestLook, previewPage]);
-  // With the keyboard in the folder, the preview is driven from here, the
-  // way a remote drives a screen: Escape closes what its page has open.
-  // Space is `quickLookPress`'s and the arrows are the listing's
-  // (`onArrowBesideFile`). Caught on the way down, ahead of the folder's
-  // own Escape.
-  const previewPress = useEffectEvent((event: KeyboardEvent) => {
-    const { target } = event;
-    if (
-      !(target instanceof Element) ||
-      !browserRef.current?.contains(target) ||
-      previewBody?.contains(target) ||
-      target.closest("[data-file-system-listing]") === null ||
-      event.defaultPrevented ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      isTypingTarget(target)
-    ) {
-      return;
-    }
-    if (
-      event.key === "Escape" &&
-      !event.shiftKey &&
-      previewPage !== undefined &&
-      pageHasLayer(previewPage)
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      drivePage(previewPage, { type: "close-layer" });
-    }
-  });
-  useEffect(() => {
-    if (!hasPreviewSpace || !isActiveTab) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      previewPress(event);
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [isActiveTab, hasPreviewSpace]);
-  const quickLookPress = useEffectEvent((event: KeyboardEvent) => {
-    if (!quickLookTab || !onQuickLook) {
-      return;
-    }
-    if (
-      !isQuickLookPress(event, currentOs()) ||
-      isTypingTarget(event.target) ||
-      // A dialog over the folder keeps its own Space.
-      isWindowHeld()
-    ) {
-      return;
-    }
-    // Beside the preview, Space and ⇧Space page through the file it already
-    // shows, and Quick Look stays shut; its own shortcut still opens it.
-    if (hasPreviewSpace && event.key === " ") {
-      const { target } = event;
-      if (target instanceof Node && previewBody?.contains(target)) {
-        return;
-      }
-      event.preventDefault();
-      const previewShown = preview.shown;
-      if (previewShown.kind !== "look" || previewShown.target.kind !== "file") {
-        return;
-      }
-      const by = event.shiftKey ? -1 : 1;
-      if (previewPage === undefined) {
-        scrollPreviewByScreen(previewBody, by);
-      } else {
-        drivePage(previewPage, { by, type: "scroll" });
-      }
-      return;
-    }
-    event.preventDefault();
-    onQuickLook(quickLookTab, () => selectedRowIn(browserRef.current));
-  });
-  const hasQuickLook = quickLookKey !== undefined && onQuickLook !== undefined;
-  useEffect(() => {
-    // No panel to show one in, no key taken from the rest of the page, and
-    // none from a tab that is not up.
-    if (!hasQuickLook || !isActiveTab) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      quickLookPress(event);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [hasQuickLook, isActiveTab]);
-
-  // The info card follows the selection, by what it says about each item:
-  // the rows are rebuilt on every re-read.
-  const infoItems = selectedItems.flatMap(infoItemOf);
-  const infoKey = JSON.stringify(infoItems);
-  const tellInfo = useEffectEvent(() => {
-    onInfoSelection?.(infoItems);
-  });
-  useEffect(() => {
-    tellInfo();
-  }, [infoKey, onInfoSelection]);
-  useEffect(
-    () => () => {
-      onInfoSelection?.([]);
-    },
-    [onInfoSelection],
-  );
-
-  // What was put back is selected, when it is under the root on screen now:
-  // a toast's Undo can come after a move to another root.
-  const rootHostPathRef = useLatest(rootHostPath);
-  const selectUndone = (undone: { isFolder: boolean; path: null | string }) => {
-    const onScreenRoot = rootHostPathRef.current;
-    if (undone.path === null || !onScreenRoot) {
-      return;
-    }
-    const relative = relativeHostPath(onScreenRoot, undone.path);
-    if (relative !== null) {
-      setSelectedPath(`${relative}${undone.isFolder ? "/" : ""}`);
-    }
-  };
-  // ⌘Z takes back the newest thing the Finder did to the computer's files (a
-  // rename, a duplicate, a new folder, a move to the Trash), the way the
-  // Finder's own Edit > Undo does. What was put back is selected; what cannot
-  // be taken back safely says why. Only while the keyboard is in the folder,
-  // or nowhere.
-  const undoPress = useEffectEvent((event: KeyboardEvent) => {
-    const inFolder =
-      event.target instanceof Node &&
-      frameRef.current?.contains(event.target) === true;
-    const nowhere = event.target === document.body;
-    if (
-      event.key.toLowerCase() !== "z" ||
-      event.shiftKey ||
-      event.altKey ||
-      !commandKeyHeld(event) ||
-      event.defaultPrevented ||
-      isTypingTarget(event.target) ||
-      !(inFolder || nowhere) ||
-      // A toast showing the key is what the key undoes.
-      undoOnShow() !== null
-    ) {
-      return;
-    }
-    event.preventDefault();
-    void rpcClient.files.undo
-      .call()
-      .then((undone) => {
-        withdrawUndoOffer(undone.journalId);
-        reread();
-        selectUndone(undone);
-      })
-      .catch(undoFailed);
-  });
-  useEffect(() => {
-    if (!isActiveTab || isRecents) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      undoPress(event);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isActiveTab, isRecents]);
-
-  // Quick Look stays up while the arrows walk the folder, and shows whatever
-  // the selection lands on. The panel holds the keyboard, so the keys are
-  // handed to the browser's selected row, which answers them as its own;
-  // only the user's own presses are forwarded, not the copies.
-  useEffect(() => {
-    if (!quickLookOpen) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        !event.isTrusted ||
-        !event.key.startsWith("Arrow") ||
-        // A zoomed picture's arrows move around it, and its menu's walk the menu.
-        pictureHoldingKeyboard()?.canPan()
-      ) {
-        return;
-      }
-      const row = selectedRowIn(browserRef.current);
-      if (!row) {
-        return;
-      }
-      event.preventDefault();
-      row.dispatchEvent(rowPress(event));
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [quickLookOpen]);
-  const followQuickLook = useEffectEvent(() => {
-    if (quickLookOpen && quickLookTab) {
-      onQuickLookFollow?.(quickLookTab, () =>
-        selectedRowIn(browserRef.current),
-      );
-    }
-  });
-  // The tab is rebuilt with the items on every re-read; its path is its identity.
-  useEffect(() => {
-    followQuickLook();
-  }, [quickLookKey, quickLookOpen, onQuickLookFollow]);
-
-  // In a narrow tab the places stand over the folder rather than beside it,
-  // put away until asked for and again once one is chosen. A wide one keeps
-  // them beside it unless they were put away, which every Finder remembers.
-  const [isPlacesOpen, setPlacesOpen] = useState(false);
-  const [isPlacesShown, setPlacesShown] = useAtom(finderPlacesOpenAtom);
-  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  // Measured, since the row's section over the places, outside the
-  // container, answers to it.
-  const isNarrow = useIsNarrower(frame, NARROW_FINDER_PX) ?? false;
-  const placesVisible = isNarrow ? isPlacesOpen : isPlacesShown;
-  // Shown or hidden from the folder's menu; the rail's edge, dragged past
-  // its minimum, puts them away too.
-  const sidebar = {
-    isShown: placesVisible,
-    onToggle: () => {
-      if (isNarrow) {
-        setPlacesOpen((open) => !open);
-      } else {
-        setPlacesShown((wasShown) => !wasShown);
-      }
-    },
-  };
-  const rootTo = (folder: string, prefix = "") => {
-    setPlacesOpen(false);
-    go({
-      path: prefix,
-      root: folder,
-      type: "arrive",
-      view: arrivalViewOf(folder, prefix),
-    });
-  };
-  // Up from the top of the tab's tree (⌘↑, or Alt+↑ off the Mac).
-  const leaveRoot = () => {
-    const above = rootParentSearch(rootHostPath, {
-      isDisk: places.data?.volumes.some(
-        (volume) => volume.kind === "drive" && volume.path === rootHostPath,
-      ),
-    });
-    // A walk of the tab's own, so it keeps the layout on screen.
-    if (above) {
-      go({ ...above, type: "walk" });
-    }
-  };
-
-  // Steady, so the places beside the folder are not drawn again each time
-  // the selection moves.
-  const placeActions = useSteadyCallbacks({
-    openPlace: (place: string, options?: OpenAsk) => {
-      if (options) {
-        openScreen(folderHref(place), options);
-      } else {
-        rootTo(place === homePath ? "~" : place);
-      }
-    },
-    rootTo: (folder: string) => {
-      rootTo(folder);
-    },
-    removeFavorite: (place: string) => {
-      void rpcClient.preferences.removeFavoritePlace
-        .call({ path: place })
-        .catch(sidebarChangeFailed);
-    },
-    dropInto: (
-      files: readonly { hostPath: string; isFolder: boolean }[],
-      folder: string,
-      { copies }: { copies: boolean },
-    ) => {
-      const into =
-        folder === dropHostPathOf(onScreen)
-          ? { hostPath: folder, prefix: onScreen }
-          : { hostPath: folder };
-      void (copies ? copyInto([...files], into) : moveInto([...files], into));
-    },
-    favoriteAt: (paths: readonly string[], order: readonly string[]) => {
-      void Promise.all(
-        paths.map((each) =>
-          rpcClient.preferences.addFavoritePlace.call({
-            order: [...order],
-            path: each,
-          }),
-        ),
-      ).catch(sidebarChangeFailed);
-    },
-    spring: (folder: string | undefined) => {
-      go(
-        folder === undefined
-          ? { dropped: false, type: "endSpring" }
-          : {
-              path: "",
-              root: folder === homePath ? "~" : folder,
-              type: "spring",
-            },
-      );
-    },
-    springs: (folder: string) => {
-      // macOS asks about a guarded folder once, at its top, so one read
-      // before opens without a question.
-      const asksFirst =
-        macosAsksFirst(folder) &&
-        queryClient.getQueryData(
-          rpcClient.workspace.computer.list.queryKey({
-            input: { id: WINDOW_ID, path: folder },
-          }),
-        ) === undefined;
-      return (
-        !isRecents &&
-        folder !== dropHostPathOf(onScreen) &&
-        maySpring({
-          asksFirst,
-          carried: ownFileDragInAir(),
-          folder,
-          hostPath: folder,
-          onScreen: "",
-          refused: false,
-        })
-      );
-    },
+  const {
+    afterMenuClosed,
+    isMenuOpen,
+    menuActionsFor,
+    menuItem,
+    setIsMenuOpen,
+    setMenuItem,
+  } = useFolderMenus({
+    allSelectedPaths,
+    browserRef,
+    copyFiles,
+    copyPaths,
+    current,
+    cutFiles,
+    dropHandlers,
+    duplicate,
+    favorites,
+    fileSystemRef,
+    focusBrowser,
+    folderOnScreenPath,
+    hasPreviewSpace,
+    isApp,
+    keptInPlace,
+    moveClipboardInto,
+    newFolderIn,
+    onInfoShow,
+    onQuickLook,
+    onScreen,
+    openFile,
+    openInTabs,
+    openInWindow,
+    openSeveral,
+    opensOutside,
+    packagePaths,
+    pasteTarget,
+    rootTo,
+    selectedItems,
+    sidebarChangeFailed,
+    trash,
   });
 
   if (!places.data) {
@@ -2112,271 +702,6 @@ export function ComputerPage({
 
   const placeMenu = (place: string, { isFavorite = false } = {}) =>
     placeMenuOf(place, { actions: placeActions, isFavorite });
-  const afterMenuClosed = () => {
-    afterMenu.current?.();
-    afterMenu.current = null;
-  };
-  /** What the folder's menus do to a row, or to the folder where there is none. */
-  const menuActionsFor = (item: FileSystemItem | undefined) => {
-    // A row of several selected stands for all of them, as it does in the
-    // Finder's menu.
-    const group =
-      item &&
-      allSelectedPaths.length > 1 &&
-      allSelectedPaths.includes(item.path)
-        ? selectedItems
-        : undefined;
-    const picked = group ?? (item ? [item] : []);
-    return {
-      ...menuActionsForOne(item),
-      kept: picked.map(keptInPlace).find(Boolean),
-      spacePagesPreview: hasPreviewSpace,
-      onCopy: () => void copyFiles(picked),
-      onCut: () => void cutFiles(picked),
-      onDuplicate: () => void duplicate(picked),
-      onInfo:
-        onInfoShow && picked.length > 0
-          ? () => {
-              onInfoShow(picked.flatMap(infoItemOf));
-            }
-          : undefined,
-      onTrash: () => void trash(picked),
-      ...(group
-        ? {
-            onOpen: () => {
-              openSeveral(group);
-            },
-            onOpenInNewTab: () => {
-              openInTabs(group, { behind: false });
-            },
-            onOpenInNewWindow: () => {
-              openInWindow(group);
-            },
-            bookmark: undefined,
-            onOpenInNewGroup: undefined,
-            onOpenInSplit: undefined,
-            onQuickLook: undefined,
-            onRename: undefined,
-            opensOutside: undefined,
-            favorite: undefined,
-            group,
-          }
-        : {}),
-    };
-  };
-  // Several opened at once cannot all stand in this tab, so each comes up in
-  // a tab of its own: the first in front when they were opened, every one
-  // behind this when they were opened in new tabs.
-  const openInTabs = (
-    picked: FileSystemItem[],
-    { behind }: { behind: boolean },
-  ) => {
-    let isFirst = true;
-    for (const item of picked) {
-      const itemPath = hostPathOfItem(item);
-      if (!itemPath) {
-        continue;
-      }
-      openScreen(
-        item.kind === "folder" ? folderHref(itemPath) : fileHref(itemPath),
-        { gesture: behind || !isFirst ? "background" : "newTab" },
-      );
-      isFirst = false;
-    }
-  };
-  // Opening in a window of their own: each a tab there, the first up.
-  const openInWindow = (picked: FileSystemItem[]) => {
-    const hrefs = picked.flatMap((item) => {
-      const itemPath = hostPathOfItem(item);
-      if (!itemPath) {
-        return [];
-      }
-      return [
-        item.kind === "folder" ? folderHref(itemPath) : fileHref(itemPath),
-      ];
-    });
-    if (hrefs.length > 0) {
-      void openInNewWindow(...hrefs);
-    }
-  };
-  // Opening several, as a double-click or ⌘O on a selection does: each file
-  // goes where opening it alone would, and the rest come up in tabs. In a
-  // group, the files open across from this tab, as one does, the first in
-  // front and the rest behind it; what else there is opens in tabs behind.
-  const openSeveral = (picked: FileSystemItem[]) => {
-    const inTabs = picked.filter((item) => {
-      const tab = item.kind === "file" ? fileTabOf(item) : undefined;
-      if (item.kind === "file" && tab && opensOutside(tab)) {
-        openFile(item);
-        return false;
-      }
-      return true;
-    });
-    if (!groupTab) {
-      openInTabs(inTabs, { behind: false });
-      return;
-    }
-    const [first, ...rest] = inTabs.flatMap((item) => {
-      const tab = item.kind === "file" ? fileTabOf(item) : undefined;
-      return tab ? [tab.hostPath] : [];
-    });
-    if (first !== undefined) {
-      const from = { kind: "besideTab", tab: groupTab.id } as const;
-      openScreen(fileHref(first), { from });
-      // Each behind goes right after the one up across, so the last goes
-      // first to leave them in the order picked.
-      for (const behind of rest.toReversed()) {
-        openScreen(fileHref(behind), { from, gesture: "background" });
-      }
-    }
-    openInTabs(
-      inTabs.filter((item) => item.kind !== "file"),
-      { behind: first !== undefined },
-    );
-  };
-  // The places a row opens in that one thing can: across from this tab, a
-  // tab group of its own, and a bookmark.
-  const placesOfOne = (item: FileSystemItem | undefined) => {
-    const itemPath = hostPathOfItem(item);
-    if (!item || !itemPath) {
-      return {};
-    }
-    const isFolder = item.kind === "folder";
-    const opens = placesOf((options) => {
-      openScreen(isFolder ? folderHref(itemPath) : fileHref(itemPath), options);
-    });
-    const placed = (id: "openNewGroup" | "openSplit") =>
-      opens.find((open) => open.id === id)?.run;
-    const address = fileAddressOf(itemPath, { isFolder });
-    const kept = bookmarkOf(address);
-    return {
-      bookmark: {
-        isKept: kept !== undefined,
-        onToggle: bookmarkRow(
-          async () => ({
-            title: segmentsOf(itemPath).at(-1) ?? itemPath,
-            url: address,
-          }),
-          { kept },
-        ).run,
-      },
-      onOpenInNewGroup: placed("openNewGroup"),
-      onOpenInSplit: placed("openSplit"),
-    };
-  };
-  const menuActionsForOne = (item: FileSystemItem | undefined) => ({
-    ...placesOfOne(item),
-    opensOutside: ((): FolderMenuActions["opensOutside"] => {
-      const tab = item?.kind === "file" ? fileTabOf(item) : undefined;
-      if (!tab || !opensOutside(tab)) {
-        return undefined;
-      }
-      return isApp(tab) ? "app" : "file";
-    })(),
-    onCopyPath: () => void copyPaths(item ? [item] : []),
-    paste:
-      folderOnScreenPath === undefined
-        ? undefined
-        : {
-            into: segmentsOf(folderOnScreenPath).at(-1) ?? folderOnScreenPath,
-            onPaste: () => {
-              afterMenu.current = () => {
-                focusBrowser();
-                pasteTarget.name(onScreen);
-                void rpcClient.files.paste.call().catch((error: unknown) => {
-                  toast.error("Couldn’t paste", { cause: error });
-                });
-              };
-            },
-            onMove: () => {
-              afterMenu.current = () => {
-                focusBrowser();
-                moveClipboardInto({
-                  hostPath: dropHandlers.dropHostPathOf(onScreen || current),
-                  prefix: onScreen || current,
-                });
-              };
-            },
-          },
-    onNewFolder:
-      folderOnScreenPath === undefined
-        ? undefined
-        : () => {
-            void newFolderIn({
-              hostPath: folderOnScreenPath,
-              prefix: onScreen,
-            });
-          },
-    onOpen: () => {
-      if (item?.kind === "file") {
-        openFile(item);
-      }
-    },
-    onOpenInNewTab: () => {
-      openInTabs(item ? [item] : [], { behind: false });
-    },
-    onOpenInNewWindow: () => {
-      openInWindow(item ? [item] : []);
-    },
-    onQuickLook: (() => {
-      const target = item ? lookTargetOf(item) : undefined;
-      return onQuickLook && item && target
-        ? () => {
-            onQuickLook(
-              target,
-              () =>
-                browserRef.current?.querySelector(
-                  `[data-file-system-item="${CSS.escape(item.path)}"]`,
-                ) ?? null,
-            );
-          }
-        : undefined;
-    })(),
-    onShowPackageContents: (() => {
-      const packagePath = hostPathOfItem(item);
-      return packagePath && packagePaths.has(packagePath)
-        ? () => {
-            rootTo(packagePath);
-          }
-        : undefined;
-    })(),
-    onRename: () => {
-      const renaming = item?.path;
-      if (renaming === undefined) {
-        return;
-      }
-      afterMenu.current = () => {
-        fileSystemRef.current?.startRename(renaming);
-      };
-    },
-    favorite: (() => {
-      const folderPath = hostPathOfItem(item);
-      if (item?.kind !== "folder" || !folderPath) {
-        return undefined;
-      }
-      const isFavorite = favorites.some((place) => place.path === folderPath);
-      return {
-        isFavorite,
-        onToggle: () =>
-          void (
-            isFavorite
-              ? rpcClient.preferences.removeFavoritePlace
-              : rpcClient.preferences.addFavoritePlace
-          )
-            .call({ path: folderPath })
-            .catch(sidebarChangeFailed),
-      };
-    })(),
-    onReveal: () =>
-      void rpcClient.utils.showFileInFolder
-        .call({ filepath: hostPathOfItem(item) })
-        .catch((error: unknown) => {
-          fileActionFailed(
-            `Couldn’t show it in ${osConventions().inFileManager}`,
-            error,
-          );
-        }),
-  });
   const rootName = isRecents
     ? "Recents"
     : isComputer
@@ -2826,72 +1151,7 @@ export function ComputerPage({
                   // is the listing already in hand.
                   prefetchChildren={readAhead}
                   ref={fileSystemRef}
-                  renderFileStage={(file) => {
-                    const tab = fileTabOf(file);
-                    // A picture at its own size: the thumbnail the rows and
-                    // tiles use is too small for a pane this wide.
-                    if (
-                      tab &&
-                      file.url &&
-                      getFileType({
-                        filename: tab.name,
-                        mimeType: file.contentType,
-                      }) === "image"
-                    ) {
-                      return (
-                        <StagePicture
-                          fallbackAspect={4 / 3}
-                          {...(file.previewImageUrl
-                            ? { placeholder: file.previewImageUrl }
-                            : {})}
-                          src={file.url}
-                        />
-                      );
-                    }
-                    // An app's icon at the size the grid already holds, which
-                    // is more than the pane draws it at, and bare.
-                    if (tab && file.previewImageUrl && file.previewIsIcon) {
-                      return (
-                        <StagePicture
-                          bare
-                          fallbackAspect={1}
-                          src={file.previewImageUrl}
-                        />
-                      );
-                    }
-                    // Anything else the system draws is drawn here as the grid
-                    // draws it, by the system, larger: the one picture of a
-                    // file wherever it is shown.
-                    if (tab && file.previewImageUrl) {
-                      const larger = new URL(file.previewImageUrl);
-                      larger.searchParams.set("thumbnail", "1024");
-                      return (
-                        <StagePicture
-                          fallbackAspect={
-                            file.contentType?.startsWith("image/")
-                              ? 4 / 3
-                              : PAGE_ASPECT
-                          }
-                          placeholder={file.previewImageUrl}
-                          src={larger.href}
-                        />
-                      );
-                    }
-                    // Text the system has no picture of (code, mostly) reads as
-                    // a thumbnail of the document in its viewer.
-                    if (!tab || !isTextLike(file)) {
-                      return null;
-                    }
-                    return (
-                      <FileThumbnail
-                        hostPath={tab.hostPath}
-                        key={tab.hostPath}
-                        name={tab.name}
-                        url={file.url}
-                        version={file.updatedAt}
-                      />
-                    );
-                  }}
+                  renderFileStage={renderFileStage}
                   renderHeaderActions={(folded) => (
                     <FolderOverflowMenu
                       {...menuActionsFor(selectedItem)}
@@ -2974,453 +1234,4 @@ export function ComputerPage({
       )}
     </div>
   );
-}
-
-// oxlint-disable studio/no-os-words -- shown only on macOS, the one system with iCloud Drive's app folders
-/**
- * Under the top of iCloud Drive while macOS keeps its app folders from
- * Instrument. The first read asks for the iCloud Drive permission, and macOS
- * never asks twice, so after that the switch in System Settings is the only
- * way in.
- */
-function ICloudAccessBanner() {
-  const openSettings = useMutation(
-    rpcClient.features.openPrivacySettings.mutationOptions(),
-  );
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-3 text-xs text-muted-foreground">
-      <p className="min-w-0 flex-1 leading-5">
-        Some folders in iCloud Drive need your permission before Instrument can
-        show them. You can turn on iCloud Drive for Instrument in System
-        Settings.
-      </p>
-      <Button
-        onClick={() => {
-          openSettings.mutate({ pane: "FilesAndFolders" });
-        }}
-        size="sm"
-        variant="outline"
-      >
-        Open System Settings
-      </Button>
-    </div>
-  );
-}
-// oxlint-enable studio/no-os-words
-
-/**
- * Moves each path to the Trash in turn, so a failure stops short of the rest
- * rather than leaving which of them went to chance. Told of each as it goes,
- * with the journal entry that can put it back.
- */
-async function trashInTurn(
-  paths: readonly string[],
-  onTrashed: (journalId: null | string) => void,
-) {
-  for (const path of paths) {
-    const { journalId } = await rpcClient.files.trash.call({ path });
-    onTrashed(journalId);
-  }
-}
-
-/**
- * What a folder's layout and order are kept under: where it is on the
- * computer, a root under `~` spelled out below the home folder, or the
- * recents' own root for the recents.
- */
-function folderViewKey(root: string, prefix: string, home: string | undefined) {
-  if (root === RECENTS_ROOT) {
-    return RECENTS_ROOT;
-  }
-  const rootHostPath =
-    root === "~" && home
-      ? home
-      : root.startsWith("~/") && home
-        ? joinHostPath(home, root.slice(2))
-        : root;
-  return joinHostPath(rootHostPath, prefix);
-}
-
-/**
- * The layout a folder opens in when arrived at directly, read from what the
- * window keeps: the folder's own, or the last one chosen anywhere.
- */
-export function arrivalViewOf(root: string, prefix: string) {
-  const store = getDefaultStore();
-  const key = folderViewKey(root, prefix, window.api.homeDir);
-  return arrivalView(
-    store.get(computerFolderViewsAtom)[key]?.view,
-    store.get(computerViewAtom),
-  );
-}
-
-/**
- * Where up from the top of a tab's tree goes: the folder the root sits in,
- * with the root selected in it. Nothing is above a disk.
- */
-export function rootParentSearch(
-  rootHostPath: string | undefined,
-  /** Whether the root is the top of a disk, though a folder is above it: `/Volumes/Backup`. */
-  { isDisk = false }: { isDisk?: boolean | undefined } = {},
-) {
-  if (!rootHostPath) {
-    return undefined;
-  }
-  // Up from the top of a disk is the computer, every disk side by side.
-  const above = parentFolderOf(rootHostPath);
-  if (above === null || isDisk) {
-    return { path: "", root: COMPUTER_ROOT };
-  }
-  return {
-    path: "",
-    root: above,
-    select: `${segmentsOf(rootHostPath).at(-1) ?? ""}/`,
-  };
-}
-
-/**
- * Whether macOS asks the person before the app reads a folder, the first
- * time it does: in Desktop, Documents, Downloads, iCloud Drive or a disk
- * (`macosGuardedRoot`, which main answers by). A pointer passing over one is
- * no reason to raise that question, so these are read when opened.
- */
-function macosAsksFirst(hostPath: string) {
-  if (!isMacOS()) {
-    return false;
-  }
-  const home = window.api.homeDir;
-  const at = expandHomePath(hostPath, home);
-  return (
-    // oxlint-disable-next-line studio/no-os-words -- a folder name, never shown
-    ["Desktop", "Documents", "Downloads", "Library/Mobile Documents"].some(
-      (name) => {
-        const root = `${home}/${name}`;
-        return at === root || at.startsWith(`${root}/`);
-      },
-    ) || /^\/Volumes\/[^/]+/.test(at)
-  );
-}
-
-/** What can move into `folder`: nothing already there, and no folder into itself. */
-function movableInto<T extends { hostPath: string }>(
-  sources: readonly T[],
-  folder: string,
-) {
-  return sources.filter(
-    (source) =>
-      joinHostPath(folder, nameOf(source.hostPath)) !== source.hostPath &&
-      !isInside(folder, source.hostPath),
-  );
-}
-
-function cutRowsStyle(rows: readonly { path: string }[]) {
-  const selectors = rows.map(
-    (row) => `[data-file-system-item="${CSS.escape(row.path)}"]`,
-  );
-  return selectors.length > 0 ? `${selectors.join(",")}{opacity:.5}` : "";
-}
-
-/** The folder above a prefix like `docs/notes/`, as a prefix. */
-function parentPrefixOf(prefix: string) {
-  const at = prefix.replace(/\/$/u, "").lastIndexOf("/");
-  return at === -1 ? "" : prefix.slice(0, at + 1);
-}
-
-function isSamePathSet(left: readonly string[], right: readonly string[]) {
-  const those = new Set(right);
-  return (
-    left.length > 0 &&
-    left.length === those.size &&
-    left.every((path) => those.has(path))
-  );
-}
-
-/**
- * A file or folder a tab shows that is not where the tab says, drawn where it
- * would be. The tab keeps its place and its name, as a browser tab keeps a
- * page that failed to load, so a move or a delete outside the app never
- * closes or walks a tab on its own.
- */
-export function NotFound({
-  hostPath,
-  kind,
-  onShowFolder,
-  onTryAgain,
-}: {
-  hostPath: string;
-  kind: "file" | "folder";
-  /** Opens the nearest folder above it that is still there. */
-  onShowFolder: () => void;
-  onTryAgain: () => void;
-}) {
-  const name = segmentsOf(hostPath).at(-1) ?? hostPath;
-  const Glyph = kind === "file" ? FileDashedIcon : FolderDashedIcon;
-  return (
-    <div className="flex size-full items-center justify-center p-8">
-      <div className="flex max-w-sm flex-col items-center gap-4 text-center">
-        <Glyph className="size-10 text-muted-foreground opacity-60" />
-        <div>
-          <p className="text-sm font-medium break-all">{`Can’t find “${name}”`}</p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            It may have been moved, deleted, or saved on another computer.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={onShowFolder} size="sm">
-            Show Folder
-          </Button>
-          <Button onClick={onTryAgain} size="sm" variant="outline">
-            Try Again
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * The nearest folder that is still there, from `hostPath` itself up to the
- * top of the computer.
- */
-export async function nearestFolderThere(hostPath: string): Promise<string> {
-  const chain: string[] = [];
-  for (let at: null | string = hostPath; at !== null; at = parentFolderOf(at)) {
-    chain.push(at);
-  }
-  const { missing } = await rpcClient.files.missing.call({ paths: chain });
-  return chain.find((at) => !missing.includes(at)) ?? COMPUTER_ROOT;
-}
-
-/** How often a tab whose folder is gone looks for it again while it is up. */
-const ROOT_RECHECK_MS = 3000;
-
-/** A folder prefix and every folder above it, root first: `a/b/` is `""`, `a/`, `a/b/`. */
-function prefixesOf(folder: string): string[] {
-  const prefixes = [""];
-  let at = "";
-  for (const part of folder.split("/").filter(Boolean)) {
-    at = `${at}${part}/`;
-    prefixes.push(at);
-  }
-  return prefixes;
-}
-
-/**
- * The path a thing beside this one would have: the same folder, a name of its
- * own, and a folder stays a folder. What a rename or a duplicate leaves the
- * selection on, said in the paths the browser knows things by.
- */
-function siblingPath(path: string, name: string) {
-  const isFolder = path.endsWith("/");
-  const trimmed = isFolder ? path.slice(0, -1) : path;
-  const at = trimmed.lastIndexOf("/");
-  return `${at === -1 ? "" : trimmed.slice(0, at + 1)}${name}${isFolder ? "/" : ""}`;
-}
-
-// How long the last file's picture stays in the preview while the next one
-// loads. Arrowing through a folder shows each picture as it arrives with no
-// empty frame between them, and a slow picture never leaves the last file's
-// up for long.
-const STAGE_HOLD_MS = 150;
-
-/**
- * The picture in the columns' preview. Until it has arrived it holds the
- * shape it is expected in, so the name and details under it stand where
- * they will stay rather than jumping down once it loads. Meanwhile it shows
- * the last file's picture for a moment, then `placeholder` (the smaller
- * picture the rows and tiles already loaded) once that has loaded.
- */
-function StagePicture({
-  bare = false,
-  fallbackAspect,
-  placeholder,
-  src,
-}: {
-  /** No frame around it, for an icon that carries its own shape. */
-  bare?: boolean;
-  /** Width over height while the picture is on its way. */
-  fallbackAspect: number;
-  /** A smaller picture of the same file, shown until this one arrives. */
-  placeholder?: string;
-  src: string;
-}) {
-  const [loaded, setLoaded] = useState<string>();
-  const [broken, setBroken] = useState<string>();
-  const [placeholderLoaded, setPlaceholderLoaded] = useState<string>();
-  const [heldUntil, setHeldUntil] = useState<string>();
-  const isLoaded = loaded === src;
-  const held = !isLoaded && loaded !== undefined && heldUntil !== src;
-  const showsPlaceholder =
-    !isLoaded &&
-    !held &&
-    placeholder !== undefined &&
-    placeholderLoaded === placeholder;
-  useEffect(() => {
-    if (isLoaded) return;
-    const timer = setTimeout(() => {
-      setHeldUntil(src);
-    }, STAGE_HOLD_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [isLoaded, src]);
-  if (broken === src) {
-    return null;
-  }
-  const isShowing = isLoaded || held || showsPlaceholder;
-  return (
-    <div
-      className={cn(
-        "relative w-full overflow-hidden",
-        !bare && "rounded-xl shadow-sm ring-1 ring-border",
-        !isShowing && !bare && "bg-muted",
-      )}
-      style={isShowing ? undefined : { aspectRatio: fallbackAspect }}
-    >
-      {held ? (
-        <img
-          alt=""
-          className="w-full"
-          draggable={false}
-          key={loaded}
-          src={loaded}
-        />
-      ) : null}
-      {placeholder && !isLoaded ? (
-        <img
-          alt=""
-          className={cn(
-            "w-full",
-            !showsPlaceholder && "invisible absolute inset-0",
-          )}
-          draggable={false}
-          onLoad={() => {
-            setPlaceholderLoaded(placeholder);
-          }}
-          src={placeholder}
-        />
-      ) : null}
-      <img
-        alt=""
-        // Held out of the flow until it has loaded, inside the box, so an
-        // image of unknown width never widens the pane it waits in.
-        className={cn("w-full", !isLoaded && "invisible absolute inset-0")}
-        draggable={false}
-        onError={() => {
-          setBroken(src);
-        }}
-        onLoad={() => {
-          setLoaded(src);
-        }}
-        src={src}
-      />
-    </div>
-  );
-}
-
-const TEXT_EXTENSIONS = new Set([
-  "css",
-  "csv",
-  "html",
-  "js",
-  "json",
-  "jsx",
-  "md",
-  "py",
-  "sh",
-  "toml",
-  "ts",
-  "tsx",
-  "txt",
-  "xml",
-  "yaml",
-  "yml",
-]);
-
-/** The selected row the keyboard is on, of several. */
-function selectedRowIn(browser: HTMLElement | null) {
-  return (
-    browser?.querySelector<HTMLElement>(
-      '[role="option"][aria-selected="true"][tabindex="0"]',
-    ) ??
-    browser?.querySelector<HTMLElement>(
-      '[role="option"][aria-selected="true"]',
-    ) ??
-    browser?.querySelector<HTMLElement>('[role="option"][tabindex="0"]') ??
-    null
-  );
-}
-
-/** What the info card says about a row, read from what the row already has. */
-function infoItemOf(item: FileSystemItem): FileInfoItem[] {
-  const hostPath = hostPathOfItem(item);
-  if (!hostPath) {
-    return [];
-  }
-  const dates = {
-    ...(item.createdAt ? { createdAt: item.createdAt } : {}),
-    ...(item.updatedAt ? { modifiedAt: item.updatedAt } : {}),
-  };
-  if (item.kind === "folder") {
-    return [
-      {
-        ...dates,
-        ...(item.glyphSrc ? { glyphSrc: item.glyphSrc } : {}),
-        hostPath,
-        kind: "folder",
-        kindLabel: "Folder",
-        name: item.name ?? folderNameFromPath(hostPath),
-      },
-    ];
-  }
-  const name = folderNameFromPath(hostPath);
-  return [
-    {
-      ...dates,
-      ...(item.contentType ? { contentType: item.contentType } : {}),
-      hostPath,
-      kind: "file",
-      kindLabel: itemKindLabel({
-        name,
-        ...(item.contentType ? { contentType: item.contentType } : {}),
-        ...(item.typeName ? { typeName: item.typeName } : {}),
-      }),
-      ...(item.size === undefined ? { isPackage: true } : {}),
-      name: item.displayName ?? name,
-      ...(item.previewImageUrl && !item.previewIsIcon
-        ? { previewImageUrl: item.previewImageUrl }
-        : {}),
-      ...(item.size === undefined ? {} : { size: item.size }),
-    },
-  ];
-}
-
-/** What Quick Look shows for an item: a file as its tab, a folder as its card. */
-function lookTargetOf(item: FileSystemItem): LookTarget | undefined {
-  if (item.kind === "file") {
-    const tab = fileTabOf(item);
-    return tab && { kind: "file", tab };
-  }
-  const hostPath = hostPathOfItem(item);
-  if (!hostPath) {
-    return;
-  }
-  return {
-    folder: {
-      ...(item.glyphSrc ? { glyphSrc: item.glyphSrc } : {}),
-      hostPath,
-      ...(item.updatedAt ? { modifiedAt: item.updatedAt } : {}),
-      name: item.name ?? folderNameFromPath(hostPath),
-    },
-    kind: "folder",
-  };
-}
-
-/** A file that reads as text: by its declared type, or by an extension a person would open in an editor. */
-function isTextLike(file: FileSystemFileItem) {
-  if (file.contentType?.startsWith("text/")) {
-    return true;
-  }
-  const extension = file.path.split(".").at(-1)?.toLowerCase() ?? "";
-  return TEXT_EXTENSIONS.has(extension);
 }

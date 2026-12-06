@@ -20,7 +20,6 @@ import {
   FileSystemFolderGlyph,
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
-import { RECENTS_ROOT } from "@/client/components/window/computer-page";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { useWindow } from "@/client/components/window/context";
 import {
@@ -76,6 +75,7 @@ import {
   fileHref,
   folderHref,
   missingPathHref,
+  RECENTS_ROOT,
 } from "@/shared/computer-href";
 import {
   displayHostPath,

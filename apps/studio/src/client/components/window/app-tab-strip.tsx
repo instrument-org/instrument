@@ -1,12 +1,11 @@
 import { folderLabel } from "@/client/lib/path-utils";
-import { COMPUTER_ROOT } from "@/shared/computer-href";
+import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { withoutWww, expandHomePath } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
 import { chatListOptions } from "./chat-list-query";
 import { Peek } from "./chat-row";
-import { RECENTS_ROOT } from "./computer-page";
 import { folderOf, joinHostPath, parentFolderOf } from "./host-path";
 import { type StripTab } from "./tab-strip";
 import { matchScreen } from "./window-href";

@@ -1,4 +1,4 @@
-import { arrivalViewOf } from "@/client/components/window/computer-page";
+import { arrivalViewOf } from "@/client/components/window/computer-folder-paths";
 import { FilesScreen } from "@/client/components/window/files-screen";
 import { settleArrival } from "@/client/components/window/files-step";
 import { createFileRoute, redirect } from "@tanstack/react-router";

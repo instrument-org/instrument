@@ -23,7 +23,7 @@ import { setHomeFocus } from "@/client/lib/keyboard-home";
 import { togglePlayerIn } from "@/client/lib/media-players";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { fileHref, folderHref } from "@/shared/computer-href";
+import { fileHref, folderHref, RECENTS_ROOT } from "@/shared/computer-href";
 import {
   browserTargetOf,
   type ComputerRefusal,
@@ -38,13 +38,9 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { toast } from "@/client/lib/toast";
 
 import { AskTray } from "./ask-tray";
-import {
-  ComputerPage,
-  type FolderOnScreen,
-  nearestFolderThere,
-  NotFound,
-  RECENTS_ROOT,
-} from "./computer-page";
+import { ComputerPage } from "./computer-page";
+import { nearestFolderThere, NotFound } from "./not-found";
+import { type FolderOnScreen } from "./use-tell-folder";
 import { NotPermitted } from "./not-permitted";
 import { useWindow } from "./context";
 import { reachablePath } from "./file-tabs";

@@ -14,7 +14,7 @@ vi.mock("sonner", async (importOriginal) => ({
 }));
 
 const { setToastDeveloperMode } = await import("@/client/lib/toast");
-const { rootParentSearch } = await import("./computer-page");
+const { rootParentSearch } = await import("./computer-folder-paths");
 const {
   fileActionFailed,
   dropEffectOf,

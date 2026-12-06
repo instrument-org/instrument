@@ -4,6 +4,7 @@ import {
 } from "@/client/components/studio-sidebar-rail";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen } from "@testing-library/react";
+import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
@@ -212,4 +213,30 @@ it("slides out over the content for a look and back, never taking room", async (
   );
   expect(panel()?.style.transform).toBe(`translateX(-${BOUNDS.initial}px)`);
   expect(rail.style.width).toBe("0px");
+});
+
+it("draws a stored width past the box's bounds capped, and restores it once there is room", async () => {
+  // Dragged to 460 in a wider box, the way one width serves every Files tab.
+  const keptAtom = atom(460);
+  const rail = (max: number) => (
+    <StudioSidebarRail
+      bounds={{ ...BOUNDS, max }}
+      isOpen
+      label="Resize sidebar"
+      onCollapse={vi.fn()}
+      widthAtom={keptAtom}
+    >
+      <div />
+    </StudioSidebarRail>
+  );
+  const rendered = renderWithProviders(rail(300));
+  const element = rendered.container.firstElementChild;
+  if (!(element instanceof HTMLElement)) throw new TypeError("no rail");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(element.style.width).toBe("300px");
+
+  rendered.rerender(rail(480));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(element.style.width).toBe("460px");
+  expect(rendered.store.get(keptAtom)).toBe(460);
 });

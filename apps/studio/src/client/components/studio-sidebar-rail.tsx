@@ -98,12 +98,15 @@ export function StudioSidebarRail({
   const setStoredWidth = useSetAtom(widthAtom);
   const clampWidth = (value: number) =>
     Math.min(bounds.max, Math.max(bounds.min, Math.round(value)));
+  // The stored width is kept as dragged; a box too narrow for it draws it
+  // capped, and the stored width comes back once the box has room again.
+  const shownWidth = clampWidth(storedWidth);
 
   /** Which way along x it slides out of sight. */
   const away = side === "left" ? -1 : 1;
-  const layoutWidth = useMotionValue(isOpen ? storedWidth : 0);
-  const panelWidth = useMotionValue(storedWidth);
-  const panelX = useMotionValue(isOpen ? 0 : away * storedWidth);
+  const layoutWidth = useMotionValue(isOpen ? shownWidth : 0);
+  const panelWidth = useMotionValue(shownWidth);
+  const panelX = useMotionValue(isOpen ? 0 : away * shownWidth);
 
   // Whether it is sliding shut, so children it drops once closed stay for
   // the slide. Set as the close is rendered, so they never leave for a frame
@@ -138,7 +141,7 @@ export function StudioSidebarRail({
   // making it a dependency: width tweaks (drag, keyboard, double-click) apply
   // their own animation, so re-running the slide spring on every width change
   // would fight them and jitter.
-  const currentStoredWidth = useEffectEvent(() => storedWidth);
+  const currentStoredWidth = useEffectEvent(() => shownWidth);
   const currentIsAtOnce = useEffectEvent(() => isAtOnce);
   const currentIsOpen = useEffectEvent(() => isOpen);
 
@@ -253,6 +256,24 @@ export function StudioSidebarRail({
     panelWidth,
     panelX,
   ]);
+
+  // A box resized past its bounds (a window narrowed, a split moved, a tab
+  // shown in a narrower group) redraws the width at once, capped or restored.
+  const fitWidth = useEffectEvent(() => {
+    if (!isOpen || draggingRef.current || collapsingRef.current) return;
+    if (
+      panelWidth.get() === shownWidth &&
+      layoutWidth.get() === (isOver ? 0 : shownWidth)
+    ) {
+      return;
+    }
+    stopWidthAnimations();
+    layoutWidth.set(isOver ? 0 : shownWidth);
+    panelWidth.set(shownWidth);
+  });
+  useEffect(() => {
+    fitWidth();
+  }, [bounds.max, bounds.min]);
 
   return (
     <motion.div
@@ -385,7 +406,7 @@ export function StudioSidebarRail({
             draggingRef.current = true;
             collapsingRef.current = false;
           }}
-          value={storedWidth}
+          value={shownWidth}
         />
       )}
     </motion.div>

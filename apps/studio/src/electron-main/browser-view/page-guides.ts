@@ -5,7 +5,6 @@ import {
   getWorkspaceFolder,
   workspaceMachineDir,
 } from "@/electron-main/lib/get-workspace-folder";
-import { writeJsonAtomic } from "@/electron-main/lib/workspaces";
 import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import {
   GUIDE_BOOT_CHANNEL,
@@ -74,12 +73,12 @@ export function serveGuides({
   dialogs,
   entryOf,
   personUsedAt,
-  window,
+  windows,
 }: {
   dialogs: PageDialogs;
   entryOf: (guestId: number) => BrowserEntry | undefined;
   personUsedAt: (guestId: number) => number | undefined;
-  window: GuideWindow;
+  windows: GuideWindow;
 }) {
   /** Guests an agent was at work in when their guide first called, which have leave without asking. */
   const triedByAgent = new Set<number>();
@@ -117,7 +116,7 @@ export function serveGuides({
   };
   const stepsOf = async (id: string): Promise<GuideSteps> => {
     const { steps } = await progressOf(id);
-    const statuses = window.statusOf(
+    const statuses = windows.statusOf(
       Object.values(steps).flatMap((step) => (step.chat ? [step.chat] : [])),
     );
     return Object.fromEntries(
@@ -158,7 +157,7 @@ export function serveGuides({
     await store.apply([{ key: id, t: "set", value: kept }]);
   };
 
-  window.watch(() => {
+  windows.watch(() => {
     tellAll();
   });
 
@@ -183,7 +182,7 @@ export function serveGuides({
       entry,
       file,
       guest,
-      title: titleOf(file),
+      title: await titleOf(file),
     });
     if (!leave) {
       return call.op === "steps" ? {} : null;
@@ -208,7 +207,7 @@ export function serveGuides({
         if (!url || !["file:", "http:", "https:"].includes(url.protocol)) {
           throw new Error("A guide opens web pages and files");
         }
-        window.open(entry, guest, url.href);
+        windows.open(entry, guest, url.href);
         return null;
       }
       case "start": {
@@ -216,7 +215,7 @@ export function serveGuides({
         const chat = call.continues
           ? kept.steps[call.continues]?.chat
           : undefined;
-        const started = await window.start(entry, guest, {
+        const started = await windows.start(entry, guest, {
           ...(chat ? { chat } : {}),
           words: call.words,
         });
@@ -257,7 +256,7 @@ export function serveGuides({
       triedByAgent.add(guest.id);
       return "agent";
     }
-    if (readGrants().has(file)) {
+    if ((await readGrants()).has(file)) {
       return true;
     }
     if (call.op === "steps" || !byPerson) {
@@ -276,7 +275,7 @@ export function serveGuides({
       `guide ${allow ? "allowed" : "not allowed"} targetId=${entry.targetId}`,
     );
     if (allow) {
-      writeGrant(file);
+      await writeGrant(file);
     }
     return allow;
   }
@@ -292,6 +291,7 @@ function guideOf(guest: WebContents): GuideBoot | null {
     return null;
   }
   try {
+    // oxlint-disable-next-line studio/no-sync-content-read -- the guest has just loaded this file, so its bytes are on disk, and the preload's boot asks synchronously
     return guideDeclaredIn(fs.readFileSync(file, "utf8"));
   } catch {
     return null;
@@ -309,10 +309,10 @@ function filePathOf(guest: WebContents): string {
 }
 
 /** A guide's name in the prompt: its page's title, or its file's name. */
-function titleOf(file: string): string {
+async function titleOf(file: string): Promise<string> {
   try {
     const title = /<title>([^<]*)<\/title>/i
-      .exec(fs.readFileSync(file, "utf8"))?.[1]
+      .exec(await fs.promises.readFile(file, "utf8"))?.[1]
       ?.trim();
     if (title) {
       return title;
@@ -327,9 +327,11 @@ function grantsFile(): string {
   return path.join(workspaceMachineDir(), GRANTS_FILE);
 }
 
-function readGrants(): Set<string> {
+async function readGrants(): Promise<Set<string>> {
   try {
-    const read: unknown = JSON.parse(fs.readFileSync(grantsFile(), "utf8"));
+    const read: unknown = JSON.parse(
+      await fs.promises.readFile(grantsFile(), "utf8"),
+    );
     if (
       typeof read === "object" &&
       read !== null &&
@@ -344,7 +346,15 @@ function readGrants(): Set<string> {
   return new Set();
 }
 
-function writeGrant(file: string) {
-  const paths = readGrants().add(file);
-  writeJsonAtomic(grantsFile(), { paths: [...paths] });
+/** Writes through a sibling and renames, so a crash mid-write leaves the old file. */
+async function writeGrant(file: string) {
+  const paths = (await readGrants()).add(file);
+  const target = grantsFile();
+  const temporary = `${target}.tmp-${process.pid.toString()}`;
+  await fs.promises.mkdir(path.dirname(target), { recursive: true });
+  await fs.promises.writeFile(
+    temporary,
+    `${JSON.stringify({ paths: [...paths] }, null, 2)}\n`,
+  );
+  await fs.promises.rename(temporary, target);
 }

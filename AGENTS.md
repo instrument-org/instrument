@@ -153,16 +153,25 @@ It does not cover type errors, tests in another package that import what you edi
 ## Worktrees
 
 - After a manual `git worktree add`, run `.claude/hooks/worktree-setup.sh <path>` (env files Studio needs, `registry/`, deps). Hooks do it only for sessions started inside a worktree or via EnterWorktree.
+- An agent isolated in a worktree starts inside it. Run commands there with relative paths, git ones plain and one per call; keep scratch files in its gitignored `.tmp/`. Claude Code refuses a command it can't prove stays in the worktree: a `cd` to the worktree's absolute path chained to more, a path held in a shell variable, `git -C`, a heredoc writing outside it, or the word `eval`.
 - A worktree Claude Code makes starts from the local `HEAD`, main's unpushed commits included. Land it with `scripts/land.sh` from inside it; its header covers the checks, how landings waiting together go in as one batch, and `--onto`. It prints what is failing in CI on the target and never waits on it: fix a failure your branch touches, land past the rest and name them in your report. Never push a worktree's commits straight to a shared branch on origin, which leaves the local one behind, and never discard or stash another session's uncommitted edits to get a landing through.
 - A branch pushed for a pull request carries those unpushed commits too, and the repo is public: check `git rev-list --count origin/main..main` before its first push, and when main is ahead, push main first or base the branch on `origin/main`.
 - After a worktree rebases (`land.sh` included), run `pnpm install` there before trusting a test or type failure: a dependency main gained shows up as `Failed to resolve import` or TS2307, not as an install error. When pnpm says "Already up to date" over a broken tree, delete `node_modules/.pnpm-workspace-state-v1.json` (and `node_modules/.package-map.json`, where there is one) and install again.
 - In a checkout other sessions commit in (the primary one above all), commit by path with `scripts/commit.sh -F <message-file> <path>...` and amend your own commit with `scripts/commit.sh --amend <sha>`, never `git commit --amend`. Usage in its header.
 - A green suite in a checkout other sessions edit tests their edits as well as your commit. To check a commit made there, check it out detached in a throwaway worktree (`git worktree add --detach <tmp> <sha>`, `worktree-setup.sh <tmp>`) and run `pnpm check-and-test:ci` there with `TURBO_FORCE=1`, so Turbo serves no cached pass.
-- Run Studio with `studio-drive.mjs boot --purpose <purpose>` (`studio-chrome-devtools` skill), never `pnpm dev` directly: several checkouts can run at once, and the skill covers ports and disposable workspaces.
+- Run Studio with `scripts/studio-drive boot --purpose <purpose>` (`studio-chrome-devtools` skill), never `pnpm dev` directly: several checkouts can run at once, and the skill covers ports and disposable workspaces.
 
 ## Tests
 
 The tests are here for the agents working in this repo: they are how a change gets checked without booting the app, and people rarely read them. So they should be fast, reliable, and able to express whatever an agent needs to check. Grow them when that helps. A test that flakes, is brittle, or slows the work down is yours to fix, rewrite, or delete, as long as no real regression is hidden in the process. When the suite itself is getting in the way, say so.
+
+A test earns its place by the break it catches, so before keeping one you write:
+
+- **Watch it fail.** Break the product line it guards and run it. One that still passes (a negative case whose setup is already empty before the guard runs, an `expect` inside an `if`, `not.toContain` over items that never equal the text, a mock that answers what the assertion wants) gets fixed or deleted.
+- **A row needs a branch.** An `it.each` row or a sibling test stays only when the code, or the platform under it, treats what differs differently. Zoom levels, platforms, scenarios and inputs that walk the same path are one row.
+- **Behavior, not a copy of the source.** No test whose only check is a constant, a class name, a copy string or a table the code reads, which fails only when that line is edited. A snapshot kept so review shows a change to the exact text a model or person reads says so in a comment, and stays.
+- **One layer per behavior.** A route, wiring or browser test checks what its layer adds (forwarding, error mapping, layout). Before a browser or `renderAppWindow` test, look for a node or dom test that catches the same break.
+- **No real-time waits.** Fake timers, or a product timeout the test passes in, in place of a sleep sized to a product constant. A seeded sweep runs a small count by default and takes an env var for more.
 
 Before giving a flaking test more time (a longer timeout, a `vi.waitFor`), read the code it drives and settle whether the state it failed on is a slow one or a different ordering. A different ordering that the product accepts gets an assertion that holds in every ordering; one it doesn't is a bug in the code, not the test.
 

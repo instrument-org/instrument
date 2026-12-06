@@ -4,6 +4,7 @@ import { MotionGlobalConfig } from "motion/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConnectBanner } from "./connect-banner";
+import { signInsDueAtom } from "./use-connect-from-directory";
 
 const { mocks } = vi.hoisted(() => ({
   mocks: {
@@ -14,7 +15,9 @@ const { mocks } = vi.hoisted(() => ({
     markWebSignedIn: vi.fn<(input: object) => Promise<unknown>>(),
     plans: vi.fn<() => Record<string, boolean> | undefined>(),
     remove: vi.fn<(input: object) => Promise<unknown>>(),
+    serviceAt: vi.fn<() => Promise<unknown>>(),
     setUp: vi.fn<(input: object) => Promise<unknown>>(),
+    showAppPage: vi.fn<(slug: string) => void>(),
     startOAuth: vi.fn<(input: object) => Promise<unknown>>(),
     startPlan: vi.fn(),
     toast: vi.fn<(message: string, data?: object) => void>(),
@@ -65,6 +68,13 @@ vi.mock("@/client/rpc/client", () => {
         },
         markWebSignedIn: { mutationOptions: mutation(mocks.markWebSignedIn) },
         remove: { call: mocks.remove },
+        serviceAt: {
+          queryOptions: (options: { input: unknown }) => ({
+            ...options,
+            queryFn: mocks.serviceAt,
+            queryKey: ["serviceAt", options.input],
+          }),
+        },
         setUp: { mutationOptions: mutation(mocks.setUp) },
         startOAuth: { mutationOptions: mutation(mocks.startOAuth) },
       },
@@ -86,6 +96,9 @@ vi.mock("@/client/hooks/use-connected-plans", () => ({
   useConnectedPlans: mocks.plans,
   usePlanStanding: (provider: string) =>
     mocks.plans()?.[provider] === true ? "connected" : "neither",
+}));
+vi.mock("./use-show-app-page", () => ({
+  useShowAppPage: () => mocks.showAppPage,
 }));
 vi.mock("./use-plan-connect", () => ({
   usePlanConnect: () => ({ phase: () => "idle", start: mocks.startPlan }),
@@ -110,7 +123,7 @@ const COSTCO = {
 };
 
 function banner(url: string) {
-  renderWithProviders(<ConnectBanner tabId="tab-1" url={url} />);
+  return renderWithProviders(<ConnectBanner tabId="tab-1" url={url} />);
 }
 
 describe("ConnectBanner", () => {
@@ -123,6 +136,7 @@ describe("ConnectBanner", () => {
     mocks.connectBannerShown.mockResolvedValue(undefined);
     mocks.markWebSignedIn.mockResolvedValue(undefined);
     mocks.remove.mockResolvedValue(undefined);
+    mocks.serviceAt.mockResolvedValue(null);
     mocks.plans.mockReturnValue({ chatgpt: false, claude: false, grok: false });
   });
 
@@ -336,5 +350,110 @@ describe("ConnectBanner", () => {
       );
     });
     expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
+  });
+});
+
+describe("the strip over a waiting app's site", () => {
+  const NOTION_SERVICE = {
+    name: "Notion",
+    signInKind: "sign-in",
+    site: "https://notion.so",
+    slug: "notion",
+  };
+  const notion = {
+    authKind: "oauth",
+    hasCredential: false,
+    name: "Notion",
+    service: "notion",
+    slug: "notion",
+    status: "untested",
+    type: "mcp",
+  };
+
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) {
+      mock.mockReset();
+    }
+    mocks.connectBannerAt.mockResolvedValue(null);
+    mocks.serviceAt.mockResolvedValue(NOTION_SERVICE);
+    mocks.plans.mockReturnValue({});
+  });
+
+  it("connects an app set up on another computer from its page, starting the sign-in in this window", async () => {
+    mocks.apps.mockResolvedValue({ apps: [notion] });
+    const { store } = banner("https://www.notion.so/workspace");
+
+    expect(
+      await screen.findByText("Connect Notion to use it in your chats"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+    expect(mocks.showAppPage).toHaveBeenCalledWith("notion");
+    expect(store.get(signInsDueAtom).get("notion")).toBe("app");
+  });
+
+  it("asks to sign in again where the service signed the app out", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          ...notion,
+          connection: {
+            connectedAt: 1,
+            error: "The service no longer accepts the sign-in.",
+            status: "needs-sign-in",
+            updatedAt: 2,
+          },
+          status: "needs-sign-in",
+        },
+      ],
+    });
+    banner("https://www.notion.so/workspace");
+
+    expect(
+      await screen.findByText(
+        "Sign in to Notion again to use it in your chats",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+  });
+
+  it("opens the page of one waiting on a key without starting a sign-in", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [{ ...notion, authKind: "bearer", status: "needs-key" }],
+    });
+    const { store } = banner("https://www.notion.so/workspace");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+
+    expect(mocks.showAppPage).toHaveBeenCalledWith("notion");
+    expect(store.get(signInsDueAtom).has("notion")).toBe(false);
+  });
+
+  it.each([
+    [
+      "another account of it is connected",
+      [notion, { ...notion, slug: "notion-2", status: "connected" }],
+    ],
+    ["it is worked on its site", [{ ...notion, type: "web" }]],
+    ["it never connected anywhere", [{ ...notion, neverConnected: true }]],
+  ])("shows nothing when %s", async (_, apps) => {
+    mocks.apps.mockResolvedValue({ apps });
+    banner("https://www.notion.so/workspace");
+
+    await waitFor(() => {
+      expect(mocks.serviceAt).toHaveBeenCalled();
+    });
+    expect(
+      screen.queryByRole("button", { name: /Connect|Sign in/ }),
+    ).toBeNull();
+  });
+
+  it("goes on Not now", async () => {
+    mocks.apps.mockResolvedValue({ apps: [notion] });
+    banner("https://www.notion.so/workspace");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 });

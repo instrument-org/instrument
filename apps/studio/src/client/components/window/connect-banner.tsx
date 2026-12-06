@@ -12,7 +12,7 @@ import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
-import { atom, useAtom } from "jotai";
+import { atom, useAtom, useSetAtom } from "jotai";
 import { animate, useReducedMotion } from "motion/react";
 import {
   useEffect,
@@ -23,8 +23,12 @@ import {
 } from "react";
 
 import { SITE_APP_CHIP_ARRIVED } from "./app-chip";
+import { isUsableApp } from "./app-website";
+import { firstConnectNeed } from "./apps-home";
 import { AppIcon } from "./app-icon";
 import { PAGE_STRIP } from "./page-strip";
+import { signInsDueAtom } from "./use-connect-from-directory";
+import { useShowAppPage } from "./use-show-app-page";
 import { WebsiteAndPlan } from "./website-and-plan";
 
 type Offer = NonNullable<RPCOutput["apps"]["connectBannerAt"]>;
@@ -57,7 +61,8 @@ function webHostOf(url: string | undefined): string | undefined {
  * shows on a host once, and again there only after an Add that added
  * nothing or once the app is removed, and goes once the service has an app
  * added some other way, as Not now hides it. The Suggest apps setting turns
- * it off everywhere.
+ * it off everywhere. Where the service has an app chats can't use here yet,
+ * its strip stands in (`WaitingAppStrip`), whatever the setting.
  */
 export function ConnectBanner({
   tabId,
@@ -117,9 +122,133 @@ export function ConnectBanner({
     });
   };
   if (!isOn || offer === null) {
-    return null;
+    // Once the host's answer is in, so it never stands in for an Add on its way.
+    const isAnswered =
+      preferences.data !== undefined && (!isOn || here !== undefined);
+    return isAnswered ? <WaitingAppStrip tabId={tabId} url={url} /> : null;
   }
   return <Banner hide={hide} offer={offer} />;
+}
+
+/** The hosts a waiting app's strip was put away on with Not now, by tab. */
+const waitingStripsHiddenAtom = atom<ReadonlyMap<string, string>>(new Map());
+
+/**
+ * The strip over a page in the web app of a service the person has an app
+ * of that chats can't use here yet (`isUsableApp`), such as one connected
+ * on another computer or signed out on this one, while no other account of
+ * it is ready. Its button opens the app's page beside the tab and, where
+ * the page would ask for a sign-in, starts it there in this window's
+ * browser (`signInsDueAtom`), so the page sees it through to connected;
+ * an app waiting on a key or a go-ahead gets its page, which asks for it.
+ * A web app is left out, since the page under the strip already shows
+ * whether it is signed in. Not now puts it away on that host in that tab.
+ */
+function WaitingAppStrip({
+  tabId,
+  url,
+}: {
+  tabId: string;
+  url: string | undefined;
+}) {
+  const host = webHostOf(url);
+  // Asked once per host the tab comes to, as the add banner is.
+  const [askedAt, setAskedAt] = useState(url);
+  if (url !== undefined && webHostOf(askedAt) !== host) {
+    setAskedAt(url);
+  }
+  const [hidden, setHidden] = useAtom(waitingStripsHiddenAtom);
+  const service = useQuery(
+    rpcClient.apps.serviceAt.queryOptions({
+      input:
+        host !== undefined && askedAt !== undefined
+          ? { url: askedAt }
+          : skipToken,
+      refetchOnWindowFocus: false,
+      retry: false,
+      staleTime: Infinity,
+    }),
+  );
+  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const setSignInsDue = useSetAtom(signInsDueAtom);
+  const showAppPage = useShowAppPage();
+  const slug = service.data?.slug;
+  const ofService = (apps.data?.apps ?? []).filter(
+    (app) =>
+      slug !== undefined &&
+      (app.service ?? app.slug) === slug &&
+      app.neverConnected !== true &&
+      app.status !== "declined",
+  );
+  const waiting = ofService.some((app) => isUsableApp(app))
+    ? undefined
+    : ofService.find((app) => app.type !== "web");
+  if (
+    waiting === undefined ||
+    host === undefined ||
+    hidden.get(tabId) === host
+  ) {
+    return null;
+  }
+  const signsIn =
+    waiting.status === "needs-sign-in" ||
+    (waiting.status === "untested" && firstConnectNeed(waiting) === "sign-in");
+  const isSignedOut =
+    waiting.status === "needs-sign-in" &&
+    (waiting.connection?.connectedAt !== undefined ||
+      waiting.connection?.error !== undefined);
+  const action = isSignedOut ? "Sign in" : "Connect";
+  return (
+    <div className={PAGE_STRIP}>
+      <span className="flex shrink-0">
+        <AppIcon
+          className="size-4.5 rounded-[4px] p-0"
+          icon={waiting.icon}
+          name={waiting.name}
+          site={waiting.site}
+        />
+      </span>
+      <OfferLine
+        sentence={
+          isSignedOut
+            ? `Sign in to ${waiting.name} again to use it in your chats`
+            : `Connect ${waiting.name} to use it in your chats`
+        }
+        short={
+          isSignedOut
+            ? `Sign in to ${waiting.name} again`
+            : `Connect ${waiting.name}`
+        }
+      />
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button
+          className="text-muted-foreground"
+          onClick={() => {
+            setHidden((current) => new Map(current).set(tabId, host));
+          }}
+          size="xs"
+          variant="ghost"
+        >
+          Not now
+        </Button>
+        <Button
+          className="min-w-16"
+          onClick={() => {
+            if (signsIn) {
+              setSignInsDue((current) =>
+                new Map(current).set(waiting.slug, "app"),
+              );
+            }
+            showAppPage(waiting.slug);
+          }}
+          size="xs"
+          variant="brand"
+        >
+          {action}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /** What the banner and the site card offer for a service on its own site. */
@@ -336,7 +465,10 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
           site={offer.site}
         />
       </span>
-      <OfferLine name={offer.name} sentence={addOfferLine(offer.name)} />
+      <OfferLine
+        sentence={addOfferLine(offer.name)}
+        short={`Add ${offer.name} to your apps`}
+      />
       <div className="flex shrink-0 items-center gap-1.5">
         <Button
           className="text-muted-foreground"
@@ -397,12 +529,12 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
 
 /**
  * The strip's words, always on one line: the whole sentence where it fits,
- * and only "Add <name> to your apps" where it doesn't, so no sentence is
- * cut short.
+ * and only its short form ("Add <name> to your apps") where it doesn't, so
+ * no sentence is cut short.
  * The sentence stays laid out, unseen, while the short line shows, so the
  * strip knows when it fits again.
  */
-function OfferLine({ name, sentence }: { name: string; sentence: string }) {
+function OfferLine({ sentence, short }: { sentence: string; short: string }) {
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
   const [whole, setWhole] = useState<HTMLSpanElement | null>(null);
   const [fits, setFits] = useState(true);
@@ -434,7 +566,7 @@ function OfferLine({ name, sentence }: { name: string; sentence: string }) {
       >
         {sentence}
       </span>
-      {fits ? null : <span>{`Add ${name} to your apps`}</span>}
+      {fits ? null : <span>{short}</span>}
     </span>
   );
 }

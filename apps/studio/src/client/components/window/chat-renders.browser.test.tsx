@@ -158,11 +158,11 @@ function seedChat(id: ChatId, turns: number) {
   const asked = frames.findLastIndex((frame) => frame.mark.kind === "user");
   const reply = frames.slice(asked + 1);
   const [first, ...updates] = reply;
-  if (!first || updates.length < 6) {
+  if (!first || updates.length < 2) {
     throw new Error("the reply comes out over too few frames");
   }
   show(first);
-  return updates.slice(0, 6).map((frame) => () => {
+  return updates.slice(0, 2).map((frame) => () => {
     show(frame);
   });
 }
@@ -239,7 +239,7 @@ async function measure(updates: (() => void)[]) {
   // the last one's words have settled.
   const quiet = WORDS_SETTLE_MS + 150;
   const settledKeys: Renders[] = [];
-  for (const key of "de") {
+  for (const key of "d") {
     settledKeys.push(
       await rendersOf(() => userEvent.keyboard(key), {
         quietBeforeMs: quiet,

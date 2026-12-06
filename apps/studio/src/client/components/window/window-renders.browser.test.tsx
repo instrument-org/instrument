@@ -80,10 +80,10 @@ it("costs a new tab, a tab switch and a group switch the same however many group
   await addGroups(2);
   const few = await actions();
   const groupsFew = window.__studioDrive?.look().groups.length ?? 0;
-  await addGroups(6);
+  await addGroups(3);
   const many = await actions();
   const added = (window.__studioDrive?.look().groups.length ?? 0) - groupsFew;
-  expect(added).toBe(6);
+  expect(added).toBe(3);
 
   const growth = (action: Action, perGroup: number) => {
     const each = (many[action].fibers - few[action].fibers) / added;

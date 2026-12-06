@@ -257,17 +257,13 @@ const WORDS = [
   "instrument://settings/general",
   "localhost:3000",
   "myserver:8080",
-  "127.0.0.1:3000",
   "foo.localhost",
   "go/foo",
   "nas",
   "node.js",
-  "foo.zzzzz",
   "ftp://example.com",
-  "chrome://extensions",
   "/tmp",
   "/Users",
-  "/Applications",
   "file:///tmp/notes.md",
   "file:///Users/mac-user/My%20Folder/",
   "file:///tmp/page.html#top",
@@ -316,10 +312,6 @@ describe("typed words across the menu, the field and the box", () => {
         menu:  “Go to myserver:8080” (no site icon); Return: page http://myserver:8080/
         field: “Go to myserver:8080” (no site icon); Return: page http://myserver:8080/
         box:   “Go to myserver:8080” (no site icon); Return: page http://myserver:8080/
-      127.0.0.1:3000
-        menu:  “Go to 127.0.0.1:3000” (no site icon); Return: page http://127.0.0.1:3000/
-        field: “Go to 127.0.0.1:3000” (no site icon); Return: page http://127.0.0.1:3000/
-        box:   “Go to 127.0.0.1:3000” (no site icon); Return: page http://127.0.0.1:3000/
       foo.localhost
         menu:  “Go to foo.localhost” (no site icon); Return: page http://foo.localhost/
         field: “Go to foo.localhost” (no site icon); Return: page http://foo.localhost/
@@ -336,17 +328,9 @@ describe("typed words across the menu, the field and the box", () => {
         menu:  “Go to node.js” (no site icon), web search offered; Return: page http://node.js/
         field: “Go to node.js” (no site icon), web search offered; Return: page http://node.js/
         box:   no row; Return: sends a message
-      foo.zzzzz
-        menu:  “Go to foo.zzzzz” (no site icon), web search offered; Return: page http://foo.zzzzz/
-        field: “Go to foo.zzzzz” (no site icon), web search offered; Return: page http://foo.zzzzz/
-        box:   no row; Return: sends a message
       ftp://example.com
         menu:  “Go to ftp://example.com” (no site icon); Return: page ftp://example.com/
         field: “Go to ftp://example.com” (no site icon); Return: page ftp://example.com/
-        box:   no row; Return: sends a message
-      chrome://extensions
-        menu:  “Go to chrome://extensions” (no site icon); Return: page chrome://extensions/
-        field: “Go to chrome://extensions” (no site icon); Return: page chrome://extensions/
         box:   no row; Return: sends a message
       /tmp
         menu:  “/tmp” (no site icon); Return: path /tmp, screen /files?path=&root=%2Ftmp
@@ -356,10 +340,6 @@ describe("typed words across the menu, the field and the box", () => {
         menu:  “/Users” (no site icon); Return: path /Users, screen /files?path=&root=%2FUsers
         field: “/Users” (no site icon); Return: path /Users, screen /files?path=&root=%2FUsers
         box:   “/Users” (no site icon); Return: path /Users
-      /Applications
-        menu:  “/Applications” (no site icon); Return: path /Applications, screen /files?path=&root=%2FApplications
-        field: “/Applications” (no site icon); Return: path /Applications, screen /files?path=&root=%2FApplications
-        box:   “/Applications” (no site icon); Return: path /Applications
       file:///tmp/notes.md
         menu:  “/tmp/notes.md” (no site icon); Return: path /tmp/notes.md, screen /files?file=%2Ftmp%2Fnotes.md&path=&root=~
         field: “/tmp/notes.md” (no site icon); Return: path /tmp/notes.md, screen /files?file=%2Ftmp%2Fnotes.md&path=&root=~

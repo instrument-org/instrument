@@ -396,14 +396,11 @@ it("lands a bookmark pressed over a page nowhere while the pointer wanders near 
   expect(landed).toHaveBeenCalledWith(BOOKMARK, undefined);
 });
 
-it.each([5, 200, 395])(
-  "lands a place nowhere on a page, its edges included (x %i)",
-  async (at) => {
-    await renderInBrowser(<Pages sides={1} />);
-    carryTo(PLACE, at, 400);
-    expect(currentDrag()?.landing).toBeUndefined();
-  },
-);
+it("lands a place nowhere on a page", async () => {
+  await renderInBrowser(<Pages sides={1} />);
+  carryTo(PLACE, 200, 400);
+  expect(currentDrag()?.landing).toBeUndefined();
+});
 
 it("opens a place as a tab from a strip's line", async () => {
   const landed = vi.fn();

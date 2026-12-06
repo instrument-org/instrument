@@ -215,6 +215,7 @@ import {
 } from "./project-wells";
 import { projectWellCommand } from "@/shared/project-wells";
 import { WindowCorner } from "./inbox-toggle";
+import { SidebarHiddenHint } from "./sidebar-hidden-hint";
 import { isGroupScreenHref } from "./group-screen";
 import { useCloseStrandedHostedPages } from "./hosted-page";
 import { DragLayer } from "./drag/drag-layer";
@@ -2438,6 +2439,7 @@ function WindowShell({
               projects={projectsQuery.data}
             />
             <UpgradeIntro groupUp={groupUp} />
+            <SidebarHiddenHint />
             <BookmarkAllTabs
               pages={() =>
                 tabsLeftToRight().flatMap((tab) => {

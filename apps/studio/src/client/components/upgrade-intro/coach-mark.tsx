@@ -10,7 +10,7 @@ import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { createPortal } from "react-dom";
 
 /** A box on screen, in on-screen px, as `getBoundingClientRect` reads it. */
-type Box = Pick<DOMRect, "height" | "left" | "top" | "width">;
+export type Box = Pick<DOMRect, "height" | "left" | "top" | "width">;
 
 const isSameBox = (a: Box | undefined, b: Box | undefined) =>
   a?.left === b?.left &&
@@ -23,7 +23,7 @@ const isSameBox = (a: Box | undefined, b: Box | undefined) =>
  * the mark is up, so it follows a sidebar sliding out or a panel opening;
  * undefined while there is nothing to point at.
  */
-function useTargetBox(find: () => Box | undefined): Box | undefined {
+export function useTargetBox(find: () => Box | undefined): Box | undefined {
   const [box, setBox] = useState<Box>();
   const findNow = useEffectEvent(find);
   useEffect(() => {
@@ -54,6 +54,25 @@ function useTargetBox(find: () => Box | undefined): Box | undefined {
 
 /** How far the ring stands off what it rings, in on-screen px. */
 const RING_GAP = 3;
+
+/** The even teal ring a coach mark draws around what it points at, standing off it by `RING_GAP`. */
+export function CoachRing({ box }: { box: Box }) {
+  const container = usePortalContainer();
+  return createPortal(
+    <div
+      aria-hidden
+      className="pointer-events-none fixed z-40 rounded-xl border-2 border-brand-500 shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-brand-500)_12%,transparent)]"
+      data-coach-ring=""
+      style={{
+        height: box.height + RING_GAP * 2,
+        left: box.left - RING_GAP,
+        top: box.top - RING_GAP,
+        width: box.width + RING_GAP * 2,
+      }}
+    />,
+    container ?? document.body,
+  );
+}
 
 /**
  * How long a coach mark waits for what it points at before it goes on as
@@ -89,7 +108,6 @@ export function CoachMark({
   title: string;
 }) {
   const box = useTargetBox(find);
-  const container = usePortalContainer();
   const isMissing = box === undefined;
   const goOn = useEffectEvent(action.onClick);
   useEffect(() => {
@@ -117,20 +135,7 @@ export function CoachMark({
   };
   return (
     <>
-      {createPortal(
-        <div
-          aria-hidden
-          className="pointer-events-none fixed z-40 rounded-xl border-2 border-brand-500 shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-brand-500)_12%,transparent)]"
-          data-coach-ring=""
-          style={{
-            height: box.height + RING_GAP * 2,
-            left: box.left - RING_GAP,
-            top: box.top - RING_GAP,
-            width: box.width + RING_GAP * 2,
-          }}
-        />,
-        container ?? document.body,
-      )}
+      <CoachRing box={box} />
       <Popover open>
         <PopoverAnchor virtualRef={anchor} />
         <PopoverContent

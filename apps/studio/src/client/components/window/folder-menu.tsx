@@ -211,6 +211,7 @@ export function FolderMenu({
 export function FolderOverflowMenu({
   folded,
   onClosed,
+  preview,
   sidebar,
   ...props
 }: FolderMenuActions & {
@@ -218,6 +219,8 @@ export function FolderOverflowMenu({
   folded?: ReactNode;
   item: FileSystemItem | undefined;
   onClosed: () => void;
+  /** The List's preview beside its rows, shown or hidden from the menu's foot, where the folder has room for it. */
+  preview?: { isShown: boolean; onToggle: () => void };
   /** The places beside the folder, shown or hidden from the menu's foot. */
   sidebar?: { isShown: boolean; onToggle: () => void };
 }) {
@@ -262,6 +265,15 @@ export function FolderOverflowMenu({
             <Item onClick={sidebar.onToggle}>
               <SidebarSimpleIcon className="size-4" />
               <span>{sidebar.isShown ? "Hide Sidebar" : "Show Sidebar"}</span>
+            </Item>
+          </>
+        ) : null}
+        {preview ? (
+          <>
+            {hasFolderItems && !sidebar ? <Separator /> : null}
+            <Item onClick={preview.onToggle}>
+              <SidebarSimpleIcon className="size-4 -scale-x-100" />
+              <span>{preview.isShown ? "Hide Preview" : "Show Preview"}</span>
             </Item>
           </>
         ) : null}

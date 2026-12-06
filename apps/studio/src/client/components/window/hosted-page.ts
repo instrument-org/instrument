@@ -174,6 +174,56 @@ export function useHostedPageNavigation(
 }
 
 /**
+ * Follows the guest of a page drawn as a preview of a file (the List's,
+ * beside the folder) and hands each move that takes it off the file to
+ * `onLeave`, which opens where it went somewhere of its own; the page goes
+ * back to the file, since a preview shows what is selected and nothing else.
+ */
+export function useHostedPagePreview(
+  target: BrowserTargetId | undefined,
+  fileUrl: string | undefined,
+  onLeave: (
+    step: { kind: "file"; path: string } | { kind: "site"; url: string },
+  ) => void,
+) {
+  const guest = useGuest(target);
+  const latest = useRef({ fileUrl, onLeave });
+  useEffect(() => {
+    latest.current = { fileUrl, onLeave };
+  });
+  useEffect(() => {
+    if (target === undefined || !guest) {
+      return;
+    }
+    return guest.on("did-navigate", () => {
+      const { fileUrl: shown } = latest.current;
+      if (shown === undefined) {
+        return;
+      }
+      const url = guest.url();
+      // A file the folder sent the page to as the selection walked, however
+      // late it lands.
+      if (tookHostLoad(target, url)) {
+        guest.clearHistory();
+        return;
+      }
+      const next = hostedPageStep(url, { fileUrl: shown });
+      if (next?.kind !== "file" && next?.kind !== "site") {
+        return;
+      }
+      latest.current.onLeave(next);
+      noteHostLoad(target, shown);
+      void guest
+        .load(shown)
+        .then(() => {
+          guest.clearHistory();
+        })
+        .catch(noop);
+    });
+  }, [guest, target]);
+}
+
+/**
  * The addresses a host sent each page to, oldest first, until the page's
  * navigation to each lands. Few are ever waiting, but a page whose host never
  * watches it (Quick Look's) keeps only the latest.

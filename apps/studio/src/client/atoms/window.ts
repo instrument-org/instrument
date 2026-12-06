@@ -270,6 +270,23 @@ export const finderPlacesWidthAtom = keptAtom<number>(
 );
 
 /**
+ * Whether the List shows the selection's preview beside its rows, where the
+ * folder is wide enough to have both. One answer for every Files tab.
+ */
+export const filesPreviewOpenAtom = keptAtom<boolean>(
+  "view",
+  "files-preview-open.v1",
+  true,
+);
+
+/** How wide the List's preview is, in CSS px, dragged at its left edge. One width for every Files tab. */
+export const filesPreviewWidthAtom = keptAtom<number>(
+  "view",
+  "files-preview-width.v1",
+  440,
+);
+
+/**
  * The list view's columns beside Name, picked from its header's menu. One set
  * for every folder, the way the Finder's own defaults are one set.
  */

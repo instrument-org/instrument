@@ -20,6 +20,7 @@ import {
   showOverSlot,
 } from "./browser-pool";
 import {
+  giveKeyboardTo,
   holdKeyboardFromPages,
   pageHoldingKeyboard,
   takeKeyboardOnArrival,
@@ -610,8 +611,7 @@ it("holds a page off the keyboard until let go, then hands it over, however long
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     const letGoOfPress = holdKeyboardFromPages();
-    takeKeyboardOnArrival(target);
-    await Promise.resolve();
+    giveKeyboardTo(target);
     const letGoOfDrag = holdKeyboardFromPages();
     letGoOfPress();
     vi.setSystemTime(Date.now() + 60_000);
@@ -842,6 +842,28 @@ describe("the keyboard between the window and a page", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it("goes to a page sent the keyboard from wherever it is", () => {
+    showOverSlot(target, inlineBounds, slot);
+    field.focus();
+    giveKeyboardTo(target);
+    expect(document.activeElement).toBe(guest());
+  });
+
+  it("goes to a page sent the keyboard as a slot shows it, unless the person pressed meanwhile", async () => {
+    field.focus();
+    giveKeyboardTo(target);
+    document.dispatchEvent(new PointerEvent("pointerdown"));
+    showOverSlot(target, inlineBounds, slot);
+    await Promise.resolve();
+    expect(document.activeElement).toBe(field);
+    setPaintHost(target, slot);
+
+    giveKeyboardTo(target);
+    showOverSlot(target, inlineBounds, slot);
+    await Promise.resolve();
+    expect(document.activeElement).toBe(guest());
+  });
+
   it("goes to a page main asks to focus for an agent", async () => {
     showOverSlot(target, inlineBounds, slot);
     asks.focus.send({ targetId: target });
@@ -879,6 +901,7 @@ describe("the keyboard between the window and a page", () => {
     });
 
     it("never sends it there", async () => {
+      giveKeyboardTo(target);
       takeKeyboardOnArrival(target);
       await Promise.resolve();
       asks.focus.send({ targetId: target });

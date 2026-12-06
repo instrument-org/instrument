@@ -365,6 +365,12 @@ export type FileSystemProps = {
    */
   onLeaveRoot?: () => void;
   /**
+   * ← or → on the one file selected, where the view has nowhere to go that
+   * way: for what shows the file beside the folder. True when it took the
+   * press; left out, or false, the press is the view's alone.
+   */
+  onArrowBesideFile?: (direction: "left" | "right") => boolean;
+  /**
    * A new folder asked for by ⇧⌘N or Ctrl+Shift+N, made by the page in the
    * folder on screen. Left out, the key is nobody's here.
    */
@@ -417,6 +423,11 @@ export type FileSystemProps = {
    */
   onTrash?: (items: FileSystemItem[]) => void;
   onViewChange?: (view: FileSystemView) => void;
+  /**
+   * What stands beside the List's rows, under the toolbar: a preview of what
+   * is selected. Drawn in the List alone.
+   */
+  listBeside?: React.ReactNode;
   /** What the columns view shows in its preview pane for a selected file, when something other than its icon. */
   renderFileStage?: (file: FileSystemFileItem) => React.ReactNode;
   /** The host's primary action, drawn after the folder's name and before the view switcher. */
@@ -2156,6 +2167,7 @@ export function FileSystem({
   onListColumnsChange: onListColumnsChangeGiven,
   onListColumnWidthsChange: onListColumnWidthsChangeGiven,
   onLeaveRoot: onLeaveRootGiven,
+  onArrowBesideFile: onArrowBesideFileGiven,
   onNewFolder: onNewFolderGiven,
   onOpenSeveral: onOpenSeveralGiven,
   onPathChange: onPathChangeGiven,
@@ -2169,6 +2181,7 @@ export function FileSystem({
   onSortChange: onSortChangeGiven,
   onTrash: onTrashGiven,
   onViewChange: onViewChangeGiven,
+  listBeside,
   openFolders,
   path: pathProp,
   prefetchChildren: prefetchChildrenGiven,
@@ -2206,6 +2219,7 @@ export function FileSystem({
     onListColumnsChange,
     onListColumnWidthsChange,
     onLeaveRoot,
+    onArrowBesideFile,
     onNewFolder,
     onOpenSeveral,
     onPathChange,
@@ -2233,6 +2247,7 @@ export function FileSystem({
     onListColumnsChange: onListColumnsChangeGiven,
     onListColumnWidthsChange: onListColumnWidthsChangeGiven,
     onLeaveRoot: onLeaveRootGiven,
+    onArrowBesideFile: onArrowBesideFileGiven,
     onNewFolder: onNewFolderGiven,
     onOpenSeveral: onOpenSeveralGiven,
     onPathChange: onPathChangeGiven,
@@ -3454,6 +3469,18 @@ export function FileSystem({
           return true;
         }
         if (typeof moved === "boolean") {
+          const isOneFile =
+            lead?.kind === "file" &&
+            selectedPathsOf(selectionRef.current).length === 1;
+          const { direction } = command;
+          if (
+            (direction === "left" || direction === "right") &&
+            !command.extend &&
+            isOneFile &&
+            onArrowBesideFile?.(direction)
+          ) {
+            return true;
+          }
           return moved;
         }
         selectAndPrefetchEntry(
@@ -3908,91 +3935,94 @@ export function FileSystem({
           </div>
         </div>
       )}
-      <div className="relative min-h-0 flex-1">
-        {currentUnreadable !== null ? (
-          currentUnreadable
-        ) : isLoadingCurrentFolder ? (
-          // Blank while the folder is read, and a ring only once that is
-          // slow; a search's ring comes at once, as the Finder's does.
-          <div
-            className="flex size-full items-center justify-center"
-            role="status"
-          >
-            <Spinner
-              className="size-5 text-muted-foreground"
-              delay={isSearching ? 0 : 1000}
-            />
-          </div>
-        ) : currentEntries.length === 0 && emptyState && !isSearching ? (
-          <div className="flex size-full flex-col items-center justify-center gap-1 px-6 text-center">
-            <p className="text-sm font-medium text-foreground">
-              {emptyState.title}
-            </p>
-            <p className="max-w-72 text-sm text-muted-foreground">
-              {emptyState.description}
-            </p>
-          </div>
-        ) : currentEntries.length === 0 &&
-          isSearching &&
-          (searchResults?.asks.length ?? 0) > 0 ? (
-          <NothingFoundWithAsks
-            asks={searchResults?.asks ?? []}
-            onClearSearch={() => {
-              clearSearch();
-              setIsSearchExpanded(false);
-            }}
-            label={
-              searchInput.trim()
-                ? noResultsFor(searchInput)
-                : "Nothing here is that kind."
-            }
-            {...(onAllowFolder ? { onAllowFolder } : {})}
-            {...(onOpenPrivacySettings ? { onOpenPrivacySettings } : {})}
-            {...(onSearchInFolder
-              ? {
-                  // The search goes on from the folder picked, in the
-                  // columns too, whose first column moves there as a walk
-                  // moves it.
-                  onSearchInFolder: (folder: string) => {
-                    setColumnsFrom(normalizeFolderPath(folder));
-                    onSearchInFolder(folder);
-                  },
-                }
-              : {})}
-          />
-        ) : currentEntries.length === 0 &&
-          (view !== "columns" || isSearching) ? (
-          <FileSystemEmptyState
-            action={
-              isSearching
-                ? {
-                    label: "Clear search",
-                    onPress: () => {
-                      clearSearch();
-                      setIsSearchExpanded(false);
-                    },
-                  }
-                : undefined
-            }
-            label={
-              !isSearching
-                ? "This folder is empty"
-                : searchInput.trim()
+      <div className="flex min-h-0 flex-1">
+        <div className="relative min-h-0 min-w-0 flex-1">
+          {currentUnreadable !== null ? (
+            currentUnreadable
+          ) : isLoadingCurrentFolder ? (
+            // Blank while the folder is read, and a ring only once that is
+            // slow; a search's ring comes at once, as the Finder's does.
+            <div
+              className="flex size-full items-center justify-center"
+              role="status"
+            >
+              <Spinner
+                className="size-5 text-muted-foreground"
+                delay={isSearching ? 0 : 1000}
+              />
+            </div>
+          ) : currentEntries.length === 0 && emptyState && !isSearching ? (
+            <div className="flex size-full flex-col items-center justify-center gap-1 px-6 text-center">
+              <p className="text-sm font-medium text-foreground">
+                {emptyState.title}
+              </p>
+              <p className="max-w-72 text-sm text-muted-foreground">
+                {emptyState.description}
+              </p>
+            </div>
+          ) : currentEntries.length === 0 &&
+            isSearching &&
+            (searchResults?.asks.length ?? 0) > 0 ? (
+            <NothingFoundWithAsks
+              asks={searchResults?.asks ?? []}
+              onClearSearch={() => {
+                clearSearch();
+                setIsSearchExpanded(false);
+              }}
+              label={
+                searchInput.trim()
                   ? noResultsFor(searchInput)
                   : "Nothing here is that kind."
-            }
-          />
-        ) : shownView === "icons" ? (
-          <FileSystemIconsView {...viewProps} />
-        ) : shownView === "table" ? (
-          // Keyed by folder: the folders left open are the folder's own.
-          <FileSystemTableView key={currentPath} {...viewProps} />
-        ) : shownView === "list" ? (
-          // Keyed by folder: a folder walked into starts at its top.
-          <FileSystemListView key={currentPath} {...viewProps} />
-        ) : (
-          <FileSystemColumnsView {...viewProps} />
-        )}
+              }
+              {...(onAllowFolder ? { onAllowFolder } : {})}
+              {...(onOpenPrivacySettings ? { onOpenPrivacySettings } : {})}
+              {...(onSearchInFolder
+                ? {
+                    // The search goes on from the folder picked, in the
+                    // columns too, whose first column moves there as a walk
+                    // moves it.
+                    onSearchInFolder: (folder: string) => {
+                      setColumnsFrom(normalizeFolderPath(folder));
+                      onSearchInFolder(folder);
+                    },
+                  }
+                : {})}
+            />
+          ) : currentEntries.length === 0 &&
+            (view !== "columns" || isSearching) ? (
+            <FileSystemEmptyState
+              action={
+                isSearching
+                  ? {
+                      label: "Clear search",
+                      onPress: () => {
+                        clearSearch();
+                        setIsSearchExpanded(false);
+                      },
+                    }
+                  : undefined
+              }
+              label={
+                !isSearching
+                  ? "This folder is empty"
+                  : searchInput.trim()
+                    ? noResultsFor(searchInput)
+                    : "Nothing here is that kind."
+              }
+            />
+          ) : shownView === "icons" ? (
+            <FileSystemIconsView {...viewProps} />
+          ) : shownView === "table" ? (
+            // Keyed by folder: the folders left open are the folder's own.
+            <FileSystemTableView key={currentPath} {...viewProps} />
+          ) : shownView === "list" ? (
+            // Keyed by folder: a folder walked into starts at its top.
+            <FileSystemListView key={currentPath} {...viewProps} />
+          ) : (
+            <FileSystemColumnsView {...viewProps} />
+          )}
+        </div>
+        {shownView === "list" ? listBeside : null}
       </div>
       {currentUnreadable === null && !isLoadingCurrentFolder ? (
         <FileSystemStatusBar

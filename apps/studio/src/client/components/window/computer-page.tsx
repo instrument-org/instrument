@@ -15,6 +15,8 @@ import {
   computerViewAtom,
   type FileTab,
   filesCutAtom,
+  filesPreviewOpenAtom,
+  filesPreviewWidthAtom,
   finderPlacesOpenAtom,
   finderPlacesWidthAtom,
 } from "@/client/atoms/window";
@@ -46,7 +48,12 @@ import { Spinner } from "@/client/components/ui/spinner";
 import {
   refreshWhileShown,
   useIsActiveTab,
+  useTabId,
 } from "@/client/hooks/use-active-tab";
+import { drivePage, onPageEdge, pageHasLayer } from "@/client/lib/browser-pool";
+import { giveKeyboardTo } from "@/client/lib/page-keyboard";
+import { afterNextPaint } from "@/client/lib/tab-view-state";
+import { HOSTED_PAGE_GROUP_PREFIX } from "@/shared/kept-state";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import {
@@ -129,6 +136,17 @@ import { FileThumbnail } from "./file-thumbnail";
 import { ComputerOverview } from "./computer-overview";
 import { type FileInfoItem, TITLED_NAME } from "./file-info";
 import { lookPathOf, type LookTarget } from "./look-at";
+import { isPageFile } from "./look-view";
+import { useHostedPagePreview } from "./hosted-page";
+import {
+  FilesPreviewBody,
+  hasPreviewRoom,
+  type PreviewPick,
+  previewBounds,
+  scrollPreviewByScreen,
+  useFilesPreview,
+  useWidthOf,
+} from "./files-preview";
 import {
   folderOf,
   homeRelative,
@@ -293,7 +311,7 @@ export function ComputerPage({
   /** The layout this step of the tab's history shows the folder in. */
   view: FileSystemView;
 }) {
-  const { openScreen, rowLead, rowTail } = useWindow();
+  const { openPage, openScreen, rowLead, rowTail } = useWindow();
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
   const { bookmarkOf } = useBookmarkActions();
@@ -1692,6 +1710,115 @@ export function ComputerPage({
   // everything.
   const quickLookTab = selectedItem ? lookTargetOf(selectedItem) : undefined;
   const quickLookKey = quickLookTab && lookPathOf(quickLookTab);
+
+  // The List's preview beside its rows, where the folder is wide enough for
+  // both and the preview has not been put away: what is selected, the way
+  // Quick Look shows it.
+  const [browserBox, setBrowserBox] = useState<HTMLDivElement | null>(null);
+  const folderWidth = useWidthOf(browserBox);
+  const hasPreviewSpace = !isRecents && hasPreviewRoom(view, folderWidth);
+  const [isPreviewShown, setPreviewShown] = useAtom(filesPreviewOpenAtom);
+  const isPreviewOpen = hasPreviewSpace && isPreviewShown;
+  const previewPick: PreviewPick = !isPreviewOpen
+    ? { kind: "none" }
+    : selectedItems.length > 1
+      ? { count: selectedItems.length, kind: "several" }
+      : quickLookTab
+        ? { kind: "look", target: quickLookTab }
+        : { kind: "none" };
+  const appTabId = useTabId();
+  const preview = useFilesPreview({
+    group: `${HOSTED_PAGE_GROUP_PREFIX}preview-${groupTab?.id ?? appTabId}`,
+    isActive: isActiveTab && isPreviewOpen,
+    pick: previewPick,
+  });
+  const previewPage = preview.pageTarget;
+  const [previewBody, setPreviewBody] = useState<HTMLDivElement | null>(null);
+  // A link followed in the preview's page opens beside the folder, as a file
+  // double-clicked there does, and the preview stays on the file.
+  useHostedPagePreview(previewPage, preview.pageUrl, (step) => {
+    if (step.kind === "site") {
+      openPage(
+        step.url,
+        groupTab
+          ? { from: { kind: "besideTab", tab: groupTab.id } }
+          : { gesture: "newTab" },
+      );
+      return;
+    }
+    onOpenFile({
+      hostPath: step.path,
+      name: step.path.split(/[\\/]/).at(-1) ?? step.path,
+    });
+  });
+  // The arrows a page in the preview had no use for walk the folder, and the
+  // keyboard goes on into the page the next file shows as; an Escape it had
+  // no use for hands the keyboard back to the folder.
+  const latestLook = useLatest(quickLookTab);
+  useEffect(() => {
+    if (previewPage === undefined) {
+      return;
+    }
+    return onPageEdge(previewPage, (edge) => {
+      if (edge === "escape") {
+        fileSystemRef.current?.focusSelection();
+        return;
+      }
+      if (fileSystemRef.current?.step(edge) !== true) {
+        return;
+      }
+      // After the step has put the keyboard on the row it landed on.
+      void afterNextPaint().then(() => {
+        const next = latestLook.current;
+        if (next?.kind === "file" && isPageFile(next.tab.name)) {
+          giveKeyboardTo(previewPage);
+        }
+      });
+    });
+  }, [latestLook, previewPage]);
+  // With the keyboard in the folder, the preview is driven from here, the
+  // way a remote drives a screen: Escape closes what its page has open.
+  // Space is `quickLookPress`'s and the arrows are the listing's
+  // (`onArrowBesideFile`). Caught on the way down, ahead of the folder's
+  // own Escape.
+  const previewPress = useEffectEvent((event: KeyboardEvent) => {
+    const { target } = event;
+    if (
+      !(target instanceof Element) ||
+      !browserRef.current?.contains(target) ||
+      previewBody?.contains(target) ||
+      target.closest("[data-file-system-listing]") === null ||
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      isTypingTarget(target)
+    ) {
+      return;
+    }
+    if (
+      event.key === "Escape" &&
+      !event.shiftKey &&
+      previewPage !== undefined &&
+      pageHasLayer(previewPage)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      drivePage(previewPage, { type: "close-layer" });
+    }
+  });
+  useEffect(() => {
+    if (!isPreviewOpen || !isActiveTab) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      previewPress(event);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [isActiveTab, isPreviewOpen]);
   const quickLookPress = useEffectEvent((event: KeyboardEvent) => {
     if (!quickLookTab || !onQuickLook) {
       return;
@@ -1702,6 +1829,26 @@ export function ComputerPage({
       // A dialog over the folder keeps its own Space.
       isWindowHeld()
     ) {
+      return;
+    }
+    // Beside the preview, Space and ⇧Space page through the file it already
+    // shows, and Quick Look stays shut; its own shortcut still opens it.
+    if (isPreviewOpen && event.key === " ") {
+      const { target } = event;
+      if (target instanceof Node && previewBody?.contains(target)) {
+        return;
+      }
+      event.preventDefault();
+      const previewShown = preview.shown;
+      if (previewShown.kind !== "look" || previewShown.target.kind !== "file") {
+        return;
+      }
+      const by = event.shiftKey ? -1 : 1;
+      if (previewPage === undefined) {
+        scrollPreviewByScreen(previewBody, by);
+      } else {
+        drivePage(previewPage, { by, type: "scroll" });
+      }
       return;
     }
     event.preventDefault();
@@ -2385,7 +2532,10 @@ export function ComputerPage({
                     event.preventDefault();
                   }
                 }}
-                ref={browserRef}
+                ref={(node) => {
+                  browserRef.current = node;
+                  setBrowserBox(node);
+                }}
               >
                 {dropInto?.folder === current && !areColumnsDrawn ? (
                   <div
@@ -2600,6 +2750,50 @@ export function ComputerPage({
                   onShowHiddenFilesChange={setShowHiddenFiles}
                   onSortChange={sortBy}
                   onLeaveRoot={isRecents ? undefined : leaveRoot}
+                  {...(previewPage === undefined
+                    ? {}
+                    : {
+                        // ← and → on the file go to its page as its own
+                        // keys: a wireframe walks its frames.
+                        onArrowBesideFile: (direction: "left" | "right") => {
+                          drivePage(previewPage, {
+                            key:
+                              direction === "left" ? "ArrowLeft" : "ArrowRight",
+                            type: "key",
+                          });
+                          return true;
+                        },
+                      })}
+                  {...(hasPreviewSpace
+                    ? {
+                        listBeside: (
+                          <StudioSidebarRail
+                            bounds={previewBounds(folderWidth ?? 0)}
+                            handleOn="border"
+                            isOpen={isPreviewShown}
+                            label="Resize the preview"
+                            onCollapse={() => {
+                              setPreviewShown(false);
+                            }}
+                            panelClassName="bg-background select-text"
+                            side="right"
+                            unmountsWhenClosed
+                            widthAtom={filesPreviewWidthAtom}
+                          >
+                            <div
+                              className="flex min-h-0 flex-1 flex-col"
+                              ref={setPreviewBody}
+                            >
+                              <FilesPreviewBody
+                                onOpen={onOpenFile}
+                                page={preview.page}
+                                shown={preview.shown}
+                              />
+                            </div>
+                          </StudioSidebarRail>
+                        ),
+                      }
+                    : {})}
                   onNewFolder={
                     folderOnScreenPath === undefined
                       ? undefined
@@ -2707,6 +2901,16 @@ export function ComputerPage({
                       folded={folded}
                       item={selectedItem}
                       onClosed={afterMenuClosed}
+                      {...(hasPreviewSpace
+                        ? {
+                            preview: {
+                              isShown: isPreviewShown,
+                              onToggle: () => {
+                                setPreviewShown((wasShown) => !wasShown);
+                              },
+                            },
+                          }
+                        : {})}
                       sidebar={sidebar}
                     />
                   )}

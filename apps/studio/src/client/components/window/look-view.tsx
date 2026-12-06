@@ -1,0 +1,177 @@
+import { computerHiddenFilesAtom, type FileTab } from "@/client/atoms/window";
+import {
+  FileSystemFolderGlyph,
+  formatTimestamp,
+} from "@/client/components/extend/file-system";
+import { FileViewer } from "@/client/components/file-viewer";
+import { Button } from "@/client/components/ui/button";
+import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
+import { getFileType } from "@/client/lib/get-file-type";
+import { computerFolderOptions } from "@/client/lib/live-computer-folder";
+import { cn } from "@/client/lib/utils";
+import {
+  browserTargetOf,
+  type BrowserTargetId,
+  WINDOW_ID,
+} from "@instrument-org/workspace/client";
+import { XIcon } from "@phosphor-icons/react/X";
+import { useQuery } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
+import { type ReactNode } from "react";
+
+import { type LookFolder } from "./look-at";
+import { useHostedPage } from "./hosted-page";
+import { type PageHost } from "./page-hosts";
+
+/**
+ * What Quick Look and the List's preview beside the rows both show of a file
+ * or a folder: the file in its viewer with its static views (a glance, not
+ * the file's own place), a page's file drawn live as the page, and a folder
+ * as the Finder's Quick Look shows one.
+ */
+
+/**
+ * A page's file looked at, drawn live: a page tab in `group`, the one tab
+ * that group keeps, drawn into the slot the viewer gives it, and closed as
+ * the surface moves off it or goes.
+ */
+export function useLookedAtPage(
+  url: string | undefined,
+  { group, host }: { group: string; host: Omit<PageHost, "into"> },
+): {
+  page: ReactNode;
+  pageTarget: BrowserTargetId | undefined;
+} {
+  const { setSlot, tabId } = useHostedPage({ group, host, url });
+  return {
+    page:
+      url === undefined ? undefined : <div className="h-full" ref={setSlot} />,
+    pageTarget: tabId === undefined ? undefined : browserTargetOf(tabId),
+  };
+}
+
+export function isPageFile(name: string) {
+  return getFileType({ filename: name }) === "html";
+}
+
+/**
+ * A file in its viewer, watched so a write shows in it, with a page's file
+ * shown as `page` when the surface draws one.
+ */
+export function LookedAtFile({
+  file,
+  onClose,
+  onOpen,
+  page,
+}: {
+  file: FileTab;
+  onClose?: () => void;
+  /** Opens the file where its folder opens files. */
+  onOpen?: (tab: FileTab) => void;
+  page?: ReactNode;
+}) {
+  const fileUrl = useWatchedFileUrl(file.hostPath);
+  if (fileUrl === undefined) {
+    return null;
+  }
+  return (
+    <FileViewer
+      autoPlay
+      className="h-full"
+      file={{
+        filename: file.name,
+        hostPath: file.hostPath,
+        url: fileUrl,
+      }}
+      key={file.hostPath}
+      {...(onClose ? { onClose } : {})}
+      {...(onOpen
+        ? {
+            onOpen: () => {
+              onOpen(file);
+            },
+          }
+        : {})}
+      // A page's file is looked at as the page itself, live, the way the tab
+      // opening it shows it.
+      {...(page ? { page } : {})}
+    />
+  );
+}
+
+/**
+ * A folder, the way the Finder's Quick Look shows one: its icon beside its
+ * name, how many items it has and when it was last changed. Its size is
+ * left out, since knowing it means walking everything inside.
+ */
+export function FolderCard({
+  folder,
+  layout = "row",
+  onClose,
+}: {
+  folder: LookFolder;
+  /** Beside its name, in a card of its own; or over its name, filling a pane. */
+  layout?: "row" | "stack";
+  onClose?: () => void;
+}) {
+  const showHidden = useAtomValue(computerHiddenFilesAtom);
+  // The listing the folder opens with, so looking first makes opening it quicker.
+  const listing = useQuery(
+    computerFolderOptions({ id: WINDOW_ID, path: folder.hostPath }),
+  );
+  const data = listing.data;
+  const count =
+    data?.kind === "listing"
+      ? data.entries.filter((entry) => showHidden || !entry.hidden).length
+      : undefined;
+  const modified = formatTimestamp(folder.modifiedAt);
+  const isStack = layout === "stack";
+  return (
+    <div
+      className={cn(
+        "relative flex items-center",
+        isStack
+          ? "h-full flex-col justify-center gap-3 px-6 text-center"
+          : "gap-5 p-6 pr-12",
+      )}
+    >
+      <FileSystemFolderGlyph
+        className="size-24 shrink-0"
+        {...(folder.glyphSrc ? { src: folder.glyphSrc } : {})}
+      />
+      <div className="min-w-0 space-y-1">
+        <div className="truncate text-base font-semibold">{folder.name}</div>
+        {/* Unseen until the listing is in, so the count appears once
+            rather than after a moment of the word "Folder". */}
+        <div
+          className={cn(
+            "text-sm text-muted-foreground",
+            listing.isPending && "invisible",
+          )}
+        >
+          {count === undefined
+            ? data?.kind === "refused"
+              ? "Can’t be read"
+              : "Folder"
+            : `${count.toLocaleString()}${data?.kind === "listing" && data.truncated ? "+" : ""} ${count === 1 ? "item" : "items"}`}
+        </div>
+        {modified ? (
+          <div className="text-sm text-muted-foreground">
+            Modified {modified}
+          </div>
+        ) : null}
+      </div>
+      {onClose ? (
+        <Button
+          aria-label="Close"
+          className="absolute top-3 right-3"
+          onClick={onClose}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <XIcon className="size-4" />
+        </Button>
+      ) : null}
+    </div>
+  );
+}

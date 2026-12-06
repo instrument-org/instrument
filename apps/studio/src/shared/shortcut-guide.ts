@@ -144,6 +144,37 @@ const MESSAGE_KEYS: ShortcutGuideEntry[] = [
 ];
 
 /**
+ * The keys of the preview beside a folder's List, which the folder answers while it
+ * has the keyboard (`computer-page.tsx`), not a menu or the window.
+ */
+const LIST_KEYS: ShortcutGuideEntry[] = [
+  {
+    accelerator: "Right",
+    group: "Files",
+    id: "pageForward",
+    label: "Forward in Page",
+  },
+  {
+    accelerator: "Left",
+    group: "Files",
+    id: "pageBack",
+    label: "Back in Page",
+  },
+  {
+    accelerator: "Space",
+    group: "Files",
+    id: "pageScroll",
+    label: "Scroll Preview",
+  },
+  {
+    accelerator: "Escape",
+    group: "Files",
+    id: "pageClose",
+    label: "Close Page Dialog",
+  },
+];
+
+/**
  * What a picture holding the keyboard does with the window's zoom chords and
  * the arrows (`use-image-panzoom.ts`).
  */
@@ -185,6 +216,7 @@ export const SHORTCUT_GUIDE_ENTRIES: ShortcutGuideEntry[] = [
   { ...STOP_CHAT, group: "General", id: "stopChat" },
   { ...NEW_TAB_SEARCH, group: "Tabs", id: "newTabSearch" },
   ...MESSAGE_KEYS,
+  ...LIST_KEYS,
   ...PICTURE_KEYS,
   ...Object.entries(WINDOW_CHORDS).map(
     ([id, { accelerator, label, noChordOnWindows }]) => ({

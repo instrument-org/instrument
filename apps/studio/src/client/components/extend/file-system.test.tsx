@@ -601,6 +601,50 @@ describe("FileSystem", () => {
       expect(step("up")).toBe(true);
     });
 
+    it("hands ← and → on one file to what shows it, and keeps them on several", () => {
+      const onArrowBesideFile = vi.fn(() => true);
+      renderWithProviders(
+        <FileSystem
+          defaultView="table"
+          items={FILES}
+          onArrowBesideFile={onArrowBesideFile}
+        />,
+      );
+      const row = (name: string) => screen.getByRole("option", { name });
+
+      fireEvent.click(row("b.txt"));
+      fireEvent.keyDown(row("b.txt"), { key: "ArrowRight", shiftKey: true });
+      expect(onArrowBesideFile).not.toHaveBeenCalled();
+      fireEvent.keyDown(row("b.txt"), { key: "ArrowRight" });
+      fireEvent.keyDown(row("b.txt"), { key: "ArrowLeft" });
+      expect(onArrowBesideFile.mock.calls).toEqual([["right"], ["left"]]);
+
+      fireEvent.click(row("c.txt"), { metaKey: true });
+      fireEvent.keyDown(row("c.txt"), { key: "ArrowRight" });
+      expect(onArrowBesideFile).toHaveBeenCalledTimes(2);
+    });
+
+    it("puts what goes beside the rows beside the List only", () => {
+      const { rerender } = renderWithProviders(
+        <FileSystem
+          defaultView="list"
+          items={FILES}
+          listBeside={<aside>Beside</aside>}
+        />,
+      );
+      expect(screen.queryByText("Beside")).not.toBeNull();
+
+      rerender(
+        <FileSystem
+          defaultView="table"
+          items={FILES}
+          key="table"
+          listBeside={<aside>Beside</aside>}
+        />,
+      );
+      expect(screen.queryByText("Beside")).toBeNull();
+    });
+
     it("draws every selected row as selected", () => {
       const { row, selected } = renderList();
 

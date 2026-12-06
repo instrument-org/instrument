@@ -1,43 +1,24 @@
-import { computerHiddenFilesAtom, type FileTab } from "@/client/atoms/window";
-import {
-  FileSystemFolderGlyph,
-  formatTimestamp,
-} from "@/client/components/extend/file-system";
+import { type FileTab } from "@/client/atoms/window";
 import { isQuickLookPress } from "@/client/components/extend/file-system-keys";
-import {
-  ContentViewer,
-  FileViewer,
-  PictureViewer,
-} from "@/client/components/file-viewer";
-import { Button } from "@/client/components/ui/button";
+import { ContentViewer, PictureViewer } from "@/client/components/file-viewer";
 import {
   Dialog,
   DialogContent,
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { useGuest } from "@/client/hooks/use-browser-targets";
-import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { getGuestElement, onPageEdge } from "@/client/lib/browser-pool";
 import { fileUrlOf } from "@/client/lib/file-url";
 import { pageOfPress } from "@/client/lib/page-keyboard";
 import { currentOs } from "@/client/lib/utils";
-import { getFileType } from "@/client/lib/get-file-type";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { dialogMaxSize } from "@/client/hooks/use-app-zoom";
 import { cn } from "@/client/lib/utils";
-import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { HOSTED_PAGE_GROUP_PREFIX } from "@/shared/kept-state";
-import {
-  browserTargetOf,
-  type BrowserTargetId,
-  WINDOW_ID,
-} from "@instrument-org/workspace/client";
-import { XIcon } from "@phosphor-icons/react/X";
+import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { useFocusScopeBranch } from "@radix-ui/react-focus-scope";
-import { useQuery } from "@tanstack/react-query";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import {
-  type ReactNode,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -50,10 +31,14 @@ import {
   type LookContent,
   lookAtAtom,
   lookContentSlotAtom,
-  type LookFolder,
   type LookTarget,
 } from "./look-at";
-import { useHostedPage } from "./hosted-page";
+import {
+  FolderCard,
+  isPageFile,
+  LookedAtFile,
+  useLookedAtPage,
+} from "./look-view";
 
 /** The group a page looked at is kept under while the panel is up, off every strip. */
 const QUICK_LOOK_GROUP = `${HOSTED_PAGE_GROUP_PREFIX}quick-look`;
@@ -106,13 +91,19 @@ export function LookPanel({
   const folder = shown?.kind === "folder" ? shown.folder : null;
   const picture = shown?.kind === "picture" ? shown.picture : null;
   const part = shown?.kind === "content" ? shown.content : null;
-  // Watched while the panel is up, so a write shows in it.
-  const fileUrl = useWatchedFileUrl(file?.hostPath);
   const pageUrl =
     file && open && isPageFile(file.name)
       ? fileUrlOf(file.hostPath)
       : undefined;
-  const { page, pageTarget } = useLookedAtPage(pageUrl);
+  const { page, pageTarget } = useLookedAtPage(pageUrl, {
+    group: QUICK_LOOK_GROUP,
+    host: {
+      chrome: false,
+      insideOverlay: true,
+      isActive: true,
+      layer: LOOK_GUEST_LAYER,
+    },
+  });
 
   const [measured, setMeasured] = useState<MediaShape | null>(null);
   const mediaShape =
@@ -325,26 +316,11 @@ export function LookPanel({
         {part ? (
           <ContentInPanel content={part} key={part.id} onClose={onClose} />
         ) : null}
-        {file && fileUrl !== undefined ? (
-          <FileViewer
-            autoPlay
-            className="h-full"
-            file={{
-              filename: file.name,
-              hostPath: file.hostPath,
-              url: fileUrl,
-            }}
-            key={file.hostPath}
+        {file ? (
+          <LookedAtFile
+            file={file}
             onClose={onClose}
-            {...(onOpen
-              ? {
-                  onOpen: () => {
-                    onOpen(file);
-                  },
-                }
-              : {})}
-            // A page's file is looked at as the page itself, live, the way
-            // the tab opening it shows it.
+            {...(onOpen ? { onOpen } : {})}
             {...(page ? { page } : {})}
           />
         ) : null}
@@ -379,78 +355,10 @@ function ContentInPanel({
   );
 }
 
-/**
- * A folder, the way the Finder's Quick Look shows one: its icon beside its
- * name, how many items it has and when it was last changed. Its size is
- * left out, since knowing it means walking everything inside.
- */
-function FolderCard({
-  folder,
-  onClose,
-}: {
-  folder: LookFolder;
-  onClose: () => void;
-}) {
-  const showHidden = useAtomValue(computerHiddenFilesAtom);
-  // The listing the folder opens with, so looking first makes opening it quicker.
-  const listing = useQuery(
-    computerFolderOptions({ id: WINDOW_ID, path: folder.hostPath }),
-  );
-  const data = listing.data;
-  const count =
-    data?.kind === "listing"
-      ? data.entries.filter((entry) => showHidden || !entry.hidden).length
-      : undefined;
-  const modified = formatTimestamp(folder.modifiedAt);
-  return (
-    <div className="relative flex items-center gap-5 p-6 pr-12">
-      <FileSystemFolderGlyph
-        className="size-24 shrink-0"
-        {...(folder.glyphSrc ? { src: folder.glyphSrc } : {})}
-      />
-      <div className="min-w-0 space-y-1">
-        <div className="truncate text-base font-semibold">{folder.name}</div>
-        {/* Unseen until the listing is in, so the count appears once
-            rather than after a moment of the word "Folder". */}
-        <div
-          className={cn(
-            "text-sm text-muted-foreground",
-            listing.isPending && "invisible",
-          )}
-        >
-          {count === undefined
-            ? data?.kind === "refused"
-              ? "Can’t be read"
-              : "Folder"
-            : `${count.toLocaleString()}${data?.kind === "listing" && data.truncated ? "+" : ""} ${count === 1 ? "item" : "items"}`}
-        </div>
-        {modified ? (
-          <div className="text-sm text-muted-foreground">
-            Modified {modified}
-          </div>
-        ) : null}
-      </div>
-      <Button
-        aria-label="Close"
-        className="absolute top-3 right-3"
-        onClick={onClose}
-        size="icon-sm"
-        variant="ghost"
-      >
-        <XIcon className="size-4" />
-      </Button>
-    </div>
-  );
-}
-
 const LOOK_HEIGHT = "calc(85vh / var(--content-zoom))";
 
 /** Narrower than this, the head's name and actions would not fit. */
 const LOOK_MIN_WIDTH = "28rem";
-
-function isPageFile(name: string) {
-  return getFileType({ filename: name }) === "html";
-}
 
 /** A video's or a picture's own shape, once it has loaded enough to say. */
 type MediaShape = {
@@ -536,32 +444,6 @@ export function WindowLook() {
       target={target}
     />
   );
-}
-
-/**
- * The page under the panel drawn live, a page's file or a site: a page tab
- * in a group of its own, drawn into the slot the viewer gives it on the layer over the panel,
- * and closed as the panel moves off it or goes.
- */
-function useLookedAtPage(url: string | undefined): {
-  page: ReactNode;
-  pageTarget: BrowserTargetId | undefined;
-} {
-  const { setSlot, tabId } = useHostedPage({
-    group: QUICK_LOOK_GROUP,
-    host: {
-      chrome: false,
-      insideOverlay: true,
-      isActive: true,
-      layer: LOOK_GUEST_LAYER,
-    },
-    url,
-  });
-  return {
-    page:
-      url === undefined ? undefined : <div className="h-full" ref={setSlot} />,
-    pageTarget: tabId === undefined ? undefined : browserTargetOf(tabId),
-  };
 }
 
 /**

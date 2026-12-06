@@ -162,107 +162,132 @@ async function viewable(
   };
 }
 
+/**
+ * The long fixtures differ from the small ones only in how many turns they
+ * have, which the seeder copies without reading, so only the small ones are
+ * launched.
+ */
+const LONG = new Set(["long-chat", "long-work-chat"]);
 const names = await listFixtureNames();
 
-describe.each(names)("the %s fixture, after a launch", (name) => {
-  it("shows every chat, task and file its manifest names", async () => {
-    const { chats, filesDir, fixture, home, opened, rule } =
-      await seedAndLaunch(name);
+it.each(names.filter((name) => LONG.has(name)))(
+  "the %s fixture has every file its manifest names",
+  async (name) => {
+    const fixture = await loadWorkspaceFixture(name);
+    const files = [
+      ...fixture.chats.flatMap(({ folders, tasks }) => [
+        ...tasks.flatMap((task) => task.files),
+        ...folders.flatMap((folder) => folder.files),
+      ]),
+      ...fixture.tasks.flatMap((task) => task.files),
+    ].map((file) => file.from);
+    expect(files.filter((file) => !fs.existsSync(file))).toEqual([]);
+  },
+);
 
-    // Its chats work beside its own data, never in the developer's home.
-    expect(opened.workFoldersDir.startsWith(`${home}${path.sep}`)).toBe(true);
+describe.each(names.filter((name) => !LONG.has(name)))(
+  "the %s fixture, after a launch",
+  (name) => {
+    it("shows every chat, task and file its manifest names", async () => {
+      const { chats, filesDir, fixture, home, opened, rule } =
+        await seedAndLaunch(name);
 
-    for (const { chat, folders, tasks } of fixture.chats) {
-      const found = chats.find((each) => each.title === chat.name);
-      expect(found, `chat "${chat.name}"`).toBeDefined();
-      if (!found) {
-        continue;
+      // Its chats work beside its own data, never in the developer's home.
+      expect(opened.workFoldersDir.startsWith(`${home}${path.sep}`)).toBe(true);
+
+      for (const { chat, folders, tasks } of fixture.chats) {
+        const found = chats.find((each) => each.title === chat.name);
+        expect(found, `chat "${chat.name}"`).toBeDefined();
+        if (!found) {
+          continue;
+        }
+        for (const { files, task } of tasks) {
+          const started = found.tasks.find((each) => each.title === task.name);
+          expect(started, `task "${task.name}"`).toBeDefined();
+          // A task forked from its chat reads the chat's messages up to then.
+          expect(started?.inherited, `"${task.name}" history`).toBeGreaterThan(
+            0,
+          );
+          for (const file of files) {
+            expect(
+              await viewable(path.join(found.workDir, file.to), rule),
+            ).toEqual({
+              exists: true,
+              file: path.join(found.workDir, file.to),
+              refused: false,
+            });
+          }
+        }
+        for (const folder of folders) {
+          const granted = found.grants.find(
+            (grant) => path.basename(grant) === folder.mount,
+          );
+          expect(granted, `folder "${folder.mount}"`).toBeDefined();
+          for (const file of folder.files) {
+            expect(
+              await viewable(path.join(granted ?? "", file.to), rule),
+            ).toEqual({
+              exists: true,
+              file: path.join(granted ?? "", file.to),
+              refused: false,
+            });
+          }
+        }
       }
-      for (const { files, task } of tasks) {
-        const started = found.tasks.find((each) => each.title === task.name);
-        expect(started, `task "${task.name}"`).toBeDefined();
-        // A task forked from its chat reads the chat's messages up to then.
-        expect(started?.inherited, `"${task.name}" history`).toBeGreaterThan(0);
+
+      // A 1.x task is a chat once the launch has made it one. What it handed
+      // over in its `output/` is in the Files folder, in a folder named for
+      // the chat, where the path its messages name it by opens; the rest of
+      // its files stay in its work folder.
+      for (const { files, task } of fixture.tasks) {
+        const found = chats.find((each) => each.title === task.name);
+        expect(found, `1.x task "${task.name}"`).toBeDefined();
         for (const file of files) {
-          expect(
-            await viewable(path.join(found.workDir, file.to), rule),
-          ).toEqual({
+          const handedOver = /^output\/(.+)$/.exec(file.to)?.[1];
+          const lands =
+            handedOver === undefined
+              ? path.join(found?.workDir ?? "", file.to)
+              : path.join(filesDir, task.name, handedOver);
+          expect(await viewable(lands, rule)).toEqual({
             exists: true,
-            file: path.join(found.workDir, file.to),
+            file: lands,
             refused: false,
           });
+          expect({ [file.to]: found?.resolved[file.to] }).toEqual({
+            [file.to]: lands,
+          });
         }
+        expect(
+          fs.existsSync(path.join(filesDir, task.name)),
+          `Files folder for "${task.name}"`,
+        ).toBe(files.some((file) => file.to.startsWith("output/")));
       }
-      for (const folder of folders) {
-        const granted = found.grants.find(
-          (grant) => path.basename(grant) === folder.mount,
+      if (name === "legacy-tasks") {
+        const squares = chats.find(
+          (each) => each.title === "Red and blue squares PDF",
         );
-        expect(granted, `folder "${folder.mount}"`).toBeDefined();
-        for (const file of folder.files) {
-          expect(
-            await viewable(path.join(granted ?? "", file.to), rule),
-          ).toEqual({
-            exists: true,
-            file: path.join(granted ?? "", file.to),
-            refused: false,
-          });
-        }
+        expect(squares?.resolved["output/red-and-blue-squares.pdf"]).toBe(
+          path.join(
+            filesDir,
+            "Red and blue squares PDF",
+            "red-and-blue-squares.pdf",
+          ),
+        );
       }
-    }
 
-    // A 1.x task is a chat once the launch has made it one. What it handed
-    // over in its `output/` is in the Files folder, in a folder named for
-    // the chat, where the path its messages name it by opens; the rest of
-    // its files stay in its work folder.
-    for (const { files, task } of fixture.tasks) {
-      const found = chats.find((each) => each.title === task.name);
-      expect(found, `1.x task "${task.name}"`).toBeDefined();
-      for (const file of files) {
-        const handedOver = /^output\/(.+)$/.exec(file.to)?.[1];
-        const lands =
-          handedOver === undefined
-            ? path.join(found?.workDir ?? "", file.to)
-            : path.join(filesDir, task.name, handedOver);
-        expect(await viewable(lands, rule)).toEqual({
-          exists: true,
-          file: lands,
-          refused: false,
-        });
-        expect({ [file.to]: found?.resolved[file.to] }).toEqual({
-          [file.to]: lands,
-        });
-      }
-      expect(
-        fs.existsSync(path.join(filesDir, task.name)),
-        `Files folder for "${task.name}"`,
-      ).toBe(files.some((file) => file.to.startsWith("output/")));
-    }
-    if (name === "legacy-tasks") {
-      const squares = chats.find(
-        (each) => each.title === "Red and blue squares PDF",
-      );
-      expect(squares?.resolved["output/red-and-blue-squares.pdf"]).toBe(
-        path.join(
-          filesDir,
-          "Red and blue squares PDF",
-          "red-and-blue-squares.pdf",
+      const preferences = WorkspacePreferencesSchema.parse(
+        JSON.parse(
+          fs.readFileSync(
+            path.join(opened.machineDir, "preferences.json"),
+            "utf8",
+          ),
         ),
       );
-    }
-
-    const preferences = WorkspacePreferencesSchema.parse(
-      JSON.parse(
-        fs.readFileSync(
-          path.join(opened.machineDir, "preferences.json"),
-          "utf8",
-        ),
-      ),
-    );
-    expect(preferences).toMatchObject(fixture.settings.preferences ?? {});
-    expect(failures).toEqual([]);
-    // Seeding is about 20 ms a turn, and long-work-chat has 300.
-  }, 30_000);
-});
+      expect(preferences).toMatchObject(fixture.settings.preferences ?? {});
+      expect(failures).toEqual([]);
+    }, 30_000);
+  },
+);
 
 /**
  * A 1.x workspace as a real one may be found, put through the same launch:

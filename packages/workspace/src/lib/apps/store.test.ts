@@ -7,9 +7,9 @@ import { DeviceIdSchema, newDeviceId } from "../records/device-id";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { getWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
-import { recordConnection } from "./connection";
+import { publishAppSignIns, recordConnection } from "./connection";
 import { findAppIcon, setAppIcon } from "./icon";
-import { AppManifestSchema, AppSlugSchema } from "./manifest";
+import { AppManifestSchema, AppSlugSchema, setupHash } from "./manifest";
 import {
   addAppToWorkspace,
   addServicesToSetUp,
@@ -80,6 +80,52 @@ describe("a manifest's hash", () => {
     expect(await hashOf({ ...drafts, package: "other-server" })).not.toBe(
       await hashOf(drafts),
     );
+  });
+
+  // A web app's sign-in is the browser's cookies for its site, which
+  // another address on the site or another sign-in page leaves standing.
+  it("takes a web app as its site alone", async () => {
+    const inbox = { type: "web", url: "https://mail.google.com/mail/" };
+
+    expect(
+      await hashOf({
+        ...inbox,
+        signIn: "https://accounts.google.com/ServiceLogin",
+        url: "https://mail.google.com/mail/?authuser=name%40example.com",
+      }),
+    ).toBe(await hashOf(inbox));
+    expect(
+      await hashOf({ ...inbox, url: "https://outlook.com/mail/" }),
+    ).not.toBe(await hashOf(inbox));
+  });
+});
+
+describe("a web app's connection at launch", () => {
+  const inbox = AppSlugSchema.parse("inbox");
+  const setup = { type: "web", url: "https://mail.example.com/" };
+
+  async function connectedOn(manifestHash: string) {
+    await seedApp(inbox, { name: "Inbox", setup });
+    await getWorkspaceConfig().apps.connections.set(inbox, {
+      manifestHash,
+      status: "connected",
+      updatedAt: 0,
+    });
+    await publishAppSignIns();
+    const connection = await getWorkspaceConfig().apps.connections.get(inbox);
+    return connection?.manifestHash;
+  }
+
+  it("moves one pinned to its whole setup onto its site's digest", async () => {
+    expect(await connectedOn(setupHash(setup))).toBe(
+      (await loadApp(inbox))._unsafeUnwrap().manifestHash,
+    );
+  });
+
+  it("leaves one pinned to a setup edited since stale", async () => {
+    const edited = setupHash({ ...setup, url: "https://other.example.net/" });
+
+    expect(await connectedOn(edited)).toBe(edited);
   });
 });
 

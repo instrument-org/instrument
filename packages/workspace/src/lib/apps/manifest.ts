@@ -4,6 +4,7 @@ import { omit } from "radashi";
 import { z } from "zod";
 
 import { MAC_APPS } from "../mac-apps/apps";
+import { siteOf } from "./same-site";
 
 // An app's `id` is its identity everywhere (the `app` command, the connection
 // record, the credential store, the UI), so keep it to a safe, predictable
@@ -482,21 +483,45 @@ url: https://drive.google.com`;
  * that runs or is sent, and its retired `env` with it. Nor is any app's
  * `account`, a label for the account it is signed in as, its `service`,
  * which says what it is rather than how it is reached, or a web app's
- * `webChosen`, which says why it is on the web.
+ * `webChosen`, which says why it is on the web. A web app is digested as
+ * its site alone: its sign-in is the browser's cookies for that site, which
+ * another address on it or another sign-in page leaves as they were.
  *
  * Takes a loose record as well as a parsed manifest, so the migration can
  * digest the manifest an older build wrote and find the approval given for
  * it (`lib/app-folders-to-store.ts`).
  */
 export function manifestHash(manifest: Record<string, unknown>): string {
-  const reached =
+  return manifest.type === "web"
+    ? digest({ site: webSiteOf(manifest.url), type: "web" })
+    : setupHash(manifest);
+}
+
+/**
+ * The digest of a manifest's whole setup, a web app's included, as
+ * `manifestHash` takes it for every app but a web app: what a web app's
+ * connection recorded before web apps were digested by their site, for
+ * moving one onto its site's digest (`repinWebConnection`).
+ */
+export function setupHash(manifest: Record<string, unknown>): string {
+  return digest(
     manifest.type === "mcp-local"
       ? omit(manifest, ["account", "env", "macApp", "service"])
-      : omit(manifest, ["account", "service", "webChosen"]);
+      : omit(manifest, ["account", "service", "webChosen"]),
+  );
+}
+
+function digest(reached: Record<string, unknown>): string {
   return createHash("sha256")
     .update(JSON.stringify(sortKeys(reached)))
     .digest("hex")
     .slice(0, 32);
+}
+
+/** The site a web app's address is on, or the address itself where it is not one. */
+function webSiteOf(url: unknown): unknown {
+  const host = typeof url === "string" ? URL.parse(url)?.hostname : undefined;
+  return host ? siteOf(host) : url;
 }
 
 function sortKeys(value: unknown): unknown {

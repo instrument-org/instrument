@@ -4,7 +4,7 @@
  * A guess at the public suffix list, enough to tell a site from its
  * neighbors without carrying the list.
  */
-function siteOf(host: string): string {
+export function siteOf(host: string): string {
   const labels = host.toLowerCase().split(".").filter(Boolean);
   const [second = "", top = ""] = labels.slice(-2);
   const keep = top.length === 2 && second.length <= 3 ? 3 : 2;

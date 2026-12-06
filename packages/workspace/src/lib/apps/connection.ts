@@ -10,7 +10,12 @@ import { z } from "zod";
 import { getWorkspaceConfig } from "../workspace-config";
 import { appChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
-import { type AppManifest, type AppSlug, AppSlugSchema } from "./manifest";
+import {
+  type AppManifest,
+  type AppSlug,
+  AppSlugSchema,
+  setupHash,
+} from "./manifest";
 import {
   dropServiceToSetUp,
   isLocalApp,
@@ -359,17 +364,42 @@ function startingStatus(manifest: AppManifest): AppConnectionStatus {
 /**
  * Writes where every app in the store stands on this computer, for the other
  * computers to read: at launch, since a record written by a build before
- * this one was never published.
+ * this one was never published. A web app's connection is moved onto its
+ * manifest's digest first (`repinWebConnection`).
  */
 export async function publishAppSignIns(): Promise<void> {
-  const connections = await getWorkspaceConfig().apps.connections.list();
+  const config = getWorkspaceConfig();
+  const connections = await config.apps.connections.list();
   const { apps } = await listApps();
   for (const app of apps) {
-    const connection = connections[app.slug];
-    if (connection !== undefined) {
-      await publishStanding(app.slug, connection);
+    const connection = repinWebConnection(app, connections[app.slug]);
+    if (connection === undefined) {
+      continue;
     }
+    if (connection !== connections[app.slug]) {
+      await config.apps.connections.set(app.slug, connection);
+      await appChanged(app.slug);
+    }
+    await publishStanding(app.slug, connection);
   }
+}
+
+/**
+ * A connected web app's record moved onto its manifest's digest, where it
+ * holds the digest of the same setup as builds before web apps were
+ * digested by their site alone took it (`setupHash`). Any other record comes
+ * back as it was: one pinned to a setup edited since stays stale.
+ */
+function repinWebConnection(
+  app: { manifest: AppManifest; manifestHash: string },
+  connection: AppConnection | undefined,
+): AppConnection | undefined {
+  return app.manifest.type === "web" &&
+    connection?.status === "connected" &&
+    connection.manifestHash !== app.manifestHash &&
+    connection.manifestHash === setupHash(app.manifest)
+    ? { ...connection, manifestHash: app.manifestHash }
+    : connection;
 }
 
 /**

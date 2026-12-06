@@ -7,7 +7,7 @@ import { safe } from "@orpc/client";
 import { ArchiveIcon } from "@phosphor-icons/react/Archive";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
-import { ChatTextIcon } from "@phosphor-icons/react/ChatText";
+import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { FileArrowDownIcon } from "@phosphor-icons/react/FileArrowDown";
 import { NotificationIcon } from "@phosphor-icons/react/Notification";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
@@ -232,7 +232,7 @@ export function useChatActionsFor(): (chat: Chat) => RowAction[] {
       },
     };
     const feedback: RowAction = {
-      icon: <ChatTextIcon className="size-3.5" />,
+      icon: <ChatTeardropTextIcon className="size-3.5" />,
       id: "feedback",
       label: "Send Feedback…",
       menuOnly: true,

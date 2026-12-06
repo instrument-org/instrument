@@ -1,4 +1,5 @@
 import { type SettingsTab } from "@/client/atoms/settings-modal";
+import { SETTINGS_TAB_ICONS } from "@/client/components/settings/settings-tab-icons";
 import { NoSearchResults } from "@/client/components/window/search-field";
 import { AccountSection } from "@/client/components/settings/account-section";
 import { ActivitySection } from "@/client/components/settings/activity-section";
@@ -38,20 +39,7 @@ import { flashJumpTarget } from "@/client/lib/flash-jump-target";
 import { leaveField } from "@/client/lib/keyboard-home";
 import { SIDE_MOTION } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
-import { CpuIcon } from "@phosphor-icons/react/Cpu";
-import { CubeIcon } from "@phosphor-icons/react/Cube";
-import { FadersHorizontalIcon } from "@phosphor-icons/react/FadersHorizontal";
-import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
-import { HardDrivesIcon } from "@phosphor-icons/react/HardDrives";
-import { InfoIcon } from "@phosphor-icons/react/Info";
-import { LockKeyIcon } from "@phosphor-icons/react/LockKey";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
-import { QuestionIcon } from "@phosphor-icons/react/Question";
-import { ShapesIcon } from "@phosphor-icons/react/Shapes";
-import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
-import { UserCircleIcon } from "@phosphor-icons/react/UserCircle";
-import { WrenchIcon } from "@phosphor-icons/react/Wrench";
 import { XIcon } from "@phosphor-icons/react/X";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -543,7 +531,7 @@ function SearchResults({
       {matches.map(({ entry, pageRanges, titleRanges }) => {
         const Icon =
           navItems.find((item) => item.tab === entry.tab)?.icon ??
-          NAV_ICONS[entry.tab];
+          SETTINGS_TAB_ICONS[entry.tab];
         return (
           <li key={entry.id}>
             <button
@@ -688,28 +676,11 @@ function SettingsSectionBody({ tab }: { tab: SettingsTab }) {
   }
 }
 
-/** Each tab's mark in the sidebar. */
-const NAV_ICONS: Record<SettingsTab, ElementType> = {
-  About: InfoIcon,
-  Apps: ShapesIcon,
-  Dictation: MicrophoneIcon,
-  Support: QuestionIcon,
-  Developer: WrenchIcon,
-  General: FadersHorizontalIcon,
-  Memory: FingerprintIcon,
-  Permissions: LockKeyIcon,
-  Providers: CpuIcon,
-  Skills: CubeIcon,
-  Storage: HardDrivesIcon,
-  Account: UserCircleIcon,
-  Activity: ClockCounterClockwiseIcon,
-};
-
 /** The sidebar's pages in its groups, which a rule sets apart. */
 function useNavGroups(): NavItem[][] {
   return useSettingsTabGroups().map((group) =>
     group.map((tab) => ({
-      icon: NAV_ICONS[tab],
+      icon: SETTINGS_TAB_ICONS[tab],
       isDeveloperMode: SETTINGS_PAGES[tab].developerOnly === true,
       tab,
       title: settingsTabTitle(tab),

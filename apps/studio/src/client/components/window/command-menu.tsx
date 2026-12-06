@@ -136,7 +136,7 @@ import {
 } from "@/shared/window-shortcuts";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { BugIcon } from "@phosphor-icons/react/Bug";
-import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
+import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { ArrowsInIcon } from "@phosphor-icons/react/ArrowsIn";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
@@ -527,7 +527,7 @@ export function useCommandMenuRows({
       ? []
       : [
           {
-            icon: <MegaphoneSimpleIcon />,
+            icon: <ChatTeardropTextIcon />,
             id: "send-feedback",
             label: "Send Feedback…",
             run: () => {

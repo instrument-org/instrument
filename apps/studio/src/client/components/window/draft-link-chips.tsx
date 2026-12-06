@@ -1,10 +1,10 @@
 import { AttachedItemPreview } from "@/client/components/attached-item-preview";
+import { AppLinkIcon } from "@/client/components/inline-link";
 import { updateDraftAtom } from "@/client/drafts/store";
 import { type Draft } from "@/shared/drafts";
 import { chatAddressOf, instrumentLinkOf } from "@instrument-org/shared";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
-import { SquaresFourIcon } from "@phosphor-icons/react/SquaresFour";
 import { useSetAtom } from "jotai";
 import { useContext } from "react";
 
@@ -19,15 +19,16 @@ export function DraftLinkChips({ draft }: { draft: Draft }) {
     const url = item.kind === "chat" ? chatAddressOf(item.chat) : item.url;
     const label =
       item.kind === "chat" ? (shell?.chatTitles.get(item.chat) ?? url) : url;
+    const link = item.kind === "chat" ? undefined : instrumentLinkOf(item.url);
     return (
       <AttachedItemPreview
         icon={
           item.kind === "chat" ? (
             <ChatCircleIcon />
-          ) : instrumentLinkOf(item.url) === undefined ? (
+          ) : link === undefined ? (
             <GlobeIcon />
           ) : (
-            <SquaresFourIcon />
+            <AppLinkIcon link={link} />
           )
         }
         key={url}

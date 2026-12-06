@@ -12,7 +12,7 @@ import {
 } from "@/shared/instrument-screens";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
-import { FoldersIcon } from "@phosphor-icons/react/Folders";
+import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { InfoIcon } from "@phosphor-icons/react/Info";
@@ -54,7 +54,7 @@ const SCREEN_MARKS: Record<ScreenName, Glyph> = {
   extensions: PuzzlePieceIcon,
   files: FolderSimpleIcon,
   help: QuestionIcon,
-  projects: FoldersIcon,
+  projects: CardsThreeIcon,
   "release-notes": NewspaperClippingIcon,
   settings: GearSixIcon,
   shortcuts: KeyboardIcon,

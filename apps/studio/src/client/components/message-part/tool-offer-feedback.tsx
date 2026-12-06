@@ -11,7 +11,7 @@ import {
   type SessionMessagePart,
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
-import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
+import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { useMutation } from "@tanstack/react-query";
 
 import { ToolCard } from "./tool-card";
@@ -89,7 +89,7 @@ export function ToolOfferFeedback({
     >
       <div className="flex gap-2.5">
         <span className="grid size-6.5 shrink-0 place-items-center rounded-lg bg-foreground/5 text-foreground/60">
-          <MegaphoneSimpleIcon className="size-3.75" weight="bold" />
+          <ChatTeardropTextIcon className="size-3.75" weight="bold" />
         </span>
         <div className="min-w-0 flex-1 pt-0.75">
           <p className="text-sm font-medium text-pretty">{title}</p>

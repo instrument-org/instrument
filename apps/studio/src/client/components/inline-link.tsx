@@ -18,21 +18,26 @@ import { type TidyLink, tidyLink, titleLabel } from "@/client/lib/tidy-link";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
-import { settingsPathOf } from "@/client/components/settings/settings-index";
+import {
+  settingsPathOf,
+  settingsTargetOf,
+} from "@/client/components/settings/settings-index";
+import { SETTINGS_TAB_ICONS } from "@/client/components/settings/settings-tab-icons";
+import { ScreenMark } from "@/client/components/window/app-chip";
+import { isScreenName } from "@/shared/instrument-screens";
 import { settingsLinkPlatform } from "@/shared/settings-links";
 import { isOtherAppLink } from "@/shared/app-links";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
-import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
+import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
 import { FadersHorizontalIcon } from "@phosphor-icons/react/FadersHorizontal";
 import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
-import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { atom, useAtomValue } from "jotai";
 import {
@@ -600,14 +605,17 @@ function AppLink({
   );
 }
 
-/** The glyph for a kind of thing, and for an app, the app's own icon. */
-function AppLinkIcon({ link }: { link: InstrumentLink }) {
+/**
+ * The icon for a kind of thing, the same one the app shows for it elsewhere,
+ * and for an app, the app's own icon.
+ */
+export function AppLinkIcon({ link }: { link: InstrumentLink }) {
   switch (link.kind) {
     case "app": {
       return <AppChipIcon slug={link.name} />;
     }
     case "chat": {
-      return <ChatTeardropTextIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
+      return <ChatCircleIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
     }
     case "memory": {
       return <FingerprintIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
@@ -616,14 +624,20 @@ function AppLinkIcon({ link }: { link: InstrumentLink }) {
       return <ProjectChipIcon id={link.name} />;
     }
     case "screen": {
-      return link.name === "shortcuts" ? (
-        <KeyboardIcon className={INLINE_CHIP_ICON_CLASS_NAME} />
+      return isScreenName(link.name) ? (
+        <ScreenMark className={INLINE_CHIP_ICON_CLASS_NAME} name={link.name} />
       ) : (
         <AppWindowIcon className={INLINE_CHIP_ICON_CLASS_NAME} />
       );
     }
+    // A setting shows the icon of its page in the Settings sidebar.
     case "settings": {
-      return <FadersHorizontalIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
+      const target = settingsTargetOf(link.name);
+      const Mark =
+        target.kind === "search"
+          ? FadersHorizontalIcon
+          : SETTINGS_TAB_ICONS[target.tab];
+      return <Mark className={INLINE_CHIP_ICON_CLASS_NAME} />;
     }
     case "skill": {
       return <CubeIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;

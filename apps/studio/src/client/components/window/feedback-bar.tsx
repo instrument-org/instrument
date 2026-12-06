@@ -3,7 +3,7 @@ import {
   openReportDialog,
 } from "@/client/atoms/report-dialog";
 import { discardFeedback } from "@/client/lib/problem-reports";
-import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
+import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useAtomValue } from "jotai";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
@@ -90,7 +90,7 @@ function FootBar({
         onClick={onOpen}
         type="button"
       >
-        <MegaphoneSimpleIcon className="size-3.5 shrink-0" />
+        <ChatTeardropTextIcon className="size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{label}</span>
       </button>
       <button

@@ -95,7 +95,7 @@ import { StopIcon } from "@phosphor-icons/react/Stop";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 import { ImageIcon } from "@phosphor-icons/react/Image";
-import { ChatTextIcon } from "@phosphor-icons/react/ChatText";
+import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { AnimatePresence, motion } from "motion/react";
@@ -921,7 +921,7 @@ export const PromptInput = ({
     {
       aliases: ["feedback"],
       description: id ? "Send feedback about this chat" : "Send feedback",
-      icon: ChatTextIcon,
+      icon: ChatTeardropTextIcon,
       id: "feedback",
       onSelect: () => {
         openReportDialog(

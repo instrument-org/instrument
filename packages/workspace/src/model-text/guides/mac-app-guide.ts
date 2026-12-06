@@ -20,7 +20,7 @@ export function macAppGuide(app: MacAppDefinition, slug: string): string {
     app.about,
     `\`${APP_COMMAND.name} call ${slug} <tool> '<json>'\` runs a tool, and \`${APP_COMMAND.name} tool ${slug} <tool>\` shows the JSON it takes.`,
     tools.join("\n"),
-    `An item's \`link\` opens it in ${app.name}; when the person would want to open the item, put the link in a Markdown link in your reply.`,
+    `An item's \`link\`, when it has one, opens it in ${app.name}; when the person would want to open the item, put the link in a Markdown link in your reply.`,
     `The first time a chat uses ${app.name}, macOS may ask the person. Exit code 2 means macOS keeps ${APP_NAME} out of ${app.name}: the person now sees a card ${ABOVE_REPLY_BOX} that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.`,
   ].join("\n\n");
 }

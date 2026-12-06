@@ -51,7 +51,10 @@ const SITE = {
 const settle = () =>
   act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-async function openMenu(app: App, props: { isAccount?: boolean } = {}) {
+async function openMenu(
+  app: App,
+  props: { scope?: "account" | "all" | "page" } = {},
+) {
   renderWithProviders(<AppMenuButton app={app} name={app.name} {...props} />);
   fireEvent.keyDown(screen.getByRole("button", { name: /^More for/ }), {
     key: "Enter",
@@ -70,17 +73,19 @@ describe("Rename App…", () => {
     },
     {
       app: SITE,
-      isAccount: true,
+      scope: "account",
       offered: false,
       what: "an account's row",
     },
-  ] as { app: App; isAccount?: boolean; offered: boolean; what: string }[])(
-    "is offered on $what: $offered",
-    async ({ app, isAccount, offered }) => {
-      const items = await openMenu(app, isAccount ? { isAccount } : {});
-      expect(items.includes("Rename App…")).toBe(offered);
-    },
-  );
+  ] as {
+    app: App;
+    offered: boolean;
+    scope?: "account";
+    what: string;
+  }[])("is offered on $what: $offered", async ({ app, offered, scope }) => {
+    const items = await openMenu(app, scope ? { scope } : {});
+    expect(items.includes("Rename App…")).toBe(offered);
+  });
 
   it("sends the name typed, trimmed", async () => {
     await openMenu(SITE);

@@ -1307,9 +1307,16 @@ const SECTIONS: {
         },
       ],
       [
-        "⋯ by the app's name on its page",
+        "⋯ by the app's name on its page, with several accounts",
         () => {
           show(<AppMenuButton app={APP} name="<app>" />);
+          return menuOf(/^More for/);
+        },
+      ],
+      [
+        "⋯ by the app's name on its page, with one account",
+        () => {
+          show(<AppMenuButton app={APP} name="<app>" scope="all" />);
           return menuOf(/^More for/);
         },
       ],
@@ -1323,7 +1330,7 @@ const SECTIONS: {
       [
         "⋯ on an account's row",
         () => {
-          show(<AppMenuButton app={APP} isAccount name="<app>" />);
+          show(<AppMenuButton app={APP} name="<app>" scope="account" />);
           return menuOf(/^More for/);
         },
       ],

@@ -216,7 +216,7 @@ describe("a service with several accounts", () => {
     await waitFor(() => {
       expect(screen.queryByText("sam.lee@gmail.com")).toBeNull();
     });
-    expect(screen.getByText("sam@acme.co")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Gmail" })).toBeTruthy();
     expect(screen.queryByText("No app called “gmail-2”.")).toBeNull();
     expect(onToApps).not.toHaveBeenCalled();
     // Its address moves to the account left, which the tab is titled by.

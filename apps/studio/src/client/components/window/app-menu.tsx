@@ -55,18 +55,23 @@ type App = RPCOutput["apps"]["list"]["apps"][number];
 
 type AppMenuProps = {
   app: App;
-  /** On one account's row, where it names the account and disconnects it; elsewhere on the app's page those are the row's. */
-  isAccount?: boolean;
   name: string;
   onRemoved?: () => void;
 };
 
+/**
+ * Which items the menu has: `account` on one account's row (naming and
+ * disconnecting it), `page` by the name of a page whose accounts have rows
+ * of their own, `all` where the app has no rows (one account, or a tile).
+ */
+type MenuScope = "account" | "all" | "page";
+
 /** The dots by an app's name on its front, opening the app's own menu. */
-export function AppMenuButton(props: AppMenuProps) {
-  const { dialog, items, onCloseAutoFocus } = useAppMenu({
-    ...props,
-    scope: props.isAccount ? "account" : "page",
-  });
+export function AppMenuButton({
+  scope = "page",
+  ...props
+}: AppMenuProps & { scope?: MenuScope }) {
+  const { dialog, items, onCloseAutoFocus } = useAppMenu({ ...props, scope });
   return (
     <>
       <DropdownMenu>
@@ -147,7 +152,7 @@ function useAppMenu({
   name,
   onRemoved,
   scope = "all",
-}: AppMenuProps & { scope?: "account" | "all" | "page" }) {
+}: AppMenuProps & { scope?: MenuScope }) {
   const { slug } = app;
   const catalog = useQuery(
     rpcClient.apps.live.catalog.experimental_liveOptions(),
@@ -301,7 +306,7 @@ function useAppMenu({
         }}
         variant="destructive"
       >
-        Remove…
+        {scope === "all" ? `Remove ${name}…` : "Remove…"}
       </Item>,
     ];
     // A line goes only between groups that show something, so a menu with

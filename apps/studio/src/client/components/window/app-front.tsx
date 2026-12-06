@@ -326,6 +326,14 @@ export function AppFront({
           )
         : otherAccounts;
   const isRow = rows.some((each) => each.slug === slug);
+  // The one account, connected, with no ways in of its own to show: its
+  // standing is the line under the name, and its upkeep is the head's menu.
+  const [onlyRow] = rows.length === 1 ? rows : [];
+  const isOnlyAccount =
+    onlyRow !== undefined &&
+    onlyRow.slug === slug &&
+    !isNewAccount(onlyRow) &&
+    !hasWaysIn(onlyRow);
   // Not connected yet: the card that connects it is what the page offers,
   // with no box to ask it.
   const isSettingUp = !(isConnected || isOnAiSite || isRow || xApp);
@@ -400,11 +408,16 @@ export function AppFront({
               </p>
             ) : null}
             <p className="truncate text-[13px] leading-5 text-muted-foreground">
-              {macApp !== undefined
-                ? ""
-                : extensionWay !== undefined && entry !== undefined
-                  ? `Browser extension · ${entry.domain}`
-                  : (domain ?? (app ? app.endpoint : ""))}
+              {[
+                macApp !== undefined
+                  ? ""
+                  : extensionWay !== undefined && entry !== undefined
+                    ? `Browser extension · ${entry.domain}`
+                    : (domain ?? (app ? app.endpoint : "")),
+                isOnlyAccount ? "Connected" : "",
+              ]
+                .filter((part) => part !== "")
+                .join(" · ")}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -441,6 +454,7 @@ export function AppFront({
               <AppMenuButton
                 app={app}
                 name={name}
+                scope={isOnlyAccount ? "all" : "page"}
                 {...(onLastRemoved && { onRemoved: onLastRemoved })}
               />
             ) : null}
@@ -502,7 +516,7 @@ export function AppFront({
           </div>
         ) : null}
 
-        {rows.length > 0 ? (
+        {rows.length > 0 && !isOnlyAccount ? (
           <AccountsCard>
             {rows.map((each) =>
               isNewAccount(each) ? (
@@ -759,7 +773,7 @@ function AppAccountRow({
   const menu = (
     <AppMenuButton
       app={app}
-      isAccount
+      scope="account"
       name={app.account ?? name}
       {...(onRemoved && { onRemoved })}
     />

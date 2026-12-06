@@ -51,8 +51,6 @@ type AppMenuProps = {
   /** On one account's row, where it names the account and disconnects it; elsewhere on the app's page those are the row's. */
   isAccount?: boolean;
   name: string;
-  /** Opens the list of every action the app has, where the surface has one. */
-  onInspect?: () => void;
   onRemoved?: () => void;
 };
 
@@ -140,7 +138,6 @@ export function AppContextMenu({
 function useAppMenu({
   app,
   name,
-  onInspect,
   onRemoved,
   scope = "all",
 }: AppMenuProps & { scope?: "account" | "all" | "page" }) {
@@ -178,8 +175,6 @@ function useAppMenu({
   // One of the Mac's own apps, of which a Mac has one, reaching every
   // account added to it: there is no account of its own to name or add.
   const isMacApp = app.type === "mcp-local" && app.bundled;
-  const isBrowsable =
-    isConnected && (app.type === "mcp" || app.type === "mcp-local");
   // An app the directory names (Gmail) keeps the directory's name; one the
   // person or the agent added and named can take another.
   const canRename = app.service === undefined;
@@ -233,11 +228,6 @@ function useAppMenu({
 
   const items = ({ Item, Separator }: MenuComponents) => {
     const check = [
-      isBrowsable && onInspect ? (
-        <Item key="inspect" onSelect={onInspect}>
-          See What Instrument Can Do
-        </Item>
-      ) : null,
       scope === "account" ? null : (
         <Item
           disabled={test.isPending}

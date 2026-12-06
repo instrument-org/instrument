@@ -1299,7 +1299,7 @@ const SECTIONS: {
         "Right-click an app's tile",
         () => {
           show(
-            <AppContextMenu app={APP} name="<app>" onInspect={none} opens={[]}>
+            <AppContextMenu app={APP} name="<app>" opens={[]}>
               <p>here</p>
             </AppContextMenu>,
           );
@@ -1309,7 +1309,7 @@ const SECTIONS: {
       [
         "⋯ by the app's name on its page",
         () => {
-          show(<AppMenuButton app={APP} name="<app>" onInspect={none} />);
+          show(<AppMenuButton app={APP} name="<app>" />);
           return menuOf(/^More for/);
         },
       ],

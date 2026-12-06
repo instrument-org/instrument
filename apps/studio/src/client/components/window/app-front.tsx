@@ -214,8 +214,8 @@ export function AppFront({
   // Worked on its own site in the window's browser: the site is the app, so
   // opening it is what the page leads with.
   const isWeb = app?.type === "web";
-  // Every action the app lists, open to try, behind the menu by its name:
-  // there to look into, not what the page leads with.
+  // Every action the app lists, open to try, behind See all on the page's
+  // list of them.
   const [isInspecting, setIsInspecting] = useState(false);
   // The action the list opens on, when a card opened it.
   const [inspectingAction, setInspectingAction] = useState<string>();
@@ -415,9 +415,6 @@ export function AppFront({
               <AppMenuButton
                 app={app}
                 name={name}
-                onInspect={() => {
-                  setIsInspecting(true);
-                }}
                 {...(onLastRemoved && { onRemoved: onLastRemoved })}
               />
             ) : null}
@@ -538,14 +535,22 @@ export function AppFront({
 
         {isBrowsable && !isSettingUp ? (
           <div className="mt-8">
-            <PageSection title="What Instrument can do">
+            <PageSection
+              more={{
+                label: "See all",
+                onPress: () => {
+                  setIsInspecting(true);
+                },
+              }}
+              title="What Instrument can do"
+            >
               <AppCapabilities
                 hasDetails={false}
+                limit={4}
                 name={name}
                 onPick={(item) => {
                   putInBox(item.label);
                 }}
-                shown={4}
                 slug={slug}
               />
             </PageSection>

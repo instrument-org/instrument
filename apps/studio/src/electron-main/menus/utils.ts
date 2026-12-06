@@ -7,6 +7,7 @@ import { resolveAccelerator } from "@/shared/shortcuts";
 import { WINDOW_MENU_SHORTCUTS } from "@/shared/window-shortcuts";
 import { SUPPORT_URL } from "@instrument-org/shared";
 import { commandWindow } from "@/electron-main/windows/window-command";
+import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import {
   app,
   BrowserWindow,
@@ -59,7 +60,10 @@ export function updateMenuItem(ready: boolean): MenuItemConstructorOptions {
         ...menuSymbol("arrow.triangle.2.circlepath"),
       }
     : {
-        click: () => {
+        click: (_item, window) => {
+          noteUpdateAsker(
+            window instanceof BrowserWindow ? window.webContents.id : undefined,
+          );
           publisher.publish("updates.trigger-check", null);
         },
         label: "Check for Updates…",

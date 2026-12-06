@@ -1,4 +1,5 @@
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
+import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { pnpmVersion } from "@/electron-main/lib/pnpm";
 import {
@@ -49,7 +50,8 @@ const systemInfo = devOnly.handler(async ({ context }) => {
 });
 
 const trigger = {
-  testDownloadNotification: devOnly.handler(() => {
+  testDownloadNotification: devOnly.handler(({ context }) => {
+    noteUpdateAsker(context.webContentsId);
     publisher.publish("updates.status", {
       status: { notifyUser: true, type: "checking" },
     });
@@ -107,7 +109,8 @@ const trigger = {
       });
     });
   }),
-  testNoUpdateNotification: devOnly.handler(() => {
+  testNoUpdateNotification: devOnly.handler(({ context }) => {
+    noteUpdateAsker(context.webContentsId);
     publisher.publish("updates.status", {
       status: { notifyUser: true, type: "checking" },
     });

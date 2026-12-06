@@ -1,15 +1,20 @@
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { isUpdateAsker } from "@/electron-main/lib/update-asker";
+import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 
 const live = {
+  // Each status says whether this window started the check it belongs to.
   status: base.handler(async function* ({ context, signal }) {
+    const forThisWindow = (status: AppUpdaterStatus | null) =>
+      status && { ...status, askedHere: isUpdateAsker(context.webContentsId) };
     // Subscribed before the first answer, so a status that lands while it is
     // on its way is not lost.
     const statuses = publisher.subscribe("updates.status", { signal });
-    yield context.appUpdater.getStatus();
+    yield forThisWindow(context.appUpdater.getStatus());
 
     for await (const payload of statuses) {
-      yield payload.status;
+      yield forThisWindow(payload.status);
     }
   }),
 };

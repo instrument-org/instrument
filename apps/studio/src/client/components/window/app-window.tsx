@@ -217,6 +217,7 @@ import {
 import { projectWellCommand } from "@/shared/project-wells";
 import { WindowCorner } from "./inbox-toggle";
 import { SidebarHiddenHint } from "./sidebar-hidden-hint";
+import { UpdateCheckToast } from "./update-check-toast";
 import { isGroupScreenHref } from "./group-screen";
 import { useCloseStrandedHostedPages } from "./hosted-page";
 import { DragLayer } from "./drag/drag-layer";
@@ -2462,6 +2463,7 @@ function WindowShell({
             />
             <UpgradeIntro groupUp={groupUp} />
             <SidebarHiddenHint />
+            <UpdateCheckToast />
             <BookmarkAllTabs
               pages={() =>
                 tabsLeftToRight().flatMap((tab) => {

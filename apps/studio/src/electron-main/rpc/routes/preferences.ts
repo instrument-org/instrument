@@ -9,6 +9,7 @@ import {
 } from "@/electron-main/lib/notification-settings";
 import { effectiveDefaultModelURI } from "@/electron-main/lib/set-default-model";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
+import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import {
   buildDefaultPlatformApiBaseUrl,
   platformApiBaseUrl,
@@ -223,6 +224,7 @@ const setReleaseChannel = base
       preferencesStore.set("releaseChannel", input.channel);
     }
     setLastUpdateCheck();
+    noteUpdateAsker(undefined);
     return context.appUpdater.checkForUpdates({ notify: true });
   });
 
@@ -280,6 +282,7 @@ const setPlatformApiServer = devOnly
 
 const checkForUpdates = base.handler(async ({ context }) => {
   setLastUpdateCheck();
+  noteUpdateAsker(context.webContentsId);
 
   return context.appUpdater.checkForUpdates({ notify: true });
 });

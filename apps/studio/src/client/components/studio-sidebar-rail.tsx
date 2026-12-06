@@ -45,6 +45,10 @@ export interface RailBounds {
  * in over what is beside it on the same motion, and a press anywhere outside
  * it, or Escape, puts it away through `onCollapse`.
  *
+ * Open only for a look (`isPeeking`), it lies over the content the same way
+ * from the start of its slide out to the end of its slide back, with no
+ * cover and nothing to resize, and takes no input.
+ *
  * `side` is the window edge it stands at, which it slides out past and is
  * resized away from.
  */
@@ -56,6 +60,7 @@ export function StudioSidebarRail({
   isAtOnce = false,
   isOpen,
   isOverlay = false,
+  isPeeking = false,
   label = "Resize sidebar",
   onCollapse,
   panelClassName,
@@ -78,6 +83,8 @@ export function StudioSidebarRail({
   isOpen: boolean;
   /** Whether it lies over the content beside it rather than taking room from it, for a box too narrow to share. */
   isOverlay?: boolean;
+  /** Whether it is open only for a look, over the content, while it is otherwise closed. */
+  isPeeking?: boolean;
   label?: string;
   onCollapse: () => void;
   panelClassName?: string;
@@ -101,14 +108,26 @@ export function StudioSidebarRail({
   // Whether it is sliding shut, so children it drops once closed stay for
   // the slide. Set as the close is rendered, so they never leave for a frame
   // before it, and cleared once the slide lands.
-  const [shown, setShown] = useState({ contentKey, isOpen });
+  const [shown, setShown] = useState({ contentKey, isOpen, isPeeking });
   const [isSlidingShut, setSlidingShut] = useState(false);
-  if (shown.isOpen !== isOpen || shown.contentKey !== contentKey) {
-    setShown({ contentKey, isOpen });
-    setSlidingShut(
-      !isOpen && shown.isOpen && shown.contentKey === contentKey && !isAtOnce,
-    );
+  // Whether the slide shut under way ends a look, which lies over the
+  // content until it lands.
+  const [isPeekSlidingShut, setPeekSlidingShut] = useState(false);
+  if (
+    shown.isOpen !== isOpen ||
+    shown.contentKey !== contentKey ||
+    shown.isPeeking !== isPeeking
+  ) {
+    setShown({ contentKey, isOpen, isPeeking });
+    if (shown.isOpen !== isOpen || shown.contentKey !== contentKey) {
+      const slidesShut =
+        !isOpen && shown.isOpen && shown.contentKey === contentKey && !isAtOnce;
+      setSlidingShut(slidesShut);
+      setPeekSlidingShut(slidesShut && shown.isPeeking);
+    }
   }
+  /** Whether it lies over the content now, for want of room or for a look. */
+  const isOver = isOverlay || isPeeking || (isSlidingShut && isPeekSlidingShut);
   const opacity = useMotionValue(isOpen ? 1 : 0);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -196,11 +215,11 @@ export function StudioSidebarRail({
       // can't leave the panel translated out or dimmed. Only when genuinely
       // closed (no reserved layout width) pre-size the panel so it slides in at
       // full width instead of growing from 0.
-      if (layoutWidth.get() === 0 || isOverlay) {
+      if (layoutWidth.get() === 0 || isOver) {
         panelWidth.set(width);
       }
       controls.push(
-        animate(layoutWidth, isOverlay ? 0 : width, RAIL_SLIDE_TRANSITION),
+        animate(layoutWidth, isOver ? 0 : width, RAIL_SLIDE_TRANSITION),
         animate(panelWidth, width, RAIL_SLIDE_TRANSITION),
         animate(panelX, 0, RAIL_SLIDE_TRANSITION),
         animate(opacity, 1, RAIL_FADE_TRANSITION),
@@ -213,6 +232,7 @@ export function StudioSidebarRail({
       );
       void Promise.all(controls.map((control) => control.finished)).then(() => {
         setSlidingShut(false);
+        setPeekSlidingShut(false);
       });
     }
     widthAnimationsRef.current = controls;
@@ -226,6 +246,7 @@ export function StudioSidebarRail({
     away,
     contentKey,
     isOpen,
+    isOver,
     isOverlay,
     layoutWidth,
     opacity,
@@ -237,10 +258,10 @@ export function StudioSidebarRail({
     <motion.div
       className={cn(
         "flex h-full shrink-0",
-        isOverlay ? "pointer-events-none absolute inset-0 z-30" : "relative",
+        isOver ? "pointer-events-none absolute inset-0 z-30" : "relative",
       )}
       ref={containerRef}
-      style={{ opacity, width: isOverlay ? "auto" : layoutWidth }}
+      style={{ opacity, width: isOver ? "auto" : layoutWidth }}
     >
       {isOverlay && isOpen && (
         <button
@@ -254,13 +275,13 @@ export function StudioSidebarRail({
       <motion.div
         className={cn(
           "h-full overflow-hidden",
-          isOverlay &&
+          isOver &&
             (side === "left"
               ? "absolute inset-y-0 left-0"
               : "absolute inset-y-0 right-0"),
-          !isOverlay && "relative",
+          !isOver && "relative",
         )}
-        style={{ width: isOverlay ? panelWidth : "100%" }}
+        style={{ width: isOver ? panelWidth : "100%" }}
       >
         {/* select-none only on chrome; content/modal text stays selectable
             so users can copy messages, code, and files. */}
@@ -269,11 +290,12 @@ export function StudioSidebarRail({
             "absolute inset-y-0 flex h-full flex-col border-border bg-sidebar select-none",
             side === "left" ? "left-0 border-r" : "right-0 border-l",
             panelClassName,
-            isOverlay && "pointer-events-auto shadow-xl-soft",
+            isOverlay && "pointer-events-auto",
+            isOver && "shadow-xl-soft",
           )}
           // Put away while closed, so nothing clipped out of sight takes the
-          // keyboard.
-          inert={!isOpen}
+          // keyboard, and while only looked at, which a press ends.
+          inert={!isOpen || isPeeking}
           onKeyDown={
             isOverlay
               ? (event) => {
@@ -289,7 +311,7 @@ export function StudioSidebarRail({
           {(!unmountsWhenClosed || isOpen || isSlidingShut) && children}
         </motion.div>
       </motion.div>
-      {isOpen && !isOverlay && (
+      {isOpen && !isOver && (
         <ResizeHandle
           anchor={() => {
             const rect = containerRef.current?.getBoundingClientRect();

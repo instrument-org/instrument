@@ -90,6 +90,94 @@ describe("createModifierHold", () => {
     expect(seen).toEqual(["tabs"]);
   });
 
+  it("takes the numbers down for a pointer press, as a ⌃-click's right click", () => {
+    const keys = hold();
+    keys.keydown(key("Control"));
+    vi.advanceTimersByTime(200);
+    keys.pointerdown();
+    vi.advanceTimersByTime(1000);
+    keys.keydown(key("Control"));
+    vi.advanceTimersByTime(500);
+    keys.pointerdown();
+    expect(seen).toEqual(["groups", undefined]);
+  });
+
+  it("keeps the group numbers up through group chords until the modifier is let go", () => {
+    const keys = hold();
+    keys.keydown(key("Control"));
+    vi.advanceTimersByTime(500);
+    keys.keydown(key("2", { ctrlKey: true }));
+    keys.keyup({ key: "2" });
+    keys.groupChord();
+    expect(seen).toEqual(["groups"]);
+    keys.keyup({ key: "Control" });
+    expect(seen).toEqual(["groups", undefined]);
+  });
+
+  it("lets a quick group chord show nothing, and a tab chord end the tab numbers", () => {
+    const keys = hold();
+    keys.keydown(key("Control"));
+    vi.advanceTimersByTime(200);
+    keys.keydown(key("2", { ctrlKey: true }));
+    vi.advanceTimersByTime(1000);
+    expect(seen).toEqual([]);
+    keys.keydown(key("Meta"));
+    vi.advanceTimersByTime(500);
+    keys.groupChord();
+    expect(seen).toEqual(["tabs", undefined]);
+  });
+
+  describe("peeking the sidebar", () => {
+    let peeks: boolean[];
+    const peekHold = (isMac = true) =>
+      createModifierHold({
+        isMac,
+        onChange: (hint, peeking) => {
+          seen.push(hint);
+          peeks.push(peeking);
+        },
+      });
+    beforeEach(() => {
+      peeks = [];
+    });
+
+    it("peeks for a group hold begun outside a text field, and stops on release", () => {
+      const keys = peekHold();
+      keys.keydown(key("Control"), { isTyping: false });
+      vi.advanceTimersByTime(500);
+      keys.keyup({ key: "Control" });
+      expect(peeks).toEqual([true, false]);
+    });
+
+    it.each([
+      { case: "a text field has focus", options: { isTyping: true } },
+      { case: "where the key landed is unknown", options: undefined },
+    ])("shows the group numbers without a peek when $case", ({ options }) => {
+      const keys = peekHold();
+      keys.keydown(key("Control"), options);
+      vi.advanceTimersByTime(500);
+      expect(seen).toEqual(["groups"]);
+      expect(peeks).toEqual([false]);
+    });
+
+    it("never peeks for the tab numbers", () => {
+      const keys = peekHold();
+      keys.keydown(key("Meta"), { isTyping: false });
+      vi.advanceTimersByTime(500);
+      expect(peeks).toEqual([false]);
+    });
+
+    it("peeks for Alt off a Mac", () => {
+      const keys = peekHold(false);
+      keys.keydown(key("Alt"), { isTyping: false });
+      vi.advanceTimersByTime(500);
+      keys.keydown(key("3", { altKey: true }));
+      keys.pointerdown();
+      expect(seen).toEqual(["groups", undefined]);
+      expect(peeks).toEqual([true, false]);
+    });
+  });
+
   it.each([
     { expected: "tabs", isMac: true, name: "Meta" },
     { expected: "groups", isMac: true, name: "Control" },

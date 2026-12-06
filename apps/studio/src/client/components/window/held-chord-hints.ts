@@ -1,4 +1,5 @@
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
+import { isTypingInto } from "@/client/lib/is-typing-into";
 import { currentOs } from "@/client/lib/utils";
 import { type PageKey } from "@/shared/page-key";
 import { atom, useSetAtom } from "jotai";
@@ -13,6 +14,13 @@ import { useEffect } from "react";
 export type HeldHint = "groups" | "tabs";
 
 export const heldHintAtom = atom<HeldHint | undefined>(undefined);
+
+/**
+ * Whether the held group modifier slides a closed sidebar out over the
+ * content to show its numbers: only for a hold begun with nothing taking
+ * typing, since people hold Control to edit text.
+ */
+export const sidebarPeekAtom = atom(false);
 
 /**
  * The sidebar's rows of groups in the order it shows them, for the group
@@ -52,11 +60,33 @@ function isAlone(event: HoldKey): boolean {
   return held === 1;
 }
 
+/** Whether the key is a group chord's number with the group modifier alone held: ⌃1 on a Mac, Alt+1 elsewhere. */
+function isGroupChord(event: HoldKey, isMac: boolean): boolean {
+  const modifiers = [
+    event.altKey,
+    event.ctrlKey,
+    event.metaKey,
+    event.shiftKey,
+  ].filter(Boolean).length;
+  return (
+    /^[1-9]$/.test(event.key) &&
+    modifiers === 1 &&
+    (isMac ? event.ctrlKey : event.altKey)
+  );
+}
+
 /**
  * The hold's timing, apart from the DOM: a lone modifier pressed starts the
  * delay, and its hint shows once the delay runs out. Any other key, a second
- * modifier, any key let go, or the window's blur cancels the delay and takes
- * the hint down.
+ * modifier, any key let go, a pointer press, or the window's blur cancels the
+ * delay and takes the hint down. A group chord pressed and let go while the
+ * group numbers show keeps them up, so the next one can follow until the
+ * modifier is let go.
+ *
+ * `onChange` also says whether the hint peeks the closed sidebar out
+ * (`sidebarPeekAtom`): a "groups" hold whose key went somewhere that takes
+ * no typing. A key whose landing is unknown, as one a browser page had,
+ * counts as typing.
  */
 export function createModifierHold({
   delayMs = HOLD_DELAY_MS,
@@ -73,14 +103,14 @@ export function createModifierHold({
 }: {
   delayMs?: number;
   isMac: boolean;
-  onChange: (hint: HeldHint | undefined) => void;
+  onChange: (hint: HeldHint | undefined, peeks: boolean) => void;
   timers?: {
     clear: (handle: ReturnType<typeof setTimeout>) => void;
     set: (run: () => void, ms: number) => ReturnType<typeof setTimeout>;
   };
 }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let held: { hint: HeldHint; key: string } | undefined;
+  let held: { hint: HeldHint; key: string; peeks: boolean } | undefined;
   let shown: HeldHint | undefined;
   const reset = () => {
     if (timer !== undefined) {
@@ -90,14 +120,26 @@ export function createModifierHold({
     held = undefined;
     if (shown !== undefined) {
       shown = undefined;
-      onChange(undefined);
+      onChange(undefined, false);
     }
   };
   return {
     blur: reset,
-    keydown: (event: HoldKey) => {
+    /** A group chord the main process answered, whose key the window never saw. */
+    groupChord: () => {
+      if (shown !== "groups") {
+        reset();
+      }
+    },
+    keydown: (
+      event: HoldKey,
+      { isTyping = true }: { isTyping?: boolean } = {},
+    ) => {
       // The modifier's own repeat while it is still held alone.
       if (event.repeat && held?.key === event.key) {
+        return;
+      }
+      if (shown === "groups" && isGroupChord(event, isMac)) {
         return;
       }
       reset();
@@ -105,16 +147,22 @@ export function createModifierHold({
       if (hint === undefined || !isAlone(event)) {
         return;
       }
-      held = { hint, key: event.key };
+      held = { hint, key: event.key, peeks: hint === "groups" && !isTyping };
       timer = timers.set(() => {
         timer = undefined;
         if (held) {
           shown = held.hint;
-          onChange(shown);
+          onChange(shown, held.peeks);
         }
       }, delayMs);
     },
-    keyup: reset,
+    keyup: (event?: Pick<KeyboardEvent, "key">) => {
+      if (event && shown === "groups" && /^[1-9]$/.test(event.key)) {
+        return;
+      }
+      reset();
+    },
+    pointerdown: reset,
   };
 }
 
@@ -172,6 +220,11 @@ export function interruptHeldHints() {
   windowHold?.blur();
 }
 
+/** Tells the hold of a group chord the main process answered, which keeps the group numbers up (`createModifierHold`). */
+export function holdGroupChord() {
+  windowHold?.groupChord();
+}
+
 /** Hands the window's hold a key a browser page had the keyboard for (`PageKey`). */
 export function holdPageKey(key: PageKey) {
   if (key.type === "blur") {
@@ -179,36 +232,49 @@ export function holdPageKey(key: PageKey) {
   } else if (key.type === "keyDown") {
     windowHold?.keydown(key);
   } else {
-    windowHold?.keyup();
+    windowHold?.keyup(key);
   }
 }
 
 /** Puts the held modifier's numbers up and down as the window's keys go (`heldHintAtom`). */
 export function useHeldChordHints() {
   const setHint = useSetAtom(heldHintAtom);
+  const setPeek = useSetAtom(sidebarPeekAtom);
   useEffect(() => {
     const hold = createModifierHold({
       isMac: currentOs() === "mac",
-      onChange: setHint,
+      onChange: (hint, peeks) => {
+        setHint(hint);
+        setPeek(peeks);
+      },
     });
     windowHold = hold;
+    const onKeyDown = (event: KeyboardEvent) => {
+      hold.keydown(event, { isTyping: isTypingInto(event.target) });
+    };
     const onBlur = () => {
       hold.blur();
     };
-    window.addEventListener("keydown", hold.keydown, { capture: true });
+    // A ⌃-click is a right click on a Mac, and a ⌘-click another key
+    // joining, so a press of the pointer ends the hold.
+    const onPointerDown = () => {
+      hold.pointerdown();
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
     window.addEventListener("keyup", hold.keyup, { capture: true });
     window.addEventListener("blur", onBlur);
-    // A press of the pointer is another key joining, as a ⌘-click is.
-    window.addEventListener("pointerdown", onBlur, { capture: true });
+    window.addEventListener("pointerdown", onPointerDown, { capture: true });
     return () => {
-      window.removeEventListener("keydown", hold.keydown, { capture: true });
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
       window.removeEventListener("keyup", hold.keyup, { capture: true });
       window.removeEventListener("blur", onBlur);
-      window.removeEventListener("pointerdown", onBlur, { capture: true });
+      window.removeEventListener("pointerdown", onPointerDown, {
+        capture: true,
+      });
       hold.blur();
       if (windowHold === hold) {
         windowHold = undefined;
       }
     };
-  }, [setHint]);
+  }, [setHint, setPeek]);
 }

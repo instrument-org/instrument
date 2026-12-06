@@ -25,6 +25,7 @@ import { requestBookmarkAllTabs } from "./bookmark-all-tabs";
 import { openExtensionPopup } from "./browser-extension-buttons";
 import {
   holdPageKey,
+  holdGroupChord,
   interruptHeldHints,
 } from "@/client/components/window/held-chord-hints";
 import { SCREEN_ROUTES } from "@/client/components/window/window-href";
@@ -512,8 +513,13 @@ export function useWindowCommands(
             continue;
           }
           // A chord the main process answered is a key the window never
-          // saw, which puts a held modifier's numbers away all the same.
-          interruptHeldHints();
+          // saw, which puts a held modifier's numbers away all the same,
+          // save a group chord's under the group numbers.
+          if (typeof command === "object" && command.type === "selectGroup") {
+            holdGroupChord();
+          } else {
+            interruptHeldHints();
+          }
           if (typeof command === "object") {
             if (
               command.type === "selectTab" ||

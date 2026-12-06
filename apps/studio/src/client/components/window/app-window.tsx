@@ -178,6 +178,7 @@ import { pickAskOf } from "./open-ask";
 import {
   sidebarRowOrderAtom,
   tabAtChord,
+  sidebarPeekAtom,
   useHeldChordHints,
 } from "./held-chord-hints";
 import { PlanSignInsWindow } from "./plan-sign-in";
@@ -303,7 +304,9 @@ function SidebarRail(
   const sidebarWidth = useAtomValue(sidebarWidthAtom);
   return (
     <StudioSidebarRail
-      bounds={sidebarBounds(rowWidth + (props.isOpen ? sidebarWidth : 0))}
+      bounds={sidebarBounds(
+        rowWidth + (props.isOpen && !props.isPeeking ? sidebarWidth : 0),
+      )}
       {...props}
     />
   );
@@ -600,6 +603,9 @@ function WindowShell({
   useHeldChordHints();
   useMoveChatStarsToBookmarks();
   const [isSidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom);
+  // Holding the group modifier slides a closed sidebar out over the content
+  // for its numbers, and letting go puts it back, leaving it closed.
+  const isPeekHeld = useAtomValue(sidebarPeekAtom);
   const sidebarWidth = useAtomValue(sidebarWidthAtom);
   const sidePanelWidth = useAtomValue(sidePanelWidthAtom);
   const groupUp = useRouterState({
@@ -2338,12 +2344,19 @@ function WindowShell({
             hasBar={false}
             rail={
               <SidebarRail
-                isOpen={isSidebarOpen}
+                isOpen={isSidebarOpen || isPeekHeld}
+                isPeeking={isPeekHeld && !isSidebarOpen}
                 label="Resize the sidebar"
                 onCollapse={() => {
                   setSidebarOpen(false);
                 }}
-                panelClassName="border-r-0 bg-transparent"
+                // Over the content for a look, it needs the window's ground
+                // under it.
+                panelClassName={
+                  isPeekHeld && !isSidebarOpen
+                    ? "border-r-0 bg-ground"
+                    : "border-r-0 bg-transparent"
+                }
                 widthAtom={sidebarWidthAtom}
               >
                 {/* The sidebar's History lists the window's closed tabs and

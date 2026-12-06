@@ -165,3 +165,51 @@ it("slides out past the right edge on the right", async () => {
     { timeout: 2000 },
   );
 });
+
+function peekingRail(isPeeking: boolean) {
+  return (
+    <StudioSidebarRail
+      bounds={BOUNDS}
+      isOpen={isPeeking}
+      isPeeking={isPeeking}
+      label="Resize sidebar"
+      onCollapse={vi.fn()}
+      widthAtom={widthAtom}
+    >
+      <div data-testid="inside" />
+    </StudioSidebarRail>
+  );
+}
+
+it("slides out over the content for a look and back, never taking room", async () => {
+  const { container, rerender } = renderWithProviders(peekingRail(false));
+  const rail = container.firstElementChild;
+  if (!(rail instanceof HTMLElement)) {
+    throw new TypeError("rail did not render");
+  }
+  const panel = () => screen.getByTestId("inside").parentElement;
+  rerender(peekingRail(true));
+
+  expect(rail.classList.contains("absolute")).toBe(true);
+  expect(screen.queryByLabelText("Resize sidebar")).toBeNull();
+  expect(screen.queryByLabelText("Hide the sidebar")).toBeNull();
+  expect(panel()?.hasAttribute("inert")).toBe(true);
+  await vi.waitFor(
+    () => {
+      expect(panel()?.style.transform).toBe("none");
+    },
+    { timeout: 2000 },
+  );
+
+  rerender(peekingRail(false));
+  // Still over the content while it slides back, so it is seen going.
+  expect(rail.classList.contains("absolute")).toBe(true);
+  await vi.waitFor(
+    () => {
+      expect(rail.classList.contains("absolute")).toBe(false);
+    },
+    { timeout: 2000 },
+  );
+  expect(panel()?.style.transform).toBe(`translateX(-${BOUNDS.initial}px)`);
+  expect(rail.style.width).toBe("0px");
+});

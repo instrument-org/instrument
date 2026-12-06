@@ -1,6 +1,6 @@
 # Scheduled chats
 
-Status: open. Designed and wireframed, not started. Phase one is the in-app scheduler, the agent's `schedule` command, the schedule card and chip, catch-up on wake, and a page for a run with no window on screen. It ships only with the menu bar or tray icon that keeps the app running with every window closed. Written 2026-11-30.
+Status: open. Designed and wireframed, not started. It starts once [one line for what still runs at a chat's end](chat-end-running-line.md) has landed, since the schedule line takes that spot when nothing runs. Phase one is the in-app scheduler, the agent's `schedule` command, the schedule line at the chat's end, catch-up on wake, and a page for a run with no window on screen. It ships only with the menu bar or tray icon that keeps the app running with every window closed. Written 2026-11-30.
 
 ## Problem
 
@@ -11,18 +11,24 @@ Coding agents have started shipping this as "automations" (OpenCode, Claude Code
 ## What a person sees
 
 - **A scheduled chat is a chat.** The schedule is a setting on it, not a second object. Each run is a turn in that same chat, opened by a "Scheduled" line in place of a person's message, so the chat is the run history and a follow-up is a reply.
-- **Setting one up.** The person asks in their own words, in any chat. The agent says the schedule back in a card ("Every weekday at 8:00 AM, next: tomorrow at 8:00 AM") with Change and Cancel. A chat's menu and the command menu also have Schedule…, which opens the same card. A cadence is one of: once, every day, weekdays, every week, every month, at a time; nothing shows cron or an interval builder.
-- **One mark.** A plain clock, in the color of the icons around it, takes the chat's glyph wherever the chat shows: the sidebar, the side panel, the chat head, the command menu, the Scheduled list, the menu bar menu and the phone. The chat head adds a chip with the schedule in words; the chip opens the schedule's controls: what it repeats, the next run, Run Now, Pause, Stop Scheduling.
+- **Setting one up.** The person asks in their own words, in any chat, and the agent writes the rule, however awkward ("every Panthers home game at 8 AM", "every 2 hours from 9 to 5 on weekdays", "the last Friday of each month"). Setting it is a step in the turn ("Scheduled this chat every weekday at 8:00 AM") that opens onto the rule and has Undo. A chat's menu and the command menu have Schedule…, which puts "Schedule this chat: " in the box; there is no form, and no cadence picker.
+- **One mark.** A plain clock, in the color of the icons around it, takes the chat's glyph wherever the chat shows: the sidebar, the side panel, the chat head (before the title), the command menu, the Scheduled list, the menu bar menu and the phone. Commands left running use a terminal window, so a clock always means a schedule.
+- **The schedule line.** Once nothing runs and nothing waits, the chat ends on one line in the shape of the left-open tabs line: the clock, the schedule's name ("Panthers home games"), and the next run ("next Sun, Dec 13 at 10:00 AM"). It never shows while anything runs or a card waits ([chat-end-running-line.md](chat-end-running-line.md)). Its menu lists the next few run times, each with Skip under the pointer, then:
+  - **Run Now** starts a run at once, its line reading "Started by you", and leaves the next run time as it was.
+  - **Pause** keeps the run times and stops them coming: the line reads Paused with Resume, the head's clock dims, and times that pass while paused are skipped, never caught up.
+  - **Change Schedule…** puts "Change the schedule: " in the box, since any change, from one game to a new rule, is a sentence to the agent.
+  - **Stop Scheduling** takes the schedule off the chat; the line turns into a note with Undo until the person sends again.
+- **Often.** A schedule that repeats more than once an hour has to have an end (a date or a number of runs), and the line always shows it ("Every 5 minutes until Sat 6:00 PM"). When the request names none, the agent asks with a question card. Nothing repeats more often than every 5 minutes. The `schedule` command refuses a rule that breaks either, so the agent learns the limit from the refusal.
 - **Model and everything else** are the chat's own settings, changed where any chat changes them. Each run uses what is set when it starts, and the run's line names the model.
-- **Where the list lives.** The side panel has a Scheduled section above Chats, and its heading lists every scheduled chat in the panel, the way the Chats heading lists every chat; there is no Scheduled page. Right-clicking a row offers Run Now, Pause and Stop Scheduling. The menu bar or tray menu has a Scheduled section, soonest first, whose All Scheduled Chats… opens a window on that list.
-- **After a run.** The chat is marked unread. A run that ends waiting on the person (a question, a permission card, a sign-in) sends a notification saying so; asks wait in the chat as they do now.
+- **Where the list lives.** The side panel has a Scheduled section above Chats, one line per chat with the next run in its date column and a hover card for the rule, cut off after four; its heading lists every scheduled chat in the panel, the way the Chats heading lists every chat; there is no Scheduled page. Right-clicking a row offers Run Now, Pause and Stop Scheduling. The menu bar or tray menu has a Scheduled section, soonest first, whose All Scheduled Chats… opens a window on that list.
+- **After a run.** The chat is marked unread and every run sends a notification, saying so when it ends waiting on the person (a question, a permission card, a sign-in); asks wait in the chat as they do now. Quieter rules (only runs with news) come after dogfooding. The chat's tab group, which a run gets before it starts, shows in the sidebar only when the run opened a page or ended waiting on the person; a run that only wrote a reply leaves the chat's row unread and its group hidden.
 - **Missed and late runs.** A run whose time passed while the computer was asleep or the app was closed runs once when it can (see Catch-up), and its line says when it was due and when it ran. A slot skipped because the last run was still going says so in the chat.
 
 ## How a run works
 
 The scheduler lives in the main process and owns nothing but timing; a run is an ordinary turn started on the chat, as a reply from the phone is.
 
-- **Next time.** Next-slot math comes from `croner` (no cron string is ever shown or stored as the person's words; the stored schedule is a small structured value the card renders). The timer is re-armed at most every 60 seconds and compares wall-clock time against a monotonic clock, so a clock change or a sleep is noticed on the next tick (OpenClaw's `cron` does the same).
+- **Next time.** The run times come from the stored rule (Schedule format below). The library that expands it is chosen when the work starts, by its age, stars, maintainers and release cadence, against a small expander of our own on `Temporal` for just the fields we store; `croner` can't express explicit dates, skipped times or "last Friday". The timer is re-armed at most every 60 seconds and compares wall-clock time against a monotonic clock, so a clock change or a sleep is noticed on the next tick (OpenClaw's `cron` does the same).
 - **Catch-up.** On launch and on a full wake, a chat whose slot passed runs once, for the most recent missed slot, if it was missed within the last 7 days; older misses are recorded as skipped. This is Claude Code Desktop's rule. Never a run per missed slot.
 - **Dark wakes.** A run never starts in a macOS maintenance dark wake: the computer is back asleep in seconds ([A sleeping Mac answers in dark wakes](../findings/a-sleeping-mac-answers-in-dark-wakes.md)). The device status file already knows when one is under way.
 - **No pile-up.** A chat runs at most one scheduled turn at a time. A slot that comes while the last run is still working, or while the person is mid-turn in that chat, is skipped and noted, never queued.
@@ -54,19 +60,41 @@ Still to check in Studio itself: its own page pool and sleep rules ([in-app brow
 A scheduled run has no one watching, so it gets guards an attended turn doesn't need.
 
 - **One start at a time.** Scheduled starts go through one first-in, first-out queue: nothing starts while memory reads low, one run at a time until its turn is under way, and at most one start every 60 seconds. Kangentic added this after three unattended starts at once all died overnight (`src/main/workflows/workflow-memory-gate.ts`). Studio already reads the system's own memory level (`apps/studio/src/electron-main/browser-view/memory-level.ts`). This also paces catch-up when several chats missed their slots.
-- **What a run ended on.** `settleIsNews` (`packages/workspace/src/lib/chat/chats.ts`) knows only who stopped a turn, so a run that ends on a plain question reads the same as one that finished. After a scheduled run, one call to a small model sorts the last reply into done, still working, waiting on a person, or stalled, and that verdict decides the notification. Ask for the reason before the verdict: Kangentic measured a small model going from 3 misses in 22 to none in 66 once the reason came first (`src/main/automations/condition-check/condition-prompt.ts`). Scheduled runs only, since it costs a call per turn. (Kangentic's own workflow tasks mark themselves with a `Needs owner:` line instead; its model check is for board columns, `src/main/automations/turn-end/column-stop.ts`.)
+- **What a run ended on.** `settleIsNews` (`packages/workspace/src/lib/chat/chats.ts`) knows only who stopped a turn, so a run that ends on a plain question reads the same as one that finished. After a scheduled run, one call to a small model sorts the last reply into done, still working, waiting on a person, or stalled, and that verdict is what quieter notifications will go by once every run stops notifying. Ask for the reason before the verdict: Kangentic measured a small model going from 3 misses in 22 to none in 66 once the reason came first (`src/main/automations/condition-check/condition-prompt.ts`). Scheduled runs only, since it costs a call per turn. (Kangentic's own workflow tasks mark themselves with a `Needs owner:` line instead; its model check is for board columns, `src/main/automations/turn-end/column-stop.ts`.)
 - **Bounded recovery.** A stalled run gets at most 4 nudges, then one "stalled" notice, and a turn that has written nothing for too long is interrupted (Kangentic's `docs/architecture/workflows/workflow-engine.md`, recovery and hung turns).
 - **A cap on chat and task messages.** A chat and its task can message each other with no limit today. A sliding window per receiving session, Kangentic's 30 sends per 5 minutes (`src/main/agent/mcp-http/session-send.ts`), stops two sessions trading messages all night without slowing real work, since each hop costs a whole turn. Studio's tasks can't start tasks, so its hop-depth limit isn't needed.
 
+## Schedule format
+
+The rule is the recurrence part of JSCalendar ([RFC 8984](https://www.rfc-editor.org/rfc/rfc8984)), the JSON form of the repeat rules calendar apps share, which covers one-off dates, lists of dates, skipped times, "the last Friday", several hours a day, and an end date or count:
+
+- `start` and `timeZone` (an IANA name), so 8 AM stays 8 AM across daylight saving.
+- `recurrenceRules`: `frequency` (`yearly` to `minutely`), `interval`, `byDay` with `nthOfPeriod` (negative counts from the end), `byMonthDay`, `byMonth`, `byHour`, `byMinute`, `bySetPosition`, and `count` or `until`.
+- `excludedRecurrenceRules`, for times a rule leaves out.
+- `recurrenceOverrides`, keyed by date-time: an entry no rule makes adds that time; `{ "excluded": true }` drops one, which is what Skip writes.
+
+```json
+{ "timeZone": "America/New_York", "start": "2026-12-13T10:00:00",
+  "recurrenceOverrides": { "2026-12-17T08:00:00": {}, "2026-12-27T10:00:00": {} } }
+{ "timeZone": "America/New_York", "start": "2026-12-07T09:00:00",
+  "recurrenceRules": [{ "frequency": "daily", "byDay": [{ "day": "mo" }, { "day": "tu" }, { "day": "we" }, { "day": "th" }, { "day": "fr" }], "byHour": [9, 11, 13, 15, 17] }] }
+{ "timeZone": "America/New_York", "start": "2026-12-25T17:00:00",
+  "recurrenceRules": [{ "frequency": "monthly", "byDay": [{ "day": "fr", "nthOfPeriod": -1 }] }] }
+{ "timeZone": "America/New_York", "start": "2026-12-12T14:45:00",
+  "recurrenceRules": [{ "frequency": "minutely", "interval": 5, "until": "2026-12-12T18:00:00" }] }
+```
+
+A trigger with no known date ("when it rains", "when the playoffs are set") isn't a rule: the agent schedules runs that check and keeps its own explicit dates up to date.
+
 ## Storage
 
-The schedule is a new synced store (`schedules`, [synced stores](../architecture/synced-stores.md)) keyed by chat, with the structured schedule, paused or not, and a `device` field naming the one computer that runs it, as a phone's draft names the computer that sends it. Every device shows it; only the named one runs it. A run's line and a skipped slot are records in the chat like any other turn. Last run and next run are computed, not stored.
+The schedule is a chat setting (`schedule`, folded newest-wins like the chat's title and model): the JSCalendar rule, the schedule's name, which the agent writes, `paused`, and `runsOn`, naming the one computer that runs it, as a phone's draft names the computer that sends it. Every device shows it; only the named one runs it, by default the computer it was set on. A run's line and a skipped slot are records in the chat like any other turn. Last run and next run are computed, not stored.
 
 More than one computer is still new ground and needs its own review before a schedule can move between computers or one can take over for another that has been gone.
 
 ## What the agent is told
 
-- The system prompt's line that nothing of the agent's runs later than a command it left running changes to name scheduled chats, and the agent gets a `schedule` command to set, change, pause and remove its chat's schedule, which shows the card.
+- The system prompt's line that nothing of the agent's runs later than a command it left running changes to name scheduled chats, and the agent gets `instrument chats schedule` to set, change, pause and remove its chat's schedule, which draws the step with Undo. It takes the JSCalendar rule and the name, and refuses a rule more often than hourly with no end, or more often than every 5 minutes.
 - The shell keeps refusing `cron`, `launchctl` and the rest: a schedule goes through the app, never the computer's own scheduler.
 
 ## Not in phase one

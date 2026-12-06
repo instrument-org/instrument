@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# PreToolUse hook on Bash: refuses a session's commit until that session (or
-# subagent) has loaded the instrument-commit-message skill, so a writer reads
-# the rules before taking the style from `git log`. Once the skill is in the
+# PreToolUse hook on Bash: refuses a session's first commit until that session
+# (or subagent) has loaded the instrument-commit-message skill, and hands over
+# the skill in the refusal, so a writer reads the rules before taking the style
+# from `git log` and the retry goes through. Once the skill is in the
 # transcript every later commit goes straight through. Anything unexpected lets
 # the command run: this is a reminder, and scripts/commit-subject.sh is the check.
 input=$(cat)
@@ -22,6 +23,15 @@ transcript=$(field transcript_path)
 agent=$(field agent_id)
 [[ -n "$agent" ]] && transcript="${transcript%.jsonl}/subagents/agent-$agent.jsonl"
 [[ -f "$transcript" ]] || exit 0
-grep -Eq '"skill":"([^"]*:)?instrument-commit-message"|"file_path":"[^"]*instrument-commit-message/SKILL\.md"' "$transcript" && exit 0
+# This refusal hands over the skill itself, so the refusal counts as loading it.
+marker='The instrument-commit-message skill follows'
+grep -Eq "\"skill\":\"([^\"]*:)?instrument-commit-message\"|\"file_path\":\"[^\"]*instrument-commit-message/SKILL\\.md\"|$marker" "$transcript" && exit 0
 
-printf '%s' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Load the instrument-commit-message skill (or Read .agents/skills/instrument-commit-message/SKILL.md), check this commit message against it, then commit again. git log has older subjects that break its rules; do not copy them. Once it is loaded, later commits in this session go through."}}'
+skill="$(dirname "${BASH_SOURCE[0]}")/../../.agents/skills/instrument-commit-message/SKILL.md"
+reason="Check this commit message against the rules below, then commit again; git log has older subjects that break them, so do not copy those. Later commits in this session go through. $marker:"
+python3 - "$reason" "$skill" << 'PY' || exit 0
+import json, sys
+reason, skill = sys.argv[1], sys.argv[2]
+text = open(skill).read()
+print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason + "\n\n" + text}}))
+PY

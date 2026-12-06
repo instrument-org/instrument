@@ -401,7 +401,8 @@ describe("a sign-in's cookies, from its start to Done", () => {
   it("names nothing for a sign-in that ended without connecting", async () => {
     mocks.cookies.mockResolvedValue(BEFORE);
     startSignInCookies("grok", "tab-1", { loadsSignIn: true });
-    noteSignInPage("tab-1", THROUGH_X[1] ?? "");
+    loadSignIn();
+    signInWithX("tab-1");
     dropSignInCookies("grok");
 
     mocks.cookies.mockResolvedValue([...BEFORE, ...X_SIGNED_IN]);
@@ -412,7 +413,8 @@ describe("a sign-in's cookies, from its start to Done", () => {
     vi.useFakeTimers({ now: 0, toFake: ["Date"] });
     mocks.cookies.mockResolvedValue(BEFORE);
     startSignInCookies("grok", "tab-1", { loadsSignIn: true });
-    noteSignInPage("tab-1", THROUGH_X[1] ?? "");
+    loadSignIn();
+    signInWithX("tab-1");
 
     vi.setSystemTime(60 * 60_000 + 1);
     mocks.cookies.mockResolvedValue([...BEFORE, ...X_SIGNED_IN]);
@@ -422,7 +424,8 @@ describe("a sign-in's cookies, from its start to Done", () => {
   it("names nothing when the cookies could not be read", async () => {
     mocks.cookies.mockRejectedValueOnce(new Error("session gone"));
     startSignInCookies("grok", "tab-1", { loadsSignIn: true });
-    noteSignInPage("tab-1", THROUGH_X[1] ?? "");
+    loadSignIn();
+    signInWithX("tab-1");
 
     mocks.cookies.mockResolvedValue([...BEFORE, ...X_SIGNED_IN]);
     expect(await finishSignInCookies("grok", GROK)).toEqual([]);

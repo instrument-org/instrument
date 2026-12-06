@@ -3,6 +3,7 @@ import {
   catalogEntryExtension,
   catalogEntryFinder,
   getAppCatalog,
+  isMacAppOnly,
 } from "./catalog";
 import { catalogWayIn } from "./way-in";
 import { withoutWww } from "@instrument-org/shared";
@@ -12,14 +13,6 @@ export interface UsedAddress {
   address: string;
   /** Epoch ms. */
   at?: number;
-}
-
-/** Whether an entry is reached only through the Mac's own app, which no site stands for, even where the directory names its maker's. */
-function isMacAppOnly(entry: AppCatalogEntry): boolean {
-  return (
-    entry.interfaces.length > 0 &&
-    entry.interfaces.every((surface) => surface.format === "mac-app")
-  );
 }
 
 /** The hosts an entry names as its own: its domain and its web app's. */

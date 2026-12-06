@@ -625,6 +625,14 @@ export function catalogEntryFinder(
   };
 }
 
+/** Whether an entry is reached only through the Mac's own app, which no site stands for, even where the directory names its maker's. */
+export function isMacAppOnly(entry: AppCatalogEntry): boolean {
+  return (
+    entry.interfaces.length > 0 &&
+    entry.interfaces.every((surface) => surface.format === "mac-app")
+  );
+}
+
 /**
  * The directory's entry for an app already set up: the service its manifest
  * names, else the one its slug or address finds. Every app of one service

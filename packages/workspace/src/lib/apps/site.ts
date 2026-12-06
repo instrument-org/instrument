@@ -1,4 +1,4 @@
-import { catalogEntryForApp } from "./catalog";
+import { catalogEntryForApp, isMacAppOnly } from "./catalog";
 import { type AppManifest } from "./manifest";
 
 /**
@@ -36,6 +36,11 @@ export function appSiteFor(
     return undefined;
   }
   const entry = catalogEntryForApp(slug, manifest);
+  if (entry && isMacAppOnly(entry)) {
+    // The same for any other server that drives one, such as an npm package
+    // for Notes set up before the bundled one.
+    return undefined;
+  }
   if (entry) {
     return `https://${entry.domain}`;
   }

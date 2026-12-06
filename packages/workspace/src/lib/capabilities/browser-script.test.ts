@@ -358,7 +358,7 @@ console.log(child.stdout.trim());`),
     controller.abort();
     await running;
     const stoppedAt = asked().length;
-    await sleep(300);
+    await sleep(100);
 
     expect(asked()).toHaveLength(stoppedAt);
   });

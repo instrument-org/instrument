@@ -40,6 +40,7 @@ afterEach(async () => {
  */
 async function follow(
   options: Partial<Parameters<typeof liveComputerFolder>[0]> = {},
+  { waitForWatch = options.watch === undefined } = {},
 ) {
   const controller = new AbortController();
   const events = liveComputerFolder({
@@ -72,7 +73,9 @@ async function follow(
   // The loop opens its watch once asked for the next event, and macOS starts
   // a watch's stream on another thread after `watch` returns.
   pending = events.next();
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  if (waitForWatch) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
   return {
     names: () =>
       state.folder?.kind === "listing"
@@ -229,10 +232,12 @@ describe("liveComputerFolder", { timeout: 20_000 }, () => {
 
     it("finds what a silent watch missed by looking at the folder, and watches it again", async () => {
       const { option, watch } = standIn();
-      const live = await follow({
-        timing: { ...QUIET, checkMs: 100 },
-        watch: option,
-      });
+      // The file is written once the watch is open, so the look on the clock
+      // is what finds it and opens the watch again.
+      const live = await follow(
+        { timing: { ...QUIET, checkMs: 100 }, watch: option },
+        { waitForWatch: true },
+      );
       await fs.writeFile(path.join(folder, "missed.txt"), "x");
       await live.until((now) => entry(now, "missed.txt") !== undefined);
       expect(entry(live.state.folder, "missed.txt")).toBeDefined();

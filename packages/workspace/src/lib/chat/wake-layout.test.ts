@@ -45,7 +45,10 @@ afterEach(() => {
 });
 
 /** A chat whose app has a window to ask, or none. */
-async function wake(name: string, { hasWindow = true } = {}) {
+async function wake(
+  name: string,
+  { hasWindow = true, layoutTimeoutMs = WAKE_LAYOUT_TIMEOUT_MS } = {},
+) {
   const chatId = createMockChatConfig(ChatIdSchema.parse(name));
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
@@ -57,7 +60,7 @@ async function wake(name: string, { hasWindow = true } = {}) {
     chatId,
     sessionId,
     { data: { events: [] }, type: "data-taskEvent" },
-    { withLayout: true },
+    { layoutTimeoutMs, withLayout: true },
   );
   return {
     took: Date.now() - started,
@@ -84,10 +87,13 @@ describe("a wake that starts a turn", () => {
   });
 
   it("writes no layout when the window does not answer in time, and waits no longer", async () => {
-    const { took, types } = await wake("wake-layout-unanswered");
+    const layoutTimeoutMs = 50;
+    const { took, types } = await wake("wake-layout-unanswered", {
+      layoutTimeoutMs,
+    });
     expect(types).toEqual(["data-taskEvent"]);
-    expect(took).toBeGreaterThanOrEqual(WAKE_LAYOUT_TIMEOUT_MS - 50);
-    expect(took).toBeLessThan(WAKE_LAYOUT_TIMEOUT_MS + 1500);
+    expect(took).toBeGreaterThanOrEqual(layoutTimeoutMs);
+    expect(took).toBeLessThan(layoutTimeoutMs + 1500);
   });
 
   it("writes no layout and waits for nothing when the app has no window", async () => {

@@ -40,9 +40,11 @@ describe("macosAdminScript", () => {
     );
   });
 
-  it.runIf(process.platform === "darwin").each(AWKWARD)(
-    "runs %j in bash as written",
-    async (command) => {
+  it.runIf(process.platform === "darwin")(
+    "runs every awkward command in bash as written",
+    async () => {
+      // One run of them all, one per line, since each osascript run is slow.
+      const command = AWKWARD.join("\n");
       // Without administrator privileges, so no prompt goes up.
       const script = macosAdminScript().map((line) =>
         line.replace(" with administrator privileges", ""),

@@ -363,14 +363,18 @@ export const WAKE_LAYOUT_TIMEOUT_MS = 1000;
  * turn, whatever starts it. `withLayout` adds the tab group the chat works in
  * when it changed since the log last had it (`layoutParts`), for a wake that
  * starts a turn: asked of the chat's window then, and left out when there
- * is none or it does not answer within `WAKE_LAYOUT_TIMEOUT_MS`, so the log keeps the last
- * layout it had and the next send carries the group as it stands.
+ * is none or it does not answer within `layoutTimeoutMs`
+ * (`WAKE_LAYOUT_TIMEOUT_MS` unless given), so the log keeps the last layout it
+ * had and the next send carries the group as it stands.
  */
 export async function saveNote(
   chatId: ChatId,
   sessionId: StoreId.Session,
   part: WakePart,
-  { withLayout = false }: { withLayout?: boolean } = {},
+  {
+    layoutTimeoutMs = WAKE_LAYOUT_TIMEOUT_MS,
+    withLayout = false,
+  }: { layoutTimeoutMs?: number; withLayout?: boolean } = {},
 ): Promise<SessionMessage.UserWithParts> {
   const createdAt = new Date();
   const messageId = StoreId.newMessageId();
@@ -390,7 +394,7 @@ export async function saveNote(
               },
             ),
             messageId,
-            read: await layoutNow(chatId, WAKE_LAYOUT_TIMEOUT_MS),
+            read: await layoutNow(chatId, layoutTimeoutMs),
             sessionId,
           })
         : []),

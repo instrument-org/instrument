@@ -3,6 +3,7 @@ import {
   answeredStep,
   finishedRecord,
   isEveryStepAnswered,
+  restampedNotificationsAnswer,
   setupStateFrom,
   unansweredStep,
 } from "@/electron-main/lib/setup-step";
@@ -172,6 +173,21 @@ export function isSetupUp(): boolean {
     return false;
   }
   return readSetupState().step !== null;
+}
+
+/**
+ * Hands setup the notification status as read, which settles a
+ * notifications answer from before the bundle ID changed once macOS has a
+ * standing answer of its own.
+ */
+export function noteNotificationStatus(status: string): void {
+  if (getWorkspaceRun().kind === "unplaced") {
+    return;
+  }
+  const next = restampedNotificationsAnswer(readRecord(), status, new Date());
+  if (next !== undefined) {
+    writeRecord(next);
+  }
 }
 
 /** Records a step as answered, so setup moves past it for good. */

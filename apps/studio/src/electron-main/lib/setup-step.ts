@@ -114,6 +114,23 @@ export function isEveryStepAnswered(
   );
 }
 
+/**
+ * The record with a notifications answer from before the bundle ID changed
+ * stamped again, once macOS reads a standing answer (allowed or denied):
+ * nothing is left to ask, and boot stops waiting on the notification status
+ * for it. Undefined when there is nothing to stamp.
+ */
+export function restampedNotificationsAnswer(
+  record: SetupRecord,
+  status: string,
+  at: Date,
+): SetupRecord | undefined {
+  return (status === "allowed" || status === "denied") &&
+    isAnsweredBeforeBundleIdChange(record)
+    ? answeredStep(record, "notifications", at)
+    : undefined;
+}
+
 export function answeredStep(
   record: SetupRecord,
   step: SetupStep,

@@ -18,6 +18,7 @@ import {
 import { workspaceTestedBefore } from "@/electron-main/lib/tested-before";
 import { createSetupAccountAnswers } from "@/electron-main/lib/setup-account-answers";
 import {
+  noteNotificationStatus,
   provideSetupFacts,
   setupStillAsks,
 } from "@/electron-main/lib/setup-state";
@@ -222,6 +223,7 @@ async function refreshNotificationFact(): Promise<void> {
   } catch {
     notifications = "unknown";
   }
+  noteNotificationStatus(notifications);
 }
 
 /**

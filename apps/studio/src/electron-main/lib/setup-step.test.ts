@@ -13,6 +13,7 @@ import {
   finishedRecord,
   isEveryStepAnswered,
   isNewStepOnly,
+  restampedNotificationsAnswer,
   setupStateFrom,
   stepBefore,
   unansweredStep,
@@ -367,6 +368,29 @@ describe("after finishing", () => {
     expect(isEveryStepAnswered(before, "win32")).toBe(true);
     expect(isEveryStepAnswered(finished, "darwin")).toBe(true);
   });
+
+  it.each<[string, string, boolean]>([
+    ["allowed", "2026-12-01T00:00:00.000Z", true],
+    ["denied", "2026-12-01T00:00:00.000Z", true],
+    ["not-asked", "2026-12-01T00:00:00.000Z", false],
+    ["unknown", "2026-12-01T00:00:00.000Z", false],
+    ["allowed", "2026-12-05T00:00:00.000Z", false],
+  ])(
+    "stamps an answer again when macOS reads %s and it was given at %s: %s",
+    (status, answeredAt, stamped) => {
+      const record = answeredStep(
+        finished,
+        "notifications",
+        new Date(answeredAt),
+      );
+      const next = restampedNotificationsAnswer(record, status, AT);
+      expect(next !== undefined).toBe(stamped);
+      if (next !== undefined) {
+        expect(next.answered.notifications).toBe(AT.toISOString());
+        expect(isEveryStepAnswered(next, "darwin")).toBe(true);
+      }
+    },
+  );
 
   it("never brings Welcome back once finished", () => {
     const { "welcome-back": _added, ...older } = finished.answered;

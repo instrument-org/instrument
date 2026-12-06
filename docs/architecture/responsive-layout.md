@@ -13,7 +13,7 @@ They compound. A zoomed-in window with a wide sidebar out can leave a page a few
 
 ## The shell container
 
-`AppTabView` names the box a page actually occupies (`apps/studio/src/client/components/window/app-window.tsx`), and each side of a split group names its own (`group-view.tsx`), so a screen in a side reads the side's width, not the window's:
+`AppTabView` names the box a page actually occupies (`apps/studio/src/client/components/window/app-tab-view.tsx`), and each side of a split group names its own (`group-view.tsx`), so a screen in a side reads the side's width, not the window's:
 
 ```
 @container/app-content

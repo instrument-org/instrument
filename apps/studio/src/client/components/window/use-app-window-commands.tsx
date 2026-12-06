@@ -1,0 +1,564 @@
+import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
+import { keyboardSide } from "@/client/lib/keyboard-place";
+import {
+  isSameGroupName,
+  isWebAddress,
+  OUTSIDE_FILES_MAX,
+} from "@instrument-org/shared";
+import { type WindowTab } from "@/client/atoms/window";
+import { openBuiltInPage } from "@/client/atoms/page-requests";
+import { SCREENS } from "@/shared/instrument-screens";
+import { isUpdateOnItsWay } from "@/client/hooks/use-sidebar-alert";
+import { openReportDialog } from "@/client/atoms/report-dialog";
+import { feedbackReport } from "@/client/lib/problem-reports";
+import { focusHomeIn } from "@/client/lib/keyboard-home";
+import { TabIdSchema } from "@/shared/tabs";
+import { toast } from "@/client/lib/toast";
+import { rpcClient } from "@/client/rpc/client";
+import { fileHref } from "@/shared/computer-href";
+import { PushPinIcon } from "@phosphor-icons/react/PushPin";
+import { formatAcceleratorText } from "@/client/lib/format-accelerator";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useStore } from "jotai";
+import { useState } from "react";
+import { type useAppTabs, appTabsAtom, groupOfHref } from "./app-tabs";
+import { editField } from "./omnibar-field";
+import { type BrowserTabsHandle } from "./browser-tabs";
+import {
+  isChatTab,
+  newTabHrefIn,
+  projectsGroupIn,
+  selectedTabIn,
+  tabShowing,
+  tabsIn,
+} from "./tab-model";
+import { PINNED_GROUP_CLOSE_MS, pinnedGroupCloses } from "./pinned-group-close";
+import { sidebarRowOrderAtom, tabAtChord } from "./held-chord-hints";
+import { type useDrafts } from "./use-drafts";
+import { type useOpeners } from "./use-openers";
+import { type useWindowSteps } from "./use-tab-steps";
+import { useWindowCommands } from "./use-window-commands";
+import {
+  projectWellsAtom,
+  sidebarRows,
+  unpinnedWellsAtom,
+} from "./project-wells";
+import { isGroupScreenHref } from "./group-screen";
+import { type useGroupTabMoves } from "./tab-drag";
+import {
+  type useOpenGroups,
+  type useTabGroupActions,
+  groupAlong,
+} from "./tab-groups";
+import { windowTabGroupsAtom } from "./open-groups";
+import { chatOfHref } from "./window-href";
+import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
+import { stripKeyOf } from "./pane-tabs";
+import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
+import { receiveTab } from "./move-tab";
+import { showChatsInPanel } from "./chats-ask";
+import { type useSidePanel } from "./side-panel-state";
+import { type useWindowCloses } from "./use-window-closes";
+import { type useReopenClosed } from "./use-reopen-closed";
+
+/**
+ * The caret into the address field of the tab up on the side with the
+ * keyboard, with what is in it selected: a chat's comes up for it, and a new
+ * tab, which has none, takes it in its own box.
+ */
+function focusField() {
+  const side = keyboardSide();
+  const field = (side ?? document).querySelector<HTMLInputElement>(
+    "[data-app-tab-active] [data-tab-location] input",
+  );
+  if (field) {
+    editField(field);
+    field.select();
+  } else if (!showScreenFieldWithKeyboard() && side) {
+    focusHomeIn(side);
+  }
+}
+
+// A group's tab brought up for something from outside, lit once its group
+// is drawn.
+export function lightTab(tab: undefined | WindowTab) {
+  if (tab) {
+    flashStripTabOnceDrawn(stripKeyOf(tab));
+  }
+}
+
+type Closes = ReturnType<typeof useWindowCloses>;
+type Reopens = ReturnType<typeof useReopenClosed>;
+
+/** What the window does for each command its menu and chords send. */
+export function useAppWindowCommands({
+  appTabs,
+  askToCloseGroups,
+  askToCloseSide,
+  askToCloseTab,
+  browser,
+  draftFromLink,
+  groupList,
+  groupTabMoves,
+  groupUp,
+  groups,
+  isReady,
+  openScreen,
+  projects,
+  reopenClosed,
+  reopenTab,
+  setSidebarOpen,
+  sidePanel,
+  tabsLeftToRight,
+  windowSteps,
+  windowTabs,
+}: {
+  appTabs: ReturnType<typeof useAppTabs>;
+  askToCloseGroups: Closes["askToCloseGroups"];
+  askToCloseSide: Closes["askToCloseSide"];
+  askToCloseTab: Closes["askToCloseTab"];
+  browser: BrowserTabsHandle | null;
+  draftFromLink: ReturnType<typeof useDrafts>["draftFromLink"];
+  groupList: ReturnType<typeof useOpenGroups>;
+  groupTabMoves: ReturnType<typeof useGroupTabMoves>;
+  groupUp: string | undefined;
+  groups: ReturnType<typeof useTabGroupActions>;
+  isReady: boolean;
+  openScreen: ReturnType<typeof useOpeners>["openScreen"];
+  projects: Parameters<typeof sidebarRows>[0]["projects"];
+  reopenClosed: Reopens["reopenClosed"];
+  reopenTab: Reopens["reopenTab"];
+  setSidebarOpen: (update: (isOpen: boolean) => boolean) => void;
+  sidePanel: ReturnType<typeof useSidePanel>;
+  tabsLeftToRight: () => WindowTab[];
+  windowSteps: ReturnType<typeof useWindowSteps>;
+  windowTabs: ReturnType<typeof useWindowTabs>;
+}) {
+  const store = useStore();
+  // Something from outside the app that a tab already shows comes up there
+  // and lights that tab, since a switch alone, or no change at all when the
+  // tab was already up, is easy to miss.
+  const showFromOutside = (href: string): boolean => {
+    if (!appTabs.selectShowing(href)) {
+      return false;
+    }
+    const shown = store.get(appTabsAtom).selectedId;
+    if (shown) {
+      flashStripTab(shown);
+    }
+    return true;
+  };
+  /**
+   * The groups by the sidebar's rows, in its order, as the group chords and
+   * the steps to the next and previous group count them: as the sidebar
+   * shows them, or as it would while it is put away.
+   */
+  const rowsHere = () =>
+    store.get(sidebarRowOrderAtom) ??
+    sidebarRows({
+      groupUp,
+      open: groupList.open,
+      projects,
+      projectsGroup: projectsGroupIn(
+        { groups: windowTabs.groupOwn },
+        store.get(windowTabGroupsAtom) ?? [],
+      ),
+      shownAt: (group) => windowTabs.groupOwn[group]?.shownAt,
+      unpinnedWells: store.get(unpinnedWellsAtom),
+      wells: store.get(projectWellsAtom),
+    }).order;
+  const checkForUpdates = useMutation(
+    rpcClient.preferences.checkForUpdates.mutationOptions(),
+  );
+  // Only the kind of status: a download's progress would draw the shell again on every tick.
+  const { data: updateStatus } = useQuery({
+    ...rpcClient.updates.live.status.experimental_liveOptions(),
+    select: (status) => status?.type,
+  });
+  const [pinnedCloses] = useState(pinnedGroupCloses);
+  useWindowCommands(
+    {
+      back: () => {
+        windowSteps.go("back");
+      },
+      // The tab up on the side with the keyboard in the group on screen; the
+      // group's last tab closes the group with it, which Shift+Cmd+T and
+      // Activity bring back.
+      closeTab: () => {
+        const group = groups.groupUp();
+        if (group === undefined) {
+          return;
+        }
+        const state = store.get(windowTabsAtom);
+        const up = selectedTabIn(state, group);
+        // A pinned group closes on a second press, as a browser's pinned tab does.
+        if (
+          state.groups?.[group]?.pinned === true &&
+          tabsIn(state, group).every((tab) => tab.id === up?.id) &&
+          !pinnedCloses(group, Date.now())
+        ) {
+          toast(
+            `Press ${formatAcceleratorText(WINDOW_SHORTCUTS.closeTab.accelerator)} again to close the pinned tab group`,
+            {
+              duration: PINNED_GROUP_CLOSE_MS,
+              icon: <PushPinIcon className="size-4" />,
+              id: "pinned-group-close",
+            },
+          );
+          return;
+        }
+        if (up) {
+          askToCloseTab(up.id, { chord: "closeTab" });
+        } else {
+          askToCloseGroups([group], undefined, "closeTab");
+        }
+      },
+      forward: () => {
+        windowSteps.go("forward");
+      },
+      focusSide: (side) => {
+        const group = windowTabs.groupOnScreen;
+        if (
+          group !== undefined &&
+          windowTabs.layoutOf(group).sides[side] !== undefined
+        ) {
+          windowTabs.focusSide(group, side);
+        }
+      },
+      newChat: () => {
+        groups.openNew();
+      },
+      newChatFromLink: draftFromLink,
+      newTab: () => {
+        groups.newTab();
+      },
+      // What arrives from outside the app comes up in the tab already showing
+      // it, however far that tab has walked within it, and in a tab of its
+      // own where none does. Main has already picked this window as the one
+      // showing it, or the one in front where none does.
+      notOpened: (count) => {
+        toast(
+          count === 1
+            ? "1 more file didn’t open"
+            : `${count} more files didn’t open`,
+          {
+            description: `A link opens up to ${OUTSIDE_FILES_MAX} files at a time.`,
+          },
+        );
+      },
+      pageNotOpened: (host, why) => {
+        if (why === "noAnswer") {
+          toast.error(`${host} didn’t answer`, {
+            description: "Try the link again in a moment.",
+          });
+        } else {
+          toast.error(`Couldn’t save the page from ${host}`, {
+            description: "Check that your Downloads folder has room.",
+          });
+        }
+      },
+      // Fixed words: the link's own are in no toast, since a site can send
+      // one with no click at all. A newer version is named only where one is
+      // on its way and the link leads with a noun this build doesn't know,
+      // the one kind a later build may have added; a link an agent guessed
+      // opens in no version. Otherwise Report sends the link's shape alone,
+      // since a link from the website or an agent that doesn't open is ours
+      // to fix.
+      linkNotOpened: (unknownNoun, shape) => {
+        if (!unknownNoun || !isUpdateOnItsWay(updateStatus)) {
+          toast.error("Couldn’t open this link", {
+            action: {
+              label: "Report",
+              onClick: () => {
+                openReportDialog(
+                  feedbackReport({
+                    surface: "outside-link",
+                    tag: "bug",
+                    writeup: {
+                      text: `Instrument couldn’t open a link shaped like ${shape}.`,
+                      title: "A link didn’t open",
+                    },
+                  }),
+                );
+              },
+            },
+            description: "If you got this link from us, please let us know.",
+          });
+          return;
+        }
+        toast.error("Couldn’t open this link", {
+          action: {
+            label: "Check for updates",
+            onClick: () => {
+              checkForUpdates.mutate();
+            },
+          },
+          description: "A newer version of Instrument may open it.",
+        });
+      },
+      // One thing from outside the app comes up in the tab of this window's
+      // groups already showing it, lit so the eye lands on it, and otherwise
+      // is a tab group of its own at the top of the list.
+      openFile: (hostPath, placeInPage) => {
+        lightTab(
+          groups.showOrMake(
+            fileHref(
+              hostPath,
+              placeInPage === undefined ? {} : { place: placeInPage },
+            ),
+          ),
+        );
+      },
+      // Several at once are always one new group, a tab each in the order
+      // handed over, on one side, with the first up, even where a tab already
+      // shows one of them; what a link put on a side goes there, each side's
+      // first up. A link that names a group joins this window's group with
+      // that name, the one up last of several: each tab not in it yet goes
+      // on its side, or at the end of the right side, or of its one side,
+      // and the first of them comes up and lights, the group keeping its
+      // place. A web page never joins a group with a chat in it, where the
+      // chat's agent would have it in front of it: the tabs make a group of
+      // their own under the name.
+      openGroup: ({ group: groupName, hrefs, left = [], right = [] }) => {
+        const asked = [
+          ...hrefs.map((href) => ({ href, side: undefined })),
+          ...left.map((href) => ({ href, side: 0 as const })),
+          ...right.map((href) => ({ href, side: 1 as const })),
+        ];
+        const hasPage = asked.some(({ href }) => isWebAddress(href));
+        const open = store.get(windowTabsAtom);
+        const joined =
+          groupName === undefined
+            ? undefined
+            : (store.get(windowTabGroupsAtom) ?? [])
+                .filter((group) => {
+                  const name = windowTabs.groupOwn[group]?.name;
+                  return name !== undefined && isSameGroupName(name, groupName);
+                })
+                .filter(
+                  (group) =>
+                    !hasPage ||
+                    !open.tabs.some(
+                      (tab) => tab.group === group && isChatTab(tab),
+                    ),
+                )
+                .toSorted(
+                  (a, b) =>
+                    (windowTabs.groupOwn[b]?.shownAt ?? 0) -
+                    (windowTabs.groupOwn[a]?.shownAt ?? 0),
+                )[0];
+        // Each tab right after the last one put on its side.
+        const placeAll = (group: string, sideOf: (side?: 0 | 1) => 0 | 1) => {
+          const after = new Map<0 | 1, string | undefined>(
+            ([0, 1] as const).map((side) => [
+              side,
+              windowTabs.layoutOf(group).sides[side]?.tabs.at(-1)?.id,
+            ]),
+          );
+          const firsts = new Map<0 | 1, string>();
+          const shown = asked.map(({ href, side: named }) => {
+            const side = sideOf(named);
+            const showing = tabShowing(
+              store.get(windowTabsAtom),
+              [group],
+              href,
+              { exact: true },
+            );
+            const id =
+              showing?.id ??
+              (isWebAddress(href)
+                ? browser?.open(href, { after: after.get(side), group, side })
+                : windowTabs.openScreen(href, {
+                    after: after.get(side),
+                    group,
+                    side,
+                  }));
+            if (id !== undefined) {
+              if (showing === undefined) {
+                after.set(side, id);
+              }
+              if (!firsts.has(side)) {
+                firsts.set(side, id);
+              }
+            }
+            return id;
+          });
+          // The left side's first last, so the keyboard ends up there.
+          for (const side of [1, 0] as const) {
+            const first = firsts.get(side);
+            if (first !== undefined) {
+              windowTabs.select(first);
+            }
+          }
+          return shown.find((id) => id !== undefined);
+        };
+        if (joined !== undefined) {
+          const sides = windowTabs.layoutOf(joined).sides.length;
+          const first = placeAll(joined, (side) => side ?? (sides > 1 ? 1 : 0));
+          groups.show(joined);
+          if (first !== undefined) {
+            lightTab(
+              store.get(windowTabsAtom).tabs.find((tab) => tab.id === first),
+            );
+          }
+          return;
+        }
+        groups.make({
+          fill: (group) => {
+            if (groupName !== undefined) {
+              windowTabs.setGroupOwn(group, { name: groupName });
+            }
+            // A group made of the right side's tabs alone has them as its one side.
+            const onLeft = asked.some(({ side }) => side !== 1);
+            placeAll(group, (side) => (onLeft ? (side ?? 0) : 0));
+          },
+        });
+      },
+      openScreen: (href) => {
+        const chat = chatOfHref(href);
+        if (chat !== undefined) {
+          const open = windowTabs.chatTab(chat);
+          groups.revealChat(chat);
+          lightTab(open);
+        } else if (isGroupScreenHref(href)) {
+          lightTab(groups.showOrMake(href));
+        } else {
+          openScreen(href);
+        }
+      },
+      // A group this window has open comes up, and so does a tab here
+      // showing what the address shows.
+      listChat: groups.listChat,
+      showTab: (href) => {
+        const group = groupOfHref(href);
+        if (
+          group !== undefined &&
+          store.get(windowTabGroupsAtom)?.includes(group)
+        ) {
+          groups.show(group);
+          return true;
+        }
+        return showFromOutside(href);
+      },
+      // The tab up in the group, to a group and a window of its own, as
+      // dragging it off the window does.
+      moveTabToNewWindow: () => {
+        const up = windowTabs.active;
+        if (up) {
+          groupTabMoves.toNewWindow(up.id);
+        }
+      },
+      // A new tab on the other side of the group on screen, after the tab
+      // up there, with the keyboard, as its tabs' menus' New Tab in Split;
+      // where the group has one side, it becomes the right side. A group
+      // that only ever shows one page has no split: New opens a group.
+      newTabInSplit: () => {
+        const group = windowTabs.groupOnScreen;
+        if (group === undefined) {
+          return;
+        }
+        if (windowTabs.groupOwn[group]?.showsOnly !== undefined) {
+          groups.openNew();
+          return;
+        }
+        const layout = windowTabs.layoutOf(group);
+        const other = layout.focused === 1 ? 0 : 1;
+        const upThere = layout.sides[other]?.up;
+        windowTabs.openIn(
+          {
+            group,
+            href: newTabHrefIn(windowTabs.groupOwn, group),
+            id: newScreenId(),
+            kind: "screen",
+          },
+          {
+            from: { reason: "newTab" },
+            group,
+            select: true,
+            side: other,
+            ...(upThere === undefined ? {} : { after: upThere }),
+          },
+        );
+      },
+      // The side with the keyboard of the group on screen closed whole, as
+      // its strip's Close Split does; nothing where the group has one side.
+      closeSplit: () => {
+        const group = windowTabs.groupOnScreen;
+        if (group === undefined) {
+          return;
+        }
+        const layout = windowTabs.layoutOf(group);
+        const first = layout.sides[layout.focused]?.tabs[0];
+        if (layout.sides.length === 2 && first) {
+          askToCloseSide(first.id, "closeSplit");
+        }
+      },
+      // The tab group on screen closed, asking first when a chat in it is
+      // working, as its row's Close Tab Group does.
+      closeGroup: () => {
+        const group = windowTabs.groupOnScreen;
+        if (group !== undefined) {
+          askToCloseGroups([group], undefined, "closeGroup");
+        }
+      },
+      receiveGroupTab: groupTabMoves.receive,
+      receiveTab,
+      reopenClosed: (entry) => {
+        reopenClosed(TabIdSchema.parse(entry));
+      },
+      reopenTab,
+      search: focusField,
+      // Every chat, open or not, in the side panel with the caret in its search.
+      searchChats: () => {
+        showChatsInPanel({ focus: true });
+      },
+      showActivity: () => {
+        openBuiltInPage(SCREENS.activity.href);
+      },
+      showBookmarks: () => {
+        openBuiltInPage(SCREENS.bookmarks.href);
+      },
+      // The tab chords step the tabs of the group up, as a browser's step
+      // its strip, across both sides and round from either end.
+      selectRelative: (direction) => {
+        const { active } = windowTabs;
+        const groupTabs = tabsLeftToRight();
+        const at = groupTabs.findIndex((tab) => tab.id === active?.id);
+        const next =
+          groupTabs[(at + direction + groupTabs.length) % groupTabs.length];
+        if (next) {
+          windowTabs.select(next.id);
+        }
+      },
+      // Cmd+1 to Cmd+8 by place, and Cmd+9 the last.
+      selectTab: (index) => {
+        const next = tabAtChord(tabsLeftToRight(), index);
+        if (next) {
+          windowTabs.select(next.id);
+        }
+      },
+      // Control+1 to Control+9 (Alt off the Mac): the sidebar's rows by
+      // place, as it shows them, a folded well's head counting once.
+      selectGroup: (index) => {
+        const next = rowsHere()[index - 1];
+        if (next !== undefined) {
+          groups.show(next);
+        }
+      },
+      toggleSidebar: () => {
+        setSidebarOpen((isOpen) => !isOpen);
+      },
+      toggleSidePanel: () => {
+        sidePanel.setOpen(!sidePanel.isShown);
+      },
+      selectChat: (direction) => {
+        const next = groupAlong(rowsHere(), groupUp, direction);
+        if (next !== undefined) {
+          groups.show(next);
+        }
+      },
+    },
+    { isReady },
+  );
+}

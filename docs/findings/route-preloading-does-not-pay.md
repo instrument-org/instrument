@@ -10,7 +10,7 @@ TanStack Router's usual answer to slow navigation is `preload="intent"`: hoverin
 - No route has a `loader`. Data comes from `useQuery` inside components, so router preloading could only fetch code.
 - Routes are split by `autoCodeSplitting`, and every chunk is read from the app bundle on local disk.
 
-The one preload in the app is in [app-window.tsx](../../apps/studio/src/client/components/window/app-window.tsx): it fetches the new tab's chunk and prefetches the `places` query as the window comes up. Whether more screens deserved the same treatment is what was measured.
+The one preload in the app is in [use-window-reads.ts](../../apps/studio/src/client/components/window/use-window-reads.ts): it fetches the new tab's chunk and prefetches the `places` query as the window comes up. Whether more screens deserved the same treatment is what was measured.
 
 ## How it was measured
 

@@ -1,0 +1,295 @@
+import { type FileGroup } from "@/shared/tab-groups-file";
+import { showProjectInFiles } from "@/client/lib/show-in-files";
+import {
+  newChatBoxesAtom,
+  newChatWordsKey,
+} from "@/client/drafts/new-chat-box";
+import { hasWaitingWords } from "@/client/drafts/settle-words";
+import { type Draft, holdsSomething } from "@/shared/drafts";
+import { type AppPlace } from "@/client/atoms/window";
+import { focusChatComposer } from "@/client/lib/keyboard-home";
+import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
+import { useStore } from "jotai";
+import { type ComponentProps } from "react";
+import { type useAppTabs, type placeOfHref } from "./app-tabs";
+import {
+  chatOfTab,
+  draftOfTab,
+  blankProjectPageGroup,
+  isNewChatTab,
+} from "./tab-model";
+import { type WindowShell as Shell } from "./shell-context";
+import { GroupSidebar } from "./group-sidebar";
+import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
+import { windowTabGroupsAtom } from "./open-groups";
+import { newChatHref } from "./window-href";
+import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
+import { windowTabsOfFileGroup } from "./other-computers";
+import { type useWindowCloses } from "./use-window-closes";
+import { type useReopenClosed } from "./use-reopen-closed";
+import { lightTab } from "./use-app-window-commands";
+import { type NewProject } from "./new-project-dialog";
+
+type Closes = ReturnType<typeof useWindowCloses>;
+type Reopens = ReturnType<typeof useReopenClosed>;
+
+export function useShellWays({
+  appTabs,
+  askToCloseGroups,
+  askToCloseSide,
+  askToCloseTab,
+  discardDraft,
+  drafts,
+  groups,
+  place,
+  reopenClosed,
+  reopenTab,
+  sentStored,
+  setChatProject,
+  setDefaultModelChoice,
+  setDefaultModelURI,
+  setNewProject,
+  showGroup,
+  startChat,
+  windowTabs,
+}: {
+  appTabs: ReturnType<typeof useAppTabs>;
+  askToCloseGroups: Closes["askToCloseGroups"];
+  askToCloseSide: Closes["askToCloseSide"];
+  askToCloseTab: Closes["askToCloseTab"];
+  discardDraft: Shell["discardDraft"];
+  drafts: Draft[];
+  groups: ReturnType<typeof useTabGroupActions>;
+  place: ReturnType<typeof placeOfHref>;
+  reopenClosed: Reopens["reopenClosed"];
+  reopenTab: Reopens["reopenTab"];
+  sentStored: Shell["sentStored"];
+  setChatProject: Shell["setChatProject"];
+  setDefaultModelChoice: Shell["setDefaultModelChoice"];
+  setDefaultModelURI: Shell["setDefaultModelURI"];
+  setNewProject: (newProject: NewProject) => void;
+  showGroup: Reopens["showGroup"];
+  startChat: Shell["startChat"];
+  windowTabs: ReturnType<typeof useWindowTabs>;
+}) {
+  const store = useStore();
+  /**
+   * A copy of another computer's open tab group as a new group here, up at
+   * once: its tabs open as new tabs at the addresses they stood at there, in
+   * the group's project, with its name. Unpinned, since it is picked up for
+   * now rather than kept.
+   */
+  const openTabGroupCopy = (file: FileGroup) => {
+    groups.make({
+      fill: (group) => {
+        const copy = windowTabsOfFileGroup(file, {
+          group,
+          newId: newScreenId,
+          now: Date.now(),
+        });
+        windowTabs.restoreGroup(group, copy.tabs, copy.ups);
+        if (file.name !== undefined) {
+          windowTabs.setGroupOwn(group, { name: file.name });
+        }
+      },
+      project: file.project ?? null,
+    });
+  };
+  /**
+   * The tab up to one of the places, from their chords, the command menu or
+   * a place's mark in the address row. Chat is the chat of the tab group up:
+   * its column opens when it was put away, and its composer takes the
+   * keyboard. The place the tab is already in takes it back to its root (the
+   * home folder, the browser's start, the apps). A place asked for in a tab
+   * of its own waits behind, the way a bookmark middle-clicked in a browser
+   * does.
+   */
+  const choosePlace = (
+    next: AppPlace,
+    { newTab = false, newWindow = false } = {},
+  ) => {
+    if (newWindow) {
+      appTabs.goToPlace(next, { newWindow });
+      return;
+    }
+    // The chat is the group's first chat's tab, or its first new chat's.
+    if (next === "chat") {
+      const group = groups.groupUp();
+      const tab =
+        group === undefined
+          ? undefined
+          : windowTabs
+              .layoutOf(group)
+              .sides.flatMap((side) => side.tabs)
+              .find(
+                (each) => chatOfTab(each) !== undefined || isNewChatTab(each),
+              );
+      if (tab) {
+        windowTabs.select(tab.id);
+        focusChatComposer();
+      }
+      return;
+    }
+    if (next === place && !newTab) {
+      appTabs.goToPlace(next, { root: true });
+      return;
+    }
+    appTabs.goToPlace(next, { behind: newTab, newTab });
+  };
+  /**
+   * Brings up the tab already writing a draft, lit, in this window or in
+   * another that comes forward, so one draft is never in two composers; with
+   * none, `here` puts it up, by default in the tab up.
+   */
+  const revealDraft = (id: string, here?: () => void) => {
+    const tab = groups.revealDraft(id);
+    if (tab === undefined) {
+      if (here === undefined) {
+        appTabs.navigate(newChatHref(id));
+      } else {
+        here();
+      }
+    } else if (store.get(windowTabGroupsAtom)?.includes(tab.group ?? "")) {
+      lightTab(tab);
+    }
+  };
+  const shellWays = useSteadyCallbacks<
+    Pick<
+      Shell,
+      | "closeGroup"
+      | "closeSide"
+      | "discardDraft"
+      | "goToPlace"
+      | "newGroup"
+      | "newProject"
+      | "newTab"
+      | "onNewDraftProject"
+      | "onNewProject"
+      | "openProject"
+      | "openTabGroupCopy"
+      | "openProjectInFiles"
+      | "reopenClosed"
+      | "reopenTab"
+      | "requestClose"
+      | "sentStored"
+      | "setChatProject"
+      | "setDefaultModelChoice"
+      | "setDefaultModelURI"
+      | "showDraft"
+      | "showGroup"
+      | "startChat"
+    >
+  >({
+    closeGroup: (group) => {
+      askToCloseGroups([group]);
+    },
+    closeSide: askToCloseSide,
+    discardDraft,
+    goToPlace: choosePlace,
+    newGroup: () => {
+      groups.openNew();
+    },
+    newProject: () => {
+      setNewProject({ pins: true });
+    },
+    newTab: () => {
+      groups.newTab();
+    },
+    onNewDraftProject: (draftId, name) => {
+      setNewProject({ draftId, ...(name ? { name } : {}) });
+    },
+    onNewProject: (chatId, name) => {
+      setNewProject({ chatId, ...(name ? { name } : {}) });
+    },
+    // A group that is only the project's page, untouched, comes up; else the
+    // page opens as a new group in the project's well. A project page among
+    // a group's chats, as a new tab there opens, is that group's work.
+    openProject: (projectId) => {
+      const boxes = store.get(newChatBoxesAtom);
+      const open = blankProjectPageGroup(
+        store.get(windowTabsAtom),
+        projectId,
+        (tab) => {
+          if (hasWaitingWords(newChatWordsKey(tab.id))) {
+            return true;
+          }
+          const id = draftOfTab(tab) ?? boxes[tab.id]?.draftId;
+          const draft = drafts.find((each) => each.id === id);
+          return draft !== undefined && holdsSomething(draft);
+        },
+      );
+      if (open === undefined) {
+        groups.openNew(projectId);
+        return;
+      }
+      groups.show(open);
+    },
+    openTabGroupCopy,
+    openProjectInFiles: (project) => {
+      void showProjectInFiles(project);
+    },
+    reopenClosed,
+    reopenTab,
+    requestClose: askToCloseTab,
+    sentStored,
+    setChatProject,
+    setDefaultModelChoice,
+    setDefaultModelURI,
+    showDraft: (id, here) => {
+      revealDraft(id, here);
+    },
+    showGroup,
+    startChat,
+  });
+  return shellWays;
+}
+
+export function useSidebarWays({
+  askToCloseGroups,
+  groupList,
+  groups,
+  setNewProject,
+}: {
+  askToCloseGroups: Closes["askToCloseGroups"];
+  groupList: ReturnType<typeof useOpenGroups>;
+  groups: ReturnType<typeof useTabGroupActions>;
+  setNewProject: (newProject: NewProject) => void;
+}) {
+  const sidebarWays = useSteadyCallbacks<
+    Pick<
+      ComponentProps<typeof GroupSidebar>,
+      | "onClose"
+      | "onCloseAll"
+      | "onDuplicate"
+      | "onNew"
+      | "onNewProject"
+      | "onPin"
+      | "onShow"
+    >
+  >({
+    onClose: (group) => {
+      askToCloseGroups([group]);
+    },
+    onCloseAll: askToCloseGroups,
+    onDuplicate: (entry) => {
+      groups.duplicate(entry);
+    },
+    onNew: (project) => {
+      groups.openNew(project);
+    },
+    onNewProject: () => {
+      setNewProject({ pins: true });
+    },
+    onPin: (group, pinned) => {
+      groups.pin(group, pinned);
+    },
+    onShow: (group, { newWindow }) => {
+      if (newWindow) {
+        groups.moveToNewWindow(group, groupList.open);
+      } else {
+        groups.show(group);
+      }
+    },
+  });
+  return sidebarWays;
+}

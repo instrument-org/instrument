@@ -44,7 +44,7 @@ export const SKIPPED: Record<string, string> = {
 export const PRUNED: Record<string, number> = {
   "components/task/chat.tsx#ChatConversation": 8,
   "components/transcript/transcript.tsx#Transcript": 2,
-  "components/window/app-window.tsx#WindowShell": 1,
+  "components/window/window-shell.tsx#WindowShell": 1,
 };
 
 const CLIENT = path.join(import.meta.dirname, "../src/client");

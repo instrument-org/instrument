@@ -448,7 +448,7 @@ export class Windows {
           return undefined;
         }
         win.closed = forgetClosed(win.closed, { id: entry.id });
-        // `reopenClosedTab` in app-window.tsx.
+        // `reopenClosed` in use-reopen-closed.ts.
         const reopening = reopeningOf(entry, {
           again: (tab) => reopenedTab(tab, this.id("again")),
           isOpen: (group) =>

@@ -1021,7 +1021,7 @@ export class Window {
     );
   }
 
-  // The close and reopen `app-window.tsx` does, through the same functions.
+  // The close and reopen `use-window-closes.ts` and `use-reopen-closed.ts` do, through the same functions.
 
   private place(group: string) {
     return {

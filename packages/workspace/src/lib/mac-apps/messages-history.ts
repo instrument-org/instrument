@@ -295,6 +295,8 @@ export interface Conversation {
   /** The chat's id in Messages, which the other tools take as `chat`. */
   id: number;
   lastMessage: MessageSummary | null;
+  /** What opens the conversation in Messages: one person's, by their handle; none for a group. */
+  link: null | string;
   messages: number;
   /** The group's name, where someone gave it one. */
   name: null | string;
@@ -383,16 +385,22 @@ export function listConversations(
       continue;
     }
     const counted = counts.get(id);
+    const inChat = participants.all(id).map((each) => {
+      const handle = String(each.handle);
+      return { handle, name: nameOf(people, handle) };
+    });
+    const [only] = inChat;
     found.push({
       awaitingReply,
       id,
       lastMessage,
+      link:
+        only !== undefined && inChat.length === 1
+          ? `imessage://${only.handle}`
+          : null,
       messages: Number(counted?.messages ?? 0),
       name: typeof row.name === "string" && row.name !== "" ? row.name : null,
-      participants: participants.all(id).map((each) => {
-        const handle = String(each.handle);
-        return { handle, name: nameOf(people, handle) };
-      }),
+      participants: inChat,
       service: typeof row.service === "string" ? row.service : null,
       unread: Number(counted?.unread ?? 0),
     });
@@ -714,4 +722,41 @@ export function readConversation(
       options.after + (options.around === undefined ? 0 : 1),
     );
   return reader.messagesOf([...earlier.toReversed(), ...later]);
+}
+
+/**
+ * Whether a message the person sent since `since` with this text is in a
+ * conversation with `to`: what shows that a send Messages' scripting said
+ * it made went into the conversation, since on macOS 26 a send can report
+ * success while Messages writes only an empty row in no conversation.
+ */
+export function sentMessageFound(
+  database: DatabaseSync,
+  sent: { since: Date; text: string; to: string },
+): boolean {
+  const key = handleKey(sent.to);
+  const handles = database
+    .prepare("SELECT ROWID AS id, id AS handle FROM handle")
+    .all()
+    .filter((row) => sameHandle(key, handleKey(String(row.handle))))
+    .map((row) => Number(row.id));
+  if (handles.length === 0) {
+    return false;
+  }
+  const since = dateIs(
+    "m.date",
+    ">=",
+    BigInt(Math.floor(sent.since.getTime() / 1000 - APPLE_EPOCH)) *
+      1_000_000_000n,
+  );
+  const wanted = sent.text.normalize("NFC").trim();
+  return database
+    .prepare(
+      `SELECT m.text, m.attributedBody AS body FROM message m
+      JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
+      JOIN chat_handle_join chj ON chj.chat_id = cmj.chat_id
+      WHERE m.is_from_me = 1 AND chj.handle_id IN (${marks(handles)}) AND ${since.sql}`,
+    )
+    .all(...handles, ...since.values)
+    .some((row) => textOf(row).normalize("NFC") === wanted);
 }

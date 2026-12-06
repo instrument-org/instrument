@@ -361,6 +361,41 @@ describe("a call to a Mac app", () => {
     noteMacAppAnswer(PHOTOS, "allowed", { automation: true });
   }, 30_000);
 
+  // Music's playback only controls Music, so macOS is asked about
+  // Automation alone, never about the library the reads need.
+  it.each([
+    ["denied", 2],
+    ["allowed", 0],
+  ] as const)(
+    "asks macOS about Automation alone before Music's playback: %s",
+    async (answer, exitCode) => {
+      const asked: unknown[] = [];
+      const chat = await chatWith(`mac-app-music-${answer}`, "apple-music", {
+        macAppAccess: (_app, options) => {
+          asked.push(options);
+          return Promise.resolve(options.automation ? answer : "denied");
+        },
+      });
+      const { asks, result } = await chat.exec(
+        `instrument app call apple-music pause '{}'`,
+      );
+      expect(result.exitCode).toBe(exitCode);
+      expect(asked).toEqual([{ automation: true, request: false }]);
+      expect(asks).toHaveLength(answer === "denied" ? 1 : 0);
+      expect(standIn.calls()).toEqual(
+        answer === "denied"
+          ? []
+          : [{ script: true, server: "apple-music", values: ["pause"] }],
+      );
+      noteMacAppAnswer(
+        { bundleId: "com.apple.Music", name: "Music" },
+        "allowed",
+        { automation: true },
+      );
+    },
+    30_000,
+  );
+
   // Mail reads an attachment outside every sandbox, so the path is held to
   // the chat's folders first and handed over whole.
   it("hands Mail a file the chat may read, by its full path", async () => {

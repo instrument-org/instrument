@@ -25,7 +25,8 @@ import { z } from "zod";
 import { macAppNamed } from "../../lib/mac-apps/apps";
 import { type RunResult } from "../../lib/mac-apps/backend";
 import * as messagesHistory from "../../lib/mac-apps/messages-history";
-import { NOTES_SCRIPTS } from "../../lib/mac-apps/scripts";
+import { MUSIC_SCRIPTS } from "../../lib/mac-apps/music-app";
+import { MAIL_SCRIPTS, NOTES_SCRIPTS } from "../../lib/mac-apps/scripts";
 import { createMacAppServer } from "../../lib/mac-apps/server";
 
 const StateSchema = z.object({
@@ -78,6 +79,14 @@ const SEED_CONTACTS: Record<string, unknown>[] = [
   },
 ];
 
+/** The note a store starts with, for a call that changes one already there. */
+const SCRATCH_NOTE = {
+  folder: "Notes",
+  id: "x-coredata://stand-in/ICNote/p0",
+  name: "Scratch",
+  text: "Scratch\nparking spot B4",
+};
+
 const StoreSchema = z.object({
   albums: z.array(AlbumSchema).default([]),
   contacts: z
@@ -89,7 +98,7 @@ const StoreSchema = z.object({
   groups: z
     .array(z.object({ members: z.array(z.string()), name: z.string() }))
     .default([]),
-  notes: z.array(NoteSchema).default([]),
+  notes: z.array(NoteSchema).default(() => [SCRATCH_NOTE]),
   reminders: z.array(z.record(z.string(), z.unknown())).default([]),
 });
 
@@ -706,6 +715,71 @@ function plainText(html: string): string {
     .trimEnd();
 }
 
+/** The one message in Mail's inbox, as the scripts' `messageLine` writes it. */
+const MAIL_MESSAGE = [
+  "4242",
+  "iCloud",
+  "INBOX",
+  "2026-10-27T09:00:00",
+  "Sam Lee <sam@example.com>",
+  "Design review Thursday?",
+  "false",
+  "false",
+  "CAF1x=review@mail.example.com",
+].join(US);
+
+/** What one of Mail's scripts would print: one message in the inbox, which every call finds. */
+function mailAnswer(script: string): RunResult {
+  switch (script) {
+    case MAIL_SCRIPTS.accounts: {
+      return ok(["iCloud", "me@example.com", "true"].join(US));
+    }
+    case MAIL_SCRIPTS.list:
+    case MAIL_SCRIPTS.search:
+    case MAIL_SCRIPTS.flag:
+    case MAIL_SCRIPTS.markRead: {
+      return ok(MAIL_MESSAGE);
+    }
+    case MAIL_SCRIPTS.read: {
+      return ok(
+        [
+          MAIL_MESSAGE,
+          "me@example.com",
+          "",
+          "",
+          "Does Thursday at 2 work for the design review?",
+        ].join(US),
+      );
+    }
+    case MAIL_SCRIPTS.reply: {
+      return ok(["Re: Design review Thursday?", "sam@example.com"].join(US));
+    }
+    default: {
+      return ok("");
+    }
+  }
+}
+
+/** What one of Music's scripts would print: a song playing, or paused once asked to. */
+function musicAnswer(script: string, values: string[]): RunResult {
+  if (script === MUSIC_SCRIPTS.addToPlaylist) {
+    const [playlist = "", ...songs] = values;
+    return ok([playlist, String(songs.length), ""].join(US));
+  }
+  const playerState = values[0] === "pause" ? "paused" : "playing";
+  return ok(
+    [
+      playerState,
+      "1A2B3C4D5E6F7081",
+      "River",
+      "Joni Mitchell",
+      "Blue",
+      "200",
+      "42",
+    ].join(US),
+  );
+}
+
 /** What one of Notes' scripts would print for `values`, from the store. */
 function notesAnswer(script: string, values: string[]): RunResult {
   const notFound: RunResult = {
@@ -739,6 +813,28 @@ function notesAnswer(script: string, values: string[]): RunResult {
         return found;
       });
       return note ? ok([note.id, note.name].join(US)) : notFound;
+    }
+    case NOTES_SCRIPTS.delete: {
+      const note = changeStore((store) => {
+        const at = store.notes.findIndex((each) => each.id === values[0]);
+        return at === -1 ? undefined : store.notes.splice(at, 1)[0];
+      });
+      return note
+        ? ok([note.name, note.folder, "iCloud", "Recently Deleted"].join(US))
+        : notFound;
+    }
+    case NOTES_SCRIPTS.move: {
+      const [id, , folder = ""] = values;
+      const note = changeStore((store) => {
+        const found = store.notes.find((each) => each.id === id);
+        if (found) {
+          found.folder = folder;
+        }
+        return found;
+      });
+      return note
+        ? ok([note.id, note.name, note.folder, "iCloud"].join(US))
+        : notFound;
     }
     case NOTES_SCRIPTS.read: {
       const note = readStore().notes.find((each) => each.id === values[0]);
@@ -818,7 +914,13 @@ const server = createMacAppServer(app, {
         ),
       );
     }
-    return Promise.resolve(notesAnswer(script, values));
+    return Promise.resolve(
+      app.server === "apple-music"
+        ? musicAnswer(script, values)
+        : app.server === "apple-mail"
+          ? mailAnswer(script)
+          : notesAnswer(script, values),
+    );
   },
 });
 await server.connect(new StdioServerTransport());

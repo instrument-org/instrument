@@ -106,8 +106,8 @@ export function toolReachesApp(app: MacAppDefinition, tool: string): boolean {
 
 /**
  * Whether a call of the tool with these arguments controls the app through
- * its scripting (Photos' search), which macOS asks about under Automation
- * apart from the app's data.
+ * its scripting (Photos' search, Music's playback), which macOS asks about
+ * under Automation apart from the app's data.
  */
 export function callNeedsAutomation(
   app: MacAppDefinition,
@@ -116,7 +116,21 @@ export function callNeedsAutomation(
 ): boolean {
   const automation =
     app.tools.find((each) => each.name === tool)?.automation ?? [];
-  return automation.some((name) => args[name] !== undefined);
+  return (
+    automation === true || automation.some((name) => args[name] !== undefined)
+  );
+}
+
+/**
+ * Whether the tool only controls the app through its scripting (Music's
+ * playback), so macOS is asked about Automation alone and not about the
+ * app's data.
+ */
+export function toolOnlyControlsApp(
+  app: MacAppDefinition,
+  tool: string,
+): boolean {
+  return app.tools.find((each) => each.name === tool)?.automation === true;
 }
 
 /**

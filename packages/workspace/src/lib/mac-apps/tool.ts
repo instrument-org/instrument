@@ -43,8 +43,10 @@ export interface MacAppTool {
    * scripting (Photos' search), which macOS asks about under Automation,
    * apart from the privacy setting of the app's data the rest of the tool
    * reads by. The app-call path asks macOS about both before the call.
+   * `true` for a tool that only controls the app (Music's playback), which
+   * the app-call path asks macOS about under Automation alone.
    */
-  automation: string[];
+  automation: string[] | true;
   call: (args: unknown, context: ToolContext) => Promise<ToolAnswer>;
   description: string;
   /**
@@ -78,7 +80,7 @@ export function defineTool<
   In extends z.ZodRawShape,
   Out extends z.ZodRawShape,
 >(spec: {
-  automation?: (keyof In & string)[];
+  automation?: (keyof In & string)[] | true;
   description: string;
   files?: (keyof In & string)[];
   folders?: (keyof In & string)[];

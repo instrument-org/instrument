@@ -54,10 +54,17 @@ func listedPlaylists(_ library: ITLibrary) -> [ITLibPlaylist] {
   library.allPlaylists.filter { !$0.isPrimary && $0.kind != .folder }
 }
 
+/// An item's or playlist's persistent ID as Music's scripting writes it, 16
+/// hexadecimal digits, which is how Music's scripts find it.
+func persistentId(_ id: NSNumber) -> String {
+  String(format: "%016llX", id.uint64Value)
+}
+
 func playlistsAnswer() -> [[String: Any]] {
   listedPlaylists(musicLibrary()).map { playlist in
     [
       "count": playlist.items.count,
+      "id": persistentId(playlist.persistentID),
       "name": playlist.name,
       "smart": playlist.kind == .smart || playlist.distinguishedKind != .kindNone,
     ] as [String: Any]
@@ -92,6 +99,7 @@ func songAnswer(_ item: ITLibMediaItem) -> [String: Any] {
     "album": item.album.title ?? NSNull(),
     "artist": item.artist?.name ?? NSNull(),
     "genre": item.genre.isEmpty ? NSNull() : item.genre,
+    "id": persistentId(item.persistentID),
     "kind": kindName(item.mediaKind),
     "lastPlayed": iso(item.lastPlayedDate),
     "plays": item.playCount,

@@ -96,12 +96,15 @@ on messageLine(theMessage)
 		on error
 			set accountName to ""
 		end try
-		return ((id of theMessage) as text) & US & accountName & US & my str(name of theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text)
+		return ((id of theMessage) as text) & US & accountName & US & my str(name of theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text) & US & my str(message id of theMessage)
 	end tell
 end messageLine
 
-on findMessage(theId, accountName, boxName)
+-- A message by its Message-ID, or where it has none by Mail's own number
+-- for it, which is unique only in its mailbox and empty otherwise.
+on findMessage(theNumber, theMessageId, accountName, boxName)
 	set theBoxes to my searchedBoxes(accountName, boxName)
+	set bracketed to "<" & theMessageId & ">"
 	tell application id "com.apple.mail"
 		-- Mail's own inbox holds every account's, so it is searched only when
 		-- the call named no account: with one named, searching it would find
@@ -110,7 +113,11 @@ on findMessage(theId, accountName, boxName)
 		if boxName is "" and accountName is "" then set theBoxes to {inbox} & theBoxes
 		repeat with i from 1 to count of theBoxes
 			try
-				set found to (messages of (item i of theBoxes) whose id is theId)
+				if theNumber is not "" then
+					set found to (messages of (item i of theBoxes) whose id is (theNumber as integer))
+				else
+					set found to (messages of (item i of theBoxes) whose message id is theMessageId or message id is bracketed)
+				end if
 				if (count of found) > 0 then return item 1 of found
 			end try
 		end repeat
@@ -140,7 +147,8 @@ on run argv
 	set theSubject to item 2 of argv
 	set theBody to item 3 of argv
 	set theSender to item 4 of argv
-	set {toList, i} to my takeList(argv, 5)
+	set senderAddress to item 5 of argv
+	set {toList, i} to my takeList(argv, 6)
 	set {ccList, i} to my takeList(argv, i)
 	set {bccList, i} to my takeList(argv, i)
 	set {pathList, i} to my takeList(argv, i)
@@ -150,6 +158,15 @@ on run argv
 	end repeat
 	tell application id "com.apple.mail"
 		if (count of (every account whose enabled is true)) is 0 then error number 9004
+		-- Mail sends from its default account, without a word, when no
+		-- account has the sender's address.
+		if theSender is not "" then
+			set known to false
+			repeat with theAccount in (every account)
+				if (email addresses of theAccount) contains senderAddress then set known to true
+			end repeat
+			if not known then error number 9006
+		end if
 		set theMessage to make new outgoing message with properties {subject:theSubject, content:theBody, visible:(not sendNow)}
 		if theSender is not "" then set sender of theMessage to theSender
 		tell theMessage
@@ -172,6 +189,21 @@ on run argv
 		end if
 	end tell
 	return ""
+end run
+`,
+  flag: `${MAIL_HELPERS}
+on run argv
+	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
+	set theIndex to (item 6 of argv) as integer
+	tell application id "com.apple.mail"
+		if (item 5 of argv) is "true" then
+			set flagged status of theMessage to true
+			if theIndex is not -1 then set flag index of theMessage to theIndex
+		else
+			set flagged status of theMessage to false
+		end if
+	end tell
+	return my messageLine(theMessage)
 end run
 `,
   list: `${MAIL_HELPERS}
@@ -228,13 +260,22 @@ on run argv
 	return my joined(out, RS)
 end run
 `,
+  markRead: `${MAIL_HELPERS}
+on run argv
+	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
+	tell application id "com.apple.mail"
+		set read status of theMessage to ((item 5 of argv) is "true")
+	end tell
+	return my messageLine(theMessage)
+end run
+`,
   move: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage((item 1 of argv) as integer, item 2 of argv, item 3 of argv)
+	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
 	tell application id "com.apple.mail"
 		set theAccount to account of mailbox of theMessage
 		try
-			set theBox to my mailboxNamed(theAccount, item 4 of argv)
+			set theBox to my mailboxNamed(theAccount, item 5 of argv)
 		on error number 9002
 			error number 9005
 		end try
@@ -245,7 +286,7 @@ end run
 `,
   read: `${MAIL_HELPERS}
 on run argv
-	set theMessage to my findMessage((item 1 of argv) as integer, item 2 of argv, item 3 of argv)
+	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
 	tell application id "com.apple.mail"
 		set toList to {}
 		repeat with theRecipient in (to recipients of theMessage)
@@ -259,6 +300,34 @@ on run argv
 		set theText to my str(content of theMessage)
 	end tell
 	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentNames, ", ") & US & theText
+end run
+`,
+  reply: `${MAIL_HELPERS}
+on run argv
+	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
+	set sendNow to (item 5 of argv) is "send"
+	set replyAll to (item 6 of argv) is "all"
+	set theBody to item 7 of argv
+	tell application id "com.apple.mail"
+		-- A reply made with its window open, from a process in the
+		-- background, drops the content set afterward, so the window opens
+		-- only once the reply is filled in.
+		set theReply to reply theMessage opening window false reply to all replyAll
+		set quoted to my str(content of theReply)
+		if quoted is "" then
+			set content of theReply to theBody
+		else
+			set content of theReply to theBody & return & return & quoted
+		end if
+		set toList to address of every to recipient of theReply
+		set theSubject to my str(subject of theReply)
+		if sendNow then
+			send theReply
+		else
+			set visible of theReply to true
+		end if
+	end tell
+	return theSubject & US & my joined(toList, ",")
 end run
 `,
   search: `${MAIL_HELPERS}
@@ -382,6 +451,20 @@ on noteWithId(theId)
 		return theNote
 	end tell
 end noteWithId
+
+-- Whether the folder is the account's Recently Deleted, which Notes names in
+-- the person's language and marks in no way its scripting shows.
+on isTrash(theFolder)
+	tell application id "com.apple.Notes"
+		if class of (container of theFolder) is folder then return false
+		set theName to name of theFolder
+	end tell
+	set trashNames to {"Recently Deleted"}
+	try
+		set end of trashNames to localized string "Recently Deleted" in bundle (POSIX file "/System/Library/PrivateFrameworks/NotesShared.framework")
+	end try
+	return trashNames contains theName
+end isTrash
 `;
 
 /** Notes' scripts, by what each does. */
@@ -408,6 +491,34 @@ on run argv
 		set theNote to make new note at theFolder with properties {body:(item 3 of argv)}
 		return (id of theNote) & US & (name of theNote) & US & my folderPath(theFolder) & US & (name of theAccount)
 	end tell
+end run
+`,
+  delete: `${NOTES_HELPERS}
+on run argv
+	set theId to item 1 of argv
+	set theNote to my noteWithId(theId)
+	tell application id "com.apple.Notes"
+		set theFolder to container of theNote
+		set theName to name of theNote
+	end tell
+	-- Deleting a note in Recently Deleted removes it for good.
+	if my isTrash(theFolder) then error number 9016
+	set thePath to my folderPath(theFolder)
+	set accountName to my accountOf(theFolder)
+	tell application id "com.apple.Notes"
+		set folderId to id of theFolder
+		delete theNote
+		try
+			set nowIn to container of note id theId
+			set nowInId to id of nowIn
+			set nowInName to name of nowIn
+		on error
+			set nowInId to ""
+			set nowInName to ""
+		end try
+	end tell
+	if nowInId is folderId then error number 9017
+	return theName & US & thePath & US & accountName & US & nowInName
 end run
 `,
   folders: `${NOTES_HELPERS}
@@ -452,6 +563,33 @@ on run argv
 		end repeat
 	end repeat
 	return my joined(out, RS)
+end run
+`,
+  move: `${NOTES_HELPERS}
+on run argv
+	set theNote to my noteWithId(item 1 of argv)
+	tell application id "com.apple.Notes"
+		set fromFolder to container of theNote
+	end tell
+	if (item 2 of argv) is "" then
+		set theAccount to my accountNamed(my accountOf(fromFolder))
+	else
+		set theAccount to my accountNamed(item 2 of argv)
+	end if
+	set theFolder to my folderAt(theAccount, item 3 of argv)
+	if my isTrash(theFolder) then error number 9018
+	tell application id "com.apple.Notes"
+		set theName to name of theNote
+		move theNote to theFolder
+		-- A note moved to another account is a new note there, under a new id.
+		try
+			set theId to id of theNote
+		on error
+			set theId to ""
+		end try
+		set accountName to name of theAccount
+	end tell
+	return theId & US & theName & US & my folderPath(theFolder) & US & accountName
 end run
 `,
   read: `${NOTES_HELPERS}

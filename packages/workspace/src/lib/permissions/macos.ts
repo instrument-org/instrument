@@ -267,8 +267,8 @@ export async function macosAppCard(
   // What macOS keeps the app from, and what the card opens to let it.
   const [keeps, uses, setting] = automation
     ? [
-        `from controlling ${app.name}, which its search needs,`,
-        `controls ${app.name}, which its search needs`,
+        `from controlling ${app.name},`,
+        `controls ${app.name}`,
         "Automation in System Settings",
       ]
     : [`out of ${app.name},`, `uses ${app.name}`, "the setting"];

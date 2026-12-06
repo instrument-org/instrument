@@ -227,9 +227,7 @@ describe("PermissionAsksFoot", () => {
     ]);
 
     expect(
-      await screen.findByText(
-        "Instrument needs access to control Photos to search it.",
-      ),
+      await screen.findByText("Instrument needs access to control Photos."),
     ).toBeDefined();
     expect(buttons()).toEqual(["Open System Settings", "Don’t allow"]);
   });

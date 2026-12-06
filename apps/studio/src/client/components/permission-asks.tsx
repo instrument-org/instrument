@@ -385,7 +385,7 @@ function PermissionAskCard({
         <p className="mt-0.5 text-[13px] text-muted-foreground">
           {reason ??
             (ask.automation
-              ? `Instrument needs access to control ${name} to search it.`
+              ? `Instrument needs access to control ${name}.`
               : `Instrument needs access to ${name} to finish your task.`)}
         </p>
       ) : null}

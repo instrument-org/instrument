@@ -7,6 +7,7 @@ import { macAppNamed } from "./apps";
 import { type MacAppBackend, type RunResult } from "./backend";
 import * as messagesHistory from "./messages-history";
 import { noteHtml } from "./records";
+import { MUSIC_SCRIPTS } from "./music-app";
 import { macosRefusalIn } from "./refusal";
 import { MAIL_SCRIPTS, MESSAGES_SCRIPTS, NOTES_SCRIPTS } from "./scripts";
 import { createMacAppServer } from "./server";
@@ -496,6 +497,146 @@ describe("Music", () => {
     expect(result.isError).toBeFalsy();
     expect(helper).toEqual([expected]);
   });
+
+  it("gives each song its persistent ID and no link", async () => {
+    const song = {
+      added: null,
+      album: "Blue",
+      artist: "Joni Mitchell",
+      genre: null,
+      id: "1A2B3C4D5E6F7081",
+      kind: "song",
+      lastPlayed: null,
+      plays: 3,
+      rating: null,
+      seconds: 200,
+      title: "River",
+      year: 1971,
+    };
+    const { backend } = recording(ok(JSON.stringify([song])));
+    const client = await connect("apple-music", backend);
+    const result = await client.callTool({ arguments: {}, name: "find_songs" });
+    expect(result.structuredContent).toEqual({
+      songs: [{ ...song, link: null }],
+    });
+  });
+
+  it.each([
+    [
+      "play",
+      { song: "1A2B3C4D5E6F7081" },
+      MUSIC_SCRIPTS.play,
+      ["song", "1A2B3C4D5E6F7081"],
+    ],
+    [
+      "play",
+      { playlist: "Running" },
+      MUSIC_SCRIPTS.play,
+      ["playlist", "Running"],
+    ],
+    ["play", {}, MUSIC_SCRIPTS.play, ["resume", ""]],
+    ["pause", {}, MUSIC_SCRIPTS.control, ["pause"]],
+    ["next_track", {}, MUSIC_SCRIPTS.control, ["next"]],
+    ["previous_track", {}, MUSIC_SCRIPTS.control, ["previous"]],
+    ["now_playing", {}, MUSIC_SCRIPTS.control, ["now"]],
+    [
+      "add_to_playlist",
+      { playlist: "Running", songs: ["1A2B3C4D5E6F7081", "00000000000000FF"] },
+      MUSIC_SCRIPTS.addToPlaylist,
+      ["Running", "1A2B3C4D5E6F7081", "00000000000000FF"],
+    ],
+  ])("%s %j runs Music's script", async (tool, args, script, values) => {
+    const { backend, helper, scripts } = recording(ok(""));
+    const client = await connect("apple-music", backend);
+    const result = await client.callTool({ arguments: args, name: tool });
+    expect(result.isError).toBeFalsy();
+    expect(helper).toEqual([]);
+    expect(scripts).toEqual([{ script, values }]);
+  });
+
+  it("says what is playing", async () => {
+    const { backend } = recording(
+      ok(
+        [
+          "playing",
+          "1A2B3C4D5E6F7081",
+          "River",
+          "Joni Mitchell",
+          "Blue",
+          "200",
+          "42",
+        ].join(US),
+      ),
+    );
+    const client = await connect("apple-music", backend);
+    const result = await client.callTool({
+      arguments: {},
+      name: "now_playing",
+    });
+    expect(result.structuredContent).toEqual({
+      position: 42,
+      state: "playing",
+      track: {
+        album: "Blue",
+        artist: "Joni Mitchell",
+        id: "1A2B3C4D5E6F7081",
+        link: null,
+        seconds: 200,
+        title: "River",
+      },
+    });
+    expect(result.content).toEqual([
+      { text: 'Playing "River" by Joni Mitchell.', type: "text" },
+    ]);
+  });
+
+  it("names the songs Music's library doesn't have", async () => {
+    const { backend } = recording(
+      ok(["Running", "1", "00000000000000FF"].join(US)),
+    );
+    const client = await connect("apple-music", backend);
+    const result = await client.callTool({
+      arguments: {
+        playlist: "running",
+        songs: ["1A2B3C4D5E6F7081", "00000000000000FF"],
+      },
+      name: "add_to_playlist",
+    });
+    expect(result.structuredContent).toEqual({
+      added: 1,
+      missing: ["00000000000000FF"],
+      playlist: "Running",
+    });
+  });
+
+  it("refuses a song and a playlist together, before anything runs", async () => {
+    const { backend, scripts } = recording(ok(""));
+    const client = await connect("apple-music", backend);
+    const result = await client.callTool({
+      arguments: { playlist: "Running", song: "1A2B3C4D5E6F7081" },
+      name: "play",
+    });
+    expect(result.isError).toBe(true);
+    expect(scripts).toEqual([]);
+  });
+
+  // Playback controls Music under Automation, a permission apart from the
+  // library's, so the refusal names it.
+  it("names Automation when macOS refuses playback", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr:
+        "execution error: Not authorized to send Apple events to Music. (-1743)",
+      stdout: "",
+    });
+    const client = await connect("apple-music", backend);
+    const result = await client.callTool({ arguments: {}, name: "pause" });
+    expect(macosRefusalIn(result._meta)).toEqual({
+      automation: true,
+      bundleId: "com.apple.Music",
+      reason: "denied",
+    });
+  });
 });
 
 describe("a stopped call", () => {
@@ -549,9 +690,85 @@ describe("the scripted apps' values", () => {
     [
       "apple-mail",
       "move_message",
-      { account: "iCloud", id: 4242, mailbox: "INBOX", to_mailbox: "Archive" },
+      {
+        account: "iCloud",
+        id: "4242",
+        mailbox: "INBOX",
+        to_mailbox: "Archive",
+      },
       MAIL_SCRIPTS.move,
-      ["4242", "iCloud", "INBOX", "Archive"],
+      ["4242", "", "iCloud", "INBOX", "Archive"],
+    ],
+    [
+      "apple-mail",
+      "read_message",
+      { id: "<CAF1x=abc@mail.example.com>" },
+      MAIL_SCRIPTS.read,
+      ["", "CAF1x=abc@mail.example.com", "", ""],
+    ],
+    [
+      "apple-mail",
+      "set_flag",
+      {
+        account: "iCloud",
+        color: "green",
+        flagged: true,
+        id: "CAF1x=abc@mail.example.com",
+        mailbox: "INBOX",
+      },
+      MAIL_SCRIPTS.flag,
+      ["", "CAF1x=abc@mail.example.com", "iCloud", "INBOX", "true", "3"],
+    ],
+    [
+      "apple-mail",
+      "set_flag",
+      { flagged: false, id: "CAF1x=abc@mail.example.com" },
+      MAIL_SCRIPTS.flag,
+      ["", "CAF1x=abc@mail.example.com", "", "", "false", "-1"],
+    ],
+    [
+      "apple-mail",
+      "mark_read",
+      { id: "CAF1x=abc@mail.example.com", read: false },
+      MAIL_SCRIPTS.markRead,
+      ["", "CAF1x=abc@mail.example.com", "", "", "false"],
+    ],
+    [
+      "apple-mail",
+      "reply_message",
+      { body: "Thursday works.\n", id: "CAF1x=abc@mail.example.com" },
+      MAIL_SCRIPTS.reply,
+      [
+        "",
+        "CAF1x=abc@mail.example.com",
+        "",
+        "",
+        "draft",
+        "sender",
+        "Thursday works.",
+      ],
+    ],
+    [
+      "apple-mail",
+      "reply_message",
+      {
+        account: "Work",
+        all: true,
+        body: "Thursday works.",
+        id: "CAF1x=abc@mail.example.com",
+        mailbox: "INBOX",
+        send: true,
+      },
+      MAIL_SCRIPTS.reply,
+      [
+        "",
+        "CAF1x=abc@mail.example.com",
+        "Work",
+        "INBOX",
+        "send",
+        "all",
+        "Thursday works.",
+      ],
     ],
     [
       "apple-mail",
@@ -568,6 +785,7 @@ describe("the scripted apps' values", () => {
         "draft",
         "Late",
         "Running late.",
+        "me@example.com",
         "me@example.com",
         "2",
         "sam@example.com",
@@ -591,6 +809,7 @@ describe("the scripted apps' values", () => {
         "send",
         "",
         "Attached.\n",
+        "",
         "",
         "1",
         "sam@example.com",
@@ -622,6 +841,20 @@ describe("the scripted apps' values", () => {
       { id: "x-coredata://1/ICNote/p7", text: "limes" },
       NOTES_SCRIPTS.append,
       ["x-coredata://1/ICNote/p7", "<div>limes</div>"],
+    ],
+    [
+      "apple-notes",
+      "move_note",
+      { folder: "Recipes/Done", id: "x-coredata://1/ICNote/p7" },
+      NOTES_SCRIPTS.move,
+      ["x-coredata://1/ICNote/p7", "", "Recipes/Done"],
+    ],
+    [
+      "apple-notes",
+      "delete_note",
+      { id: "x-coredata://1/ICNote/p7" },
+      NOTES_SCRIPTS.delete,
+      ["x-coredata://1/ICNote/p7"],
     ],
     [
       "apple-messages",
@@ -667,22 +900,24 @@ describe("the scripted apps' values", () => {
     expect(scripts).toEqual([]);
   });
 
-  it("lists messages newest first", async () => {
-    const line = (id: string, date: string) =>
+  it("lists messages newest first, each by its Message-ID with a link to it", async () => {
+    const line = (number: string, date: string, messageId: string) =>
       [
-        id,
+        number,
         "iCloud",
         "INBOX",
         date,
         "Sam <sam@example.com>",
         "Hi",
         "false",
+        "true",
+        messageId,
       ].join(US);
     const { backend } = recording(
       ok(
         [
-          line("1", "2026-10-01T09:00:00"),
-          line("2", "2026-10-02T09:00:00"),
+          line("1", "2026-10-01T09:00:00", "<a+b=c@mail.example.com>"),
+          line("2", "2026-10-02T09:00:00", ""),
         ].join(RS),
       ),
     );
@@ -692,9 +927,72 @@ describe("the scripted apps' values", () => {
       name: "list_messages",
     });
     const { messages } = result.structuredContent as {
-      messages: { id: number }[];
+      messages: { flagged: boolean; id: string; link: string | null }[];
     };
-    expect(messages.map((message) => message.id)).toEqual([2, 1]);
+    // One without a Message-ID goes by Mail's own number for it.
+    expect(
+      messages.map(({ flagged, id, link }) => ({ flagged, id, link })),
+    ).toEqual([
+      { flagged: true, id: "2", link: null },
+      {
+        flagged: true,
+        id: "a+b=c@mail.example.com",
+        link: "message://%3Ca%2Bb%3Dc%40mail.example.com%3E",
+      },
+    ]);
+  });
+
+  it("refuses to send a reply with no body, before anything runs", async () => {
+    const { backend, scripts } = recording(ok(""));
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { body: " ", id: "abc@mail.example.com", send: true },
+      name: "reply_message",
+    });
+    expect(result.isError).toBe(true);
+    expect(scripts).toEqual([]);
+  });
+
+  it("says when no account has the address to send from", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr: "execution error: An error of type 9006 has occurred. (9006)",
+      stdout: "",
+    });
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: {
+        body: "Hi",
+        from: "Me <me@elsewhere.example.com>",
+        to: ["sam@example.com"],
+      },
+      name: "send_message",
+    });
+    expect(result.content).toEqual([
+      {
+        text: "no account in Mail has the address me@elsewhere.example.com. list_accounts lists each account's addresses.",
+        type: "text",
+      },
+    ]);
+  });
+
+  it.each([
+    [9016, "already in Recently Deleted"],
+    [9017, "still in its folder"],
+    [9014, "only the person can delete it"],
+  ])("says why Notes didn't delete a note: %s", async (code, words) => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr: `execution error: An error of type ${code} has occurred. (${code})`,
+      stdout: "",
+    });
+    const client = await connect("apple-notes", backend);
+    const result = await client.callTool({
+      arguments: { id: "x-coredata://1/ICNote/p7" },
+      name: "delete_note",
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain(words);
   });
 
   it("says what the script's own error means", async () => {
@@ -706,12 +1004,12 @@ describe("the scripted apps' values", () => {
     });
     const client = await connect("apple-mail", backend);
     const result = await client.callTool({
-      arguments: { id: 7 },
+      arguments: { id: "7" },
       name: "read_message",
     });
     expect(result.content).toEqual([
       {
-        text: "no message has the id 7. Ids come from list_messages and search_messages.",
+        text: 'no message has the id "7". Ids come from list_messages and search_messages.',
         type: "text",
       },
     ]);

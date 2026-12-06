@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-06T15:30:44.096Z",
-  "entriesHash": "fa8114d678138dfc",
+  "revision": "2026-12-06T15:45:37.177Z",
+  "entriesHash": "399872e58a24d51a",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -1366,7 +1366,7 @@
           "format": "mac-app",
           "name": "Mail",
           "bundleId": "com.apple.mail",
-          "limits": "It lists, searches, and reads messages, opens a new message in Mail for the person to send, sends one, and moves messages between mailboxes. It can't flag a message or save its attachments, and a reply goes out as a new message rather than in its thread."
+          "limits": "It lists, searches, and reads messages, opens a new message or a reply in Mail for the person to send, sends one, flags messages, marks them read or unread, and moves them between mailboxes. It can't save a message's attachments."
         }
       ],
       "macBundleIds": ["com.apple.mail"],
@@ -1425,7 +1425,7 @@
           "format": "mac-app",
           "name": "Notes",
           "bundleId": "com.apple.Notes",
-          "limits": "It lists, searches, reads, creates, and adds to notes. It can't delete or move a note, open a locked one, or add to one that has attachments."
+          "limits": "It lists, searches, reads, creates, adds to, moves, and deletes notes. It can't open or change a locked one, or add to one that has attachments."
         }
       ],
       "macBundleIds": ["com.apple.Notes"],
@@ -1444,7 +1444,7 @@
         "Which songs have I played the most?",
         "What did I add to my library lately?"
       ],
-      "description": "The Mac's own Music library, with its playlists, plays and ratings. macOS asks once before Instrument reads your music.",
+      "description": "The Mac's own Music library, with its playlists, plays and ratings, and its player. macOS asks once before Instrument reads your music, and once before it controls Music.",
       "domain": "apple.com",
       "authMethods": [],
       "interfaces": [
@@ -1452,7 +1452,7 @@
           "format": "mac-app",
           "name": "Music",
           "bundleId": "com.apple.Music",
-          "limits": "It lists playlists and finds songs by search, artist, album, genre or playlist, with plays, ratings and when each was played. It can't play music or change the library."
+          "limits": "It lists playlists and finds songs by search, artist, album, genre or playlist, with plays, ratings and when each was played. It plays, pauses and skips, says what is playing, and adds songs to the person's own playlists. Playback takes macOS's permission to control Music."
         }
       ],
       "macBundleIds": ["com.apple.Music"],

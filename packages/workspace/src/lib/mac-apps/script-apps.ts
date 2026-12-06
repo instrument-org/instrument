@@ -41,8 +41,10 @@ const Mailbox = z.string().min(1).optional().meta({
 const MessageSchema = z.object({
   account: z.string(),
   date: z.string().nullable(),
+  flagged: z.boolean(),
   from: z.string(),
-  id: z.number(),
+  id: z.string(),
+  link: z.string().nullable(),
   mailbox: z.string(),
   read: z.boolean(),
   subject: z.string(),
@@ -50,19 +52,43 @@ const MessageSchema = z.object({
 
 type Message = z.output<typeof MessageSchema>;
 
-/** One message as the scripts' `messageLine` writes it. */
+/** How many fields the scripts' `messageLine` writes. */
+const MESSAGE_FIELDS = 9;
+
+/**
+ * One message as the scripts' `messageLine` writes it. Its id is its
+ * Message-ID, which names it in every mailbox Mail shows it in, or for one
+ * without, Mail's own number for it.
+ */
 function messageOf(fields: string[]): Message {
-  const [id, account, mailbox, date, from, subject, read] = fields;
+  const [number, account, mailbox, date, from, subject, read, flagged, rfcId] =
+    fields;
+  const messageId = (rfcId ?? "").replace(/^<(.*)>$/, "$1");
   return {
     account: account ?? "",
     date: localIso(date ?? ""),
+    flagged: flagged === "true",
     from: from ?? "",
-    id: Number(id),
+    id: messageId || (number ?? ""),
+    link: messageId ? `message://%3C${encodeURIComponent(messageId)}%3E` : null,
     mailbox: mailbox ?? "",
     read: read === "true",
     subject: subject ?? "",
   };
 }
+
+/**
+ * A message's id as Mail's scripts find it: Mail's own number for it, or
+ * its Message-ID, the other one empty.
+ */
+function idArgs(id: string): [string, string] {
+  return /^\d+$/.test(id) ? [id, ""] : ["", id.replace(/^<(.*)>$/, "$1")];
+}
+
+const MessageId = z.string().min(1).meta({
+  description:
+    "The message's id, as list_messages or search_messages printed it.",
+});
 
 /** Messages newest first, at most `limit` of them. */
 function messagesOf(output: string, limit: number): Message[] {
@@ -100,7 +126,7 @@ function mailPlaceErrors({
 
 /** Where a call looked for a message it could not find, said for the agent. */
 function messageNotFound(
-  id: number,
+  id: string,
   place: { account: string; mailbox: string },
 ) {
   const where = place.mailbox
@@ -108,8 +134,19 @@ function messageNotFound(
     : place.account
       ? ` in ${place.account}`
       : "";
-  return `no message has the id ${id}${where}. Ids come from list_messages and search_messages.`;
+  return `no message has the id "${id}"${where}. Ids come from list_messages and search_messages.`;
 }
+
+/** Mail's flag colors, in the order of its flag index. */
+const FLAG_COLORS = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+  "gray",
+] as const;
 
 const ComposeInput = {
   attachments: z.array(z.string().min(1)).optional().meta({
@@ -123,6 +160,11 @@ const ComposeInput = {
   }),
   subject: z.string().optional(),
 };
+
+/** The address in `Name <address>`, or the whole of what was given. */
+function addressIn(from: string): string {
+  return /<([^>]+)>/.exec(from)?.[1] ?? from;
+}
 
 /** A new message in Mail, opened for the person or sent now. */
 async function compose(
@@ -155,6 +197,7 @@ async function compose(
       // empty message lacks.
       files.length > 0 ? `${text}\n` : text,
       input.from ?? "",
+      addressIn(input.from ?? ""),
       ...listArgs(to),
       ...listArgs(input.cc ?? []),
       ...listArgs(input.bcc ?? []),
@@ -162,6 +205,7 @@ async function compose(
     ],
     {
       9004: "Mail has no account to send from on this Mac. The person adds one in Mail's settings.",
+      9006: `no account in Mail has the address ${addressIn(input.from ?? "")}. list_accounts lists each account's addresses.`,
     },
   );
   const titled = subject ? ` "${subject}"` : "";
@@ -179,7 +223,7 @@ async function compose(
 
 export const MAIL_APP: MacAppDefinition = {
   about:
-    "Mail on this Mac, with every account added to it, Gmail and Exchange ones included. It can't flag a message or save its attachments, and a reply goes out as a new message rather than in its thread.",
+    "Mail on this Mac, with every account added to it, Gmail and Exchange ones included. It can't save a message's attachments.",
   bundleId: "com.apple.mail",
   name: "Mail",
   server: "apple-mail",
@@ -307,7 +351,7 @@ export const MAIL_APP: MacAppDefinition = {
         "One message whole: who it is from and to, when it came, the names of its attachments, and its text. Passing the account and mailbox list_messages or search_messages printed finds it faster.",
       input: {
         account: MailAccount,
-        id: z.int().nonnegative(),
+        id: MessageId,
         mailbox: Mailbox,
       },
       name: "read_message",
@@ -325,12 +369,13 @@ export const MAIL_APP: MacAppDefinition = {
         const output = await runScript(
           context,
           MAIL_SCRIPTS.read,
-          [String(input.id), place.account, place.mailbox],
+          [...idArgs(input.id), place.account, place.mailbox],
           { ...mailPlaceErrors(place), 9003: messageNotFound(input.id, place) },
         );
-        const fields = parseRecordWithText(output, 11);
+        const fields = parseRecordWithText(output, MESSAGE_FIELDS + 4);
         const message = messageOf(fields);
-        const [to = "", cc = "", attachments = "", text = ""] = fields.slice(7);
+        const [to = "", cc = "", attachments = "", text = ""] =
+          fields.slice(MESSAGE_FIELDS);
         return {
           structured: {
             message: {
@@ -388,19 +433,19 @@ export const MAIL_APP: MacAppDefinition = {
         "Move a message to another mailbox of its own account, such as Archive or Trash. account and mailbox say where it is now, as list_messages printed them.",
       input: {
         account: MailAccount,
-        id: z.int().nonnegative(),
+        id: MessageId,
         mailbox: Mailbox,
         to_mailbox: z.string().min(1),
       },
       name: "move_message",
-      output: { account: z.string(), id: z.number(), mailbox: z.string() },
+      output: { account: z.string(), id: z.string(), mailbox: z.string() },
       readOnly: false,
       run: async (input, context) => {
         const place = placeOf(input);
         const output = await runScript(
           context,
           MAIL_SCRIPTS.move,
-          [String(input.id), place.account, place.mailbox, input.to_mailbox],
+          [...idArgs(input.id), place.account, place.mailbox, input.to_mailbox],
           {
             ...mailPlaceErrors(place),
             9003: messageNotFound(input.id, place),
@@ -412,6 +457,124 @@ export const MAIL_APP: MacAppDefinition = {
         return {
           structured: { account, id: input.id, mailbox },
           text: `Moved message ${input.id} to ${mailbox}${account ? ` in ${account}` : ""}.`,
+        };
+      },
+    }),
+    defineTool({
+      description:
+        "Flag a message, in a color if given, or take its flag off. account and mailbox say where it is, as list_messages printed them.",
+      input: {
+        account: MailAccount,
+        color: z.enum(FLAG_COLORS).optional(),
+        flagged: z.boolean(),
+        id: MessageId,
+        mailbox: Mailbox,
+      },
+      name: "set_flag",
+      output: { message: MessageSchema },
+      readOnly: false,
+      run: async (input, context) => {
+        const place = placeOf(input);
+        const output = await runScript(
+          context,
+          MAIL_SCRIPTS.flag,
+          [
+            ...idArgs(input.id),
+            place.account,
+            place.mailbox,
+            String(input.flagged),
+            String(input.color ? FLAG_COLORS.indexOf(input.color) : -1),
+          ],
+          { ...mailPlaceErrors(place), 9003: messageNotFound(input.id, place) },
+        );
+        const message = messageOf(parseRecords(output)[0] ?? []);
+        return {
+          structured: { message },
+          text: `${input.flagged ? `Flagged${input.color ? ` ${input.color}` : ""}` : "Took the flag off"}: "${message.subject}".`,
+        };
+      },
+    }),
+    defineTool({
+      description:
+        "Mark a message read or unread. account and mailbox say where it is, as list_messages printed them.",
+      input: {
+        account: MailAccount,
+        id: MessageId,
+        mailbox: Mailbox,
+        read: z.boolean(),
+      },
+      name: "mark_read",
+      output: { message: MessageSchema },
+      readOnly: false,
+      run: async (input, context) => {
+        const place = placeOf(input);
+        const output = await runScript(
+          context,
+          MAIL_SCRIPTS.markRead,
+          [
+            ...idArgs(input.id),
+            place.account,
+            place.mailbox,
+            String(input.read),
+          ],
+          { ...mailPlaceErrors(place), 9003: messageNotFound(input.id, place) },
+        );
+        const message = messageOf(parseRecords(output)[0] ?? []);
+        return {
+          structured: { message },
+          text: `Marked "${message.subject}" ${input.read ? "read" : "unread"}.`,
+        };
+      },
+    }),
+    defineTool({
+      description:
+        "Reply to a message in its thread, from the account it came to: opened in Mail for the person to look over and send themselves, or sent now with send. Send only what the person asked you to send, worded as they saw it. account and mailbox say where the message is, as list_messages printed them.",
+      input: {
+        account: MailAccount,
+        all: z.boolean().optional().meta({
+          description:
+            "Reply to everyone the message went to, not only its sender.",
+        }),
+        body: z.string(),
+        id: MessageId,
+        mailbox: Mailbox,
+        send: z.boolean().optional(),
+      },
+      name: "reply_message",
+      output: {
+        sent: z.boolean(),
+        subject: z.string(),
+        to: z.array(z.string()),
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const place = placeOf(input);
+        const sendNow = input.send === true;
+        const text = input.body.replace(/[\r\n]+$/, "");
+        if (sendNow && text.trim() === "") {
+          throw new ToolRefusal("reply_message needs a body to send.");
+        }
+        const output = await runScript(
+          context,
+          MAIL_SCRIPTS.reply,
+          [
+            ...idArgs(input.id),
+            place.account,
+            place.mailbox,
+            sendNow ? "send" : "draft",
+            input.all === true ? "all" : "sender",
+            text,
+          ],
+          { ...mailPlaceErrors(place), 9003: messageNotFound(input.id, place) },
+        );
+        const [subject = "", recipients = ""] = parseRecords(output)[0] ?? [];
+        const to = recipients.split(",").filter(Boolean);
+        const toWhom = to.length > 0 ? ` to ${to.join(", ")}` : "";
+        return {
+          structured: { sent: sendNow, subject, to },
+          text: sendNow
+            ? `Mail is sending the reply "${subject}"${toWhom}.`
+            : `Opened the reply "${subject}"${toWhom} in Mail for the person to look over and send.`,
         };
       },
     }),
@@ -434,6 +597,9 @@ const NoteSchema = z.object({
   account: z.string(),
   folder: z.string(),
   id: z.string(),
+  // Notes opens a note by a link only with an identifier its scripting
+  // doesn't give.
+  link: z.null(),
   locked: z.boolean(),
   modified: z.string().nullable(),
   name: z.string(),
@@ -448,6 +614,7 @@ function noteOf(fields: string[]): Note {
     account: account ?? "",
     folder: folder ?? "",
     id: id ?? "",
+    link: null,
     locked: locked === "true",
     modified: localIso(modified ?? ""),
     name: name ?? "",
@@ -472,17 +639,20 @@ function notesPlaceErrors(
   };
 }
 
-function noteErrors(id: string): Record<number, string> {
+function noteErrors(
+  id: string,
+  locked = "that note is locked, so only the person can open it, in Notes.",
+): Record<number, string> {
   return {
     9013: `no note has the id "${id}". Ids come from list_notes and search_notes.`,
-    9014: "that note is locked, so only the person can open it, in Notes.",
+    9014: locked,
     9015: "that note has attachments, which adding to it through Notes' scripting would drop. Make a new note instead, or ask the person to add to it.",
   };
 }
 
 export const NOTES_APP: MacAppDefinition = {
   about:
-    "Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read or changed, and a note with attachments can't be added to.",
+    "Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read, changed, moved or deleted, and a note with attachments can't be added to.",
   bundleId: "com.apple.Notes",
   name: "Notes",
   server: "apple-notes",
@@ -666,6 +836,89 @@ export const NOTES_APP: MacAppDefinition = {
         };
       },
     }),
+    defineTool({
+      description:
+        "Move a note to another folder, by the id list_notes or search_notes printed. Out of Recently Deleted, this puts a deleted note back.",
+      input: {
+        account: z.string().min(1).optional().meta({
+          description:
+            "The folder's account, by its name; the note's own when left out.",
+        }),
+        folder: z.string().min(1).meta({
+          description:
+            "A folder as a path from its account, as list_folders prints it (Work/Clients).",
+        }),
+        id: z.string().min(1),
+      },
+      name: "move_note",
+      output: {
+        note: NoteSchema.pick({
+          account: true,
+          folder: true,
+          id: true,
+          name: true,
+        }),
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const account = input.account ?? "";
+        const output = await runScript(
+          context,
+          NOTES_SCRIPTS.move,
+          [input.id, account, input.folder],
+          {
+            ...noteErrors(
+              input.id,
+              "that note is locked, so only the person can move it, in Notes.",
+            ),
+            ...notesPlaceErrors(account, input.folder),
+            9012: `${account ? `"${account}"` : "The note's account"} has no folder "${input.folder}". list_folders lists them.`,
+            9018: "that folder is Recently Deleted; delete_note puts a note there.",
+          },
+        );
+        const [
+          id = "",
+          name = "",
+          folder = input.folder,
+          accountName = account,
+        ] = parseRecords(output)[0] ?? [];
+        return {
+          structured: { note: { account: accountName, folder, id, name } },
+          text: `Moved "${name}" to ${accountName ? `${accountName} › ` : ""}${folder}.${id ? ` Its id is ${id}.` : ""}`,
+        };
+      },
+    }),
+    defineTool({
+      description:
+        "Delete a note, by the id list_notes or search_notes printed: Notes moves it to Recently Deleted, where the person can still get it back. A note already in Recently Deleted is refused, since deleting it there removes it for good.",
+      input: { id: z.string().min(1) },
+      name: "delete_note",
+      output: {
+        note: NoteSchema.pick({ account: true, folder: true, name: true }),
+      },
+      readOnly: false,
+      run: async (input, context) => {
+        const output = await runScript(
+          context,
+          NOTES_SCRIPTS.delete,
+          [input.id],
+          {
+            ...noteErrors(
+              input.id,
+              "that note is locked, so only the person can delete it, in Notes.",
+            ),
+            9016: "that note is already in Recently Deleted, where deleting it would remove it for good. Only the person does that, in Notes.",
+            9017: "Notes didn't delete that note: it is still in its folder.",
+          },
+        );
+        const [name = "", folder = "", account = "", nowIn = ""] =
+          parseRecords(output)[0] ?? [];
+        return {
+          structured: { note: { account, folder, name } },
+          text: `Deleted "${name}" from ${account ? `${account} › ` : ""}${folder}.${nowIn ? ` It is in ${nowIn}.` : ""}`,
+        };
+      },
+    }),
   ],
 };
 
@@ -759,6 +1012,46 @@ async function readHistory<T extends Record<string, unknown>>(
   }
 }
 
+/** How long, and how often, Messages' history is looked in for a message just sent. */
+const SENT_CHECK_MS = 500;
+const SENT_CHECKS = 16;
+
+/**
+ * Whether a message just sent turned up in its conversation in Messages'
+ * history, looked for until it does or a few seconds pass; null where the
+ * history can't be read, so there is nothing to tell.
+ */
+async function sentInHistory(
+  context: ToolContext,
+  sent: { since: Date; text: string; to: string },
+): Promise<boolean | null> {
+  const { backend, signal } = context;
+  const reads = backend.messagesHistory;
+  let database;
+  try {
+    database = reads.openMessages(
+      backend.messagesDatabase,
+      backend.macosVersion,
+    );
+  } catch {
+    return null;
+  }
+  try {
+    for (let check = 0; check < SENT_CHECKS; check++) {
+      if (reads.sentMessageFound(database, sent)) {
+        return true;
+      }
+      if (signal?.aborted) {
+        return null;
+      }
+      await new Promise((resolve) => setTimeout(resolve, SENT_CHECK_MS));
+    }
+    return false;
+  } finally {
+    database.close();
+  }
+}
+
 export const MESSAGES_APP: MacAppDefinition = {
   about:
     "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, tell the person that first, in a sentence, before any screenshot, export or file-picker fallback, and let them choose. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
@@ -791,6 +1084,7 @@ export const MESSAGES_APP: MacAppDefinition = {
           z.object({
             awaitingReply: z.boolean(),
             id: z.number(),
+            link: z.string().nullable(),
             lastMessage: z
               .object({
                 ...SENDER,
@@ -913,10 +1207,16 @@ export const MESSAGES_APP: MacAppDefinition = {
           .meta({ description: "A phone number or an email." }),
       },
       name: "send_message",
-      output: { sms: z.boolean(), to: z.string() },
+      output: {
+        inHistory: z.boolean().nullable(),
+        sms: z.boolean(),
+        to: z.string(),
+      },
       readOnly: false,
       run: async (input, context) => {
         const sms = input.sms === true;
+        // A second back, since Messages' dates and this clock round apart.
+        const since = new Date(Date.now() - 1000);
         await runScript(
           context,
           MESSAGES_SCRIPTS.send,
@@ -927,9 +1227,17 @@ export const MESSAGES_APP: MacAppDefinition = {
               : "Messages has no iMessage account on this Mac. The person signs in to iMessage in Messages' settings.",
           },
         );
+        const inHistory = await sentInHistory(context, {
+          since,
+          text: input.text,
+          to: input.to,
+        });
         return {
-          structured: { sms, to: input.to },
-          text: `Messages is sending it to ${input.to} ${sms ? "as a text" : "by iMessage"}.`,
+          structured: { inHistory, sms, to: input.to },
+          text:
+            inHistory === false
+              ? `Messages said it sent it, but it isn't in the conversation with ${input.to} in Messages' history, so it may not have gone. Tell the person, and have them look in Messages before sending it again.`
+              : `Messages is sending it to ${input.to} ${sms ? "as a text" : "by iMessage"}.`,
         };
       },
     }),

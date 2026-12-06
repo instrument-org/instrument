@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   type FixtureMessage,
@@ -13,7 +13,12 @@ import {
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type RunResult } from "./backend";
 import * as messagesHistory from "./messages-history";
-import { appleDate, linksIn, messagesAccessRefusal } from "./messages-history";
+import {
+  appleDate,
+  linksIn,
+  messagesAccessRefusal,
+  sentMessageFound,
+} from "./messages-history";
 import { handleKey, sameHandle } from "./messages-people";
 import { MESSAGES_APP } from "./script-apps";
 import { createMacAppServer } from "./server";
@@ -299,6 +304,7 @@ describe("list_conversations", () => {
           awaitingReply: false,
           id: 3,
           lastMessage: { from: "me", text: "" },
+          link: null,
           messages: 2,
           name: "Concert crew",
           participants: [
@@ -312,9 +318,16 @@ describe("list_conversations", () => {
           awaitingReply: true,
           id: 2,
           lastMessage: { from: ROBIN, fromName: "Robin Park", text: "lunch?" },
+          link: `imessage://${ROBIN}`,
           unread: 1,
         },
-        { awaitingReply: true, id: 1, messages: 4, unread: 1 },
+        {
+          awaitingReply: true,
+          id: 1,
+          link: `imessage://${SCOTT}`,
+          messages: 4,
+          unread: 1,
+        },
       ],
     });
   });
@@ -583,5 +596,83 @@ describe("edge cases on a real history's shapes", () => {
         text: expect.stringContaining("could not be read just now"),
       }),
     ]);
+  });
+});
+
+describe("a message just sent", () => {
+  it.each([
+    ["(615) 555-0100", "love it", "2026-11-01T12:00:00Z", true],
+    [SCOTT, "love it", "2026-11-01T12:06:00Z", false],
+    [ROBIN, "love it", "2026-11-01T12:00:00Z", false],
+    [SCOTT, "love", "2026-11-01T12:00:00Z", false],
+  ])(
+    "is found in the conversation with %s by its text %j since %s: %s",
+    (to, text, since, found) => {
+      const opened = new DatabaseSync(database, { readOnly: true });
+      try {
+        expect(
+          sentMessageFound(opened, { since: new Date(since), text, to }),
+        ).toBe(found);
+      } finally {
+        opened.close();
+      }
+    },
+  );
+
+  /** send_message on a server whose script, when `writes`, puts the sent message in the history. */
+  async function send(writes: boolean) {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await createMacAppServer(MESSAGES_APP, {
+      messagesDatabase: database,
+      messagesHistory,
+      script: (_script, values) => {
+        if (writes) {
+          const history = new DatabaseSync(database);
+          const nanos =
+            BigInt(Math.round(Date.now() / 1000 - 978_307_200)) *
+            1_000_000_000n;
+          const row = history
+            .prepare(
+              "INSERT INTO message (guid, text, date, is_from_me) VALUES ('sent', ?, ?, 1)",
+            )
+            .run(values[2] ?? "", nanos);
+          history
+            .prepare("INSERT INTO chat_message_join VALUES (2, ?, ?)")
+            .run(row.lastInsertRowid, nanos);
+          history.close();
+        }
+        return Promise.resolve(ok(""));
+      },
+    }).connect(serverSide);
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(clientSide);
+    clients.push(client);
+    return client.callTool({
+      arguments: { text: "Running late", to: ROBIN },
+      name: "send_message",
+    });
+  }
+
+  it("says nothing more once it is in the conversation", async () => {
+    const result = await send(true);
+    expect(result.structuredContent).toEqual({
+      inHistory: true,
+      sms: false,
+      to: ROBIN,
+    });
+  });
+
+  // On macOS 26 Messages can report a send it never made.
+  it("says it may not have gone when it never turns up", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const sent = send(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const result = await sent;
+      expect(result.structuredContent).toMatchObject({ inHistory: false });
+      expect(JSON.stringify(result.content)).toContain("may not have gone");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

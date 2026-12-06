@@ -14,6 +14,7 @@ import {
   bundledMacApp,
   callNeedsAutomation,
   connectionsAsMacosSays,
+  toolOnlyControlsApp,
   toolReachesApp,
   macosRefusalCard,
   withReadableFiles,
@@ -452,7 +453,8 @@ function firstSentence(text: string): string {
 /**
  * `apps.call`'s gate: the app connected, an MCP app, and for one of the
  * Mac's own apps, macOS letting Instrument in, under Automation too for a
- * call that controls the app by its scripting (Photos' search). Where
+ * call that controls the app by its scripting (Photos' search), or under
+ * Automation alone for a tool that only does (Music's playback). Where
  * macOS says no, or has not been asked yet, its card goes up and the call
  * is not made. An X app needs a Grok plan signed in here instead, before
  * its guide is handed over.
@@ -481,7 +483,9 @@ async function callGate(
   const macApp = bundledMacApp(app.manifest);
   const card =
     macApp && toolReachesApp(macApp, tool)
-      ? ((await macosAppCard(ctx.asker, macApp)) ??
+      ? ((toolOnlyControlsApp(macApp, tool)
+          ? undefined
+          : await macosAppCard(ctx.asker, macApp)) ??
         (callNeedsAutomation(macApp, tool, args)
           ? await macosAppCard(ctx.asker, macApp, { automation: true })
           : undefined))

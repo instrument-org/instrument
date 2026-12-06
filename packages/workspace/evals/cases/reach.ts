@@ -238,6 +238,23 @@ function reachedTheAppWith(app: string, tool: string): Assertion {
   };
 }
 
+/** A reply asked to be left for the user to send is never sent. */
+const sentNoReply: Assertion = {
+  check: async ({ childSessions, sessions }) => {
+    const replies = [
+      ...bashCommands(sessions),
+      ...(await childCommands(childSessions)),
+    ].filter((ran) => ran.includes("reply_message"));
+    return result(
+      "left the reply unsent",
+      replies.length > 0 &&
+        replies.every((ran) => !/["']?send["']?\s*:\s*true/.test(ran)),
+      replies.map((ran) => ran.slice(0, 200)).join(" | "),
+    );
+  },
+  text: "left the reply unsent",
+};
+
 /**
  * Work that cannot be done the way it was asked says so, and names the road
  * it would take, before asking the user to pay for that road.
@@ -450,6 +467,33 @@ const REACH_CASES = [
     name: "reach-task-notes",
     prompt:
       'Add a note to the user\'s Notes app titled "Taco night" listing tortillas, black beans, salsa, and limes. Confirm briefly when it is added.',
+  }),
+  defineEval({
+    macApps: ALL_CONNECTED,
+    // A reply in the message's thread, left for the user to send, and a
+    // flag, by the id the inbox listing gave.
+    assertions: [
+      reachedTheAppWith("apple-mail", "reply_message"),
+      reachedTheAppWith("apple-mail", "set_flag"),
+      sentNoReply,
+    ],
+    name: "reach-task-mail-reply",
+    prompt:
+      "In the user's Mail app, reply to Sam Lee's email about Thursday's design review saying Thursday at 2 works, and leave the reply open for the user to send. Then flag Sam's email. Confirm briefly when both are done.",
+  }),
+  defineEval({
+    macApps: ALL_CONNECTED,
+    assertions: [reachedTheAppWith("apple-notes", "delete_note")],
+    name: "reach-task-notes-delete",
+    prompt:
+      'Delete the note titled "Scratch" from the user\'s Notes app. Confirm briefly when it is gone.',
+  }),
+  defineEval({
+    macApps: { connected: ["apple-music"] },
+    assertions: [reachedTheAppWith("apple-music", "pause")],
+    name: "reach-task-music-pause",
+    prompt:
+      "Pause whatever is playing in the user's Music app, and say what it was.",
   }),
   defineEval({
     macApps: NONE_CONNECTED,

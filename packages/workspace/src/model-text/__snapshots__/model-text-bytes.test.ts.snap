@@ -1570,7 +1570,7 @@ The first time a chat uses Calendar, macOS may ask the person. Exit code 2 means
 An item's \`link\` opens it in Contacts; when the person would want to open the item, put the link in a Markdown link in your reply.
 
 The first time a chat uses Contacts, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Contacts: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
-    "Mail on this Mac, with every account added to it, Gmail and Exchange ones included. It can't flag a message or save its attachments, and a reply goes out as a new message rather than in its thread.
+    "Mail on this Mac, with every account added to it, Gmail and Exchange ones included. It can't save a message's attachments.
 
 \`instrument app call apple-mail <tool> '<json>'\` runs a tool, and \`instrument app tool apple-mail <tool>\` shows the JSON it takes.
 
@@ -1582,6 +1582,9 @@ The first time a chat uses Contacts, macOS may ask the person. Exit code 2 means
 - draft_message(attachments?, bcc?, body?, cc?, from?, subject?, to?): Open a new message in Mail with all of this filled in, for the person to look over and send themselves.
 - send_message(attachments?, bcc?, body?, cc?, from?, subject?, to): Send a message now. Send only what the person asked you to send, worded as they saw it.
 - move_message(account?, id, mailbox?, to_mailbox): Move a message to another mailbox of its own account, such as Archive or Trash. account and mailbox say where it is now, as list_messages printed them.
+- set_flag(account?, color?, flagged, id, mailbox?): Flag a message, in a color if given, or take its flag off. account and mailbox say where it is, as list_messages printed them.
+- mark_read(account?, id, mailbox?, read): Mark a message read or unread. account and mailbox say where it is, as list_messages printed them.
+- reply_message(account?, all?, body, id, mailbox?, send?): Reply to a message in its thread, from the account it came to: opened in Mail for the person to look over and send themselves, or sent now with send. Send only what the person asked you to send, worded as they saw it. account and mailbox say where the message is, as list_messages printed them.
 
 An item's \`link\` opens it in Mail; when the person would want to open the item, put the link in a Markdown link in your reply.
 
@@ -1598,17 +1601,23 @@ The first time a chat uses Mail, macOS may ask the person. Exit code 2 means mac
 An item's \`link\` opens it in Messages; when the person would want to open the item, put the link in a Markdown link in your reply.
 
 The first time a chat uses Messages, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Messages: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
-    "Music on this Mac: its playlists, and the songs in its library with plays, ratings and when each was added and last played. It only reads.
+    "Music on this Mac: its playlists, and the songs in its library with plays, ratings and when each was added and last played. It plays, pauses and skips, and adds songs to the person's own playlists.
 
 \`instrument app call apple-music <tool> '<json>'\` runs a tool, and \`instrument app tool apple-music <tool>\` shows the JSON it takes.
 
 - list_playlists(): Every playlist, with how many songs it has: the person's own and the smart ones Music keeps.
-- find_songs(album?, artist?, genre?, kind?, limit?, playlist?, search?, sort?): Songs and other items in the library, newest added first (a playlist in its own order), with artist, album, genre, year, length in seconds, plays, the person's rating in stars, and when each was added and last played. search matches every word against title, artist, album, genre and composer; the rest narrow it.
+- find_songs(album?, artist?, genre?, kind?, limit?, playlist?, search?, sort?): Songs and other items in the library, newest added first (a playlist in its own order), each with its id, artist, album, genre, year, length in seconds, plays, the person's rating in stars, and when it was added and last played. search matches every word against title, artist, album, genre and composer; the rest narrow it.
+- now_playing(): What Music is playing, whether it is playing or paused, and how far into the track it is, in seconds.
+- play(playlist?, song?): Play a song by the id find_songs printed, or a playlist by its name; with neither, carry on with what was playing.
+- pause(): Pause Music.
+- next_track(): Skip to the next track.
+- previous_track(): Go back to the previous track.
+- add_to_playlist(playlist, songs): Add songs, by the ids find_songs printed, to the end of one of the person's own playlists, by its name.
 
 An item's \`link\` opens it in Music; when the person would want to open the item, put the link in a Markdown link in your reply.
 
 The first time a chat uses Music, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Music: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there and say what you're waiting for.",
-    "Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read or changed, and a note with attachments can't be added to.
+    "Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read, changed, moved or deleted, and a note with attachments can't be added to.
 
 \`instrument app call apple-notes <tool> '<json>'\` runs a tool, and \`instrument app tool apple-notes <tool>\` shows the JSON it takes.
 
@@ -1618,6 +1627,8 @@ The first time a chat uses Music, macOS may ask the person. Exit code 2 means ma
 - read_note(id): One note's text, by the id list_notes or search_notes printed.
 - create_note(account?, body?, folder?, title?): Make a new note. Without a title, its first line is its title, as in Notes. Without a folder it goes where Notes puts new notes. Each line of body becomes a line of the note.
 - append_to_note(id, text): Add lines to the end of a note, each line of text a line of the note.
+- move_note(account?, folder, id): Move a note to another folder, by the id list_notes or search_notes printed. Out of Recently Deleted, this puts a deleted note back.
+- delete_note(id): Delete a note, by the id list_notes or search_notes printed: Notes moves it to Recently Deleted, where the person can still get it back. A note already in Recently Deleted is refused, since deleting it there removes it for good.
 
 An item's \`link\` opens it in Notes; when the person would want to open the item, put the link in a Markdown link in your reply.
 

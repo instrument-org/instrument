@@ -1,3 +1,7 @@
+import {
+  guideStarted as noteGuideStarted,
+  noteGuideChatStatuses,
+} from "@/electron-main/browser-view/guide-window";
 import { noteDrawn as noteLoadDrawn } from "@/electron-main/lib/load-note";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
@@ -245,6 +249,27 @@ const tabShown = base
     noteTabShown(input.requestId, input.shown);
   });
 
+/** This window's answer to a `guideStart` command: the step's chat, or null when it could not start one. */
+const guideStarted = base
+  .input(z.object({ chat: ChatIdSchema.nullable(), requestId: z.string() }))
+  .handler(({ input }) => {
+    noteGuideStarted(input.requestId, input.chat);
+  });
+
+/** Where the chats this window lists stand, each as a guide's step reads it. */
+const guideChatStatuses = base
+  .input(
+    z.object({
+      statuses: z.record(
+        z.string(),
+        z.enum(["done", "not-started", "stopped", "waiting", "working"]),
+      ),
+    }),
+  )
+  .handler(({ input }) => {
+    noteGuideChatStatuses(input.statuses);
+  });
+
 /** How many groups the calling window draws and screens it keeps, for the load line. */
 const noteDrawn = base
   .input(
@@ -425,6 +450,8 @@ export const window = {
   startTabCarry,
   phoneChatListed,
   tabShown,
+  guideChatStatuses,
+  guideStarted,
   takeLaunchSweep,
   takePending,
   takeRecentChats,

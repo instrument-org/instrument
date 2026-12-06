@@ -148,6 +148,8 @@ import {
   servePageDialogs,
   takePageDialogs,
 } from "./page-dialogs";
+import { guideWindow } from "./guide-window";
+import { serveGuides } from "./page-guides";
 import { readMemoryLevel } from "./memory-level";
 import { createSpareGuests, keepsSparePage } from "./spare-guests";
 import { isWatchedInput, pageHangs } from "./page-hangs";
@@ -475,6 +477,12 @@ function createBrowserViewManager(): BrowserViewManager {
     dialogs: pageDialogs,
     entryOf: (guestId) => guests.entryOf(guestId),
     personUsedAt: (guestId) => guests.get(guestId)?.userInputAt,
+  });
+  serveGuides({
+    dialogs: pageDialogs,
+    entryOf: (guestId) => guests.entryOf(guestId),
+    personUsedAt: (guestId) => guests.get(guestId)?.userInputAt,
+    window: guideWindow,
   });
   countGuestsWith(() => {
     const counts = { asleep: 0, live: 0, shown: 0 };

@@ -38,6 +38,7 @@ import { sidebarRowOrderAtom, tabAtChord } from "./held-chord-hints";
 import { type useDrafts } from "./use-drafts";
 import { type useOpeners } from "./use-openers";
 import { type useWindowSteps } from "./use-tab-steps";
+import { type useGuideCommands } from "./use-guide-commands";
 import { useWindowCommands } from "./use-window-commands";
 import {
   projectWellsAtom,
@@ -101,6 +102,7 @@ export function useAppWindowCommands({
   draftFromLink,
   groupList,
   groupTabMoves,
+  guides,
   groupUp,
   groups,
   isReady,
@@ -122,6 +124,7 @@ export function useAppWindowCommands({
   draftFromLink: ReturnType<typeof useDrafts>["draftFromLink"];
   groupList: ReturnType<typeof useOpenGroups>;
   groupTabMoves: ReturnType<typeof useGroupTabMoves>;
+  guides: ReturnType<typeof useGuideCommands>;
   groupUp: string | undefined;
   groups: ReturnType<typeof useTabGroupActions>;
   isReady: boolean;
@@ -230,6 +233,8 @@ export function useAppWindowCommands({
         groups.openNew();
       },
       newChatFromLink: draftFromLink,
+      guideOpen: guides.guideOpen,
+      guideStart: guides.guideStart,
       newTab: () => {
         groups.newTab();
       },

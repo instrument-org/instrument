@@ -20,8 +20,9 @@ import { type PageEditorGuestMessage } from "@/shared/page-editor-messages";
  * from other sites included. What it reports of a page (capture, a floating
  * video, entries, a `prompt`) it reports from every frame, since an embedded
  * player, call or editor does the same as the page; what belongs to the page
- * as a whole (where it is going, Escape, the editor) runs in the main frame
- * alone (`isMainFrame`). On a local page it hands the window the keys the
+ * as a whole (where it is going, Escape, the editor, a guide's
+ * `window.instrument.guide`, see `guide.ts`) runs in the main frame alone
+ * (`isMainFrame`). On a local page it hands the window the keys the
  * page had no use for, and takes the keys the window drives it with.
  * Otherwise it does nothing unless the guest is showing a page's file being
  * edited in place, and on a site it does not even ask:
@@ -38,6 +39,7 @@ import { contextBridge, ipcRenderer, webFrame } from "electron";
 import { type PageEditorBoot, type PageEditorBridge } from "./bridge";
 import { installObserver } from "./editor/observer";
 import { watchEntries } from "./entries";
+import { offerGuide } from "./guide";
 
 /** Whether this frame is the page's own, not one embedded in it. */
 const isMainFrame = window === window.top;
@@ -716,4 +718,5 @@ handDialogsToWindow();
 if (isMainFrame) {
   handKeysToWindow();
   boot();
+  offerGuide();
 }

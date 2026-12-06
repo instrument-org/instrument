@@ -10,7 +10,8 @@ import {
 } from "@/shared/window-shortcuts";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 /** The oldest dialog a tab's page is waiting on, or null. */
 export function useGuestPageDialog(
@@ -34,6 +35,15 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
   const answer = (given: PageDialogAnswer) => {
     mutate({ answer: given, id: dialog.id });
   };
+  // Worded as macOS asks before an app may use something of the person's.
+  const allowing =
+    dialog.kind === "guide"
+      ? {
+          message:
+            "It can start chats, open pages beside itself, and show your progress. Only allow pages from people you trust.",
+          title: `Allow “${dialog.message}” to work with Instrument?`,
+        }
+      : undefined;
   // Worded as Safari asks when a page holds its going up.
   const going =
     dialog.kind === "leave"
@@ -60,7 +70,7 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
           )
         ? WINDOW_MENU_SHORTCUTS.quit.accelerator
         : undefined;
-  const title = `From “${dialog.site}”:`;
+  const title = allowing?.title ?? `From “${dialog.site}”:`;
   return (
     <div
       className="absolute inset-0 z-20 flex items-center justify-center p-6"
@@ -92,7 +102,7 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
         <div className="space-y-1">
           <p className="text-sm font-semibold break-words">{title}</p>
           <p className="text-sm break-words whitespace-pre-wrap">
-            {going?.message ?? dialog.message}
+            {allowing?.message ?? going?.message ?? dialog.message}
           </p>
         </div>
         {dialog.kind === "prompt" && (
@@ -116,7 +126,7 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
               type="button"
               variant="secondary"
             >
-              {going ? "Stay on Page" : "Cancel"}
+              {going ? "Stay on Page" : allowing ? "Don’t Allow" : "Cancel"}
             </Button>
           )}
           <Button
@@ -125,7 +135,7 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
             type="submit"
             variant="brand"
           >
-            {going?.accept ?? "OK"}
+            {going?.accept ?? (allowing ? "Allow" : "OK")}
             {leaveKeys && (
               <span aria-hidden className="contents">
                 <ShortcutKeys accelerator={leaveKeys} />
@@ -134,6 +144,52 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
           </Button>
         </div>
       </form>
+    </div>
+  );
+}
+
+/**
+ * A page's dialog over the page, put in front from the window's top over
+ * the box it is placed in. A page a screen draws (Files) sits in the
+ * screen's own stack (`Bare` in `group-item.tsx`) while the page itself is
+ * drawn over the window, so a dialog in the screen's stack would be under it.
+ */
+export function PageDialogOver({ dialog }: { dialog: PageDialog }) {
+  const [place, setPlace] = useState<HTMLDivElement | null>(null);
+  const [box, setBox] = useState<DOMRect | null>(null);
+  useLayoutEffect(() => {
+    if (!place) {
+      return;
+    }
+    const measure = () => {
+      setBox(place.getBoundingClientRect());
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(place);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [place]);
+  return (
+    <div aria-hidden className="absolute inset-0" ref={setPlace}>
+      {box &&
+        createPortal(
+          <div
+            className="fixed z-20"
+            style={{
+              height: box.height,
+              left: box.left,
+              top: box.top,
+              width: box.width,
+            }}
+          >
+            <PageDialogSheet dialog={dialog} />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

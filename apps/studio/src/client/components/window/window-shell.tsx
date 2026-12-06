@@ -100,6 +100,7 @@ import { useSweepRestoredDrafts } from "./use-sweep-restored-drafts";
 import { useNewTabReads, useComputerPlacesReadAgain } from "./use-window-reads";
 import { useWindowCloses } from "./use-window-closes";
 import { useReopenClosed } from "./use-reopen-closed";
+import { useGuideCommands } from "./use-guide-commands";
 import { useAppWindowCommands } from "./use-app-window-commands";
 import { useBuiltInPageOpener } from "./use-built-in-page-opener";
 import { useScreenInView } from "./use-screen-in-view";
@@ -417,6 +418,14 @@ export function WindowShell({
       ? []
       : windowTabs.layoutOf(group).sides.flatMap((side) => side.tabs);
   };
+  const guides = useGuideCommands({
+    defaultModelChoice,
+    defaultModelURI,
+    openPage,
+    openScreen,
+    startChat,
+    windowTabs,
+  });
   useAppWindowCommands({
     appTabs,
     askToCloseGroups,
@@ -426,6 +435,7 @@ export function WindowShell({
     draftFromLink,
     groupList,
     groupTabMoves,
+    guides,
     groupUp,
     groups,
     isReady: opened !== undefined,

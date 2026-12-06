@@ -15,6 +15,7 @@ export const SYNCED_DOMAINS = {
   apps: { event: "app.updated" },
   bookmarks: { host: true },
   chatfoldermoves: { unshown: true },
+  guides: { host: true },
   memory: { event: "memory.changed" },
   projects: { event: "project.changed" },
 } as const satisfies Record<

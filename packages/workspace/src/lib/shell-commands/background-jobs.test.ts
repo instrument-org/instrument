@@ -2,7 +2,7 @@ import { execa } from "execa";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it as base } from "vitest";
 
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId } from "../../schemas/chat-id";
@@ -25,29 +25,31 @@ const model = createMockAIGatewayModel();
  * Drives the job commands the way the agent reaches them: as shell commands
  * inside a real `bash` call, against a real subprocess.
  */
-describe("background job commands", () => {
-  let chatRoot: string;
-  let chatId: ChatId;
-  let sessionId: StoreId.Session;
+let tasksDir: string;
+let counter = 0;
+beforeAll(async () => {
+  tasksDir = await fs.mkdtemp(path.join(os.tmpdir(), "bg-cmd-"));
+});
+afterAll(async () => {
+  await removeChatsDir(tasksDir);
+});
 
-  beforeEach(async () => {
-    const tasksDir = await fs.mkdtemp(path.join(os.tmpdir(), "bg-cmd-"));
-    chatRoot = path.join(tasksDir, `01k${"cmd".padEnd(23, "0")}`);
+function makeEnv() {
+  const chatRoot = path.join(
+    tasksDir,
+    `01k${String(++counter).padStart(23, "0")}`,
+  );
+  const sessionId = StoreId.newSessionId();
+  let chatId!: ChatId;
+  async function setup() {
     await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
     chatId = createMockChatConfigForDir(chatRoot);
-    sessionId = StoreId.newSessionId();
     await fs.writeFile(
       path.join(chatRoot, "work", "tick.js"),
       'setInterval(() => console.log("tick"), 100);\n',
       "utf8",
     );
-  });
-
-  afterEach(async () => {
-    await killSessionBackgroundProcesses(sessionId);
-    await removeChatsDir(path.dirname(chatRoot));
-  });
-
+  }
   async function bash(command: string, yieldMs = 30_000) {
     const result = await runTool(BashTool, {
       input: { command, yieldMs },
@@ -58,13 +60,27 @@ describe("background job commands", () => {
     });
     return result._unsafeUnwrap();
   }
-
   async function startTicker() {
     const started = await bash("node work/tick.js", 500);
     return started.processId ?? "";
   }
+  return { bash, chatRoot, sessionId, setup, startTicker };
+}
 
-  it("names the task a process was handed to", async () => {
+const it = base.extend<{ env: ReturnType<typeof makeEnv> }>({
+  // oxlint-disable-next-line no-empty-pattern
+  env: async ({}, use) => {
+    const env = makeEnv();
+    await env.setup();
+    await use(env);
+    await killSessionBackgroundProcesses(env.sessionId);
+  },
+});
+
+describe.concurrent("background job commands", () => {
+  it("names the task a process was handed to", async ({
+    env: { bash, sessionId },
+  }) => {
     noteJobsHandedTo(sessionId, ["bg_7"], "t3");
 
     const waited = await bash("fg bg_7");
@@ -78,13 +94,17 @@ describe("background job commands", () => {
     );
   });
 
-  it("lists nothing before anything has been promoted", async () => {
+  it("lists nothing before anything has been promoted", async ({
+    env: { bash },
+  }) => {
     const listed = await bash("jobs");
     expect(listed.output).toContain("No background processes.");
     expect(listed.exitCode).toBe(0);
   }, 30_000);
 
-  it("lists a running process and survives across calls", async () => {
+  it("lists a running process and survives across calls", async ({
+    env: { bash, startTicker },
+  }) => {
     const processId = await startTicker();
 
     // A separate `bash` call: shell state does not carry across calls, but the
@@ -95,7 +115,9 @@ describe("background job commands", () => {
     expect(listed.output).toContain("node work/tick.js");
   }, 30_000);
 
-  it("composes with a pipeline so filtering happens before the output is paid for", async () => {
+  it("composes with a pipeline so filtering happens before the output is paid for", async ({
+    env: { bash, startTicker },
+  }) => {
     const processId = await startTicker();
 
     // A real window rather than a snapshot: the ticker emits every 100ms, and
@@ -106,7 +128,9 @@ describe("background job commands", () => {
     expect(filtered.output.trim()).toMatch(/^\d+$/);
   }, 30_000);
 
-  it("bounds an open-ended wait by the call it is running inside", async () => {
+  it("bounds an open-ended wait by the call it is running inside", async ({
+    env: { bash, startTicker },
+  }) => {
     const processId = await startTicker();
 
     // No `--timeout`, on a process that never exits, inside a short call. Left
@@ -118,7 +142,9 @@ describe("background job commands", () => {
     expect(waited.exitCode).toBe(0);
   }, 30_000);
 
-  it("lowers an explicit timeout to what the call has left", async () => {
+  it("lowers an explicit timeout to what the call has left", async ({
+    env: { bash, startTicker },
+  }) => {
     const processId = await startTicker();
 
     // Asking for ten minutes inside a one-second call is the same trap wearing
@@ -128,7 +154,9 @@ describe("background job commands", () => {
     expect(waited.output).toContain(`${processId} is still running`);
   }, 30_000);
 
-  it("reports jobs as json for a machine to read", async () => {
+  it("reports jobs as json for a machine to read", async ({
+    env: { bash, startTicker },
+  }) => {
     const processId = await startTicker();
 
     const listed = await bash("jobs --json");
@@ -141,7 +169,9 @@ describe("background job commands", () => {
     expect(parsed[0]?.status).toBe("running");
   }, 30_000);
 
-  it("accepts a %n job spec and a signal flag the way a shell would", async () => {
+  it("accepts a %n job spec and a signal flag the way a shell would", async ({
+    env: { bash, startTicker },
+  }) => {
     const processId = await startTicker();
     const jobNumber = processId.replace("bg_", "");
 
@@ -154,7 +184,7 @@ describe("background job commands", () => {
   // else on the computer. Looking stays allowed.
   it.skipIf(process.platform === "win32")(
     "refuses a pid the conversation did not start, and leaves it running",
-    async () => {
+    async ({ env: { bash } }) => {
       const outside = execa("sleep", ["98731"], { reject: false });
       try {
         const pid = outside.pid ?? 0;
@@ -180,7 +210,7 @@ describe("background job commands", () => {
 
   it.skipIf(process.platform === "win32")(
     "stops a program a job started by its pid",
-    async () => {
+    async ({ env: { bash, startTicker } }) => {
       const processId = await startTicker();
       const listed = await bash("jobs -l");
       const pid = /\s(\d+)\s/.exec(listed.output)?.[1] ?? "";
@@ -198,7 +228,7 @@ describe("background job commands", () => {
 
   it.skipIf(process.platform === "win32")(
     "sends any other signal straight to a program it started",
-    async () => {
+    async ({ env: { bash, chatRoot } }) => {
       await fs.writeFile(
         path.join(chatRoot, "work", "reload.js"),
         'process.on("SIGHUP", () => console.log("reloaded")); setInterval(() => {}, 1000); console.log("up");\n',
@@ -220,7 +250,9 @@ describe("background job commands", () => {
     30_000,
   );
 
-  it("backgrounds a trailing `&` at once, and refuses any other", async () => {
+  it("backgrounds a trailing `&` at once, and refuses any other", async ({
+    env: { bash, sessionId },
+  }) => {
     const started = performance.now();
     const backgrounded = await bash("node work/tick.js &");
     expect(performance.now() - started).toBeLessThan(5000);
@@ -238,7 +270,7 @@ describe("background job commands", () => {
     expect(failed.exitCode).not.toBe(0);
   }, 30_000);
 
-  it("lists signals the way bash does", async () => {
+  it("lists signals the way bash does", async ({ env: { bash } }) => {
     const listed = await bash("kill -l");
     expect(listed.output).toContain(" 1) SIGHUP");
     expect(listed.output).toContain("15) SIGTERM");
@@ -249,7 +281,9 @@ describe("background job commands", () => {
     );
   }, 30_000);
 
-  it("treats `wait` as `fg` rather than letting the builtin swallow it", async () => {
+  it("treats `wait` as `fg` rather than letting the builtin swallow it", async ({
+    env: { bash, startTicker },
+  }) => {
     const processId = await startTicker();
 
     // `wait` cannot be shadowed, and the builtin exits 0 with no output, which
@@ -262,7 +296,9 @@ describe("background job commands", () => {
     expect(missing.output).toContain('wait: no background process "bg_99".');
   }, 30_000);
 
-  it("stops several processes in one call", async () => {
+  it("stops several processes in one call", async ({
+    env: { bash, startTicker },
+  }) => {
     const first = await startTicker();
     const second = await startTicker();
 
@@ -282,7 +318,9 @@ describe("background job commands", () => {
   // chained command depends on was cut short. Interrupting the interpreter
   // usually leaves a real 124 behind, but a stop that never confirms leaves no
   // exit code at all, and that is the case a `?? 0` would have called success.
-  it("fails a wait on a process that was stopped rather than finished", async () => {
+  it("fails a wait on a process that was stopped rather than finished", async ({
+    env: { bash, startTicker },
+  }) => {
     const processId = await startTicker();
     await bash(`kill ${processId}`);
 
@@ -297,7 +335,9 @@ describe("background job commands", () => {
   // with exit code 124" read as the command failing on its own. Who asked for
   // the stop is what the agent needs, since the user's stop button is a
   // decision it must not undo.
-  it("says who stopped a process rather than reporting an exit code", async () => {
+  it("says who stopped a process rather than reporting an exit code", async ({
+    env: { bash, sessionId, startTicker },
+  }) => {
     const processId = await startTicker();
     const [running] = listBackgroundProcesses(sessionId);
     await killBackgroundProcess({ by: "user", id: processId, sessionId });
@@ -323,7 +363,9 @@ describe("background job commands", () => {
 
   // A message for the session is heard at the agent's next step, and a step
   // that is a long wait would hold it for the whole window.
-  it("ends a wait early when a message arrives for the session", async () => {
+  it("ends a wait early when a message arrives for the session", async ({
+    env: { bash, sessionId, startTicker },
+  }) => {
     const processId = await startTicker();
 
     const started = performance.now();

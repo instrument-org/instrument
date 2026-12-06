@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it as base, vi } from "vitest";
 
 import {
   killSessionBackgroundProcesses,
@@ -62,25 +62,26 @@ vi.mock(import("../lib/create-bash-env"), async (importOriginal) => {
  * stream directly, so a change to how that stream is obtained breaks streaming
  * while every doubled test keeps passing.
  */
-describe("bash background processes, end to end", () => {
-  let chatRoot: string;
-  let chatId: ChatId;
-  let sessionId: StoreId.Session;
+let tasksDir: string;
+let counter = 0;
+beforeAll(async () => {
+  tasksDir = await fs.mkdtemp(path.join(os.tmpdir(), "bg-e2e-"));
+});
+afterAll(async () => {
+  await removeChatsDir(tasksDir);
+});
 
-  beforeEach(async () => {
-    const tasksDir = await fs.mkdtemp(path.join(os.tmpdir(), "bg-e2e-"));
-    // The task id is the directory name, so it must look like one.
-    chatRoot = path.join(tasksDir, `01k${"e2e".padEnd(23, "0")}`);
+function makeEnv() {
+  const chatRoot = path.join(
+    tasksDir,
+    `01k${String(++counter).padStart(23, "0")}`,
+  );
+  const sessionId = StoreId.newSessionId();
+  let chatId!: ChatId;
+  async function setup() {
     await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
     chatId = createMockChatConfigForDir(chatRoot);
-    sessionId = StoreId.newSessionId();
-  });
-
-  afterEach(async () => {
-    await killSessionBackgroundProcesses(sessionId);
-    await removeChatsDir(path.dirname(chatRoot));
-  });
-
+  }
   function toolOptions<TInput>(input: TInput) {
     return {
       input,
@@ -90,22 +91,45 @@ describe("bash background processes, end to end", () => {
       chatId,
     };
   }
-
   async function bash(command: string, yieldMs: number) {
     const result = await runTool(BashTool, toolOptions({ command, yieldMs }));
     return result._unsafeUnwrap();
   }
-
   /** Follows a process the way the agent does: a shell command, not a tool. */
   async function read(processId: string, waitMs: number) {
     return bash(`fg ${processId} --timeout ${waitMs}`, 30_000);
   }
-
   async function kill(processId: string) {
     return bash(`kill ${processId}`, 30_000);
   }
+  return {
+    bash,
+    get chatId() {
+      return chatId;
+    },
+    chatRoot,
+    kill,
+    read,
+    sessionId,
+    setup,
+    toolOptions,
+  };
+}
 
-  it("promotes a command that outlives its yield and streams its output", async () => {
+const it = base.extend<{ env: ReturnType<typeof makeEnv> }>({
+  // oxlint-disable-next-line no-empty-pattern
+  env: async ({}, use) => {
+    const env = makeEnv();
+    await env.setup();
+    await use(env);
+    await killSessionBackgroundProcesses(env.sessionId);
+  },
+});
+
+describe.concurrent("bash background processes, end to end", () => {
+  it("promotes a command that outlives its yield and streams its output", async ({
+    env: { bash, chatRoot, kill, read },
+  }) => {
     await fs.writeFile(
       path.join(chatRoot, "work", "tick.js"),
       'setInterval(() => console.log("tick"), 100);\n',
@@ -135,7 +159,9 @@ describe("bash background processes, end to end", () => {
   // here rather than at `startBackgroundRun`, because every earlier link -- the
   // tool passing its input through, the schema keeping an optional field -- is
   // exactly where it would go missing.
-  it("reports a promoted process under the explanation its call gave", async () => {
+  it("reports a promoted process under the explanation its call gave", async ({
+    env: { chatId, chatRoot, kill, toolOptions },
+  }) => {
     await fs.writeFile(
       path.join(chatRoot, "work", "serve.js"),
       "setInterval(() => {}, 1000);\n",
@@ -164,7 +190,7 @@ describe("bash background processes, end to end", () => {
   // Windows has no SIGTERM: a kill there ends the process before any handler runs.
   it.skipIf(process.platform === "win32")(
     "captures output a killed process writes while shutting down",
-    async () => {
+    async ({ env: { bash, chatRoot, kill, read } }) => {
       await fs.writeFile(
         path.join(chatRoot, "work", "graceful.js"),
         [
@@ -194,7 +220,7 @@ describe("bash background processes, end to end", () => {
 
   it.runIf(process.platform !== "win32")(
     "does not return from a kill until descendants are gone",
-    async () => {
+    async ({ env: { bash, chatRoot, kill } }) => {
       const childPidPath = path.join(chatRoot, "work", "child.pid");
       await fs.writeFile(
         path.join(chatRoot, "work", "parent.js"),
@@ -229,7 +255,9 @@ describe("bash background processes, end to end", () => {
     30_000,
   );
 
-  it("records a failed call's stderr apart from what it printed", async () => {
+  it("records a failed call's stderr apart from what it printed", async ({
+    env: { bash, chatRoot },
+  }) => {
     await fs.writeFile(path.join(chatRoot, "work", "mail.txt"), "the mail\n");
 
     const failed = await bash("cat missing work/mail.txt", 10_000);
@@ -243,7 +271,9 @@ describe("bash background processes, end to end", () => {
     expect(succeeded.stderr).toBeUndefined();
   });
 
-  it("ends the next call's result with a background process that crashed, told once", async () => {
+  it("ends the next call's result with a background process that crashed, told once", async ({
+    env: { bash, chatRoot },
+  }) => {
     await fs.writeFile(
       path.join(chatRoot, "work", "crash.js"),
       'setTimeout(() => { console.error("boom"); process.exit(3); }, 800);\n',
@@ -264,7 +294,9 @@ describe("bash background processes, end to end", () => {
     expect((await bash("echo again", 10_000)).jobsEnded).toBeUndefined();
   }, 30_000);
 
-  it("ends a call that never drove the browser with a download its page started, told once", async () => {
+  it("ends a call that never drove the browser with a download its page started, told once", async ({
+    env: { bash, chatId, chatRoot, sessionId },
+  }) => {
     const tab = browserTargetOf(StoreId.newTabId());
     noteTabCommand({ tabId: tab, targetId: tab }, { chatId, sessionId });
     notePageDownload(tab, "d1", {
@@ -283,7 +315,12 @@ describe("bash background processes, end to end", () => {
     expect((await bash("ls", 10_000)).pageDownloads).toBeUndefined();
   });
 
-  it("keeps the cards and hand-offs a command collected before it moved", async () => {
+  it("keeps the cards and hand-offs a command collected before it moved", async ({
+    env: { bash },
+    // A snapshot in a concurrent test needs the test's own expect.
+    // oxlint-disable-next-line no-shadow
+    expect,
+  }) => {
     const started = await bash(": RAISE; sleep 5", 300);
     expect(started.processId).toBeDefined();
     expect({
@@ -304,7 +341,9 @@ describe("bash background processes, end to end", () => {
     `);
   }, 30_000);
 
-  it("returns a fast command inline without registering anything", async () => {
+  it("returns a fast command inline without registering anything", async ({
+    env: { bash },
+  }) => {
     const result = await bash("echo hello", 10_000);
 
     expect(result.exitCode).toBe(0);
@@ -314,7 +353,9 @@ describe("bash background processes, end to end", () => {
     expect(result.logFilePath).toBeUndefined();
   }, 30_000);
 
-  it("reports a builtin-only command's output only when it finishes", async () => {
+  it("reports a builtin-only command's output only when it finishes", async ({
+    env: { bash, read },
+  }) => {
     // No subprocess, so nothing streams; the interpreter reports at the end.
     const started = await bash(
       "for i in 1 2 3 4 5 6; do echo line $i; sleep 0.2; done",
@@ -332,7 +373,9 @@ describe("bash background processes, end to end", () => {
     expect(readOutput.exitCode).toBe(0);
   }, 30_000);
 
-  it("redacts credentials from streamed output", async () => {
+  it("redacts credentials from streamed output", async ({
+    env: { bash, chatId, chatRoot, kill },
+  }) => {
     // A shim redacts the value it returns, which is what a foreground call
     // reports. A promoted call reports the streamed copy instead, so redaction
     // has to hold on the way through the sink as well.
@@ -373,7 +416,9 @@ describe("bash background processes, end to end", () => {
   // A message for the session is heard at the agent's next step. It never ends
   // the command that step is running: the command moves to the background
   // and runs to its end, which wakes the session if the turn is over by then.
-  it("moves a foreground command to the background when a message arrives, and lets it finish", async () => {
+  it("moves a foreground command to the background when a message arrives, and lets it finish", async ({
+    env: { bash, chatId, read, sessionId },
+  }) => {
     const published = vi.spyOn(publisher, "publish");
     const started = performance.now();
     const running = bash("sleep 2; echo slept", 60_000);
@@ -413,7 +458,9 @@ describe("bash background processes, end to end", () => {
     expect(readOutput.output).toContain("slept");
   }, 30_000);
 
-  it("leaves a command that ends within the grace to answer for itself", async () => {
+  it("leaves a command that ends within the grace to answer for itself", async ({
+    env: { bash, sessionId },
+  }) => {
     const running = bash("sleep 0.5; echo quick", 60_000);
     setTimeout(() => {
       interruptWaits(sessionId, { from: "user" });
@@ -427,7 +474,9 @@ describe("bash background processes, end to end", () => {
 
   // Between two programs the bytes go through an OS pipe, so the live view
   // carries what the pipeline prints and never what one stage hands the next.
-  it("streams what a promoted pipeline prints, not what its stages pass along", async () => {
+  it("streams what a promoted pipeline prints, not what its stages pass along", async ({
+    env: { bash, chatRoot, read },
+  }) => {
     await fs.writeFile(
       path.join(chatRoot, "work", "producer.js"),
       'setTimeout(() => process.stdout.write("lower\\n"), 700);\n',
@@ -452,7 +501,7 @@ describe("bash background processes, end to end", () => {
     expect(readOutput.output).toContain("LOWER");
   }, 30_000);
 
-  it.each([
+  it.for<[string, string, string[]]>([
     [
       "a pipeline",
       "node work/linger.js a | node work/linger.js b | wc -l",
@@ -465,7 +514,16 @@ describe("bash background processes, end to end", () => {
     ],
   ])(
     "kills every program of %s promoted to the background",
-    async (_, command, names) => {
+    { timeout: 30_000 },
+    async (
+      [, command, names],
+      {
+        env: { bash, chatRoot, kill },
+        // expect.poll in a concurrent test needs the test's own expect.
+        // oxlint-disable-next-line no-shadow
+        expect,
+      },
+    ) => {
       await fs.writeFile(
         path.join(chatRoot, "work", "linger.js"),
         'require("fs").writeFileSync(`work/${process.argv[2]}.pid`, String(process.pid));\nsetInterval(() => console.log("tick"), 100);\n',
@@ -497,7 +555,6 @@ describe("bash background processes, end to end", () => {
         .poll(() => pids.filter(processExists), { timeout: 3000 })
         .toEqual([]);
     },
-    30_000,
   );
 });
 

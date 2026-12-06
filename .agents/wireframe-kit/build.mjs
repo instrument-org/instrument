@@ -24,6 +24,7 @@ import {
   snapRecorder,
   template,
 } from "./kit.mjs";
+import { filesBehindApp } from "./behind-app.mjs";
 import { loadState, pageClasses, trimState } from "./snap/lib.mjs";
 
 const [partPath, outPath] = process.argv.slice(2);
@@ -265,6 +266,10 @@ const raw = writeRaw(states);
 for (const [i, st] of states.entries())
   for (const what of retiredLooks(st.body))
     console.log(`WARN ${partPath}: state ${i + 1} draws ${what}.`);
+for (const { commits, file, since } of filesBehindApp())
+  console.log(
+    `WARN kit/${file}: ${commits} commits changed the components it draws since it last changed (${since}); capture and compare before trusting it (MAINTAINING.md).`,
+  );
 console.log(
   `${outPath}: ${PROTOTYPE ? "a prototype" : `${states.length} frames`}, ${Math.round(html.length / 1024)} KB${snapNote}${raw ? `; frames at true size: ${raw}` : ""}`,
 );

@@ -197,7 +197,6 @@ export { attachChats } from "./lib/chat/attach";
 export { listProjects } from "./lib/chat/projects";
 export { interruptTasksForQuit } from "./lib/chat/wake";
 export { prepareBundledSkills } from "./lib/prepare-bundled-skills";
-export { parseFrontmatter } from "./lib/skills";
 export { readRefusalOf } from "./lib/read-refusal";
 export { appBundleId } from "./lib/permissions/apps";
 export {

@@ -448,51 +448,25 @@ describe("a site that publishes skills", () => {
     mocks.siteSkills.mockResolvedValue({
       from: "docs.example",
       skills: [
-        {
-          description: "Take payments.",
-          name: "payments",
-          source: "https://docs.example/payments/SKILL.md",
-        },
-        {
-          description: "Refund orders.",
-          name: "refunds",
-          source: "https://docs.example/refunds/SKILL.md",
-        },
-        {
-          description: "Edit Word documents.",
-          name: "docx",
-          source: "https://docs.example/docx/SKILL.md",
-        },
+        { name: "payments", source: "https://docs.example/payments/SKILL.md" },
+        { name: "refunds", source: "https://docs.example/refunds/SKILL.md" },
+        { name: "docx", source: "https://docs.example/docx/SKILL.md" },
       ],
+      source: "https://docs.example/.well-known/agent-skills/index.json",
     });
   });
 
-  it("shows its count beside the address once, and adds the skills picked in its card", async () => {
+  it("shows its count beside the address, and adds them from its card", async () => {
     renderWithProviders(<SiteInfo url="https://docs.example/guide" />);
     // The skill the workspace already has is left out of the count.
     fireEvent.click(await screen.findByRole("button", { name: "2 skills" }));
     const card = await screen.findByRole("dialog");
-    expect(within(card).getByText("Skills from this site")).toBeTruthy();
-    fireEvent.click(within(card).getByRole("checkbox", { name: /refunds/ }));
-    fireEvent.click(within(card).getByRole("button", { name: "Add 1 skill" }));
+    fireEvent.click(
+      within(card).getByRole("button", { name: /2 skills from this site/ }),
+    );
     expect(mocks.ask).toHaveBeenCalledWith(
-      "Add the skill at https://docs.example/refunds/SKILL.md to my skills.",
+      "Add skills from https://docs.example/.well-known/agent-skills/index.json to my skills. Ask me which ones first.",
       { from: undefined },
     );
-  });
-
-  it("lists them as a row of the card", async () => {
-    const card = await openCard(
-      "https://docs.example/guide",
-      "View site information",
-    );
-    fireEvent.click(
-      await within(card).findByRole("button", {
-        name: /2 skills from this site/,
-      }),
-    );
-    expect(
-      within(card).getByRole("button", { name: "Add skills" }),
-    ).toHaveProperty("disabled", true);
   });
 });

@@ -1,5 +1,5 @@
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SkillOffer } from "./skill-offer";
@@ -44,10 +44,10 @@ vi.mock("./context", async (importOriginal) => {
 });
 
 const skill = (name: string) => ({
-  description: `Work with ${name} files.`,
   name,
-  source: `https://github.com/acme/tools/tree/HEAD/${name}`,
+  source: `https://github.com/acme/tools/tree/main/${name}`,
 });
+const SOURCE = "https://github.com/acme/tools";
 
 function show(url: string) {
   return renderWithProviders(
@@ -67,34 +67,38 @@ describe("SkillOffer", () => {
     mocks.offer.mockResolvedValue({
       from: "acme/tools",
       skills: [skill("pdf")],
+      source: SOURCE,
     });
     show("https://github.com/acme/tools/tree/main/pdf");
     expect(screen.queryByText("App offer")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Add skill" }));
     expect(mocks.ask).toHaveBeenCalledWith(
-      "Add the skill at https://github.com/acme/tools/tree/HEAD/pdf to my skills.",
+      'Add the "pdf" skill from https://github.com/acme/tools/tree/main/pdf to my skills.',
       { from: "tab-1" },
     );
     expect(screen.queryByRole("button", { name: "Add skill" })).toBeNull();
   });
 
-  it("counts a repository's skills the workspace doesn't have, and adds the ones chosen", async () => {
+  it("counts a repository's skills the workspace doesn't have, and asks a chat to add them", async () => {
     mocks.offer.mockResolvedValue({
       from: "acme/tools",
       skills: [skill("pdf"), skill("docx"), skill("xlsx")],
+      source: SOURCE,
     });
     show("https://github.com/acme/tools");
     expect(await screen.findByText("2 skills in acme/tools")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Choose…" }));
-    const list = await screen.findByRole("dialog");
-    fireEvent.click(within(list).getByRole("checkbox", { name: /xlsx/ }));
-    fireEvent.click(within(list).getByRole("checkbox", { name: /pdf/ }));
-    fireEvent.click(within(list).getByRole("button", { name: "Add 2 skills" }));
-    expect(mocks.ask.mock.calls[0]?.[0]).toMatchInlineSnapshot(`
-      "Add these skills to my skills:
-      - pdf: https://github.com/acme/tools/tree/HEAD/pdf
-      - xlsx: https://github.com/acme/tools/tree/HEAD/xlsx"
-    `);
+    fireEvent.click(screen.getByRole("button", { name: "Add skills" }));
+    expect(mocks.ask).toHaveBeenCalledWith(
+      "Add skills from https://github.com/acme/tools to my skills. Ask me which ones first.",
+      { from: "tab-1" },
+    );
+  });
+
+  it("offers a repository an install command names, without its skills", async () => {
+    mocks.offer.mockResolvedValue({ from: "acme/tools", source: SOURCE });
+    show("https://blog.example/post");
+    expect(await screen.findByText("Skills from acme/tools")).toBeTruthy();
+    expect(screen.queryByText("App offer")).toBeNull();
   });
 
   it("leaves the app offer up on a page with no skill", async () => {
@@ -113,6 +117,7 @@ describe("SkillOffer", () => {
     mocks.offer.mockResolvedValue({
       from: "acme/tools",
       skills: [skill("pdf")],
+      source: SOURCE,
     });
     show("https://github.com/acme/tools/tree/main/pdf");
     fireEvent.click(await screen.findByRole("button", { name: "Not now" }));

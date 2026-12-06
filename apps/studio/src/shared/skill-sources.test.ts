@@ -1,134 +1,118 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  addSkillsAsk,
-  placesInInstallCommands,
-  skillPlaceOfAddress,
-} from "./skill-sources";
+import { addSkillsAsk, offerOfAddress, offerOnPage } from "./skill-sources";
 
-describe("skillPlaceOfAddress", () => {
+describe("offerOfAddress", () => {
   it.each([
     [
       "https://github.com/anthropics/skills/blob/main/skills/pdf/SKILL.md",
       {
-        kind: "github",
-        owner: "anthropics",
-        path: "skills/pdf",
-        ref: "main",
-        repo: "skills",
+        from: "anthropics/skills",
+        skills: [
+          {
+            name: "pdf",
+            source: "https://github.com/anthropics/skills/tree/main/skills/pdf",
+          },
+        ],
+        source: "https://github.com/anthropics/skills/tree/main/skills/pdf",
       },
     ],
     [
-      "https://github.com/anthropics/skills/tree/main/skills",
+      "https://raw.githubusercontent.com/acme/tools/v2/SKILL.md",
       {
-        kind: "github",
-        owner: "anthropics",
-        path: "skills",
-        ref: "main",
-        repo: "skills",
+        from: "acme/tools",
+        skills: [
+          { name: "tools", source: "https://github.com/acme/tools/tree/v2" },
+        ],
+        source: "https://github.com/acme/tools/tree/v2",
       },
-    ],
-    [
-      "https://github.com/anthropics/skills",
-      {
-        kind: "github",
-        owner: "anthropics",
-        path: "",
-        ref: "HEAD",
-        repo: "skills",
-      },
-    ],
-    [
-      "https://raw.githubusercontent.com/acme/tools/v2/pdf/SKILL.md",
-      { kind: "github", owner: "acme", path: "pdf", ref: "v2", repo: "tools" },
     ],
     [
       "https://skills.sh/acme/tools/pdf",
       {
-        kind: "github",
-        owner: "acme",
-        path: "",
-        ref: "HEAD",
-        repo: "tools",
-        skill: "pdf",
+        from: "acme/tools",
+        skills: [{ name: "pdf", source: "https://github.com/acme/tools" }],
+        source: "https://github.com/acme/tools",
       },
     ],
     [
-      "https://example.com/docs/skill.md",
-      { kind: "file", url: "https://example.com/docs/skill.md" },
+      "https://skills.sh/acme/tools",
+      { from: "acme/tools", source: "https://github.com/acme/tools" },
     ],
-  ])("reads %s", (address, place) => {
-    expect(skillPlaceOfAddress(address)).toEqual(place);
+    [
+      "https://example.com/docs/skill.md",
+      {
+        from: "example.com",
+        skills: [{ name: "docs", source: "https://example.com/docs/skill.md" }],
+        source: "https://example.com/docs/skill.md",
+      },
+    ],
+  ])("reads %s", (address, offer) => {
+    expect(offerOfAddress(address)).toEqual(offer);
   });
 
   it.each([
-    "https://github.com/anthropics/skills/issues/12",
+    "https://github.com/anthropics/skills",
     "https://github.com/anthropics/skills/blob/main/README.md",
     "https://github.com/settings/profile",
-    "https://example.com/blog/skills",
     "file:///tmp/SKILL.md",
-  ])("names no place at %s", (address) => {
-    expect(skillPlaceOfAddress(address)).toBeUndefined();
+  ])("makes no offer at %s", (address) => {
+    expect(offerOfAddress(address)).toBeUndefined();
   });
 });
 
-describe("placesInInstallCommands", () => {
-  it("reads each command's repository and named skill once", () => {
+describe("offerOnPage", () => {
+  it("takes the first install command, with the skill it names", () => {
     expect(
-      placesInInstallCommands([
-        "npx skills add vercel-labs/agent-skills --skill react-best-practices",
-        "$ npx skills add vercel-labs/agent-skills --skill react-best-practices",
-        "/plugin marketplace add anthropics/skills",
-        "pnpm dlx skills@latest add https://github.com/acme/tools",
-        "skills are great, add them",
-      ]),
-    ).toEqual([
-      {
-        kind: "github",
-        owner: "vercel-labs",
-        path: "",
-        ref: "HEAD",
-        repo: "agent-skills",
-        skill: "react-best-practices",
-      },
-      {
-        kind: "github",
-        owner: "anthropics",
-        path: "",
-        ref: "HEAD",
-        repo: "skills",
-      },
-      { kind: "github", owner: "acme", path: "", ref: "HEAD", repo: "tools" },
-    ]);
+      offerOnPage({
+        code: [
+          "skills are great, add them",
+          "npx skills add vercel-labs/agent-skills --skill react-best-practices\npnpm dlx skills@latest add acme/tools",
+        ],
+        links: ["https://github.com/acme/tools/blob/main/pdf/SKILL.md"],
+      }),
+    ).toEqual({
+      from: "vercel-labs/agent-skills",
+      skills: [
+        {
+          name: "react-best-practices",
+          source: "https://github.com/vercel-labs/agent-skills",
+        },
+      ],
+      source: "https://github.com/vercel-labs/agent-skills",
+    });
+  });
+
+  it("names a skills folder a link points at, without its skills", () => {
+    expect(
+      offerOnPage({
+        code: ["npm install skills"],
+        links: [
+          "https://github.com/acme/tools/blob/main/README.md",
+          "https://github.com/acme/tools/tree/main/skills",
+        ],
+      }),
+    ).toEqual({
+      from: "acme/tools",
+      source: "https://github.com/acme/tools/tree/main/skills",
+    });
   });
 });
 
 describe("addSkillsAsk", () => {
-  const pdf = {
-    description: "PDFs",
-    name: "pdf",
-    source: "https://github.com/a/b/tree/main/pdf",
-  };
-  it("asks for one skill by its address", () => {
-    expect(addSkillsAsk([pdf])).toMatchInlineSnapshot(
-      `"Add the skill at https://github.com/a/b/tree/main/pdf to my skills."`,
+  const offer = { from: "a/b", source: "https://github.com/a/b" };
+  it("asks for one skill by name and address", () => {
+    expect(
+      addSkillsAsk(offer, [
+        { name: "pdf", source: "https://github.com/a/b/tree/main/pdf" },
+      ]),
+    ).toMatchInlineSnapshot(
+      `"Add the "pdf" skill from https://github.com/a/b/tree/main/pdf to my skills."`,
     );
   });
-  it("lists several by name, with a digest where there is one", () => {
-    expect(
-      addSkillsAsk([
-        pdf,
-        {
-          description: "Docs",
-          digest: "abc",
-          name: "docx",
-          source: "https://site.dev/docx/SKILL.md",
-        },
-      ]),
-    ).toMatchInlineSnapshot(`
-      "Add these skills to my skills:
-      - pdf: https://github.com/a/b/tree/main/pdf
-      - docx: https://site.dev/docx/SKILL.md (sha256 abc)"
-    `);
+  it("asks for several by where they are, for the chat to ask which", () => {
+    expect(addSkillsAsk(offer, undefined)).toMatchInlineSnapshot(
+      `"Add skills from https://github.com/a/b to my skills. Ask me which ones first."`,
+    );
   });
 });

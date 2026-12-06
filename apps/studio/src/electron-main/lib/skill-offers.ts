@@ -1,16 +1,16 @@
-import { parseFrontmatter } from "@instrument-org/workspace/electron";
 import { z } from "zod";
 
 import {
-  type GithubPlace,
-  type OfferedSkill,
-  placesInInstallCommands,
-  type SkillPlace,
-  skillPlaceOfAddress,
+  folderSkillOffer,
+  type GithubFolder,
+  githubFolderAddress,
+  githubFolderOf,
+  offerOfAddress,
+  offerOnPage,
+  type PageSkillHints,
+  type SkillOffer,
+  skillsShownIn,
 } from "@/shared/skill-sources";
-
-/** What a page offers to add: its skills, and where they are from, as the strip names it. */
-export type SkillOffer = { from: string; skills: OfferedSkill[] };
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -18,10 +18,8 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 const REQUEST_MS = 5_000;
 /** How long a place's answer is kept before it is asked again. */
 const KEEP_MS = 10 * 60_000;
-/** The most skills one offer puts forward, so a huge repository costs a bounded number of reads. */
+/** The most skills one offer names. */
 const MOST_SKILLS = 60;
-/** The largest SKILL.md read, in characters; only its frontmatter is needed. */
-const MOST_CHARACTERS = 200_000;
 
 const kept = new Map<string, { at: number; answer: Promise<unknown> }>();
 
@@ -43,214 +41,124 @@ export function forgetSkillOffers(): void {
   kept.clear();
 }
 
-async function readText(
-  fetcher: Fetch,
-  url: string,
-  accept?: string,
-): Promise<string | undefined> {
+async function readJson(fetcher: Fetch, url: string): Promise<unknown> {
   try {
     const response = await fetcher(url, {
-      headers: accept === undefined ? {} : { accept },
+      headers: { accept: "application/json" },
       signal: AbortSignal.timeout(REQUEST_MS),
     });
-    if (!response.ok) {
-      return undefined;
-    }
-    const text = await response.text();
-    return text.slice(0, MOST_CHARACTERS);
+    return response.ok ? await response.json() : undefined;
   } catch {
     return undefined;
   }
-}
-
-/** A SKILL.md's name and description, or nothing for a file that is not one. */
-async function readSkill(
-  fetcher: Fetch,
-  url: string,
-  fallbackName: string,
-): Promise<{ description: string; name: string } | undefined> {
-  const text = await keep(`file:${url}`, () => readText(fetcher, url));
-  if (text === undefined) {
-    return undefined;
-  }
-  const parsed = parseFrontmatter(text);
-  if (!parsed.ok) {
-    return undefined;
-  }
-  return {
-    description: parsed.description,
-    name: parsed.title ?? fallbackName,
-  };
 }
 
 const TreeSchema = z.object({
   tree: z.array(z.object({ path: z.string(), type: z.string() })),
 });
 
-/** The folders of a repository that hold a SKILL.md, `""` for its top. */
-async function skillFoldersOf(
+/** The folders of a repository that have a SKILL.md, `""` for its top. */
+function skillFoldersOf(
   fetcher: Fetch,
-  place: GithubPlace,
+  folder: GithubFolder,
 ): Promise<string[] | undefined> {
-  const key = `tree:${place.owner}/${place.repo}@${place.ref}`;
-  return keep(key, async () => {
-    const text = await readText(
+  const { owner, ref, repo } = folder;
+  return keep(`tree:${owner}/${repo}@${ref}`, async () => {
+    const raw = await readJson(
       fetcher,
-      `https://api.github.com/repos/${place.owner}/${place.repo}/git/trees/${encodeURIComponent(place.ref)}?recursive=1`,
-      "application/vnd.github+json",
+      `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
     );
-    if (text === undefined) {
-      return undefined;
-    }
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text);
-    } catch {
-      return undefined;
-    }
-    const parsed = TreeSchema.safeParse(raw);
-    if (!parsed.success) {
-      return undefined;
-    }
-    return parsed.data.tree.flatMap((entry) => {
-      if (entry.type !== "blob" || !/(^|\/)SKILL\.md$/i.test(entry.path)) {
-        return [];
-      }
-      const at = entry.path.lastIndexOf("/");
-      return [at === -1 ? "" : entry.path.slice(0, at)];
-    });
+    return TreeSchema.safeParse(raw).data?.tree.flatMap((entry) =>
+      entry.type === "blob" && /(^|\/)SKILL\.md$/i.test(entry.path)
+        ? [entry.path.slice(0, Math.max(entry.path.lastIndexOf("/"), 0))]
+        : [],
+    );
   });
 }
 
 /**
- * Whether a skill folder belongs to what a place points at. A repository's
- * top leaves out skills in hidden folders (`.claude/skills`,
- * `.agents/skills`) and in `node_modules`, which are the repository's own
- * tooling rather than skills it publishes; a folder inside one of those
- * takes them in.
+ * Whether a skill folder is in what a page shows. A repository's top
+ * leaves out skills in hidden folders (`.claude/skills`, `.agents/skills`)
+ * and in `node_modules`, which are the repository's own tooling rather than
+ * skills it publishes.
  */
-function isUnder(folder: string, path: string): boolean {
+function isUnder(skill: string, path: string): boolean {
   if (path !== "") {
-    return folder === path || folder.startsWith(`${path}/`);
+    return skill === path || skill.startsWith(`${path}/`);
   }
-  return !folder
+  return !skill
     .split("/")
     .some((segment) => segment.startsWith(".") || segment === "node_modules");
 }
 
-function lastSegment(path: string, fallback: string): string {
-  return path.split("/").filter(Boolean).at(-1) ?? fallback;
-}
-
-/** The skills a place on GitHub has, each read from its own SKILL.md. */
-async function skillsOnGithub(
+/**
+ * The skills a GitHub folder's page offers. A folder whose file list shows
+ * its own SKILL.md is one skill, with nothing fetched; one whose list shows
+ * a SKILL.md or skills folder further in is listed once through GitHub's
+ * API, and any other offers nothing.
+ */
+async function githubFolderOffer(
   fetcher: Fetch,
-  place: GithubPlace,
-): Promise<OfferedSkill[]> {
-  const base = `https://github.com/${place.owner}/${place.repo}`;
-  const raw = (folder: string) =>
-    `https://raw.githubusercontent.com/${place.owner}/${place.repo}/${place.ref}/${folder === "" ? "" : `${folder}/`}SKILL.md`;
-  const source = (folder: string) =>
-    folder === "" ? base : `${base}/tree/${place.ref}/${folder}`;
-  const describe = async (folder: string) => {
-    const skill = await readSkill(
-      fetcher,
-      raw(folder),
-      lastSegment(folder, place.repo),
-    );
-    return skill === undefined ? [] : [{ ...skill, source: source(folder) }];
+  folder: GithubFolder,
+  links: readonly string[],
+): Promise<SkillOffer | undefined> {
+  const shown = skillsShownIn(folder, links);
+  if (shown === undefined) {
+    return undefined;
+  }
+  const at = { ...folder, ref: shown.ref };
+  if (shown.own) {
+    return folderSkillOffer(at);
+  }
+  const skills = (await skillFoldersOf(fetcher, at))
+    ?.filter((path) => isUnder(path, at.path))
+    .slice(0, MOST_SKILLS)
+    .map((path) => folderSkillOffer({ ...at, path }).skills ?? [])
+    .flat();
+  if (skills === undefined || skills.length === 0) {
+    return undefined;
+  }
+  return {
+    from: `${at.owner}/${at.repo}`,
+    skills,
+    source: githubFolderAddress(at),
   };
-  // A folder that is a skill itself needs no listing of the repository.
-  if (place.skill === undefined && place.path !== "") {
-    const own = await describe(place.path);
-    if (own.length > 0) {
-      return own;
-    }
-  }
-  const folders = await skillFoldersOf(fetcher, place);
-  if (folders === undefined) {
-    return [];
-  }
-  const chosen = folders
-    .filter((folder) =>
-      place.skill === undefined
-        ? isUnder(folder, place.path)
-        : lastSegment(folder, place.repo) === place.skill,
-    )
-    .slice(0, MOST_SKILLS);
-  const described = await Promise.all(chosen.map(describe));
-  return described.flat();
 }
-
-async function skillsAt(
-  fetcher: Fetch,
-  place: SkillPlace,
-): Promise<OfferedSkill[]> {
-  if (place.kind === "github") {
-    return skillsOnGithub(fetcher, place);
-  }
-  const url = new URL(place.url);
-  const skill = await readSkill(
-    fetcher,
-    url.href,
-    lastSegment(url.pathname.replace(/\/[^/]*$/, ""), url.hostname),
-  );
-  return skill === undefined ? [] : [{ ...skill, source: url.href }];
-}
-
-function fromOf(place: SkillPlace): string {
-  return place.kind === "github"
-    ? `${place.owner}/${place.repo}`
-    : new URL(place.url).hostname;
-}
-
-/** What a page's own content says about skills: its code blocks' text and the links in it. */
-export type PageSkillHints = { code: string[]; links: string[] };
 
 /**
- * The skills a page offers: those its address names (a SKILL.md, a folder
- * or repository holding some, a skill directory's page), or else the first
- * place an install command in its code or a link in it names that really
- * has one. Nothing when no SKILL.md could be read at any of them.
+ * The skills a page offers: the one its address names (a SKILL.md, a skill
+ * directory's page), the ones a GitHub folder's file list shows, or else
+ * the ones the first install command or, off GitHub, skill link on it
+ * names.
  */
 export async function skillOfferAt(
   address: string,
   hints: () => Promise<PageSkillHints | undefined>,
   fetcher: Fetch,
 ): Promise<SkillOffer | undefined> {
-  const own = skillPlaceOfAddress(address);
+  const own = offerOfAddress(address);
   if (own !== undefined) {
-    const skills = await skillsAt(fetcher, own);
-    return skills.length > 0 ? { from: fromOf(own), skills } : undefined;
+    return own;
   }
   const page = await hints();
   if (page === undefined) {
     return undefined;
   }
-  const places: SkillPlace[] = [
-    ...placesInInstallCommands(page.code),
-    ...page.links.flatMap((link) => skillPlaceOfAddress(link) ?? []),
-  ];
-  for (const place of places.slice(0, 5)) {
-    const skills = await skillsAt(fetcher, place);
-    if (skills.length > 0) {
-      return { from: fromOf(place), skills };
-    }
+  const folder = githubFolderOf(address);
+  if (folder === undefined) {
+    return offerOnPage(page);
   }
-  return undefined;
+  // A README's links to other repositories are what it recommends, not what
+  // the page is; only its install commands still count.
+  return (
+    (await githubFolderOffer(fetcher, folder, page.links)) ??
+    offerOnPage({ code: page.code, links: [] })
+  );
 }
 
 const IndexSchema = z.object({
   skills: z
-    .array(
-      z.object({
-        description: z.string().min(1),
-        digest: z.string().optional(),
-        name: z.string().min(1),
-        sha256: z.string().optional(),
-        url: z.string().optional(),
-      }),
-    )
+    .array(z.object({ name: z.string().min(1), url: z.string().optional() }))
     .min(1),
 });
 
@@ -283,17 +191,7 @@ export async function siteSkillsAt(
   return keep(`index:${url.origin}`, async () => {
     for (const path of INDEX_PATHS) {
       const where = `${url.origin}${path}`;
-      const text = await readText(fetcher, where, "application/json");
-      if (text === undefined) {
-        continue;
-      }
-      let raw: unknown;
-      try {
-        raw = JSON.parse(text);
-      } catch {
-        continue;
-      }
-      const parsed = IndexSchema.safeParse(raw);
+      const parsed = IndexSchema.safeParse(await readJson(fetcher, where));
       if (!parsed.success) {
         continue;
       }
@@ -305,22 +203,17 @@ export async function siteSkillsAt(
             entry.url ?? `${entry.name}/SKILL.md`,
             where,
           );
-          if (source === null || source.protocol !== "https:") {
-            return [];
-          }
-          const digest = entry.digest?.replace(/^sha256:/, "") ?? entry.sha256;
-          return [
-            {
-              description: entry.description,
-              ...(digest === undefined ? {} : { digest }),
-              name: entry.name,
-              source: source.href,
-            },
-          ];
+          return source === null || source.protocol !== "https:"
+            ? []
+            : [{ name: entry.name, source: source.href }];
         });
-      return skills.length > 0
-        ? { from: url.hostname.replace(/^www\./, ""), skills }
-        : undefined;
+      if (skills.length > 0) {
+        return {
+          from: url.hostname.replace(/^www\./, ""),
+          skills,
+          source: where,
+        };
+      }
     }
     return undefined;
   });

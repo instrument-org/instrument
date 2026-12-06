@@ -4,23 +4,20 @@ import { z } from "zod";
 import { readSkillHints } from "@/electron-main/browser-view/skill-hints";
 import { siteSkillsAt, skillOfferAt } from "@/electron-main/lib/skill-offers";
 import { base } from "@/electron-main/rpc/base";
+import { type SkillOffer } from "@/shared/skill-sources";
 
 const SkillOfferSchema = z.object({
   from: z.string(),
-  skills: z.array(
-    z.object({
-      description: z.string(),
-      digest: z.string().optional(),
-      name: z.string(),
-      source: z.string(),
-    }),
-  ),
-});
+  skills: z
+    .array(z.object({ name: z.string(), source: z.string() }))
+    .optional(),
+  source: z.string(),
+}) satisfies z.ZodType<SkillOffer>;
 
 /**
  * The skills the page at an address offers to add, for the strip over it:
- * the ones its address names, or the ones an install command or a link on
- * it names, each confirmed by reading its SKILL.md.
+ * the ones its address or a GitHub folder's file list names, or the ones an
+ * install command or a link on it names.
  */
 const at = base
   .input(z.object({ url: z.string() }))

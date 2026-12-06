@@ -55,14 +55,14 @@ import { addOfferLine, useAddOnSite } from "./connect-banner";
 import { SiteSettings, usePageCaptures } from "./page-capture-mark";
 import { useSiteSignIn } from "./site-sign-in";
 import { useAppTest } from "./use-app-test";
-import { SkillChooser, useAddSkills, useSkillsToOffer } from "./skill-offer";
+import { useAddSkills, useOfferToShow } from "./skill-offer";
 import { useOwnApps } from "./use-own-apps";
 import { useShowAppPage } from "./use-show-app-page";
 import { Added, Connected, WebsiteAndPlan } from "./website-and-plan";
 
 type Service = NonNullable<RPCOutput["apps"]["serviceAt"]>;
 type OwnApp = ReturnType<typeof useOwnApps>[number];
-type Page = "certificate" | "connection" | "main" | "skills";
+type Page = "certificate" | "connection" | "main";
 
 /**
  * The control at the start of a page's address field and the card it opens
@@ -128,8 +128,9 @@ export function SiteInfo({
       staleTime: Infinity,
     }),
   );
-  const siteSkills = useSkillsToOffer(siteSkillsOffer) ?? [];
+  const siteSkills = useOfferToShow(siteSkillsOffer);
   const addSkills = useAddSkills(tabId);
+  const skillCount = siteSkills?.skills?.length ?? 0;
   if (!parsed || !isWeb) {
     return null;
   }
@@ -252,15 +253,18 @@ export function SiteInfo({
               )}
               <ConnectionWarning connection={connection} host={parsed.host} />
               <div className="px-1.5 pb-1.5">
-                {siteSkills.length > 0 && addSkills !== undefined && (
-                  <Row
-                    Icon={CubeIcon}
-                    label={skillsLine(siteSkills.length)}
-                    onClick={() => {
-                      go("skills");
-                    }}
-                  />
-                )}
+                {siteSkills != null &&
+                  skillCount > 0 &&
+                  addSkills !== undefined && (
+                    <Row
+                      Icon={CubeIcon}
+                      label={skillsLine(skillCount)}
+                      onClick={() => {
+                        open(false);
+                        addSkills(siteSkills);
+                      }}
+                    />
+                  )}
                 {connection === "secure" && parsed.protocol === "https:" && (
                   <Row
                     Icon={LockSimpleIcon}
@@ -289,17 +293,6 @@ export function SiteInfo({
               </div>
               <CaptureRows origin={parsed.origin} />
             </>
-          ) : page === "skills" ? (
-            <>
-              <SubpageHead onBack={back} title="Skills from this site" />
-              <SkillChooser
-                onAdd={(chosen) => {
-                  open(false);
-                  addSkills?.(chosen);
-                }}
-                skills={siteSkills}
-              />
-            </>
           ) : page === "connection" ? (
             <>
               <SubpageHead onBack={back} title="Connection is secure" />
@@ -327,13 +320,12 @@ export function SiteInfo({
           )}
         </PopoverContent>
       </Popover>
-      {siteSkills.length > 0 && addSkills !== undefined && (
+      {skillCount > 0 && addSkills !== undefined && (
         <SkillsFlash
-          count={siteSkills.length}
+          count={skillCount}
           key={parsed.origin}
           onOpen={() => {
             open(true);
-            setPage("skills");
           }}
           origin={parsed.origin}
         />
@@ -368,7 +360,7 @@ const SKILLS_FLASH_MS = 4_000;
  * The count of a site's skills, shown beside the address for a moment the
  * first time the window lands on the site, so a site that publishes skills
  * says so once without a strip over the page. Pressing it opens the site
- * card at its skills.
+ * card, where its row adds them.
  */
 function SkillsFlash({
   count,

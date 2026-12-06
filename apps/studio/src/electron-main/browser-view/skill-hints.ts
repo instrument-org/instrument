@@ -1,7 +1,7 @@
 import { webContents, type WebContents } from "electron";
 import { z } from "zod";
 
-import { type PageSkillHints } from "@/electron-main/lib/skill-offers";
+import { type PageSkillHints } from "@/shared/skill-sources";
 
 /** Its own world, so the page's scripts can neither see the read nor change what it finds. */
 const HINTS_WORLD = 1082;
@@ -53,6 +53,33 @@ async function loadSettled(page: WebContents): Promise<void> {
   });
 }
 
+/** How often a guest at the address is looked for while none is there yet. */
+const LOOK_MS = 200;
+
+/**
+ * The guest showing `url`, waiting up to the load wait for one to get
+ * there: a tab takes its new address before its guest commits the
+ * navigation, or before a new tab's guest exists, so the strip can ask
+ * first.
+ */
+async function pageAt(url: string): Promise<WebContents | undefined> {
+  const until = Date.now() + LOAD_WAIT_MS;
+  for (;;) {
+    const page = webContents
+      .getAllWebContents()
+      .find(
+        (contents) =>
+          !contents.isDestroyed() &&
+          contents.getType() === "webview" &&
+          contents.getURL() === url,
+      );
+    if (page !== undefined || Date.now() >= until) {
+      return page;
+    }
+    await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
+  }
+}
+
 /**
  * What the page open in a tab at `url` shows about skills, once it has
  * loaded: nothing where no tab is at that address or the page doesn't
@@ -61,14 +88,7 @@ async function loadSettled(page: WebContents): Promise<void> {
 export async function readSkillHints(
   url: string,
 ): Promise<PageSkillHints | undefined> {
-  const page = webContents
-    .getAllWebContents()
-    .find(
-      (contents) =>
-        !contents.isDestroyed() &&
-        contents.getType() === "webview" &&
-        contents.getURL() === url,
-    );
+  const page = await pageAt(url);
   if (page === undefined) {
     return undefined;
   }

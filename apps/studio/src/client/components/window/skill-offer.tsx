@@ -1,41 +1,37 @@
 import { Button } from "@/client/components/ui/button";
-import { Checkbox } from "@/client/components/ui/checkbox";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/client/components/ui/popover";
 import { SKILL_LIST_STALE_TIME_MS } from "@/client/lib/skill-query";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import {
   addSkillsAsk,
   mayOfferSkill,
-  type OfferedSkill,
+  type SkillOffer as Offer,
 } from "@/shared/skill-sources";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
-import { type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useContext } from "react";
 
 import { WindowContext } from "./context";
 import { PAGE_STRIP } from "./page-strip";
 
-type SkillOffer = NonNullable<RPCOutput["skillOffers"]["at"]>;
-
 /**
- * The skills of an offer the workspace doesn't have yet, by name: a skill
- * already added is never offered again.
+ * An offer less the skills the workspace already has, by name, so a skill
+ * already added is never offered again: nothing once every skill it names
+ * is there, and `undefined` while the workspace's skills load.
  */
-export function useSkillsToOffer(
-  offer: SkillOffer | null | undefined,
-): OfferedSkill[] | undefined {
+export function useOfferToShow(
+  offer: Offer | null | undefined,
+): Offer | null | undefined {
   const { data: installed } = useQuery(
     rpcClient.workspace.skill.list.queryOptions({
-      enabled: offer != null,
+      enabled: offer?.skills !== undefined,
       staleTime: SKILL_LIST_STALE_TIME_MS,
     }),
   );
-  if (offer == null || installed === undefined) {
+  if (offer == null || offer.skills === undefined) {
+    return offer;
+  }
+  if (installed === undefined) {
     return undefined;
   }
   const have = new Set(
@@ -44,24 +40,26 @@ export function useSkillsToOffer(
       skill.name.toLowerCase(),
     ]),
   );
-  return offer.skills.filter((skill) => !have.has(skill.name.toLowerCase()));
+  const skills = offer.skills.filter(
+    (skill) => !have.has(skill.name.toLowerCase()),
+  );
+  return skills.length === 0 ? null : { ...offer, skills };
 }
 
 /**
- * Starts adding skills: the words that add them go to a new chat beside the
- * tab `from`, to read and send, as every other ask from a page does.
+ * Starts adding an offer's skills: the words that add them go to a new chat
+ * beside the tab `from`, to read and send, as every other ask from a page
+ * does.
  */
 export function useAddSkills(
   from: string | undefined,
-): ((skills: OfferedSkill[]) => void) | undefined {
+): ((offer: Offer) => void) | undefined {
   const appWindow = useContext(WindowContext);
   if (!appWindow) {
     return undefined;
   }
-  return (skills) => {
-    if (skills.length > 0) {
-      appWindow.ask(addSkillsAsk(skills), { from });
-    }
+  return (offer) => {
+    appWindow.ask(addSkillsAsk(offer, offer.skills), { from });
   };
 }
 
@@ -71,8 +69,7 @@ const skillStripsHiddenAtom = atom<ReadonlyMap<string, string>>(new Map());
 /**
  * The strip over a page that is a skill or holds some: a SKILL.md, a
  * folder or repository of skills, a skill directory's page, or a page whose
- * install command or link names one, each confirmed by reading its
- * SKILL.md. It takes the strip's place from the app offer (`children`),
+ * install command or link names one. It takes the strip's place from the app offer (`children`),
  * which shows only once the page offers no skill; on an address that may
  * name one, the app offer waits until the main process has looked. Asked
  * again on every page, since a site's pages hold different skills.
@@ -95,21 +92,16 @@ export function SkillOffer({
       staleTime: Infinity,
     }),
   );
-  const skills = useSkillsToOffer(asked.data);
+  const offer = useOfferToShow(asked.data);
   const [hidden, setHidden] = useAtom(skillStripsHiddenAtom);
   const add = useAddSkills(tabId);
   if (!isWeb) {
     return children;
   }
-  if (asked.isPending || (asked.data != null && skills === undefined)) {
+  if (asked.isPending || (asked.data != null && offer === undefined)) {
     return mayOfferSkill(url) ? null : children;
   }
-  if (
-    asked.data == null ||
-    skills === undefined ||
-    skills.length === 0 ||
-    add === undefined
-  ) {
+  if (offer == null || add === undefined) {
     return children;
   }
   if (hidden.get(tabId) === url) {
@@ -120,43 +112,38 @@ export function SkillOffer({
   };
   return (
     <SkillStrip
-      from={asked.data.from}
-      onAdd={(chosen) => {
-        add(chosen);
+      offer={offer}
+      onAdd={() => {
+        add(offer);
         hide();
       }}
       onHide={hide}
-      skills={skills}
     />
   );
 }
 
 function SkillStrip({
-  from,
+  offer,
   onAdd,
   onHide,
-  skills,
 }: {
-  from: string;
-  onAdd: (skills: OfferedSkill[]) => void;
+  offer: Offer;
+  onAdd: () => void;
   onHide: () => void;
-  skills: OfferedSkill[];
 }) {
+  const skills = offer.skills ?? [];
   const [only] = skills;
-  const [isChoosing, setChoosing] = useState(false);
+  const isOne = only !== undefined && skills.length === 1;
   return (
     <div className={PAGE_STRIP}>
       <CubeIcon className="size-4 shrink-0 text-foreground/70" />
-      {only !== undefined && skills.length === 1 ? (
-        <span className="min-w-0 flex-1 truncate">
-          <span>{`Add the “${only.name}” skill`}</span>
-          <span className="text-muted-foreground">{` · ${only.description}`}</span>
-        </span>
-      ) : (
-        <span className="min-w-0 flex-1 truncate">
-          {`${skills.length} skills in ${from}`}
-        </span>
-      )}
+      <span className="min-w-0 flex-1 truncate">
+        {isOne
+          ? `Add the “${only.name}” skill`
+          : skills.length > 1
+            ? `${skills.length} skills in ${offer.from}`
+            : `Skills from ${offer.from}`}
+      </span>
       <div className="flex shrink-0 items-center gap-1.5">
         <Button
           className="text-muted-foreground"
@@ -166,99 +153,8 @@ function SkillStrip({
         >
           Not now
         </Button>
-        {only !== undefined && skills.length === 1 ? (
-          <Button
-            className="min-w-16"
-            onClick={() => {
-              onAdd([only]);
-            }}
-            size="xs"
-            variant="brand"
-          >
-            Add skill
-          </Button>
-        ) : (
-          <Popover onOpenChange={setChoosing} open={isChoosing}>
-            <PopoverTrigger asChild>
-              <Button className="min-w-16" size="xs" variant="brand">
-                Choose…
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-90 p-0" maxHeight="28rem">
-              <SkillChooser
-                onAdd={(chosen) => {
-                  setChoosing(false);
-                  onAdd(chosen);
-                }}
-                skills={skills}
-              />
-            </PopoverContent>
-          </Popover>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * The skills of an offer to tick, each with its description, and the press
- * that adds the ones ticked. Nothing starts ticked, so a long list adds only
- * what the person picks.
- */
-export function SkillChooser({
-  onAdd,
-  skills,
-}: {
-  onAdd: (skills: OfferedSkill[]) => void;
-  skills: OfferedSkill[];
-}) {
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const picked = skills.filter((skill) => chosen.has(skill.source));
-  return (
-    <div className="flex max-h-[inherit] min-h-0 flex-col text-sm">
-      <ul className="max-h-96 min-h-0 flex-1 scroll-fade-y overflow-y-auto p-1.5">
-        {skills.map((skill) => (
-          <li key={skill.source}>
-            <label className="flex cursor-default items-start gap-3 rounded-md px-2.5 py-2 hover:bg-foreground/4">
-              <Checkbox
-                checked={chosen.has(skill.source)}
-                className="mt-0.5"
-                onCheckedChange={(checked) => {
-                  setChosen((current) => {
-                    const next = new Set(current);
-                    if (checked === true) {
-                      next.add(skill.source);
-                    } else {
-                      next.delete(skill.source);
-                    }
-                    return next;
-                  });
-                }}
-              />
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{skill.name}</span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">
-                  {skill.description}
-                </span>
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <div className="flex items-center justify-end border-t border-border p-2">
-        <Button
-          disabled={picked.length === 0}
-          onClick={() => {
-            onAdd(picked);
-          }}
-          size="xs"
-          variant="brand"
-        >
-          {picked.length === 0
-            ? "Add skills"
-            : picked.length === 1
-              ? "Add 1 skill"
-              : `Add ${picked.length} skills`}
+        <Button className="min-w-16" onClick={onAdd} size="xs" variant="brand">
+          {isOne ? "Add skill" : "Add skills"}
         </Button>
       </div>
     </div>

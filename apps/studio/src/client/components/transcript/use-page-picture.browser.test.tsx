@@ -1,6 +1,6 @@
 import { renderInBrowser } from "@/tests/render-browser";
 import { browserTargetOf } from "@instrument-org/workspace/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePagePicture } from "./use-page-picture";
 
@@ -55,7 +55,14 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+// Fake time for the hook's settle and retry delays, still running on its own
+// so the query's and the poll's zero-delay timers fire.
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   activity.lastAt = undefined;
   pool.guest = null;
   rpc.capture.mockReset();
@@ -68,6 +75,7 @@ describe("usePagePicture", () => {
     rpc.capture.mockResolvedValue({ url: "data:first" });
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
+    await vi.advanceTimersByTimeAsync(500);
     await expect
       .element(view.getByRole("status"))
       .toHaveTextContent("data:first");
@@ -80,6 +88,7 @@ describe("usePagePicture", () => {
     activity.lastAt = 1;
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
+    await vi.advanceTimersByTimeAsync(500);
     await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
     kept.resolve({ url: null });
     await expect
@@ -96,12 +105,14 @@ describe("usePagePicture", () => {
     activity.lastAt = 1;
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
+    await vi.advanceTimersByTimeAsync(500);
     await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
     // Another agent command asks again while the first is on its way, and that one fails.
     activity.lastAt = 2;
     await view.rerender(<Picture />);
+    await vi.advanceTimersByTimeAsync(1000);
     await expect
-      .poll(() => rpc.capture.mock.calls.length, { timeout: 4000 })
+      .poll(() => rpc.capture.mock.calls.length)
       .toBeGreaterThanOrEqual(2);
     older.resolve({ url: "data:older" });
     await expect
@@ -117,8 +128,11 @@ describe("usePagePicture", () => {
     // No agent command, so only the retry asks a second time.
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
+    await vi.advanceTimersByTimeAsync(500);
+    await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(2000);
     await expect
-      .element(view.getByRole("status"), { timeout: 4000 })
+      .element(view.getByRole("status"))
       .toHaveTextContent("data:second");
     expect(rpc.capture).toHaveBeenCalledTimes(2);
   });
@@ -136,6 +150,7 @@ describe("usePagePicture", () => {
       .toHaveTextContent("data:one");
     await view.rerender(<Picture page={TWO} />);
     await expect.element(view.getByRole("status")).toHaveTextContent("none");
+    await vi.advanceTimersByTimeAsync(500);
     await expect.poll(() => rpc.capture.mock.calls.length).toBeGreaterThan(0);
     second.resolve({ page: TWO, url: "data:two" });
     await expect
@@ -149,10 +164,11 @@ describe("usePagePicture", () => {
     rpc.capture.mockReturnValueOnce(first.promise);
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
+    await vi.advanceTimersByTimeAsync(500);
     await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
     await view.unmount();
     first.resolve({ url: null });
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(rpc.capture).toHaveBeenCalledTimes(1);
   });
 });

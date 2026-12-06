@@ -40,6 +40,7 @@ import {
   type KeptSnapshot,
   ownerOfHostGroup,
   SHARED_KEPT_FILES,
+  SIDEBAR_OPEN_KEY,
   type TabsChanged,
   TAB_GROUPS_KEY,
   unlistedTabGroups,
@@ -56,6 +57,9 @@ import { type ClosedEntry, closedListOf } from "./closed-list";
 
 /** The key the closes no window lists are kept under, in `layout`, until the next window to open takes them onto its closed list. */
 const CLOSES_WAITING_KEY = "closes-waiting.v1";
+
+/** The key kept in `view` once each window has its own sidebar open or closed (`copySharedSidebarOpen`). */
+const SIDEBAR_OPEN_COPIED_KEY = "sidebar-open-per-window.v1";
 
 /** The key the chats waiting for a window's sidebar are kept under, in `layout` (`createPhoneChatGroups`). */
 export const PHONE_CHATS_KEY = "phone-chats.v1";
@@ -409,6 +413,7 @@ function getStore() {
     STORE = createKeptStateStore(() => workspaceWindowDir(), {
       onSet: tellTabGroupsKept,
     });
+    copySharedSidebarOpen(STORE);
     // A launch starts with only the groups some window lists.
     sweepTabGroups();
   }
@@ -667,16 +672,46 @@ function openContentsOf(windowId: string) {
     .find((each) => !each.isDestroyed() && appWindowIdOf(each.id) === windowId);
 }
 
-/** Every window that keeps something, open or closed to come back, on disk and in memory alike. */
-function everyWindowId() {
+/** Every window with a file of its own on disk, open or closed to come back. */
+function windowIdsOnDisk() {
   const windowsDir = path.join(workspaceWindowDir(), WINDOWS_FOLDER);
-  const onDisk = fs.existsSync(windowsDir)
+  return fs.existsSync(windowsDir)
     ? fs
         .readdirSync(windowsDir)
         .filter((name) => name.endsWith(".json"))
         .map((name) => name.slice(0, -".json".length))
     : [];
-  return [...new Set([...onDisk, ...windowStores.keys()])];
+}
+
+/** Every window that keeps something, open or closed to come back, on disk and in memory alike. */
+function everyWindowId() {
+  return [...new Set([...windowIdsOnDisk(), ...windowStores.keys()])];
+}
+
+/**
+ * Gives each window on disk the sidebar open or closed as every window shared
+ * it in earlier builds, once, so no window's sidebar changes on the first
+ * launch of a build that keeps it per window. A window opened after keeps
+ * none until it is toggled, and opens with the sidebar out. The shared value
+ * stays in `view` for an earlier build to read.
+ */
+function copySharedSidebarOpen(store: ReturnType<typeof createKeptStateStore>) {
+  if (store.get("view", SIDEBAR_OPEN_COPIED_KEY) === true) {
+    return;
+  }
+  const shared = store.get("view", SIDEBAR_OPEN_KEY);
+  if (typeof shared === "boolean") {
+    for (const id of windowIdsOnDisk()) {
+      const own = windowStoreOf(id);
+      if (
+        !own.hasUnreadable() &&
+        own.get(WINDOW_KEPT_FILE, SIDEBAR_OPEN_KEY) === undefined
+      ) {
+        own.set(WINDOW_KEPT_FILE, SIDEBAR_OPEN_KEY, shared);
+      }
+    }
+  }
+  store.set("view", SIDEBAR_OPEN_COPIED_KEY, true);
 }
 
 /** Every other window's kept value of a key, for windows on disk and in memory alike. */

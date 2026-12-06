@@ -9,7 +9,11 @@ import { closedTabsOf } from "@/client/components/window/closed-entry";
 import { groupHref } from "@/client/components/window/window-href";
 import { reopenClosed } from "@/client/lib/tabs-model";
 import { folderHref } from "@/shared/computer-href";
-import { APP_TABS_KEY } from "@/shared/kept-state";
+import {
+  APP_TABS_KEY,
+  SIDEBAR_OPEN_KEY,
+  TAB_GROUPS_KEY,
+} from "@/shared/kept-state";
 import { TabIdSchema, TabsModelSchema } from "@/shared/tabs";
 import { z } from "zod";
 
@@ -272,30 +276,78 @@ it("writes nothing it was told to drop, for a file about to be removed", () => {
   expect(fs.existsSync(path.join(dir, "layout.json"))).toBe(false);
 });
 
+/** A launch of this build, on the folder under test. */
+async function launch() {
+  vi.resetModules();
+  // This test's folder: a write an earlier test left waiting lands in its own.
+  const launchedIn = dir;
+  vi.doMock("@/electron-main/lib/get-workspace-folder", () => ({
+    workspaceWindowDir: () => launchedIn,
+  }));
+  vi.doMock("electron", () => ({
+    BrowserWindow: { getAllWindows: () => [] },
+    ipcMain: { on: () => undefined },
+  }));
+  return import("./kept-state");
+}
+
+afterEach(() => {
+  vi.doUnmock("@/electron-main/lib/get-workspace-folder");
+  vi.doUnmock("electron");
+});
+
+describe("whether a window's sidebar is out", () => {
+  const writeWindow = (id: string, keys: object) => {
+    fs.mkdirSync(path.join(dir, "windows"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, `windows/${id}.json`),
+      JSON.stringify(keys),
+    );
+  };
+
+  it("starts each window kept before as every window shared it, once, and a new window with none", async () => {
+    fs.writeFileSync(
+      path.join(dir, "view.json"),
+      JSON.stringify({ [SIDEBAR_OPEN_KEY]: false }),
+    );
+    writeWindow("open", { [TAB_GROUPS_KEY]: [] });
+    writeWindow("closed", { [TAB_GROUPS_KEY]: [] });
+    writeWindow("toggled", { [SIDEBAR_OPEN_KEY]: true });
+
+    const first = await launch();
+    first.setWindowKeptState("new", TAB_GROUPS_KEY, []);
+    expect(first.getKeptState("view", SIDEBAR_OPEN_KEY)).toBe(false);
+
+    expect(
+      ["open", "closed", "toggled", "new"].map((id) =>
+        first.getWindowKeptState(id, SIDEBAR_OPEN_KEY),
+      ),
+    ).toEqual([false, false, true, undefined]);
+    first.flushKeptState();
+
+    writeWindow("later", { [TAB_GROUPS_KEY]: [] });
+    const second = await launch();
+    second.getKeptState("view", SIDEBAR_OPEN_KEY);
+
+    expect(second.getWindowKeptState("later", SIDEBAR_OPEN_KEY)).toBe(
+      undefined,
+    );
+  });
+
+  it("writes nothing to a window where the windows shared no value", async () => {
+    writeWindow("open", { [TAB_GROUPS_KEY]: [] });
+
+    const { getKeptState, getWindowKeptState } = await launch();
+    getKeptState("view", SIDEBAR_OPEN_KEY);
+
+    expect(getWindowKeptState("open", SIDEBAR_OPEN_KEY)).toBeUndefined();
+  });
+});
+
 describe("a tab group's lifetime", () => {
   const member = (tabs: string[]) => ({
     focused: 0,
     sides: [{ tabs: tabs.map((id) => ({ id, kind: "page" })) }],
-  });
-
-  /** A launch of this build, on the folder under test. */
-  async function launch() {
-    vi.resetModules();
-    // This test's folder: a write an earlier test left waiting lands in its own.
-    const launchedIn = dir;
-    vi.doMock("@/electron-main/lib/get-workspace-folder", () => ({
-      workspaceWindowDir: () => launchedIn,
-    }));
-    vi.doMock("electron", () => ({
-      BrowserWindow: { getAllWindows: () => [] },
-      ipcMain: { on: () => undefined },
-    }));
-    return import("./kept-state");
-  }
-
-  afterEach(() => {
-    vi.doUnmock("@/electron-main/lib/get-workspace-folder");
-    vi.doUnmock("electron");
   });
 
   beforeEach(() => {
@@ -544,7 +596,7 @@ describe("an agent's close on the closed list", () => {
   const fresh = { recentlyClosed: [], selectedId: null, tabs: [] };
 
   /** A launch with the window `open` open, listing `group:a`, and main serving the windows. */
-  async function launch() {
+  async function launchServing() {
     vi.resetModules();
     handlers.clear();
     page.send.mockClear();
@@ -587,7 +639,7 @@ describe("an agent's close on the closed list", () => {
 
   it("goes on the window's list, which keeps no write of the window's own", async () => {
     const { changeAppTabs, getWindowKeptState, putOnClosedList } =
-      await launch();
+      await launchServing();
     const add = agentCloseOnList(
       state,
       { group: "group:a", keeps: true, tab: "a1" },
@@ -635,7 +687,7 @@ describe("an agent's close on the closed list", () => {
 
   it("waits for the next window to open when no window lists its group, which can bring it back", async () => {
     const { getKeptState, getWindowKeptState, nameAppWindow, putOnClosedList } =
-      await launch();
+      await launchServing();
     const add = agentCloseOnList(
       state,
       { group: "group:z", keeps: true },
@@ -666,7 +718,8 @@ describe("an agent's close on the closed list", () => {
   });
 
   it("keeps waiting while a spare window loads, for a window of the person's", async () => {
-    const { getKeptState, nameAppWindow, putOnClosedList } = await launch();
+    const { getKeptState, nameAppWindow, putOnClosedList } =
+      await launchServing();
     const { noteSpareAppWindow } =
       await import("@/electron-main/windows/app-window-ids");
     const add = agentCloseOnList(

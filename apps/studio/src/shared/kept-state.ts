@@ -43,6 +43,14 @@ export const APP_TABS_KEY = "app-tabs.v2";
  */
 export const TAB_GROUPS_KEY = "tab-group-list.v2";
 
+/**
+ * The key a window keeps whether its sidebar of tab groups is out under, in
+ * `window`. Earlier builds kept one value for every window under the same key
+ * in `view`, which stays there for them to read; a launch copies it once into
+ * each window kept then (`stores/workspace/kept-state.ts`).
+ */
+export const SIDEBAR_OPEN_KEY = "tab-groups-sidebar-open.v1";
+
 /** The key kept once a workspace's recent chats have opened as tab groups (`useOpenRecentChats`). */
 export const RECENT_CHATS_KEY = "recent-chats-opened.v1";
 

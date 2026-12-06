@@ -12,7 +12,7 @@ App windows leave `scrollBounce` off: Chromium rubber-bands only a page's root s
 
 | What | Where | Who sees it |
 | --- | --- | --- |
-| The strip of tabs, the tab groups it lists (`tab-group-list.v2`), the wells it keeps for projects unpinned while it had groups in them (`unpinned-wells.v1`), the drafts and chats floating over it, whether the inbox is out | `window` kept file, `window/windows/<id>.json` | That window alone |
+| The strip of tabs, the tab groups it lists (`tab-group-list.v2`), the wells it keeps for projects unpinned while it had groups in them (`unpinned-wells.v1`), the drafts and chats floating over it, whether its sidebar is out (`tab-groups-sidebar-open.v1`; earlier builds kept one for every window in `view`, copied into each window once) | `window` kept file, `window/windows/<id>.json` | That window alone |
 | Each tab group's sides, their tabs and the one up on each, which side has the keyboard, its pin, its project (which well it sits in), its share, when a window last stood on it, and the one page it only ever shows (`showsOnly`, for the Projects group) | `groups` kept file, `window/groups.json`, one key per group (`tab-groups.v3/<group>`) | Every window, live |
 | Where else the person left off (billing notes and the like), and the projects pinned as wells (`project-wells.v1`, written by main alone) | `layout` kept file | Every window, live |
 | How things are laid out (widths, views, zoom) | `view` kept file | Every window, live |

@@ -35,7 +35,7 @@ const ask: Ask = async (options) => {
 };
 
 /** The alert before the Mac's prompt. */
-export const BEFORE_ALERT = {
+const BEFORE_ALERT = {
   buttons: ["Continue"],
   defaultId: 0,
   detail: BEFORE_LINE,

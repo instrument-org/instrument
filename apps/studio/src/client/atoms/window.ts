@@ -269,16 +269,6 @@ export const finderPlacesWidthAtom = keptAtom<number>(
   176,
 );
 
-/**
- * Whether the List shows the selection's preview beside its rows, where the
- * folder is wide enough to have both. One answer for every Files tab.
- */
-export const filesPreviewOpenAtom = keptAtom<boolean>(
-  "view",
-  "files-preview-open.v1",
-  true,
-);
-
 /** How wide the List's preview is, in CSS px, dragged at its left edge. One width for every Files tab. */
 export const filesPreviewWidthAtom = keptAtom<number>(
   "view",

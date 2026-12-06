@@ -175,7 +175,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 - Forward in Page: → / →
 - Info: ⌘I / Alt+Enter
 - Move Around Zoomed Picture: ↑↓←→ / ↑↓←→
-- Scroll Preview: Space / Space
+- Scroll File: Space / Space
 - Zoom In on Picture: ⌘+ / Ctrl+=
 - Zoom Out of Picture: ⌘- / Ctrl+-
 

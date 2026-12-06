@@ -26,17 +26,15 @@ import {
 /** The narrowest the List's rows go beside the preview, in CSS px. */
 const PREVIEW_LIST_MIN_PX = 300;
 
-/** The narrowest the preview goes; dragged under `PREVIEW_COLLAPSE_PX`, it is put away. */
+/** The narrowest the preview goes; a drag stops there. */
 const PREVIEW_MIN_PX = 340;
-const PREVIEW_COLLAPSE_PX = 240;
 
 /** How wide a folder has to be for the List to have its preview beside it. */
 export const PREVIEW_FOLDER_MIN_PX = PREVIEW_LIST_MIN_PX + PREVIEW_MIN_PX;
 
-/** How wide the preview may be dragged and where it lets go, for a folder `width` wide. */
+/** How wide the preview may be dragged, for a folder `width` wide. */
 export function previewBounds(width: number) {
   return {
-    collapse: PREVIEW_COLLAPSE_PX,
     initial: 440,
     max: Math.max(PREVIEW_MIN_PX, width - PREVIEW_LIST_MIN_PX),
     min: PREVIEW_MIN_PX,

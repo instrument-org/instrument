@@ -23,7 +23,6 @@ describe("previewBounds", () => {
   it("leaves the rows their narrowest and lets go under the minimum", () => {
     expect(previewBounds(1200)).toMatchInlineSnapshot(`
       {
-        "collapse": 240,
         "initial": 440,
         "max": 900,
         "min": 340,

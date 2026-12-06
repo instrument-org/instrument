@@ -15,7 +15,6 @@ import {
   computerViewAtom,
   type FileTab,
   filesCutAtom,
-  filesPreviewOpenAtom,
   filesPreviewWidthAtom,
   finderPlacesOpenAtom,
   finderPlacesWidthAtom,
@@ -109,7 +108,7 @@ import {
   useStore,
 } from "jotai";
 import ms from "ms";
-import { unique } from "radashi";
+import { noop, unique } from "radashi";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
@@ -1712,14 +1711,11 @@ export function ComputerPage({
   const quickLookKey = quickLookTab && lookPathOf(quickLookTab);
 
   // The List's preview beside its rows, where the folder is wide enough for
-  // both and the preview has not been put away: what is selected, the way
-  // Quick Look shows it.
+  // both: what is selected, the way Quick Look shows it.
   const [browserBox, setBrowserBox] = useState<HTMLDivElement | null>(null);
   const folderWidth = useWidthOf(browserBox);
   const hasPreviewSpace = !isRecents && hasPreviewRoom(view, folderWidth);
-  const [isPreviewShown, setPreviewShown] = useAtom(filesPreviewOpenAtom);
-  const isPreviewOpen = hasPreviewSpace && isPreviewShown;
-  const previewPick: PreviewPick = !isPreviewOpen
+  const previewPick: PreviewPick = !hasPreviewSpace
     ? { kind: "none" }
     : selectedItems.length > 1
       ? { count: selectedItems.length, kind: "several" }
@@ -1729,7 +1725,7 @@ export function ComputerPage({
   const appTabId = useTabId();
   const preview = useFilesPreview({
     group: `${HOSTED_PAGE_GROUP_PREFIX}preview-${groupTab?.id ?? appTabId}`,
-    isActive: isActiveTab && isPreviewOpen,
+    isActive: isActiveTab && hasPreviewSpace,
     pick: previewPick,
   });
   const previewPage = preview.pageTarget;
@@ -1808,7 +1804,7 @@ export function ComputerPage({
     }
   });
   useEffect(() => {
-    if (!isPreviewOpen || !isActiveTab) {
+    if (!hasPreviewSpace || !isActiveTab) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1818,7 +1814,7 @@ export function ComputerPage({
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [isActiveTab, isPreviewOpen]);
+  }, [isActiveTab, hasPreviewSpace]);
   const quickLookPress = useEffectEvent((event: KeyboardEvent) => {
     if (!quickLookTab || !onQuickLook) {
       return;
@@ -1833,7 +1829,7 @@ export function ComputerPage({
     }
     // Beside the preview, Space and ⇧Space page through the file it already
     // shows, and Quick Look stays shut; its own shortcut still opens it.
-    if (isPreviewOpen && event.key === " ") {
+    if (hasPreviewSpace && event.key === " ") {
       const { target } = event;
       if (target instanceof Node && previewBody?.contains(target)) {
         return;
@@ -2770,11 +2766,11 @@ export function ComputerPage({
                           <StudioSidebarRail
                             bounds={previewBounds(folderWidth ?? 0)}
                             handleOn="border"
-                            isOpen={isPreviewShown}
+                            isOpen
                             label="Resize the preview"
-                            onCollapse={() => {
-                              setPreviewShown(false);
-                            }}
+                            // With no collapse bound, a drag stops at the
+                            // preview's minimum and nothing puts it away.
+                            onCollapse={noop}
                             panelClassName="bg-background select-text"
                             side="right"
                             unmountsWhenClosed
@@ -2901,16 +2897,6 @@ export function ComputerPage({
                       folded={folded}
                       item={selectedItem}
                       onClosed={afterMenuClosed}
-                      {...(hasPreviewSpace
-                        ? {
-                            preview: {
-                              isShown: isPreviewShown,
-                              onToggle: () => {
-                                setPreviewShown((wasShown) => !wasShown);
-                              },
-                            },
-                          }
-                        : {})}
                       sidebar={sidebar}
                     />
                   )}

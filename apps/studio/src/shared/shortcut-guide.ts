@@ -164,7 +164,7 @@ const LIST_KEYS: ShortcutGuideEntry[] = [
     accelerator: "Space",
     group: "Files",
     id: "pageScroll",
-    label: "Scroll Preview",
+    label: "Scroll File",
   },
   {
     accelerator: "Escape",

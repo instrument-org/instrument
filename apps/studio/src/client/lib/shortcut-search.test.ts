@@ -68,7 +68,7 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
         "Files: Forward in Page  →",
         "Files: Info  ⌘I",
         "Files: Move Around Zoomed Picture  ↑↓←→",
-        "Files: Scroll Preview  Space",
+        "Files: Scroll File  Space",
         "Files: Zoom In on Picture  ⌘+",
         "Files: Zoom Out of Picture  ⌘-",
         "Tabs: Close Split  ⌥⌘W",

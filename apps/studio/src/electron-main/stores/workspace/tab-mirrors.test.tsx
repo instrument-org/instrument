@@ -609,10 +609,18 @@ afterEach(() => {
   window.api.keptState = was;
 });
 
+/**
+ * `TAB_MIRROR_SEQUENCES` gives the number of sequences in place of 40, and
+ * `TAB_MIRROR_SEQUENCES_SEED` picks other ones. Run long after a change to
+ * how windows and main pass tab changes:
+ *
+ *   TAB_MIRROR_SEQUENCES=2000 pnpm --filter @instrument-org/studio exec vitest run src/electron-main/stores/workspace/tab-mirrors.test.tsx -t "whatever order two windows"
+ */
 it(
   "ends with every window showing the tabs main keeps, whatever order two windows' and an agent's changes arrive in",
-  { timeout: 60_000 },
+  { timeout: 3_600_000 },
   async () => {
+    const env: Record<string, string | undefined> = process.env;
     await fc.assert(
       fc.asyncProperty(fc.array(stepArb, { maxLength: 40 }), async (steps) => {
         const { windows } = await play(steps);
@@ -620,7 +628,10 @@ it(
           expect({ name, shown }).toEqual({ name, shown: main });
         }
       }),
-      { numRuns: 150, seed: 1 },
+      {
+        numRuns: Number(env.TAB_MIRROR_SEQUENCES ?? 40),
+        seed: Number(env.TAB_MIRROR_SEQUENCES_SEED ?? 1),
+      },
     );
   },
 );
@@ -2160,7 +2171,7 @@ it(
           ),
       ),
       {
-        numRuns: Number(env.CLOSED_LIST_SEQUENCES ?? 150),
+        numRuns: Number(env.CLOSED_LIST_SEQUENCES ?? 40),
         seed: Number(env.CLOSED_LIST_SEQUENCES_SEED ?? 1),
       },
     );

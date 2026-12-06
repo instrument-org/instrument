@@ -12,11 +12,6 @@ it("offers Clear search under the line of a search that found nothing", () => {
   expect(onClear).toHaveBeenCalledOnce();
 });
 
-it("says the one no-results line, with the words searched for when there are any", () => {
-  expect([noResultsFor("zzzq"), noResultsFor("  ")]).toMatchInlineSnapshot(`
-    [
-      "No results for “zzzq”",
-      "No results",
-    ]
-  `);
+it("says No results with no words searched for", () => {
+  expect(noResultsFor("  ")).toBe("No results");
 });

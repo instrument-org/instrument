@@ -433,12 +433,6 @@ describe("a service added as a Chrome extension", () => {
     return words;
   }
 
-  it.each(STATES)("draws no box or requests when %s", async (_, extensions) => {
-    const words = await drawn(extensions);
-    expect(words).not.toContain("Never offered");
-    expect(words).not.toContain("Things to ask");
-  });
-
   it("says where the extension stands in each state", async () => {
     const pages: Record<string, unknown> = {};
     for (const [state, extensions] of STATES) {

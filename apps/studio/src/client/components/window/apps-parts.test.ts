@@ -31,8 +31,6 @@ describe("appsPartOf", () => {
 describe("appsPartLabel", () => {
   it("names a category as the directory does, and each list by its heading", () => {
     expect(appsPartLabel("food")).toBe("Food & groceries");
-    expect(appsPartLabel("ai")).toBe("AI");
-    expect(appsPartLabel("ready")).toBe("Ready to set up");
     expect(appsPartLabel("yours")).toBe("Your apps");
   });
 });

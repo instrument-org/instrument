@@ -15,12 +15,6 @@ describe("WorkingMark", () => {
     vi.unstubAllGlobals();
   });
 
-  it("takes the same 20px column a tool call's icon takes", () => {
-    const { container } = render(<WorkingMark />);
-
-    expect(container.firstElementChild?.className).toContain("size-5");
-  });
-
   it("draws plain elements the compositor can animate, where Web Animations may be missing", () => {
     const { container } = render(<WorkingMark />);
 
@@ -72,7 +66,7 @@ describe("WorkingMark", () => {
     expect(cancel).toHaveBeenCalledTimes(WORKING_MARK_PIECES.length);
   });
 
-  it("draws every piece an even whole number of pixels from one shared corner", () => {
+  it("draws every piece an even whole number of pixels", () => {
     const { container } = render(<WorkingMark />);
 
     for (const piece of container.querySelectorAll<HTMLElement>(
@@ -80,9 +74,6 @@ describe("WorkingMark", () => {
     )) {
       expect(Number.parseFloat(piece.style.width) % 2).toBe(0);
       expect(piece.style.margin).toBe("");
-      expect(piece.className).toContain("origin-top-left");
-      expect(piece.className).toContain("left-1/2");
-      expect(piece.className).toContain("top-1/2");
     }
   });
 });

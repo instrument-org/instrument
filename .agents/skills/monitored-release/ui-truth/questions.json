@@ -643,11 +643,15 @@
   {
     "id": 44,
     "question": "The Apps page lists apps from my Mac under Ready to set up. How do I get one I don't want off that list?",
-    "answer": "Each row under Ready to set up has a ✕ that takes it off for good on this computer; Set up on the row connects it instead.",
+    "answer": "Each row under Ready to set up has a ✕ that takes it off for good on this computer; Set up on the row instead opens the app's page, which connects it.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/apps-home.tsx",
         "text": "close(service.entry.slug);"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/apps-home.tsx",
+        "text": "connectOnPage(entry, asked);"
       },
       {
         "file": "apps/studio/src/client/components/window/apps-parts.ts",

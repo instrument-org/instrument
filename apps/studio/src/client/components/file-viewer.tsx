@@ -3,6 +3,7 @@ import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
 import { fileViewerWrapLinesAtom } from "@/client/atoms/file-viewer-wrap-lines";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import {
   LazyArchiveViewer,
@@ -1199,6 +1200,10 @@ export function FileViewer({
           variant="ghost"
         >
           Open
+          {/* The press the folder and Quick Look answer with the same open. */}
+          <span className="opacity-80">
+            <ShortcutKeys accelerator="CmdOrCtrl+O" />
+          </span>
         </Button>
       )}
       {!isInRow && (

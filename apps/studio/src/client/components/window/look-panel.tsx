@@ -1,5 +1,8 @@
 import { type FileTab } from "@/client/atoms/window";
-import { isQuickLookPress } from "@/client/components/extend/file-system-keys";
+import {
+  isOpenPress,
+  isQuickLookPress,
+} from "@/client/components/extend/file-system-keys";
 import { ContentViewer, PictureViewer } from "@/client/components/file-viewer";
 import {
   Dialog,
@@ -259,6 +262,14 @@ export function LookPanel({
             event.preventDefault();
             event.stopPropagation();
             onClose();
+            return;
+          }
+          // ⌘O opens the file as the panel's Open does, putting the panel
+          // away rather than keeping it up over the opened file.
+          if (file && onOpen && isOpenPress(event, currentOs())) {
+            event.preventDefault();
+            event.stopPropagation();
+            onOpen(file);
             return;
           }
           const media = event.currentTarget.querySelector("video, audio");

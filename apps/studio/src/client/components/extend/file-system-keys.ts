@@ -153,6 +153,18 @@ export function isQuickLookPress(press: KeyPress, os: Os) {
   );
 }
 
+/** Whether a press opens what is shown, as the rows' ⌘O and ⌘↓ do (Ctrl off a Mac). */
+export function isOpenPress(press: KeyPress, os: Os) {
+  const { commandKey } = OS_CONVENTIONS[os];
+  return (
+    press[commandKey] &&
+    !press[commandKey === "metaKey" ? "ctrlKey" : "metaKey"] &&
+    !press.altKey &&
+    !press.shiftKey &&
+    (press.key.toLowerCase() === "o" || press.key === "ArrowDown")
+  );
+}
+
 /** Whether a press at the rows goes back a folder, on a system where Backspace does. */
 export function isBackspaceBackPress(press: KeyPress, os: Os) {
   return (

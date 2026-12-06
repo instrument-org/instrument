@@ -5,6 +5,7 @@ import { type Os } from "@/shared/os-conventions";
 import {
   endsTypeAhead,
   isBackspaceBackPress,
+  isOpenPress,
   isQuickLookPress,
   isTypingAhead,
   listingCommandOf,
@@ -233,6 +234,19 @@ describe("the file manager's own keys", () => {
     ["mac", "⌘Space", false],
   ] as const)("on %s, %s previews: %s", (os, chord, previews) => {
     expect(isQuickLookPress(press(chord), os)).toBe(previews);
+  });
+
+  it.each([
+    ["mac", "⌘o", true],
+    ["mac", "⌘ArrowDown", true],
+    ["windows", "⌃o", true],
+    ["linux", "⌃o", true],
+    ["mac", "⌃o", false],
+    ["windows", "⌘o", false],
+    ["mac", "⌘⇧o", false],
+    ["mac", "o", false],
+  ] as const)("on %s, %s opens: %s", (os, chord, opens) => {
+    expect(isOpenPress(press(chord), os)).toBe(opens);
   });
 
   it.each([

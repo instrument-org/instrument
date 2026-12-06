@@ -17,13 +17,19 @@ const KEPT_MS = 30 * 60_000;
  * Nothing runs; the list is read once and kept.
  */
 export function AppCapabilities({
+  hasDetails = true,
   name,
-  onInspect,
+  onPick,
+  shown = SHOWN,
   slug,
 }: {
+  /** Whether each row carries the app's own first sentence under its label. */
+  hasDetails?: boolean;
   name: string;
-  /** Opens an action with what it answers. */
-  onInspect: (action: string) => void;
+  /** What a press on an action does with it. */
+  onPick: (item: Capability) => void;
+  /** How many of a group show before the rest wait behind "Show more". */
+  shown?: number;
   slug: string;
 }) {
   const tools = useQuery({
@@ -68,16 +74,20 @@ export function AppCapabilities({
         <>
           {capabilities.finds.length > 0 ? (
             <Group
+              hasDetails={hasDetails}
               items={capabilities.finds}
               label="Look up"
-              onOpen={onInspect}
+              onPick={onPick}
+              shown={shown}
             />
           ) : null}
           {capabilities.does.length > 0 ? (
             <Group
+              hasDetails={hasDetails}
               items={capabilities.does}
               label="Change"
-              onOpen={onInspect}
+              onPick={onPick}
+              shown={shown}
             />
           ) : null}
         </>
@@ -92,31 +102,34 @@ export function AppCapabilities({
 }
 
 function Group({
+  hasDetails,
   items,
   label,
-  onOpen,
+  onPick,
+  shown: count,
 }: {
+  hasDetails: boolean;
   items: Capability[];
   label: string;
-  onOpen: (action: string) => void;
+  onPick: (item: Capability) => void;
+  shown: number;
 }) {
   const [isAll, setIsAll] = useState(false);
   // Held back only when a few would be left over, since a button that shows
   // one or two more costs as much room as the rows it hides.
-  const folds = items.length > SHOWN + 2;
-  const shown = folds && !isAll ? items.slice(0, SHOWN) : items;
+  const folds = items.length > count + 2;
+  const shown = folds && !isAll ? items.slice(0, count) : items;
   return (
     <div className="min-w-0">
       <p className="mb-1.5 text-xs font-medium text-foreground">{label}</p>
-      {/* One quiet list per group: each row opens the action's details,
-          where a look-up that needs nothing filled in runs on the spot. */}
+      {/* One quiet list per group, each row handed to `onPick`. */}
       <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
         {shown.map((item) => (
           <li className="group/row flex min-w-0 items-center" key={item.name}>
             <button
               className="min-w-0 flex-1 px-3 py-2 text-left hover:bg-accent/50"
               onClick={() => {
-                onOpen(item.name);
+                onPick(item);
               }}
               title={item.detail}
               type="button"
@@ -124,7 +137,7 @@ function Group({
               <span className="block truncate text-[13px] leading-5 font-medium">
                 {item.label}
               </span>
-              {item.detail ? (
+              {hasDetails && item.detail ? (
                 <span className="block truncate text-xs leading-4 text-muted-foreground">
                   {item.detail}
                 </span>
@@ -141,7 +154,7 @@ function Group({
               }}
               type="button"
             >
-              {isAll ? "Show fewer" : `Show ${items.length - SHOWN} more`}
+              {isAll ? "Show fewer" : `Show ${items.length - count} more`}
             </button>
           </li>
         ) : null}

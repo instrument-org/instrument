@@ -316,6 +316,32 @@ export function AppFront({
     : undefined;
   // Remove leaves the page only with the service's last account.
   const onLastRemoved = accounts.length > 1 ? undefined : onToApps;
+  // Puts a line in the box to edit and send, on the end of what it has.
+  const putInBox = (line: string) => {
+    const box = boxRef.current;
+    const token = appMentionToken(
+      boxAccounts
+        ? accountMention({
+            accounts: boxAccounts,
+            name,
+            pick: { kind: "all" },
+          })
+        : { name, slug },
+    );
+    if (!box) {
+      ask(`${token}: ${line}`);
+      return;
+    }
+    // The line goes after the box's own chip, with the account picked on
+    // it; with the chip taken out, the app's goes in with the line.
+    const hasChip = splitAppMentions(box.snapshot().prompt).some(
+      (segment) =>
+        segment.type === "app" &&
+        accounts.some((each) => each.slug === segment.app.slug),
+    );
+    box.focusEnd();
+    box.insertText(hasChip ? line : `${token} ${line}`);
+  };
   const openHome = () => {
     if (macApp !== undefined) {
       openMacApp.mutate({ bundleId: macApp });
@@ -507,36 +533,24 @@ export function AppFront({
             <AppRecentChats chats={recentChats} onOpen={openScreen} />
           </div>
         ) : isSettingUp ? null : (
-          <ThingsToDo
-            lines={examples}
-            onPick={(example) => {
-              const box = boxRef.current;
-              const token = appMentionToken(
-                boxAccounts
-                  ? accountMention({
-                      accounts: boxAccounts,
-                      name,
-                      pick: { kind: "all" },
-                    })
-                  : { name, slug },
-              );
-              if (!box) {
-                ask(`${token}: ${example}`);
-                return;
-              }
-              // The line goes on the end of what the box has, after its
-              // own chip, with the account picked on it; with the chip
-              // taken out, the app's goes in with the line.
-              const hasChip = splitAppMentions(box.snapshot().prompt).some(
-                (segment) =>
-                  segment.type === "app" &&
-                  accounts.some((each) => each.slug === segment.app.slug),
-              );
-              box.focusEnd();
-              box.insertText(hasChip ? example : `${token} ${example}`);
-            }}
-          />
+          <ThingsToDo lines={examples} onPick={putInBox} />
         )}
+
+        {isBrowsable && !isSettingUp ? (
+          <div className="mt-8">
+            <PageSection title="What Instrument can do">
+              <AppCapabilities
+                hasDetails={false}
+                name={name}
+                onPick={(item) => {
+                  putInBox(item.label);
+                }}
+                shown={4}
+                slug={slug}
+              />
+            </PageSection>
+          </div>
+        ) : null}
 
         {browserExtension === undefined ? null : (
           <ExtensionSection
@@ -581,7 +595,9 @@ export function AppFront({
                 <div className="min-h-0 flex-1 overflow-y-auto scroll-fade-y">
                   <AppCapabilities
                     name={name}
-                    onInspect={setInspectingAction}
+                    onPick={(item) => {
+                      setInspectingAction(item.name);
+                    }}
                     slug={slug}
                   />
                 </div>

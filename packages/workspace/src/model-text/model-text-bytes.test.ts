@@ -728,6 +728,7 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
 
 describe.skipIf(WINDOWS)("the exported text constants", () => {
   it.each(Object.entries(MODULES))("%s", (_, module) => {
+    // Kept so review shows any change to the exact text the model reads.
     expect(constantsOf(module)).toMatchSnapshot();
   });
 });

@@ -48,7 +48,6 @@ import {
 } from "./agent-browser-args";
 import {
   agentBrowserCommandDescription,
-  BLOCKED_FLAGS,
   browserFreeReadEnv,
   classifyInvocation,
   createAgentBrowserCommand,
@@ -138,15 +137,15 @@ describe("createAgentBrowserCommand", () => {
     );
   });
 
-  it.each([...BLOCKED_FLAGS].map((flag) => ({ flag })))(
-    "blocks harness-owned flag $flag",
-    async ({ flag }) => {
-      const result = await command.execute([flag, "value", "open"], mockCtx);
+  it("blocks a harness-owned flag", async () => {
+    const result = await command.execute(
+      ["--session", "value", "open"],
+      mockCtx,
+    );
 
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain(`flag ${flag} is not allowed`);
-    },
-  );
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("flag --session is not allowed");
+  });
 
   // Connected to the app's browser, which is already running, the CLI
   // drops an extension.

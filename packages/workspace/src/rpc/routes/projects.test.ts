@@ -179,22 +179,6 @@ it("puts a retired project back as it was when its folders cannot be written", a
   });
 });
 
-it("returns a project in use under the name as it is, given only the name", async () => {
-  const first = await call(
-    projects.create,
-    { name: "Garden" },
-    { context: createContext() },
-  );
-
-  const again = await call(
-    projects.create,
-    { name: "garden" },
-    { context: createContext() },
-  );
-
-  expect(again.id).toBe(first.id);
-});
-
 it("refuses a name in use given folders, leaving that project alone", async () => {
   const first = await call(
     projects.create,

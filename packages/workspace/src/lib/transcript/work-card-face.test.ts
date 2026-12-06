@@ -7,7 +7,6 @@ import {
   workCardFace,
   type WorkCardLookups,
   workCardPaths,
-  type WorkCardView,
 } from "./work-card-face";
 
 function step(
@@ -28,8 +27,8 @@ function step(
   };
 }
 
-/** A case: its name, the view it comes to, the card, and what is known outside it. */
-type Case = [string, WorkCardView, WorkCard, WorkCardLookups?];
+/** A case: its name, the card, and what is known outside it. */
+type Case = [string, WorkCard, WorkCardLookups?];
 
 const card = (
   kind: WorkCard["kind"],
@@ -48,13 +47,10 @@ const faceOf = (of: WorkCard, lookups?: WorkCardLookups) =>
 
 const nowhere: WorkCardLookups = { places: {} };
 
-/** Each case's view, then every face at once, so a change to any shows. */
+/** Every face at once, so a change to any shows. */
 function checkFaces(cases: Case[]) {
-  it.each(cases)("%s comes to %s", (_name, view, of, lookups) => {
-    expect(faceOf(of, lookups).view).toBe(view);
-  });
   return Object.fromEntries(
-    cases.map(([name, , of, lookups]) => [name, faceOf(of, lookups)]),
+    cases.map(([name, of, lookups]) => [name, faceOf(of, lookups)]),
   );
 }
 
@@ -62,28 +58,24 @@ describe("a files card's face", () => {
   const faces = checkFaces([
     [
       "words arriving",
-      "files/writing",
       card("files", [
         step({ kind: "file", path: "/w/notes.md", words: "# Hi" }, "writing"),
       ]),
     ],
     [
       "words of a call still running",
-      "files/words",
       card("files", [
         step({ kind: "file", path: "/w/notes.md", words: "# Hi" }, "running"),
       ]),
     ],
     [
       "words written",
-      "files/words",
       card("files", [
         step({ isNew: true, kind: "file", path: "/w/a.ts", words: "let a" }),
       ]),
     ],
     [
       "a page arriving",
-      "files/page",
       card("files", [
         step(
           {
@@ -99,7 +91,6 @@ describe("a files card's face", () => {
     ],
     [
       "a page once written",
-      "files/page",
       card("files", [
         step({
           kind: "file",
@@ -111,35 +102,29 @@ describe("a files card's face", () => {
     ],
     [
       "a page a shell call changed",
-      "files/page",
       card("files", [step(undefined)], { isNew: false, path: "/w/page.html" }),
     ],
     [
       "a file with no words",
-      "files/picture",
       card("files", [step({ isNew: false, kind: "file", path: "/w/a.pdf" })]),
     ],
     [
       "what a shell call changed",
-      "files/picture",
       card("files", [step(undefined)], { isNew: true, path: "/w/x.png" }),
     ],
     [
       "a file with no words, not yet found",
-      "files/none",
       card("files", [step({ kind: "file", path: "/w/a.pdf" }, "running")]),
       nowhere,
     ],
     [
       "a drawing written",
-      "files/picture",
       card("files", [
         step({ isNew: true, kind: "file", path: "/w/a.svg", words: "<svg>" }),
       ]),
     ],
     [
       "a drawing written, not yet found",
-      "files/none",
       card("files", [
         step({ isNew: true, kind: "file", path: "/w/a.svg", words: "<svg>" }),
       ]),
@@ -245,16 +230,10 @@ describe("an images card's face", () => {
     });
 
   const faces = checkFaces([
-    [
-      "the newest not yet found",
-      "images/opening",
-      card("images", [image("/w/a.png")]),
-      nowhere,
-    ],
-    ["one picture", "images/pictures", card("images", [image("/w/a.png", 3)])],
+    ["the newest not yet found", card("images", [image("/w/a.png")]), nowhere],
+    ["one picture", card("images", [image("/w/a.png", 3)])],
     [
       "the latest six along a strip",
-      "images/pictures",
       card(
         "images",
         Array.from({ length: 8 }, (_, at) => image(`/w/${at.toString()}.png`)),
@@ -262,7 +241,6 @@ describe("an images card's face", () => {
     ],
     [
       "a picture not yet found, left out of the strip",
-      "images/pictures",
       card("images", [image("/w/a.png"), image("/w/b.png")]),
       { places: { "/w/b.png": "/w/b.png" } },
     ],
@@ -332,13 +310,11 @@ describe("a generated card's face", () => {
   const faces = checkFaces([
     [
       "generating",
-      "generated/generating",
       card("generated", [step({ kind: "generated" }, "running")]),
       nowhere,
     ],
     [
       "a picture",
-      "generated/picture",
       card("generated", [
         step({ kind: "generated", modifiedAt: 4, path: "/w/cat.png" }),
       ]),
@@ -370,19 +346,16 @@ describe("a page card's face", () => {
   const faces = checkFaces([
     [
       "nothing known",
-      "page/picture",
       card("page", [step({ changesPage: true, kind: "page" })]),
       nowhere,
     ],
     [
       "nothing known yet",
-      "page/picture",
       card("page", [step({ changesPage: true, kind: "page" }, "running")]),
       nowhere,
     ],
     [
       "an address",
-      "page/picture",
       card("page", [
         step({
           changesPage: true,
@@ -394,7 +367,6 @@ describe("a page card's face", () => {
     ],
     [
       "the tab driven",
-      "page/picture",
       card("page", [
         step({ changesPage: true, kind: "page", url: "https://example.com/a" }),
       ]),

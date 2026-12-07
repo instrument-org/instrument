@@ -375,22 +375,19 @@ export const sessionMachine = setup({
             enqueue.raise({ reason: "superseded", type: "stop" });
             return;
           }
-          let message = event.value;
-          let saved = event.saved;
-          if (typedIntoChat) {
-            message = withNote(message, MID_TURN_NOTE);
-            // Written again with the note, if the sender wrote it already.
-            saved = false;
-            enqueue.assign({
-              queuedMessages: context.queuedMessages.map((queued) =>
-                queued.id === message.id ? message : queued,
-              ),
-              savedMessageIds: context.savedMessageIds.filter(
-                (id) => id !== message.id,
-              ),
-            });
-          }
-          agentRef.send({ saved, type: "steer", value: message });
+          // Only the agent's copy carries the note, written again with it as
+          // the agent reads it. The queue keeps the message as sent, so one a
+          // stop holds, or one that runs as a turn of its own, is stored as
+          // a message nobody read.
+          agentRef.send(
+            typedIntoChat
+              ? {
+                  saved: false,
+                  type: "steer",
+                  value: withNote(event.value, MID_TURN_NOTE),
+                }
+              : { saved: event.saved, type: "steer", value: event.value },
+          );
           // The next step may be minutes away inside a wait, an `fg` or a
           // foreground command; end it. The command itself keeps running in
           // the background (tools/bash.ts).

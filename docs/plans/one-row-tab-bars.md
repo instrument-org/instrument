@@ -16,7 +16,7 @@ Every tab's bar today is built from two families that don't match: the 32px bord
 
 ## Each kind of tab
 
-- **Web page.** Back, forward and reload as plain icons, the address field, the star and zoom inside the field, then the pinned extensions, the puzzle piece, downloads and ⋮ as plain icons, then Chat. Ad blocking starts out of the bar and is pinned from the puzzle menu or the Extensions page.
+- **Web page.** Back, forward and reload as plain icons, the address field, the star and zoom inside the field, then the pinned extensions, the puzzle piece, downloads and ⋮ as plain icons, then Chat. Ad blocking keeps its shield in the bar by default, since blocking can break a site and the shield says it is on; unpinning it from the puzzle menu or the Extensions page puts it in the puzzle menu's first row. With blocking off for every site, a gray crossed shield shows whether it is pinned or not.
 - **Files.** One row: the path, star and ⋯, then the view button (one button with a menu, as a narrow pane already has), sort, and the search field. Sort stays out of ⋯ and keeps Group By and Show Hidden Files. Files' second row (`ScreenToolsRow`) goes, and the list gets its 44px back.
 - **A file.** The path ending in the file's mark and name, star and ⋮, then "N versions" as a word button when the file has two or more versions, then Chat. The viewer's own controls stay on a second row (below).
 - **App pages** (Help, Settings, Bookmarks, History, Keyboard Shortcuts, Apps, an app's page, Extensions, Projects, What's New): back and forward, where you are in words, the star, then + and the panel toggle. No Chat and no Feedback, and reload moves to ⌘R. A page that searches today (Bookmarks, History, Keyboard Shortcuts, Apps) moves its search, and its ⋯ where it has one, into the bar, and its own header row goes.
@@ -44,4 +44,4 @@ Each step lands on main on its own and leaves every bar working.
 6. **The second row.** `viewer-toolbar.tsx` and each viewer's order, the data grid's controls, and the fold for narrow sides.
 7. **The task.** A chat's head on a task, the status line in the transcript, and links opening as tabs.
 8. **The Files preview.** One row.
-9. **Extensions.** The pin on each row; ad blocking out of the bar until pinned.
+9. **Extensions.** The pin on each row, ad blocking's row first in the puzzle menu when it is unpinned.

@@ -31,6 +31,18 @@ export function registerInstalledApps(find: InstalledApps | undefined): void {
 }
 
 /**
+ * Which of the bundle ids name an app installed on this computer, or
+ * undefined where nothing can say (no finder registered, or it failed).
+ */
+export async function installedAppsHereAmong(
+  bundleIds: string[],
+): Promise<ReadonlySet<string> | undefined> {
+  return installedAppsHere === undefined || bundleIds.length === 0
+    ? undefined
+    : installedAppsHere(bundleIds).catch(() => undefined);
+}
+
+/**
  * What a way's checks are answered from on this computer: the apps the
  * system says are installed, the PATH the agent's shell finds programs on,
  * and a step's command run as the app's own, sandboxed, so a command the
@@ -46,10 +58,7 @@ export async function stepProbesHere(
   const bundleIds = way.steps.flatMap((step) =>
     step.check && "app" in step.check ? [step.check.app] : [],
   );
-  const installedApps =
-    installedAppsHere === undefined || bundleIds.length === 0
-      ? undefined
-      : await installedAppsHere(bundleIds).catch(() => undefined);
+  const installedApps = await installedAppsHereAmong(bundleIds);
   const programNamed = async (name: string) => {
     // A person's own programs are on the login shell's PATH, which the
     // first check after startup waits for.

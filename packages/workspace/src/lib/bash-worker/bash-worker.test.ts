@@ -224,6 +224,21 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     `);
   });
 
+  it.skipIf(process.platform === "win32")(
+    "asks the main thread whether a program is the command line of an app not yet connected",
+    async () => {
+      const bin = await fs.mkdtemp(path.join(root, "bin-"));
+      await fs.writeFile(path.join(bin, "obsidian"), "#!/bin/sh\necho ran\n", {
+        mode: 0o755,
+      });
+      const result = await remoteBash().exec(
+        `PATH="${shellPath(bin)}:$PATH" obsidian version`,
+      );
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("instrument app catalog obsidian");
+    },
+  );
+
   it("runs an `instrument` subcommand on the main thread", async () => {
     const bashOptions = options();
     const local = await createLocalBashEnv(bashOptions);

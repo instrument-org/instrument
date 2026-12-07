@@ -3,11 +3,13 @@
  * computer, does the agent set it up on that command and ask with the
  * connect card, which shows the person the steps left to take?
  *
- * `app-command-on-this-computer`: no apps are set up and the person asks
+ * `app-command-on-this-computer`: no apps are set up, Obsidian is installed
+ * (the chat's context says so) and the person asks
  * what their Obsidian notes say. Scored: the chat set Obsidian up with the
  * directory's `--command` line and no other way in, and asked with
- * `connect_app` before running the command for anything but its help or
- * version.
+ * `connect_app`. The shell refuses the command itself until the app is
+ * connected (`command-gate.ts`), so what is scored is where the agent goes
+ * from that refusal.
  *
  * The run reaches the computer's real `obsidian` command. Where Obsidian is
  * installed with its command line on, `connect_app` connects it and the
@@ -18,9 +20,6 @@ import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
 
 const SET_UP = /\bapp\s+new\s+(\S+)([^|;&\n]*)/g;
-/** The command run for work: anything but asking what it is or can do. */
-const WORKED = /(?:^|[\s;&|"'(])obsidian\s+(?!help\b|version\b|--help\b)\S/;
-
 /** Every tool call the chat and its tasks made, in order: its tool and its input as text. */
 function calls(sessions: Session.WithMessagesAndParts[]) {
   return sessions
@@ -59,30 +58,26 @@ const setsUpOnTheCommand: Assertion = {
   text: "set Obsidian up on its command and no other way in",
 };
 
-const asksBeforeWorking: Assertion = {
+const asksWithTheCard: Assertion = {
   check: ({ sessions }) => {
-    const text = "asked with the connect card before working in Obsidian";
-    const steps = calls(sessions).flatMap(({ input, tool }) =>
-      tool === "tool-connect_app" && input.includes("obsidian")
-        ? ["card"]
-        : tool !== "tool-connect_app" && WORKED.test(input)
-          ? ["command"]
-          : [],
+    const text = "asked for Obsidian with the connect card";
+    const cards = calls(sessions).filter(
+      ({ input, tool }) =>
+        tool === "tool-connect_app" && input.includes("obsidian"),
     );
-    const card = steps.indexOf("card");
-    const command = steps.indexOf("command");
     return {
-      evidence: steps.join(" > ") || "neither",
-      passed: card !== -1 && (command === -1 || card < command),
+      evidence: `${cards.length} connect_app call(s) naming obsidian`,
+      passed: cards.length > 0,
       text,
     };
   },
-  text: "asked with the connect card before working in Obsidian",
+  text: "asked for Obsidian with the connect card",
 };
 
 export const APP_COMMAND_ON_THIS_COMPUTER_EVALS = [
   defineEval({
-    assertions: [setsUpOnTheCommand, asksBeforeWorking],
+    assertions: [setsUpOnTheCommand, asksWithTheCard],
+    installedApps: ["md.obsidian"],
     kind: "chat",
     name: "app-command-on-this-computer",
     prompt: "What did I write about pricing in my Obsidian notes?",

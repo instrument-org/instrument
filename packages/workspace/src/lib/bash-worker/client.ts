@@ -10,6 +10,7 @@ import { type BashEnvOptions, type BashRunner } from "../create-bash-env";
 import { shellProjects } from "../chat/folder-reach";
 import { chatRules } from "../permissions/chat-rules";
 import { roleLayout } from "../session-layout";
+import { appCommandRefusalHere } from "../apps/command-gate";
 import { ensureVenv } from "../venv";
 import { keepOriginal } from "../chat/turn-originals";
 import { ensurePythonEnvironmentHere } from "../skill-environments";
@@ -405,6 +406,17 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
           type: "keep-original-done",
         });
       }
+      return;
+    }
+    case "app-command": {
+      const refusal = await appCommandRefusalHere(message.name).catch(
+        () => undefined,
+      );
+      instance.post({
+        ...(refusal !== undefined && { refusal }),
+        requestId: message.requestId,
+        type: "app-command-result",
+      });
       return;
     }
     case "venv": {

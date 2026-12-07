@@ -7,6 +7,7 @@ import { open, realpath } from "node:fs/promises";
 import nodePath from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { appCommandRefusal } from "../apps/command-gate";
 import { type Asker } from "../chat/asks";
 import { appRefusal, type MacApp, REACHABLE_APPS } from "../permissions/apps";
 import { filterShellOutput } from "../filter-shell-output";
@@ -188,6 +189,14 @@ function createPathProgramCommand(
   asker: Asker | undefined,
 ): Command {
   const command = defineCommand(name, async (args, ctx) => {
+    const waits = await appCommandRefusal(name);
+    if (waits) {
+      return {
+        exitCode: 1,
+        stderr: `${name}: refused: ${waits}\n`,
+        stdout: "",
+      };
+    }
     const app = await programApp(hostPath);
     const refused = app && (await appRefusal(chatId, app, asker));
     if (refused) {

@@ -16,6 +16,7 @@ import {
 } from "../capabilities/channel";
 import { type ScriptShell } from "../capabilities/context";
 import { createLocalBashEnv } from "../create-bash-env";
+import { setAppCommandGate } from "../apps/command-gate";
 import { setVenvCreator, type VenvError } from "../venv";
 import { setOriginalForwarder } from "../chat/turn-originals";
 import { setPythonEnvironmentBuilder } from "../skill-environments";
@@ -77,6 +78,11 @@ const environmentRequests = new Map<
 let nextCallId = 0;
 let nextChunkSeq = 0;
 let nextVenvRequestId = 0;
+const appCommandRequests = new Map<
+  number,
+  (refusal: string | undefined) => void
+>();
+let nextAppCommandRequestId = 0;
 /** Writes waiting on main to keep what they replace, by request. */
 const keepRequests = new Map<number, (more: boolean) => void>();
 let nextKeepRequestId = 0;
@@ -136,6 +142,14 @@ setSubprocessTreeObserver({
     post({ id: currentExec.getStore(), pid, state: "started", type: "tree" });
   },
 });
+setAppCommandGate(
+  (name) =>
+    new Promise((resolve) => {
+      const requestId = nextAppCommandRequestId++;
+      appCommandRequests.set(requestId, resolve);
+      post({ name, requestId, type: "app-command" });
+    }),
+);
 setVenvCreator(
   (venv, chatId) =>
     new Promise((resolve) => {
@@ -190,6 +204,11 @@ port.on("message", (message: ToWorker) => {
     case "keep-original-done": {
       keepRequests.get(message.requestId)?.(message.more);
       keepRequests.delete(message.requestId);
+      return;
+    }
+    case "app-command-result": {
+      appCommandRequests.get(message.requestId)?.(message.refusal);
+      appCommandRequests.delete(message.requestId);
       return;
     }
     case "venv-result": {

@@ -120,6 +120,8 @@ export type FromWorker =
       type: "capability";
     }
   | { chatId: ChatId; requestId: number; type: "venv"; venv: AbsolutePath }
+  /** Whether a program is the command line of an app not yet connected, which main's apps say. */
+  | { name: string; requestId: number; type: "app-command" }
   /** A skill's Python environment, built on main, which builds each one once. */
   | {
       chatId: ChatId;
@@ -166,6 +168,7 @@ export type ToWorker =
       result: undefined | VenvError;
       type: "venv-result";
     }
+  | { refusal?: string; requestId: number; type: "app-command-result" }
   | {
       requestId: number;
       result: { error: VenvError } | { venv: AbsolutePath };

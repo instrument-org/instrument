@@ -27,6 +27,7 @@ import {
 } from "../src/electron";
 import { type WorkspaceActorRef } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
+import { registerInstalledApps } from "../src/lib/apps/step-probes";
 import { pythonBaseReady } from "../src/lib/python-base";
 import { workspaceLayout } from "../src/lib/workspace-layout";
 import { setBashWorkerFactory } from "../src/lib/bash-worker/client";
@@ -588,6 +589,13 @@ export interface EvalCase {
    */
   macApps?: { connected: string[]; refused?: string[] };
   /**
+   * The apps this computer is taken to have installed, by bundle identifier
+   * (`md.obsidian`), in place of asking the system: what the chat's context
+   * names as installed and an `app` step check passes on. Like `apps`, one
+   * set serves every case in a run.
+   */
+  installedApps?: string[];
+  /**
    * This case's own token cap, over the run's (`--max-run-tokens`), for a
    * long conversation whose legitimate total is past the default. It
    * applies whether or not the run's cost can be read.
@@ -1090,6 +1098,12 @@ export async function runEvals(
   try {
     const standInWindow = createStandInWindow(sharedChrome);
     const stopStandInWindow = standInWindow.listen();
+    const installedHere = new Set(
+      evals.flatMap((evalCase) => evalCase.installedApps ?? []),
+    );
+    registerInstalledApps((bundleIds) =>
+      Promise.resolve(new Set(bundleIds.filter((id) => installedHere.has(id)))),
+    );
     const macAppsStandInFor = evals.some((evalCase) => evalCase.macApps)
       ? macAppsStandIn(path.join(workspaceRootDir, "mac-apps"))
       : undefined;

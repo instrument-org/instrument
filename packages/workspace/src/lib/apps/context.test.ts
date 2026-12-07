@@ -7,6 +7,7 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildAppsContextText } from "./context";
 import { createMemoryAppsConfig } from "./memory-config";
+import { registerInstalledApps } from "./step-probes";
 import { loadApp, publishSignIn } from "./store";
 import { writeDeviceFile } from "../records/device-file";
 import { DeviceIdSchema } from "../records/device-id";
@@ -365,6 +366,34 @@ describe("the apps a session starts with", () => {
     expect(text).not.toContain("ZZZ");
     expect(text).toContain(
       "[Cut off here: the rest is in `instrument app guide linear`.]",
+    );
+  });
+});
+
+describe("apps installed on this computer", () => {
+  afterEach(() => {
+    registerInstalledApps(undefined);
+  });
+
+  it("names one the directory reaches by its command until an app is set up for it", async () => {
+    registerInstalledApps((bundleIds) =>
+      Promise.resolve(new Set(bundleIds.filter((id) => id === "md.obsidian"))),
+    );
+    expect(await buildAppsContextText()).toContain(
+      "Installed on this computer and not connected: Obsidian (obsidian).",
+    );
+    await seedApp("obsidian", {
+      name: "Obsidian",
+      setup: { command: "obsidian", service: "obsidian", type: "cli" },
+    });
+    expect(await buildAppsContextText()).not.toContain(
+      "Installed on this computer",
+    );
+  });
+
+  it("names none where nothing says what is installed", async () => {
+    expect(await buildAppsContextText()).not.toContain(
+      "Installed on this computer",
     );
   });
 });

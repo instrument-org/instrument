@@ -7,7 +7,9 @@ import {
 } from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
+  catalogEntryCli,
   catalogEntryExtension,
+  catalogEntryForApp,
   getAppCatalog,
   isWebsiteEntry,
 } from "./catalog";
@@ -19,6 +21,7 @@ import {
 import { connectedElsewhere } from "./elsewhere";
 import { connectionsAsMacosSays } from "./mac-app";
 import { signsInDirectly } from "./site";
+import { installedAppsHereAmong } from "./step-probes";
 import { grokPlanSignedIn, isXApp } from "./x-site";
 import { type AppInfo, listApps, readAppGuide } from "./store";
 
@@ -76,16 +79,46 @@ export async function buildAppsContextText(): Promise<string> {
       .map(appInstructionsText),
   );
 
+  const installed = await installedNotConnected(apps);
+
   const lines = [
     rows.length > 0
       ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}`
       : `No apps are connected yet. An app is a service you reach with the \`${APP_COMMAND.name}\` command once it is set up with it.`,
     `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows these services and how they are reached: ${known}.${websites > 0 ? ` It also lists ${websites} websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`${APP_COMMAND.name} catalog <name>\`: its row sets it up as an app worked in the browser.` : ""}${xSearchHint(apps)}`,
+    ...(installed.length > 0
+      ? [
+          `Installed on this computer and not connected: ${installed.map((entry) => `${entry.name} (${entry.slug})`).join(", ")}. The directory reaches each through the app itself. For work in one, look it up (\`${APP_COMMAND.name} catalog <id>\`) and connect it before looking for its files on disk.`,
+        ]
+      : []),
   ];
 
   return [lines.join("\n"), ...standing.filter((text) => text !== undefined)]
     .join("\n\n")
     .trimEnd();
+}
+
+/**
+ * The directory's services reached by a command of an app installed on this
+ * computer, with no app set up for them yet: what a request naming one
+ * should connect rather than hunt for on disk.
+ */
+async function installedNotConnected(apps: AppInfo[]) {
+  const candidates = getAppCatalog().filter(
+    (entry) =>
+      catalogEntryCli(entry) !== undefined &&
+      (entry.macBundleIds?.length ?? 0) > 0 &&
+      !apps.some(
+        (app) =>
+          catalogEntryForApp(app.slug, app.manifest)?.slug === entry.slug,
+      ),
+  );
+  const installed = await installedAppsHereAmong(
+    candidates.flatMap((entry) => entry.macBundleIds ?? []),
+  );
+  return candidates.filter((entry) =>
+    entry.macBundleIds?.some((id) => installed?.has(id)),
+  );
 }
 
 /**

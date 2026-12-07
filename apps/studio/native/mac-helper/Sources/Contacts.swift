@@ -73,8 +73,19 @@ func idsGiven(_ name: String = "ids") -> [String] {
   return ids
 }
 
+/// Core Data's own store errors. Contacts saves through Core Data in this
+/// process, so one of these is its database on this Mac failing (a card with
+/// a row it can't load throws 134092 on every change), not the request.
+let coreDataStoreErrors = 134_000..<135_000
+
 func execute(_ request: CNSaveRequest, _ what: String) {
   do { try contactStore.execute(request) } catch {
+    let error = error as NSError
+    if error.domain == NSCocoaErrorDomain, coreDataStoreErrors.contains(error.code) {
+      fail(
+        "Could not \(what): Contacts' database on this Mac couldn't save it (Core Data error \(error.code)). Editing the card once in the Contacts app can repair it, so ask the person to, then try again."
+      )
+    }
     fail("Could not \(what): \(error.localizedDescription)")
   }
 }

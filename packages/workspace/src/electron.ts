@@ -221,7 +221,20 @@ export {
   type WorkspaceConversion,
 } from "./lib/records/convert/convert-chat";
 export { convertChatSettingsFiles } from "./lib/records/convert/convert-chat-settings";
-export { chatModelURI } from "./lib/chat-settings";
+export { chatModelURI, chatSchedule } from "./lib/chat-settings";
+export { lastScheduledRunDue } from "./lib/schedule/last-run";
+export {
+  lastRunTimeBetween,
+  nextRunTimes,
+  runTimes,
+} from "./lib/schedule/run-times";
+export {
+  type RunVerdict,
+  scheduledRunVerdict,
+} from "./lib/schedule/run-verdict";
+export { type Schedule, ScheduleSchema } from "./schemas/schedule";
+export { SCHEDULED_RUN_NUDGES } from "./model-text/notes/scheduled-run-model-text";
+export { enqueueWake } from "./lib/chat/wake-queue";
 export { moveChatFoldersToFiles } from "./lib/chats-folder/move-chat-folders-to-files";
 export { type DraftsSettled, settleDrafts } from "./lib/drafts/boot";
 export { type DraftMessage, draftMessagesIn } from "./lib/drafts/send";
@@ -303,7 +316,7 @@ export {
   taskAskOpens,
   turnEnds,
 } from "./lib/host-events";
-export { listChats, settleIsNews } from "./lib/chat/chats";
+export { chatIsWorking, listChats, settleIsNews } from "./lib/chat/chats";
 export { FILES_FENCE } from "./lib/parse-files-block";
 export { MESSAGE_FENCE, parseMessage } from "./lib/parse-message";
 

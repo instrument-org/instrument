@@ -32,6 +32,7 @@ import { preferences } from "./preferences";
 import { problems } from "./problems";
 import { providerConfig } from "./provider-config";
 import { releases } from "./releases";
+import { schedules } from "./schedules";
 import { setup } from "./setup";
 import { skillOffers } from "./skill-offers";
 import { updates } from "./updates";
@@ -73,6 +74,7 @@ export const router = {
   problems,
   providerConfig,
   releases,
+  schedules,
   setup,
   signInLink,
   skillOffers,

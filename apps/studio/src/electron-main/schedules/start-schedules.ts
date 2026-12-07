@@ -1,0 +1,128 @@
+import {
+  type ChatId,
+  type DeviceId,
+  type WorkspaceActorRef,
+  chatIsWorking,
+  chatSchedule,
+  chatSettles,
+  enqueueWake,
+  lastScheduledRunDue,
+  listChats,
+  readDarkWake,
+  recordChanges,
+  scheduledRunVerdict,
+} from "@instrument-org/workspace/electron";
+import { powerMonitor, powerSaveBlocker } from "electron";
+
+import { readMemoryLevel } from "../browser-view/memory-level";
+import { notifyRunStalled } from "../lib/agent-completion-notifications";
+import { createScopedLogger } from "../lib/electron-logger";
+import { getWorkspaceFeatures } from "../stores/workspace/preferences";
+import { listChatFromPhone } from "../windows/app-window";
+import { answerRunsUnderWay } from "./runs-under-way";
+import { createScheduler, type Scheduler } from "./scheduler";
+
+const log = createScopedLogger("schedules");
+
+let scheduler: Scheduler | undefined;
+
+/**
+ * Starts running this computer's scheduled chats for as long as the app
+ * runs (`createScheduler`): every schedule read at start, each chat's read
+ * again when its settings change, and each run's turn started through the
+ * wake queue with a `scheduledRun` part.
+ */
+export function startSchedules({
+  deviceId,
+  revealChat,
+  workspaceRef,
+}: {
+  deviceId: DeviceId;
+  revealChat: (id: ChatId) => void;
+  workspaceRef: WorkspaceActorRef;
+}): void {
+  const readSchedule = async (chatId: ChatId) => {
+    const read = await chatSchedule(chatId);
+    return (
+      read && { chatId, schedule: read.schedule, setAt: read.at.getTime() }
+    );
+  };
+  const started = createScheduler({
+    deviceId,
+    enabled: () => getWorkspaceFeatures().scheduled_chats,
+    holdAwake: () => {
+      const id = powerSaveBlocker.start("prevent-app-suspension");
+      return () => {
+        powerSaveBlocker.stop(id);
+      };
+    },
+    interrupt: (chatId) => {
+      workspaceRef.send({
+        type: "stopSessions",
+        value: { id: chatId, notice: { by: "app", wakesChat: false } },
+      });
+    },
+    isDarkWake: async () => (await readDarkWake()) === true,
+    isWorking: chatIsWorking,
+    lastRunDue: lastScheduledRunDue,
+    listSchedules: async () =>
+      (
+        await Promise.all(
+          (
+            await listChats()
+          )
+            .filter((chat) => chat.schedule !== undefined)
+            .map((chat) => readSchedule(chat.id)),
+        )
+      ).filter((chat) => chat !== undefined),
+    log: (message) => {
+      log.info(message);
+    },
+    memoryLow: async () =>
+      (await readMemoryLevel().catch(() => "normal" as const)) !== "normal",
+    notifyStalled: (chatId) => {
+      void notifyRunStalled({ id: chatId, revealChat });
+    },
+    readSchedule,
+    showChat: listChatFromPhone,
+    startRun: (chatId, part) =>
+      enqueueWake({
+        chatId,
+        part: { data: part, type: "data-scheduledRun" },
+        workspaceRef,
+      }),
+    verdict: async (chatId) => (await scheduledRunVerdict(chatId))?.verdict,
+  });
+  scheduler = started;
+  answerRunsUnderWay(started.isRunning);
+
+  void (async () => {
+    for await (const changes of recordChanges(undefined, { live: true })) {
+      for (const change of changes) {
+        if (change.kind === "removed") {
+          started.chatRemoved(change.id);
+        } else if (change.kind === "session" && change.live !== true) {
+          void started.scheduleChanged(change.id);
+        } else if (change.kind === "messages") {
+          started.wrote(change.id);
+        }
+      }
+    }
+  })();
+  void (async () => {
+    for await (const settle of chatSettles()) {
+      await started.settled(settle.id);
+    }
+  })();
+  powerMonitor.on("resume", () => {
+    void started.woke();
+  });
+  started.start().catch((error: unknown) => {
+    log.warn("Could not start the scheduler", error);
+  });
+}
+
+/** The person's Run Now, which says whether a run started. */
+export async function runScheduledChatNow(chatId: ChatId): Promise<boolean> {
+  return (await scheduler?.runNow(chatId)) ?? false;
+}

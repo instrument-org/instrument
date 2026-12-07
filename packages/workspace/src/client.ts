@@ -268,3 +268,5 @@ export type { ChildTask } from "./rpc/routes/chats";
 export type { SignInAsk } from "./schemas/chat-state";
 export type { ChatState } from "./lib/chat/chat-state";
 export type { ListFacts } from "./model-text/notes/window-list-model-text";
+export { hasEnd, nextRunTimes } from "./lib/schedule/run-times";
+export { type Schedule } from "./schemas/schedule";

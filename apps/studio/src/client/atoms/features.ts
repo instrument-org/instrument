@@ -6,6 +6,7 @@ import { atom } from "jotai";
 
 const defaultFeatures: Features = {
   context_ring: false,
+  scheduled_chats: false,
 };
 
 async function listen(

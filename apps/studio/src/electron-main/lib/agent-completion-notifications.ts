@@ -21,6 +21,7 @@ import {
   askTargetName,
   chatReads,
   chatSettles,
+  chatTitle,
   isInPasswordsPlace,
   openAsks,
   siteOf,
@@ -493,6 +494,38 @@ export function notificationText(reply: string): string {
       return parseMessage(groups.body ?? "").body;
     });
   return stripMarkdown(words).replaceAll(/\s+/g, " ").trim();
+}
+
+/**
+ * Tells the person a chat's scheduled run stopped short of what its schedule
+ * is for, after nudging it on didn't help.
+ */
+export async function notifyRunStalled({
+  id,
+  revealChat,
+}: {
+  id: ChatId;
+  revealChat: (id: ChatId) => void;
+}) {
+  const inFront = await isAppInFront();
+  if (
+    !(await canShowAgentCompletionNotification({
+      canRevealChat: () => true,
+      inFront,
+    }))
+  ) {
+    return;
+  }
+  const title = await chatTitle(id).catch(() => undefined);
+  presentNotification({
+    body: "Scheduled run stopped before it finished",
+    chat: { id, overApp: inFront },
+    onClick: () => {
+      revealChat(id);
+    },
+    sound: "ask",
+    title: title ?? "Scheduled chat",
+  });
 }
 
 async function canShowAgentCompletionNotification({

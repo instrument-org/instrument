@@ -47,7 +47,9 @@ export interface RailBounds {
  *
  * Open only for a look (`isPeeking`), it lies over the content the same way
  * from the start of its slide out to the end of its slide back, with no
- * cover and nothing to resize, and takes no input.
+ * cover and nothing to resize. A look that ends with the pointer over the
+ * panel stays out until the pointer leaves it, so a row can still be
+ * clicked.
  *
  * `side` is the window edge it stands at, which it slides out past and is
  * resized away from.
@@ -58,9 +60,9 @@ export function StudioSidebarRail({
   contentKey,
   handleOn = "gutter",
   isAtOnce = false,
-  isOpen,
+  isOpen: isOpenAsked,
   isOverlay = false,
-  isPeeking = false,
+  isPeeking: isPeekingAsked = false,
   label = "Resize sidebar",
   onCollapse,
   panelClassName,
@@ -94,6 +96,23 @@ export function StudioSidebarRail({
   /** Where its width is kept. */
   widthAtom: WritableAtom<number, [number], void>;
 }) {
+  // A look let go with the pointer over the panel, kept out until the
+  // pointer leaves. The pointer counts as over only once it moves there
+  // during the look, since the panel slides in under wherever it rests.
+  const [isPointerOver, setPointerOver] = useState(false);
+  const [isLookKept, setLookKept] = useState(false);
+  const [isLookAsked, setLookAsked] = useState(isPeekingAsked);
+  if (isLookAsked !== isPeekingAsked) {
+    setLookAsked(isPeekingAsked);
+    setLookKept(!isPeekingAsked && !isOpenAsked && isPointerOver);
+    if (isPeekingAsked) {
+      setPointerOver(false);
+    }
+  }
+  const isKept = isLookKept && !isOpenAsked;
+  const isOpen = isOpenAsked || isKept;
+  const isPeeking = isPeekingAsked || isKept;
+
   const storedWidth = useAtomValue(widthAtom);
   const setStoredWidth = useSetAtom(widthAtom);
   const clampWidth = (value: number) =>
@@ -311,12 +330,13 @@ export function StudioSidebarRail({
             "absolute inset-y-0 flex h-full flex-col border-border bg-sidebar select-none",
             side === "left" ? "left-0 border-r" : "right-0 border-l",
             panelClassName,
-            isOverlay && "pointer-events-auto",
+            (isOverlay || isPeeking) && "pointer-events-auto",
             isOver && "shadow-xl-soft",
           )}
+          data-peek={isPeeking ? "" : undefined}
           // Put away while closed, so nothing clipped out of sight takes the
-          // keyboard, and while only looked at, which a press ends.
-          inert={!isOpen || isPeeking}
+          // keyboard.
+          inert={!isOpen}
           onKeyDown={
             isOverlay
               ? (event) => {
@@ -324,6 +344,17 @@ export function StudioSidebarRail({
                     event.stopPropagation();
                     onCollapse();
                   }
+                }
+              : undefined
+          }
+          onPointerLeave={() => {
+            setPointerOver(false);
+            setLookKept(false);
+          }}
+          onPointerMove={
+            isPeeking && !isPointerOver
+              ? () => {
+                  setPointerOver(true);
                 }
               : undefined
           }

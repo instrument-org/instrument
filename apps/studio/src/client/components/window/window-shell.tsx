@@ -565,11 +565,7 @@ export function WindowShell({
                 }}
                 // Over the content for a look, it needs the window's ground
                 // under it.
-                panelClassName={
-                  isPeekHeld && !isSidebarOpen
-                    ? "border-r-0 bg-ground"
-                    : "border-r-0 bg-transparent"
-                }
+                panelClassName="border-r-0 bg-transparent data-peek:bg-ground"
                 widthAtom={sidebarWidthAtom}
               >
                 {/* The sidebar's History lists the window's closed tabs and

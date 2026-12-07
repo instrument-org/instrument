@@ -81,7 +81,8 @@ function isGroupChord(event: HoldKey, isMac: boolean): boolean {
  * modifier, any key let go, a pointer press, or the window's blur cancels the
  * delay and takes the hint down. A group chord pressed and let go while the
  * group numbers show keeps them up, so the next one can follow until the
- * modifier is let go.
+ * modifier is let go, and so does a press in the peeked sidebar with the
+ * modifier still down, which picks a group the same way.
  *
  * `onChange` also says whether the hint peeks the closed sidebar out
  * (`sidebarPeekAtom`): a "groups" hold whose key went somewhere that takes
@@ -162,7 +163,12 @@ export function createModifierHold({
       }
       reset();
     },
-    pointerdown: reset,
+    pointerdown: ({ isInPeek = false }: { isInPeek?: boolean } = {}) => {
+      if (isInPeek && shown === "groups") {
+        return;
+      }
+      reset();
+    },
   };
 }
 
@@ -241,8 +247,9 @@ export function useHeldChordHints() {
   const setHint = useSetAtom(heldHintAtom);
   const setPeek = useSetAtom(sidebarPeekAtom);
   useEffect(() => {
+    const isMac = currentOs() === "mac";
     const hold = createModifierHold({
-      isMac: currentOs() === "mac",
+      isMac,
       onChange: (hint, peeks) => {
         setHint(hint);
         setPeek(peeks);
@@ -256,19 +263,48 @@ export function useHeldChordHints() {
       hold.blur();
     };
     // A ⌃-click is a right click on a Mac, and a ⌘-click another key
-    // joining, so a press of the pointer ends the hold.
-    const onPointerDown = () => {
-      hold.pointerdown();
+    // joining, so a press of the pointer ends the hold, except a press in
+    // the peeked sidebar with the group modifier still down.
+    const isInPeek = (event: MouseEvent) =>
+      (isMac ? event.ctrlKey : event.altKey) &&
+      event.target instanceof Element &&
+      event.target.closest("[data-peek]") !== null;
+    const onPointerDown = (event: PointerEvent) => {
+      hold.pointerdown({ isInPeek: isInPeek(event) });
+    };
+    // There a ⌃-click is a click, so a row can be picked with ⌃ still held.
+    // A right click (button 2) still opens the menu.
+    const onContextMenu = (event: MouseEvent) => {
+      if (!isMac || event.button !== 0 || !isInPeek(event)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      event.target?.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          cancelable: true,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          screenX: event.screenX,
+          screenY: event.screenY,
+          view: window,
+        }),
+      );
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
     window.addEventListener("keyup", hold.keyup, { capture: true });
     window.addEventListener("blur", onBlur);
     window.addEventListener("pointerdown", onPointerDown, { capture: true });
+    window.addEventListener("contextmenu", onContextMenu, { capture: true });
     return () => {
       window.removeEventListener("keydown", onKeyDown, { capture: true });
       window.removeEventListener("keyup", hold.keyup, { capture: true });
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("pointerdown", onPointerDown, {
+        capture: true,
+      });
+      window.removeEventListener("contextmenu", onContextMenu, {
         capture: true,
       });
       hold.blur();

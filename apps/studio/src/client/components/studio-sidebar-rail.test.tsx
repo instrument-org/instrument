@@ -194,7 +194,7 @@ it("slides out over the content for a look and back, never taking room", async (
   expect(rail.classList.contains("absolute")).toBe(true);
   expect(screen.queryByLabelText("Resize sidebar")).toBeNull();
   expect(screen.queryByLabelText("Hide the sidebar")).toBeNull();
-  expect(panel()?.hasAttribute("inert")).toBe(true);
+  expect(panel()?.hasAttribute("data-peek")).toBe(true);
   await vi.waitFor(
     () => {
       expect(panel()?.style.transform).toBe("none");
@@ -213,6 +213,38 @@ it("slides out over the content for a look and back, never taking room", async (
   );
   expect(panel()?.style.transform).toBe(`translateX(-${BOUNDS.initial}px)`);
   expect(rail.style.width).toBe("0px");
+});
+
+it("keeps a look let go with the pointer over it out until the pointer leaves", async () => {
+  const { container, rerender } = renderWithProviders(peekingRail(false));
+  const rail = container.firstElementChild;
+  if (!(rail instanceof HTMLElement)) {
+    throw new TypeError("rail did not render");
+  }
+  const panel = () => screen.getByTestId("inside").parentElement;
+  rerender(peekingRail(true));
+  fireEvent.pointerMove(screen.getByTestId("inside"));
+  rerender(peekingRail(false));
+  expect(panel()?.hasAttribute("data-peek")).toBe(true);
+  await vi.waitFor(
+    () => {
+      expect(panel()?.style.transform).toBe("none");
+    },
+    { timeout: 2000 },
+  );
+
+  const shown = panel();
+  if (!shown) {
+    throw new TypeError("panel did not render");
+  }
+  fireEvent.pointerLeave(shown);
+  expect(panel()?.hasAttribute("data-peek")).toBe(false);
+  await vi.waitFor(
+    () => {
+      expect(rail.classList.contains("absolute")).toBe(false);
+    },
+    { timeout: 2000 },
+  );
 });
 
 it("draws a stored width past the box's bounds capped, and restores it once there is room", async () => {

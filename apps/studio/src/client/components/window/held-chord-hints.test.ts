@@ -102,6 +102,21 @@ describe("createModifierHold", () => {
     expect(seen).toEqual(["groups", undefined]);
   });
 
+  it("keeps the group numbers up through a press in the peeked sidebar until the modifier is let go", () => {
+    const keys = hold();
+    keys.keydown(key("Meta"));
+    vi.advanceTimersByTime(500);
+    keys.pointerdown({ isInPeek: true });
+    keys.keydown(key("Control"));
+    vi.advanceTimersByTime(500);
+    keys.pointerdown({ isInPeek: true });
+    keys.pointerdown({ isInPeek: true });
+    expect(seen).toEqual(["tabs", undefined, "groups"]);
+    keys.keyup();
+    keys.pointerdown({ isInPeek: true });
+    expect(seen).toEqual(["tabs", undefined, "groups", undefined]);
+  });
+
   it("keeps the group numbers up through group chords until the modifier is let go", () => {
     const keys = hold();
     keys.keydown(key("Control"));

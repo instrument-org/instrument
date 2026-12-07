@@ -52,6 +52,7 @@ import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
 import { startRun } from "./workspace-run";
 import { startSchedules } from "../schedules/start-schedules";
+import { startTray } from "../tray/tray";
 
 let starting: Promise<void> | undefined;
 
@@ -201,7 +202,7 @@ export function startWorkspace(): Promise<void> {
       startAgentCompletionNotifications({
         // With no window, a notification's click opens one where the app stays
         // running; elsewhere no window means the app is quitting.
-        canRevealChat: () => !quitsWithLastWindow || getAppWindow() !== null,
+        canRevealChat: () => !quitsWithLastWindow() || getAppWindow() !== null,
         revealChat,
         workspaceConfig,
         workspaceRef,
@@ -213,6 +214,9 @@ export function startWorkspace(): Promise<void> {
     // Chats this computer runs on a schedule, each run a turn of its own.
     timeBootStepSync("startSchedules", () => {
       startSchedules({ deviceId, revealChat, workspaceRef });
+    });
+    timeBootStepSync("startTray", () => {
+      startTray({ revealChat });
     });
     timeBootStepSync("startRun", () =>
       startRun({ workspaceConfig, workspaceRef }),

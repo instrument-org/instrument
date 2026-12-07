@@ -56,7 +56,7 @@ export type AppWindowAsk =
    */
   | { shape: string; type: "linkNotOpened"; unknownNoun: boolean }
   | { fromOutside?: true; project?: string; type: "newChat"; words: string }
-  /** New Chat pressed with no window open, for the window it opens. */
+  /** New Chat pressed in a menu, for the window in front or the one it opens. */
   | { type: "openNewChat" }
   /**
    * A tab, side or group on the window's closed list, by its entry, reopened.

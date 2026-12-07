@@ -61,6 +61,7 @@ export const SETTING_ANSWERS = {
     not: "moves where every chat, project and memory is stored, which is the person’s",
   },
   "keep-history": READ_ONLY,
+  "keep-running": READ_ONLY,
   libreoffice: { not: "deletes, which `instrument settings` never does" },
   "memory-folder": NO_SWITCH,
   "memory-import": {
@@ -71,6 +72,7 @@ export const SETTING_ANSWERS = {
   },
   notifications: "notifications",
   "offer-feedback": "offer-feedback",
+  "open-at-login": READ_ONLY,
   "open-source": NO_SWITCH,
   plan: SIGN_IN,
   "release-channel": DEVELOPER,

@@ -31,6 +31,9 @@ vi.mock("@/electron-main/stores/workspace/kept-state", () => ({
   },
   getKeptState: (_file: string, key: string) => kept.get(key),
 }));
+vi.mock("@/electron-main/tray/login-item", () => ({
+  opensAtLogin: () => false,
+}));
 vi.mock("./list-microphones", () => ({
   microphones: () =>
     Promise.resolve([

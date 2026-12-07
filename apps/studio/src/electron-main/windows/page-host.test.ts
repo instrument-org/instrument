@@ -47,7 +47,7 @@ vi.mock("@/electron-main/lib/load-window-url", () => ({
 }));
 vi.mock("@/electron-main/lib/quit", () => ({
   isQuitApproved: () => false,
-  quitsWithLastWindow: false,
+  quitsWithLastWindow: () => false,
 }));
 vi.mock("@/electron-main/lib/urls", () => ({ pageHostURL: () => "" }));
 vi.mock("@/electron-main/windows/app-window", () => ({

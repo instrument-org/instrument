@@ -144,7 +144,7 @@ export function createScheduler(deps: SchedulerDeps) {
     }
     timer = setTimeout(
       () => {
-        tick();
+        void tick();
       },
       Math.max(0, Math.min(MAX_TIMER_MS, soonest - now)),
     );
@@ -406,7 +406,7 @@ export function createScheduler(deps: SchedulerDeps) {
     stop() {
       stopped = true;
       clearTimeout(timer);
-      for (const chatId of [...running.keys()]) {
+      for (const chatId of running.keys()) {
         finish(chatId);
       }
     },

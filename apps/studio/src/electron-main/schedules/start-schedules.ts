@@ -94,7 +94,7 @@ export function startSchedules({
     verdict: async (chatId) => (await scheduledRunVerdict(chatId))?.verdict,
   });
   scheduler = started;
-  answerRunsUnderWay(started.isRunning);
+  answerRunsUnderWay((chatId) => started.isRunning(chatId));
 
   void (async () => {
     for await (const changes of recordChanges(undefined, { live: true })) {

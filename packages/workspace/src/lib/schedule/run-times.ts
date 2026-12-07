@@ -45,7 +45,7 @@ export function* runTimes(
       added.push(T.PlainDateTime.from(at));
     }
   }
-  added.sort(T.PlainDateTime.compare);
+  added.sort((a, b) => T.PlainDateTime.compare(a, b));
   const sources: Iterator<PlainDateTime>[] = [
     [start][Symbol.iterator](),
     added[Symbol.iterator](),
@@ -87,7 +87,7 @@ export function* runTimes(
     last = time;
     if (
       dropped.has(keyOf(time)) ||
-      excluding.some((rule) => excludes(rule, time))
+      excluding.some((excluded) => excludes(excluded, time))
     ) {
       continue;
     }
@@ -339,7 +339,7 @@ function periodTimes(
       times.push(date.toPlainDateTime(time));
     }
   }
-  times.sort(T.PlainDateTime.compare);
+  times.sort((a, b) => T.PlainDateTime.compare(a, b));
   const unique = times.filter(
     (time, index) =>
       index === 0 ||
@@ -353,7 +353,7 @@ function periodTimes(
     const time = unique[at];
     return time === undefined ? [] : [time];
   });
-  picked.sort(T.PlainDateTime.compare);
+  picked.sort((a, b) => T.PlainDateTime.compare(a, b));
   return picked.filter(
     (time, index) =>
       index === 0 ||
@@ -476,7 +476,7 @@ function nthWeekdays(
       dates.push(date);
     }
   }
-  return dates.sort(temporal().PlainDate.compare);
+  return dates.sort((a, b) => temporal().PlainDate.compare(a, b));
 }
 
 function monthKept(rule: RecurrenceRule, month: number): boolean {

@@ -1,9 +1,10 @@
 /**
  * How sure the decision model has to be, for each model that may answer.
  * Each scores on its own scale, and which one answers depends on the
- * provider and on the request: the Instrument API sends a request too long
- * for one call to Clef and a shorter one to Clef-flash, and an OpenRouter key
- * reaches Jev. So a caller reads its bar off the `model` a response names
+ * provider and on the request: the Instrument API and an OpenRouter key both
+ * reach Jev, and when OpenRouter fails the API sends a request too long for
+ * one call to Clef and a shorter one to Clef-flash. So a caller reads its bar
+ * off the `model` a response names
  * rather than fixing one. `pnpm eval:decision` measures where each belongs.
  */
 export interface DecisionBars {

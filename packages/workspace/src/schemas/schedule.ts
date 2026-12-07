@@ -85,14 +85,18 @@ export type RecurrenceRule = z.output<typeof RecurrenceRuleSchema>;
  * (RFC 8984). `start` is the first run, in `timeZone`, so 8 AM stays 8 AM
  * across daylight saving; the rules repeat it, the excluded rules take
  * times out, and an override keyed by a date and time adds that time, or
- * drops it when it is `{ "excluded": true }`.
+ * drops it when it is `{ "excluded": true }`; its `title` names that date.
  */
 export const ScheduleRuleSchema = z.object({
   excludedRecurrenceRules: z.array(RecurrenceRuleSchema).min(1).optional(),
   recurrenceOverrides: z
     .record(
       LocalDateTimeSchema,
-      z.object({ excluded: z.literal(true).optional() }),
+      z.object({
+        excluded: z.literal(true).optional(),
+        /** That date's own name, which its run and the menu show: "Panthers vs. Tampa Bay". */
+        title: z.string().min(1).optional(),
+      }),
     )
     .optional(),
   recurrenceRules: z.array(RecurrenceRuleSchema).min(1).optional(),

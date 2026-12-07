@@ -4,6 +4,7 @@ import {
   lastRunTimeBetween,
   nextRunTimes,
   runTimes,
+  runTitle,
   type RunVerdict,
   type Schedule,
   SCHEDULED_RUN_NUDGES,
@@ -239,7 +240,7 @@ export function createScheduler(deps: SchedulerDeps) {
         part: {
           by: "schedule",
           due,
-          name: schedule.name,
+          name: runTitle(schedule.rule, due) ?? schedule.name,
           ...(skipped.length > 0 ? { skipped } : {}),
           timeZone: schedule.rule.timeZone,
         },

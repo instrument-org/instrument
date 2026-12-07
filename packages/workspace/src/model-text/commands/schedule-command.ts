@@ -23,7 +23,8 @@ change as a step with Undo. A new rule replaces the schedule.
 The rule is the recurrence part of a JSCalendar object (RFC 8984), as JSON:
 start (the first run, local time, no zone) and timeZone (IANA, the user's),
 then any of recurrenceRules, excludedRecurrenceRules and recurrenceOverrides
-(a time added, or {"excluded": true} to drop one). A rule takes frequency
+(a time added, or {"excluded": true} to drop one; {"title": "vs. Tampa Bay"}
+names that time's run, the start's included). A rule takes frequency
 (yearly to minutely), interval, byDay ([{"day": "fr", "nthOfPeriod": -1}]
 is the last Friday), byMonthDay, byMonth ("1" to "12"), byHour, byMinute,
 bySetPosition, and count or until.
@@ -32,7 +33,7 @@ bySetPosition, and count or until.
    "recurrenceRules": [{"frequency": "weekly",
      "byDay": [{"day": "mo"}, {"day": "tu"}, {"day": "we"}, {"day": "th"}, {"day": "fr"}]}]}
   {"timeZone": "America/New_York", "start": "2026-12-13T10:00:00",
-   "recurrenceOverrides": {"2026-12-27T10:00:00": {}}}
+   "recurrenceOverrides": {"2026-12-27T10:00:00": {"title": "vs. Atlanta"}}}
 
 Runs come no closer than 5 minutes apart, and one that runs more than once
 an hour needs an end (a count or an until); when the user named none, ask

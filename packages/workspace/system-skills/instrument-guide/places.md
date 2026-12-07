@@ -34,7 +34,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - The site card, from the start of the address field, on an app's site: Manage, Connection is secure, Cookies and site data
 - The site card on any other site: Connection is secure, Cookies and site data
 - A bar over the site of a service not in the user's apps, once per site: Not now, Add
-- Ad blocking, the shield at the toolbar's right: Block ads and trackers (<site>), Settings
+- Ad blocking, the shield at the toolbar's right: Block ads and trackers (<site>), Ad blocking settings
 - Ad blocking's row on the Extensions page: Unpin, Turn off ad blocking
 
 ## Bookmarks bar

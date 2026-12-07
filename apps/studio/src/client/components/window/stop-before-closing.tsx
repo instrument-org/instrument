@@ -101,9 +101,10 @@ export function useStopBeforeClosing() {
     for (const dialog of askingToLeave) {
       void rpcClient.browser.answerPageDialog
         .call({ answer: { accept: true }, id: dialog.id })
-        // A question no longer waiting was answered or its page went, and
-        // either way the page is leaving.
-        .catch(() => {});
+        .catch(() => {
+          // A question no longer waiting was answered or its page went, and
+          // either way the page is leaving.
+        });
     }
     const asked = pages.filter(
       (page) => !askingToLeave.some((dialog) => dialog.targetId === page),

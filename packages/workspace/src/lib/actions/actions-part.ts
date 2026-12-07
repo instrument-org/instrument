@@ -63,8 +63,9 @@ function countOf(action: Action): number {
 
 /**
  * The note's rows from the actions before a message, oldest first: each
- * kind, how many in a row, and the whole minutes before `sentAt` of the
- * newest of them, the newest `NOTE_ROWS_MAX` rows. What a cap left out and
+ * kind, how many in a row, the apps an app row was about, and the whole
+ * minutes before `sentAt` of the newest of them, the newest `NOTE_ROWS_MAX`
+ * rows. What a cap left out and
  * reading the very chat the message is in say nothing about what the
  * message means, and are left out.
  */
@@ -85,13 +86,22 @@ export function actionsNoteRows(
       0,
       Math.floor((sentAt.getTime() - Date.parse(action.at)) / 60_000),
     );
+    const app = action.kind === "app" ? action.name : undefined;
     const last = rows.at(-1);
     if (last?.kind === kind) {
       last.count += countOf(action);
       last.minutes = minutes;
+      if (app !== undefined && !last.apps?.includes(app)) {
+        last.apps = [...(last.apps ?? []), app];
+      }
       continue;
     }
-    rows.push({ count: countOf(action), kind, minutes });
+    rows.push({
+      ...(app === undefined ? {} : { apps: [app] }),
+      count: countOf(action),
+      kind,
+      minutes,
+    });
   }
   return rows.slice(-NOTE_ROWS_MAX);
 }

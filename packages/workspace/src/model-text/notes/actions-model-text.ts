@@ -11,9 +11,17 @@ function things(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** One phrase saying what kind of thing was done and how many, never to what. */
-function actionPhrase({ count, kind }: Pick<Row, "count" | "kind">) {
+/** Names in a list: `GitHub`, `GitHub and Linear`, `GitHub, Linear and Notion`. */
+function listed(names: readonly string[]): string {
+  return names.length < 2
+    ? names.join("")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+}
+
+/** One phrase saying what kind of thing was done and how many, never to what, apart from the apps an app row names. */
+function actionPhrase({ apps, count, kind }: Row) {
   const one = count === 1;
+  const named = apps && apps.length > 0 ? listed(apps) : undefined;
   switch (kind) {
     case "folder": {
       return one
@@ -56,12 +64,21 @@ function actionPhrase({ count, kind }: Pick<Row, "count" | "kind">) {
       return one ? "downloaded a file" : `downloaded ${things(count, "file")}`;
     }
     case "app-signed-in": {
+      if (named !== undefined) {
+        return `signed in to ${named}`;
+      }
       return one ? "signed in to an app" : `signed in to ${count} apps`;
     }
     case "app-disconnected": {
+      if (named !== undefined) {
+        return `disconnected ${named}`;
+      }
       return one ? "disconnected an app" : `disconnected ${count} apps`;
     }
     case "app-sign-in-failed": {
+      if (named !== undefined) {
+        return `couldn't sign in to ${named}`;
+      }
       return one
         ? "couldn't sign in to an app"
         : `couldn't sign in to ${count} apps`;
@@ -118,7 +135,7 @@ export function actionsModelNote(data: SessionMessageDataPart.ActionsDataPart) {
     .map((line) => `- ${line}`)
     .join("\n");
   return systemNote`
-    Background, not something they sent: what the user did in this app before this message, oldest first, without names. \`${ACTIVITY_COMMAND.name}\` gives the names and paths, for when their words point at one of these.
+    Background, not something they sent: what the user did in this app before this message, oldest first, naming only apps. \`${ACTIVITY_COMMAND.name}\` gives the names and paths, for when their words point at one of these.
     ${rows}
   `;
 }

@@ -2543,7 +2543,7 @@ exports[`the notes a stored data part renders > actions 1`] = `
     "</user_message>",
     "
 <instrument-system-note>
-Background, not something they sent: what the user did in this app before this message, oldest first, without names. \`instrument activity\` gives the names and paths, for when their words point at one of these.
+Background, not something they sent: what the user did in this app before this message, oldest first, naming only apps. \`instrument activity\` gives the names and paths, for when their words point at one of these.
 - 1m ago · opened 2 files
 </instrument-system-note>",
   ],

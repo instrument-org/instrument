@@ -114,16 +114,39 @@ describe("actionsNoteRows", () => {
           at(1, { ...permission, app: "Music", did: "refused" }),
         ],
         { chatId, sentAt: SENT },
-      ).map((row) => `${row.kind} ×${row.count}`),
+      ).map(
+        (row) =>
+          `${row.kind} ×${row.count}${row.apps ? ` ${row.apps.join("+")}` : ""}`,
+      ),
     ).toEqual([
-      "app-signed-in ×1",
-      "app-sign-in-failed ×1",
-      "app-disconnected ×1",
+      "app-signed-in ×1 Gmail",
+      "app-sign-in-failed ×1 Linear",
+      "app-disconnected ×1 Gmail",
       "update ×1",
       "permission-allowed-folder ×2",
       "permission-allowed-app ×1",
       "permission-refused-folder ×1",
       "permission-refused-app ×1",
+    ]);
+  });
+
+  it("names each app of a run of app rows once", () => {
+    expect(
+      actionsNoteRows(
+        [
+          at(9, { did: "signed in", kind: "app", name: "GitHub" }),
+          at(8, { did: "signed in", kind: "app", name: "Linear" }),
+          at(7, { did: "signed in", kind: "app", name: "GitHub" }),
+        ],
+        { chatId, sentAt: SENT },
+      ),
+    ).toEqual([
+      {
+        apps: ["GitHub", "Linear"],
+        count: 3,
+        kind: "app-signed-in",
+        minutes: 7,
+      },
     ]);
   });
 
@@ -160,9 +183,20 @@ describe("actionsModelNote", () => {
     expect(
       actionsModelNote({
         rows: [
+          { apps: ["GitHub"], count: 1, kind: "app-signed-in", minutes: 31 },
           { count: 1, kind: "app-signed-in", minutes: 30 },
-          { count: 1, kind: "app-disconnected", minutes: 29 },
-          { count: 1, kind: "app-sign-in-failed", minutes: 28 },
+          {
+            apps: ["Gmail", "Linear"],
+            count: 2,
+            kind: "app-disconnected",
+            minutes: 29,
+          },
+          {
+            apps: ["Gmail", "Linear", "Notion"],
+            count: 3,
+            kind: "app-sign-in-failed",
+            minutes: 28,
+          },
           { count: 1, kind: "update", minutes: 27 },
           { count: 1, kind: "permission-allowed-folder", minutes: 4 },
           { count: 1, kind: "permission-allowed-app", minutes: 3 },
@@ -173,10 +207,11 @@ describe("actionsModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Background, not something they sent: what the user did in this app before this message, oldest first, without names. \`instrument activity\` gives the names and paths, for when their words point at one of these.
+      Background, not something they sent: what the user did in this app before this message, oldest first, naming only apps. \`instrument activity\` gives the names and paths, for when their words point at one of these.
+      - 31m ago · signed in to GitHub
       - 30m ago · signed in to an app
-      - 29m ago · disconnected an app
-      - 28m ago · couldn't sign in to an app
+      - 29m ago · disconnected Gmail and Linear
+      - 28m ago · couldn't sign in to Gmail, Linear and Notion
       - 27m ago · updated Instrument
       - 4m ago · allowed a chat to use a folder
       - 3m ago · allowed a chat to use an app
@@ -186,7 +221,7 @@ describe("actionsModelNote", () => {
     `);
   });
 
-  it("says the kinds of things done, without names, and where the names are", () => {
+  it("says the kinds of things done, without their names, and where the names are", () => {
     expect(
       actionsModelNote({
         rows: [
@@ -200,7 +235,7 @@ describe("actionsModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Background, not something they sent: what the user did in this app before this message, oldest first, without names. \`instrument activity\` gives the names and paths, for when their words point at one of these.
+      Background, not something they sent: what the user did in this app before this message, oldest first, naming only apps. \`instrument activity\` gives the names and paths, for when their words point at one of these.
       - 12m ago · opened a folder in Files
       - 9m ago · opened 3 files
       - 6m ago · moved 3 files

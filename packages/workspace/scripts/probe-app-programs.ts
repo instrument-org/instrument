@@ -14,6 +14,7 @@
 
 import { execFile } from "node:child_process";
 import { parseArgs, promisify } from "node:util";
+import { z } from "zod";
 
 import { getAppCatalog } from "../src/lib/apps/catalog";
 
@@ -30,7 +31,7 @@ const quoted = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 const only = values.only?.split(",");
 const listed = getAppCatalog().flatMap((entry) =>
-  (entry.interfaces ?? []).flatMap((surface) =>
+  entry.interfaces.flatMap((surface) =>
     surface.format === "mcp-app" &&
     surface.program !== undefined &&
     surface.bundleId !== undefined &&
@@ -90,24 +91,24 @@ ${listed
 
 const ANSWER_CHARS = 300;
 
+const InitializeAnswerSchema = z.object({
+  result: z.object({
+    serverInfo: z.object({ name: z.string(), version: z.string().optional() }),
+  }),
+});
+
 /** What the server said of itself in its answer to `initialize`, or the answer as it came. */
 function serverIn(answer: string): string {
   try {
-    const parsed: unknown = JSON.parse(answer);
-    const info =
-      typeof parsed === "object" && parsed !== null && "result" in parsed
-        ? (
-            parsed.result as {
-              serverInfo?: { name?: string; version?: string };
-            }
-          ).serverInfo
-        : undefined;
-    return info
-      ? `answers as ${info.name} ${info.version ?? ""}`.trim()
-      : answer.slice(0, ANSWER_CHARS);
+    const parsed = InitializeAnswerSchema.safeParse(JSON.parse(answer));
+    if (parsed.success) {
+      const { name, version = "" } = parsed.data.result.serverInfo;
+      return `answers as ${name} ${version}`.trim();
+    }
   } catch {
-    return answer.slice(0, ANSWER_CHARS);
+    // Not JSON: what the program wrote instead of an answer.
   }
+  return answer.slice(0, ANSWER_CHARS);
 }
 
 const run = promisify(execFile);
@@ -125,8 +126,15 @@ const rows = stdout
   .trim()
   .split("\n")
   .map((line) => {
-    const [slug, app, version, program, signature, signer, answer = ""] =
-      line.split("\t");
+    const [
+      slug = "",
+      app = "",
+      version = "",
+      program = "",
+      signature = "",
+      signer = "",
+      answer = "",
+    ] = line.split("\t");
     const entry = listed.find((each) => each.slug === slug);
     return {
       answer: serverIn(answer),
@@ -135,7 +143,7 @@ const rows = stdout
       signature,
       signer,
       slug,
-      teamId: entry?.teamId,
+      teamId: entry?.teamId ?? "",
       version,
     };
   });

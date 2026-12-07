@@ -197,3 +197,15 @@ describe("catalogWays", () => {
     ]);
   });
 });
+
+describe("an entry first reached by a command", () => {
+  it("names the app as how it signs in, which builds before the way skip the entry for", () => {
+    const hidden = getAppCatalog()
+      .filter((entry) => catalogWays(entry)[0]?.reach?.format === "cli")
+      .map((entry) => [
+        entry.slug,
+        entry.authMethods.some((method) => method.type === "app"),
+      ]);
+    expect(hidden).toEqual([["obsidian", true]]);
+  });
+});

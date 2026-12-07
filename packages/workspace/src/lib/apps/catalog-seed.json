@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T18:21:35.799Z",
-  "entriesHash": "7dfb0392d31ad260",
+  "revision": "2026-12-07T18:53:21.171Z",
+  "entriesHash": "961f041ae7bd1c80",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -15011,7 +15011,13 @@
       ],
       "description": "Obsidian on this computer, worked through its own command line. Turn on Command line interface under Advanced in Obsidian’s Settings › General, and keep Obsidian open while a chat uses it.",
       "domain": "obsidian.md",
-      "authMethods": [],
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Obsidian on this computer",
+          "note": "No sign-in: the Obsidian app has the vaults, and its command line works in them."
+        }
+      ],
       "interfaces": [
         {
           "format": "cli",

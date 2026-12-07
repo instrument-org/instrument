@@ -258,14 +258,17 @@ const AppCatalogEntrySchema = z.object({
     .optional(),
   /**
    * Left out only by an entry builds before `homePathOnly` must not read
-   * (see there), which they require it of.
+   * (see there), which they require it of. `app` is an app on this
+   * computer that has the account itself, reached by its command: builds
+   * before the `cli` way do not know the type and skip the entry, which
+   * they would otherwise set up as the service's website.
    */
   authMethods: z
     .array(
       z.object({
         label: z.string(),
         note: z.string().optional(),
-        type: z.enum(["api_key", "oauth2", "pat", "token"]),
+        type: z.enum(["api_key", "app", "oauth2", "pat", "token"]),
       }),
     )
     .default([]),

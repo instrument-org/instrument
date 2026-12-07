@@ -127,7 +127,7 @@ describe("app catalog", () => {
       "obsidian  Obsidian  obsidian.md
         Markdown notes in vaults on your computer.
           cli       obsidian
-        auth: none needed
+        auth: Obsidian on this computer: No sign-in: the Obsidian app has the vaults, and its command line works in them.
         docs: https://obsidian.md/help/cli
         set up: instrument app new obsidian --name 'Obsidian' --command obsidian, then ask with connect_app, whose card walks the user through the steps below that are not done. Connected, it is worked through its own command line in bash: \`obsidian help\`.
         steps the user takes first, in order:

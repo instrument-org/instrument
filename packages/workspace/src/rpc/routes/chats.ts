@@ -46,6 +46,11 @@ import {
 import { chatRow, ChatRowSchema } from "../../lib/chat/chat-row";
 import { liveChatRows, refreshChatRow } from "../../lib/chat/live-chat-list";
 import { retitleChat } from "../../lib/chat/retitle";
+import {
+  changeChatSchedule,
+  ScheduleChangeSchema,
+} from "../../lib/schedule/change-schedule";
+import { ScheduleSchema } from "../../schemas/schedule";
 import { TaskStatusKindSchema, taskStatus } from "../../lib/chat/task-status";
 import { answerQuestionAsk, declineSignInAsk } from "../../lib/chat/drive-asks";
 import { openAsksOf, openAsksUntil } from "../../lib/chat/open-asks";
@@ -434,6 +439,23 @@ const undoChatChangesRoute = base
       await markCardUndone(input.card, outcome);
     }
     return outcome;
+  });
+
+/**
+ * The person's change to a chat's schedule from its line or its row, which
+ * answers with the schedule before it, for a Stop's Undo.
+ */
+const changeScheduleRoute = base
+  .input(z.object({ change: ScheduleChangeSchema, id: ChatIdSchema }))
+  .output(z.object({ before: ScheduleSchema.nullable() }))
+  .handler(async ({ input }) => {
+    const chatId = resolveChat(input.id);
+    if (!chatId) {
+      return { before: null };
+    }
+    const changed = await changeChatSchedule(chatId, input.change);
+    await refreshChatRow(chatId);
+    return changed;
   });
 
 /** Files a chat under a project, or under none with `null`. */
@@ -1104,6 +1126,7 @@ export const chats = {
     taskTitles: liveTaskTitlesRoute,
     ticks: liveTicksRoute,
   },
+  changeSchedule: changeScheduleRoute,
   ofSession: chatOfSessionRoute,
   read: readChatRoute,
   rename: renameChatRoute,

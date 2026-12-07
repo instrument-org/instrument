@@ -1,0 +1,416 @@
+import {
+  type ChatId,
+  type DeviceId,
+  lastRunTimeBetween,
+  nextRunTimes,
+  runTimes,
+  type RunVerdict,
+  type Schedule,
+  SCHEDULED_RUN_NUDGES,
+} from "@instrument-org/workspace/electron";
+import ms from "ms";
+
+/** The longest the timer waits before it looks at the clock again. */
+export const MAX_TIMER_MS = ms("60 seconds");
+
+/** How far back a missed run time is still caught up after a sleep or a quit. */
+export const CATCH_UP_MS = ms("7 days");
+
+/** The least time between two scheduled starts. */
+export const START_GAP_MS = ms("60 seconds");
+
+/** How long the start queue waits before reading memory, or a dark wake, again. */
+export const RECHECK_MS = ms("30 seconds");
+
+/** How long a run's turn may write nothing before it is interrupted. */
+export const HUNG_MS = ms("15 minutes");
+
+/**
+ * How far the wall clock may move apart from the monotonic one between two
+ * ticks before the scheduler says the clock changed or the computer slept.
+ */
+const CLOCK_SLACK_MS = ms("10 seconds");
+
+/** How many skipped run times one run's part names, the latest kept. */
+const SKIPPED_NAMED = 10;
+
+/** A chat with a schedule, and when the schedule was last set. */
+export interface ScheduledChat {
+  chatId: ChatId;
+  schedule: Schedule;
+  /** When the setting was written, in epoch ms: no run time before it is caught up. */
+  setAt: number;
+}
+
+/** What a run's turn starts with (the `scheduledRun` part's data). */
+export interface ScheduledRunPart {
+  by: "person" | "schedule";
+  due?: number;
+  name: string;
+  nudge?: number;
+  skipped?: number[];
+  timeZone: string;
+}
+
+export interface SchedulerDeps {
+  deviceId: DeviceId;
+  /** Whether this computer runs scheduled chats at all; read on every tick. */
+  enabled: () => boolean;
+  /** Holds the computer awake while a run works, until the returned release. */
+  holdAwake: () => () => void;
+  /** Stops a run's turn that has written nothing for {@link HUNG_MS}. */
+  interrupt: (chatId: ChatId) => void;
+  isDarkWake: () => Promise<boolean>;
+  isWorking: (chatId: ChatId) => Promise<boolean>;
+  /** The latest run time the chat's records say a run was for. */
+  lastRunDue: (chatId: ChatId) => Promise<number | undefined>;
+  /** Every chat that has a schedule, read once at start. */
+  listSchedules: () => Promise<ScheduledChat[]>;
+  log: (message: string) => void;
+  memoryLow: () => Promise<boolean>;
+  /** Tells the person a run stopped short and nudging it didn't help. */
+  notifyStalled: (chatId: ChatId) => void;
+  /** Lists the chat's tab group in the sidebar: its run ended waiting on the person. */
+  showChat: (chatId: ChatId) => void;
+  /** One chat's schedule as it stands, none when it has none. */
+  readSchedule: (chatId: ChatId) => Promise<ScheduledChat | undefined>;
+  /** Starts the run's turn in the chat; settles once the turn is under way. */
+  startRun: (chatId: ChatId, part: ScheduledRunPart) => Promise<void>;
+  /** How the run that just settled ended, when that can be told. */
+  verdict: (chatId: ChatId) => Promise<RunVerdict | undefined>;
+}
+
+/** A chat the scheduler times, and the run times it has dealt with. */
+interface Timed extends ScheduledChat {
+  /** The latest run time run or skipped; none read yet. */
+  handledThrough?: number;
+  /** Run times skipped since the last run, which the next one names. */
+  skipped: number[];
+}
+
+/** A run under way, from its start to its chat settling. */
+interface Running {
+  lastWriteAt: number;
+  nudges: number;
+  part: ScheduledRunPart;
+  release: () => void;
+}
+
+/** A start waiting its turn in the queue. */
+interface Start {
+  chatId: ChatId;
+  part: ScheduledRunPart;
+}
+
+/**
+ * Runs chats' schedules on this computer: works out each run time from the
+ * stored rule, catches up the latest one missed within {@link CATCH_UP_MS},
+ * and starts runs one at a time through a queue that waits out low memory
+ * and a dark wake and keeps {@link START_GAP_MS} between starts. A run time
+ * that comes while the chat works is skipped and named by its next run.
+ * Owns nothing but timing: a run is an ordinary turn `startRun` starts.
+ */
+export function createScheduler(deps: SchedulerDeps) {
+  const chats = new Map<ChatId, Timed>();
+  const running = new Map<ChatId, Running>();
+  const queue: Start[] = [];
+  let timer: NodeJS.Timeout | undefined;
+  let draining = false;
+  let stopped = false;
+  let lastStartAt = Number.NEGATIVE_INFINITY;
+  let lastTick: { mono: number; wall: number } | undefined;
+  let ticking: Promise<void> = Promise.resolve();
+
+  const wait = (delay: number) =>
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, delay).unref?.();
+    });
+
+  function arm() {
+    clearTimeout(timer);
+    if (stopped) {
+      return;
+    }
+    const now = Date.now();
+    let soonest = Number.POSITIVE_INFINITY;
+    for (const chat of chats.values()) {
+      const [next] = nextRunTimes(chat.schedule.rule, now, 1);
+      if (next !== undefined) {
+        soonest = Math.min(soonest, next);
+      }
+    }
+    if (soonest === Number.POSITIVE_INFINITY && running.size === 0) {
+      return;
+    }
+    timer = setTimeout(
+      () => {
+        tick();
+      },
+      Math.max(0, Math.min(MAX_TIMER_MS, soonest - now)),
+    );
+    timer.unref?.();
+  }
+
+  function skip(chat: Timed, times: number[]) {
+    chat.skipped = [...chat.skipped, ...times].slice(-SKIPPED_NAMED);
+  }
+
+  /** Deals with each chat's latest run time that has come, then sets the timer. */
+  async function look() {
+    const wall = Date.now();
+    const mono = performance.now();
+    if (
+      lastTick &&
+      Math.abs(wall - lastTick.wall - (mono - lastTick.mono)) > CLOCK_SLACK_MS
+    ) {
+      deps.log("The clock moved or the computer slept; looking again");
+    }
+    lastTick = { mono, wall };
+    for (const [chatId, run] of running) {
+      if (wall - run.lastWriteAt > HUNG_MS) {
+        deps.log(`Interrupting ${chatId}: nothing written for too long`);
+        run.lastWriteAt = wall;
+        deps.interrupt(chatId);
+      }
+    }
+    if (!deps.enabled()) {
+      return;
+    }
+    const now = Date.now();
+    for (const chat of chats.values()) {
+      const { chatId, schedule } = chat;
+      if (schedule.runsOn !== deps.deviceId) {
+        continue;
+      }
+      if (chat.handledThrough === undefined) {
+        chat.handledThrough = await deps.lastRunDue(chatId);
+      }
+      if (schedule.paused) {
+        continue;
+      }
+      const from = Math.max(
+        now - CATCH_UP_MS,
+        chat.setAt,
+        chat.handledThrough ?? Number.NEGATIVE_INFINITY,
+      );
+      const due = lastRunTimeBetween(schedule.rule, from, now);
+      if (due === undefined) {
+        continue;
+      }
+      const missed: number[] = [];
+      for (const time of runTimes(schedule.rule, from)) {
+        if (time >= due) {
+          break;
+        }
+        missed.push(time);
+      }
+      skip(chat, missed);
+      chat.handledThrough = due;
+      if (
+        running.has(chatId) ||
+        queue.some((start) => start.chatId === chatId) ||
+        (await deps.isWorking(chatId))
+      ) {
+        deps.log(`Skipping ${chatId}'s run: the chat is still working`);
+        skip(chat, [due]);
+        continue;
+      }
+      const skipped = chat.skipped;
+      chat.skipped = [];
+      queue.push({
+        chatId,
+        part: {
+          by: "schedule",
+          due,
+          name: schedule.name,
+          ...(skipped.length > 0 ? { skipped } : {}),
+          timeZone: schedule.rule.timeZone,
+        },
+      });
+    }
+    void drain();
+  }
+
+  function tick() {
+    ticking = ticking
+      .then(look)
+      .catch((error: unknown) => {
+        deps.log(`Scheduler tick failed: ${String(error)}`);
+      })
+      .finally(arm);
+    return ticking;
+  }
+
+  async function begin(chatId: ChatId, part: ScheduledRunPart) {
+    const release = deps.holdAwake();
+    running.set(chatId, { lastWriteAt: Date.now(), nudges: 0, part, release });
+    try {
+      await deps.startRun(chatId, part);
+    } catch (error) {
+      deps.log(`Could not start ${chatId}'s run: ${String(error)}`);
+      finish(chatId);
+    }
+  }
+
+  /** Starts what the queue holds, first in first out, one at a time. */
+  async function drain() {
+    if (draining) {
+      return;
+    }
+    draining = true;
+    try {
+      while (queue.length > 0 && !stopped) {
+        if (await deps.memoryLow()) {
+          await wait(RECHECK_MS);
+          continue;
+        }
+        const sinceLast = Date.now() - lastStartAt;
+        if (sinceLast < START_GAP_MS) {
+          await wait(START_GAP_MS - sinceLast);
+          continue;
+        }
+        if (await deps.isDarkWake()) {
+          await wait(RECHECK_MS);
+          continue;
+        }
+        const start = queue.shift();
+        if (!start) {
+          break;
+        }
+        const chat = chats.get(start.chatId);
+        if (!chat || chat.schedule.paused) {
+          continue;
+        }
+        if (await deps.isWorking(start.chatId)) {
+          skip(chat, start.part.due === undefined ? [] : [start.part.due]);
+          continue;
+        }
+        lastStartAt = Date.now();
+        await begin(start.chatId, start.part);
+      }
+    } finally {
+      draining = false;
+    }
+  }
+
+  function finish(chatId: ChatId) {
+    const run = running.get(chatId);
+    running.delete(chatId);
+    run?.release();
+  }
+
+  async function settled(chatId: ChatId) {
+    const run = running.get(chatId);
+    if (!run) {
+      return;
+    }
+    const verdict = await deps.verdict(chatId).catch(() => undefined);
+    if (verdict !== "stalled") {
+      finish(chatId);
+      if (verdict === "waiting") {
+        deps.showChat(chatId);
+      }
+      return;
+    }
+    if (run.nudges >= SCHEDULED_RUN_NUDGES) {
+      deps.log(`${chatId}'s run stalled after every nudge`);
+      finish(chatId);
+      deps.notifyStalled(chatId);
+      return;
+    }
+    run.nudges += 1;
+    run.lastWriteAt = Date.now();
+    const { skipped: _skipped, ...part } = run.part;
+    try {
+      await deps.startRun(chatId, { ...part, nudge: run.nudges });
+    } catch (error) {
+      deps.log(`Could not nudge ${chatId}'s run: ${String(error)}`);
+      finish(chatId);
+    }
+  }
+
+  return {
+    /** Starts timing every schedule there is. */
+    async start() {
+      for (const chat of await deps.listSchedules()) {
+        chats.set(chat.chatId, { ...chat, skipped: [] });
+      }
+      await tick();
+    },
+    /** Reads one chat's schedule again, after its settings changed. */
+    async scheduleChanged(chatId: ChatId) {
+      const read = await deps.readSchedule(chatId);
+      const had = chats.get(chatId);
+      if (!read) {
+        if (had) {
+          chats.delete(chatId);
+          await tick();
+        }
+        return;
+      }
+      if (
+        had?.setAt === read.setAt &&
+        had.schedule.runsOn === read.schedule.runsOn
+      ) {
+        return;
+      }
+      chats.set(chatId, {
+        ...read,
+        handledThrough: had?.handledThrough,
+        skipped: had?.skipped ?? [],
+      });
+      await tick();
+    },
+    chatRemoved(chatId: ChatId) {
+      chats.delete(chatId);
+      finish(chatId);
+      queue.splice(
+        0,
+        queue.length,
+        ...queue.filter((start) => start.chatId !== chatId),
+      );
+    },
+    /** The chat came to rest: a run of it is over, or nudged on. */
+    settled,
+    /** Something of the chat was written, which a run under way counts as alive. */
+    wrote(chatId: ChatId) {
+      const run = running.get(chatId);
+      if (run) {
+        run.lastWriteAt = Date.now();
+      }
+    },
+    /** The computer woke: looks at every schedule at once. */
+    woke() {
+      return tick();
+    },
+    /**
+     * The person's Run Now: starts a run at once, past the queue, unless
+     * the chat is working. Leaves the next run time as it was.
+     */
+    async runNow(chatId: ChatId) {
+      const chat = chats.get(chatId) ?? (await deps.readSchedule(chatId));
+      if (!chat || running.has(chatId) || (await deps.isWorking(chatId))) {
+        return false;
+      }
+      await begin(chatId, {
+        by: "person",
+        name: chat.schedule.name,
+        timeZone: chat.schedule.rule.timeZone,
+      });
+      return true;
+    },
+    /** Whether a run of the chat is under way, from its start to its settling. */
+    isRunning(chatId: ChatId) {
+      return running.has(chatId);
+    },
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+      for (const chatId of [...running.keys()]) {
+        finish(chatId);
+      }
+    },
+  };
+}
+
+export type Scheduler = ReturnType<typeof createScheduler>;

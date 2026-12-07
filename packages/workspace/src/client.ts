@@ -277,3 +277,5 @@ export type { PrintAsk, SignInAsk } from "./schemas/chat-state";
 export type { PrintSettings } from "./schemas/print-settings";
 export type { ChatState } from "./lib/chat/chat-state";
 export type { ListFacts } from "./model-text/notes/window-list-model-text";
+export { hasEnd, nextRunTimes } from "./lib/schedule/run-times";
+export { type Schedule } from "./schemas/schedule";

@@ -679,6 +679,7 @@ const DID: Record<Purpose, string> = {
   other: "Used AI",
   "project-backfill": "Sorted chats into projects",
   "project-suggestion": "Suggested a project",
+  "run-check": "Checked a scheduled run",
   "settings-search": "Searched Settings",
   task: "Worked on a task",
   "title-check": "Checked a chat’s name",

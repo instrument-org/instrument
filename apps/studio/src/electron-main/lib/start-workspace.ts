@@ -51,6 +51,7 @@ import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
 import { startRun } from "./workspace-run";
+import { startSchedules } from "../schedules/start-schedules";
 
 let starting: Promise<void> | undefined;
 
@@ -208,6 +209,10 @@ export function startWorkspace(): Promise<void> {
     );
     timeBootStepSync("startAppIconAttention", () => {
       startAppIconAttention({ appWindow: getAppWindow });
+    });
+    // Chats this computer runs on a schedule, each run a turn of its own.
+    timeBootStepSync("startSchedules", () => {
+      startSchedules({ deviceId, revealChat, workspaceRef });
     });
     timeBootStepSync("startRun", () =>
       startRun({ workspaceConfig, workspaceRef }),

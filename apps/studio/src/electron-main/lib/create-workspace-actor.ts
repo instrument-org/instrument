@@ -306,6 +306,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       maySuggestNextMessage: () =>
         getWorkspacePreferences().get("suggestNextMessage"),
       approximateLocation,
+      mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
       readBrowserSites: browserSites,
       browserHasSiteData,
       readPersonHistory: personHistory,

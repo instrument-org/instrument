@@ -5,6 +5,7 @@ import { openAsksOf } from "../../chat/open-asks";
 import { sessionOfChat } from "../../record-folders";
 import { type ChatId } from "../../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../../schemas/session/message-data-part";
+import { MESSAGE_CAP, takeMessageSlot } from "../../chat/message-cap";
 import { cardNamed } from "../../chat/wake";
 import { recordHandOff } from "../../shell-commands/task-hand-off";
 import { defineCapability } from "../define";
@@ -42,6 +43,11 @@ export const taskSend = defineCapability({
     if (!prompt) {
       throw new Error(
         "send: a message is required, on stdin through a quoted heredoc.",
+      );
+    }
+    if (!takeMessageSlot(task.id)) {
+      throw new Error(
+        `send: ${task.handle} has had ${MESSAGE_CAP} messages in the last 5 minutes. Wait for its report, or stop it with \`instrument task stop ${task.handle}\`.`,
       );
     }
     const answer = withAnswer ? await lastAnsweredCard(ctx.chatId) : undefined;

@@ -49,6 +49,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -82,10 +83,13 @@ import { projectTint } from "./project-tint";
 import { SoftKey } from "@/client/components/soft-key";
 import { SidebarSearch } from "./sidebar-search";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/client/components/ui/tooltip";
+  type SharedTooltipLook,
+  ToolbarTooltipProvider,
+  useSharedTooltipGround,
+  useSharedTooltips,
+  useSharedTooltipTrigger,
+} from "@/client/components/toolbar-tooltip-surface";
+import { Slot } from "@radix-ui/react-slot";
 import { HoverPicture } from "./hover-picture";
 import { useGroupPicture } from "./hover-pictures";
 import { groupTitleOf, rowSidesOf } from "./group-leads";
@@ -621,14 +625,16 @@ export function GroupSidebar({
           <div className="shrink-0 pr-1 pl-2">
             <SidebarSearch />
           </div>
-          <GroupList>
-            {body}
-            {room?.gap === 0 && <ListDropLine top={room.top} />}
-            {carried?.landing && <ListDropLine top={carried.landing.line} />}
-            {carriedLoose?.landing && (
-              <ListDropLine top={carriedLoose.landing.line} />
-            )}
-          </GroupList>
+          <ToolbarTooltipProvider>
+            <GroupList>
+              {body}
+              {room?.gap === 0 && <ListDropLine top={room.top} />}
+              {carried?.landing && <ListDropLine top={carried.landing.line} />}
+              {carriedLoose?.landing && (
+                <ListDropLine top={carriedLoose.landing.line} />
+              )}
+            </GroupList>
+          </ToolbarTooltipProvider>
         </div>
         <WhatsNewCard />
         {/* The foot, the account, set off from the groups by its one line. */}
@@ -986,10 +992,14 @@ function ListItem({
  * out at an end with more past it, and where a drag over it shows where it
  * lands (`sidebarDropAt`), and a lifted row stands. A drop in it lands at
  * the root but in a well, whose box names its project (`data-project`).
+ * Moving the pointer over rows with no picture, a heading or the group
+ * already up, keeps the next row's picture quick.
  */
 function GroupList({ children }: { children: ReactNode }) {
+  const ground = useSharedTooltipGround(useSharedTooltips());
   return (
     <div
+      {...ground}
       className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto scroll-fade-y pr-1 pb-2 pl-2"
       data-group-list=""
     >
@@ -1270,8 +1280,18 @@ export function GroupRow({
   );
 }
 
-/** How long the pointer rests on a row before the first picture; the rows after it show theirs at once. */
-const PICTURE_DELAY_MS = 450;
+/**
+ * A row's picture in the list's shared tooltip: beside the row from its top,
+ * sliding from row to row. After the first, the rows reached show theirs at
+ * once.
+ */
+const GROUP_PICTURE_LOOK: SharedTooltipLook = {
+  align: "start",
+  className: "rounded-lg border border-foreground/8 shadow-float-lg",
+  delay: 450,
+  kind: "group",
+  side: "right",
+};
 
 /**
  * A row with a picture beside it on hover: the whole of what picking it
@@ -1294,34 +1314,22 @@ function GroupRowPicture({
 }) {
   const groupPicture = useGroupPicture(group);
   const picture = isUp ? undefined : groupPicture;
-  return (
-    <Tooltip delayDuration={PICTURE_DELAY_MS} disableHoverableContent>
-      {wrap(
-        <TooltipTrigger
-          asChild
-          // A held pointer is carrying a row, or reordering them.
-          onPointerMove={(event) => {
-            if (event.buttons !== 0) {
-              event.preventDefault();
-            }
-          }}
-        >
-          {children}
-        </TooltipTrigger>,
-      )}
-      {picture !== undefined && (
-        <TooltipContent
-          align="start"
-          aria-label={label}
-          className="pointer-events-none w-80 overflow-hidden rounded-lg border border-foreground/8 p-0 shadow-float-lg"
-          collisionPadding={8}
-          side="right"
-        >
-          <HoverPicture url={picture} />
-        </TooltipContent>
-      )}
-    </Tooltip>
+  const trigger = useSharedTooltipTrigger(
+    useSharedTooltips(),
+    useId(),
+    picture === undefined
+      ? null
+      : {
+          content: (
+            <div className="w-80">
+              <HoverPicture url={picture} />
+            </div>
+          ),
+          label,
+          look: GROUP_PICTURE_LOOK,
+        },
   );
+  return wrap(<Slot {...trigger}>{children}</Slot>);
 }
 
 /**

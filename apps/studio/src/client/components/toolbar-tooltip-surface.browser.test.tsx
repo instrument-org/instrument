@@ -2,13 +2,14 @@ import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
   type SharedTooltipLook,
   ToolbarTooltipProvider,
+  useSharedTooltipGround,
   useSharedTooltips,
   useSharedTooltipTrigger,
 } from "@/client/components/toolbar-tooltip-surface";
 import { Slot } from "@radix-ui/react-slot";
 import { useId } from "react";
 import { renderInBrowser } from "@/tests/render-browser";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 async function renderRow() {
@@ -147,5 +148,85 @@ describe("ToolbarTooltipProvider", () => {
     await userEvent.hover(page.getByRole("button", { name: "Back" }));
     await expect.element(tooltip).toMatchTextContent("Back");
     expect(slideOf(tooltip.element())).toBe("");
+  });
+
+  describe("beside a list's rows", () => {
+    const ROW: SharedTooltipLook = { ...CARD, kind: "row", side: "right" };
+
+    function Row({ delay, name }: { delay: number; name: string }) {
+      const trigger = useSharedTooltipTrigger(useSharedTooltips(), useId(), {
+        content: <div className="w-40 p-2">{name} picture</div>,
+        look: { ...ROW, delay },
+      });
+      return (
+        <Slot {...trigger}>
+          <div aria-label={name} className="h-8 w-40" role="button" />
+        </Slot>
+      );
+    }
+
+    function List() {
+      const ground = useSharedTooltipGround(useSharedTooltips());
+      return (
+        <div className="flex w-40 flex-col" {...ground}>
+          <Row delay={300} name="One" />
+          <Row delay={300} name="Two" />
+          <div aria-label="Heading" className="h-24" role="heading" />
+          {/* Its delay outlasts the test, so it shows only while warm. */}
+          <Row delay={60_000} name="Three" />
+        </div>
+      );
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("stands beside a row and slides down to the next", async () => {
+      await renderInBrowser(
+        <ToolbarTooltipProvider>
+          <List />
+        </ToolbarTooltipProvider>,
+      );
+      const tooltip = page.getByRole("tooltip");
+      const two = page.getByRole("button", { name: "Two" });
+
+      await userEvent.hover(page.getByRole("button", { name: "One" }));
+      await expect.element(tooltip).toMatchTextContent("One picture");
+      await userEvent.hover(two);
+      await expect.element(tooltip).toMatchTextContent("Two picture");
+      expect(slideOf(tooltip.element())).toContain("transform");
+      const row = two.element().getBoundingClientRect();
+      await expect
+        .poll(() => tooltip.element().getBoundingClientRect().top)
+        .toBeCloseTo(row.top, 0);
+      expect(tooltip.element().getBoundingClientRect().left).toBeGreaterThan(
+        row.right,
+      );
+    });
+
+    it("keeps the next row quick while the pointer moves over ground with nothing to show", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      await renderInBrowser(
+        <ToolbarTooltipProvider>
+          <List />
+        </ToolbarTooltipProvider>,
+      );
+      const tooltip = page.getByRole("tooltip");
+      const heading = page.getByRole("heading", { name: "Heading" });
+
+      await userEvent.hover(page.getByRole("button", { name: "Two" }));
+      await expect.element(tooltip).toMatchTextContent("Two picture");
+      await userEvent.hover(heading, { position: { x: 10, y: 10 } });
+      await expect.element(tooltip).not.toBeInTheDocument();
+      // Longer than the warm spell in all, but never that long between moves.
+      for (const y of [30, 50, 70]) {
+        vi.advanceTimersByTime(200);
+        await userEvent.hover(heading, { position: { x: 10, y } });
+      }
+      await userEvent.hover(page.getByRole("button", { name: "Three" }));
+
+      await expect.element(tooltip).toMatchTextContent("Three picture");
+    });
   });
 });

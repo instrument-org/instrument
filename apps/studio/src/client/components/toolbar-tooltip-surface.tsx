@@ -30,7 +30,7 @@ const EDGE = 8;
 
 /** How a kind of tooltip stands under its control and what its box looks like. */
 export interface SharedTooltipLook {
-  /** Centered under the control, or from its left edge. */
+  /** Centered on the control, or from its start: its left edge under it, its top beside it. */
   align: "center" | "start";
   /** The box's own classes: its ground, corners, border and shadow. */
   className: string;
@@ -38,6 +38,8 @@ export interface SharedTooltipLook {
   delay: number;
   /** Tooltips of one kind slide into each other; another kind takes over in place. */
   kind: string;
+  /** Under the control, the default, or to its right, for a list's rows. */
+  side?: "bottom" | "right";
 }
 
 /** What a control's tooltip shows and how. */
@@ -55,6 +57,8 @@ interface Shown extends SharedTip {
 }
 
 interface SharedTooltips {
+  /** The pointer moves over ground with no tooltip of its own: one just gone keeps the next quick. */
+  pass: () => void;
   /** The control at `id` is pressed: its tooltip goes and stays gone until the pointer leaves. */
   press: (id: string) => void;
   /** The pointer moves over, or a visible focus lands on, the control at `id`. */
@@ -80,7 +84,8 @@ export function useSharedTooltips() {
 }
 
 /**
- * One tooltip for the toolbar's controls and the tab strip's tabs under it.
+ * One tooltip for the toolbar's controls and the tab strip's tabs under it,
+ * and another for the sidebar's rows.
  * Moving from one control to another of the same kind on the same line slides
  * it there and swaps what it shows, so the eye has one thing to follow rather
  * than one tooltip going and another coming. The first one fades in after the
@@ -118,7 +123,9 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
         before !== null &&
         before.look.kind === tip.look.kind &&
         before.trigger.isConnected &&
-        isSameLine(before.trigger, trigger),
+        (tip.look.side === "right"
+          ? isSameColumn(before.trigger, trigger)
+          : isSameLine(before.trigger, trigger)),
       id,
       trigger,
     });
@@ -132,6 +139,14 @@ export function ToolbarTooltipProvider({ children }: { children: ReactNode }) {
   };
 
   const [tooltips] = useState<SharedTooltips>(() => ({
+    pass: () => {
+      if (
+        shownRef.current === null &&
+        Date.now() - hiddenAt.current < WARM_MS
+      ) {
+        hiddenAt.current = Date.now();
+      }
+    },
     press: (id) => {
       pressedId.current = id;
       if (shownRef.current?.id === id || pendingId.current === id) {
@@ -225,6 +240,31 @@ function isSameLine(a: HTMLElement, b: HTMLElement) {
   );
 }
 
+/** Whether two controls stand one over the other, which is when a tooltip beside them slides between them. */
+function isSameColumn(a: HTMLElement, b: HTMLElement) {
+  const one = a.getBoundingClientRect();
+  const other = b.getBoundingClientRect();
+  return one.left < other.right && other.left < one.right;
+}
+
+/**
+ * Handlers for ground between controls, such as a list's rows with nothing to
+ * show: while the pointer keeps moving over it after a tooltip goes, the next
+ * control reached shows its tooltip at once rather than after the delay.
+ */
+export function useSharedTooltipGround(tooltips: SharedTooltips | undefined) {
+  if (!tooltips) {
+    return {};
+  }
+  return {
+    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+      if (event.pointerType !== "touch" && event.buttons === 0) {
+        tooltips.pass();
+      }
+    },
+  };
+}
+
 /**
  * Hands a control's tooltip to the shared one while it is up, so what it shows
  * stays in step with the control: a tab's title changing under the pointer
@@ -316,19 +356,32 @@ function SharedTooltipSurface({ shown }: { shown: Shown }) {
     const onScreenHeight =
       (content.offsetHeight + box.offsetHeight - box.clientHeight) * zoom;
     const control = shown.trigger.getBoundingClientRect();
-    const wantedLeft =
-      shown.look.align === "center"
-        ? control.left + control.width / 2 - onScreenWidth / 2
-        : control.left;
-    const x = Math.min(
-      Math.max(wantedLeft, EDGE),
-      window.innerWidth - EDGE - onScreenWidth,
-    );
-    const below = control.bottom + SIDE_OFFSET;
-    const y =
-      below + onScreenHeight > window.innerHeight - EDGE
-        ? Math.max(bandDepth, control.top - SIDE_OFFSET - onScreenHeight)
-        : below;
+    const fitX = (left: number) =>
+      Math.min(Math.max(left, EDGE), window.innerWidth - EDGE - onScreenWidth);
+    let x: number;
+    let y: number;
+    if (shown.look.side === "right") {
+      x = fitX(control.right + SIDE_OFFSET);
+      const wantedTop =
+        shown.look.align === "center"
+          ? control.top + control.height / 2 - onScreenHeight / 2
+          : control.top;
+      y = Math.max(
+        bandDepth,
+        Math.min(wantedTop, window.innerHeight - EDGE - onScreenHeight),
+      );
+    } else {
+      x = fitX(
+        shown.look.align === "center"
+          ? control.left + control.width / 2 - onScreenWidth / 2
+          : control.left,
+      );
+      const below = control.bottom + SIDE_OFFSET;
+      y =
+        below + onScreenHeight > window.innerHeight - EDGE
+          ? Math.max(bandDepth, control.top - SIDE_OFFSET - onScreenHeight)
+          : below;
+    }
     setPlace((before) =>
       before?.width === width && before.x === x && before.y === y
         ? before

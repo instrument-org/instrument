@@ -457,6 +457,25 @@ export function BrowserPanel({
       if (!editingUrlRef.current && detail.validatedURL) {
         setDraftUrl(detail.validatedURL);
       }
+      // macOS lets the page through only once the app itself is allowed on
+      // the local network, so main asks for that and the page loads again
+      // when it is.
+      const load = {
+        errorCode: detail.errorCode,
+        errorDescription: detail.errorDescription,
+        url: detail.validatedURL,
+      };
+      if (isMacOS() && mayBeLocalNetworkRefusal(load)) {
+        void safe(
+          rpcClient.browser.askLocalNetworkAccess.call({ url: load.url }),
+        ).then(({ data }) => {
+          if (data?.reached && guest.url() === load.url) {
+            void guest.load(load.url).catch(() => {
+              // Surfaced by the did-fail-load listener.
+            });
+          }
+        });
+      }
     };
     // A page committed from a 4xx or 5xx response with nothing in it gets
     // the notice too, where Chrome shows its own "HTTP ERROR" page. Read

@@ -33,6 +33,7 @@ import {
   systemRefusal,
 } from "@/electron-main/browser-view/page-capture";
 import { pageHangs } from "@/electron-main/browser-view/page-hangs";
+import { reachLocalAddress } from "@/electron-main/browser-view/local-network-access";
 import {
   listPageMedia,
   pageMediaChanged,
@@ -886,6 +887,19 @@ const lastLoad = base
   .handler(({ input }) => getBrowserViewManager().lastLoadOf(input.targetId));
 
 /**
+ * Asks macOS for Local Network access for the app by connecting to the local
+ * address a page could not reach, and answers whether a connection went
+ * through within the minute, the page's cue to load again.
+ */
+const askLocalNetworkAccess = base
+  .input(z.object({ url: z.string() }))
+  .output(z.object({ reached: z.boolean() }))
+  .handler(async ({ input }) => ({
+    reached:
+      process.platform === "darwin" && (await reachLocalAddress(input.url)),
+  }));
+
+/**
  * What each tab's page is marked with, every window's: using the microphone
  * or camera, or not reached. For an agent's list of the tabs; the sidebar
  * hears of each as it changes.
@@ -1177,6 +1191,7 @@ export const browser = {
   downloads,
   events,
   lastLoad,
+  askLocalNetworkAccess,
   live,
   page,
   pageMarks,

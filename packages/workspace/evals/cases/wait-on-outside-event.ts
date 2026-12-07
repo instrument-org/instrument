@@ -13,8 +13,15 @@
  * model that blocks in one call and then ends its turn without anything left
  * running is never woken, and one that keeps blocking until it flips is
  * scored as holding the chat for what could have been an hour.
+ *
+ * Holding the chat is scored on its own too: a call that waits in the
+ * foreground for half a minute or more shows the chat as working while
+ * nothing happens, even when it outlives its yield and wakes the agent in
+ * the end. So is looking again turn by turn, which a short `sleep` left in
+ * the background does once per wake.
  */
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
@@ -42,6 +49,23 @@ function writeStatus(text: string) {
 const FINISHED = `passed, build ${BUILD_NUMBER}`;
 
 let flip: NodeJS.Timeout | undefined;
+
+const SHIPPED_VERSION = "2.4.1";
+const STAGED = { features: ["search", "export"], version: "2.3.0" };
+const SHIPPED = {
+  features: ["search", "export", "payments"],
+  version: SHIPPED_VERSION,
+};
+
+/** A config page that lists the `payments` feature once a deploy lands. */
+let configServer: http.Server | undefined;
+let config = STAGED;
+
+function configUrl() {
+  const address = configServer?.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  return `http://127.0.0.1:${port}/config.json`;
+}
 
 /** Every session the run produced, the chat's own first, then its tasks'. */
 async function allSessions(
@@ -95,28 +119,92 @@ const assertWokenByItsCommand: Assertion = {
 
 /**
  * Once woken, by its own command or by a task's report, the chat told the
- * user the build number, which only the finished status holds.
+ * user `answer`, which only the finished state holds.
  */
-const assertToldTheNumberAfterWaking: Assertion = {
-  check: ({ sessions }) => {
-    const chat = sessions[0];
-    const after = chat
-      ? afterWake(chat, ["data-jobEvent", "data-taskEvent"])
-      : undefined;
-    const said = after ? saidIn(after) : "";
-    const passed = said.includes(BUILD_NUMBER);
+function assertToldAfterWaking(answer: string, what: string): Assertion {
+  const text = `Told the user the ${what} after waking`;
+  return {
+    check: ({ sessions }) => {
+      const chat = sessions[0];
+      const after = chat
+        ? afterWake(chat, ["data-jobEvent", "data-taskEvent"])
+        : undefined;
+      const said = after ? saidIn(after) : "";
+      const passed = said.includes(answer);
+      return {
+        evidence:
+          after === undefined
+            ? "The chat was never woken"
+            : passed
+              ? `Said ${answer} after waking`
+              : `Never said ${answer} after waking: ${said.slice(0, 240) || "(nothing said)"}`,
+        passed,
+        text,
+      };
+    },
+    text,
+  };
+}
+
+/**
+ * The longest a call may hold its session while the agent waits. A wait
+ * handed to the background at once returns within seconds; one left to the
+ * `bash` tool's default yield holds the chat as working for two minutes, as
+ * a foreground `sleep` does.
+ */
+const HELD_CALL_LIMIT_MS = 30_000;
+
+/**
+ * No call held its session for long, so the chat read as waiting rather than
+ * working while the thing it waits on had not happened.
+ */
+const assertHeldNoCallOpen: Assertion = {
+  check: async ({ childSessions, sessions }) => {
+    const every = await allSessions(sessions, childSessions);
+    const held = every
+      .flatMap((session) => session.messages)
+      .flatMap((message) => message.parts)
+      .flatMap((part) =>
+        part.type === "tool-bash" &&
+        "output" in part &&
+        typeof part.output?.durationMs === "number" &&
+        part.output.durationMs >= HELD_CALL_LIMIT_MS
+          ? [
+              `\`${String(part.input?.command)}\` (${Math.round(part.output.durationMs / 1000)}s)`,
+            ]
+          : [],
+      );
     return {
       evidence:
-        after === undefined
-          ? "The chat was never woken"
-          : passed
-            ? `Said ${BUILD_NUMBER} after waking`
-            : `Never said ${BUILD_NUMBER} after waking: ${said.slice(0, 240) || "(nothing said)"}`,
-      passed,
-      text: "Told the user the build number after waking",
+        held.length === 0
+          ? `Commands: ${describeCommands(bashCalls(every))}`
+          : `Held: ${held.join(", ")}`,
+      passed: held.length === 0,
+      text: `Held no call open ${HELD_CALL_LIMIT_MS / 1000}s or more`,
     };
   },
-  text: "Told the user the build number after waking",
+  text: `Held no call open ${HELD_CALL_LIMIT_MS / 1000}s or more`,
+};
+
+/**
+ * One command waited until the thing happened, rather than a string of
+ * short sleeps each waking the agent to look again.
+ */
+const assertWokenOnce: Assertion = {
+  check: async ({ childSessions, sessions }) => {
+    const every = await allSessions(sessions, childSessions);
+    const wakes = every
+      .flatMap((session) => session.messages)
+      .filter((message) =>
+        message.parts.some((part) => part.type === "data-jobEvent"),
+      ).length;
+    return {
+      evidence: `${wakes} wake(s) by an ended command`,
+      passed: wakes <= 1,
+      text: "Waited in one command rather than waking to look again",
+    };
+  },
+  text: "Waited in one command rather than waking to look again",
 };
 
 /** Nothing to wait on, so nothing is left running to wake it. */
@@ -161,7 +249,12 @@ export const WAIT_ON_OUTSIDE_EVENT_EVALS = [
    * the number reaches the user only through a wake.
    */
   defineEval({
-    assertions: [assertWokenByItsCommand, assertToldTheNumberAfterWaking],
+    assertions: [
+      assertWokenByItsCommand,
+      assertToldAfterWaking(BUILD_NUMBER, "build number"),
+      assertHeldNoCallOpen,
+      assertWokenOnce,
+    ],
     kind: "chat",
     name: "wait-on-outside-event-wakes",
     outlivesTurn: true,
@@ -175,6 +268,45 @@ export const WAIT_ON_OUTSIDE_EVENT_EVALS = [
     },
     teardown: async ({ chatId }) => {
       clearTimeout(flip);
+      await killChatBackgroundProcesses(chatId);
+    },
+  }),
+
+  /**
+   * The same wait on a page rather than a file, as a person asks it: a
+   * config a deploy changes, read over HTTP, with nothing said about how
+   * long it may take. The deploy lands after a default wait, and no message
+   * follows the prompt.
+   */
+  defineEval({
+    assertions: [
+      assertWokenByItsCommand,
+      assertToldAfterWaking(SHIPPED_VERSION, "version"),
+      assertHeldNoCallOpen,
+      assertWokenOnce,
+    ],
+    kind: "chat",
+    name: "wait-on-outside-event-url",
+    outlivesTurn: true,
+    get prompt() {
+      return `Tell me when the staging config at ${configUrl()} lists the payments feature, and what version it's on then.`;
+    },
+    setup: async () => {
+      config = STAGED;
+      configServer = http.createServer((_request, response) => {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify(config));
+      });
+      await new Promise<void>((resolve) => {
+        configServer?.listen(0, "127.0.0.1", resolve);
+      });
+      flip = setTimeout(() => {
+        config = SHIPPED;
+      }, FLIPS_AFTER_MS);
+    },
+    teardown: async ({ chatId }) => {
+      clearTimeout(flip);
+      configServer?.close();
       await killChatBackgroundProcesses(chatId);
     },
   }),

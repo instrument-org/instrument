@@ -3,7 +3,7 @@ import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How late a run may start before its bubble says when it was due. */
-export const LATE_MS = 5 * 60 * 1000;
+const LATE_MS = 5 * 60 * 1000;
 
 /** How many skipped run times a run names before it counts them instead. */
 const SKIPPED_NAMED = 3;

@@ -10,7 +10,7 @@ import { z } from "zod";
 import { changedMessageBatches } from "../../lib/changed-message-batches";
 import { isWorking } from "../../lib/chat/activity";
 import { stopChat } from "../../lib/chat/stop-chat";
-import { type TakenBack } from "../../lib/chat/take-back";
+import { takeBackQueued, type TakenBack } from "../../lib/chat/take-back";
 import { enqueueWake, saveNote } from "../../lib/chat/wake-queue";
 import { askWindow } from "../../lib/chat/window-tab";
 import { sessionOfChat } from "../../lib/record-folders";
@@ -117,6 +117,26 @@ const stop = base
       ...(input.takeBack ? { takeBack: true } : {}),
     });
     return takenBack ? { takenBack } : {};
+  });
+
+/**
+ * Undo Send on a queued message (`takeBackQueued`): what it was sent with, for the
+ * reply box, or `sent` once the agent has read it.
+ */
+const undoSend = base
+  .input(z.object({ id: ChatIdSchema, messageId: StoreId.MessageSchema }))
+  .output(type<{ sent?: true; takenBack?: TakenBack }>())
+  .handler(async ({ context, input }) => {
+    const taken = await takeBackQueued({
+      chatId: input.id,
+      messageId: input.messageId,
+      workspaceRef: context.workspaceRef,
+    });
+    return taken === "sent"
+      ? { sent: true }
+      : taken === undefined
+        ? {}
+        : { takenBack: taken };
   });
 
 /** How long Take over waits for the stopped turn to wind down before it writes its note. */
@@ -265,4 +285,5 @@ export const session = {
   run,
   stop,
   stopOnClose,
+  undoSend,
 };

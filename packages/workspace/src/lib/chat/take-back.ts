@@ -7,6 +7,7 @@ import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { type TypedError } from "../errors";
+import { type WorkspaceActorRef } from "../../machines/workspace";
 import { isToolPart } from "../is-tool-part";
 import { isTypedByUser } from "../typed-by-user";
 import { isWorking } from "./activity";
@@ -177,4 +178,44 @@ export async function retractKeepingRollover({
     }
   }
   return ChatWrites.retract(chatId, sessionId, messageIds);
+}
+
+/**
+ * Undo Send on a message waiting for the agent to read it: the session
+ * takes it out of its queue, it goes from the records as a retraction every
+ * device reads, and the draft it was sent from is answered for the window to
+ * give back. `sent` once the agent has it, or is starting a turn on it, which
+ * leaves it where it is; nothing when no running session has it queued, or it
+ * came from no draft, which has nothing to give back.
+ */
+export async function takeBackQueued({
+  chatId,
+  messageId,
+  workspaceRef,
+}: {
+  chatId: ChatId;
+  messageId: StoreId.Message;
+  workspaceRef: WorkspaceActorRef;
+}): Promise<TakenBack | "sent" | undefined> {
+  const sessions =
+    workspaceRef.getSnapshot().context.sessionRefsByChatId.get(chatId) ?? [];
+  const queuedIn = (ref: (typeof sessions)[number]) =>
+    ref
+      .getSnapshot()
+      .context.queuedMessages.find((message) => message.id === messageId);
+  const sessionRef = sessions.find((ref) => queuedIn(ref) !== undefined);
+  const draftId = sessionRef && queuedIn(sessionRef)?.metadata.fromDraft;
+  if (sessionRef === undefined || draftId === undefined) {
+    return undefined;
+  }
+  sessionRef.send({ messageId, type: "withdraw" });
+  if (queuedIn(sessionRef) !== undefined) {
+    return "sent";
+  }
+  const retracted = await ChatWrites.retract(
+    chatId,
+    sessionRef.getSnapshot().context.sessionId,
+    [messageId],
+  );
+  return retracted.isOk() ? { draftId } : undefined;
 }

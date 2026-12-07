@@ -82,6 +82,12 @@ type SessionMachineEvent =
       value: SessionMessage.UserWithParts;
     }
   | { notice?: StopNotice; reason?: StopReason; type: "stop" }
+  /**
+   * Take a queued message back out before the agent reads it (`takeBackQueued`).
+   * Refused, leaving the queue as it is, once the agent has begun writing it
+   * into its turn or starting a turn on it.
+   */
+  | { messageId: StoreId.Message; type: "withdraw" }
   | { type: "done" }
   | { type: "error"; value: { message: string } }
   | { type: "runTurn" };
@@ -393,6 +399,43 @@ export const sessionMachine = setup({
           });
         }),
       ],
+    },
+    withdraw: {
+      actions: enqueueActions(({ context, enqueue, event, self }) => {
+        const { messageId } = event;
+        const isQueued = (message: { id: StoreId.Message }) =>
+          message.id === messageId;
+        if (!context.queuedMessages.some(isQueued)) {
+          return;
+        }
+        if (
+          context.queuedMessages[0]?.id === messageId &&
+          self.getSnapshot().matches("SavingMessageAndSpawningAgent")
+        ) {
+          return;
+        }
+        const agentRef = context.agentRef;
+        const agent = agentRef?.getSnapshot();
+        const isActive = agent?.status === "active";
+        if (
+          isActive &&
+          agent.matches("SavingSteeringMessages") &&
+          agent.context.steeringMessages.some(isQueued)
+        ) {
+          return;
+        }
+        enqueue.assign({
+          queuedMessages: context.queuedMessages.filter(
+            (message) => !isQueued(message),
+          ),
+          savedMessageIds: context.savedMessageIds.filter(
+            (id) => id !== messageId,
+          ),
+        });
+        if (agentRef && isActive) {
+          agentRef.send({ messageId, type: "withdraw" });
+        }
+      }),
     },
     "agent.consumedSteer": {
       actions: assign({

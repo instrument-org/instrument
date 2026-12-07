@@ -216,6 +216,7 @@ export const TurnView = memo(function TurnView({
           {separator && <ChatSeparatorRow separator={separator} />}
           <OpenerView
             chatId={chatId}
+            isQueued={turn.queued}
             isWaiting={turn.queued || turn.inherited === true}
             opener={turn.opener}
           />
@@ -258,16 +259,20 @@ export const TurnView = memo(function TurnView({
 
 function OpenerView({
   chatId,
+  isQueued,
   isWaiting,
   opener,
 }: {
   chatId: ChatId;
+  /** It waits for the agent to read it (`Turn.queued`), so Undo Send takes it back. */
+  isQueued: boolean;
   /** The agent has not read it, or it is another session's, so it can't be edited. */
   isWaiting: boolean;
   opener: TurnOpener;
 }) {
   const { chips, files, folders, fromChat, notes, picked, seen, text } = opener;
   const editing = use(MessageEditingContext);
+  const { onUndoSend } = use(TranscriptActionsContext);
   const { message } = opener;
   if (editing?.editing === message.id) {
     return <EditMessageBox chatId={chatId} editing={editing} opener={opener} />;
@@ -293,6 +298,12 @@ function OpenerView({
     );
   const canEdit =
     editing && !editing.isSending && !editing.shown && !isWaiting && !fromChat;
+  // Only a message sent from a draft has one to give back.
+  const canUndoSend =
+    isQueued &&
+    onUndoSend !== undefined &&
+    message.role === "user" &&
+    message.metadata.fromDraft !== undefined;
   return (
     <div className="flex flex-col gap-1">
       {/* What went with the message, one row of the composer's own chips:
@@ -316,6 +327,13 @@ function OpenerView({
             canEdit
               ? () => {
                   editing.onEdit(message.id);
+                }
+              : undefined
+          }
+          onUndoSend={
+            canUndoSend
+              ? () => {
+                  onUndoSend(message.id);
                 }
               : undefined
           }

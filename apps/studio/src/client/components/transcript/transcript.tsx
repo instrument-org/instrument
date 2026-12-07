@@ -86,6 +86,7 @@ export function Transcript({
   onModelChange,
   onRetry,
   onRunAgain,
+  onUndoSend,
   sessionId,
 }: {
   /**
@@ -115,6 +116,8 @@ export function Transcript({
   onModelChange?: (modelURI: AIGatewayModelURI.Type) => void;
   onRetry: (prompt: string) => void;
   onRunAgain?: RunAgain;
+  /** Takes a queued message back into the reply box; given only for a chat's own conversation. */
+  onUndoSend?: (messageId: StoreId.Message) => void;
   sessionId: StoreId.Session;
 }) {
   const [cache] = useState<TurnsCache>(() => new Map());
@@ -152,6 +155,7 @@ export function Transcript({
     onModelChange,
     onRetry,
     onRunAgain,
+    onUndoSend,
   });
   const earlier = turns.filter((turn) => turn.inherited);
   const own = turns.filter((turn) => !turn.inherited);
@@ -444,40 +448,50 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
   useLayoutEffect(() => {
     latest.current = actions;
   });
-  const [{ onBranch, onChooseModel, ...handlers }] = useState(() => ({
-    onBranch: (upTo: StoreId.Message) =>
-      latest.current.onBranch?.(upTo) ?? Promise.resolve(),
-    onChooseModel: () => {
-      latest.current.onChooseModel?.();
-    },
-    onModelChange: (modelURI: AIGatewayModelURI.Type) => {
-      latest.current.onModelChange?.(modelURI);
-    },
-    onRetry: (prompt: string) => {
-      latest.current.onRetry(prompt);
-    },
-    onRunAgain: (options?: { ifIdle: boolean }) => {
-      latest.current.onRunAgain?.(options);
-    },
-  }));
+  const [{ onBranch, onChooseModel, onUndoSend, ...handlers }] = useState(
+    () => ({
+      onBranch: (upTo: StoreId.Message) =>
+        latest.current.onBranch?.(upTo) ?? Promise.resolve(),
+      onChooseModel: () => {
+        latest.current.onChooseModel?.();
+      },
+      onModelChange: (modelURI: AIGatewayModelURI.Type) => {
+        latest.current.onModelChange?.(modelURI);
+      },
+      onRetry: (prompt: string) => {
+        latest.current.onRetry(prompt);
+      },
+      onRunAgain: (options?: { ifIdle: boolean }) => {
+        latest.current.onRunAgain?.(options);
+      },
+      onUndoSend: (messageId: StoreId.Message) => {
+        latest.current.onUndoSend?.(messageId);
+      },
+    }),
+  );
   // Whether the transcript offers Branch at all, which a task's never does.
   const canBranch = actions.onBranch !== undefined;
   // Whether failed replies offer Change model, which needs a picker to open.
   const canChooseModel = actions.onChooseModel !== undefined;
+  // Whether a queued message offers Undo Send, which only a chat's box takes.
+  const canUndoSend = actions.onUndoSend !== undefined;
   return useMemo(
     () => ({
       ...handlers,
       isRunning: actions.isRunning,
       ...(canBranch && { onBranch }),
       ...(canChooseModel && { onChooseModel }),
+      ...(canUndoSend && { onUndoSend }),
     }),
     [
       actions.isRunning,
       canBranch,
       canChooseModel,
+      canUndoSend,
       handlers,
       onBranch,
       onChooseModel,
+      onUndoSend,
     ],
   );
 }

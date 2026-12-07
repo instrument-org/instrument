@@ -1463,6 +1463,28 @@ describe("sessionMachine", () => {
       },
     );
 
+    // Undo Send: a message taken back before the next step is never heard,
+    // and never runs as a turn of its own once this one ends.
+    it("drops a message taken back before the next step from the turn and the queue", async () => {
+      const result = await startTurn([writeFileChunks, finishChunks]);
+      const steer = userMessage("Make it about a submarine captain instead.");
+      result.actor.send({
+        model: createMockAIGatewayModel(),
+        type: "addMessage",
+        value: steer,
+      });
+      result.actor.send({ messageId: steer.id, type: "withdraw" });
+      expect(result.actor.getSnapshot().context.queuedMessages).toEqual([]);
+      expect(
+        result.actor.getSnapshot().context.agentRef?.getSnapshot().context
+          .steeringMessages,
+      ).toEqual([]);
+
+      const shorthand = sessionToShorthand(await runTestMachine(result));
+      expect(shorthand).not.toContain("submarine");
+      expect(shorthand.match(/<session-context/g)).toHaveLength(2);
+    });
+
     describe("a message typed into a chat's working turn", () => {
       // Nothing in flight is cut: the call finishes, and the turn's next
       // step reads the message with a note that it arrived mid-turn. A typed

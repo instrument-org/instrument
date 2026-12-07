@@ -14,6 +14,8 @@ export interface TranscriptActions {
   onModelChange?: (modelURI: AIGatewayModelURI.Type) => void;
   onRetry: (prompt: string) => void;
   onRunAgain?: RunAgain;
+  /** Takes a queued message back into the reply box; only a chat's own transcript can. */
+  onUndoSend?: (messageId: StoreId.Message) => void;
 }
 
 export const TranscriptActionsContext = createContext<TranscriptActions>({

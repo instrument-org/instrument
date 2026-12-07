@@ -363,6 +363,9 @@ export function ChatConversation({
   const { mutate: stopChat } = useMutation(
     rpcClient.workspace.session.stop.mutationOptions(),
   );
+  const { mutate: undoSendMessage } = useMutation(
+    rpcClient.workspace.session.undoSend.mutationOptions(),
+  );
 
   const messages = messagesQuery.data?.messages ?? [];
   // What was sent and is not stored yet, drawn after what is: see PendingPrompt.
@@ -1155,6 +1158,26 @@ export function ChatConversation({
   };
 
   /**
+   * Undo Send on a queued message: its draft comes back as Stop gives one
+   * back. The agent may have read it as the press landed, which leaves it
+   * sent.
+   */
+  const undoSend = (messageId: StoreId.Message) => {
+    undoSendMessage(
+      { id, messageId },
+      {
+        onSuccess: ({ sent, takenBack }) => {
+          if (takenBack) {
+            giveBack(takenBack);
+          } else if (sent) {
+            toast("Already sent");
+          }
+        },
+      },
+    );
+  };
+
+  /**
    * Whether the keyboard is in this chat (its side of the tab group has it,
    * and the caret is in the chat or on nothing there) with the caret in no
    * field but the reply box.
@@ -1626,6 +1649,11 @@ export function ChatConversation({
                                       : (options) => {
                                           handleRunAgain(undefined, options);
                                         }
+                                  }
+                                  onUndoSend={
+                                    draftKey.scope === "chat" && !isLookingBack
+                                      ? undoSend
+                                      : undefined
                                   }
                                 />
                               </MessageCardSendsContext>

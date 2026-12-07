@@ -83,6 +83,8 @@ type AgentMachineEvent =
    */
   | { reason?: StopReason; type: "stop" }
   | { saved?: boolean; type: "steer"; value: SessionMessage.UserWithParts }
+  /** A steering message the person took back before the agent read it. */
+  | { messageId: StoreId.Message; type: "withdraw" }
   | { type: "llmRequest.chunkReceived" };
 
 type AgentResult = Result<void, "agent-error:unknown">;
@@ -526,6 +528,16 @@ export const agentMachine = setup({
           ...context.steeringMessages,
           event.value,
         ],
+      }),
+    },
+    withdraw: {
+      actions: assign({
+        savedSteerIds: ({ context, event }) =>
+          context.savedSteerIds.filter((id) => id !== event.messageId),
+        steeringMessages: ({ context, event }) =>
+          context.steeringMessages.filter(
+            (message) => message.id !== event.messageId,
+          ),
       }),
     },
     stop: {

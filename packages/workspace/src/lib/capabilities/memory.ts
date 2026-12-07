@@ -12,6 +12,7 @@ import {
   saveMemory,
 } from "../memory/store";
 import { learnedIn } from "../memory/learned-in";
+import { relatedMemories } from "../memory/related";
 import { recordMemoryChange } from "../setup-changes";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { MEMORY_COMMAND } from "../../model-text/commands/memory-command";
@@ -164,7 +165,20 @@ export const memorySave = defineCapability({
     if (replaced && before) {
       return `Replaced "${memory.name}" (was: ${memoryHeadline(before.text)}): ${memoryHeadline(memory.text)}`;
     }
-    return `Saved "${memory.name}": ${memoryHeadline(memory.text)}`;
+    const saved = `Saved "${memory.name}": ${memoryHeadline(memory.text)}`;
+    const related = relatedMemories(memory, await listMemories(memoryDir()));
+    if (related.length === 0) {
+      return saved;
+    }
+    const titles = await learnedIn(related);
+    return `${saved}\nOther memories on this:\n${related
+      .map((other) => {
+        const shown = described(other, titles);
+        return `  ${shown.name}  ${origin(shown)}\n    ${shown.headline}`;
+      })
+      .join(
+        "\n",
+      )}\nWhere one of them now says otherwise, correct it (save to its name) or forget it.`;
   },
   summary: "Keep something for every chat to come.",
   surfaces: {

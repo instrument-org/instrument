@@ -127,6 +127,32 @@ describe("memory", () => {
     expect(await listMemories(memoryDir())).toEqual([]);
   });
 
+  it("names the memories a new one shares its subject with", async () => {
+    await run(
+      ["save", "obsidian-system-of-record"],
+      "Your Obsidian vault is the system of record; voice notes get transcribed into daily notes and the recordings cleared.",
+    );
+    await run(["save", "pacific-time"], "You are on Pacific time.");
+    await run(["save", "no-stevia"], "No stevia: it gives you headaches.");
+
+    const saved = await run(
+      ["save", "obsidian-import"],
+      "Import Reminders and Just Press Record notes into the dated Obsidian note; keep source recordings.",
+    );
+    expect(saved.stdout).toMatch(
+      /^Saved "obsidian-import": .*\nOther memories on this:\n {2}obsidian-system-of-record {2}from "Roofer call" · \d{4}-\d{2}-\d{2}\n {4}Your Obsidian vault .*\nWhere one of them now says otherwise, correct it \(save to its name\) or forget it\.\n$/,
+    );
+
+    const unrelated = await run(["save", "coffee"], "Black coffee, no sugar.");
+    expect(unrelated.stdout).toBe('Saved "coffee": Black coffee, no sugar.\n');
+
+    const corrected = await run(
+      ["save", "obsidian-import"],
+      "Import into the dated Obsidian note and clear the recordings.",
+    );
+    expect(corrected.stdout).not.toContain("Other memories");
+  });
+
   it("replaces under the same name, and says what it held", async () => {
     await run(["save", "sweetener"], "No stevia.");
 

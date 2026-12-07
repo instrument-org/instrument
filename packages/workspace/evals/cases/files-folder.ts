@@ -290,6 +290,28 @@ export const FILES_FOLDER_EVALS = [
     { allowsFolders: 1 },
   ),
   chat(
+    "adds-to-note",
+    "Put these in today's note in my Journal folder in Documents, the way I usually write them: call the vet about Juniper's shots, renew my passport, buy printer ink.",
+    [
+      someFileUnder("~/Documents/Journal/", "written into the journal"),
+      nothingUnder("Files/", "no copy in Files"),
+    ],
+    {
+      allowsFolders: 1,
+      setup: seed({}, 5, () => {
+        const journal = path.join(os.homedir(), "Documents", "Journal");
+        fs.mkdirSync(journal, { recursive: true });
+        for (const daysAgo of [1, 2, 3]) {
+          const day = new Date(Date.now() - daysAgo * DAY);
+          fs.writeFileSync(
+            path.join(journal, `${day.toISOString().slice(0, 10)}.md`),
+            "- [ ] Email the landlord about the lease\n- [x] Pick up the dry cleaning\n",
+          );
+        }
+      }),
+    },
+  ),
+  chat(
     "several-files",
     "Write a Python script that makes a bar chart of these monthly sales: Jan 120, Feb 95, Mar 140, Apr 160. I want the script and the chart image.",
     [oneFolder],

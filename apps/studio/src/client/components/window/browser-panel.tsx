@@ -315,7 +315,7 @@ export function BrowserPanel({
       Boolean(loadError) ||
       asking ||
       pageDialog !== null ||
-      pageHang !== null ||
+      pageHang ||
       (layer !== undefined && blankPage),
     isVisible,
     layer,

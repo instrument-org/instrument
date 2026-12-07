@@ -208,6 +208,8 @@ name: CI
 
 on:
   pull_request: ~
+  # Runs a branch's checks without a pull request: `gh workflow run ci.yml --ref <branch>`.
+  workflow_dispatch: ~
   push:
     branches:
       - main

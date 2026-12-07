@@ -99,30 +99,16 @@ export function usePrefetchFileOpenTarget() {
 
 /**
  * The apps that can open every one of several files, for a menu that opens
- * them together, the way the Finder's Open With lists them for a selection.
- * The system answers by type, so a file whose extension another has already
- * asked about is not asked again; one with no extension (a folder, a
- * Makefile) says nothing of the next and is asked about itself. An app is
- * the default only where it is the default for every one of them.
+ * them together, the way the Finder's Open With lists them for a selection,
+ * asked once per type (`oncePerType`). An app is the default only where it is
+ * the default for every one of them.
  */
 export function useSharedFileOpenCandidates(
   files: readonly FileRef[],
   { enabled }: { enabled: boolean },
 ) {
-  const seen = new Set<string>();
-  const asked = files.filter((file) => {
-    const extension = extensionOf(file.hostPath);
-    if (!extension) {
-      return true;
-    }
-    if (seen.has(extension)) {
-      return false;
-    }
-    seen.add(extension);
-    return true;
-  });
   const results = useQueries({
-    queries: asked.map((file) =>
+    queries: oncePerType(files).map((file) =>
       openCandidatesQueryOptions(enabled ? file : undefined),
     ),
   });
@@ -136,6 +122,49 @@ export function useSharedFileOpenCandidates(
     isPending:
       enabled && files.length > 0 && results.some((result) => result.isPending),
   };
+}
+
+/**
+ * The app every one of several files opens in, for a row that opens them all
+ * there: named only where the system names the same app for each, as the
+ * Finder's Open With marks a default for a selection only where it is every
+ * one's. Asked once per type, as the candidates are.
+ */
+export function useSharedFileOpenTarget(files: readonly FileRef[]) {
+  const results = useQueries({
+    queries: oncePerType(files).map((file) => openTargetQueryOptions(file)),
+  });
+  const [first, ...rest] = results.map((result) => result.data);
+  const shared =
+    first?.appName && rest.every((target) => target?.appName === first.appName)
+      ? first
+      : undefined;
+  return {
+    appName: shared?.appName ?? null,
+    iconUrl: shared?.iconUrl ?? null,
+    isPending: results.some((result) => result.isPending),
+  };
+}
+
+/**
+ * One file of each type among several, since the system answers by type: a
+ * file whose extension another has already asked about is not asked again;
+ * one with no extension (a folder, a Makefile) says nothing of the next and
+ * is asked about itself.
+ */
+function oncePerType(files: readonly FileRef[]) {
+  const seen = new Set<string>();
+  return files.filter((file) => {
+    const extension = extensionOf(file.hostPath);
+    if (!extension) {
+      return true;
+    }
+    if (seen.has(extension)) {
+      return false;
+    }
+    seen.add(extension);
+    return true;
+  });
 }
 
 type OpenCandidate = {

@@ -318,6 +318,11 @@ rpc.answers["workspace.chats.live.asks"] = [
 ];
 rpc.answers["user.live.me"] = null;
 rpc.answers["utils.browserOpenTarget"] = { appName: "<default browser>" };
+rpc.answers["utils.fileOpenTarget"] = {
+  appName: "<default app>",
+  iconUrl: null,
+  opensUnnamed: false,
+};
 rpc.answers["workspace.skill.broken"] = [
   {
     folder: "/Users/mac-user/Skills/<skill>",

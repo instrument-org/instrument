@@ -1,4 +1,4 @@
-import { OpenWithMenu } from "@/client/components/open-with-menu";
+import { OpenInAppMenuItems } from "@/client/components/open-in-app";
 import { ContextMenuContent } from "@/client/components/ui/context-menu";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
 import {
@@ -122,9 +122,9 @@ export function PlaceMenu({
         }
         render={{
           openWith: (
-            <OpenWithMenu
-              file={{ hostPath }}
+            <OpenInAppMenuItems
               menuComponents={contextMenuComponents}
+              target={{ hostPath }}
             />
           ),
         }}

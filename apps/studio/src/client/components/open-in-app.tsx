@@ -1,3 +1,5 @@
+import { useSharedFileOpenTarget } from "@/client/hooks/use-file-open-target";
+import { useOpenFile } from "@/client/hooks/use-open-file";
 import {
   type OpenInAppTarget,
   useOpenInApp,
@@ -109,41 +111,80 @@ export function OpenInAppButton({
 }
 
 /**
- * The same way out, in a menu. Where the system can list every app that
- * takes a file (macOS), that is the Open With submenu with the default app
- * first; elsewhere, and for a site, there is nothing to choose between, so it
- * is one row naming the app. `leadsWithApp` puts a row for the app it
- * usually opens in ahead of the submenu, for the menu of the file or folder
- * a tab has up, whose bar has no other way out.
+ * The same way out, in a menu: a row for the app it usually opens in, then,
+ * where the system can list every app that takes a file (macOS), the Open
+ * With submenu with the default app first. Elsewhere, and for a site, there
+ * is nothing to choose between, so the row is all there is.
+ *
+ * Given others, it is for all of them together, as the Finder's Open With is
+ * for a selection: the row is there only where one app opens every one of
+ * them, and the submenu lists the apps they all open in.
  */
 export function OpenInAppMenuItems({
-  leadsWithApp = false,
   menuComponents,
+  others = [],
   target,
 }: {
-  leadsWithApp?: boolean;
   menuComponents: MenuComponents;
+  /** The rest of a selection the file is opened with. */
+  others?: readonly { hostPath: string }[];
   target: OpenInAppTarget;
 }) {
   const { Item } = menuComponents;
   const app = useOpenInApp(target);
-  const appRow = (
-    <Item onClick={app.open}>
+  const file = "hostPath" in target ? target : undefined;
+  const group = file && others.length > 0 ? [file, ...others] : [];
+  const together = useSharedFileOpenTarget(group);
+  const openFile = useOpenFile();
+  const row =
+    group.length === 0
+      ? {
+          iconUrl: app.iconUrl,
+          isPending: app.isPending,
+          label: app.isPending
+            ? ""
+            : app.appName
+              ? `Open in ${app.appName}`
+              : app.label,
+          open: app.open,
+        }
+      : together.appName || together.isPending
+        ? {
+            iconUrl: together.iconUrl,
+            isPending: together.isPending,
+            label: together.appName ? `Open in ${together.appName}` : "",
+            open: () => {
+              for (const each of group) {
+                openFile(each);
+              }
+            },
+          }
+        : undefined;
+  // While the app is looked up the row is held empty, as the button's box is,
+  // so it never reads as some other app first.
+  const appRow = row ? (
+    <Item
+      className={cn(row.isPending && "invisible")}
+      disabled={row.isPending}
+      onClick={row.open}
+    >
       <IconWithFallback
         className="size-4"
         fallback={<ArrowSquareOutIcon className="size-4" />}
-        src={app.iconUrl}
+        src={row.iconUrl}
       />
-      <span>
-        {leadsWithApp && app.appName ? `Open in ${app.appName}` : app.label}
-      </span>
+      <span>{row.label}</span>
     </Item>
-  );
-  if ("hostPath" in target && isMacOS()) {
+  ) : null;
+  if (file && isMacOS()) {
     return (
       <>
-        {leadsWithApp && appRow}
-        <OpenWithMenu file={target} menuComponents={menuComponents} />
+        {appRow}
+        <OpenWithMenu
+          file={file}
+          menuComponents={menuComponents}
+          others={others}
+        />
       </>
     );
   }

@@ -30,7 +30,6 @@ import {
 } from "@/client/components/ui/menu-components";
 import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
 import { useFileOpenTarget } from "@/client/hooks/use-file-open-target";
-import { useOpenFile } from "@/client/hooks/use-open-file";
 import { currentOs, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
@@ -137,10 +136,9 @@ export type FolderMenuActions = {
  * What can be done to the thing under the pointer, or to the folder itself
  * where there is nothing under it, in the order the Finder's own menu puts
  * them: opening first, the Trash apart, then what changes the thing, then
- * where it is. Handing a file to another program is one row, and a submenu
- * wherever the Mac can name the apps that read it, a folder's included: naming an app on the row
- * itself makes the menu as wide as whatever app that file happens to belong
- * to.
+ * where it is. Handing it to another program is a row naming the app it
+ * usually opens in (`OpenInAppMenuItems`), then a submenu wherever the Mac
+ * can name the apps that read it, a folder's included.
  */
 export function FolderMenu({
   isRecents = false,
@@ -281,7 +279,6 @@ export function FolderOverflowMenu({
           <>
             {props.onNewFolder || props.paste ? <Separator /> : null}
             <OpenInAppMenuItems
-              leadsWithApp
               menuComponents={dropdownMenuComponents}
               target={openIn}
             />
@@ -343,8 +340,8 @@ export function FolderMenuItems({
   const tab = item?.kind === "file" ? fileTabOf(item) : undefined;
   const several = group?.length;
   const file = tab && !several ? { hostPath: tab.hostPath } : undefined;
-  const openFile = useOpenFile();
-  const { openLabel, opensUnnamed, showOpen } = useFileOpenTarget(file);
+  const { appName, openLabel, opensUnnamed, showOpen } =
+    useFileOpenTarget(file);
   // Paste is offered only while the clipboard has files, read as the menu
   // opens on the folder's empty space.
   const clipboard = useQuery({
@@ -361,6 +358,9 @@ export function FolderMenuItems({
     isMacOS() && itemHostPath && !opensUnnamed
       ? { hostPath: itemHostPath }
       : undefined;
+  // What Open With hands over: elsewhere than a Mac, only a file the system
+  // names an app for, without a list of the others.
+  const openInAppTarget = openIn ?? file;
   // The rest of the selection, opened along with the row in the app picked.
   const openInOthers = (group ?? []).flatMap((each) => {
     const hostPath = hostPathOfItem(each);
@@ -427,7 +427,7 @@ export function FolderMenuItems({
     },
   ).map((row) =>
     row.id === "open" && opensOutside === "file"
-      ? { ...row, label: openLabel }
+      ? { ...row, label: appName ? `Open in ${appName}` : openLabel }
       : row.id === "openNewTab" && several
         ? { ...row, label: "Open in New Tabs" }
         : row,
@@ -477,27 +477,25 @@ export function FolderMenuItems({
                 : {}),
             }}
             render={{
-              // The apps are listed where the Mac can be asked for them, and
-              // the submenu asks only once it is opened, so the row is there
-              // from the first frame rather than arriving under the pointer
-              // once a lookup has answered. Elsewhere the one row hands the
-              // file to whichever program the system has chosen for it.
-              openWith: openIn ? (
-                <OpenWithMenu
-                  file={openIn}
-                  menuComponents={menuComponents}
-                  others={openInOthers}
-                />
-              ) : file ? (
-                <Item
-                  onClick={() => {
-                    openFile(file);
-                  }}
-                >
-                  <OpenTargetIcon className="size-4" file={file} />
-                  <span>{openLabel}</span>
-                </Item>
-              ) : null,
+              // The app it usually opens in, then the apps where the Mac can
+              // be asked for them; the submenu asks only once it is opened,
+              // so it is there from the first frame. Elsewhere the one row
+              // hands the file to whichever program the system has chosen for
+              // it. A file Open already hands to its app leaves that row out.
+              openWith:
+                openIn && opensOutside ? (
+                  <OpenWithMenu
+                    file={openIn}
+                    menuComponents={menuComponents}
+                    others={openInOthers}
+                  />
+                ) : openInAppTarget ? (
+                  <OpenInAppMenuItems
+                    menuComponents={menuComponents}
+                    others={openInOthers}
+                    target={openInAppTarget}
+                  />
+                ) : null,
             }}
             shortcuts={{
               copy: keys.copyPath,

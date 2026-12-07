@@ -1273,7 +1273,6 @@ export function FileViewer({
               render={{
                 openWith: (
                   <OpenInAppMenuItems
-                    leadsWithApp={isInRow}
                     menuComponents={dropdownMenuComponents}
                     target={{ hostPath }}
                   />

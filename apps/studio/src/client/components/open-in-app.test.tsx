@@ -21,7 +21,12 @@ const {
 } = vi.hoisted(() => ({
   browserTarget: vi.fn<() => Promise<unknown>>(),
   fileCandidates: vi.fn<() => Promise<unknown>>(),
-  fileTarget: vi.fn<() => Promise<unknown>>(),
+  fileTarget:
+    vi.fn<
+      (context: {
+        queryKey: readonly [string, { filePath: string }];
+      }) => Promise<unknown>
+    >(),
   openExternalLink: vi.fn(),
   openFileWith: vi.fn(),
   openPath: vi.fn(),
@@ -224,7 +229,7 @@ describe("OpenInAppButton", () => {
 });
 
 describe("OpenInAppMenuItems", () => {
-  it("leads a tab's menu with the app the file opens in, then Open With", async () => {
+  it("leads with the app the file opens in, then Open With", async () => {
     fileTarget.mockResolvedValue({
       appName: "Preview",
       iconUrl: "instrument-icon://preview.png",
@@ -234,7 +239,6 @@ describe("OpenInAppMenuItems", () => {
         <DropdownMenuTrigger>More</DropdownMenuTrigger>
         <DropdownMenuContent>
           <OpenInAppMenuItems
-            leadsWithApp
             menuComponents={dropdownMenuComponents}
             target={{ hostPath: "/Users/casey/report.pdf" }}
           />
@@ -242,6 +246,8 @@ describe("OpenInAppMenuItems", () => {
       </DropdownMenu>,
     );
 
+    // Held empty while the app is looked up, never named as some other app.
+    expect(screen.getAllByRole("menuitem")[0]?.textContent).toBe("");
     await screen.findByRole("menuitem", { name: "Open in Preview" });
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
       .toMatchInlineSnapshot(`
@@ -256,6 +262,57 @@ describe("OpenInAppMenuItems", () => {
         expect(openPath.mock.calls[0]?.[0]).toEqual({
           filepath: "/Users/casey/report.pdf",
         });
+      },
+      { interval: 1 },
+    );
+  });
+
+  it("leads a selection with the app only where one app opens them all", async () => {
+    const apps: Record<string, string> = {
+      "/Users/casey/a.pdf": "Preview",
+      "/Users/casey/b.pdf": "Preview",
+      "/Users/casey/c.png": "Preview",
+      "/Users/casey/notes.txt": "TextEdit",
+    };
+    fileTarget.mockImplementation(({ queryKey: [, { filePath }] }) =>
+      Promise.resolve({ appName: apps[filePath], iconUrl: null }),
+    );
+    const menuFor = (others: string[]) => (
+      <DropdownMenu open>
+        <DropdownMenuTrigger>More</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <OpenInAppMenuItems
+            menuComponents={dropdownMenuComponents}
+            others={others.map((hostPath) => ({ hostPath }))}
+            target={{ hostPath: "/Users/casey/a.pdf" }}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+    const { rerender } = renderWithProviders(
+      menuFor(["/Users/casey/b.pdf", "/Users/casey/c.png"]),
+    );
+
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Open in Preview" }),
+    );
+    await waitFor(
+      () => {
+        expect(openPath.mock.calls.map(([input]) => input)).toEqual([
+          { filepath: "/Users/casey/a.pdf" },
+          { filepath: "/Users/casey/b.pdf" },
+          { filepath: "/Users/casey/c.png" },
+        ]);
+      },
+      { interval: 1 },
+    );
+
+    rerender(menuFor(["/Users/casey/notes.txt"]));
+    await waitFor(
+      () => {
+        expect(
+          screen.getAllByRole("menuitem").map((item) => item.textContent),
+        ).toEqual(["Open With"]);
       },
       { interval: 1 },
     );

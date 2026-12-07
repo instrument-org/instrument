@@ -87,6 +87,8 @@ import { type TypedPath } from "@/client/lib/typed-path";
 import { fileHref } from "@/shared/computer-href";
 import { APP_NAME, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
+import { openReportDialog } from "@/client/atoms/report-dialog";
+import { feedbackReport } from "@/client/lib/problem-reports";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
@@ -1189,15 +1191,15 @@ function LoadErrorNotice({
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-card p-6 text-center">
       <WarningCircleIcon className="size-8 text-muted-foreground" />
       {missed ? (
-        <p className="max-w-sm text-sm font-medium">
+        <p className="max-w-sm text-sm font-medium select-text">
           {missedPathNotice(missed, typed?.shown ?? missed.path)}
         </p>
       ) : located?.kind === "refused" ? (
-        <p className="max-w-sm text-sm font-medium">
+        <p className="max-w-sm text-sm font-medium select-text">
           Can’t read “{typed?.shown ?? located.path}”
         </p>
       ) : copy ? (
-        <div className="max-w-md space-y-1.5">
+        <div className="max-w-md space-y-1.5 select-text">
           <p className="text-base font-medium break-words">{copy.heading}</p>
           <p className="text-sm break-words text-muted-foreground">
             {localNetwork
@@ -1207,7 +1209,7 @@ function LoadErrorNotice({
           <p className="font-mono text-xs text-muted-foreground">{copy.code}</p>
         </div>
       ) : (
-        <div className="space-y-1">
+        <div className="space-y-1 select-text">
           <p className="text-sm font-medium">This site can’t be reached</p>
           <p className="max-w-xs truncate text-xs text-muted-foreground">
             {failure.url}
@@ -1262,6 +1264,19 @@ function LoadErrorNotice({
             variant="outline"
           >
             Search the web
+          </Button>
+        )}
+        {!located && (
+          <Button
+            onClick={() => {
+              openReportDialog(
+                feedbackReport({ surface: "browser-error", tag: "bug" }),
+              );
+            }}
+            size="sm"
+            variant="outline"
+          >
+            Send feedback
           </Button>
         )}
         <Button onClick={onRetry} size="sm" variant="outline">

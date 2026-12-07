@@ -147,6 +147,18 @@ async function setMicrophone(value: string) {
 }
 
 const ACCESS: Record<AgentSettingId, Access> = {
+  "app-icon-alert": onOff(
+    () => getWorkspacePreferences().get("appIconBounce"),
+    (on) => {
+      getWorkspacePreferences().set("appIconBounce", on);
+    },
+  ),
+  "app-icon-badge": onOff(
+    () => getWorkspacePreferences().get("appIconBadge"),
+    (on) => {
+      getWorkspacePreferences().set("appIconBadge", on);
+    },
+  ),
   "block-ads": onOff(
     () => getWorkspacePreferences().get("blockAds"),
     (on) => {

@@ -57,6 +57,13 @@ export const WorkspacePreferencesSchema = z.object({
   // The schemes whose links in a reply or a Markdown file open their app on
   // a click without asking first, as URL protocols (`slack:`).
   alwaysOpenAppLinkSchemes: z.array(z.string()).catch([]),
+  // Whether the app icon bounces in the Dock, or flashes in the taskbar,
+  // when a chat asks something this computer has to answer while no window
+  // of the app is in front; see `app-icon-attention.ts`.
+  appIconBounce: z.boolean().catch(true),
+  // Whether the app icon wears a badge while chats wait on this computer's
+  // answer: their count in the Dock, a dot in the taskbar.
+  appIconBadge: z.boolean().catch(true),
   // Whether ad blocking's shield shows in the browser's row.
   adBlockingPinned: z.boolean().catch(true),
   // Ads and trackers blocked in the in-app browser; see content-blocking.ts.

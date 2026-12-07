@@ -301,7 +301,7 @@ export {
   taskAskOpens,
   turnEnds,
 } from "./lib/host-events";
-export { settleIsNews } from "./lib/chat/chats";
+export { listChats, settleIsNews } from "./lib/chat/chats";
 export { FILES_FENCE } from "./lib/parse-files-block";
 export { MESSAGE_FENCE, parseMessage } from "./lib/parse-message";
 

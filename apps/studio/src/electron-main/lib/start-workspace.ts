@@ -22,6 +22,7 @@ import {
 } from "../drafts/serve-drafts";
 import { getDefaultModelURI } from "../stores/workspace/preferences";
 import { getAppWindow, listChatFromPhone } from "../windows/app-window";
+import { startAppIconAttention } from "./app-icon-attention";
 import { startTabGroupsFile } from "../windows/tab-groups-file";
 import { revealChat } from "../windows/reveal-chat";
 import {
@@ -170,6 +171,9 @@ export function startWorkspace(): Promise<void> {
         workspaceRef,
       }),
     );
+    timeBootStepSync("startAppIconAttention", () => {
+      startAppIconAttention({ appWindow: getAppWindow });
+    });
     timeBootStepSync("startRun", () =>
       startRun({ workspaceConfig, workspaceRef }),
     );

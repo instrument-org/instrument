@@ -77,6 +77,20 @@ const setAgentCompletionNotifications = base
     preferencesStore.set("agentCompletionNotifications", input.mode);
   });
 
+/** Whether the app icon bounces, or flashes in the taskbar, when a chat needs an answer. */
+const setAppIconBounce = base
+  .input(z.object({ enabled: z.boolean() }))
+  .handler(({ input }) => {
+    getWorkspacePreferences().set("appIconBounce", input.enabled);
+  });
+
+/** Whether the app icon wears a badge while chats need an answer. */
+const setAppIconBadge = base
+  .input(z.object({ enabled: z.boolean() }))
+  .handler(({ input }) => {
+    getWorkspacePreferences().set("appIconBadge", input.enabled);
+  });
+
 const sendTestNotification = base
   .output(z.object({ supported: z.boolean() }))
   .handler(() => {
@@ -359,6 +373,8 @@ export const preferences = {
   sendTestNotification,
   setAgentCompletionNotifications,
   setAdBlockingPinned,
+  setAppIconBadge,
+  setAppIconBounce,
   setBlockAds,
   setBlockAdsOnSite,
   setRunProgramsWithoutSandbox,

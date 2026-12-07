@@ -82,6 +82,18 @@ export const SETTINGS_INDEX = [
     title: "Notify when tasks finish",
   },
   {
+    detail: "Bounce or flash the app icon when a chat asks you something.",
+    id: "app-icon-alert",
+    tab: "General",
+    title: "Alert when a chat needs you",
+  },
+  {
+    detail: "Show how many chats are waiting for your answer on the app icon.",
+    id: "app-icon-badge",
+    tab: "General",
+    title: "Badge the app icon",
+  },
+  {
     detail: "Pick the microphone you dictate into.",
     id: "dictation-microphone",
     tab: "Dictation",

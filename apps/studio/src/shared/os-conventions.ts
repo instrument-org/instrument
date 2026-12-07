@@ -41,6 +41,17 @@ export interface OsConventions {
   /** What a card says while the system's own prompt to run a command as an administrator is up. */
   adminPromptWait: string;
   /**
+   * What the app icon does when a chat asks something while the person is
+   * in another app, as the line under that setting.
+   */
+  appIconAlert: string;
+  /**
+   * What the app icon's badge shows while chats wait on the person, as the
+   * line under that setting, or null where the system draws no badge the
+   * app can reach.
+   */
+  appIconBadge: null | string;
+  /**
    * The folders other apps keep their own files in, as the line under that
    * place in Settings.
    */
@@ -129,6 +140,9 @@ export interface OsConventions {
 
 export const OS_CONVENTIONS = {
   linux: {
+    appIconAlert:
+      "The window asks for your attention when a chat asks you something while you’re in another app.",
+    appIconBadge: null,
     adminPasteLine: "Command copied. Paste it in a terminal, then choose Done.",
     adminPromptWait: "Waiting for the system",
     appFiles: ".config and .local/share",
@@ -175,6 +189,10 @@ export const OS_CONVENTIONS = {
     trash: "Trash",
   },
   mac: {
+    appIconAlert:
+      "The Dock icon bounces when a chat asks you something while you’re in another app.",
+    appIconBadge:
+      "The Dock icon shows how many chats are waiting for your answer.",
     adminPasteLine: "Command copied. Paste it in Terminal, then choose Done.",
     adminPromptWait: "Waiting for your password in macOS",
     appFiles: "Library",
@@ -214,6 +232,10 @@ export const OS_CONVENTIONS = {
     trash: "Trash",
   },
   windows: {
+    appIconAlert:
+      "The taskbar button flashes when a chat asks you something while you’re in another app.",
+    appIconBadge:
+      "A dot shows on the taskbar button while a chat is waiting for your answer.",
     adminPasteLine:
       "Command copied. Paste it in PowerShell as administrator, then choose Done.",
     adminPromptWait: "Waiting for Windows",

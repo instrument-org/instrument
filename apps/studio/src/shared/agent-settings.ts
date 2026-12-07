@@ -27,6 +27,16 @@ export const AGENT_SETTINGS = {
     detail: `Whether a desktop notification shows when a task finishes: always, only while ${APP_NAME} is not the window in front (unfocused), or never. The computer's own notification permission for ${APP_NAME} also has to be on.`,
     title: "Notify when tasks finish",
   },
+  "app-icon-alert": {
+    changeable: true,
+    detail: `Whether ${APP_NAME}'s icon bounces in the Dock (flashes in the taskbar on Windows and Linux) when a chat asks the user something while they're in another app.`,
+    title: "Alert when a chat needs you",
+  },
+  "app-icon-badge": {
+    changeable: true,
+    detail: `Whether ${APP_NAME}'s icon shows a badge while chats wait for the user's answer: their count in the Dock, a dot on the taskbar button on Windows. None on Linux.`,
+    title: "Badge the app icon",
+  },
   "dictation-microphone": {
     changeable: true,
     detail:

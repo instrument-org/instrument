@@ -15,6 +15,8 @@ How Instrument looks, notifications, and suggested messages.
 - **Search engine** (`search-engine`): Where words you type in the address field are searched. You can change it.
 - **Suggest searches** (`suggest-searches`): What you type in the address field is sent as you type.
 - **Notify when tasks finish** (`notifications`): Show a desktop notification when a task finishes. You can change it. On it: Send a test notification (`test-notification`).
+- **Alert when a chat needs you** (`app-icon-alert`): Bounce or flash the app icon when a chat asks you something. You can change it.
+- **Badge the app icon** (`app-icon-badge`): Show how many chats are waiting for your answer on the app icon. You can change it.
 - **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.
 
 ### Dictation (`dictation`)

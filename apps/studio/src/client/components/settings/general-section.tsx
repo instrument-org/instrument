@@ -13,7 +13,7 @@ import {
 } from "@/client/components/ui/select";
 import { StateArrival } from "@/client/components/state-arrival";
 import { ZoomStepper } from "@/client/components/zoom-controls";
-import { cn } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { BellSimpleIcon } from "@phosphor-icons/react/BellSimple";
@@ -362,6 +362,7 @@ function Notifications() {
             state={gate}
           />
         </StateArrival>
+        <AppIconAlerts />
       </SettingsSection>
     );
   }
@@ -421,7 +422,75 @@ function Notifications() {
           </div>
         </Card>
       </StateArrival>
+      <AppIconAlerts />
     </SettingsSection>
+  );
+}
+
+/**
+ * What the app icon does while a chat waits for the person's answer: bounce
+ * or flash once as it asks, and wear a badge while it waits, where the
+ * system draws one.
+ */
+function AppIconAlerts() {
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const onError = (error: Error) => {
+    toast.error("Couldn’t change that setting", { cause: error });
+  };
+  const setAppIconBounce = useMutation(
+    rpcClient.preferences.setAppIconBounce.mutationOptions({ onError }),
+  );
+  const setAppIconBadge = useMutation(
+    rpcClient.preferences.setAppIconBadge.mutationOptions({ onError }),
+  );
+  const { appIconAlert, appIconBadge } = osConventions();
+  return (
+    <Card className="space-y-4 p-4">
+      <label
+        className="flex items-start justify-between gap-4"
+        {...settingAnchor("app-icon-alert")}
+      >
+        <span className="space-y-1">
+          <span className="block text-sm font-medium">
+            Alert when a chat needs you
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {appIconAlert}
+          </span>
+        </span>
+        <Switch
+          checked={preferences?.appIconBounce !== false}
+          disabled={setAppIconBounce.isPending}
+          onCheckedChange={(enabled) => {
+            setAppIconBounce.mutate({ enabled });
+          }}
+        />
+      </label>
+      {appIconBadge !== null && (
+        <label
+          className="flex items-start justify-between gap-4"
+          {...settingAnchor("app-icon-badge")}
+        >
+          <span className="space-y-1">
+            <span className="block text-sm font-medium">
+              Badge the app icon
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {appIconBadge}
+            </span>
+          </span>
+          <Switch
+            checked={preferences?.appIconBadge !== false}
+            disabled={setAppIconBadge.isPending}
+            onCheckedChange={(enabled) => {
+              setAppIconBadge.mutate({ enabled });
+            }}
+          />
+        </label>
+      )}
+    </Card>
   );
 }
 

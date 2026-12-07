@@ -229,6 +229,30 @@ describe("setUpFromDirectory", () => {
   });
 });
 
+it("starts a package with the arguments its entry lists", async () => {
+  applyServedAppCatalog({
+    ...seed,
+    entries: seed.entries.map((entry) =>
+      entry.slug === "drafts"
+        ? {
+            ...entry,
+            interfaces: entry.interfaces.map((surface) => ({
+              ...surface,
+              args: ["--read-only"],
+            })),
+          }
+        : entry,
+    ),
+  });
+  onTestFinished(resetServedAppCatalog);
+  await setUpFromDirectory({ slug: "drafts" });
+  expect((await loadApp("drafts"))._unsafeUnwrap().manifest).toMatchObject({
+    args: ["--read-only"],
+    macApp: "com.agiletortoise.Drafts-OSX",
+    package: "@agiletortoise/drafts-mcp-server",
+  });
+});
+
 /**
  * GitHub as a directory that lists a sign-in beside its token serves it: a
  * hosted server signed in to with Instrument's own client.
@@ -283,8 +307,9 @@ describe("a key beside the sign-in", () => {
     expect(ids("obsidian")).toEqual([]);
     // Signed in to on its site, with its app on this computer beside that.
     expect(ids("figma")).toEqual(["app", "agent"]);
+    expect(ids("day-one")).toEqual(["app", "agent"]);
     // A site with nothing beside it but a chat.
-    expect(ids("day-one")).toEqual([]);
+    expect(ids("airbnb")).toEqual([]);
   });
 
   it("sets the app up on the key, and keeps it there on another Connect", async () => {

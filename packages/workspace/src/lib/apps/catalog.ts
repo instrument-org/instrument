@@ -17,12 +17,18 @@ import catalogSeed from "./catalog-seed.json";
 
 /** One way the directory knows of reaching a service, by its `format`. */
 const CatalogInterfaceSchema = z.object({
-  /** For a program inside an installed app (`format: "mcp-app"` with a `program`), the arguments it is started with. */
+  /**
+   * The arguments a server on this machine is started with: a program
+   * inside an installed app (`format: "mcp-app"` with a `program`), or a
+   * package (`format: "mcp-local"`).
+   */
   args: z.array(z.string()).optional(),
   auth: z.string().optional(),
   /**
    * For the Mac's own app (`format: "mac-app"`), which app; for a program
-   * inside an installed app (`format: "mcp-app"`), the app it is in.
+   * inside an installed app (`format: "mcp-app"`), the app it is in; for a
+   * package that runs on this machine (`format: "mcp-local"`), the Mac app
+   * it drives, when it drives one.
    */
   bundleId: z.string().optional(),
   /**
@@ -529,14 +535,25 @@ export function resetServedAppCatalog(): void {
  * The entry's own MCP server that runs on this machine, when it has one: for
  * a service with no cloud API, this is the only way in.
  */
-export function catalogEntryLocalServer(
-  entry: AppCatalogEntry,
-): undefined | { package: string; runtime: "node" | "python" } {
+export function catalogEntryLocalServer(entry: AppCatalogEntry):
+  | undefined
+  | {
+      args: string[];
+      /** The Mac app the server drives, by its bundle id. */
+      macApp?: string;
+      package: string;
+      runtime: "node" | "python";
+    } {
   const surface = entry.interfaces.find(
     (candidate) => candidate.format === "mcp-local" && candidate.package,
   );
   return surface?.package
-    ? { package: surface.package, runtime: surface.runtime ?? "node" }
+    ? {
+        args: surface.args ?? [],
+        ...(surface.bundleId !== undefined && { macApp: surface.bundleId }),
+        package: surface.package,
+        runtime: surface.runtime ?? "node",
+      }
     : undefined;
 }
 
@@ -889,9 +906,10 @@ export function catalogEntryFinder(
 
 /**
  * Whether an entry is reached only through an app on this computer (the
- * Mac's own app, a server the app ships or serves itself, or a command a way
- * names, `catalogEntryCli`), which no site stands for, even where the
- * directory names its maker's.
+ * Mac's own app, a server the app ships or serves itself, a package that
+ * drives a Mac app, or a command a way names, `catalogEntryCli`), which no
+ * site stands for, even where the directory names its maker's. A server the entry keeps to its other ways
+ * (`otherWay`) is beside the site, so it does not count.
  */
 export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
   const command = catalogEntryCli(entry)?.command;
@@ -900,7 +918,8 @@ export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
     entry.interfaces.every(
       (surface) =>
         surface.format === "mac-app" ||
-        surface.format === "mcp-app" ||
+        (surface.format === "mcp-app" && surface.otherWay !== true) ||
+        (surface.format === "mcp-local" && surface.bundleId !== undefined) ||
         (surface.format === "cli" && surface.name === command),
     )
   );

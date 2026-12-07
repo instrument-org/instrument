@@ -19,7 +19,13 @@ export type CatalogWayIn =
   | { bundleId: string; kind: "mac-app"; name: string }
   | { desktopApp: boolean; kind: "extension"; storeId: string }
   | { kind: "web"; signIn?: string; url: string }
-  | { kind: "local"; package: string; runtime: "node" | "python" }
+  | {
+      args: string[];
+      kind: "local";
+      macApp?: string;
+      package: string;
+      runtime: "node" | "python";
+    }
   | { bundleId: string; kind: "app-program"; program: string };
 
 /**

@@ -155,6 +155,23 @@ describe("app catalog", () => {
     `);
   });
 
+  it("sets an app up on the package that drives it, with the app it drives and its steps", async () => {
+    const text = await catalog("airmail");
+    expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`
+      "airmail  Airmail  airmailapp.com
+        Mail, calendars and contacts in Airmail.
+          mcp-local airmail-mcp
+        auth: Airmail on this computer: No sign-in: the Airmail app has the accounts, and the person allows the connection in Airmail.
+        docs: https://github.com/Airmail/airmail-mcp
+        set up: instrument app new airmail --name 'Airmail' --local airmail-mcp --runtime node --mac-app it.bloop.airmail2, then ask with connect_app, whose card walks the user through the steps below that are not done.
+        steps the user takes first, in order:
+          1. Install Airmail. (done once the app it.bloop.airmail2 is installed)
+          2. Turn on the MCP server in Airmail’s settings, and keep Airmail open. (done once http://127.0.0.1:9876/mcp/health answers)
+        limits: Answers only while Airmail is open with its MCP server on. Airmail asks the person to allow the connection when the server starts. No account is reachable until the person turns it on under Account Access in Airmail’s MCP settings, and sending and deleting stay blocked until they allow them there.
+      "
+    `);
+  });
+
   it("gives the app on this computer as another way where the site comes first", async () => {
     const text = await catalog("figma");
     expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`

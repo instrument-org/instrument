@@ -163,6 +163,29 @@ it("asks for the go-ahead to run a server an app ships once its steps are done",
   expect(await statusOf("fantastical")).toBe("needs-approval");
 });
 
+it("walks a package that drives a Mac app through its steps before the go-ahead to run it", async () => {
+  await setUpFromDirectory({ signal, slug: "airmail" });
+  expect((await loadApp("airmail"))._unsafeUnwrap().manifest).toMatchObject({
+    macApp: "it.bloop.airmail2",
+    package: "airmail-mcp",
+    runtime: "node",
+    type: "mcp-local",
+  });
+  expect(await statusOf("airmail")).toBe("needs-steps");
+
+  here.installed = ["it.bloop.airmail2"];
+  expect(
+    (await appSteps("airmail", signal))?.map((each) => each.state),
+  ).toEqual(["done", "next"]);
+  expect(await statusOf("airmail")).toBe("needs-steps");
+
+  here.answering = ["http://127.0.0.1:9876/mcp/health"];
+  expect(
+    (await appSteps("airmail", signal))?.map((each) => each.state),
+  ).toEqual(["done", "done"]);
+  expect(await statusOf("airmail")).toBe("needs-approval");
+});
+
 it("has no steps for an app that signs in", async () => {
   await setUpFromDirectory({ signal, slug: "linear" });
   expect(await appSteps("linear", signal)).toBeUndefined();

@@ -221,6 +221,26 @@ describe("an entry first reached through an app on this computer", () => {
     expect(shown).toEqual([]);
   });
 
+  it("puts a package's steps before the go-ahead to run it", () => {
+    const airmail = getAppCatalog().find((entry) => entry.slug === "airmail");
+    const ways = airmail ? catalogWays(airmail) : [];
+    expect(ways.map((way) => way.id)).toEqual(["server", "agent"]);
+    expect(ways[0]?.steps).toMatchObject([
+      { check: { app: "it.bloop.airmail2" } },
+      { check: { answers: "http://127.0.0.1:9876/mcp/health" } },
+      { action: { allowRun: true } },
+    ]);
+  });
+
+  it("keeps the site of a service whose app on this computer is one of its other ways", () => {
+    const dayOne = getAppCatalog().find((entry) => entry.slug === "day-one");
+    expect(dayOne && catalogWays(dayOne).map((way) => way.id)).toEqual([
+      "site",
+      "app",
+      "agent",
+    ]);
+  });
+
   it("offers the app after the entry's other ways where its interface says so", () => {
     const ids = (otherWay: boolean) => {
       applyServedAppCatalog({

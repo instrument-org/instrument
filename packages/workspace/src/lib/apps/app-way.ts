@@ -40,13 +40,16 @@ export function wayOfApp(
   const surface = entry?.interfaces.find((candidate) =>
     manifest.type === "mcp" || manifest.type === "api"
       ? sameAddress(candidate.endpoint, manifest.url)
-      : manifest.type === "mcp-local" &&
-        manifest.runtime === "app" &&
-        candidate.format === "mcp-app" &&
-        manifest.macApp !== undefined &&
-        candidate.bundleId === manifest.macApp &&
-        candidate.program === manifest.package &&
-        appProgramLaunch(manifest.macApp, manifest.package) !== undefined,
+      : manifest.type !== "mcp-local"
+        ? false
+        : manifest.runtime === "app"
+          ? candidate.format === "mcp-app" &&
+            manifest.macApp !== undefined &&
+            candidate.bundleId === manifest.macApp &&
+            candidate.program === manifest.package &&
+            appProgramLaunch(manifest.macApp, manifest.package) !== undefined
+          : candidate.format === "mcp-local" &&
+            candidate.package === manifest.package,
   );
   const before = surface?.steps ?? [];
   const after = surface?.thenSteps ?? [];

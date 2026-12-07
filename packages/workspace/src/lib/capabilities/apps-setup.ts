@@ -131,7 +131,10 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
   // What the user does before an app on this computer answers; the
   // go-ahead to run its server is the card's own.
   const onThisComputer = ways.find(
-    (each) => each.id === "app" || each.reach?.format === "cli",
+    (each) =>
+      each.id === "app" ||
+      each.reach?.format === "cli" ||
+      each.reach?.format === "mcp-local",
   );
   const steps =
     onThisComputer !== undefined && onThisComputer === ways[0]
@@ -152,7 +155,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
         : way.kind === "mcp"
           ? `${start} --mcp ${way.endpoint}${way.auth ? ` --auth ${way.auth}` : ""}`
           : way.kind === "local"
-            ? `${start} --local ${way.package} --runtime ${way.runtime}`
+            ? `${start} --local ${way.package} --runtime ${way.runtime}${way.args.map((arg) => ` --arg='${arg}'`).join("")}${way.macApp ? ` --mac-app ${way.macApp}` : ""}${steps.length > 0 ? `, then ask with ${TOOL_NAMES.connectApp}, whose card walks the user through the steps below that are not done.` : ""}`
             : way.kind === "app-program"
               ? `${appProgramSetUp(start, way)}, then ask with ${TOOL_NAMES.connectApp}: the server ${entry.name} ships inside its own app, which the user allows on the card once the steps below are done.`
               : way.kind === "api"
@@ -177,6 +180,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
       surface.format === "mac-app" ||
       surface.format === "cli" ||
       (way.kind === "app-program" && surface.program === way.program) ||
+      (way.kind === "local" && surface.package === way.package) ||
       (way.kind === "mcp" &&
         isServedByApp(surface) &&
         surface.endpoint === way.endpoint),

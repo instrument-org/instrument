@@ -380,7 +380,9 @@ function manifestFor(
       }
     : way.kind === "local"
       ? {
+          ...(way.args.length > 0 && { args: way.args }),
           auth: { kind: "none" },
+          ...(way.macApp !== undefined && { macApp: way.macApp }),
           package: way.package,
           runtime: way.runtime,
           ...fields,

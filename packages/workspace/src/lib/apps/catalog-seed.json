@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T19:37:29.076Z",
-  "entriesHash": "65cf3ab08d401a8a",
+  "revision": "2026-12-07T19:58:52.414Z",
+  "entriesHash": "adfe8f765de5bb5b",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -487,6 +487,61 @@
         "What trips have I taken this year?",
         "What's on my wishlists?"
       ]
+    },
+    {
+      "slug": "airmail",
+      "name": "Airmail",
+      "tagline": "Mail, calendars and contacts in Airmail.",
+      "benefit": "search your mail and draft replies",
+      "examples": [
+        "What needs a reply from me today?",
+        "Summarize my unread email",
+        "Find the latest invoice in my inbox"
+      ],
+      "description": "Airmail on this Mac, worked through Airmail’s own MCP server, which runs on this computer and talks to the Airmail app.",
+      "domain": "airmailapp.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Airmail on this computer",
+          "note": "No sign-in: the Airmail app has the accounts, and the person allows the connection in Airmail."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-local",
+          "name": "Airmail MCP server",
+          "package": "airmail-mcp",
+          "runtime": "node",
+          "limits": "Answers only while Airmail is open with its MCP server on. Airmail asks the person to allow the connection when the server starts. No account is reachable until the person turns it on under Account Access in Airmail’s MCP settings, and sending and deleting stay blocked until they allow them there.",
+          "steps": [
+            {
+              "text": "Install Airmail.",
+              "check": {
+                "app": "it.bloop.airmail2"
+              },
+              "action": {
+                "open": "https://airmailapp.com"
+              },
+              "label": "Get Airmail"
+            },
+            {
+              "text": "Turn on the MCP server in Airmail’s settings, and keep Airmail open.",
+              "check": {
+                "answers": "http://127.0.0.1:9876/mcp/health"
+              },
+              "action": {
+                "openApp": "it.bloop.airmail2"
+              }
+            }
+          ],
+          "bundleId": "it.bloop.airmail2"
+        }
+      ],
+      "macBundleIds": ["it.bloop.airmail2"],
+      "docsUrl": "https://github.com/Airmail/airmail-mcp",
+      "category": "mail",
+      "tier": "listed"
     },
     {
       "slug": "airtable",
@@ -2225,6 +2280,53 @@
       ]
     },
     {
+      "slug": "bear",
+      "name": "Bear",
+      "tagline": "Markdown notes and tags in Bear.",
+      "benefit": "search, read and add to your notes",
+      "examples": [
+        "What did I write about this week?",
+        "Find my notes tagged recipes",
+        "Add this to my reading list note"
+      ],
+      "description": "Bear on this Mac, worked through the server that comes with the app: the notes, tags and attachments in Bear’s own library.",
+      "domain": "bear.app",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Bear on this computer",
+          "note": "No sign-in: the Bear app has the notes, and its own server works in them."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Bear MCP server",
+          "bundleId": "net.shinyfrog.bear",
+          "program": "Contents/MacOS/bearcli",
+          "args": ["mcp-server"],
+          "teamId": "9K33E3U3T4",
+          "limits": "Needs Bear 2.8 or later, and does not run while Bear has a lock set (Lock at launch). It searches, reads, creates, adds to, tags, pins, archives and trashes notes; it cannot delete one for good, and encrypted notes are listed but never read or changed.",
+          "steps": [
+            {
+              "text": "Install Bear.",
+              "check": {
+                "app": "net.shinyfrog.bear"
+              },
+              "action": {
+                "open": "https://bear.app"
+              },
+              "label": "Get Bear"
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["net.shinyfrog.bear"],
+      "docsUrl": "https://bear.app/faq/command-line-interface/",
+      "category": "notes",
+      "tier": "listed"
+    },
+    {
       "slug": "becu",
       "name": "BECU",
       "tagline": "Accounts, cards, and loans.",
@@ -3060,6 +3162,59 @@
         "What words should I review today?",
         "How far along is my course?"
       ]
+    },
+    {
+      "slug": "busycontacts",
+      "name": "BusyContacts",
+      "tagline": "Contacts, tags and address books in BusyContacts.",
+      "benefit": "look up and update your contacts",
+      "examples": [
+        "Which contacts are missing an email address?",
+        "Who did I add this month?",
+        "Tag everyone at Acme as Clients"
+      ],
+      "description": "BusyContacts on this Mac, worked through the server that comes with the app: the contacts of every address book added to it.",
+      "domain": "busymac.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "BusyContacts on this computer",
+          "note": "No sign-in: the BusyContacts app has the contacts, and its own server works in them."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "BusyContacts MCP server",
+          "bundleId": "com.busymac.busycontacts",
+          "program": "Contents/MacOS/BusyContacts",
+          "args": ["--mcp-stdio"],
+          "teamId": "N4RA379GBW",
+          "limits": "Needs BusyContacts 2026.4.5 or later, and answers only while BusyContacts is open with Automation on; it never opens BusyContacts itself. It reads, searches, creates, edits, tags, links, merges, moves, deletes, imports and exports contacts. Private notes and My Tags stay hidden unless a call passes includePrivate: true.",
+          "steps": [
+            {
+              "text": "Install BusyContacts.",
+              "check": {
+                "app": "com.busymac.busycontacts"
+              },
+              "action": {
+                "open": "https://www.busymac.com/busycontacts/"
+              },
+              "label": "Get BusyContacts"
+            },
+            {
+              "text": "Turn on Automation in BusyContacts’ Settings › Automation, and keep BusyContacts open.",
+              "action": {
+                "confirm": true
+              }
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.busymac.busycontacts"],
+      "docsUrl": "https://www.busymac.com/docs/busycontacts/mcp.md",
+      "category": "mail",
+      "tier": "listed"
     },
     {
       "slug": "cal-com",
@@ -5025,10 +5180,39 @@
       "name": "Day One",
       "tagline": "Journals, entries, and photos.",
       "benefit": "search and add to your journal",
-      "description": "Day One's journaling app on the web: a signed-in person writes and reads entries across their journals, synced with the Day One apps. Reached on the web: the user signs in to dayone.me in Instrument's browser.",
+      "description": "Day One's journaling app on the web: a signed-in person writes and reads entries across their journals, synced with the Day One apps. Reached on the web: the user signs in to dayone.me in Instrument's browser. The Day One app on a Mac also comes with its own server, for a Silver or Gold subscription.",
       "domain": "dayone.me",
       "authMethods": [],
-      "interfaces": [],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Day One MCP server",
+          "bundleId": "com.bloombuilt.dayone-mac",
+          "program": "Contents/MacOS/dayone",
+          "args": ["mcp"],
+          "teamId": "5U8NS4GX82",
+          "otherWay": true,
+          "limits": "Takes a Day One Silver or Gold subscription and Day One 2026.17 or later, and does not start while Day One’s password lock is on. It lists journals and reads, creates and updates entries, only in the journals the person allowed under MCP Access Control; it cannot delete an entry, and reads at most 50 entries at a time.",
+          "steps": [
+            {
+              "text": "Install Day One.",
+              "check": {
+                "app": "com.bloombuilt.dayone-mac"
+              },
+              "action": {
+                "open": "https://apps.apple.com/app/apple-store/id1055511498"
+              },
+              "label": "Get Day One"
+            },
+            {
+              "text": "Open MCP Access Control under Labs in Day One’s settings, and allow each journal a chat may use.",
+              "action": {
+                "confirm": true
+              }
+            }
+          ]
+        }
+      ],
       "home": "https://dayone.me",
       "category": "notes",
       "aliases": ["day one journal"],
@@ -5037,7 +5221,9 @@
         "What did I write about last week?",
         "What was I doing a year ago today?",
         "Which entries mention my trip?"
-      ]
+      ],
+      "macBundleIds": ["com.bloombuilt.dayone-mac"],
+      "docsUrl": "https://dayoneapp.com/guides/day-one-for-mac/day-one-mcp-server/"
     },
     {
       "slug": "dazn",
@@ -5314,6 +5500,53 @@
       ]
     },
     {
+      "slug": "devonthink",
+      "name": "DEVONthink",
+      "tagline": "Documents, notes and databases in DEVONthink.",
+      "benefit": "search and file your documents",
+      "examples": [
+        "Find the contract I scanned last month",
+        "What did I add to my inbox this week?",
+        "Summarize the PDFs in my Research group"
+      ],
+      "description": "DEVONthink on this Mac, worked through the server that comes with the app: the documents and notes in whichever databases are open.",
+      "domain": "devontechnologies.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "DEVONthink on this computer",
+          "note": "No sign-in: the DEVONthink app has the databases, and its own server works in them."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "DEVONthink MCP server",
+          "bundleId": "com.devon-technologies.think",
+          "program": "Contents/Library/LoginItems/DEVONthink MCP.app/Contents/MacOS/DEVONthink MCP",
+          "args": ["--stdio"],
+          "teamId": "679S2QUWR8",
+          "limits": "Needs DEVONthink 4.3 or later in the Pro or Server edition, on macOS 15 or later. It works in the databases open in DEVONthink, and may open DEVONthink when it is closed. Items and databases the person marked Exclude from Chat & MCP stay out of reach. It moves records to the Trash and cannot delete one for good.",
+          "steps": [
+            {
+              "text": "Install DEVONthink.",
+              "check": {
+                "app": "com.devon-technologies.think"
+              },
+              "action": {
+                "open": "https://www.devontechnologies.com/apps/devonthink"
+              },
+              "label": "Get DEVONthink"
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.devon-technologies.think"],
+      "docsUrl": "https://www.devontechnologies.com/blog/20260526-devonthink-mcp-server",
+      "category": "files",
+      "tier": "listed"
+    },
+    {
       "slug": "dhgate",
       "name": "DHgate",
       "tagline": "Orders, tracking, and sellers.",
@@ -5466,6 +5699,52 @@
         "Which disputes are open?",
         "What changed on my credit report?"
       ]
+    },
+    {
+      "slug": "drafts",
+      "name": "Drafts",
+      "tagline": "Drafts, tags and actions in Drafts.",
+      "benefit": "capture text and find your drafts",
+      "examples": [
+        "What’s in my Drafts inbox?",
+        "Save this as a new draft tagged ideas",
+        "Find my drafts about the launch"
+      ],
+      "description": "Drafts on this Mac, worked through Agile Tortoise’s own MCP server, which runs on this computer and controls Drafts. macOS asks once before Instrument controls Drafts.",
+      "domain": "getdrafts.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Drafts on this computer",
+          "note": "No sign-in: the Drafts app has the drafts, and macOS asks once before Instrument controls it."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-local",
+          "name": "Drafts MCP server",
+          "package": "@agiletortoise/drafts-mcp-server",
+          "runtime": "node",
+          "limits": "Needs Drafts 50.0.3 or later, opened at least once. It lists, searches, reads, creates and updates drafts, tags, flags, archives and trashes them, and runs Drafts actions.",
+          "steps": [
+            {
+              "text": "Install Drafts.",
+              "check": {
+                "app": "com.agiletortoise.Drafts-OSX"
+              },
+              "action": {
+                "open": "https://getdrafts.com"
+              },
+              "label": "Get Drafts"
+            }
+          ],
+          "bundleId": "com.agiletortoise.Drafts-OSX"
+        }
+      ],
+      "macBundleIds": ["com.agiletortoise.Drafts-OSX"],
+      "docsUrl": "https://github.com/agiletortoise/drafts-mcp-server",
+      "category": "notes",
+      "tier": "listed"
     },
     {
       "slug": "dramabox",
@@ -15033,6 +15312,39 @@
       ]
     },
     {
+      "slug": "noteplan",
+      "name": "NotePlan",
+      "tagline": "Notes, tasks and daily notes in NotePlan.",
+      "benefit": "search your notes and add tasks",
+      "examples": [
+        "What’s on my list for today?",
+        "Which tasks are overdue?",
+        "Add this to today’s note"
+      ],
+      "description": "NotePlan’s hosted MCP server works with the notes and tasks NotePlan syncs with CloudKit, and signs in with the Apple ID they sync with. It can’t reach notes that sync with iCloud Drive or stay on one Mac, and doesn’t work while Advanced Data Protection is on for that Apple ID. It moves notes to the Trash and can’t delete one for good; calendar events, reminders, templates and plugins are out of its reach.",
+      "domain": "noteplan.co",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with Apple in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "NotePlan MCP server",
+          "endpoint": "https://mcp.noteplan.co/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "macBundleIds": ["co.noteplan.NotePlan3"],
+      "docsUrl": "https://help.noteplan.co/article/283-use-noteplan-in-claude-on-iphone-ipad-and-the-web-remote-connector",
+      "category": "notes",
+      "tier": "listed",
+      "home": "https://app.noteplan.co"
+    },
+    {
       "slug": "notion",
       "name": "Notion",
       "tagline": "Pages, databases, and comments.",
@@ -18307,6 +18619,63 @@
       ]
     },
     {
+      "slug": "spark",
+      "name": "Spark",
+      "tagline": "Mail, calendars and contacts in Spark.",
+      "benefit": "search your mail and draft replies",
+      "examples": [
+        "What needs a reply from me today?",
+        "Summarize my unread email",
+        "Draft a reply to the latest message from Sam"
+      ],
+      "description": "Spark on this Mac, worked through the server that comes with the app: the mail, calendars and contacts of the accounts added to it.",
+      "domain": "sparkmailapp.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Spark on this computer",
+          "note": "No sign-in: the Spark app has the accounts, and its own server works in them."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Spark MCP server",
+          "bundleId": "com.readdle.SparkDesktop",
+          "program": "Contents/MacOS/SparklyRemote",
+          "args": ["mcp"],
+          "teamId": "3L68KQB4HG",
+          "limits": "Needs Spark Desktop 3.29 or later, the copy from sparkmailapp.com, open or running in the background. What it may do in each account is the person’s choice in Spark’s Settings › AI Agents: Off, Read, Triage or Send. Reading is on every Spark plan; Triage and Send take Spark Pro.",
+          "steps": [
+            {
+              "text": "Install Spark.",
+              "check": {
+                "app": "com.readdle.SparkDesktop"
+              },
+              "action": {
+                "open": "https://sparkmailapp.com/download"
+              },
+              "label": "Get Spark"
+            },
+            {
+              "text": "In Spark’s Settings › AI Agents, click Setup CLI and choose what each account allows.",
+              "check": {
+                "command": "spark"
+              },
+              "action": {
+                "openApp": "com.readdle.SparkDesktop"
+              }
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.readdle.SparkDesktop"],
+      "docsUrl": "https://sparkmailapp.com/help/spark-cli/set-up-spark-cli-with-your-ai-agents",
+      "category": "mail",
+      "aliases": ["spark mail", "spark desktop", "readdle spark"],
+      "tier": "listed"
+    },
+    {
       "slug": "spotify",
       "name": "Spotify",
       "tagline": "Playlists, search, and playback.",
@@ -19757,6 +20126,39 @@
         "Who added the dentist appointment?",
         "What events do I have next week?"
       ]
+    },
+    {
+      "slug": "timing",
+      "name": "Timing",
+      "tagline": "Tracked time, projects and timers in Timing.",
+      "benefit": "review where your time went",
+      "examples": [
+        "How much time did I spend on email this week?",
+        "What did I work on yesterday?",
+        "Start a timer for the Acme project"
+      ],
+      "description": "Timing’s hosted MCP server works with the time synced to a Timing account: tracked activities, projects, time entries and timers. It takes a Timing Connect plan.",
+      "domain": "timingapp.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Timing MCP server",
+          "endpoint": "https://web.timingapp.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "macBundleIds": ["info.eurocomp.Timing2"],
+      "docsUrl": "https://timingapp.com/help/mcp",
+      "category": "tasks",
+      "tier": "listed",
+      "home": "https://web.timingapp.com"
     },
     {
       "slug": "tinder",

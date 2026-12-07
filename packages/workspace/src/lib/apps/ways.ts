@@ -89,6 +89,7 @@ function waysFromInterfaces(entry: AppCatalogEntry): AppWay[] {
   if (local) {
     add(
       serverWay(entry, local, "Runs on this computer.", [
+        ...(local.steps ?? []),
         {
           action: { allowRun: true },
           text: "Allow it to run on this computer.",

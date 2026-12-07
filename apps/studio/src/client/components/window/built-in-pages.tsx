@@ -40,12 +40,12 @@ export function bringForwardShowing(
   return true;
 }
 
-/** The window's way to open a built-in page as a group of its own (`setBuiltInPageGroupOpener`). */
+/** The window's way to open a page as a group of its own (`setBuiltInPageGroupOpener`). */
 let openAsGroup: ((href: string) => void) | undefined;
 
 /**
- * Sets how this window opens a built-in page no tab of the group up shows:
- * as a group of its own, or a group that is only a tab showing it. Answers with the
+ * Sets how this window opens a page that is a tab group of its own
+ * (`opensAsGroup`) when no tab of the group up shows it. Answers with the
  * way to take it back.
  */
 export function setBuiltInPageGroupOpener(open: (href: string) => void) {
@@ -58,12 +58,24 @@ export function setBuiltInPageGroupOpener(open: (href: string) => void) {
 }
 
 /**
+ * Whether a built-in page opens as a tab group of its own rather than as a
+ * tab of the group up: Settings, and the Projects page, which is the group
+ * the sidebar's Projects row stands for.
+ */
+function opensAsGroup(href: string): boolean {
+  const { kind } = matchScreen(href);
+  return kind === "settings" || kind === "projects";
+}
+
+/**
  * Opens the built-in pages asked for from anywhere in the window
- * (`openBuiltInPage`, `openSettings`): the tab of the group up already
- * showing the page comes forward, at the part asked for, and otherwise the
- * page comes up as a tab group of its own (the Projects page always, as the
- * Projects row's group), as ⌘N makes one, or in a group
- * that is only a tab showing it (`setBuiltInPageGroupOpener`). Settings with no part
+ * (`openBuiltInPage`, `openSettings`), the one place that decides where each
+ * lands. The tab of the group up already showing the page comes forward, at
+ * the part asked for. Otherwise Settings and the Projects page come up as a
+ * tab group of their own (`opensAsGroup`, `setBuiltInPageGroupOpener`), and
+ * every other page opens as a browser opens its own pages: in place of a
+ * blank New Tab up, else as a new tab right after the tab up. The Projects
+ * page never comes forward as a tab of another group. Settings with no part
  * named opens at General.
  */
 export function BuiltInPageOpener() {
@@ -83,7 +95,7 @@ export function BuiltInPageOpener() {
     if (!appWindow || (!isProjects && bringForwardShowing(windowTabs, href))) {
       return;
     }
-    if (openAsGroup) {
+    if (openAsGroup && opensAsGroup(href)) {
       openAsGroup(href);
     } else {
       appWindow.openScreen(

@@ -32,10 +32,10 @@ function groupUp(...hrefs: string[]) {
 
 // A built-in page asked for by a command or a chord (Settings from Cmd+,,
 // History, What's new) brings forward the group's tab already showing
-// it, walked to the part asked for; with none, the caller opens it as a
-// tab group of its own (`setBuiltInPageGroupOpener`).
+// it, walked to the part asked for; with none, the caller opens it as a new
+// tab, or Settings as a tab group of its own (`setBuiltInPageGroupOpener`).
 describe("a built-in page asked for by a command", () => {
-  it("is for a group of its own where no tab of the group shows it", () => {
+  it("is left to open where no tab of the group shows it", () => {
     const { handle, select } = groupUp("/chats/2026-10-01-roofer");
     expect(bringForwardShowing(handle, "/settings/general")).toBe(false);
     expect(select).not.toHaveBeenCalled();

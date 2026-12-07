@@ -36,6 +36,7 @@ import {
 import { useWindow } from "@/client/components/window/context";
 import { askedOfBookmark } from "@/client/components/window/open-ask";
 import { APPS_HREF, rowWidthAtom } from "@/client/atoms/window";
+import { openBuiltInPage } from "@/client/atoms/page-requests";
 import {
   SIDE_PANEL_WIDTH_DEFAULT,
   SIDE_PANEL_WIDTH_MAX,
@@ -163,7 +164,6 @@ import {
   sidePanelViewAtom,
   useSidePanel,
 } from "./side-panel-state";
-import { useGroupTab } from "./group-tab";
 import { useWindowTabs } from "./window-tabs";
 import { panelPickBeside } from "./beside-chat";
 import { useProjectShift } from "./use-project-shift";
@@ -486,15 +486,11 @@ export function SidePanel({
       appWindow.openScreen(href, askedOfBookmark(asked));
     }
   };
-  // The Apps page wants the room of a group of its own, so Add an app opens
-  // it in a new tab group after this one, which closing hands back.
-  const from = useGroupTab()?.id;
+  // Add an app opens the Apps page as every built-in page opens
+  // (`openBuiltInPage`), a tab of the group up.
   const openAppsPage: OpenAddress = (href, asked) => {
     if (asked === undefined) {
-      appWindow.openScreen(href, {
-        gesture: "newGroup",
-        ...(from === undefined ? {} : { from: { kind: "tab", tab: from } }),
-      });
+      openBuiltInPage(href);
     } else {
       openScreen(href, asked);
     }
@@ -909,7 +905,7 @@ function AllApps({
   );
 }
 
-/** Opens the Apps page in a new tab group (`openAppsPage`), where a new app is found and connected. */
+/** Opens the Apps page (`openAppsPage`), where a new app is found and connected. */
 function AddAppRow({ openAppsPage }: { openAppsPage: OpenAddress }) {
   return (
     <button

@@ -278,17 +278,22 @@ export function StudioSidebarRail({
 
   // A box resized past its bounds (a window narrowed, a split moved, a tab
   // shown in a narrower group) redraws the width at once, capped or restored.
+  // An opening slide it stops lands home with it, since a panel coming back
+  // as a window widens slides in while every frame of the resize moves its
+  // bounds.
   const fitWidth = useEffectEvent(() => {
     if (!isOpen || draggingRef.current || collapsingRef.current) return;
     if (
       panelWidth.get() === shownWidth &&
-      layoutWidth.get() === (isOver ? 0 : shownWidth)
+      layoutWidth.get() === (isOver ? 0 : shownWidth) &&
+      panelX.get() === 0
     ) {
       return;
     }
     stopWidthAnimations();
     layoutWidth.set(isOver ? 0 : shownWidth);
     panelWidth.set(shownWidth);
+    panelX.set(0);
   });
   useEffect(() => {
     fitWidth();

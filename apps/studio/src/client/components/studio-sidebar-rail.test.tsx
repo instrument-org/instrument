@@ -272,3 +272,28 @@ it("draws a stored width past the box's bounds capped, and restores it once ther
   expect(element.style.width).toBe("460px");
   expect(rendered.store.get(keptAtom)).toBe(460);
 });
+
+it("lands an opening slide home when the box resizes during it", async () => {
+  // Coming back as a window widens past the room it needs, the panel's
+  // bounds move with every frame of the resize while it slides in.
+  const rail = (isOpen: boolean, max: number) => (
+    <StudioSidebarRail
+      bounds={{ ...BOUNDS, max }}
+      isOpen={isOpen}
+      label="Resize sidebar"
+      onCollapse={vi.fn()}
+      side="right"
+      widthAtom={widthAtom}
+    >
+      <div />
+    </StudioSidebarRail>
+  );
+  const { container, rerender } = renderWithProviders(rail(false, 300));
+  const panel = container.querySelector<HTMLElement>("[inert]");
+  rerender(rail(true, 300));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  rerender(rail(true, 310));
+
+  await new Promise((resolve) => setTimeout(resolve, SPRING_SETTLE_MS));
+  expect(panel?.style.transform).toMatch(/^(none|translateX\(0px\))?$/);
+});

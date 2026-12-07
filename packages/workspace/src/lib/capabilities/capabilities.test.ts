@@ -571,6 +571,7 @@ describe("the registry", () => {
         "chats.mark_unread": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
         "chats.project": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
         "chats.rename": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
+        "chats.schedule": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
         "chats.stop": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
         "chats.unarchive": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
         "location.get": "location.get is not available on this computer.",

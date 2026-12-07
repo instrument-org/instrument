@@ -480,7 +480,25 @@ function connectionError(
   }[reason];
   return {
     cause: error,
-    message: `${lead}${describeMcpFailure(error)}${said ? `\n${said}` : ""}`,
+    message: `${lead}${describeMcpFailure(error)}${wrote(said)}`,
     reason,
   };
+}
+
+/** How much of what a server wrote goes on its failure's first line. */
+const WROTE_CHARS = 200;
+
+/**
+ * What a server that stopped wrote, for the end of its failure. The last of
+ * it, where the reason usually is, goes on the failure's own line, which is
+ * all a card or a toast shows; all of it follows below when that is more.
+ */
+function wrote(said: string | undefined): string {
+  if (!said) {
+    return "";
+  }
+  const line = said.replaceAll(/\s+/g, " ");
+  return line.length > WROTE_CHARS
+    ? `; the server wrote: …${line.slice(-WROTE_CHARS)}\n${said}`
+    : `; the server wrote: ${line}`;
 }

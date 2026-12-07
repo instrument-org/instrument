@@ -217,7 +217,9 @@ function useAppMenu({
           return;
         }
         const failure = report.checks.find((check) => check.status === "fail");
-        toast.error(`Couldn’t connect ${name}`, { cause: failure?.detail });
+        toast.error(`Couldn’t connect ${name}`, {
+          cause: failure?.detail.split("\n")[0],
+        });
       },
     }),
   );

@@ -248,7 +248,28 @@ describe("withLocalMcpClient", () => {
 
     const { message, reason } = result._unsafeUnwrapErr();
     expect(reason).toBe("connect");
-    expect(message).toMatch(/needs the desktop app running$/);
+    expect(message.split("\n")).toEqual([
+      expect.stringMatching(/the server wrote: needs the desktop app running$/),
+    ]);
+  });
+
+  it("ends the failure's first line with the last of a long stderr, and has all of it below", async () => {
+    const result = await withLocalMcpClient({
+      launch: {
+        args: [
+          "-e",
+          "console.error('starting\\n' + 'log line\\n'.repeat(40) + 'the setting is off'); process.exit(1)",
+        ],
+        command: process.execPath,
+        env: {},
+      },
+      run: (client) => listMcpTools(client),
+    });
+
+    const [first, ...rest] = result._unsafeUnwrapErr().message.split("\n");
+    expect(first).toMatch(/log line the setting is off$/);
+    expect(first?.length).toBeLessThan(300);
+    expect(rest[0]).toBe("starting");
   });
 });
 

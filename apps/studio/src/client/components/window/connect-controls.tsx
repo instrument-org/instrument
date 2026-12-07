@@ -193,7 +193,9 @@ export function ConnectControls({
         const failed = report.checks.find((check) => check.status === "fail");
         // A missing key is asked for next, in the same place.
         if (failed && failed.name !== "credential") {
-          toast.error(`Couldn’t connect ${name}`, { cause: failed.detail });
+          toast.error(`Couldn’t connect ${name}`, {
+            cause: failed.detail.split("\n")[0],
+          });
         }
       },
     }),

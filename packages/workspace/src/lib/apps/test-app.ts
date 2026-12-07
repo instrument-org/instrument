@@ -155,7 +155,7 @@ export async function runAppTest({
         : {
             name: "canary",
             ...failure(
-              `Waiting on the user: ${waiting.text} Only the user can do this; ask with ${TOOL_NAMES.connectApp}, which shows them the steps.`,
+              `Not done yet: ${waiting.text}\nOnly the user can do this; ask with ${TOOL_NAMES.connectApp}, which shows them the steps.`,
             ),
           },
     );

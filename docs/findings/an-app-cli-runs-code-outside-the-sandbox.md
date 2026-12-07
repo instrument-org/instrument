@@ -1,6 +1,6 @@
 # An app's command line runs code outside the sandbox
 
-**Status:** open, found 2026-12-07 on Obsidian 1.15.1 (macOS 27). Nothing in the app refuses it yet.
+**Status:** accepted as outside the threat model ("What another app does for the agent"), found 2026-12-07 on Obsidian 1.15.1 (macOS 27).
 
 ## Context
 
@@ -22,8 +22,10 @@ answers `=> 3`. The same command can read or write any file the user can and sta
 
 **The class is wider than Obsidian.** Any program a chat can start that hands its arguments to an app running outside the sandbox (over a socket, Apple events, a URL scheme, a local HTTP server) carries the app's reach, not the sandbox's. `osascript` is already held to the Mac app grants for this reason (`agent-sandbox.md`).
 
-## What might resolve it
+## What was weighed
 
 - Refuse the app's code-running subcommands by reading the command line (`eval`, `plugin:install`, `dev:*`), as the shell already reads other commands' operands. Cheap, and leaves the reading and writing commands, which reach only the vault, which the user chose to expose by turning the command line on.
 - Hold the socket closed in the native profiles unless the chat has the app granted, as a Mac app is asked for with `ask_permission`, so turning the CLI on in Obsidian does not open it to every chat without a card.
 - Both: the grant decides whether the app is reachable at all, and the refusal keeps a granted app from being a way out.
+
+None was taken. A refusal list is per app and per version, and the socket rule holds only for an app that listens on a file in the home folder, while one on a loopback port is reachable under the network access the threat model already leaves open. The person turning on an app's command line, and connecting it, is the consent.

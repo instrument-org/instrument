@@ -35,7 +35,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The agent's filesystem work stalls the window, and not by blocking it](agent-filesystem-work-stalls-the-window.md): contained: every agent shell runs in a worker thread since 57faeef2c (`packages/workspace/src/lib/bash-worker/`), which takes this stall off main;
 - [Agent prompt surface: what we measured, and what is still open](agent-prompt-surface-review.md): open items, measured once.
 - [Agent tool surface: gaps against three reference harnesses](agent-tool-surface-review.md): partly overtaken, not re-audited in full.
-- [An app's command line runs code outside the sandbox](an-app-cli-runs-code-outside-the-sandbox.md): open, found 2026-12-07 on Obsidian 1.15.1 (macOS 27).
+- [An app's command line runs code outside the sandbox](an-app-cli-runs-code-outside-the-sandbox.md): accepted as outside the threat model ("What another app does for the agent"), found 2026-12-07 on Obsidian 1.15.1 (macOS 27).
 - [An entitlement that signs, notarizes, and will not launch](an-entitlement-that-notarizes-and-will-not-launch.md): resolved, and the capability shipped: backed out, then re-landed on an embedded provisioning profile in b0be0007f (`v1.6.14-beta.3`), with `verify-packaged-a...
 - [Reloading the app destroys every in-app browser page](app-reload-destroys-the-in-app-browser.md): contained.
 - [Apple's Foundation Models cannot run the product](apple-foundation-models-cannot-run-the-product.md): closed, measured 2026-10-07 on macOS 27.0.1 with the on-device model ("AFM 3 Core Advanced", 8,192-token context).

@@ -193,7 +193,10 @@ export type WireResult = Pick<
 export type WorkerConfig = Pick<
   WorkspaceConfig,
   (typeof WORKER_CONFIG_KEYS)[number]
->;
+> & {
+  /** `mayScheduleChats` as main answered it for this command. */
+  schedulesChats: boolean;
+};
 
 /** The error a `WireError` was made from, as near as one can be rebuilt. */
 export function fromWireError({

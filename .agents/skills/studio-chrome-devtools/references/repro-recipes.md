@@ -15,7 +15,7 @@ If what you need isn't visible there, a new scenario is usually cheaper than a o
 
 Only type into the composer when the composer _is_ the thing under test. To get a prompt in front of an agent, `rpc workspace.message.create` (main SKILL.md) skips the entire input path and hands back the session id you will want afterwards.
 
-`chrome-devtools fill <uid> <text>` writes the DOM directly. Studio's composer is a ProseMirror editor (`prompt-editor.tsx`) that owns its document, so a raw DOM write is not a reliable way in: the send button can stay disabled even though the editor visually shows your text. Symptom: `fill` "succeeds" but nothing is sent and the button reports `disabled: true`.
+`chrome-devtools fill <pageId> <uid> <text>` writes the DOM directly. Studio's composer is a ProseMirror editor (`prompt-editor.tsx`) that owns its document, so a raw DOM write is not a reliable way in: the send button can stay disabled even though the editor visually shows your text. Symptom: `fill` "succeeds" but nothing is sent and the button reports `disabled: true`.
 
 `composer.type(text)`, `composer.send(text)` and `composer.clear()` in a `run` use real keys, so the editor sees the change:
 

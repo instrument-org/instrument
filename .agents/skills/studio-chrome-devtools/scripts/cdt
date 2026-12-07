@@ -14,11 +14,27 @@
 # a telemetry banner the agent then had to read around.
 #
 #   cdt list_pages
-#   cdt performance_start_trace --reload true --autoStop true
+#   cdt performance_start_trace 1 --reload true --autoStop true
+#   cdt --workspace documents --as mine list_pages
+#
+# studio-drive's instance flags (--workspace, --clean-room, --scenario, --as,
+# --port) go first and pick the instance, as they do on every studio-drive
+# command.
 #
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+instance=()
+while [[ $# -gt 1 ]]; do
+  case "$1" in
+    --workspace | --clean-room | --scenario | --as | --port)
+      instance+=("$1" "$2")
+      shift 2
+      ;;
+    *) break ;;
+  esac
+done
 
 CDT=(
   env
@@ -29,11 +45,12 @@ CDT=(
 
 # Fails with its own message when nothing is running for this checkout, which is
 # the right place for that to be answered.
-browser_url="http://127.0.0.1:$(node "${HERE}/studio-drive.mjs" port)"
+browser_url="http://127.0.0.1:$(node "${HERE}/studio-drive.mjs" port ${instance[@]+"${instance[@]}"})"
 
-# The daemon outlives invocations, so this is usually a no-op and its failure is
-# usually "already running". Held back rather than swallowed: if the command
-# below also fails, the reason is probably here.
+# The daemon outlives invocations and `start` restarts it, dropping whatever it
+# held (a trace being recorded, the selected page), so it starts only when it is
+# not already pointed at this instance. A start failure is held back rather
+# than swallowed: if the command below also fails, the reason is probably here.
 #
 # `--allowUnrestrictedPaths` because without it every file-writing tool is
 # confined to the OS temp directory, which is not where anything here writes:
@@ -42,9 +59,12 @@ browser_url="http://127.0.0.1:$(node "${HERE}/studio-drive.mjs" port)"
 # the trace away. The restriction is there for a client reached over a network;
 # this one is a local shell driving a local dev build.
 start_failed=""
-start_output="$("${CDT[@]}" start \
-  --browserUrl "${browser_url}" \
-  --allowUnrestrictedPaths 2>&1)" || start_failed=1
+start_output=""
+if [[ "$("${CDT[@]}" status 2>&1)" != *"\"--browser-url=${browser_url}\""* ]]; then
+  start_output="$("${CDT[@]}" start \
+    --browserUrl "${browser_url}" \
+    --allowUnrestrictedPaths 2>&1)" || start_failed=1
+fi
 
 status=0
 "${CDT[@]}" "$@" || status=$?

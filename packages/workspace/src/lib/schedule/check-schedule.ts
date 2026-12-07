@@ -103,7 +103,8 @@ function unknownKeys(value: object): string[] {
     if (!Array.isArray(list)) {
       return;
     }
-    for (const [index, each] of list.entries()) {
+    const items: readonly unknown[] = list;
+    for (const [index, each] of items.entries()) {
       if (typeof each === "object" && each !== null) {
         for (const field of Object.keys(each)) {
           if (!RULE_KEYS.has(field) && !IGNORED_KEYS.has(field)) {

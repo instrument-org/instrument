@@ -44,8 +44,14 @@ import {
 /** How many of a category's apps its shelf shows: three down each of three columns. */
 export const SHELF_SHOWN = 9;
 
+/** How many columns of rows the Apps page draws. */
+export type RowColumnCount = 1 | 2 | 3;
+
 /** The narrowest the Apps page's column is drawn three across at, in layout pixels. */
-const THREE_ACROSS_WIDTH = 720;
+const THREE_ACROSS_WIDTH = 900;
+
+/** The narrowest the Apps page's column is drawn two across at, in layout pixels. */
+const TWO_ACROSS_WIDTH = 600;
 
 /**
  * The width of the element `ref` holds, in layout pixels (`offsetWidth`, so
@@ -74,10 +80,20 @@ export function useLayoutWidth(ref: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-/** How many columns of rows a page this wide draws: three, or one beside a chat. Three while it is unmeasured. */
-export function rowColumnsFor(width: number): 1 | 3 {
-  return width > 0 && width < THREE_ACROSS_WIDTH ? 1 : 3;
+/** How many columns of rows a page this wide draws: three, two, or one beside a chat. Three while it is unmeasured. */
+export function rowColumnsFor(width: number): RowColumnCount {
+  if (width === 0 || width >= THREE_ACROSS_WIDTH) {
+    return 3;
+  }
+  return width >= TWO_ACROSS_WIDTH ? 2 : 1;
 }
+
+/** Grid columns for each count, written out whole so Tailwind finds them. */
+const GRID_COLUMNS = {
+  1: "",
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+} satisfies Record<RowColumnCount, string>;
 
 /**
  * Rows in columns, a hairline under each but the last of its column: filled
@@ -90,7 +106,7 @@ export function RowColumns({
   rows,
 }: {
   across?: boolean;
-  columns: 1 | 3;
+  columns: RowColumnCount;
   rows: ((isLast: boolean) => ReactNode)[];
 }) {
   if (across) {
@@ -102,7 +118,9 @@ export function RowColumns({
           // The row above one under the pointer is a whole line back.
           columns === 3
             ? "grid-cols-3 [&>*:has(+*+*+*:hover)_[data-row-edge]]:border-transparent"
-            : HIDE_EDGE_ABOVE_HOVER,
+            : columns === 2
+              ? "grid-cols-2 [&>*:has(+*+*:hover)_[data-row-edge]]:border-transparent"
+              : HIDE_EDGE_ABOVE_HOVER,
         )}
       >
         {rows.map((row, index) =>
@@ -113,7 +131,7 @@ export function RowColumns({
   }
   const perColumn = Math.ceil(rows.length / columns);
   return (
-    <div className={cn("grid gap-x-8", columns === 3 ? "grid-cols-3" : "")}>
+    <div className={cn("grid gap-x-8", GRID_COLUMNS[columns])}>
       {Array.from({ length: columns }, (_, column) => {
         const inColumn = rows.slice(
           column * perColumn,
@@ -304,7 +322,7 @@ export function RowSkeletons({
   columns,
   count,
 }: {
-  columns: 1 | 3;
+  columns: RowColumnCount;
   count: number;
 }) {
   return (

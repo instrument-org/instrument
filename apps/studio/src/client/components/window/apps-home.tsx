@@ -21,6 +21,7 @@ import {
   IconPile,
   RowColumns,
   rowColumnsFor,
+  type RowColumnCount,
   RowPill,
   RowSkeletons,
   SHELF_SHOWN,
@@ -256,11 +257,13 @@ export function AppsHome({
     .filter((entry) => planOfApp(entry) !== undefined)
     .toSorted((a, b) => aiOrder(a.slug) - aiOrder(b.slug));
 
-  // The page's column, three rows across where it is wide and one beside a
-  // chat.
+  // The page's column, three rows across where it is wide, two where it is
+  // narrower, and one beside a chat.
   const columnRef = useRef<HTMLDivElement>(null);
   const width = useLayoutWidth(columnRef);
   const columns = rowColumnsFor(width);
+  // Three down each column.
+  const shelfShown = columns * 3;
 
   const entryIcon = (entry: CatalogEntry, icon?: string) => (
     <AppIcon
@@ -454,10 +457,7 @@ export function AppsHome({
                   <section key={id}>
                     <ShelfHead>{appsPartLabel(id)}</ShelfHead>
                     <div className="mt-2.5">
-                      <RowSkeletons
-                        columns={columns}
-                        count={columns === 3 ? SHELF_SHOWN : 3}
-                      />
+                      <RowSkeletons columns={columns} count={shelfShown} />
                     </div>
                   </section>
                 ))}
@@ -467,7 +467,7 @@ export function AppsHome({
             <ShelfGroup key={group.label} title={group.label}>
               {group.categories.map((id) => {
                 const entries = inCategory(id);
-                const shown = entries.slice(0, columns === 3 ? SHELF_SHOWN : 3);
+                const shown = entries.slice(0, shelfShown);
                 return (
                   <section key={id}>
                     <ShelfHead
@@ -503,7 +503,11 @@ export function AppsHome({
           <div
             className={cn(
               "mt-5 grid gap-3",
-              columns === 3 ? "grid-cols-3" : "grid-cols-1",
+              columns === 3
+                ? "grid-cols-3"
+                : columns === 2
+                  ? "grid-cols-2"
+                  : "grid-cols-1",
             )}
           >
             {shelfGroups
@@ -1168,7 +1172,8 @@ function OpenPill({
  * The services found here and not set up, on a card of their own under its
  * heading, which folds it away for good on this computer: the first five
  * across three columns and the rest as one more cell, a pile of their icons
- * that opens the whole list. Beside a chat, one column of three.
+ * that opens the whole list. Two lines of two where the page is narrower, and
+ * beside a chat, one column of three.
  */
 function ReadyCard({
   columns,
@@ -1176,13 +1181,13 @@ function ReadyCard({
   ready,
   rowFor,
 }: {
-  columns: 1 | 3;
+  columns: RowColumnCount;
   onOpenAll: () => void;
   ready: ReadyService<CatalogEntry>[];
   rowFor: (service: ReadyService<CatalogEntry>) => Row;
 }) {
   const [isOpen, setIsOpen] = useAtom(readyOpenAtom);
-  const places = columns === 3 ? 6 : 3;
+  const places = columns === 1 ? 3 : columns * 2;
   const shown = readyShownFirst(
     ready,
     ready.length > places ? places - 1 : places,

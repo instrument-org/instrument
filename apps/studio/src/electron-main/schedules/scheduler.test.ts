@@ -1,5 +1,3 @@
-import "temporal-polyfill/global";
-
 import {
   type ChatId,
   type DeviceId,
@@ -15,6 +13,10 @@ import {
   type ScheduledRunPart,
   type SchedulerDeps,
 } from "./scheduler";
+import { Temporal } from "temporal-polyfill";
+
+// Electron's V8 has Temporal; the Node that runs the tests has none.
+if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
 
 const THIS_DEVICE = "dev_7Q2M4K9X" as DeviceId;
 const NEWS = "2026-12-01-morning-news" as ChatId;

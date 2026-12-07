@@ -1,4 +1,5 @@
 import { cn } from "@/client/lib/utils";
+import { StarIcon } from "@phosphor-icons/react/Star";
 import {
   closeArrivingMarkdown,
   withoutArrivingInlineOpener,
@@ -86,10 +87,11 @@ const staysWhole = (cell: string, column: number) =>
 const alignClass = (align: Alignment) =>
   align === "right" ? "text-right" : align === "center" ? "text-center" : "";
 
-/** The small mark after the picked option's name. */
+/** The small mark after the picked option's name, which is all that marks it. */
 function PickTag() {
   return (
     <span className="reply-pick-tag" data-slot="pick-tag">
+      <StarIcon aria-hidden weight="fill" />
       Pick
     </span>
   );

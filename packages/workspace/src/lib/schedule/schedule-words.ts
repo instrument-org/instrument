@@ -234,19 +234,27 @@ export function scheduleWords(rule: ScheduleRule): string {
     return "On a custom schedule";
   }
   // The start and the dates added to it: one time, or a list of dates.
-  // An override on the start only names it, so each time counts once.
-  const times = [
+  // An override on the start only names it, so each time counts once, and
+  // a skipped start counts not at all.
+  const skipped = new Set(
+    Object.entries(rule.recurrenceOverrides ?? {})
+      .filter(([, override]) => override.excluded === true)
+      .map(([at]) => T.PlainDateTime.from(at).toString()),
+  );
+  const kept = [
     ...new Map(
       [rule.start, ...added.map(([at]) => at)].map((at) => {
         const time = T.PlainDateTime.from(at);
         return [time.toString(), time] as const;
       }),
     ).values(),
-  ];
+  ].filter((time) => !skipped.has(time.toString()));
+  const times = kept.length > 0 ? kept : [first];
   const at = new Set(times.map((time) => clock(time.hour, time.minute)));
   const time = at.size === 1 ? ` at ${[...at][0] ?? ""}` : "";
-  if (times.length === 1) {
-    return `Once, ${MONTHS[first.month - 1] ?? ""} ${first.day.toString()}${time}`;
+  const [only] = times;
+  if (times.length === 1 && only) {
+    return `Once, ${MONTHS[only.month - 1] ?? ""} ${only.day.toString()}${time}`;
   }
   return `On ${times.length.toString()} days${time}`;
 }

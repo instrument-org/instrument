@@ -34,7 +34,6 @@ import { useComputerVolumes } from "./computer-volumes";
 import { useDeleteChat } from "./delete-chat";
 import { useTabPictures } from "./hover-pictures";
 import { useFileTabTitles } from "./file-tab-titles";
-import { usePageDialogTargets } from "./browser-page-dialog";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
 import {
   MediaMarkIcon,
@@ -142,7 +141,6 @@ export function PaneTabs({
   );
   const captures = usePageCaptures();
   const media = usePageMedia();
-  const dialogTargets = usePageDialogTargets();
   const pictures = useTabPictures(tabs);
   const { data: chats } = useQuery(chatListOptions());
   const driven = useTargetsAgentActivity(
@@ -239,12 +237,10 @@ export function PaneTabs({
           )
         : undefined;
     // A page a chat waits on the person in wears the asking bubble in place
-    // of its favicon, as the page's banner does, and so does a page waiting
-    // on a dialog of its own, which a browser marks on a tab behind.
+    // of its favicon, as the page's banner does.
     const isWaiting = waiting.has(tab.id);
     const target =
       (tab.kind === "page" && parseBrowserTargetId(tab.id)) || undefined;
-    const isDialogWaiting = target !== undefined && dialogTargets.has(target);
     // What its page plays, after its name, where Chromium puts it.
     const mediaMark =
       target === undefined ? undefined : mediaMarkOf(media, [target]);
@@ -256,7 +252,7 @@ export function PaneTabs({
           using={capture.using}
         />
       );
-    } else if (isWaiting || isDialogWaiting) {
+    } else if (isWaiting) {
       icon = <ChatAskIcon className="size-3.5 shrink-0" />;
     } else if (tab.kind === "page") {
       icon = (
@@ -343,7 +339,11 @@ export function PaneTabs({
                   <MediaMarkIcon className="size-3.5" mark={mediaMark} />
                 </span>
               ) : (
-                <PageSoundButton className="size-4" targetId={target} />
+                // The X's 20px box and hover.
+                <PageSoundButton
+                  className="size-5 hover:bg-foreground/10"
+                  targetId={target}
+                />
               ),
           }
         : {}),

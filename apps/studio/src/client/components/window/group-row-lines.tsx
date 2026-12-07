@@ -304,7 +304,9 @@ export function GroupRowLines({
             isHeld={isCloseShown}
             resting={
               (mediaMark || pin?.isPinned) && (
-                <>
+                // Spaced as the controls are, so the speaker and the pin stay
+                // put as they turn into them.
+                <span className="flex items-center gap-0.5">
                   {mediaMark && (
                     // A 24px box as the pin's, which it stands before.
                     <span className="-my-0.5 grid size-6 place-items-center text-foreground/45">
@@ -323,7 +325,7 @@ export function GroupRowLines({
                       />
                     </span>
                   )}
-                </>
+                </span>
               )
             }
           />

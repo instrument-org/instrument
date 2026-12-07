@@ -1066,17 +1066,19 @@ function Tab({
       ) : (
         // A name that does not fit fades out at its end, selected or not:
         // an ellipsis reads as a different name. It runs to the tab's end
-        // until its X shows, when the fade moves in clear of the X.
+        // until its X shows, when the fade moves in clear of the X. A badge
+        // after it already stands clear of the X, so it runs up to the badge.
         <FadeTitle
           className={cn(
             "min-w-0 flex-1",
-            tab.chord !== undefined
-              ? "title-fade-under-close"
-              : isClosable &&
+            !tab.badge &&
+              (tab.chord !== undefined
+                ? "title-fade-under-close"
+                : isClosable &&
                   density !== "icon" &&
                   (isSelected
                     ? "title-fade-under-close"
-                    : "group-hover/pane-tab:title-fade-under-close"),
+                    : "group-hover/pane-tab:title-fade-under-close")),
             tab.isWorking && "brand-shiny-text",
           )}
         >

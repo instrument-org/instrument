@@ -435,6 +435,9 @@ function streamStep({
               forkPoint: session.forkPoint,
               leaf: session.leaf,
               seen: session.seen,
+              ...(session.seenAtForkPoint && {
+                seenAtForkPoint: session.seenAtForkPoint,
+              }),
             }),
           );
           if (key !== undefined) {

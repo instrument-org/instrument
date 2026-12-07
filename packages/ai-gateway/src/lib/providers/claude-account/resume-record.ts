@@ -33,6 +33,11 @@ const ResumeRecordSchema = z.object({
   leaf: z.string(),
   /** A fingerprint of each of our messages the step answered, in order. */
   seen: z.array(z.string()),
+  /**
+   * The fingerprints the transcript holds at `forkPoint`, when fewer than
+   * `seen`: what was said beside the step's tool results comes after it.
+   */
+  seenAtForkPoint: z.array(z.string()).optional(),
 });
 
 export type ResumeRecord = z.output<typeof ResumeRecordSchema>;

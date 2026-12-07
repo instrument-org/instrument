@@ -19,6 +19,8 @@ import { ClaudeCodeSession, loadAgentSdk } from "./session";
 
 /** What the fake Claude Code below was started with, and what it was sent. */
 const cli = vi.hoisted(() => ({
+  /** What PostToolBatch hooks added beside the results, as the model reads it. */
+  besideResults: [] as string[],
   inputs: [] as unknown[],
   options: undefined as Options | undefined,
   output: [] as unknown[],
@@ -38,6 +40,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
     prompt: AsyncIterable<unknown>;
   }) => {
     cli.options = options;
+    cli.besideResults = [];
     cli.inputs = [];
     cli.output = [];
     void (async () => {
@@ -83,6 +86,14 @@ async function runHooks(event: HookEvent, input: HookInput) {
       ),
     ),
   );
+  for (const output of outputs) {
+    if ("hookSpecificOutput" in output) {
+      const added = output.hookSpecificOutput;
+      if (added && "additionalContext" in added && added.additionalContext) {
+        cli.besideResults.push(added.additionalContext);
+      }
+    }
+  }
   return outputs.some((output) => "continue" in output && !output.continue);
 }
 
@@ -144,36 +155,41 @@ async function pendingCall(session: ClaudeCodeSession, toolUseId: string) {
   return { done };
 }
 
+function bashSession() {
+  return new ClaudeCodeSession(
+    "chat",
+    {
+      builtInTools: [],
+      configDir: undefined,
+      effort: undefined,
+      executablePath: "claude",
+      modelId: "claude-haiku-5.5",
+      systemPrompt: "",
+      tools: [
+        {
+          description: "Run a command",
+          inputSchema: { type: "object" },
+          name: "bash",
+          type: "function",
+        },
+      ],
+    },
+    () => {},
+  );
+}
+
 it.each([
   { output: { type: "error-text", value: "The user stopped this." } },
   { output: { type: "text", value: "done" } },
 ] satisfies Pick<LanguageModelV4ToolResultPart, "output">[])(
-  "ends the turn on a $output.type result and sends the message after it as its own turn",
+  "says text that came in after a $output.type result beside it and goes on with the turn",
   async ({ output }) => {
-    const session = new ClaudeCodeSession(
-      "chat",
-      {
-        builtInTools: [],
-        configDir: undefined,
-        effort: undefined,
-        executablePath: "claude",
-        modelId: "claude-haiku-5.5",
-        systemPrompt: "",
-        tools: [
-          {
-            description: "Run a command",
-            inputSchema: { type: "object" },
-            name: "bash",
-            type: "function",
-          },
-        ],
-      },
-      () => {},
-    );
+    const session = bashSession();
+    session.beginStep(["first", "note"]);
     const call = await pendingCall(session, "toolu_1");
     await session.continueWith({
       followedBy: [
-        { content: [{ text: "what happened?", type: "text" }], role: "user" },
+        { content: [{ text: "keep going", type: "text" }], role: "user" },
       ],
       kind: "tool-results",
       results: [
@@ -186,19 +202,56 @@ it.each([
       ],
     });
     await call.done;
-    await vi.waitFor(() => expect(cli.inputs).toHaveLength(1));
-    expect(cli.inputs).toMatchObject([
-      {
-        message: {
-          content: [{ text: "what happened?", type: "text" }],
-          role: "user",
-        },
-        type: "user",
-      },
-    ]);
+    expect(cli.besideResults).toEqual(["keep going"]);
+    expect(cli.inputs).toEqual([]);
+    expect(cli.output).toMatchObject([{ type: "assistant" }]);
+    expect(session.seenAtForkPoint).toEqual(["first"]);
     session.close();
   },
 );
+
+it("ends the turn on the results and sends a message with a file after them as its own turn", async () => {
+  const session = bashSession();
+  const call = await pendingCall(session, "toolu_1");
+  const continued = session.continueWith({
+    followedBy: [
+      {
+        content: [
+          { text: "this one", type: "text" },
+          {
+            data: { data: "aGk=", type: "data" },
+            mediaType: "image/png",
+            type: "file",
+          },
+        ],
+        role: "user",
+      },
+    ],
+    kind: "tool-results",
+    results: [
+      {
+        output: { type: "text", value: "done" },
+        toolCallId: "toolu_1",
+        toolName: "bash",
+        type: "tool-result",
+      },
+    ],
+  });
+  await call.done;
+  await continued;
+  expect(cli.besideResults).toEqual([]);
+  await vi.waitFor(() => expect(cli.inputs).toHaveLength(1));
+  expect(cli.inputs).toMatchObject([
+    {
+      message: {
+        content: [{ text: "this one", type: "text" }, { type: "image" }],
+        role: "user",
+      },
+      type: "user",
+    },
+  ]);
+  session.close();
+});
 
 it("remembers the notes it was given since its turn began", () => {
   const session = new ClaudeCodeSession(

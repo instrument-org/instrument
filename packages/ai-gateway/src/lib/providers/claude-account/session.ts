@@ -23,7 +23,11 @@ import {
   historyFrameTaken,
   type MessageSource,
 } from "./cli-messages";
-import { type Continuation, transientPrintsOf } from "./continuation";
+import {
+  type Continuation,
+  isTransient,
+  transientPrintsOf,
+} from "./continuation";
 import { claudeCodeEnvironment } from "./environment";
 import { type ReplayFrame, toolResultToMCP, turnContent } from "./prompt";
 import { SESSION_CWD } from "./resume-record";
@@ -37,10 +41,12 @@ const TOOL_USE_ID_META = "claudecode/toolUseId";
 
 /**
  * What the model reads where a turn ends on tool results, as Claude Code
- * notes it inside each result: `hook stopped continuation: <this>`. The
- * message it promises comes right after the results, in the same user turn.
+ * notes it beside them: `PostToolBatch hook stopped continuation: <this>`.
+ * The message it promises comes right after the results. Models read a hook
+ * that stops as told to stop, so it says the job goes on.
  */
-const END_TURN_REASON = "A new message follows these results.";
+const END_TURN_REASON =
+  "The job is not over. A message follows these results; read it with them and carry on.";
 
 /**
  * The Agent SDK's `query`, loaded the first time a session starts rather
@@ -125,11 +131,22 @@ export class ClaudeCodeSession implements MessageSource {
   /** Whether `close` ended this process, rather than it ending by itself. */
   closed = false;
   /**
+   * The fingerprints of what this step's transcript holds at `forkPoint`,
+   * when that is less than `seen`: messages said beside tool results go in
+   * after the last result Claude Code reports, which is where a branch forks.
+   */
+  seenAtForkPoint: string[] | undefined;
+  /**
    * Whether Claude Code ends its turn once the tool calls it waits on are
    * answered, instead of asking the model about their results. Set while a
    * message that came in after those results waits to go in as the next turn.
    */
   private endTurnAfterTools = false;
+  /**
+   * Text that came in after the tool results Claude Code waits on, said
+   * beside them once they are all answered, in the same turn.
+   */
+  private besideTools: string | undefined;
   private idleTimer: NodeJS.Timeout | undefined;
   private readonly input = new Pushable<SDKUserMessage | AssistantFrame>();
   private readonly query: Query;
@@ -190,12 +207,26 @@ export class ClaudeCodeSession implements MessageSource {
           PostToolBatch: [
             {
               hooks: [
-                () =>
-                  Promise.resolve(
-                    this.endTurnAfterTools
-                      ? { continue: false, stopReason: END_TURN_REASON }
-                      : {},
-                  ),
+                () => {
+                  if (this.endTurnAfterTools) {
+                    return Promise.resolve({
+                      continue: false,
+                      stopReason: END_TURN_REASON,
+                    });
+                  }
+                  const additionalContext = this.besideTools;
+                  this.besideTools = undefined;
+                  return Promise.resolve(
+                    additionalContext === undefined
+                      ? {}
+                      : {
+                          hookSpecificOutput: {
+                            additionalContext,
+                            hookEventName: "PostToolBatch" as const,
+                          },
+                        },
+                  );
+                },
               ],
             },
           ],
@@ -323,6 +354,8 @@ export class ClaudeCodeSession implements MessageSource {
     this.leaf = undefined;
     this.replied = false;
     this.seen = seen;
+    this.seenAtForkPoint = undefined;
+    this.besideTools = undefined;
     this.touch();
   }
 
@@ -375,12 +408,27 @@ export class ClaudeCodeSession implements MessageSource {
       this.send(turnContent(continuation.messages));
       return;
     }
-    // A message sent while Claude Code waits on our tools would be folded
-    // into the last result's own text, where a model can take it for
-    // something the tool returned. So the turn ends on the results, and the
-    // message goes in after them as a turn of its own, which reaches the
-    // model beside them, as the user's.
+    // Text that came in after the results (a note, or what the user typed
+    // while the step ran) goes beside them through the hook that runs once
+    // they are all in, and the turn goes on: a turn that ends on them reads
+    // to the model as told to stop. A message with a file has no way in
+    // there, so the turn ends on the results and it goes in after them as a
+    // turn of its own.
     const { followedBy, results } = continuation;
+    const text = textOf(followedBy);
+    if (text !== undefined) {
+      this.besideTools = text;
+      this.seenAtForkPoint = this.seen.slice(
+        0,
+        this.seen.length -
+          followedBy.filter((message) => !isTransient(message)).length,
+      );
+      for (const part of results) {
+        this.resolveToolCall(part.toolCallId, toolResultToMCP(part.output));
+      }
+      this.noteGiven(followedBy, { newTurn: false });
+      return;
+    }
     this.endTurnAfterTools = followedBy.length > 0;
     try {
       for (const part of results) {
@@ -547,6 +595,20 @@ export class ClaudeCodeSession implements MessageSource {
     });
     return server;
   }
+}
+
+/**
+ * The text of messages that are only text, as one block said beside tool
+ * results, or nothing when there are none or one has a file.
+ */
+function textOf(messages: LanguageModelV4Message[]): string | undefined {
+  const blocks = turnContent(messages);
+  const texts = blocks.flatMap((block) =>
+    block.type === "text" ? [block.text] : [],
+  );
+  return blocks.length > 0 && texts.length === blocks.length
+    ? texts.join("\n\n")
+    : undefined;
 }
 
 export type TranscriptStart =

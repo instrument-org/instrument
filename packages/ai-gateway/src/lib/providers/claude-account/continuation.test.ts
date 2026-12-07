@@ -575,6 +575,39 @@ describe("planStep", () => {
     });
   });
 
+  it("sends what the parent's step was told beside its tool results along with the branch's own", async () => {
+    const working = [
+      ...chat,
+      callsTool("functions.bash:0"),
+      toolResult("functions.bash:0"),
+    ];
+    const told = [...working, user("keep it before your final reply")];
+    await expect(
+      planStep(
+        {
+          live: undefined,
+          parentRecord: found(
+            record(told, {
+              claudeSessionId: "chat",
+              forkPoint: "result-entry",
+              seenAtForkPoint: after(working).seen,
+            }),
+          ),
+          record: none,
+        },
+        splitPrompt([...told, user("the assignment")]),
+      ),
+    ).resolves.toEqual({
+      at: "result-entry",
+      from: "chat",
+      kind: "fork",
+      messages: [
+        user("keep it before your final reply"),
+        user("the assignment"),
+      ],
+    });
+  });
+
   it.each([
     [
       "has no fork point",

@@ -27,7 +27,7 @@ export type Restart = { kind: "restart"; reason: string };
  * and never counts toward what a process has seen, since the next request
  * leaves it out or says it differently.
  */
-function isTransient(message: LanguageModelV4Message) {
+export function isTransient(message: LanguageModelV4Message) {
   return message.providerOptions?.instrument?.transient === true;
 }
 
@@ -424,7 +424,10 @@ export async function planStep<
   if (parent.forkPoint === undefined) {
     return cold("fork", "the parent's record has no fork point");
   }
-  const branch = branchOf(parent, prompt);
+  const branch = branchOf(
+    { seen: parent.seenAtForkPoint ?? parent.seen },
+    prompt,
+  );
   if (!Array.isArray(branch)) {
     return cold("fork", `${branch.reason} (${read.missing} of its own)`);
   }

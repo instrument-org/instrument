@@ -316,7 +316,7 @@ describe("a service not yet connected", () => {
     expect(
       await screen.findByText("Mail, threads, labels, and drafts."),
     ).toBeTruthy();
-    expect(screen.getByText("Things to ask")).toBeTruthy();
+    expect(screen.getByText("Try asking")).toBeTruthy();
     expect(screen.getByText("What did my team send me today?")).toBeTruthy();
   });
 
@@ -442,9 +442,10 @@ describe("a service added as a Chrome extension", () => {
       {
         "added and its desktop app connected": [
           "1Password",
-          "Passwords, passkeys and cards, filled on any site.",
           "Browser extension · 1password.com",
           "[Open 1Password]",
+          "Passwords, passkeys and cards, filled on any site.",
+          "1PasswordFills passwords in this browser",
           "1Password",
           "Fills passwords in this browser",
           "[More for 1Password]",
@@ -452,8 +453,9 @@ describe("a service added as a Chrome extension", () => {
         ],
         "added with no desktop app": [
           "1Password",
-          "Passwords, passkeys and cards, filled on any site.",
           "Browser extension · 1password.com",
+          "Passwords, passkeys and cards, filled on any site.",
+          "1PasswordFills passwords in this browser",
           "1Password",
           "Fills passwords in this browser",
           "[More for 1Password]",
@@ -461,8 +463,9 @@ describe("a service added as a Chrome extension", () => {
         ],
         "added, its desktop app refusing this browser": [
           "1Password",
-          "Passwords, passkeys and cards, filled on any site.",
           "Browser extension · 1password.com",
+          "Passwords, passkeys and cards, filled on any site.",
+          "Connect the 1Password appFill passwords from the 1Password app without signing in again.Use without the appConnect",
           "Connect the 1Password app",
           "Fill passwords from the 1Password app without signing in again.",
           "[Use without the app]",
@@ -471,8 +474,9 @@ describe("a service added as a Chrome extension", () => {
         ],
         "not added": [
           "1Password",
-          "Passwords, passkeys and cards, filled on any site.",
           "Browser extension · 1password.com",
+          "Passwords, passkeys and cards, filled on any site.",
+          "Add 1Password to this browserFill your passwords on any site in Instrument’s browser.Add extension",
           "Add 1Password to this browser",
           "Fill your passwords on any site in Instrument’s browser.",
           "[Add extension]",
@@ -480,8 +484,9 @@ describe("a service added as a Chrome extension", () => {
         ],
         "turned off": [
           "1Password",
-          "Passwords, passkeys and cards, filled on any site.",
           "Browser extension · 1password.com",
+          "Passwords, passkeys and cards, filled on any site.",
+          "1PasswordTurned off",
           "1Password",
           "Turned off",
           "[More for 1Password]",
@@ -489,9 +494,10 @@ describe("a service added as a Chrome extension", () => {
         ],
         "used without its desktop app": [
           "1Password",
-          "Passwords, passkeys and cards, filled on any site.",
           "Browser extension · 1password.com",
           "[Open 1Password]",
+          "Passwords, passkeys and cards, filled on any site.",
+          "1PasswordFills passwords in this browser",
           "1Password",
           "Fills passwords in this browser",
           "[More for 1Password]",
@@ -613,7 +619,7 @@ describe("a service offering its Chrome extension beside its way in", () => {
   it("keeps the sign-in card and requests, and adds the extension's row", async () => {
     const { page, words } = await section([], []);
     expect(page).toContain("Connect Grammarly");
-    expect(page).toContain("Things to ask");
+    expect(page).toContain("Try asking");
     expect(page).not.toContain("vault");
     expect(words).toMatchInlineSnapshot(`
       [

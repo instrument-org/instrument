@@ -403,12 +403,6 @@ export function AppFront({
             <h1 className="truncate font-serif text-3xl leading-tight font-normal tracking-tight">
               {name}
             </h1>
-            {/* What the app is, in full: its row on the Apps page cuts it. */}
-            {entry?.tagline ? (
-              <p className="text-[15px] leading-6 text-foreground/80">
-                {entry.tagline}
-              </p>
-            ) : null}
             <p className="truncate text-[13px] leading-5 text-muted-foreground">
               {[
                 macApp !== undefined
@@ -462,6 +456,12 @@ export function AppFront({
             ) : null}
           </div>
         </div>
+        {/* What the app is, in full: its row on the Apps page cuts it. */}
+        {entry?.tagline ? (
+          <p className="mt-4 text-[15px] leading-6 text-foreground/80">
+            {entry.tagline}
+          </p>
+        ) : null}
 
         {plan ? (
           <AiAppAccounts
@@ -502,7 +502,7 @@ export function AppFront({
           ask it. */}
         {isSettingUp && isAskable && examples.length > 0 ? (
           <div className="mt-8">
-            <PageSection title="Things to ask">
+            <PageSection title="Try asking">
               <ul className="flex flex-col gap-1.5 pt-2">
                 {examples.map((example) => (
                   <li

@@ -1393,8 +1393,10 @@ const MarkdownShapedTable: Components["table"] = ({ children, node }) => {
     arrivingSource.slice(end).trim() === "";
   const fit = Number(node?.properties.dataFit ?? 0);
   const narrow = node?.properties.dataNarrow;
+  const columns = Number(node?.properties.dataColumns ?? 0);
   return (
     <MarkdownTable
+      {...(columns > 0 ? { columns } : {})}
       hasBars={!isArriving && node?.properties.dataBars !== undefined}
       isPictures={isPictureTable(node)}
       narrow={

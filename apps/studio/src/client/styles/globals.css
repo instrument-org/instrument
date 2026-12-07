@@ -2155,18 +2155,30 @@ code:has(> [data-stream-word]) {
    both gutters, which is what the floor subtracts to arrive back at the
    measure.
 
-   The cap is the whole room, which the table reaches by taking the slack past
-   the measure's trailing edge and then the spacer's. Up to there the table is
-   laid out at its own width; past it the cells wrap, which is what keeps one
-   long column from taking the whole viewport and pushing every other column
-   out of sight.
+   The cap is `--table-column-room` per column (`--table-columns`, which
+   `rehypeTableShape` counts), never under the measure and never over the
+   whole room, which the table reaches by taking the slack past the measure's
+   trailing edge and then the spacer's. Room past the measure is earned by
+   columns, not by text:
+   a column of sentences is as wide as its longest one, so a cap that text
+   could earn would give two columns of sentences the whole transcript and
+   lines of a hundred and more characters. Up to the cap the table is laid out
+   at its own width; past it the cells wrap.
    Scrolling is what is left when even the wrapped table does not fit, which is
    a table with too many columns rather than one with too much text. */
 .markdown-table-frame > table {
+  --table-column-room: 20rem;
+
   flex: 0 0 auto;
   width: max-content;
   min-width: calc(100% - 2 * var(--table-bleed));
-  max-width: 100%;
+  max-width: min(
+    100%,
+    max(
+      calc(100% - 2 * var(--table-bleed)),
+      calc(var(--table-columns, 1000) * var(--table-column-room))
+    )
+  );
   margin: 0;
 }
 

@@ -5,6 +5,8 @@ import { isShortCell, tableShape } from "./table-shape";
  * so the narrow-column forms are CSS at the block's own width
  * (`.markdown-table-frame` in globals.css):
  *
+ * - the table its number of columns as `data-columns`, which caps how far
+ *   past the prose measure it grows;
  * - each body cell its column's name as `data-label`, for a record's rows;
  * - a short cell, and a column name that is a short file chip, `data-short`,
  *   which keeps it on one line; an empty body cell `data-blank`;
@@ -105,6 +107,9 @@ function shape(table: HastNode) {
     }
   }
 
+  if (headCells.length > 0) {
+    table.properties = { ...table.properties, dataColumns: headCells.length };
+  }
   if (fit !== undefined) {
     table.properties = {
       ...table.properties,

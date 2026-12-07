@@ -1,5 +1,8 @@
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
+import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { rpcClient } from "@/client/rpc/client";
+import { PlayIcon } from "@phosphor-icons/react/Play";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -21,6 +24,7 @@ export function AppCapabilities({
   name,
   onMore,
   onPick,
+  onRun,
   shown = SHOWN,
   slug,
 }: {
@@ -31,6 +35,8 @@ export function AppCapabilities({
   onMore?: () => void;
   /** What a press on an action does with it. */
   onPick: (item: Capability) => void;
+  /** Runs a look-up that takes nothing it must be given, from a button on its row. */
+  onRun?: (item: Capability) => void;
   /** How many of a group show before the rest wait behind "Show more". */
   shown?: number;
   slug: string;
@@ -82,6 +88,7 @@ export function AppCapabilities({
               label="Look up"
               onMore={onMore}
               onPick={onPick}
+              onRun={onRun}
               shown={shown}
             />
           ) : null}
@@ -112,6 +119,7 @@ function Group({
   label,
   onMore,
   onPick,
+  onRun,
   shown: count,
 }: {
   hasDetails: boolean;
@@ -119,6 +127,7 @@ function Group({
   label: string;
   onMore: (() => void) | undefined;
   onPick: (item: Capability) => void;
+  onRun?: ((item: Capability) => void) | undefined;
   shown: number;
 }) {
   const [isAll, setIsAll] = useState(false);
@@ -150,6 +159,21 @@ function Group({
                 </span>
               ) : null}
             </button>
+            {onRun && item.runsAsIs ? (
+              <ToolbarTooltip label="Run">
+                <Button
+                  aria-label={`Run ${item.label}`}
+                  className="mr-1.5 size-7 text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+                  onClick={() => {
+                    onRun(item);
+                  }}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <PlayIcon />
+                </Button>
+              </ToolbarTooltip>
+            ) : null}
           </li>
         ))}
         {folds ? (

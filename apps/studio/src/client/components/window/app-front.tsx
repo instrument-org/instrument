@@ -216,9 +216,9 @@ export function AppFront({
   // opening it is what the page leads with.
   const isWeb = app?.type === "web";
   // Every action the app lists, open to try, behind Show more on the
-  // page's list of them.
+  // page's list of them and a look-up row's Run.
   const [isInspecting, setIsInspecting] = useState(false);
-  // The action the list opens on, when a card opened it.
+  // The action the list opens on, when a row's Run opened it.
   const [inspectingAction, setInspectingAction] = useState<string>();
   useModalBack(() => {
     setIsInspecting(false);
@@ -590,6 +590,10 @@ export function AppFront({
                 }}
                 onPick={(item) => {
                   putInBox(item.label);
+                }}
+                onRun={(item) => {
+                  setInspectingAction(item.name);
+                  setIsInspecting(true);
                 }}
                 shown={4}
                 slug={slug}

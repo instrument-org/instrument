@@ -95,8 +95,11 @@ export function ProjectDetailsModal() {
         }
       }}
       open
+      // Only the ones in use, as the workspace checks: a retired project and
+      // a record folded into this one (listed retired under its name) leave
+      // their names free.
       otherNames={projects.flatMap((each) =>
-        each.id === project.id ? [] : [each.name],
+        each.id === project.id || each.retired ? [] : [each.name],
       )}
       project={project}
     />

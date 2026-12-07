@@ -11,6 +11,12 @@ vi.mock("@/client/rpc/client", () => ({
     // A folder's path names the places the computer has.
     workspace: {
       computer: {
+        iCloudApp: {
+          queryOptions: () => ({
+            queryFn: () => null,
+            queryKey: ["iCloudApp"],
+          }),
+        },
         places: {
           queryOptions: () => ({
             queryFn: () => ({ pinned: [], volumes: [] }),

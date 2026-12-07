@@ -14,7 +14,7 @@ import { Input } from "@/client/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/client/components/ui/radio-group";
 import { joinHostPath } from "@/client/components/window/host-path";
 import {
-  PROJECT_COLORS,
+  projectColor,
   starterColor,
   starterIcon,
 } from "@/client/components/window/project-colors";
@@ -145,6 +145,9 @@ export function ProjectDialog(
     );
   }
   const { onChange, onDelete, onInstructions, project } = props;
+  // The color it is drawn in everywhere else, its name's where it has none
+  // of its own, so the sheet shows that one and keeps it unless changed.
+  const color = projectColor(project);
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       {/* Keyed by the project so opening a different one re-seeds the fields
@@ -155,7 +158,7 @@ export function ProjectDialog(
         editing={{ onDelete, onInstructions, project }}
         failure="Couldn’t change the project"
         initial={{
-          color: project.color ?? PROJECT_COLORS[8] ?? "#3b6ef6",
+          color,
           emoji: project.emoji ?? "",
           folders: project.folders ?? [],
           icon: project.icon ?? "",
@@ -164,7 +167,7 @@ export function ProjectDialog(
         key={project.id}
         onCommit={(chosen) =>
           onChange({
-            ...(chosen.color === project.color ? {} : { color: chosen.color }),
+            ...(chosen.color === color ? {} : { color: chosen.color }),
             ...(chosen.emoji === (project.emoji ?? "")
               ? {}
               : { emoji: chosen.emoji }),

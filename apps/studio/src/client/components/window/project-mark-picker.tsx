@@ -39,9 +39,9 @@ export function ColorRow({
   value?: string;
 }) {
   return (
-    // Eight to a row, each swatch taking an equal share of the width, so the
+    // Eight to a row, spread across the width from its left edge, so the
     // pale row sits square over the deep one and the two read as two families.
-    <div className="grid grid-cols-8 justify-items-center gap-2">
+    <div className="grid grid-cols-[repeat(8,auto)] justify-between gap-2">
       {PROJECT_COLORS.map((color) => (
         <button
           aria-label={`Color ${color}`}

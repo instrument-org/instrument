@@ -20,6 +20,12 @@ vi.mock("@/client/rpc/client", () => ({
     // A folder's path names the places the computer has.
     workspace: {
       computer: {
+        iCloudApp: {
+          queryOptions: () => ({
+            queryFn: () => null,
+            queryKey: ["iCloudApp"],
+          }),
+        },
         places: {
           queryOptions: () => ({
             queryFn: () => ({ pinned: [], volumes: [] }),
@@ -86,9 +92,7 @@ function editing(
       {...ways}
       open
       otherNames={[]}
-      // A project with no color of its own is offered one, which Save
-      // would hand back as a change.
-      project={{ color: "#3b6ef6", id: "prj_1", name: "Garden", ...project }}
+      project={{ id: "prj_1", name: "Garden", ...project }}
     />,
   );
   return ways;
@@ -199,6 +203,17 @@ describe("ProjectDialog", () => {
 
     await waitFor(() => {
       expect(onChange).toHaveBeenCalledWith({ folders: [{ path: GARDEN }] });
+    });
+  });
+
+  it("renames a project with no color of its own without giving it one", async () => {
+    const { onChange } = editing({ name: "Garden" });
+
+    fireEvent.change(nameField(), { target: { value: "Yard" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith({ name: "Yard" });
     });
   });
 

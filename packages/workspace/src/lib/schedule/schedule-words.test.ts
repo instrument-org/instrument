@@ -82,6 +82,16 @@ describe("scheduleWords", () => {
       "Once, Dec 7 at 8:00 AM",
     ],
     [
+      "a list of dates whose start was skipped",
+      {
+        recurrenceOverrides: {
+          "2026-12-07T08:00:00": { excluded: true },
+          "2026-12-17T08:00:00": { title: "Panthers vs. Tampa Bay" },
+        },
+      },
+      "Once, Dec 17 at 8:00 AM",
+    ],
+    [
       "a list of dates",
       {
         recurrenceOverrides: {

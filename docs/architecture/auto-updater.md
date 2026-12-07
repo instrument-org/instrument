@@ -93,7 +93,7 @@ The restart is the same request as a click on the update button, in its automati
 
 Linux is left out: the deb, rpm and pacman installs ask for a password, and the AppImage install moves the image the relaunch would start from.
 
-A restart the app makes for its own reasons (setup's folder step, switching workspaces, turning on dictation) goes the same way when an update is staged ([`relaunch.ts`](../../apps/studio/src/electron-main/lib/relaunch.ts)): it installs it in the automatic mode and comes back on the new version. A plain relaunch would hand the update to the installer on the way out while the old version started again beside it. When the install does not start, the restart goes ahead as usual.
+A restart the app makes for its own reasons (setup's folder step, switching workspaces, turning on dictation) goes the same way when an update is staged ([`relaunch.ts`](../../apps/studio/src/electron-main/lib/relaunch.ts)): it installs it in the automatic mode and comes back on the new version. A plain relaunch would hand the update to the installer on the way out while the old version started again beside it. When the install does not start, the restart goes ahead as usual. While setup is at its folder step, which opens no workspace, an update staged then installs at once, read every 30 seconds and tried once, so a build downloaded long ago and launched for the first time comes up on the current version without waiting for the person to step away.
 
 ### What the person is told
 

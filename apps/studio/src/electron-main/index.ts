@@ -28,6 +28,8 @@ import {
   openOutsideLink,
 } from "@/electron-main/lib/outside-links";
 import {
+  isSetupSettled,
+  readSetupState,
   setupStateKnown,
   setupStillAsks,
 } from "@/electron-main/lib/setup-state";
@@ -38,6 +40,7 @@ import {
 } from "@/electron-main/lib/idle-restart-policy";
 import {
   canRelaunch,
+  installStagedUpdateNow,
   setRestartUpdater,
   startAgainAfterQuit,
 } from "@/electron-main/lib/relaunch";
@@ -458,6 +461,23 @@ async function bootstrapPrimaryInstance() {
     }),
   );
   setRestartUpdater(updater);
+  // Setup's folder step has opened no workspace, so an update staged while it
+  // is up installs at once: there is nothing to lose, and a long-stale
+  // download would otherwise wait for the person to step away. Read on a
+  // timer, since a staged update's status is held back from the window for a
+  // day where it installs by itself. One try.
+  const installAtFolderStep = setInterval(() => {
+    if (isSetupSettled()) {
+      clearInterval(installAtFolderStep);
+    } else if (
+      updater.readiness().type === "ready" &&
+      readSetupState().step === "folder"
+    ) {
+      clearInterval(installAtFolderStep);
+      void installStagedUpdateNow();
+    }
+  }, 30_000);
+  installAtFolderStep.unref();
   if (process.env.DISABLE_AUTO_UPDATE_POLLING !== "true") {
     updater.pollForUpdates();
     powerMonitor.on("resume", updater.checkAfterWake);

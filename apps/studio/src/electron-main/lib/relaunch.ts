@@ -58,6 +58,17 @@ async function restartIntoStagedUpdate(
 }
 
 /**
+ * Install the staged update now, for a moment with nothing running to ask
+ * about; before boot starts the quit it reads as approved already. False,
+ * having changed nothing, when the install did not start.
+ */
+export function installStagedUpdateNow(): Promise<boolean> {
+  return restartIntoStagedUpdate(
+    () => approveQuitQuietly() || isQuitApproved(),
+  );
+}
+
+/**
  * Whether this run can bring itself back after quitting: every packaged
  * build, and a dev build only under the supervisor, not one a debugger's
  * launch config started by running electron-vite directly.
@@ -116,13 +127,7 @@ export async function restartNow(): Promise<boolean> {
   if (!canRelaunch()) {
     return false;
   }
-  // Nothing runs to ask about; before boot starts the quit it reads as
-  // approved already.
-  if (
-    await restartIntoStagedUpdate(
-      () => approveQuitQuietly() || isQuitApproved(),
-    )
-  ) {
+  if (await installStagedUpdateNow()) {
     return true;
   }
   if (app.isPackaged) {

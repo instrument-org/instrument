@@ -265,9 +265,8 @@ describe("a key beside the sign-in", () => {
       );
       return entry && directoryKeyWay(entry);
     };
-    // GitHub as listed has only its token; Linear's key has no page to make it.
-    expect([named("github"), named("linear")]).toEqual([undefined, undefined]);
-    serveGithubWithSignIn();
+    // Linear's key has no page to make it.
+    expect(named("linear")).toBeUndefined();
     expect(named("github")).toEqual({ keyName: "token" });
   });
 

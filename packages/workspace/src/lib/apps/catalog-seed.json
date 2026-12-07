@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T16:34:30.281Z",
-  "entriesHash": "4cbe208b628d6ad8",
+  "revision": "2026-12-07T17:54:07.320Z",
+  "entriesHash": "0a3a2112cef8e136",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -10963,7 +10963,7 @@
         "What changed in my repos this week?",
         "Which of my pull requests have new comments?"
       ],
-      "description": "GitHub exposes more agent-callable surface area than almost any service: a fully-specified REST API, a GraphQL API, the `gh` CLI, and a remote MCP server. The MCP server takes no client registered on the spot, so it signs in through Instrument's own GitHub App, which only admins have while it is tested; everyone else comes in through the REST API with a fine-grained personal access token.",
+      "description": "GitHub exposes more agent-callable surface area than almost any service: a fully-specified REST API, a GraphQL API, the `gh` CLI, and a remote MCP server. The MCP server takes no client registered on the spot, so it signs in through Instrument's own GitHub App; the REST API with a fine-grained personal access token is the other way in.",
       "domain": "github.com",
       "authMethods": [
         {
@@ -10974,7 +10974,7 @@
         {
           "type": "oauth2",
           "label": "OAuth 2.0",
-          "note": "Signs in to the MCP server through Instrument's own GitHub App, which only admins have while it is tested; the person picks the repositories it may use."
+          "note": "Signs in to the MCP server through Instrument's own GitHub App; the person picks the repositories it may use on GitHub's install page."
         }
       ],
       "interfaces": [
@@ -10983,10 +10983,8 @@
           "name": "GitHub MCP server",
           "endpoint": "https://api.githubcopilot.com/mcp/",
           "auth": "oauth-client",
-          "tokenExchange": "api",
-          "approval": {
-            "why": "Instrument's GitHub App is being tested before everyone gets it"
-          }
+          "clientId": "Iv23lidA5vS7haTDRBGh",
+          "tokenExchange": "api"
         },
         {
           "format": "openapi",

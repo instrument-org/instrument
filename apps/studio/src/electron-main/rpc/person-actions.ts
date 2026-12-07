@@ -133,11 +133,18 @@ const ROUTES: Record<string, Mapper> = {
     ({ enabled, site }) => `${onOff(enabled)} on ${site}`,
   ),
   // The model by its name alone: the rest of its address names the
-  // provider's setup on this computer.
-  "preferences.setDefaultModelURI": setting(
-    "Default model",
+  // provider's setup on this computer. Sending from a new chat saves the
+  // model it sent with, so only a save that changed it is kept.
+  "preferences.setDefaultModelURI": mapper(
     z.object({ modelURI: z.string() }),
-    ({ modelURI }) => modelURI.split("?")[0] ?? modelURI,
+    z.object({ changed: z.literal(true) }),
+    ({ modelURI }) => [
+      {
+        kind: "setting",
+        name: "Default model",
+        value: modelURI.split("?")[0] ?? modelURI,
+      },
+    ],
   ),
   "preferences.setDeveloperMode": setting(
     "Developer mode",

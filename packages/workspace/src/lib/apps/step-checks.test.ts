@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { type AppStep } from "./catalog";
@@ -92,7 +94,9 @@ describe("stepStates", () => {
         { fileReadable },
       ),
     ).toEqual(["done", "next", "later"]);
-    expect(asked).toEqual(["/home/mac-user/.config/op/config"]);
+    expect(asked).toEqual([
+      path.resolve("/home/mac-user", ".config/op/config"),
+    ]);
   });
 
   it("asks whether an app answers at the address a step names", async () => {

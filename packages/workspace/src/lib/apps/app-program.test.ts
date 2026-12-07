@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { expect, it } from "vitest";
 
 import { appProgramPath } from "./app-program";
@@ -21,7 +23,10 @@ const here = (over: Partial<Here> = {}): Here => ({
 
 it("gives the path of a listed program in an installed app its developer signed", async () => {
   expect(await appProgramPath(LISTED, "Calendar Pro", here())).toEqual({
-    path: "/Applications/Calendar Pro.app/Contents/Helpers/calendar-mcp",
+    path: path.join(
+      "/Applications/Calendar Pro.app",
+      "Contents/Helpers/calendar-mcp",
+    ),
   });
 });
 

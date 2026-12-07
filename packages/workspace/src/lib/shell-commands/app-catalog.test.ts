@@ -121,7 +121,7 @@ describe("app catalog", () => {
   // An app worked through its own command line has nothing to set up: the
   // entry says which command to run and what the user turns on first. The
   // snapshot keeps the exact lines the agent reads in review.
-  it("hands an app's own command line no set-up line", async () => {
+  it("sets an app reached by its own command line up on that command, and lists its steps", async () => {
     const text = await catalog("obsidian");
     expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`
       "obsidian  Obsidian  obsidian.md
@@ -129,7 +129,7 @@ describe("app catalog", () => {
           cli       obsidian
         auth: none needed
         docs: https://obsidian.md/help/cli
-        set up: none: Obsidian is an app on this computer, worked through its own command line: run \`obsidian help\` in bash and go from there.
+        set up: instrument app new obsidian --name 'Obsidian' --command obsidian, then ask with connect_app, whose card walks the user through the steps below that are not done. Connected, it is worked through its own command line in bash: \`obsidian help\`.
         steps the user takes first, in order:
           1. Install Obsidian. (done once the app md.obsidian is installed)
           2. Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password. (done once \`obsidian version\` exits 0 and no longer prints "not enabled")

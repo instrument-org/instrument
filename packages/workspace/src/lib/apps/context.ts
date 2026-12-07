@@ -41,7 +41,7 @@ export async function buildAppsContextText(): Promise<string> {
 
   const rows = apps.map(
     (app) =>
-      `- ${app.slug} (${app.name}${app.manifest.account ? `, signed in as ${app.manifest.account}` : ""}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${accountUnnamed(app, connections[app.slug]) ? ", account not named" : ""}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`,
+      `- ${app.slug} (${app.name}${app.manifest.account ? `, signed in as ${app.manifest.account}` : ""}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? `the \`${app.manifest.command}\` command on this computer` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${accountUnnamed(app, connections[app.slug]) ? ", account not named" : ""}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`,
   );
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);

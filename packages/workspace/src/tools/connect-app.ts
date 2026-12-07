@@ -17,6 +17,7 @@ import { type LocalMcpAppManifest } from "../lib/apps/manifest";
 import { describeLocalLaunch } from "../lib/apps/mcp/local-server";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
+import { runAppTest } from "../lib/apps/test-app";
 import {
   grokPlanRefusedLately,
   grokPlanSignedIn,
@@ -166,7 +167,12 @@ async function askFor(
     manifest,
     await readConnection(slug),
   );
-  const connected = isConnected(connection, manifestHash);
+  // A command's steps may all be done already, which only running its
+  // checks says: then it connects here, with no card.
+  const connected =
+    isConnected(connection, manifestHash) ||
+    (manifest.type === "cli" &&
+      (await runAppTest({ signal: AbortSignal.timeout(30_000), slug })).passed);
   // X's search runs on the Grok plan, which X asked for with none signed in
   // here asks for once a search needs it: its site is signed in already, or
   // an X tool was refused for want of the plan in this chat lately.

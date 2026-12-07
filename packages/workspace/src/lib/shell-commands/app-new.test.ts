@@ -152,6 +152,42 @@ describe("app new --auth basic", () => {
   });
 });
 
+describe("app new --command", () => {
+  it("writes an app worked through a program, with the Mac app the directory names for it", async () => {
+    const result = await app(
+      "new",
+      "obsidian",
+      "--name",
+      "Obsidian",
+      "--command",
+      "obsidian",
+    );
+    expect(result.stderr).toBe("");
+    expect(await manifestOf("obsidian")).toEqual({
+      command: "obsidian",
+      macApp: "md.obsidian",
+      service: "obsidian",
+      type: "cli",
+    });
+    expect(result.stdout).toContain("Ask with connect_app");
+  });
+
+  it("refuses a key, which a program on this computer never takes here", async () => {
+    const result = await app(
+      "new",
+      "notes-tool",
+      "--name",
+      "Notes Tool",
+      "--command",
+      "notes",
+      "--auth",
+      "bearer",
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("a command takes no --auth");
+  });
+});
+
 describe("app new --mac-app", () => {
   it("names the Mac app a local server drives", async () => {
     await app(

@@ -125,7 +125,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
   const start = `${APP_COMMAND.name} new ${entry.slug} --name '${entry.name}'`;
   const howTo =
     way.kind === "cli"
-      ? `none: ${entry.name} is an app on this computer, worked through its own command line: run \`${way.command} help\` in bash and go from there.`
+      ? `${start} --command ${way.command}, then ask with ${TOOL_NAMES.connectApp}, whose card walks the user through the steps below that are not done. Connected, it is worked through its own command line in bash: \`${way.command} help\`.`
       : way.kind === "extension"
         ? `none: ${entry.name} is a Chrome extension the user adds to ${APP_NAME}'s browser from its page in Apps, and it fills passwords there for the user. Nothing is set up for a chat, and its own pages are refused to you.`
         : way.kind === "mcp"
@@ -170,7 +170,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
         : `  auth: ${methods}`,
     ...(entry.docsUrl ? [`  docs: ${entry.docsUrl}`] : []),
     // A task sets nothing up, so it is given no line it cannot run.
-    `  set up: ${role === "chat" || way.kind === "extension" || way.kind === "cli" ? howTo : "by the chat, named in your needs fence"}`,
+    `  set up: ${role === "chat" || way.kind === "extension" ? howTo : "by the chat, named in your needs fence"}`,
     ...(steps.length > 0
       ? [
           "  steps the user takes first, in order:",
@@ -683,6 +683,7 @@ async function runNew(input: z.output<typeof NewInput>) {
     throw new Error("new needs --name '<Name>', the service's own name.");
   }
   const { api, local, mcp, web } = input;
+  const command = input.command?.trim();
   // The service it reaches, by slug, endpoint, or the site a web app is on,
   // and the apps already here for it: a second account of a service is
   // another app of that service, under the service's name.
@@ -702,16 +703,21 @@ async function runNew(input: z.output<typeof NewInput>) {
         );
   const name = siblings.length > 0 && entry ? entry.name : givenName;
   if (
-    [mcp, api, local, web].filter(Boolean).length === 0 &&
+    [mcp, api, local, web, command].filter(Boolean).length === 0 &&
     input.mac_app !== undefined
   ) {
     throw new Error(
       `--mac-app goes with --local: \`${APP_COMMAND.name} catalog <name>\` has the set-up line for a Mac app ${APP_NAME} reaches itself.`,
     );
   }
-  if ([mcp, api, local, web].filter(Boolean).length !== 1) {
+  if ([mcp, api, local, web, command].filter(Boolean).length !== 1) {
     throw new Error(
-      "new takes exactly one of --mcp <url>, --api <base-url>, --local <package>, or --web <url>.",
+      "new takes exactly one of --mcp <url>, --api <base-url>, --local <package>, --web <url>, or --command <program>.",
+    );
+  }
+  if (command && input.auth.length > 0) {
+    throw new Error(
+      "a command takes no --auth: it signs in its own way, on this computer.",
     );
   }
   // A web app the directory knows starts its sign-in where the directory
@@ -741,11 +747,12 @@ async function runNew(input: z.output<typeof NewInput>) {
     mcp !== undefined && !mcpEndpointListed(mcp)
       ? await mcpSignInSupport(mcp)
       : undefined;
-  const auth = web
-    ? undefined
-    : mcp !== undefined && input.auth.length === 0 && signInSupport === "open"
-      ? { kind: "none" as const }
-      : parseAuths(input.auth, local ? "mcp-local" : mcp ? "mcp" : "api");
+  const auth =
+    web || command
+      ? undefined
+      : mcp !== undefined && input.auth.length === 0 && signInSupport === "open"
+        ? { kind: "none" as const }
+        : parseAuths(input.auth, local ? "mcp-local" : mcp ? "mcp" : "api");
   const headers = Object.fromEntries(
     input.header.map((header) => {
       const [key, ...valueParts] = header.split(":");
@@ -787,40 +794,48 @@ async function runNew(input: z.output<typeof NewInput>) {
     );
   }
   const macApp = input.mac_app?.trim() ?? bundled?.bundleId;
-  if (macApp && !local) {
+  if (macApp && !local && !command) {
     throw new Error(
-      "--mac-app goes with --local: only a server that runs on this machine drives a Mac app.",
+      "--mac-app goes with --local or --command: only a server or a program on this machine drives a Mac app.",
     );
   }
   const service = fromDirectory ? { service: fromDirectory.service } : {};
-  const candidate: unknown = web
+  const commandApp = macApp ?? entry?.macBundleIds?.[0];
+  const candidate: unknown = command
     ? {
+        command,
+        ...(commandApp ? { macApp: commandApp } : {}),
         ...service,
-        ...(signIn ? { signIn } : {}),
-        type: "web",
-        url: web,
-        ...(entry && entrySignsInDirectly(entry) ? { webChosen: true } : {}),
+        type: "cli",
       }
-    : local
+    : web
       ? {
-          ...(serverArgs.length > 0 ? { args: serverArgs } : {}),
-          auth,
-          ...(macApp ? { macApp } : {}),
-          package: local,
-          runtime,
           ...service,
-          type: "mcp-local",
+          ...(signIn ? { signIn } : {}),
+          type: "web",
+          url: web,
+          ...(entry && entrySignsInDirectly(entry) ? { webChosen: true } : {}),
         }
-      : mcp
-        ? { auth, ...service, type: "mcp", url: mcp }
-        : {
+      : local
+        ? {
+            ...(serverArgs.length > 0 ? { args: serverArgs } : {}),
             auth,
-            ...(Object.keys(headers).length > 0 ? { headers } : {}),
+            ...(macApp ? { macApp } : {}),
+            package: local,
+            runtime,
             ...service,
-            test: { path: test ?? "" },
-            type: "api",
-            url: api,
-          };
+            type: "mcp-local",
+          }
+        : mcp
+          ? { auth, ...service, type: "mcp", url: mcp }
+          : {
+              auth,
+              ...(Object.keys(headers).length > 0 ? { headers } : {}),
+              ...service,
+              test: { path: test ?? "" },
+              type: "api",
+              url: api,
+            };
   if (api && !test) {
     throw new Error(
       "an API app needs --test <path>: a cheap GET, relative to the base URL, that proves the key (a /me or /users/me is usual).",
@@ -872,15 +887,17 @@ async function runNew(input: z.output<typeof NewInput>) {
   const next =
     manifest.type === "web"
       ? `Open ${manifest.url} in a tab first: the user may already be signed in there. If it loads signed in, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it loads signed out, ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
-      : manifest.type === "cli" || manifest.auth.kind === "none"
-        ? `Run \`${APP_COMMAND.name} test ${slug}\`.`
-        : manifest.auth.kind === "oauth"
-          ? `Ask the user to sign in with ${TOOL_NAMES.connectApp}; the app connects on its own when they do.`
-          : stored?.kind === "ok"
-            ? `${appKeySlots(manifest).length > 1 ? "Keys for this app are" : "A key for this app is"} already stored for ${credentialOrigin(manifest)}: run \`${APP_COMMAND.name} test ${slug}\` to try this setup with what is stored, without asking the user again. Ask for it again with ${TOOL_NAMES.connectApp} only once every placement has been refused.`
-            : stored?.kind === "moved"
-              ? credentialMovedMessage({ noun: "key", ...stored })
-              : `Ask the user for the ${appKeySlots(manifest).length > 1 ? `${appKeySlots(manifest).length} keys, on one card,` : "key"} with ${TOOL_NAMES.connectApp}, then \`${APP_COMMAND.name} test ${slug}\` after the note.`;
+      : manifest.type === "cli"
+        ? `Ask with ${TOOL_NAMES.connectApp}: it connects the app when \`${manifest.command}\` already answers, and otherwise its card walks the user through what is left.`
+        : manifest.auth.kind === "none"
+          ? `Run \`${APP_COMMAND.name} test ${slug}\`.`
+          : manifest.auth.kind === "oauth"
+            ? `Ask the user to sign in with ${TOOL_NAMES.connectApp}; the app connects on its own when they do.`
+            : stored?.kind === "ok"
+              ? `${appKeySlots(manifest).length > 1 ? "Keys for this app are" : "A key for this app is"} already stored for ${credentialOrigin(manifest)}: run \`${APP_COMMAND.name} test ${slug}\` to try this setup with what is stored, without asking the user again. Ask for it again with ${TOOL_NAMES.connectApp} only once every placement has been refused.`
+              : stored?.kind === "moved"
+                ? credentialMovedMessage({ noun: "key", ...stored })
+                : `Ask the user for the ${appKeySlots(manifest).length > 1 ? `${appKeySlots(manifest).length} keys, on one card,` : "key"} with ${TOOL_NAMES.connectApp}, then \`${APP_COMMAND.name} test ${slug}\` after the note.`;
   const another =
     siblings.length > 0
       ? ` It is another ${name} account beside ${siblings.map((app) => (app.manifest.account ? `${app.slug} (${app.manifest.account})` : app.slug)).join(", ")}, so it keeps the name ${name}${givenName === name ? "" : ` rather than "${givenName}"`}: its account is what tells them apart, named when the user has signed in.`
@@ -1052,6 +1069,9 @@ const NewInput = z.object({
     .meta({
       description: `A site worked in ${APP_NAME}'s browser.`,
     }),
+  command: z.string().optional().meta({
+    description: "A program on this computer the app is worked through.",
+  }),
   sign_in: z.string().optional().meta({
     description: "With --web, where its sign-in starts, when not at the url.",
   }),
@@ -1095,7 +1115,7 @@ export const appsNew = defineCapability({
   surfaces: {
     cli: {
       help: `<app> is its id, which every ${APP_COMMAND.name} subcommand names the
-app by and its sign-in is kept under; --name is what the user sees. It takes exactly one of --mcp, --api, --local or --web. An
+app by and its sign-in is kept under; --name is what the user sees. It takes exactly one of --mcp, --api, --local, --web or --command. An
 MCP app's guide is done as written; an API app's may leave prompts to
 answer with \`${APP_COMMAND.name} guide\`. An MCP app defaults to oauth (a one-click sign-in, no key);
 an API app to bearer, and needs --test, a cheap GET that proves the key
@@ -1125,7 +1145,10 @@ ${APP_NAME}'s browser, for one with no sign-in the card can open: the
 user signs in there (at --sign-in, when the login page is not the
 url), and a task works the site in a tab. It is also where an app
 goes when its own sign-in fails or is refused: \`${APP_COMMAND.name} new <slug>
---web <url> --force\` moves it there, keeping its name. Refuses to
+--web <url> --force\` moves it there, keeping its name.
+--command names a program on this computer that an app the user has
+installed is worked through, run in bash once the app is connected; the
+directory's entry says what the user does first. Refuses to
 overwrite an app that is already there without --force; \`${APP_COMMAND.name} setup\`
 changes its setup.`,
       positional: ["app"],

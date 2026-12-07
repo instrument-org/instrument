@@ -23,6 +23,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { useFileDragArea } from "@/client/hooks/use-file-drag";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { useFindTarget } from "@/client/hooks/use-find-target";
+import { SEARCH_FOLD_PX } from "@/client/components/window/tab-row-folds";
 import { foldName, foldWords, matchRank, NO_MATCH } from "@/shared/name-match";
 import { cn, currentOs, osConventions } from "@/client/lib/utils";
 import * as React from "react";
@@ -838,8 +839,8 @@ export function FileSystem({
   // button (and the folder's name in a header of its own is dropped). That
   // room is the folder's own width. In a tab's row the view is always its
   // menu and nothing folds into More: the search alone folds to its button,
-  // below `ROW_SEARCH_FOLD_PX` of the whole row, before the row's own
-  // controls fold (`tab-row-folds.ts`).
+  // below `SEARCH_FOLD_PX` of the whole row, before the row's own
+  // controls fold.
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [headerLayout, setHeaderLayout] = React.useState<ToolbarLayout>("full");
   const toolbarRoom = toolbarInto?.controls;
@@ -853,7 +854,7 @@ export function FileSystem({
       if (width === undefined) return;
       setHeaderLayout(
         toolbarRoom
-          ? width < ROW_SEARCH_FOLD_PX
+          ? width < SEARCH_FOLD_PX
             ? "minimal"
             : "compact"
           : width < 320
@@ -2089,8 +2090,6 @@ export function FileSystem({
     </div>
   );
 }
-/** The width of a tab's row below which the folder's search is a button until asked for. */
-const ROW_SEARCH_FOLD_PX = 672;
 // Dark mode's muted foreground is a translucent white, and each of a view
 // glyph's frame and dividers composites on its own, so the crossings paint
 // twice and read brighter than the strokes. An opaque white faded as one layer

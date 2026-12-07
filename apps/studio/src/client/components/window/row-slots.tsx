@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
+import { createPortal } from "react-dom";
+
+import { WindowContext } from "./context";
 
 /**
  * The places in a tab's location row that whatever is up draws into: beside
@@ -50,4 +53,24 @@ export function useRowSlots() {
     },
     slots: { field, menu, reload, tail } satisfies RowSlots,
   };
+}
+
+/**
+ * What a screen draws in its tab's row: after the star (`menu`) or at the
+ * row's end (`tail`). Outside a window's tab, as in a test, it is drawn where
+ * it stands; in one, nothing until the row is up.
+ */
+export function InRow({
+  children,
+  slot,
+}: {
+  children: ReactNode;
+  slot: "menu" | "tail";
+}) {
+  const appWindow = useContext(WindowContext);
+  if (!appWindow) {
+    return children;
+  }
+  const place = slot === "menu" ? appWindow.rowMenu : appWindow.rowTail;
+  return place ? createPortal(children, place) : null;
 }

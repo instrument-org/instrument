@@ -243,7 +243,8 @@ export function GroupItem({
 
   // Reload draws a chat or a built-in page again from the start, a chat's
   // transcript read anew, as a browser's does a page; the window's Reload
-  // reaches it on the side with the keyboard (`commandTarget`).
+  // (⌘R) reaches it on the side with the keyboard (`commandTarget`), and
+  // the row has no button for it.
   const isReloaded =
     screenKind !== undefined && RELOADED_SCREENS.has(screenKind);
   const queryClient = useQueryClient();
@@ -385,22 +386,6 @@ export function GroupItem({
           tabId={up.id}
           {...(up.kind === "page" ? { title: up.title } : {})}
           {...rowProps}
-          {...(isReloaded
-            ? {
-                reload: (
-                  <>
-                    {rowProps.reload}
-                    <TabRowControl
-                      chord="reloadPage"
-                      disabled={false}
-                      icon={<ArrowClockwiseIcon className="size-4" />}
-                      label="Reload"
-                      onClick={reloadScreen}
-                    />
-                  </>
-                ),
-              }
-            : {})}
           trailing={
             <>
               {/* The extensions' buttons go before the page's own controls. */}

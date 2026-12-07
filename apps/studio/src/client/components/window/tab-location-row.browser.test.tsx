@@ -167,3 +167,19 @@ it("starts the field over when the place changes with nothing typed, or once the
   expect(addressField()).not.toBe(typedIn);
   expect(addressField().value).toBe("https://example.com/c");
 });
+
+it("stars an app page but not the Bookmarks page, which can't keep itself", async () => {
+  const stars = async (screen: "bookmarks" | "settings") => {
+    const { container, unmount } = await renderInBrowser(
+      <TabLocationRow
+        address={`/${screen}`}
+        location={{ kind: "builtin", screen }}
+      />,
+    );
+    const count = container.querySelectorAll("[data-bookmark-star]").length;
+    await unmount();
+    return count;
+  };
+  expect(await stars("settings")).toBe(1);
+  expect(await stars("bookmarks")).toBe(0);
+});

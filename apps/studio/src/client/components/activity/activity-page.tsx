@@ -71,11 +71,10 @@ import {
   type MenuComponents,
 } from "@/client/components/ui/menu-components";
 import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
-import { useFindTarget } from "@/client/hooks/use-find-target";
-import {
-  NoSearchResults,
-  SearchField,
-} from "@/client/components/window/search-field";
+import { NoSearchResults } from "@/client/components/window/search-field";
+import { BarSearchField } from "@/client/components/window/bar-search-field";
+import { InRow } from "@/client/components/window/row-slots";
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import {
   refreshWhileShown,
   useIsActiveTab,
@@ -455,14 +454,7 @@ export function ActivityPage({
     isMixed && terms.length === 0 && closedGroups.length > 0 ? (
       <RecentlyClosedCards groups={closedGroups} />
     ) : null;
-  const searchRef = useRef<HTMLInputElement>(null);
-  useFindTarget({
-    anchor: searchRef,
-    openFind: () => {
-      searchRef.current?.focus();
-      searchRef.current?.select();
-    },
-  });
+  const pageRef = useRef<HTMLDivElement | null>(null);
   // The list of kinds folds to pills over the rows, and the details come up
   // from the bottom, by the room each has.
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
@@ -496,64 +488,13 @@ export function ActivityPage({
       className="@container/activity flex h-full min-h-0 flex-col bg-background"
       data-find-surface
       onKeyDown={boxes.onKeyDown}
-      ref={setFrame}
+      ref={(element) => {
+        pageRef.current = element;
+        setFrame(element);
+      }}
     >
-      {/* One bar: the page's name, its search, and its menu. */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 @min-[640px]/activity:px-6">
-        <h1 className="mr-1 text-base font-semibold">History</h1>
-        {checkedEntries.length > 0 ? (
-          <div
-            className={cn(
-              "flex h-9 min-w-0 flex-1 items-center gap-3 rounded-lg bg-foreground/6 px-3 text-sm",
-              UNDER_TITLE_WHEN_NARROW,
-            )}
-          >
-            <span className="font-medium">
-              {`${checkedEntries.length} selected`}
-            </span>
-            <span className="flex-1" />
-            <Button
-              onClick={() => {
-                setChecked(new Set());
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={remove.isPending}
-              onClick={() => {
-                setRemovingChecked(true);
-              }}
-              size="sm"
-              variant="destructive"
-            >
-              Remove from History
-            </Button>
-          </div>
-        ) : (
-          <div
-            className={cn(
-              "flex min-w-0 flex-wrap items-center gap-3",
-              UNDER_TITLE_WHEN_NARROW,
-            )}
-          >
-            <div className="flex w-64 max-w-full">
-              <SearchField
-                chord="findInPage"
-                inputRef={searchRef}
-                onChange={(value) => {
-                  narrow({ q: value });
-                }}
-                placeholder="Search history"
-                value={q}
-              />
-            </div>
-          </div>
-        )}
-        <span className="flex-1" />
-
+      {/* The search and the page's menu are on the tab's bar. */}
+      <InRow slot="menu">
         <PageMenu
           onClear={() => {
             setClearing(true);
@@ -578,7 +519,47 @@ export function ActivityPage({
                 }
           }
         />
-      </div>
+      </InRow>
+      <InRow slot="tail">
+        <BarSearchField
+          anchor={pageRef}
+          onChange={(value) => {
+            narrow({ q: value });
+          }}
+          placeholder="Search history"
+          value={q}
+        />
+      </InRow>
+      {/* What is ticked, over the rows while anything is. */}
+      {checkedEntries.length > 0 ? (
+        <div className="shrink-0 px-4 pt-3 @min-[640px]/activity:px-6">
+          <div className="flex h-9 min-w-0 items-center gap-3 rounded-lg bg-foreground/6 px-3 text-sm">
+            <span className="font-medium">
+              {`${checkedEntries.length} selected`}
+            </span>
+            <span className="flex-1" />
+            <Button
+              onClick={() => {
+                setChecked(new Set());
+              }}
+              size="sm"
+              variant="ghost"
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={remove.isPending}
+              onClick={() => {
+                setRemovingChecked(true);
+              }}
+              size="sm"
+              variant="destructive"
+            >
+              Remove from History
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {isKeeping ? null : (
         <div className="mx-4 mt-4 flex shrink-0 items-center gap-3 rounded-xl bg-foreground/5 px-4 py-2.5 text-sm @min-[640px]/activity:mx-6">
           <PauseCircleIcon className="size-4.5 shrink-0 text-foreground/70" />
@@ -813,13 +794,6 @@ function removeCheckedTitle(count: number) {
     : `Remove ${count} items from History?`;
 }
 
-/**
- * Where the bar's search, or what is selected, go on a page too
- * narrow for one line: under the title and the page's ⋯, a line of their own.
- */
-const UNDER_TITLE_WHEN_NARROW =
-  "@max-[640px]/activity:order-last @max-[640px]/activity:basis-full";
-
 /** The page's ⋯: what is done with the whole history, and where its settings are. */
 function PageMenu({
   onClear,
@@ -832,12 +806,16 @@ function PageMenu({
     <DropdownMenu>
       <ToolbarTooltip label="More">
         <DropdownMenuTrigger asChild>
-          <Button aria-label="More" size="icon-sm" variant="ghost">
-            <DotsThreeIcon className="size-4.5" weight="bold" />
-          </Button>
+          <button
+            aria-label="More"
+            className={TOOLBAR_ICON_BUTTON_CLASSNAME}
+            type="button"
+          >
+            <DotsThreeIcon className="size-4" weight="bold" />
+          </button>
         </DropdownMenuTrigger>
       </ToolbarTooltip>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent align="start" className="w-60">
         <DropdownMenuItem
           disabled={onExport === undefined}
           {...(onExport ? { onSelect: onExport } : {})}

@@ -449,6 +449,8 @@ const shell = standIn<WindowShell>({
 const appWindow = standIn<WindowContextValue>({
   browser: null,
   chatId: undefined,
+  rowMenu: null,
+  rowTail: null,
 });
 
 function show(children: ReactNode) {

@@ -84,7 +84,10 @@ vi.mock("@/client/hooks/use-connected-plans", () => ({
 vi.mock("@/client/hooks/use-decision", () => ({
   useDecisionModelAvailable: () => false,
 }));
-vi.mock("@/client/components/window/context", () => ({
+vi.mock("@/client/components/window/context", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/client/components/window/context")
+  >()),
   useWindow: () => ({ ask: served.ask }),
 }));
 vi.mock("@/client/components/window/use-connect-from-directory", () => ({

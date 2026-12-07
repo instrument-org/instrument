@@ -63,11 +63,10 @@ import {
   useOutlineTarget,
 } from "@/client/components/window/drag/use-bookmarks-drag";
 import { bareAddress } from "@/client/components/window/omnibar-match";
-import { useFindTarget } from "@/client/hooks/use-find-target";
-import {
-  NoSearchResults,
-  SearchField,
-} from "@/client/components/window/search-field";
+import { NoSearchResults } from "@/client/components/window/search-field";
+import { BarSearchField } from "@/client/components/window/bar-search-field";
+import { InRow } from "@/client/components/window/row-slots";
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import {
   bookmarkName,
   deletedTitle,
@@ -513,32 +512,16 @@ export function BookmarksPage({
     }
   };
 
-  const searchRef = useRef<HTMLInputElement>(null);
-  useFindTarget({
-    anchor: searchRef,
-    openFind: () => {
-      searchRef.current?.focus();
-      searchRef.current?.select();
-    },
-  });
+  const pageRef = useRef<HTMLDivElement>(null);
   const empty = rows.length === 0;
   return (
     <div
       className="@container/activity flex h-full min-h-0 flex-col bg-background"
       data-find-surface
+      ref={pageRef}
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 @min-[640px]/activity:px-6">
-        <h1 className="mr-1 text-base font-semibold">Bookmarks</h1>
-        <div className="flex w-64 max-w-full">
-          <SearchField
-            chord="findInPage"
-            inputRef={searchRef}
-            onChange={onSearch}
-            placeholder="Search bookmarks"
-            value={q}
-          />
-        </div>
-        <span className="flex-1" />
+      {/* The search and the page's menu are on the tab's bar. */}
+      <InRow slot="menu">
         <PageMenu
           isSearch={isSearch}
           onAddBookmark={() => {
@@ -576,7 +559,15 @@ export function BookmarksPage({
             toast("Sorted by name");
           }}
         />
-      </div>
+      </InRow>
+      <InRow slot="tail">
+        <BarSearchField
+          anchor={pageRef}
+          onChange={onSearch}
+          placeholder="Search bookmarks"
+          value={q}
+        />
+      </InRow>
       {empty ? (
         // With no rows to walk, the page itself is worked from.
         <div
@@ -744,12 +735,16 @@ function PageMenu({
     <DropdownMenu>
       <ToolbarTooltip label="More">
         <DropdownMenuTrigger asChild>
-          <Button aria-label="More" size="icon-sm" variant="ghost">
-            <DotsThreeIcon className="size-4.5" weight="bold" />
-          </Button>
+          <button
+            aria-label="More"
+            className={TOOLBAR_ICON_BUTTON_CLASSNAME}
+            type="button"
+          >
+            <DotsThreeIcon className="size-4" weight="bold" />
+          </button>
         </DropdownMenuTrigger>
       </ToolbarTooltip>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="start" className="w-52">
         <DropdownMenuItem disabled={isSearch} onSelect={onSort}>
           Sort by Name
         </DropdownMenuItem>

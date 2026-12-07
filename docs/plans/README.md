@@ -58,7 +58,6 @@ Each entry is the plan's title and the opening of its status.
 - [Model request controls](model-request-controls.md): Phases 1 and 3 built;
 - [Word, PowerPoint and Excel files through LibreOffice, fetched on first need](office-documents-with-libreoffice.md): Phases 1, 2, 3 and 5 are built and checked through `run-bash` on an Apple-silicon Mac, an arm64 Ubuntu host, and arm64 and x64 Windows 11 hosts;
 - [The onboarding setup assistant](onboarding-setup-assistant.md): Building.
-- [One row of plain controls on every tab's bar](one-row-tab-bars.md): Steps 1 (the shapes), 2 (where you are, in words), 4 (Files in one row), 5 (a file's bar), 6 (the second row), 7 (the task), 8 (the Files preview) and 9 (Extensions) are built;
 - [One tab for a local file](one-tab-for-a-local-file.md): Steps 1 to 5 built and checked in the app through the agent's own commands;
 - [Plugins](plugins.md): Phase 1 landed under another shape, phase 2 not adopted, phase 3 overtaken, phase 4 not started.
 - [A page's popup is a tab of its group](popups-as-tabs.md): open
@@ -135,6 +134,7 @@ Each entry is the plan's title and the opening of its status.
 - [One capability layer](one-capability-layer.md): Landed in full (phase 3 in `5d7ff3d5b`), phases 0 to 3: the baseline, the registry with `apps.*` and both runtimes, the Mac apps as bundled MCP apps, and eve...
 - [One chat, one database](one-chat-one-database.md): Done, steps 1-6 landed (`b834385c7` through the docs commit).
 - [One path namespace for a chat and its tasks](one-path-namespace.md): Completed.
+- [One row of plain controls on every tab's bar](one-row-tab-bars.md): Steps 1 (the shapes), 2 (where you are, in words), 3 (app pages), 4 (Files in one row), 5 (a file's bar), 6 (the second row), 7 (the task), 8 (the Files prev...
 - [The inbox: the 2.0 chat pane shaped like mail, with each chat's tabs](orchestrator-inbox.md): Landed, then overtaken.
 - [Split the orchestrator route component](orchestrator-route-split.md): Landed.
 - [Threads, topics, and activity in the orchestrator conversation](orchestrator-threads.md): Landed, then overtaken.

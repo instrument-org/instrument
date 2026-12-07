@@ -185,7 +185,10 @@ export function TabLocationRow({
   const isResting = isWords && !isEditing;
   // The room after the words, which a fold of them gives back to.
   const [spare, setSpare] = useState<HTMLDivElement | null>(null);
-  const star = address && !isWebStart && (
+  // The Bookmarks page has no star, since it can't keep itself.
+  const isBookmarks =
+    location.kind === "builtin" && location.screen === "bookmarks";
+  const star = address && !isWebStart && !isBookmarks && (
     <BookmarkStar
       address={address}
       isFolding

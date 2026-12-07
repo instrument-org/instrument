@@ -13,6 +13,9 @@
  * - Below 28rem: Chat, the pane's New Tab, and the whole extensions group.
  * - Below 22rem: the bookmark star.
  *
+ * Ahead of every rung, below 42rem a search field at the row's end folds to
+ * its icon until it is asked for (`SEARCH_FIELD_FOLD`), in any row.
+ *
  * A control whose own menu or card is open stays in the row while it is, so
  * what it opens has it to hang from (`rowFold`'s `isHeld`).
  */
@@ -24,6 +27,15 @@ const ROW_FOLDS = {
   newTab: "@max-[28rem]/tabrow:group-has-[[data-row-menu]]/tabrow:hidden",
   star: "@max-[22rem]/tabrow:group-has-[[data-row-menu]]/tabrow:hidden",
 } as const;
+
+/** A search field at the row's end, out of the row below 42rem until it is asked for. */
+export const SEARCH_FIELD_FOLD = "@max-[42rem]/tabrow:hidden";
+
+/** The icon a folded search field leaves, in the row only below 42rem. */
+export const SEARCH_BUTTON_FOLD = "hidden @max-[42rem]/tabrow:grid";
+
+/** The same width in px, for a search that measures its row (Files'). */
+export const SEARCH_FOLD_PX = 672;
 
 /** The pinned extensions' buttons and the shield, which fold into the puzzle piece's menu. */
 export const PINNED_EXTENSIONS_FOLD = "@max-[36rem]/tabrow:hidden";

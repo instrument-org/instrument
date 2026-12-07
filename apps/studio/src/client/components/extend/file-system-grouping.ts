@@ -7,8 +7,8 @@ import { mimeTypeForFile } from "./file-system-kinds";
 export const GROUP_OPTIONS: Array<{ key: FileSystemGroupKey; label: string }> =
   [
     { key: "kind", label: "Kind" },
-    { key: "updatedAt", label: "Date modified" },
-    { key: "createdAt", label: "Date created" },
+    { key: "updatedAt", label: "Date Modified" },
+    { key: "createdAt", label: "Date Created" },
     { key: "size", label: "Size" },
   ];
 /** One group: its heading, and where it stands among the folder's groups. */

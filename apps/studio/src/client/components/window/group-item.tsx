@@ -42,7 +42,7 @@ import {
   type OpenAsk,
   pickAskOf,
 } from "./open-ask";
-import { ScreenToolsRow, useRowSlots } from "./row-slots";
+import { useRowSlots } from "./row-slots";
 import { PlanSignInBar } from "./plan-sign-in";
 import { SiteSignInBar } from "./site-sign-in";
 import { ConnectBanner } from "./connect-banner";
@@ -160,17 +160,13 @@ export function GroupItem({
   const isNewChat = screenKind === "inbox";
   // The web's start, which the bookmarks bar always stands over.
   const isWebStart = screenKind === "browser";
-  // Files keeps the row every tab shares, with its own controls (the
-  // sidebar, the view, the sort, search) in a row of their own under it.
+  // Files has the row every tab shares, its view, sort and search at the
+  // row's end.
   const isFiles = screenKind === "computer";
   const isChat = screenKind === "chat";
   // A task draws a chat's head of its own, so it has no row over it either.
   const isTask = screenKind === "task";
   const computerTab = up.kind === "screen" ? computerTabOf(up.href) : undefined;
-  // A file has one row: its menu and its versions after the star, where a
-  // folder's controls go in a row of their own under it.
-  const isFileAlone =
-    pageFilePath !== undefined || computerTab?.file !== undefined;
   /**
    * What a bookmark opens with a plain click: this tab goes there, whatever
    * it is and whatever it names (a chat, Files, a built-in page), as a
@@ -405,7 +401,6 @@ export function GroupItem({
                 ),
               }
             : {})}
-          {...(isFiles && !isFileAlone ? {} : { leading: rowProps.leading })}
           trailing={
             <>
               {/* The extensions' buttons go before the page's own controls. */}
@@ -614,10 +609,6 @@ export function GroupItem({
               />
             )}
             {sidePanel}
-            {/* Files' own row: the folder's controls over the folder. */}
-            {isFiles && !isFileAlone && (
-              <ScreenToolsRow lead={rowProps.leading} />
-            )}
           </>
         )
       }
@@ -641,7 +632,6 @@ export function GroupItem({
             openPage: tabWays.openPage,
             openScreen: tabWays.openScreen,
             rowField: slots.field,
-            rowLead: slots.lead,
             rowMenu: slots.menu,
             rowReload: slots.reload,
             rowTail: slots.tail,

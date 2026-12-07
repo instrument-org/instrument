@@ -167,7 +167,7 @@ describe("FileSystem", () => {
     `);
   });
 
-  // Show hidden files sits at the foot of the sort menu, and the menu stays
+  // Show Hidden Files sits at the foot of the sort menu, and the menu stays
   // open on it so the dotfiles can be watched arriving.
   it("lists dotfiles once the sort menu shows hidden files", () => {
     renderWithProviders(
@@ -194,12 +194,12 @@ describe("FileSystem", () => {
       pointerType: "mouse",
     });
     fireEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: "Show hidden files" }),
+      screen.getByRole("menuitemcheckbox", { name: "Show Hidden Files" }),
     );
 
     expect(
       screen
-        .getByRole("menuitemcheckbox", { name: "Show hidden files" })
+        .getByRole("menuitemcheckbox", { name: "Show Hidden Files" })
         .getAttribute("aria-checked"),
     ).toBe("true");
     // jsdom has no height, so the list draws only the rows it first drew.
@@ -247,7 +247,7 @@ describe("FileSystem", () => {
       pointerType: "mouse",
     });
     expect(screen.getAllByRole("menuitemradio")[0]?.textContent).toBe(
-      "Date last opened",
+      "Date Last Opened",
     );
   });
 
@@ -270,8 +270,8 @@ describe("FileSystem", () => {
         [
           "None",
           "Kind",
-          "Date modified",
-          "Date created",
+          "Date Modified",
+          "Date Created",
           "Size",
         ]
       `);
@@ -1994,7 +1994,7 @@ describe("FileSystem's List", () => {
     const lead = document.createElement("div");
     document.body.append(lead);
     onTestFinished(() => lead.remove());
-    renderPages({ toolbarInto: { lead, tail: null } });
+    renderPages({ toolbarInto: { controls: lead, tail: null } });
 
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     const kinds = await screen.findByRole("listbox", { name: "Kinds" });
@@ -2053,8 +2053,11 @@ describe("the toolbar", () => {
     { kind: "file", path: "notes.txt" },
     { kind: "file", path: "pricing.md" },
   ];
-  /** The browser at `width`, its controls drawn into a row of the host's beside its More menu. */
-  function renderToolbar(width: number) {
+  /**
+   * The browser at `width`, beside its More menu: its controls in a toolbar
+   * of its own, or drawn into a tab's row of the host's.
+   */
+  function renderToolbar(width: number, { inRow }: { inRow: boolean }) {
     const measured = vi
       .spyOn(HTMLElement.prototype, "clientWidth", "get")
       .mockReturnValue(width);
@@ -2065,7 +2068,7 @@ describe("the toolbar", () => {
       lead.remove();
     });
     const onViewChange = vi.fn();
-    renderWithProviders(
+    const { container } = renderWithProviders(
       <FileSystem
         defaultView="icons"
         items={ITEMS}
@@ -2079,20 +2082,25 @@ describe("the toolbar", () => {
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        toolbarInto={{ lead, tail: null }}
+        {...(inRow ? { toolbarInto: { controls: lead, tail: null } } : {})}
       />,
     );
     const controls = () =>
-      [...lead.querySelectorAll("button, input")].map(
+      [
+        ...(inRow ? lead : container).querySelectorAll(
+          "button, input:not([type=checkbox])",
+        ),
+      ].flatMap(
         (control) =>
           control.getAttribute("aria-label") ??
-          control.getAttribute("placeholder"),
+          control.getAttribute("placeholder") ??
+          [],
       );
     return { controls, onViewChange };
   }
 
   it("keeps the views, sort and More beside the field while searching", () => {
-    const { controls } = renderToolbar(800);
+    const { controls } = renderToolbar(800, { inRow: false });
     expect(controls()).toEqual([
       "Grid view",
       "Table view",
@@ -2122,8 +2130,28 @@ describe("the toolbar", () => {
     ]);
   });
 
+  it("keeps the view menu, sort and More beside the search field in a tab's row", () => {
+    const { controls } = renderToolbar(800, { inRow: true });
+    expect(controls()).toEqual(["View", "Sort by", "More", "Search files"]);
+    expect(screen.getByRole("searchbox").getAttribute("placeholder")).toBe(
+      "Search",
+    );
+  });
+
+  it("folds the search to its button in a narrow row, and opens it over the view and sort", () => {
+    const { controls } = renderToolbar(600, { inRow: true });
+    expect(controls()).toEqual(["View", "Sort by", "More", "Search"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(controls()).toEqual(["More", "Search files"]);
+    expect(document.activeElement).toBe(screen.getByRole("searchbox"));
+
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+    expect(controls()).toEqual(["View", "Sort by", "More", "Search"]);
+  });
+
   it("folds the views and sort into More where the toolbar is narrow", () => {
-    const { controls, onViewChange } = renderToolbar(400);
+    const { controls, onViewChange } = renderToolbar(400, { inRow: false });
     expect(controls()).toEqual(["More", "Search files"]);
     expect(screen.getByRole("searchbox").getAttribute("placeholder")).toBe(
       "Search",
@@ -2136,14 +2164,14 @@ describe("the toolbar", () => {
     expect(
       screen.getAllByRole("menuitemradio").map((item) => item.textContent),
     ).toEqual(["Grid", "Table", "Columns", "List"]);
-    expect(screen.getByRole("menuitem", { name: "Sort by" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Sort By" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("menuitemradio", { name: "List" }));
     expect(onViewChange).toHaveBeenCalledWith("list");
   });
 
   it("shows a search button under 320px, which folds back to the words searched", () => {
-    const { controls } = renderToolbar(300);
+    const { controls } = renderToolbar(300, { inRow: false });
     expect(controls()).toEqual(["More", "Search"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Search" }));

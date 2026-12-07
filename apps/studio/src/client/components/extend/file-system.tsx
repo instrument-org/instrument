@@ -833,28 +833,36 @@ export function FileSystem({
     );
   };
   // The toolbar folds as the room it is drawn in narrows, as the Finder's
-  // does: from 720px the four views (520px in a host's row, which has no
-  // folder name beside them), below it their menu, below 480px the views and
-  // sort fold into More, and below 320px the search field into a button (and
-  // the folder's name in a header of its own is dropped). That room is the
-  // folder's own width, or the host's row when the controls are portalled
-  // there.
+  // does: from 720px the four views, below it their menu, below 480px the
+  // views and sort fold into More, and below 320px the search field into a
+  // button (and the folder's name in a header of its own is dropped). That
+  // room is the folder's own width. In a tab's row the view is always its
+  // menu and nothing folds into More: the search alone folds to its button,
+  // below `ROW_SEARCH_FOLD_PX` of the whole row, before the row's own
+  // controls fold (`tab-row-folds.ts`).
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [headerLayout, setHeaderLayout] = React.useState<ToolbarLayout>("full");
-  const toolbarRoom = toolbarInto?.lead;
+  const toolbarRoom = toolbarInto?.controls;
+  const isInRow = toolbarInto !== undefined;
   React.useLayoutEffect(() => {
-    const root = toolbarRoom ?? rootRef.current;
+    const root = toolbarRoom
+      ? (toolbarRoom.closest("[data-tab-location]") ?? toolbarRoom)
+      : rootRef.current;
     if (!root || typeof ResizeObserver === "undefined") return;
     const applyWidth = (width: number | undefined) => {
       if (width === undefined) return;
       setHeaderLayout(
-        width < 320
-          ? "minimal"
-          : width < 480
-            ? "narrow"
-            : width < (toolbarRoom ? 520 : 720)
-              ? "compact"
-              : "full",
+        toolbarRoom
+          ? width < ROW_SEARCH_FOLD_PX
+            ? "minimal"
+            : "compact"
+          : width < 320
+            ? "minimal"
+            : width < 480
+              ? "narrow"
+              : width < 720
+                ? "compact"
+                : "full",
       );
     };
     const observer = new ResizeObserver((observerEntries) =>
@@ -1740,6 +1748,7 @@ export function FileSystem({
   // Below 480px the views and sort fold into the host's More menu, which
   // takes them at its head; a host with no More keeps them in the toolbar.
   const isFoldedIntoMore =
+    !isInRow &&
     renderHeaderActions !== undefined &&
     (headerLayout === "narrow" || headerLayout === "minimal");
   const foldedIntoMore = (
@@ -1760,7 +1769,7 @@ export function FileSystem({
       </DropdownMenuRadioGroup>
       <DropdownMenuSub>
         <DropdownMenuSubTrigger>
-          {group === null ? "Sort by" : "Group by"}
+          {group === null ? "Sort By" : "Group By"}
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent className="min-w-44">
           <FileSystemSortItems {...sortMenuProps} />
@@ -1779,13 +1788,15 @@ export function FileSystem({
   const searchField = (
     <FileSystemSearchField
       className={
-        searchNeedsRoom
-          ? "min-w-32 flex-1"
-          : headerLayout === "full"
-            ? "w-56 min-w-32"
-            : headerLayout === "compact"
-              ? "w-42 min-w-28"
-              : "w-40 min-w-24"
+        isInRow
+          ? "w-40 min-w-24"
+          : searchNeedsRoom
+            ? "min-w-32 flex-1"
+            : headerLayout === "full"
+              ? "w-56 min-w-32"
+              : headerLayout === "compact"
+                ? "w-42 min-w-28"
+                : "w-40 min-w-24"
       }
       inputRef={searchInputRef}
       isAlwaysOpen={headerLayout !== "minimal"}
@@ -1798,7 +1809,7 @@ export function FileSystem({
       onLeave={focusListing}
       onValueChange={changeSearch}
       placeholder={
-        headerLayout === "full" || headerLayout === "compact"
+        !isInRow && (headerLayout === "full" || headerLayout === "compact")
           ? `Search ${currentFolderName}`
           : "Search"
       }
@@ -1812,15 +1823,18 @@ export function FileSystem({
   // up yet.
   const hostActionsInMenu = toolbarInto?.menu !== undefined;
   // The folder's controls, at the toolbar's right edge as the Finder has
-  // them, the search last.
+  // them, the search last. In a row, the search opened from its button
+  // takes the place of the view and sort beside it while it has the
+  // keyboard.
+  const isSearchOverControls = isInRow && searchNeedsRoom;
   const toolbarControls = (
     <>
-      {isFoldedIntoMore
+      {isFoldedIntoMore || isSearchOverControls
         ? null
         : headerLayout === "full"
           ? viewTabs("gap-0")
           : viewSelect}
-      {isFoldedIntoMore ? null : sortMenu}
+      {isFoldedIntoMore || isSearchOverControls ? null : sortMenu}
       {hostActionsInMenu ? null : hostActions}
       {searchField}
     </>
@@ -1918,17 +1932,17 @@ export function FileSystem({
       <FileSystemIconSpriteSheet />
       {toolbarInto ? (
         <>
-          {toolbarInto.lead &&
+          {toolbarInto.controls &&
             createPortal(
               <div
-                className="flex min-w-0 flex-1 items-center justify-end gap-1.5"
+                className="flex min-w-0 items-center gap-1.5"
                 onContextMenu={(event) => {
                   event.preventDefault();
                 }}
               >
                 {toolbarControls}
               </div>,
-              toolbarInto.lead,
+              toolbarInto.controls,
             )}
           {toolbarInto.menu && createPortal(hostActions, toolbarInto.menu)}
           {toolbarInto.tail &&
@@ -2075,6 +2089,8 @@ export function FileSystem({
     </div>
   );
 }
+/** The width of a tab's row below which the folder's search is a button until asked for. */
+const ROW_SEARCH_FOLD_PX = 672;
 // Dark mode's muted foreground is a translucent white, and each of a view
 // glyph's frame and dividers composites on its own, so the crossings paint
 // twice and read brighter than the strokes. An opaque white faded as one layer

@@ -99,7 +99,6 @@ export function TabLocationRow({
   fieldTakesCaret,
   hasField = true,
   isBare = false,
-  leading,
   liveAddress,
   location,
   onBack,
@@ -133,8 +132,6 @@ export function TabLocationRow({
   hasField?: boolean;
   /** Whether the row is clear, with no rule under it: a new tab's, which only hints at a browser. */
   isBare?: boolean;
-  /** What the page puts ahead of the row's own controls, at its far left: a toggle for a panel along the page's left edge. */
-  leading?: ReactNode;
   /** The address of the page up as it stands, read when the field is pressed: a page's file, with wherever the page has gone in itself. */
   liveAddress?: () => string | undefined;
   location: TabLocation;
@@ -218,7 +215,6 @@ export function TabLocationRow({
       data-tab-location=""
     >
       {top?.lead}
-      {leading}
       {/* Back, forward and a page's reload together, the way a browser
         keeps them. */}
       <div className="flex shrink-0 items-center gap-0.5 not-has-[button]:hidden">

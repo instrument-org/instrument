@@ -90,7 +90,7 @@ export function FileSystemSortItems({
       {group === null ? (
         <>
           <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-            Sort by
+            Sort By
           </DropdownMenuLabel>
           <DropdownMenuRadioGroup
             onValueChange={(value) => {
@@ -109,7 +109,7 @@ export function FileSystemSortItems({
         </>
       ) : null}
       <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-        Group by
+        Group By
       </DropdownMenuLabel>
       <DropdownMenuRadioGroup
         onValueChange={(value) => {
@@ -135,7 +135,7 @@ export function FileSystemSortItems({
         onCheckedChange={onShowHiddenFilesChange}
         onSelect={(event) => event.preventDefault()}
       >
-        Show hidden files
+        Show Hidden Files
       </DropdownMenuCheckboxItem>
     </>
   );

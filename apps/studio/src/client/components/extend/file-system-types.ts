@@ -279,13 +279,15 @@ export type FileSystemProps = {
    */
   renderHeaderActions?: (folded?: React.ReactNode) => React.ReactNode;
   /**
-   * Where the toolbar's controls go instead of a header of their own: `lead`
-   * takes the views, sort, the host's actions and the search, at its right
-   * edge, `menu`, where given, the host's actions in their place, and `tail`
-   * the host's primary action.
+   * Where the toolbar's controls go instead of a header of their own, in a
+   * tab's row: `controls` takes the view, sort, the host's actions and the
+   * search, `menu`, where given, the host's actions in their place, and
+   * `tail` the host's primary action. In a row the view is one button with
+   * a menu and nothing folds into More; the search folds to its icon when
+   * the row is narrow.
    */
   toolbarInto?: {
-    lead: HTMLElement | null;
+    controls: HTMLElement | null;
     menu?: HTMLElement | null;
     tail?: HTMLElement | null;
   };

@@ -42,11 +42,9 @@ export interface WindowContextValue {
   openScreen: (href: string, ask?: OpenAsk) => void;
   /** Brings a tab the window has up in its group, and its group on screen; false when no such tab is open. */
   showTab?: (id: string) => boolean;
-  /** The head of the tab's row, ahead of back and forward, where a screen draws the toggle for a panel along its left edge; null until the row is up. */
-  rowLead?: HTMLElement | null;
   /** The end of the field in the tab's row, where a screen says something about what it shows in passing; null until the row is up. */
   rowField?: HTMLElement | null;
-  /** After the star in the tab's row, where a screen draws the menu for the place it shows (Files' ⋯); null until the row is up. */
+  /** After the star in the tab's row, where a screen draws the menu for the place it shows (Files' ⋯, a file's ⋮); null until the row is up. */
   rowMenu?: HTMLElement | null;
   /** Beside the arrows in the tab's row, where a page drawn inside a screen puts its reload; null until the row is up. */
   rowReload?: HTMLElement | null;

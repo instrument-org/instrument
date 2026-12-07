@@ -25,8 +25,8 @@ export const SORT_OPTIONS: Array<{
 }> = [
   { defaultDirection: "asc", key: "name", label: "Name" },
   { defaultDirection: "asc", key: "kind", label: "Kind" },
-  { defaultDirection: "desc", key: "createdAt", label: "Date created" },
-  { defaultDirection: "desc", key: "updatedAt", label: "Date modified" },
+  { defaultDirection: "desc", key: "createdAt", label: "Date Created" },
+  { defaultDirection: "desc", key: "updatedAt", label: "Date Modified" },
   { defaultDirection: "desc", key: "size", label: "Size" },
 ];
 // The order a list of files someone opened (the recents) opens in, and so
@@ -34,7 +34,7 @@ export const SORT_OPTIONS: Array<{
 export const OPENED_SORT_OPTION = {
   defaultDirection: "desc",
   key: "openedAt",
-  label: "Date last opened",
+  label: "Date Last Opened",
 } as const;
 export const DEFAULT_SORT: FileSystemSortState = {
   direction: "asc",

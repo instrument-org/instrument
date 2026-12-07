@@ -278,7 +278,7 @@ export function FileSystemSearchField({
             click, while the keyboard stays in the field. */}
       <PopoverContent
         align="start"
-        className="w-(--radix-popover-trigger-width) min-w-48 p-1"
+        className="w-(--radix-popover-trigger-width) min-w-56 p-1"
         onOpenAutoFocus={(event) => event.preventDefault()}
         sideOffset={6}
       >

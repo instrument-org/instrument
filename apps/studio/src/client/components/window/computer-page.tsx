@@ -177,7 +177,7 @@ export function ComputerPage({
   /** The layout this step of the tab's history shows the folder in. */
   view: FileSystemView;
 }) {
-  const { rowLead, rowMenu, rowTail } = useWindow();
+  const { rowMenu, rowTail } = useWindow();
   const keptPaths = useAtomValue(keptPathsAtom);
   const [rowTools, setRowTools] = useState<HTMLElement | null>(null);
   const { resolvedTheme } = useTheme();
@@ -748,18 +748,12 @@ export function ComputerPage({
         setFrame(element);
       }}
     >
-      {/* In a tab of the window's own the folder's controls go in a section
-          of the row's own, at its right edge. */}
-      {rowLead && toolsInRow
+      {/* In a tab the folder's controls go at the end of the tab's row,
+          after the path, its star and its ⋯. */}
+      {rowTail && toolsInRow
         ? createPortal(
-            <div
-              // The section takes the row, for the folder's controls to
-              // sit at its right edge.
-              data-fills-row
-              className="flex h-11 min-w-0 flex-1 items-center"
-              ref={setRowTools}
-            />,
-            rowLead,
+            <div className="flex min-w-0 items-center" ref={setRowTools} />,
+            rowTail,
           )
         : null}
       {/* Beside the folder the way the window's own rail is: its edge
@@ -791,7 +785,7 @@ export function ComputerPage({
       </StudioSidebarRail>
       {isComputer ? (
         <ComputerOverview
-          {...(rowLead
+          {...(rowTail
             ? {}
             : {
                 header: (
@@ -1203,7 +1197,7 @@ export function ComputerPage({
                   {...(toolsInRow
                     ? {
                         toolbarInto: {
-                          lead: rowTools,
+                          controls: rowTools,
                           menu: rowMenu ?? null,
                           tail: rowTail ?? null,
                         },

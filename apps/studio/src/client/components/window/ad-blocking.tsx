@@ -6,6 +6,7 @@ import {
 } from "@/client/components/ui/popover";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { toast } from "@/client/lib/toast";
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type AdBlockingReport } from "@/shared/browser";
@@ -86,13 +87,11 @@ export function useAdBlocking() {
  */
 export function AdBlockingButton({
   className,
-  compact,
   onOpenChange,
   open,
   targetId,
 }: {
   className?: string;
-  compact: boolean;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   targetId: BrowserTargetId | undefined;
@@ -114,16 +113,12 @@ export function AdBlockingButton({
         <PopoverTrigger asChild>
           <button
             aria-label="Ad blocking"
-            className={cn(
-              "relative grid shrink-0 place-items-center text-foreground/60 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground",
-              compact ? "size-7 rounded-md" : "size-8 rounded-lg",
-              className,
-            )}
+            className={cn(TOOLBAR_ICON_BUTTON_CLASSNAME, "relative", className)}
             type="button"
           >
             <Icon className="size-4" />
             {page?.agentOff && (
-              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-brand-500 ring-[1.5px] ring-card" />
+              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-brand-500 ring-[1.5px] ring-background" />
             )}
           </button>
         </PopoverTrigger>

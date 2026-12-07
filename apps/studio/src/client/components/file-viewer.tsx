@@ -1179,7 +1179,7 @@ export function FileViewer({
         <ToolbarTooltip label={`Show ${richView}`}>
           <Button
             aria-label={`Leave the source and show the ${richView}`}
-            className="gap-1 px-1.5 text-xs text-muted-foreground"
+            className="h-7 gap-1 px-1.5 text-xs text-muted-foreground"
             onClick={() => {
               void handleSourceChange(false);
             }}
@@ -1225,10 +1225,7 @@ export function FileViewer({
                 aria-label="More actions"
                 className={
                   isInRow
-                    ? cn(
-                        TOOLBAR_ICON_BUTTON_CLASSNAME,
-                        "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
-                      )
+                    ? TOOLBAR_ICON_BUTTON_CLASSNAME
                     : fileViewerHeaderMenuTriggerClassName
                 }
                 size="icon-sm"

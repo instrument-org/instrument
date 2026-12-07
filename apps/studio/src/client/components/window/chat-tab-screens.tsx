@@ -4,6 +4,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { ChatHeader } from "./chat-header";
 import { useListedChat } from "./chat-tab-menu";
 import { ChatScreen } from "./chat-screen";
+import { FeedbackButton } from "./feedback-button";
 import { useGroupTab } from "./group-tab";
 import { NewChatView } from "./new-chat-view";
 import { useShell } from "./shell-context";
@@ -57,7 +58,7 @@ export function GroupChatScreen({ chatId }: { chatId: ChatId }) {
 /**
  * The head over a chat in its tab: the project it is in, whose press opens
  * the project's page, its title, which renames it, and the caret that opens
- * its menu at the left.
+ * its menu at the left, and Feedback at the right.
  */
 function ChatTabHead({ chatId }: { chatId: ChatId }) {
   const groupTab = useGroupTab();
@@ -82,6 +83,7 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
       onOpenProject={shell.openProject}
       onShowChats={sidePanel.showChats}
       projects={shell.projects}
+      trailing={<FeedbackButton chatId={chatId} />}
     />
   );
 }

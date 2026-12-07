@@ -11,13 +11,14 @@
  *   (`PINNED_EXTENSIONS_FOLD`).
  * - Below 32rem: Forward, and a file's or folder's open-in-app button
  *   (`OPEN_IN_APP_FOLD`).
- * - Below 28rem: the pane's New Tab, and the whole extensions group.
+ * - Below 28rem: Chat, the pane's New Tab, and the whole extensions group.
  * - Below 22rem: the bookmark star.
  *
  * A control whose own menu or card is open stays in the row while it is, so
  * what it opens has it to hang from (`rowFold`'s `isHeld`).
  */
 const ROW_FOLDS = {
+  chat: "@max-[28rem]/tabrow:group-has-[[data-row-menu]]/tabrow:hidden",
   downloads: "@max-[36rem]/tabrow:group-has-[[data-row-menu]]/tabrow:hidden",
   extensions: "@max-[28rem]/tabrow:group-has-[[data-row-menu]]/tabrow:hidden",
   forward: "@max-[32rem]/tabrow:group-has-[[data-row-menu]]/tabrow:hidden",

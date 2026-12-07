@@ -1,6 +1,6 @@
 import { FieldKeys } from "@/client/components/field-keys";
 import {
-  TOOLBAR_CONTROL_CLASSNAME,
+  TOOLBAR_FIELD_CLASSNAME,
   TOOLBAR_ICON_BUTTON_CLASSNAME,
 } from "@/client/components/toolbar-control";
 import {
@@ -108,8 +108,8 @@ export function FileSystemSearchField({
   const input = (
     <div
       className={cn(
-        TOOLBAR_CONTROL_CLASSNAME,
-        "group/field relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden pl-2 text-sm text-foreground transition-shadow outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 focus-within:ring-offset-background",
+        TOOLBAR_FIELD_CLASSNAME,
+        "group/field relative flex min-w-0 flex-1 items-center gap-1 overflow-hidden pl-2 text-[13px] text-foreground outline-none",
         // Room for the clear button only while it is there.
         isSearched ? "pr-6" : "pr-2",
       )}
@@ -235,10 +235,7 @@ export function FileSystemSearchField({
     return isSearched ? (
       <ToolbarTooltip label={`Search: ${searchedLabel}`}>
         <button
-          className={cn(
-            TOOLBAR_CONTROL_CLASSNAME,
-            "flex max-w-32 min-w-0 shrink items-center gap-1.5 bg-primary/10 px-2 text-sm text-primary outline-none not-disabled:hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary/15 dark:not-disabled:hover:bg-primary/20",
-          )}
+          className="flex h-7 max-w-32 min-w-0 shrink items-center gap-1.5 rounded-lg bg-primary/10 px-2 text-[13px] text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring dark:bg-primary/15 dark:hover:bg-primary/20"
           onClick={() => onExpandedChange(true)}
           type="button"
         >

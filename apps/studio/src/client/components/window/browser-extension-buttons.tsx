@@ -1,5 +1,5 @@
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
-import { TOOLBAR_GROUP_CLASSNAME } from "@/client/components/toolbar-control";
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
@@ -143,17 +143,14 @@ export function BrowserExtensionButtons({
   targetId?: BrowserTargetId | undefined;
 }) {
   const extensions = useBrowserExtensions().filter(({ enabled }) => enabled);
-  const adBlocking = useAdBlocking();
   const [shieldOpen, setShieldOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const opensShield = useRef(false);
-  const hasShield = adBlocking.pinned || !adBlocking.on || shieldOpen;
   const hasPinned = extensions.some((extension) => extension.pinned);
   const isPanelShown = useIsExtensionSidePanelShown(targetId);
   // The buttons show and act on the row's own page, as each window's row
   // does in Chrome; a split has a row per side.
   const tabId = useGuest(targetId)?.webContentsId;
-  const isGrouped = hasPinned || hasShield || isPanelShown;
   const shown = useIsTaskPageVisible();
   const listRef = useRef<HTMLElement>(null);
   const [buttonMenu, setButtonMenu] = useState<null | {
@@ -171,9 +168,8 @@ export function BrowserExtensionButtons({
   });
 
   // The list draws every extension's button in its own shadow root; a
-  // sheet of ours there makes each the frame's kind of member (a 28px
-  // glyph that fills only on hover, inside the frame's corner), hides the
-  // unpinned ones and dots the refused.
+  // sheet of ours there makes each the row's kind of control (a 28px glyph
+  // that fills only on hover), hides the unpinned ones and dots the refused.
   const unpinned = extensions.filter((extension) => !extension.pinned);
   const refused = extensions.filter(isRefused);
   const pinnedIds = extensions
@@ -185,7 +181,7 @@ export function BrowserExtensionButtons({
   });
   const sheet = [
     ":host{gap:2px}",
-    ".action{width:28px;height:28px;border-radius:calc(var(--radius-xl) - 2px);background-size:16px 16px}",
+    ".action{width:28px;height:28px;border-radius:var(--radius-md);background-size:16px 16px}",
     ".action:hover{background-color:color-mix(in srgb,var(--foreground) 8%,transparent)}",
     "@keyframes extension-enter{from{width:0;opacity:0;transform:scale(.6)}to{width:28px;opacity:1;transform:scale(1)}}",
     ...entering.map(
@@ -195,7 +191,7 @@ export function BrowserExtensionButtons({
     ...unpinned.map((extension) => `#${extension.id}{display:none}`),
     ...refused.map(
       (extension) =>
-        `#${extension.id}::before{content:"";position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:9999px;background:var(--color-warning-500);box-shadow:0 0 0 1.5px var(--card)}`,
+        `#${extension.id}::before{content:"";position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:9999px;background:var(--color-warning-500);box-shadow:0 0 0 1.5px var(--background)}`,
     ),
   ].join("");
   useEffect(() => {
@@ -282,11 +278,7 @@ export function BrowserExtensionButtons({
     >
       <PopoverAnchor asChild>
         <div
-          className={cn(
-            TOOLBAR_GROUP_CLASSNAME,
-            !isGrouped && "gap-0 px-0",
-            fold.className,
-          )}
+          className={cn("flex shrink-0 items-center gap-0.5", fold.className)}
           data-row-fold={fold["data-row-fold"]}
           ref={groupRef}
           // A press on the button of an extension whose desktop app refuses
@@ -326,7 +318,6 @@ export function BrowserExtensionButtons({
         >
           <AdBlockingButton
             className={cn(!shieldOpen && PINNED_EXTENSIONS_FOLD)}
-            compact={isGrouped}
             onOpenChange={setShieldOpen}
             open={shieldOpen}
             targetId={targetId}
@@ -353,10 +344,7 @@ export function BrowserExtensionButtons({
               <DropdownMenuTrigger asChild>
                 <button
                   aria-label="Extensions"
-                  className={cn(
-                    "grid shrink-0 place-items-center text-foreground/60 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground",
-                    isGrouped ? "size-7 rounded-md" : "size-8 rounded-lg",
-                  )}
+                  className={TOOLBAR_ICON_BUTTON_CLASSNAME}
                   type="button"
                 >
                   <PuzzlePieceIcon className="size-4" />
@@ -401,7 +389,7 @@ export function BrowserExtensionButtons({
             <ToolbarTooltip label="Close Side Panel">
               <button
                 aria-label="Close Side Panel"
-                className="grid size-7 shrink-0 place-items-center rounded-md text-foreground/60 hover:bg-foreground/8 hover:text-foreground"
+                className={TOOLBAR_ICON_BUTTON_CLASSNAME}
                 onClick={() => {
                   closeExtensionSidePanel(targetId);
                 }}

@@ -9,6 +9,7 @@ import {
   type WindowShortcutId,
 } from "@/shared/window-shortcuts";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StarIcon } from "@phosphor-icons/react/Star";
@@ -39,6 +40,12 @@ const FOLDED: {
     fold: "downloads",
     icon: <DownloadSimpleIcon className="size-4" />,
     label: "Downloads",
+  },
+  {
+    chord: "newTabInSplit",
+    fold: "chat",
+    icon: <ChatCircleIcon className="size-4" />,
+    label: "New Chat in Split",
   },
   {
     chord: "newTab",

@@ -55,7 +55,6 @@ import {
 } from "./page-press";
 import { tabCarryViewAtom } from "./tab-carry-view";
 import { useWindow } from "./context";
-import { FeedbackButton } from "./feedback-button";
 import { GroupItem } from "./group-item";
 import { isKeptScreen, keptScreensAtom, withoutClosed } from "./kept-screens";
 import { GroupNameChip } from "./group-name-chip";
@@ -1186,7 +1185,6 @@ function SideCard({
               {isLast && isMacOS() && (
                 <div aria-hidden className="w-10 shrink-0" />
               )}
-              {isLast && <FeedbackButton group={group} />}
               {splitControl}
             </>
           }
@@ -1220,7 +1218,6 @@ function SideCard({
                     : {
                         corner: (
                           <div className="flex shrink-0 items-center gap-0.5">
-                            {isLast && <FeedbackButton group={group} />}
                             <TabRowControl
                               chord="newTab"
                               disabled={false}

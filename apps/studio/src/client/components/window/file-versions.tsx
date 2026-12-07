@@ -6,7 +6,6 @@ import { OpenInAppButton } from "@/client/components/open-in-app";
 import { SystemPicture } from "@/client/components/system-picture";
 import {
   TOOLBAR_CONTROL_CLASSNAME,
-  TOOLBAR_GROUP_CLASSNAME,
   TOOLBAR_ICON_BUTTON_CLASSNAME,
 } from "@/client/components/toolbar-control";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
@@ -188,7 +187,7 @@ export function FileVersionsButton({
           aria-label="Versions"
           className={cn(
             TOOLBAR_CONTROL_CLASSNAME,
-            "flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-[13px] font-medium text-foreground data-[state=open]:bg-accent",
+            "flex h-7 items-center gap-1.5 px-1.5 text-[13px] font-medium",
           )}
         >
           <ClockCounterClockwiseIcon className="size-4" />
@@ -454,7 +453,7 @@ function VersionModeRow({
         aria-label="Done"
         className={cn(
           TOOLBAR_CONTROL_CLASSNAME,
-          "flex h-8 shrink-0 items-center px-2.5 text-[13px] font-medium text-foreground @max-sm/versionrow:px-2",
+          "flex h-7 items-center px-2.5 text-[13px] font-medium @max-sm/versionrow:px-1.5",
         )}
         onClick={() => {
           onOpen(file);
@@ -464,7 +463,7 @@ function VersionModeRow({
         <span className="@max-sm/versionrow:hidden">Done</span>
         <XIcon className="hidden size-4 @max-sm/versionrow:block" />
       </button>
-      <div className={TOOLBAR_GROUP_CLASSNAME}>
+      <div className="flex shrink-0 items-center gap-0.5">
         <StepButton
           icon={<CaretLeftIcon className="size-4" />}
           label="Older version"
@@ -480,7 +479,7 @@ function VersionModeRow({
       </div>
       <div
         className={cn(
-          "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl bg-card pr-2 pl-2 text-[13px] ring-1 [--field-fill:var(--card)]",
+          "flex h-7 min-w-0 flex-1 items-center gap-2 rounded-lg bg-card pr-2 pl-2 text-[13px] ring-1 [--field-fill:var(--card)] ring-inset",
           isListOpen ? "ring-foreground/25" : "ring-foreground/10",
         )}
       >
@@ -539,10 +538,7 @@ function VersionModeRow({
         <DropdownMenuTrigger asChild>
           <Button
             aria-label="More actions"
-            className={cn(
-              TOOLBAR_ICON_BUTTON_CLASSNAME,
-              "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
-            )}
+            className={TOOLBAR_ICON_BUTTON_CLASSNAME}
             size="icon-sm"
             variant="ghost"
           >
@@ -584,12 +580,7 @@ function StepButton({
     <ToolbarTooltip label={label}>
       <button
         aria-label={label}
-        className={cn(
-          "grid size-7 shrink-0 place-items-center rounded-lg",
-          to === undefined
-            ? "text-foreground/25"
-            : "text-foreground/60 hover:bg-foreground/8 hover:text-foreground",
-        )}
+        className={TOOLBAR_ICON_BUTTON_CLASSNAME}
         disabled={to === undefined}
         onClick={() => {
           if (to) {

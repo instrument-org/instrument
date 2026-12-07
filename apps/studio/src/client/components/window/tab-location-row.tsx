@@ -34,7 +34,10 @@ import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type WindowShortcutId } from "@/shared/window-shortcuts";
 import { withoutWww, expandHomePath } from "@instrument-org/shared";
-import { TOOLBAR_GROUP_CLASSNAME } from "@/client/components/toolbar-control";
+import {
+  TOOLBAR_CONTROL_CLASSNAME,
+  TOOLBAR_FIELD_CLASSNAME,
+} from "@/client/components/toolbar-control";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -112,7 +115,7 @@ export function TabLocationRow({
   address?: string | undefined;
   canGoBack?: boolean;
   canGoForward?: boolean;
-  /** What opens a chat beside the tab, inside the field ahead of the app that opens it and the star (`ChatBesideChip`). */
+  /** What opens a chat beside the tab, at the row's end ahead of the pane's corner (`ChatBesideButton`). */
   chat?: ReactNode;
   className?: string;
   /** What the page says about itself inside the field, at its end, ahead of the app that opens it: its zoom while not 100%. */
@@ -123,7 +126,7 @@ export function TabLocationRow({
   fieldTakesCaret?: boolean;
   /** Whether the row has the field that says where you are; a tab whose own page takes addresses has only the arrows and reload. */
   hasField?: boolean;
-  /** Whether back, forward and reload stand as bare marks, out of their framed group, on a clear row with no rule under it: a new tab's, which only hints at a browser. */
+  /** Whether the row is clear, with no rule under it: a new tab's, which only hints at a browser. */
   isBare?: boolean;
   /** What the page puts ahead of the row's own controls, at its far left: a toggle for a panel along the page's left edge. */
   leading?: ReactNode;
@@ -182,10 +185,10 @@ export function TabLocationRow({
         !isBare && "border-b border-border bg-background",
         // The sidebar toggle's slot brings its own inset, so the toggle
         // stands where it does at the start of a strip.
-        // A 32px control at either end sits 4px in, as far as from the
-        // pane's top; the pane's corner controls are 28px, so 6px.
-        top?.lead ? "pl-0" : "pl-1",
-        top ? "pr-1.5" : "pr-1",
+        // A 28px control at either end sits 6px in, as far as from the
+        // pane's top.
+        top?.lead ? "pl-0" : "pl-1.5",
+        "pr-1.5",
         top && PANE_TOP_ROW,
         className,
       )}
@@ -193,15 +196,9 @@ export function TabLocationRow({
     >
       {top?.lead}
       {leading}
-      {/* Back, forward and a page's reload framed as one control, the way a
-        browser keeps them together. */}
-      <div
-        className={
-          isBare
-            ? "flex shrink-0 items-center gap-0.5 not-has-[button]:hidden"
-            : TOOLBAR_GROUP_CLASSNAME
-        }
-      >
+      {/* Back, forward and a page's reload together, the way a browser
+        keeps them. */}
+      <div className="flex shrink-0 items-center gap-0.5 not-has-[button]:hidden">
         {onBack && onForward && (
           <>
             <TabRowControl
@@ -226,9 +223,9 @@ export function TabLocationRow({
       {/* The box is the field everywhere the place itself is not: a press on
         one of the places you are under goes there, and a press anywhere else,
         edge to edge, puts the caret in the input the way a browser's address
-        bar does. Its fill is a solid shade of the row's own ground, named as
-        `--field-fill` so what covers the words at its end (the open-in
-        button, as it grows) paints the same color. It is never narrower
+        bar does. Its fill is `--field-fill` (`TOOLBAR_FIELD_CLASSNAME`), which
+        what covers the words at its end (the open-in button, as it grows)
+        paints too. It is never narrower
         than the marks at its ends with a few letters between, the zoom's
         too while it shows, so a row with no room left runs out past its
         end rather than drawing the field's marks over its neighbors; as a
@@ -236,7 +233,8 @@ export function TabLocationRow({
       {hasField ? (
         <div
           className={cn(
-            "group/field @container/field relative flex h-8 min-w-26 flex-1 cursor-text items-center gap-2 rounded-lg bg-(--field-fill) px-3 text-[13px] ring-1 ring-foreground/[0.06] [--field-fill:color-mix(in_oklab,var(--foreground)_4.5%,var(--background))] [-webkit-app-region:no-drag] focus-within:ring-foreground/20 focus-within:[--field-fill:var(--card)] has-[[data-field-zoom]]:min-w-36",
+            TOOLBAR_FIELD_CLASSNAME,
+            "group/field @container/field relative flex min-w-26 flex-1 cursor-text items-center gap-2 px-3 text-[13px] [-webkit-app-region:no-drag] has-[[data-field-zoom]]:min-w-36",
             // The app's icon and the star sit at the field's end, with room
             // to breathe inside the curve.
             (openIn || address) && "pr-2",
@@ -334,11 +332,8 @@ export function TabLocationRow({
           />
           {fieldEnd}
           {/* A field too narrow for the place's name keeps the name and the
-              star. Both of these are a right press away: the tab's menu
-              splits, and the place's menu opens it in another app. */}
-          {chat && (
-            <span className="contents @max-[12rem]/field:hidden">{chat}</span>
-          )}
+              star. The app that opens it is a right press away, in the
+              place's menu. */}
           {openIn && (
             <OpenInAppButton
               className={cn("@max-[12rem]/field:hidden", OPEN_IN_APP_FOLD)}
@@ -357,31 +352,37 @@ export function TabLocationRow({
         <div className="flex-1" />
       )}
       {trailing}
+      {chat}
       {top?.corner}
     </div>
   );
 }
 
 /**
- * Chat at the end of a page's, a folder's or a file's field, before the
- * app that opens it and the star: a new chat beside the tab, the one way the
- * row offers to split. Its bubble is the brand's green, the only color in
- * the field, and a narrow field (`@container/field`) keeps the bubble alone.
+ * Chat at the end of a page's, a folder's or a file's row, its one word
+ * button, before the pane's corner: a new chat beside the tab, the one way
+ * the row offers to split. A narrow row keeps the bubble alone, and a
+ * narrower one folds it into its ⋮ menu (`ROW_FOLDS`).
  */
-export function ChatBesideChip({ onClick }: { onClick: () => void }) {
+export function ChatBesideButton({ onClick }: { onClick: () => void }) {
+  const fold = rowFold("chat");
   return (
     <ToolbarTooltip chord="newTabInSplit" label="New Chat in Split">
       <button
         aria-label="Chat"
-        className="flex h-6 shrink-0 cursor-default items-center gap-1.5 rounded-lg bg-card pr-2 pl-1.5 text-[13px] font-medium text-foreground/80 ring-1 ring-foreground/8 hover:text-foreground hover:ring-foreground/15 @max-[28rem]/field:pr-1.5"
+        className={cn(
+          "flex h-7 shrink-0 cursor-default items-center gap-1.5 rounded-lg pr-2.5 pl-2 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset not-last:mr-1 hover:bg-foreground/5 hover:text-foreground @max-[36rem]/tabrow:px-1.75",
+          fold.className,
+        )}
+        data-row-fold={fold["data-row-fold"]}
         onClick={onClick}
         type="button"
       >
         <ChatCircleIcon
-          className="size-3.5 shrink-0 text-brand-400 dark:text-brand-300"
+          className="size-3.5 shrink-0 text-foreground/50"
           weight="fill"
         />
-        <span className="@max-[28rem]/field:sr-only">Chat</span>
+        <span className="@max-[36rem]/tabrow:sr-only">Chat</span>
       </button>
     </ToolbarTooltip>
   );
@@ -417,14 +418,11 @@ export function TabRowControl({
       <button
         data-row-fold={folds?.["data-row-fold"]}
         className={cn(
-          "shrink-0 rounded-md",
+          TOOLBAR_CONTROL_CLASSNAME,
           folds?.className,
           word === undefined
             ? "grid size-7 place-items-center"
             : "flex h-7 items-center gap-1.5 pr-2.5 pl-2 text-[13px] font-medium",
-          disabled
-            ? "text-foreground/25"
-            : "text-foreground/60 hover:bg-foreground/8 hover:text-foreground",
         )}
         disabled={disabled}
         onClick={onClick}

@@ -15,7 +15,7 @@ const calls = vi.hoisted(() => ({
 
 // The row's field, as a press that names the Downloads folder.
 vi.mock("./tab-location-row", () => ({
-  ChatBesideChip: () => null,
+  ChatBesideButton: () => null,
   TabLocationRow: ({ onVisit }: { onVisit?: (href: string) => void }) => (
     <button
       onClick={() => {

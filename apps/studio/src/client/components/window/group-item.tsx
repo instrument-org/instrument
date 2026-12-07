@@ -67,7 +67,7 @@ import { leaveField } from "@/client/lib/keyboard-home";
 import { screenIdentity } from "./screen-presentation";
 import { type TabLocation, tasksOfHref } from "./tab-location";
 import {
-  ChatBesideChip,
+  ChatBesideButton,
   TabLocationRow,
   TabRowControl,
 } from "./tab-location-row";
@@ -372,7 +372,7 @@ export function GroupItem({
             ? { liveAddress: () => liveAddressOf(location.path) }
             : {})}
           {...(onChatBeside && (isPage || isFiles)
-            ? { chat: <ChatBesideChip onClick={onChatBeside} /> }
+            ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
             : {})}
           className="border-b-0"
           location={location}

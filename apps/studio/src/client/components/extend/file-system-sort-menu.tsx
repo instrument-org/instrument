@@ -1,5 +1,4 @@
 import { TOOLBAR_CONTROL_CLASSNAME } from "@/client/components/toolbar-control";
-import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -21,12 +20,13 @@ import type {
 } from "./file-system-types";
 import { GROUP_OPTIONS } from "./file-system-grouping";
 
-// An icon-only select in the toolbar's family: sheds the base min-width to hug icon and
-// caret at the toolbar's 32px height, and draws the caret at a hint's size so
-// the icon reads as the control and the caret as the note that it opens.
+// An icon-only select in the toolbar's family: a plain 28px glyph and its
+// caret, shedding the select trigger's fill, edge and min-width, with the
+// caret at a hint's size so the icon reads as the control and the caret as
+// the note that it opens.
 export const TOOLBAR_SELECT_TRIGGER_CLASSNAME = cn(
   TOOLBAR_CONTROL_CLASSNAME,
-  "min-h-8 w-auto min-w-0 shrink-0 gap-1 bg-none px-1.5 has-[>svg]:px-1.5 dark:border-0 [&>svg:last-child]:size-2.5",
+  "flex h-7 w-auto min-w-0 items-center gap-1 border-0 bg-transparent bg-none px-1.5 shadow-none data-[size=sm]:h-7 data-[size=sm]:rounded-md dark:border-0 dark:bg-transparent dark:not-disabled:hover:bg-foreground/8 [&>svg:last-child]:size-2.5",
 );
 // The toolbar's sort menu, as the sort glyph alone: the order in force is one
 // press away, and the folder itself shows it. It also holds what changes
@@ -43,15 +43,10 @@ export function FileSystemSortMenu({
     <DropdownMenu>
       <ToolbarTooltip label={group === null ? "Sort by" : "Group by"}>
         <DropdownMenuTrigger asChild>
-          <Button
-            className={TOOLBAR_SELECT_TRIGGER_CLASSNAME}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
+          <button className={TOOLBAR_SELECT_TRIGGER_CLASSNAME} type="button">
             <ArrowUpDown className="size-4" />
             <ChevronDown className="opacity-50" />
-          </Button>
+          </button>
         </DropdownMenuTrigger>
       </ToolbarTooltip>
       <DropdownMenuContent

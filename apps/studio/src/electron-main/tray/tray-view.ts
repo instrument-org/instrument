@@ -1,16 +1,33 @@
-import type { Chat } from "@instrument-org/workspace/electron";
+import { nextRunOf } from "@/electron-main/schedules/scheduled-here";
+import { runTimeWords } from "@/shared/run-time-words";
+import type { Chat, DeviceId } from "@instrument-org/workspace/electron";
 
 /** How many chats each part of the menu lists before it says how many more. */
 const MAX_ROWS = 8;
 
+/** How many scheduled chats the menu lists before All Scheduled Chats…, as the side panel does. */
+const SCHEDULED_ROWS = 4;
+
 /** Which icon the menu bar shows: a chat needs the person, one is working, or neither. */
 export type TrayIcon = "ask" | "idle" | "working";
 
-/** A part of the menu: its name, its chats newest first, and how many past those it leaves out. */
+/**
+ * A part of the menu: its name, its chats (newest first, or soonest first
+ * for Scheduled), and how many past those it leaves out.
+ */
 export type TraySection = {
   chats: { id: Chat["id"]; line?: string; title: string }[];
-  label: "Needs you" | "Working";
+  label: "Needs you" | "Scheduled" | "Working";
   more: number;
+};
+
+/** What the menu reads of scheduled chats, while they are switched on. */
+export type TraySchedules = {
+  /** This computer, which runs the schedules that name it. */
+  here: DeviceId;
+  /** The name another computer goes by, once it is known. */
+  nameOf: (device: DeviceId) => string | undefined;
+  now: number;
 };
 
 /**
@@ -30,9 +47,11 @@ function count(n: number, one: string, many: string) {
 }
 
 /** The dimmed line at the head of the menu, summing up what it lists. */
-function summaryOf(asks: number, work: number): string {
+function summaryOf(asks: number, work: number, scheduled: number): string {
   if (asks === 0 && work === 0) {
-    return "Chats that are working or need you show here.";
+    return scheduled > 0
+      ? "Nothing working"
+      : "Chats that are working or need you show here.";
   }
   return [
     ...(work > 0 ? [`${count(work, "chat", "chats")} working`] : []),
@@ -63,12 +82,53 @@ function section(label: TraySection["label"], list: Chat[]): TraySection[] {
 }
 
 /**
- * What the menu bar shows of the chats: a line summing them up, the ones
- * waiting on the person, then the ones at work, archived chats left out, and
- * the icon: an orange dot while one waits on the person, a green one while
- * one works, and plain otherwise, an unread chat included.
+ * The scheduled chats with a run to come, soonest first, each with when it
+ * runs next and, for one another computer runs, which: "Tomorrow at 8:00
+ * AM", "Today at 7:00 AM on Mac mini".
  */
-export function trayView(chats: readonly Chat[]): {
+function scheduledSection(
+  list: Chat[],
+  { here, nameOf, now }: TraySchedules,
+): TraySection[] {
+  const soonest = list
+    .flatMap((chat) => {
+      const next = nextRunOf(chat, now);
+      return next === undefined ? [] : [{ chat, next }];
+    })
+    .toSorted((a, b) => a.next - b.next);
+  if (soonest.length === 0) {
+    return [];
+  }
+  return [
+    {
+      chats: soonest.slice(0, SCHEDULED_ROWS).map(({ chat, next }) => {
+        const words = runTimeWords(next, now);
+        const runsOn = chat.schedule?.runsOn;
+        const elsewhere =
+          runsOn === undefined || runsOn === here ? undefined : nameOf(runsOn);
+        return {
+          id: chat.id,
+          line: `${words.charAt(0).toUpperCase()}${words.slice(1)}${elsewhere === undefined ? "" : ` on ${elsewhere}`}`,
+          title: chat.title,
+        };
+      }),
+      label: "Scheduled",
+      more: Math.max(soonest.length - SCHEDULED_ROWS, 0),
+    },
+  ];
+}
+
+/**
+ * What the menu bar shows of the chats: a line summing them up, the ones
+ * waiting on the person, then the ones at work, then with `schedules` the
+ * scheduled ones not already listed, archived chats left out, and the icon:
+ * an orange dot while one waits on the person, a green one while one works,
+ * and plain otherwise, an unread chat included.
+ */
+export function trayView(
+  chats: readonly Chat[],
+  schedules?: TraySchedules,
+): {
   icon: TrayIcon;
   sections: TraySection[];
   summary: string;
@@ -76,9 +136,21 @@ export function trayView(chats: readonly Chat[]): {
   const listed = chats.filter((chat) => !chat.archived);
   const asks = listed.filter((chat) => chat.status === "waiting");
   const work = listed.filter((chat) => chat.status === "working");
+  const scheduled = schedules
+    ? scheduledSection(
+        listed.filter(
+          (chat) => chat.status !== "waiting" && chat.status !== "working",
+        ),
+        schedules,
+      )
+    : [];
   return {
     icon: asks.length > 0 ? "ask" : work.length > 0 ? "working" : "idle",
-    sections: [...section("Needs you", asks), ...section("Working", work)],
-    summary: summaryOf(asks.length, work.length),
+    sections: [
+      ...section("Needs you", asks),
+      ...section("Working", work),
+      ...scheduled,
+    ],
+    summary: summaryOf(asks.length, work.length, scheduled.length),
   };
 }

@@ -24,17 +24,20 @@ export function runningJobNames(): string[] {
 
 /**
  * The quit alert's words and its button, or nothing when quitting stops
- * nothing: the chats with an agent at work, counted, and every job a chat
- * left running, named so the person knows what goes with the app.
+ * nothing: the chats with an agent at work, counted, every job a chat left
+ * running, named so the person knows what goes with the app, and the
+ * scheduled chats this computer runs, counted, which wait for the next launch.
  */
 export function quitPrompt({
   chatCount,
   jobNames,
+  scheduledCount = 0,
 }: {
   chatCount: number;
   jobNames: string[];
+  scheduledCount?: number;
 }): { confirm: string; detail: string; message: string } | undefined {
-  if (chatCount === 0 && jobNames.length === 0) {
+  if (chatCount === 0 && jobNames.length === 0 && scheduledCount === 0) {
     return undefined;
   }
   const parts: string[] = [];
@@ -55,6 +58,11 @@ export function quitPrompt({
     const rest = jobNames.length - named.length;
     parts.push(
       [lead, ...named, ...(rest > 0 ? [`and ${rest} more`] : [])].join("\n"),
+    );
+  }
+  if (scheduledCount > 0) {
+    parts.push(
+      `${scheduledCount.toString()} ${scheduledCount === 1 ? "scheduled chat" : "scheduled chats"} won't run until you open ${APP_NAME} again.`,
     );
   }
   return chatCount > 0

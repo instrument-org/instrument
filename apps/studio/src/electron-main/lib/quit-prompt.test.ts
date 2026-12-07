@@ -71,4 +71,26 @@ describe("quitPrompt", () => {
       and 2 more"
     `);
   });
+
+  it("asks before scheduled chats stop, alone or after the chats at work", () => {
+    expect([
+      quitPrompt({ chatCount: 0, jobNames: [], scheduledCount: 3 }),
+      quitPrompt({ chatCount: 1, jobNames: [], scheduledCount: 1 }),
+    ]).toMatchInlineSnapshot(`
+      [
+        {
+          "confirm": "Quit",
+          "detail": "3 scheduled chats won't run until you open Instrument again.",
+          "message": "Quit Instrument?",
+        },
+        {
+          "confirm": "Stop and Quit",
+          "detail": "Quitting stops what it's working on.
+
+      1 scheduled chat won't run until you open Instrument again.",
+          "message": "Stop 1 chat and quit?",
+        },
+      ]
+    `);
+  });
 });

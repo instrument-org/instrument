@@ -87,6 +87,11 @@ const MachineStateSchema = z.object({
    */
   stillRunningNoticeShown: z.boolean().optional().catch(undefined),
   /**
+   * Set once that notification has said how many scheduled chats run while
+   * the app is open, which it says the first time any is scheduled here.
+   */
+  stillRunningScheduledNoticeShown: z.boolean().optional().catch(undefined),
+  /**
    * The upgrade introductions (`shared/upgrade-intros.ts`) by id: `due`
    * from the launch that found the version before it older than the
    * introduction's, `seen` once the person went through it, so it never

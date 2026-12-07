@@ -181,7 +181,7 @@ export function startWorkspace(): Promise<void> {
       startSchedules({ deviceId, revealChat, workspaceRef });
     });
     timeBootStepSync("startTray", () => {
-      startTray({ revealChat });
+      startTray({ deviceId, revealChat });
     });
     timeBootStepSync("startRun", () =>
       startRun({ workspaceConfig, workspaceRef }),

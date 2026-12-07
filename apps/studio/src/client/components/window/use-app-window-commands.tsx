@@ -57,7 +57,7 @@ import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
 import { stripKeyOf } from "./pane-tabs";
 import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
 import { receiveTab } from "./move-tab";
-import { showChatsInPanel } from "./chats-ask";
+import { chatsAskOf, showChatsInPanel } from "./chats-ask";
 import { type useSidePanel } from "./side-panel-state";
 import { type useWindowCloses } from "./use-window-closes";
 import { type useReopenClosed } from "./use-reopen-closed";
@@ -430,7 +430,11 @@ export function useAppWindowCommands({
       },
       openScreen: (href) => {
         const chat = chatOfHref(href);
-        if (chat !== undefined) {
+        // The chat list is the side panel of the group up.
+        const chats = chatsAskOf(href);
+        if (chats) {
+          showChatsInPanel(chats);
+        } else if (chat !== undefined) {
           const open = windowTabs.chatTab(chat);
           groups.revealChat(chat);
           lightTab(open);

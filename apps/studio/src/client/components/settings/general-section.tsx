@@ -1,3 +1,4 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { ThemeToggle } from "@/client/components/theme-toggle";
 import { Button } from "@/client/components/ui/button";
@@ -23,6 +24,7 @@ import {
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
 import { type ReactNode, useEffect } from "react";
 import { toast } from "@/client/lib/toast";
 
@@ -248,6 +250,7 @@ function NextMessageSuggestions() {
  */
 function Background() {
   const queryClient = useQueryClient();
+  const features = useAtomValue(featuresAtom);
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
@@ -298,10 +301,20 @@ function Background() {
           />
         </label>
         <label
-          className="flex items-center justify-between gap-4"
+          className={cn(
+            "flex justify-between gap-4",
+            features.scheduled_chats ? "items-start" : "items-center",
+          )}
           {...settingAnchor("open-at-login")}
         >
-          <span className="block text-sm font-medium">Open at login</span>
+          <span className="space-y-1">
+            <span className="block text-sm font-medium">Open at login</span>
+            {features.scheduled_chats && (
+              <span className="block text-xs text-muted-foreground">
+                Scheduled chats run only while {APP_NAME} is running.
+              </span>
+            )}
+          </span>
           <Switch
             checked={openAtLogin.data === true}
             disabled={openAtLogin.isPending || setOpenAtLogin.isPending}

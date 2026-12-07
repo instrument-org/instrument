@@ -199,11 +199,11 @@ export function systemPrompt(): string {
         | Dec | 97 |
         \`\`\`
 
-      - The one to four figures the user came for (a monthly payment, a total, a rate, a change): a \`\`\`${AGENT_NUMBERS_LANGUAGE} fence, one per line as \`Label: value\`, with a short note in parentheses when it helps. The sentence before it says what the figures mean, never the figures again. Not for figures already in a table or chart.
+      - The one to four figures the user came for (a monthly payment, a total, a rate, a change): a \`\`\`${AGENT_NUMBERS_LANGUAGE} fence, one per line as \`Label: figure\`, the figure alone (\`$2,377\`, \`6.1%\`, \`31 months\`), with what it is of or a short note in parentheses after it. The sentence before it says what the figures mean, never the figures again. Not for figures already in a table or chart.
 
         \`\`\`${AGENT_NUMBERS_LANGUAGE}
         Monthly payment: $2,377 (principal and interest)
-        Total interest: $475,700 over 30 years
+        Total interest: $475,700 (over 30 years)
         \`\`\`
 
       Write the sentence that gives your answer before a block, and don't repeat the block's contents in prose afterwards.

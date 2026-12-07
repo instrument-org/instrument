@@ -82,27 +82,53 @@ describe("isWordsValue", () => {
 
   it.each([
     ["Total interest: $475,700 over 30 years", "$475,700", "over 30 years"],
-    ["Savings: $310 every month for a year", "$310", "every month for a year"],
     ["Usage: 9,284 kWh across the year", "9,284 kWh", "across the year"],
     ["Growth: 12% since last spring", "12%", "since last spring"],
-  ])(
-    "splits the words after a figure into its note: %s",
-    (line, value, note) => {
-      expect(parseNumbers(line).figures[0]).toMatchObject({ note, value });
-      expect(parseNumbers(line).figures[0]?.isWords).toBeUndefined();
-    },
-  );
+  ])("sets the words after a figure under it: %s", (line, value, note) => {
+    expect(parseNumbers(line).figures[0]).toEqual({
+      label: line.slice(0, line.indexOf(":")),
+      note,
+      value,
+    });
+  });
 
-  it("marks a worded figure", () => {
+  it.each([
+    [
+      "words after it lead the note in brackets",
+      "Money in: about $4,200 a month ($3,100 to $5,600)",
+      { note: "a month ($3,100 to $5,600)", value: "~$4,200" },
+    ],
+    [
+      "a word that bounds it stays as written",
+      "Saved: Up to $900",
+      { value: "Up to $900" },
+    ],
+    [
+      "one short word stays with its figure",
+      "Term: 31 months",
+      { value: "31 months" },
+    ],
+    [
+      "a range is one figure",
+      "Rent: $1,400 to $1,800",
+      { value: "$1,400 to $1,800" },
+    ],
+  ])("finds the figure in a phrase: %s", (_name, line, figure) => {
+    expect(parseNumbers(line).figures[0]).toEqual({
+      label: line.slice(0, line.indexOf(":")),
+      ...figure,
+    });
+  });
+
+  it("marks a value with no figure to set large as words", () => {
     expect(
-      parseNumbers("Rate: about $0.19 per kWh every month\nUsage: 9,284 kWh")
-        .figures,
+      parseNumbers("Share: about a third of income\nUsage: 9,284 kWh").figures,
     ).toMatchInlineSnapshot(`
       [
         {
           "isWords": true,
-          "label": "Rate",
-          "value": "about $0.19 per kWh every month",
+          "label": "Share",
+          "value": "about a third of income",
         },
         {
           "label": "Usage",

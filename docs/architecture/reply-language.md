@@ -10,7 +10,7 @@ Taught in the reply span of the system prompt ([system-prompt.ts](../../packages
 | --- | --- | --- |
 | `options` | Two to six things the person is choosing between | A table, first column the option; `pick:` names the recommended one |
 | `chart` | Four or more numbers over time, or the parts of a total | A table, first column the labels; `type`, `unit`, `highlight` |
-| `numbers` | The one to four figures the person came for | `Label: value (note)` per line |
+| `numbers` | The one to four figures the person came for | `Label: figure (note)` per line |
 | `timeline` | Three or more dated things in order | `date: what happened` per line; `# Day` heads a group |
 | `files` | Every file the agent made or changed | One path per line |
 | `message` | Words the person will send or paste, and any text the agent edits | Front matter, then the body |
@@ -25,6 +25,7 @@ Models slip, so the renderer reads leniently and never shows a slip as broken ma
 
 - `normalizeReplyBlocks` reads `:::name` directives and `<name>` tags as the same fences, in chat messages only, so a `.md` file opened in the app shows as written. In a finished reply, a block whose closer was left out ends at its first blank line.
 - `normalizeMathDelimiters` reads `\(…\)`, `\[…\]` and single-dollar math by Pandoc's rule, in chat messages only, and never inside code.
+- `parseNumbers` finds the figure in a value written as a phrase: `about $19,900 a month ($14,700 to $27,500)` is the figure `~$19,900` with "a month ($14,700 to $27,500)" as its note. A value with no figure in it ("about a third", a bank's name) is words.
 - A block that does not parse falls back to the code block it is.
 
 ## Laying out for the width
@@ -33,6 +34,7 @@ Decided while the Markdown is parsed and switched by CSS container queries on th
 
 - **Tables** (`table-shape.ts`, `rehype-table-shape.ts`): one that fits stays a table; one that doesn't stacks into records when it has six rows or fewer (a total row aside), and otherwise scrolls with its first column held. Short cells never wrap. A total row (Total, Sum, a bare All) reads as one line. A two-column table of amounts written with a unit gets a bar beside each amount. A table still arriving is drawn plain until its block closes, so it doesn't jump while it streams.
 - **Chips and code** (`rehype-unbroken-inline.ts`): labels up to `UNBROKEN_LABEL_MAX` characters never break across lines.
+- **Numbers** are two kinds of text: the figure, and small muted words for its label and its note. They take as many columns as they have figures: three stack until a row fits them and four pair up two by two. A block with a value that is words is drawn whole as rows, a label beside each value at the text's size, so one block never mixes large figures and sentences.
 - **Charts** turn their bars sideways when narrow. **Options** become records at a phone's width.
 - **Diagrams** draw with [pele](https://github.com/obsidianmd/pele) ([mermaid.ts](../../apps/studio/src/client/lib/mermaid.ts)), which turns a left-to-right flowchart too wide for any chat column vertical (`directionBreakpoint`) rather than shrinking its labels.
 

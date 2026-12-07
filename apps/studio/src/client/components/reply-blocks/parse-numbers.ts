@@ -2,11 +2,12 @@ import { plainTextOf } from "./plain-text";
 
 export interface Figure {
   /**
-   * Whether the value is words more than a figure ("about $0.19 per kWh
-   * every month"), which reads at the text's size rather than a figure's.
+   * Whether the value is words with no figure to set large ("about a third",
+   * a bank's name), which reads at the text's size rather than a figure's.
    */
   isWords?: boolean;
   label: string;
+  /** What is said of the figure, under it: "a month ($3,100 to $5,600)". */
   note?: string;
   value: string;
 }
@@ -38,10 +39,48 @@ const FIGURE =
 // and `− $45` are `−$1,240` and `−$45`.
 const NEGATIVE_SIGN = /^[-−]\s*(?=[$€£¥\d.])/u;
 
-// A figure leading words that say more about it, with a unit of its own or
-// none: `$475,700 over 30 years` is `$475,700` and the note "over 30 years".
-const FIGURE_THEN_WORDS =
-  /^(?<figure>[-−+]?[$€£¥₹]?\d[\d,]*(?:\.\d+)?(?:%|k|K|M|B|bn)?(?:\s(?:kWh|kW|kg|lb|km|mi|mm|cm|m|h|hr|hrs|min|GB|MB|TB))?)\s+(?<words>\p{L}.*)$/u;
+const AMOUNT = String.raw`[-−+~≈]?[$€£¥₹]?\d[\d,]*(?:\.\d+)?(?:%|k|K|M|B|bn)?(?:\s(?:kWh|kW|kg|lb|km|mi|mm|cm|m|h|hr|hrs|min|GB|MB|TB))?`;
+
+// A figure inside the words written around it, with a unit of its own or
+// none. `about $19,900 a month` is "about", `$19,900` and "a month"; a range
+// (`$14 to $18`) is one figure.
+const FIGURE_IN_WORDS = new RegExp(
+  String.raw`^(?:(?<lead>about|around|roughly|approximately|approx\.?|nearly|almost|just over|just under|over|under|up to|at least|at most|only)\s+)?(?<figure>${AMOUNT}(?:\s?(?:to|–|-)\s?${AMOUNT})?)(?:\s+(?<tail>\p{L}.*))?$`,
+  "iu",
+);
+
+// A word that only says the figure is rounded, which a figure's size shows as
+// the sign for it: `about $19,900` is `~$19,900`. A word that bounds the
+// figure ("up to", "under") changes what it means, so it stays as written.
+const ROUNDED = /^(?:about|around|roughly|approximately|approx\.?)$/iu;
+
+/**
+ * Splits a value into the figure to set large and the words after it, which
+ * go under it. One word after a figure stays with it when the two are short
+ * ("31 months"). A value with no figure up front is left whole, and is words
+ * when it is too long to set large.
+ */
+function figureOf(value: string): Pick<Figure, "isWords" | "value"> & {
+  tail?: string;
+} {
+  const groups = FIGURE_IN_WORDS.exec(value)?.groups;
+  if (!groups?.figure) {
+    return { value, ...(isWordsValue(value) ? { isWords: true } : {}) };
+  }
+  const { lead, tail } = groups;
+  let figure = groups.figure;
+  if (lead) {
+    figure = ROUNDED.test(lead)
+      ? `~${figure.replace(/^[~≈]/u, "")}`
+      : `${lead} ${figure}`;
+  }
+  const withUnit = tail ? `${figure} ${tail}` : figure;
+  const keepsUnit =
+    tail !== undefined &&
+    !/\s/.test(tail) &&
+    withUnit.length <= FIGURE_MAX_LENGTH;
+  return keepsUnit ? { value: withUnit } : { value: figure, tail };
+}
 
 /**
  * Reads a numbers block: one figure per line. A line that is not one is kept
@@ -63,24 +102,20 @@ export function parseNumbers(body: string): {
       rest.push(line);
       continue;
     }
-    let note = groups.note ?? groups.dash;
-    let value = groups.value
-      .replace(/^(\*\*|__)(.*)\1$/, "$2")
-      .trim()
-      .replace(NEGATIVE_SIGN, "−");
-    const split =
-      note === undefined && isWordsValue(value)
-        ? FIGURE_THEN_WORDS.exec(value)?.groups
-        : undefined;
-    if (split?.figure && split.words) {
-      value = split.figure;
-      note = split.words;
-    }
+    const said = (groups.note ?? groups.dash)?.trim();
+    const { tail, ...figure } = figureOf(
+      groups.value
+        .replace(/^(\*\*|__)(.*)\1$/, "$2")
+        .trim()
+        .replace(NEGATIVE_SIGN, "−"),
+    );
+    // The words after the figure lead its note, with what was in brackets
+    // still in them: "a month ($3,100 to $5,600)".
+    const note = tail && said ? `${tail} (${said})` : (tail ?? said);
     figures.push({
       label: groups.label.trim(),
-      value,
-      ...(note ? { note: note.trim() } : {}),
-      ...(isWordsValue(value) ? { isWords: true } : {}),
+      ...figure,
+      ...(note ? { note } : {}),
     });
   }
   return { figures, rest };

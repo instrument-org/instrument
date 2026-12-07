@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { forgetApps } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { appSteps } from "./app-steps";
+import { appChanged } from "./changed";
 import { createMemoryAppsConfig } from "./memory-config";
 import { setUpFromDirectory } from "./set-up";
 import { type StepProbes } from "./step-checks";
@@ -30,6 +31,8 @@ vi.mock("./step-probes", () => ({
         }),
     }),
 }));
+
+vi.mock("./changed", () => ({ appChanged: vi.fn() }));
 
 const apps = getWorkspaceConfig().apps;
 const signal = AbortSignal.timeout(10_000);
@@ -78,6 +81,17 @@ it("connects an app reached by a command once its last step is done, and waits a
     (await appSteps("obsidian", signal))?.map((each) => each.state),
   ).toEqual(["done", "done"]);
   expect(await statusOf("obsidian")).toBe("connected");
+  // Said once, to the chat whose card waits on it.
+  expect(vi.mocked(appChanged).mock.calls).toContainEqual([
+    "obsidian",
+    { event: "connected" },
+  ]);
+  await appSteps("obsidian", signal);
+  expect(
+    vi
+      .mocked(appChanged)
+      .mock.calls.filter(([, happened]) => happened?.event === "connected"),
+  ).toHaveLength(1);
 
   here.version = "Command line interface is not enabled.";
   await appSteps("obsidian", signal);

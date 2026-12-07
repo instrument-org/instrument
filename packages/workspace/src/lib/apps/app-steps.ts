@@ -1,4 +1,5 @@
 import { wayOfApp } from "./app-way";
+import { appChanged } from "./changed";
 import { readConnection } from "./connection";
 import { type StepState, stepStates } from "./step-checks";
 import { stepProbesHere } from "./step-probes";
@@ -30,7 +31,14 @@ export async function appSteps(
   const isDone = states.every((each) => each.state === "done");
   const status = (await readConnection(app.slug))?.status;
   if (isDone !== (status === "connected") && status !== "declined") {
-    await runAppTest({ signal, slug, ...(taken && { taken }) });
+    const { passed } = await runAppTest({
+      signal,
+      slug,
+      ...(taken && { taken }),
+    });
+    // The last step done is the person connecting the app, which a chat
+    // waiting on its card hears as it hears a sign-in.
+    await appChanged(app.slug, passed ? { event: "connected" } : undefined);
   }
   return states;
 }

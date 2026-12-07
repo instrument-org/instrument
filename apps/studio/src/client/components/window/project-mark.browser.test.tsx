@@ -23,10 +23,15 @@ const inChip = (icon: ReactNode) => (
 /** The props a chip's project mark is drawn with (`ProjectChipIcon`). */
 const CHIP_MARK = { className: "size-3! rounded-[3px] text-[8px]" };
 
+/** The size the letter's ink is measured at, scaled down to its own. */
+const MEASURE_PX = 1000;
+
 /**
  * The vertical middle of the letter's ink, in page px: its baseline (found
  * with a zero-height probe set on it) less the font's own measure of how far
- * the glyph rises above and falls below it.
+ * the glyph rises above and falls below it. Measured at a large size, since
+ * Linux Chromium rounds a glyph's ink bounds to whole pixels, half a pixel off
+ * at a mark's 10px.
  */
 function inkMiddle(letter: HTMLElement) {
   const probe = document.createElement("span");
@@ -37,10 +42,12 @@ function inkMiddle(letter: HTMLElement) {
   const style = getComputedStyle(letter);
   const context = document.createElement("canvas").getContext("2d");
   if (!context) throw new Error("no 2d context");
-  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  context.font = `${style.fontWeight} ${MEASURE_PX}px ${style.fontFamily}`;
   const ink = context.measureText(letter.textContent ?? "");
+  const scale = Number.parseFloat(style.fontSize) / MEASURE_PX;
   return (
-    baseline + (ink.actualBoundingBoxDescent - ink.actualBoundingBoxAscent) / 2
+    baseline +
+    ((ink.actualBoundingBoxDescent - ink.actualBoundingBoxAscent) / 2) * scale
   );
 }
 

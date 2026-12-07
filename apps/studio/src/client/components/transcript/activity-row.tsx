@@ -1,6 +1,6 @@
 import { CountedMark } from "@/client/components/counted-mark";
 import { openSettings } from "@/client/atoms/settings-modal";
-import { useSameIconSites } from "@/client/lib/same-icon-sites";
+import { useIconRow } from "@/client/lib/same-icon-sites";
 import { getToolStreamingLabel, TOOL_ICONS } from "@/client/lib/tool-display";
 import { cn } from "@/client/lib/utils";
 import {
@@ -184,19 +184,17 @@ export function Badges({
   const appsBySlug = useAppsBySlug();
   // A site of an app the row reached is left to the app's mark, which
   // already stands for it.
-  const icons = useSameIconSites(
+  const { icons, more } = useIconRow(
     sites
       .filter(
         (site) => !apps.some((slug) => isSiteOf(site, appsBySlug.get(slug))),
       )
       .map((site) => `https://${site}`),
+    SITES_SHOWN,
   );
   if (apps.length === 0 && icons.length === 0) {
     return null;
   }
-  const more = icons
-    .slice(SITES_SHOWN)
-    .reduce((sum, icon) => sum + icon.hosts.length, 0);
   const arrive = isReduced ? false : { opacity: 0, x: 4 };
   return (
     <span className="flex shrink-0 items-center gap-0.5">
@@ -210,7 +208,7 @@ export function Badges({
             <AppChipIcon slug={app} />
           </motion.span>
         ))}
-        {icons.slice(0, SITES_SHOWN).map(({ hosts, url }) => (
+        {icons.map(({ hosts, url }) => (
           <motion.span
             animate={{ opacity: 1, x: 0 }}
             className="flex items-center"

@@ -50,24 +50,27 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * API whose guide still has to be written), the answer is `agent`, which the
  * caller hands to the agent.
  *
- * With `onSite`, a service that signs in directly is set up on its site
- * instead, as one whose only way in is its site: the person is on it, and
- * the app's page offers the direct sign-in afterwards as an update.
+ * `way` names one of the service's ways (`catalogWays`) to set it up on in
+ * place of the first. On `site`, a service that signs in directly is set up
+ * on its site, as one whose only way in is its site: the person is on it,
+ * and the app's page offers the direct sign-in afterwards as an update. On
+ * `token`, a service the directory reaches by a sign-in and lists a key for
+ * as well (`catalogKeyWayIn`) is set up on the key; with no way named, an
+ * app waiting on that key is taken up again as it is, since the person
+ * chose the key.
  *
- * With `byKey`, a service the directory reaches by a sign-in and lists a key
- * for as well (`catalogKeyWayIn`) is set up on the key. Without it, an app
- * waiting on that key is taken up again as it is: the person chose the key.
+ * A command on this computer (`cli`) is written as an app that waits on its
+ * way's steps, and connected on the spot when they are already done.
  */
 export async function setUpFromDirectory({
-  byKey = false,
-  onSite = false,
   signal,
   slug: entrySlug,
+  way: wayId,
 }: {
-  byKey?: boolean;
-  onSite?: boolean;
   signal?: AbortSignal;
   slug: string;
+  /** The id of the way to set up on, where it is not the first. */
+  way?: string;
 }): Promise<{ kind: "agent" } | { kind: "set-up"; slug: AppSlug }> {
   const entry = getAppCatalog().find(
     (candidate) => candidate.slug === entrySlug,
@@ -75,6 +78,8 @@ export async function setUpFromDirectory({
   if (entry === undefined) {
     return { kind: "agent" };
   }
+  const byKey = wayId === "token";
+  const onSite = wayId === "site";
   const directWay = catalogWayIn(entry);
   const keyWay = catalogKeyWayIn(entry)?.way;
   const way =
@@ -121,14 +126,14 @@ export async function setUpFromDirectory({
     ),
     web: way.kind === "web",
   });
-  const candidate = manifestFor(way, fields, macApp);
+  const candidate = manifestFor(entry, way, fields, macApp);
   if (candidate === undefined) {
     return waiting ? { kind: "set-up", slug: waiting.slug } : { kind: "agent" };
   }
   const manifest = AppManifestSchema.parse(candidate);
   const keyManifest =
     !byKey && !onSite && keyWay !== undefined
-      ? AppManifestSchema.parse(manifestFor(keyWay, fields))
+      ? AppManifestSchema.parse(manifestFor(entry, keyWay, fields))
       : undefined;
   if (
     waiting &&
@@ -157,8 +162,12 @@ export async function setUpFromDirectory({
     slug,
   });
 
-  if (manifest.type === "mcp" && manifest.auth.kind === "none") {
-    // Nothing for the user to give: the test is the whole of connecting.
+  if (
+    manifest.type === "cli" ||
+    (manifest.type === "mcp" && manifest.auth.kind === "none")
+  ) {
+    // Nothing for the user to give here: the test is the whole of
+    // connecting, and leaves a command waiting on the steps not yet done.
     await runAppTest({
       signal: AbortSignal.any([
         AbortSignal.timeout(OPEN_TEST_TIMEOUT_MS),
@@ -219,6 +228,7 @@ export function directoryKeyWay(
   const candidate =
     keyWay &&
     manifestFor(
+      entry,
       keyWay.way,
       serviceManifestFields(entry, { anotherAccount: false, web: false }),
     );
@@ -241,7 +251,7 @@ export function directoryKeyWay(
  */
 export async function switchWayIn(
   slug: AppSlug,
-  to: "key" | "sign-in",
+  to: "sign-in" | "token",
 ): Promise<boolean> {
   const loaded = await loadApp(slug);
   if (
@@ -259,7 +269,8 @@ export async function switchWayIn(
   }
   const manifest = AppManifestSchema.parse({
     ...manifestFor(
-      to === "key" ? keyWay.way : catalogWayIn(entry),
+      entry,
+      to === "token" ? keyWay.way : catalogWayIn(entry),
       serviceManifestFields(entry, { anotherAccount: false, web: false }),
     ),
     ...(app.manifest.account === undefined
@@ -295,6 +306,7 @@ export async function switchWayIn(
  * API whose way in names no test).
  */
 function manifestFor(
+  entry: AppCatalogEntry,
   way: CatalogWayIn,
   fields: ReturnType<typeof serviceManifestFields>,
   macApp?: ReturnType<typeof bundledMacAppHere>,
@@ -328,16 +340,25 @@ function manifestFor(
               type: "web",
               url: way.url,
             }
-          : macApp
+          : way.kind === "cli"
             ? {
-                auth: { kind: "none" },
-                macApp: macApp.bundleId,
-                package: macApp.server,
-                runtime: "bundled",
+                command: way.command,
+                ...(entry.macBundleIds?.[0] && {
+                  macApp: entry.macBundleIds[0],
+                }),
                 ...fields,
-                type: "mcp-local",
+                type: "cli",
               }
-            : undefined;
+            : macApp
+              ? {
+                  auth: { kind: "none" },
+                  macApp: macApp.bundleId,
+                  package: macApp.server,
+                  runtime: "bundled",
+                  ...fields,
+                  type: "mcp-local",
+                }
+              : undefined;
 }
 
 /** Whether two setups reach a service the same way: kind, address, server package and sign-in. */

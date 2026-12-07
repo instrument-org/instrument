@@ -172,7 +172,7 @@ describe("ConnectBanner", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, onSite: true, slug: "chatgpt" },
+        { add: true, way: "site", slug: "chatgpt" },
         expect.anything(),
       );
     });
@@ -186,7 +186,7 @@ describe("ConnectBanner", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, onSite: true, slug: "chatgpt" },
+        { add: true, way: "site", slug: "chatgpt" },
         expect.anything(),
       );
     });
@@ -257,7 +257,7 @@ describe("ConnectBanner", () => {
       ),
     ).toBeNull();
     expect(mocks.setUp).toHaveBeenCalledWith(
-      { add: true, onSite: true, slug: "costco" },
+      { add: true, way: "site", slug: "costco" },
       expect.anything(),
     );
     expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
@@ -322,7 +322,7 @@ describe("ConnectBanner", () => {
       );
     });
     expect(mocks.setUp).toHaveBeenCalledWith(
-      { add: true, onSite: true, slug: "intercom" },
+      { add: true, way: "site", slug: "intercom" },
       expect.anything(),
     );
     expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
@@ -345,7 +345,7 @@ describe("ConnectBanner", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, onSite: false, slug: "weather" },
+        { add: true, slug: "weather" },
         expect.anything(),
       );
     });

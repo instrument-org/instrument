@@ -32,7 +32,7 @@ export interface GivenKey {
 
 /** The keys an app's setup asks for, in its order; none for an app signed in to, or open. */
 export function appKeySlots(manifest: AppManifest): AppKeySlot[] {
-  if (manifest.type === "web") {
+  if (manifest.type === "web" || manifest.type === "cli") {
     return [];
   }
   const { auth } = manifest;

@@ -178,6 +178,9 @@ export function describeConnection(
     case "needs-sign-in": {
       return `needs the user to sign in${next(TOOL_NAMES.connectApp)}`;
     }
+    case "needs-steps": {
+      return `needs the user to finish its steps on this computer${next(TOOL_NAMES.connectApp)}`;
+    }
   }
 }
 
@@ -344,6 +347,9 @@ export async function recordSiteSeen(
 function startingStatus(manifest: AppManifest): AppConnectionStatus {
   if (manifest.type === "mcp-local") {
     return "needs-approval";
+  }
+  if (manifest.type === "cli") {
+    return "needs-steps";
   }
   if (manifest.type === "web" || manifest.auth.kind === "oauth") {
     return "needs-sign-in";

@@ -490,6 +490,13 @@ export function guideSkeleton(
   if (macApp) {
     return `${macAppGuide(macApp, slug)}\n`;
   }
+  if (manifest.type === "cli") {
+    const limits = entry?.interfaces.find(
+      (surface) =>
+        surface.format === "cli" && surface.name === manifest.command,
+    )?.limits;
+    return `${entry ? `${entry.description}\n\n` : ""}Worked through the \`${manifest.command}\` command on this computer, run in bash: \`${manifest.command} help\` lists what it can do. No \`${APP_COMMAND.name}\` call or request reaches it.${limits ? `\n\n${limits}` : ""}\n`;
+  }
   if (manifest.type !== "api") {
     const reach =
       manifest.type === "mcp-local"

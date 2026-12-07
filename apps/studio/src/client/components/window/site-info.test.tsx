@@ -226,7 +226,7 @@ describe("an AI service's site card", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, onSite: true, slug: "chatgpt" },
+        { add: true, way: "site", slug: "chatgpt" },
         expect.anything(),
       );
     });
@@ -318,7 +318,7 @@ describe("a website's site card", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.setUp).toHaveBeenCalledWith(
-        { add: true, onSite: true, slug: "costco" },
+        { add: true, way: "site", slug: "costco" },
         expect.anything(),
       );
     });

@@ -20,6 +20,7 @@ import {
 import {
   APP_MANIFEST_EXAMPLE,
   isMcpManifest,
+  type CliAppManifest,
   type WebAppManifest,
 } from "./manifest";
 import { clientRefused, listMcpTools } from "./mcp/client";
@@ -32,6 +33,9 @@ import { webInsteadUrl } from "./site";
 import { webInsteadCommand } from "./web-instead";
 import { performAppRequest, redactKeys } from "./request";
 import { scanAppRecord } from "./secret-scan";
+import { wayOfApp } from "./app-way";
+import { stepStates } from "./step-checks";
+import { stepProbesHere } from "./step-probes";
 import {
   type AppInfo,
   guidePlaceholdersLeft,
@@ -90,10 +94,13 @@ export function formatAppTestReport(report: AppTestReport): string {
 export async function runAppTest({
   signal,
   slug,
+  taken,
   trying,
 }: {
   signal: AbortSignal;
   slug: string;
+  /** For an app set up in steps: the steps with no check that the person acted on. */
+  taken?: ReadonlySet<number>;
   /**
    * Keys to test in place of the stored ones, on a connected app: one that
    * fails leaves the connection as it stands, since the stored keys are the
@@ -138,6 +145,9 @@ export async function runAppTest({
     return finishWeb(
       await testWebApp({ app: { ...app, manifest: app.manifest }, checks }),
     );
+  }
+  if (app.manifest.type === "cli") {
+    return finishCli(await testCliApp({ ...app, manifest: app.manifest }));
   }
 
   const guide = await readAppGuide(app.slug);
@@ -446,6 +456,48 @@ export async function runAppTest({
   // A web app's record is a sign-in seen or said on this computer, which only
   // connect_app and the card write: a pass leaves it as it stands, and a
   // failure says what is missing.
+  /**
+   * A command on this computer is connected once every step of its way
+   * checks out, and waits on its steps until then.
+   */
+  async function testCliApp(
+    cli: AppInfo & { manifest: CliAppManifest },
+  ): Promise<AppTestReport> {
+    const way = wayOfApp(cli.slug, cli.manifest, cli.name) ?? { steps: [] };
+    const states = await stepStates(way, await stepProbesHere(way, { taken }));
+    const waiting = states.find((each) => each.state !== "done");
+    checks.push(
+      waiting === undefined
+        ? {
+            detail: `\`${cli.manifest.command}\` answers; every step is done.`,
+            name: "canary",
+            status: "pass",
+          }
+        : {
+            name: "canary",
+            ...failure(
+              `Waiting on the user: ${waiting.step.text} Only the user can do this; ask with ${TOOL_NAMES.connectApp}, which shows them the steps.`,
+            ),
+          },
+    );
+    return report();
+  }
+
+  async function finishCli(result: AppTestReport) {
+    await recordConnection(
+      slug,
+      result.passed
+        ? {
+            connectedAt: Date.now(),
+            error: undefined,
+            manifestHash: app.manifestHash,
+            status: "connected",
+          }
+        : { status: "needs-steps" },
+    );
+    return result;
+  }
+
   async function finishWeb(result: AppTestReport) {
     if (!result.passed) {
       const firstFailure = result.checks.find(

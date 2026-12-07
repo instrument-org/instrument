@@ -243,11 +243,13 @@ async function askFor(
         ? await localServerNeeds(slug, manifest, {
             approved: connection?.approvedManifestHash === manifestHash,
           })
-        : manifest.auth.kind === "oauth"
-          ? "sign-in"
-          : manifest.auth.kind === "none"
-            ? "none"
-            : "key";
+        : manifest.type === "cli"
+          ? "steps"
+          : manifest.auth.kind === "oauth"
+            ? "sign-in"
+            : manifest.auth.kind === "none"
+              ? "none"
+              : "key";
   if (kind === "sign-in" && !config.apps.oauth) {
     return {
       message: "Sign-in is not available in this context.",
@@ -269,7 +271,9 @@ async function askFor(
           ? "needs-key"
           : kind === "run"
             ? "needs-approval"
-            : "needs-sign-in",
+            : kind === "steps"
+              ? "needs-steps"
+              : "needs-sign-in",
     });
   }
   return {
@@ -330,6 +334,12 @@ function oneAppModelOutput(output: ConnectAppResult): ToolResultPart["output"] {
       return {
         type: "text",
         value: `A card asking the user to let ${output.name}'s server run on this machine is in the conversation. Your turn ended on it: you will be woken with a note when they allow it or decline, and the app installs and connects on its own when they do. Do not poll, and do not test before the note.`,
+      };
+    }
+    case "steps": {
+      return {
+        type: "text",
+        value: `A card with the steps the user takes on this computer to connect ${output.name} is in the conversation. Your turn ended on it: you will be woken with a note when the steps are done or they decline, and the app is connected then. Do not poll, and do not test before the note.`,
       };
     }
     case "sign-in": {

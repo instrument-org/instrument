@@ -1,0 +1,156 @@
+import { Button } from "@/client/components/ui/button";
+import { AskCard } from "@/client/components/window/app-page-parts";
+import { toast } from "@/client/lib/toast";
+import { cn } from "@/client/lib/utils";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { CheckIcon } from "@phosphor-icons/react/Check";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+type Step = NonNullable<RPCOutput["apps"]["steps"]>[number];
+
+/**
+ * What connecting an app on this computer still takes: the steps of its
+ * way, each ticked once its check passes, with the next one's button. The
+ * steps are asked for again when the window comes back to the front, since
+ * the person takes them in another app, and on Check again; the app
+ * connects by itself once the last one is done.
+ */
+export function AppStepsCard({
+  name,
+  onAskInstrument,
+  slug,
+}: {
+  name: string;
+  /** Hands the setup to a chat. */
+  onAskInstrument: () => void;
+  slug: string;
+}) {
+  // Steps with nothing to check, once their button was pressed here.
+  const [taken, setTaken] = useState<number[]>([]);
+  const steps = useQuery(
+    rpcClient.apps.steps.queryOptions({
+      input: { slug, taken },
+      // The card stays up while a pressed step is asked about.
+      placeholderData: keepPreviousData,
+      refetchOnWindowFocus: "always",
+    }),
+  );
+  const takeStep = useMutation(
+    rpcClient.apps.takeStep.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t open that", { cause: error });
+      },
+    }),
+  );
+  if (steps.data === undefined) {
+    return null;
+  }
+  return (
+    <AskCard
+      end={
+        <Button
+          disabled={steps.isFetching}
+          onClick={() => {
+            void steps.refetch();
+          }}
+          size="sm"
+          variant="brand"
+        >
+          {steps.isFetching ? "Checking…" : "Check again"}
+        </Button>
+      }
+      title={`Connect ${name}`}
+    >
+      <ol className="flex flex-col gap-4">
+        {steps.data.map((step, place) => (
+          <li className="flex gap-3" key={step.index}>
+            <StepMark number={place + 1} state={step.state} />
+            <div className="min-w-0 flex-1">
+              <p
+                className={cn(
+                  "text-[15px] leading-6",
+                  step.state !== "next" && "text-muted-foreground",
+                )}
+              >
+                {step.text}
+              </p>
+              {step.state === "next" && step.action ? (
+                <div className="mt-2 flex items-center gap-2.5">
+                  <Button
+                    className="text-foreground"
+                    onClick={() => {
+                      setTaken((current) => [...current, step.index]);
+                      if (step.action?.kind !== "confirm") {
+                        takeStep.mutate({ index: step.index, slug });
+                      }
+                    }}
+                    size="sm"
+                    variant="outline"
+                  >
+                    {actionLabel(step.action, name)}
+                  </Button>
+                  {step.action.kind === "open" ? (
+                    <span className="text-[13px] text-muted-foreground">
+                      {step.action.host}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5">
+        <button
+          className="text-[13px] leading-6 text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
+          onClick={onAskInstrument}
+          type="button"
+        >
+          Set up with Instrument
+        </button>
+      </div>
+    </AskCard>
+  );
+}
+
+/** A step button's words: where its page gets the app from, the app it opens, or Done. */
+function actionLabel(action: NonNullable<Step["action"]>, name: string) {
+  switch (action.kind) {
+    case "confirm": {
+      return "Done";
+    }
+    case "open": {
+      return `Get ${name}`;
+    }
+    case "open-app": {
+      return `Open ${name}`;
+    }
+  }
+}
+
+function StepMark({ number, state }: { number: number; state: Step["state"] }) {
+  if (state === "done") {
+    return (
+      <span
+        aria-label="Done"
+        className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-600 text-brand-foreground"
+        role="img"
+      >
+        <CheckIcon className="size-3.5" weight="bold" />
+      </span>
+    );
+  }
+  return (
+    <span
+      className={cn(
+        "grid size-6 shrink-0 place-items-center rounded-full text-[13px] tabular-nums",
+        state === "next"
+          ? "border-[1.5px] border-foreground font-medium"
+          : "border border-border text-muted-foreground",
+      )}
+    >
+      {number}
+    </span>
+  );
+}

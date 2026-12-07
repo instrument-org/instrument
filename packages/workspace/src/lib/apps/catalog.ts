@@ -148,8 +148,8 @@ export type StepCheck = z.output<typeof StepCheckSchema>;
 const StepActionSchema = z.union([
   /** Opens a page. */
   z.object({ open: z.url({ protocol: /^https$/ }) }),
-  /** Brings the app up, at a deep link when it has one. */
-  z.object({ at: z.string().optional(), openApp: z.string() }),
+  /** Brings the app up, by its bundle id on macOS. */
+  z.object({ openApp: z.string() }),
   /** The sign-in button. */
   z.object({ signIn: z.literal(true) }),
   /** The key field, tested on arrival. */

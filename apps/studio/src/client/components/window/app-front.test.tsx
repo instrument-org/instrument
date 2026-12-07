@@ -725,7 +725,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     await waitFor(() => {
       expect(served.mutations).toContainEqual([
         "apps.setUp",
-        { byKey: true, slug: "github" },
+        { way: "token", slug: "github" },
       ]);
     });
   });
@@ -740,7 +740,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in instead" }));
     await waitFor(() => {
       expect(served.mutations).toEqual([
-        ["apps.switchWay", { slug: "github", to: "key" }],
+        ["apps.switchWay", { slug: "github", to: "token" }],
         ["apps.switchWay", { slug: "github", to: "sign-in" }],
       ]);
     });
@@ -765,7 +765,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use a token" }));
     await waitFor(() => {
       expect(served.mutations).toEqual([
-        ["apps.switchWay", { slug: "github", to: "key" }],
+        ["apps.switchWay", { slug: "github", to: "token" }],
       ]);
     });
   });

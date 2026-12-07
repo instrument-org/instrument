@@ -65,7 +65,7 @@ export async function stepStates(
       : [],
   );
   const done = await Promise.all(
-    here.map(({ index, step }) =>
+    here.map(async ({ index, step }) =>
       step.check === undefined
         ? (probes.taken?.has(index) ?? false)
         : checkPasses(step.check, probes),

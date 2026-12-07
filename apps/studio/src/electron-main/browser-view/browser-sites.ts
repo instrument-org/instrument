@@ -99,11 +99,13 @@ async function siteDataOrigins(
   ];
 }
 
-/** The workspace's own apps by the address each reaches; a server that runs here reaches none. */
+/** The workspace's own apps by the address each reaches; a server or a command that runs here reaches none. */
 async function appAddresses(): Promise<SiteReads["apps"]> {
   const { apps } = await listApps();
   return apps.flatMap(({ manifest, slug }) =>
-    manifest.type === "mcp-local" ? [] : [{ slug, url: manifest.url }],
+    manifest.type === "mcp-local" || manifest.type === "cli"
+      ? []
+      : [{ slug, url: manifest.url }],
   );
 }
 

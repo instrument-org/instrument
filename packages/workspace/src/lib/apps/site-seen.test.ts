@@ -33,7 +33,7 @@ async function seen(slug: string, state: "signed-in" | "signed-out") {
 
 describe("recordSiteSeen", () => {
   it("connects an app worked on its site when a chat sees it signed in", async () => {
-    await setUpFromDirectory({ onSite: true, slug: "linear" });
+    await setUpFromDirectory({ way: "site", slug: "linear" });
 
     expect(await seen("linear", "signed-in")).toMatchObject({
       seenSignedIn: true,
@@ -43,7 +43,7 @@ describe("recordSiteSeen", () => {
   });
 
   it("sets an app worked on its site back to waiting on a sign-in when a chat sees it signed out", async () => {
-    await setUpFromDirectory({ onSite: true, slug: "linear" });
+    await setUpFromDirectory({ way: "site", slug: "linear" });
     await seen("linear", "signed-in");
 
     expect(await seen("linear", "signed-out")).toMatchObject({

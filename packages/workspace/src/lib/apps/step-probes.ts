@@ -1,0 +1,96 @@
+import { execa } from "execa";
+import fs from "node:fs/promises";
+import os from "node:os";
+
+import { shellPathReady } from "../login-shell-path";
+import { inheritedEnv } from "../native-env";
+import {
+  appNativeReach,
+  launchNative,
+  wrapNativeCommand,
+} from "../native-sandbox";
+import { programsOnPath } from "../programs-on-path";
+import { type AppWay } from "./catalog";
+import { type AppConnectionStatus } from "./connection-status";
+import { type StepProbes, stepPlatform } from "./step-checks";
+
+/** How long a step's command may take before its check counts as not passed. */
+const RUN_TIMEOUT_MS = 10_000;
+
+type InstalledApps = (bundleIds: string[]) => Promise<ReadonlySet<string>>;
+
+let installedAppsHere: InstalledApps | undefined;
+
+/**
+ * Says how the apps installed on this computer are found, by bundle id. The
+ * app registers it at launch, since asking the system is its to do; until
+ * then no `app` check passes.
+ */
+export function registerInstalledApps(find: InstalledApps | undefined): void {
+  installedAppsHere = find;
+}
+
+/**
+ * What a way's checks are answered from on this computer: the apps the
+ * system says are installed, the PATH the agent's shell finds programs on,
+ * and a step's command run as the app's own, sandboxed, so a command the
+ * directory names can change nothing on disk.
+ */
+export async function stepProbesHere(
+  way: Pick<AppWay, "steps">,
+  {
+    connection,
+    taken,
+  }: { connection?: AppConnectionStatus; taken?: ReadonlySet<number> } = {},
+): Promise<StepProbes> {
+  const bundleIds = way.steps.flatMap((step) =>
+    step.check && "app" in step.check ? [step.check.app] : [],
+  );
+  const installedApps =
+    installedAppsHere === undefined || bundleIds.length === 0
+      ? undefined
+      : await installedAppsHere(bundleIds).catch(() => undefined);
+  const programNamed = async (name: string) => {
+    // A person's own programs are on the login shell's PATH, which the
+    // first check after startup waits for.
+    await shellPathReady();
+    return (await programsOnPath(name, { path: process.env.PATH }))[0];
+  };
+  return {
+    commandFound: async (name) => (await programNamed(name)) !== undefined,
+    connection,
+    fileExists: async (absolutePath) => {
+      try {
+        await fs.access(absolutePath);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    homeDir: os.homedir(),
+    installedApps,
+    platform: stepPlatform(process.platform),
+    run: async (command) => {
+      // No shell reads the command: its first word is a program on the
+      // PATH and the rest are its arguments as written.
+      const [name = "", ...args] = command.trim().split(/\s+/);
+      const program = await programNamed(name);
+      if (program === undefined) {
+        return { exitCode: 127, output: "" };
+      }
+      const spawned = wrapNativeCommand(program, args, appNativeReach());
+      const env = inheritedEnv(process.env, spawned);
+      const launch = launchNative(spawned, { env });
+      const result = await execa(launch.file, launch.args, {
+        all: true,
+        cancelSignal: AbortSignal.timeout(RUN_TIMEOUT_MS),
+        env,
+        extendEnv: false,
+        reject: false,
+        stdin: "ignore",
+      });
+      return { exitCode: result.exitCode ?? 1, output: result.all };
+    },
+    ...(taken && { taken }),
+  };
+}

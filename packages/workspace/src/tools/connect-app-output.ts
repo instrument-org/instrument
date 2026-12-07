@@ -5,10 +5,10 @@ const ConnectAppResultSchema = z.discriminatedUnion("state", [
   z.object({
     /**
      * What the card asks for: a browser sign-in, a key, leave to run a
-     * server on this machine, a sign-in on the service's own site, or
-     * nothing.
+     * server on this machine, the steps of a way on this computer, a
+     * sign-in on the service's own site, or nothing.
      */
-    kind: z.enum(["key", "none", "run", "sign-in", "web"]),
+    kind: z.enum(["key", "none", "run", "sign-in", "steps", "web"]),
     name: z.string(),
     /**
      * For an X app with no Grok plan signed in on this computer, that the row
@@ -62,7 +62,7 @@ export function connectAppResults(
 
 /** An app with a row on a call's card: asked for, and needing something of the user. */
 export type CardRow = Extract<ConnectAppResult, { state: "asked" }> & {
-  kind: "key" | "run" | "sign-in" | "web";
+  kind: "key" | "run" | "sign-in" | "steps" | "web";
 };
 
 /** The apps a call put on its card for the user to answer, in its order. */

@@ -168,6 +168,19 @@ export function getInstalledMacApps(bundleIds: string[]): Promise<Set<string>> {
   return pending;
 }
 
+/**
+ * Which of the bundle identifiers name an app installed on this Mac as of
+ * now, for a check that an install just made has to pass: asked afresh each
+ * time, where `getInstalledMacApps` answers from the session's first ask.
+ */
+export function findInstalledMacApps(
+  bundleIds: string[],
+): Promise<Set<string>> {
+  return process.platform !== "darwin" || bundleIds.length === 0
+    ? Promise.resolve(new Set())
+    : findDarwinInstalledApps(bundleIds);
+}
+
 /** Where a Mac app's icon is kept among the icons kept by app path, which no bundle identifier can be mistaken for. */
 function macAppIconKey(bundleId: string) {
   return `bundle-id:${bundleId}`;

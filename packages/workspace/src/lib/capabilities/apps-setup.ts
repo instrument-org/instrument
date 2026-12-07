@@ -495,8 +495,8 @@ async function runAccount(
  * rather than asked for.
  */
 function signInKind(manifest: AppManifest): string {
-  if (manifest.type === "web") {
-    return "web";
+  if (manifest.type === "web" || manifest.type === "cli") {
+    return manifest.type;
   }
   return manifest.auth.kind === "oauth" || manifest.auth.kind === "none"
     ? manifest.auth.kind
@@ -515,7 +515,9 @@ function endpointOf(manifest: AppManifest): string {
   }
   return manifest.type === "mcp-local"
     ? `${manifest.runtime}:${manifest.package}`
-    : manifest.url;
+    : manifest.type === "cli"
+      ? manifest.command
+      : manifest.url;
 }
 
 /**
@@ -870,7 +872,7 @@ async function runNew(input: z.output<typeof NewInput>) {
   const next =
     manifest.type === "web"
       ? `Open ${manifest.url} in a tab first: the user may already be signed in there. If it loads signed in, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it loads signed out, ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
-      : manifest.auth.kind === "none"
+      : manifest.type === "cli" || manifest.auth.kind === "none"
         ? `Run \`${APP_COMMAND.name} test ${slug}\`.`
         : manifest.auth.kind === "oauth"
           ? `Ask the user to sign in with ${TOOL_NAMES.connectApp}; the app connects on its own when they do.`

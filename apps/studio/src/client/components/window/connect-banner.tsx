@@ -296,7 +296,11 @@ export function useAddOnSite(
   );
   return {
     add: () => {
-      setUp.mutate({ add: true, onSite, slug: offer.slug });
+      setUp.mutate({
+        add: true,
+        slug: offer.slug,
+        ...(onSite && { way: "site" }),
+      });
     },
     busy: setUp.isPending,
     isAdded: isAdded === true,

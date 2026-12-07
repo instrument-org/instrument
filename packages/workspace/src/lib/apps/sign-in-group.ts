@@ -27,7 +27,8 @@ function standingOf(
     }
     case "needs-approval":
     case "needs-key":
-    case "needs-sign-in": {
+    case "needs-sign-in":
+    case "needs-steps": {
       return "waiting";
     }
   }

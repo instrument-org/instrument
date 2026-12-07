@@ -1,6 +1,6 @@
 # Plan: an app has ways to connect, and a way is a list of steps
 
-Status: open. Phases 1 and 2 are built: the schema, `catalogWays`, Obsidian as written steps, and `stepStates`. Nothing sets an app up by way or draws steps yet.
+Status: open. Phases 1 and 2 are built, and of 3 and 4 the part a command needs: a `cli` app, its `needs-steps` status, `setUpFromDirectory` taking `token` and `site` as way ids, the steps card on the app's page and the steps row on the chat's card. A sign-in, a key and a server to allow still draw with their own controls, nothing lists a service's ways, and a way is not yet picked by any other id.
 
 The directory reaches each service one way. `catalogWayIn` picks it by an order written in code (extension, hosted server, signed-in API, local server, keyed API, Mac app, site), and every exception since is its own code: `catalogKeyWayIn` with `byKey` for a key beside a sign-in, `onSite` for the site beside a sign-in, `switchWayIn` between exactly those two, `keySteps` as a sentence the key card shows, and four `kind`s of connect control. An app on this computer that needs the person to install something, flip a switch in it, or let a program run has no place in that at all: Obsidian's command line, 2Do's server bundle, 1Password's command line.
 
@@ -50,7 +50,7 @@ Checks and actions are closed sets a build implements. An entry composes them an
 | Action | Does |
 |---|---|
 | `{ open: url }` | opens a page, with where it leads shown beside the button (`obsidian.md/download`, Mac App Store) |
-| `{ openApp: bundleId, at?: url }` | brings the app up, at a deep link when it has one |
+| `{ openApp: bundleId }` | brings the app up |
 | `{ signIn: true }` | today's sign-in button, with its browser menu |
 | `{ key: true }` | today's key field, tested on arrival |
 | `{ site: true }` | today's site sign-in and "Done signing in" |
@@ -110,3 +110,5 @@ Phases 3 and 4 rewrite `way-in.ts`, `set-up.ts`, `connect-controls.tsx`, the cha
 - macOS protects another app's group container ("Data shared by 1Password"); the first use of `op` or 2Do's socket from an installed build raises a system prompt, and the step has to say so. Unchecked in a build with its own privacy grants.
 - Whether `site` can gain a check (a sign-in cookie seen for the service's domain) so "Done signing in" ticks itself.
 - Windows and Linux lookups for the `app` check, and each entry's steps there. Obsidian's command exists on both.
+- A build before this one reads a synced `cli` app as one whose setup it cannot read, and lists it broken. An app syncs only once connected, so this needs two computers on different builds sharing a workspace.
+- A connected command that stops answering (its switch turned off) is noticed only when its steps are next asked for, which the app's page no longer does once it shows connected.

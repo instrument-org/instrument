@@ -32,6 +32,10 @@ export function credentialOrigin(manifest: AppManifest): string {
     case "api": {
       return new URL(manifest.url).origin;
     }
+    case "cli": {
+      // No credential is ever stored for one.
+      return `command:${manifest.command}`;
+    }
     case "mcp": {
       return new URL(manifest.url).origin;
     }

@@ -17,6 +17,7 @@ export const AppStatusSchema = z.enum([
   "needs-approval",
   "needs-key",
   "needs-sign-in",
+  "needs-steps",
   // A manifest the agent edited since the connection passed.
   "stale",
   "untested",

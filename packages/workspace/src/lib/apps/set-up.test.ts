@@ -71,7 +71,7 @@ describe("setUpFromDirectory", () => {
   });
 
   it("sets a service that signs in directly up on its site, with the sign-in left as an update", async () => {
-    expect(await setUpFromDirectory({ onSite: true, slug: "linear" })).toEqual({
+    expect(await setUpFromDirectory({ way: "site", slug: "linear" })).toEqual({
       kind: "set-up",
       slug: "linear",
     });
@@ -272,7 +272,7 @@ describe("a key beside the sign-in", () => {
 
   it("sets the app up on the key, and keeps it there on another Connect", async () => {
     serveGithubWithSignIn();
-    await setUpFromDirectory({ byKey: true, slug: "github" });
+    await setUpFromDirectory({ way: "token", slug: "github" });
     expect(await setUpFromDirectory({ slug: "github" })).toEqual({
       kind: "set-up",
       slug: "github",
@@ -302,7 +302,7 @@ describe("a key beside the sign-in", () => {
     const github = AppSlugSchema.parse("github");
     expect((await manifestOf("github")).type).toBe("mcp");
 
-    expect(await switchWayIn(github, "key")).toBe(true);
+    expect(await switchWayIn(github, "token")).toBe(true);
     expect((await manifestOf("github")).type).toBe("api");
     expect(
       (await getWorkspaceConfig().apps.connections.get("github"))?.status,
@@ -317,7 +317,7 @@ describe("a key beside the sign-in", () => {
       (await getWorkspaceConfig().apps.connections.get("github"))?.status,
     ).toBe("needs-sign-in");
 
-    await switchWayIn(github, "key");
+    await switchWayIn(github, "token");
     expect(
       (await lookupAppKeys("github", await manifestOf("github"))).kind,
     ).toBe("ok");
@@ -328,7 +328,9 @@ describe("a key beside the sign-in", () => {
     await setUpFromDirectory({ slug: "github" });
     await recordConnection("github", { status: "connected" });
 
-    expect(await switchWayIn(AppSlugSchema.parse("github"), "key")).toBe(false);
+    expect(await switchWayIn(AppSlugSchema.parse("github"), "token")).toBe(
+      false,
+    );
     expect((await manifestOf("github")).type).toBe("mcp");
   });
 });

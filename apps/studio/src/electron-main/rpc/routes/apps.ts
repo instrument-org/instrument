@@ -1,5 +1,8 @@
 import { APP_NAME } from "@instrument-org/shared";
 import { liveRead } from "@instrument-org/workspace/electron";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { openExternal } from "@/electron-main/lib/open-external";
 import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import {
   storeFileOpenIcon,
@@ -79,6 +82,8 @@ import {
   setUpFromDirectory,
   setUpSite,
   switchWayIn,
+  appSteps,
+  wayOfApp,
   askMacosForBundledApp,
   bundledMacApp,
   connectionsAsMacosSays,
@@ -276,6 +281,11 @@ const AppListItemSchema = z.discriminatedUnion("type", [
     type: z.literal("mcp-local"),
   }),
   AppListItemBaseSchema.extend({
+    /** The command a chat runs, as it is typed. */
+    command: z.string(),
+    type: z.literal("cli"),
+  }),
+  AppListItemBaseSchema.extend({
     /** For an app on X's site, the plan its search runs on, which signs in apart from the site. */
     plan: z.literal("grok").optional(),
     /** The page its sign-in opens in the window's browser. */
@@ -297,7 +307,8 @@ async function iconFor(app: {
   const own = await findAppIcon(app.slug).catch(() => undefined);
   const url = own
     ? await storedOwnIcon(own)
-    : app.manifest.type === "mcp-local" && app.manifest.macApp
+    : (app.manifest.type === "mcp-local" || app.manifest.type === "cli") &&
+        app.manifest.macApp
       ? await getMacAppIconUrl(app.manifest.macApp).catch(() => null)
       : null;
   if (url) {
@@ -360,6 +371,7 @@ function keyHelpFor(
 ): { keyHelp?: { keyName?: string; page: string; steps?: string } } {
   if (
     manifest.type === "web" ||
+    manifest.type === "cli" ||
     manifest.auth.kind === "none" ||
     manifest.auth.kind === "oauth"
   ) {
@@ -424,6 +436,14 @@ const list = base.output(AppListSchema).handler(async () => {
               authKind: manifest.auth.kind,
               endpoint: manifest.url,
               ...keyHelpFor(app.slug, manifest),
+              type: manifest.type,
+            };
+          }
+          case "cli": {
+            return {
+              ...listed,
+              command: manifest.command,
+              endpoint: manifest.command,
               type: manifest.type,
             };
           }
@@ -1425,21 +1445,21 @@ const markWebSignedIn = base
  * sign-in, key, or go-ahead, or connected outright when it wants none.
  * `signsIn` when it waits on a sign-in, which the press that set it up
  * starts. Answers `agent` when the directory cannot finish it alone, for the
- * caller to ask the agent instead. `onSite`, from a press on the service's
- * own page, sets a service that signs in directly up on its site. `add`,
+ * caller to ask the agent instead. `way` names the one of the service's
+ * ways to set it up on, where it is not the first: `site`, from a press on
+ * the service's own page, sets a service that signs in directly up on its
+ * site, and `token`, from "Use a key instead" on the service's page, sets
+ * it up on the key the directory lists beside its sign-in. `add`,
  * from Add on that page, puts the app in the workspace's apps at once,
  * waiting on nothing: a chat that uses it looks at the site and asks for a
- * sign-in only if it loads signed out. `byKey`, from "Use a key instead" on
- * the service's page, sets it up on the key the directory lists beside its
- * sign-in.
+ * sign-in only if it loads signed out.
  */
 const setUp = base
   .input(
     z.object({
       add: z.boolean().optional(),
-      byKey: z.boolean().optional(),
-      onSite: z.boolean().optional(),
       slug: z.string(),
+      way: z.string().optional(),
     }),
   )
   .output(
@@ -1454,10 +1474,9 @@ const setUp = base
   )
   .handler(async ({ input, signal }) => {
     const result = await setUpFromDirectory({
-      byKey: input.byKey,
-      onSite: input.onSite,
       signal,
       slug: input.slug,
+      way: input.way,
     });
     if (result.kind === "agent") {
       return result;
@@ -1487,7 +1506,7 @@ const setUp = base
  * its service by and the key it lists beside it.
  */
 const switchWay = base
-  .input(z.object({ slug: AppSlugSchema, to: z.enum(["key", "sign-in"]) }))
+  .input(z.object({ slug: AppSlugSchema, to: z.enum(["sign-in", "token"]) }))
   .output(z.boolean())
   .handler(({ input }) => switchWayIn(input.slug, input.to));
 
@@ -1624,6 +1643,85 @@ const test = base
     return report;
   });
 
+const execFileAsync = promisify(execFile);
+
+/** A step of an app's way as its card draws it: its words, where it stands, and what its button does. */
+const AppStepSchema = z.object({
+  /** What the step's button does; none for a step with nothing to press. */
+  action: z
+    .discriminatedUnion("kind", [
+      /** Opens a page, shown by its host beside the button. */
+      z.object({ host: z.string(), kind: z.literal("open") }),
+      z.object({ kind: z.literal("open-app") }),
+      z.object({ kind: z.literal("confirm") }),
+    ])
+    .optional(),
+  /** The step's place among its way's steps, which `takeStep` names it by. */
+  index: z.number(),
+  state: z.enum(["done", "later", "next"]),
+  text: z.string(),
+});
+
+/**
+ * The steps of the way an app was set up on, each as it stands on this
+ * computer now, or none for an app with no steps. Reading them is what
+ * connects an app whose steps are all done (`appSteps`), so the card asks
+ * again when the window comes back to the front and on Check again.
+ */
+const steps = base
+  .input(
+    z.object({
+      slug: AppSlugSchema,
+      /** The steps with nothing to check whose button was pressed in this window. */
+      taken: z.array(z.number()).optional(),
+    }),
+  )
+  .output(z.array(AppStepSchema).optional())
+  .handler(async ({ input, signal }) => {
+    const states = await appSteps(
+      input.slug,
+      signal ?? AbortSignal.timeout(60_000),
+      new Set(input.taken),
+    );
+    return states?.map(({ index, state, step }) => {
+      const { action } = step;
+      const shown =
+        action === undefined
+          ? undefined
+          : "open" in action
+            ? { host: new URL(action.open).host, kind: "open" as const }
+            : "openApp" in action
+              ? { kind: "open-app" as const }
+              : "confirm" in action
+                ? { kind: "confirm" as const }
+                : undefined;
+      return { ...(shown && { action: shown }), index, state, text: step.text };
+    });
+  });
+
+/**
+ * A press on a step's button: opens the page or the app the step names in
+ * the directory. The window names only the step, never an address.
+ */
+const takeStep = base
+  .input(z.object({ index: z.number(), slug: AppSlugSchema }))
+  .handler(async ({ errors, input }) => {
+    const loaded = await loadApp(input.slug);
+    if (loaded.isErr()) {
+      throw errors.NOT_FOUND({ message: loaded.error.message });
+    }
+    const { manifest, name, slug } = loaded.value;
+    const action = wayOfApp(slug, manifest, name)?.steps[input.index]?.action;
+    if (action === undefined) {
+      return;
+    }
+    if ("open" in action) {
+      await openExternal(action.open);
+    } else if ("openApp" in action && process.platform === "darwin") {
+      await execFileAsync("/usr/bin/open", ["-b", action.openApp]);
+    }
+  });
+
 export const apps = {
   addSite,
   addToSetUp,
@@ -1655,6 +1753,8 @@ export const apps = {
   startOAuth,
   startUpdate,
   startWebSignIn,
+  steps,
   switchWay,
+  takeStep,
   test,
 };

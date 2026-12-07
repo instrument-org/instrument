@@ -335,9 +335,11 @@ export function ConnectAppCard({
 function kindNow(row: Row, app: ListedApp | undefined): Row["kind"] {
   return app?.type === "web"
     ? "web"
-    : app?.type === "mcp-local" && app.status === "needs-key"
-      ? "key"
-      : row.kind;
+    : app?.type === "cli"
+      ? "steps"
+      : app?.type === "mcp-local" && app.status === "needs-key"
+        ? "key"
+        : row.kind;
 }
 
 /** The line under a row's name, saying where it stands. */
@@ -450,6 +452,8 @@ function ConnectRow({
         primary={lit}
         slug={row.slug}
       />
+    ) : kind === "steps" ? (
+      <StepsContinue askedIn={askedIn} primary={lit} slug={row.slug} />
     ) : null;
   const adopts = adoptsTab ? (
     <AdoptTabOnSite askedIn={askedIn} name={row.name} slug={row.slug} />
@@ -482,6 +486,8 @@ function ConnectRow({
               line
             )}
           </span>
+        ) : kind === "steps" && live ? (
+          <StepsLine slug={row.slug} />
         ) : null}
       </div>
     </>
@@ -547,6 +553,68 @@ function ConnectRow({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** How far along an app's steps on this computer are, under its name. */
+function StepsLine({ slug }: { slug: string }) {
+  const steps = useAppSteps(slug);
+  if (steps === undefined) {
+    return null;
+  }
+  const done = steps.filter((step) => step.state === "done").length;
+  return (
+    <span className="text-xs leading-4 text-muted-foreground">
+      {done} of {steps.length} steps done
+    </span>
+  );
+}
+
+/**
+ * An app's steps on this computer, asked for again whenever the window
+ * comes back to the front, since the person takes them in another app.
+ */
+function useAppSteps(slug: string) {
+  return useQuery(
+    rpcClient.apps.steps.queryOptions({
+      input: { slug },
+      refetchOnWindowFocus: "always",
+    }),
+  ).data;
+}
+
+/**
+ * Opens the page of an app set up in steps beside the chat that asked,
+ * where the steps are.
+ */
+function StepsContinue({
+  askedIn,
+  primary,
+  slug,
+}: {
+  askedIn: ChatId | undefined;
+  primary: boolean;
+  slug: string;
+}) {
+  const appWindow = useContext(WindowContext);
+  const steps = useAppSteps(slug);
+  const started = steps?.some((step) => step.state === "done") ?? false;
+  return (
+    <Button
+      className={cn(!primary && "text-foreground")}
+      onClick={() => {
+        appWindow?.openScreen(`/apps/${slug}`, {
+          gesture: "split",
+          ...(askedIn !== undefined && {
+            from: { chat: askedIn, kind: "chat" },
+          }),
+        });
+      }}
+      size="sm"
+      variant={primary ? "brand" : "outline"}
+    >
+      {started ? "Continue" : "Set up"}
+    </Button>
   );
 }
 

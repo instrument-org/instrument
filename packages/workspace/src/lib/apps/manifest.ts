@@ -366,6 +366,29 @@ const WebAppManifestSchema = z.strictObject({
 
 export type WebAppManifest = z.output<typeof WebAppManifestSchema>;
 
+// A "cli" app: a command on this computer the agent runs in its own shell,
+// such as the command line of an app the person has installed. No credential
+// and no tools: the directory's steps say what the person does before the
+// command answers, and connected means every one of them checks out.
+const CliAppManifestSchema = z.strictObject({
+  account: AccountSchema,
+  // The command as it is typed, found on the shell's PATH.
+  command: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, {
+    message:
+      "command must be one command name as it is typed, with no path, flags, or spaces.",
+  }),
+  // The bundle identifier of the Mac app the command belongs to, whose icon
+  // the app is drawn with.
+  macApp: z
+    .string()
+    .regex(/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/)
+    .optional(),
+  service: ServiceSchema,
+  type: z.literal("cli"),
+});
+
+export type CliAppManifest = z.output<typeof CliAppManifestSchema>;
+
 /**
  * A local app's manifest with any `env` left out. Its server runs outside
  * the sandbox and its environment is the app's to set: a variable such as
@@ -399,6 +422,7 @@ export const AppManifestSchema = z.preprocess(
   withoutRetiredKeys,
   z.discriminatedUnion("type", [
     ApiAppManifestSchema,
+    CliAppManifestSchema,
     LocalMcpAppManifestSchema,
     McpAppManifestSchema,
     WebAppManifestSchema,
@@ -407,8 +431,11 @@ export const AppManifestSchema = z.preprocess(
 
 export type AppManifest = z.output<typeof AppManifestSchema>;
 
-/** An app reached by a request or a tool call, with an auth binding: every kind but a web app. */
-export type CalledAppManifest = Exclude<AppManifest, WebAppManifest>;
+/** An app reached by a request or a tool call, with an auth binding: every kind but a web app and a command. */
+export type CalledAppManifest = Exclude<
+  AppManifest,
+  CliAppManifest | WebAppManifest
+>;
 
 /**
  * Whether the app speaks MCP, wherever its server runs. Both kinds discover

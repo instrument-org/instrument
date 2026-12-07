@@ -30,6 +30,7 @@ const MANIFEST_KEYS = [
   "url",
   "signIn",
   "package",
+  "command",
   "runtime",
   "args",
   "macApp",

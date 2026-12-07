@@ -4,7 +4,8 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { windowsCommandLine } from "../native-sandbox";
-import { batchFileLaunch, programsOnPath } from "./path-program";
+import { programsOnPath } from "../programs-on-path";
+import { batchFileLaunch } from "./path-program";
 
 let tmpDir: string;
 let first: string;

@@ -49,6 +49,9 @@ export {
   catalogEntriesOnThisMac,
   catalogMacBundleIds,
 } from "./lib/apps/on-this-mac";
+export { appSteps } from "./lib/apps/app-steps";
+export { wayOfApp } from "./lib/apps/app-way";
+export { registerInstalledApps } from "./lib/apps/step-probes";
 export { type AppSetting, type AppSettings } from "./lib/app-settings";
 export { type AppEvent, appChanged } from "./lib/apps/changed";
 export { parseRecordFileName } from "./lib/records/file-names";

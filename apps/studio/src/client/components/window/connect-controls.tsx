@@ -336,7 +336,10 @@ export function ConnectControls({
 
   // Where the directory says the key is made, so the card says where to go
   // rather than asking for something the user has never seen.
-  const keyHelp = listed?.type === "web" ? undefined : listed?.keyHelp;
+  const keyHelp =
+    listed?.type === "web" || listed?.type === "cli"
+      ? undefined
+      : listed?.keyHelp;
   const keyName = keyHelp?.keyName ?? "key";
   const form = (
     <KeyForm

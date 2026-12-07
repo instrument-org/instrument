@@ -45,9 +45,9 @@ export function appSiteFor(
   if (entry) {
     return `https://${entry.domain}`;
   }
-  if (manifest.type === "mcp-local") {
-    // A server that runs here has no address to draw; only the directory can
-    // say what site the thing it reaches belongs to.
+  if (manifest.type === "mcp-local" || manifest.type === "cli") {
+    // A server or a command that runs here has no address to draw; only the
+    // directory can say what site the thing it reaches belongs to.
     return undefined;
   }
   let url: URL;

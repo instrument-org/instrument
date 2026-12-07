@@ -29,6 +29,7 @@ import {
 import { PageSection } from "@/client/components/window/page-section";
 import { AppWaysIn, hasWaysIn } from "@/client/components/window/app-ways-in";
 import { AppMenuButton } from "@/client/components/window/app-menu";
+import { AppStepsCard } from "@/client/components/window/app-steps-card";
 import { AppKeys } from "@/client/components/window/app-keys";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import {
@@ -231,7 +232,7 @@ export function AppFront({
     (app.type === "mcp-local" ||
       /^https?:\/\/(?:127\.|localhost|\[::1\])/.test(app.endpoint));
   const [reading, setReading] = useState<InspectorReading>();
-  const { connect, isConnecting } = useConnectFromDirectory();
+  const { askAgent, connect, isConnecting } = useConnectFromDirectory();
   // A Connect pressed off this page opened it to connect here
   // (`connectsDueAtom`). Taken from the store at once, so a second page of
   // the same service drawn in the window doesn't connect it again.
@@ -409,7 +410,13 @@ export function AppFront({
                   ? ""
                   : extensionWay !== undefined && entry !== undefined
                     ? `Browser extension · ${entry.domain}`
-                    : (domain ?? (app ? app.endpoint : "")),
+                    : (domain ??
+                      // A command has no address; its service's site says what it is.
+                      (app?.type === "cli"
+                        ? (entry?.domain ?? "")
+                        : app
+                          ? app.endpoint
+                          : "")),
                 isOnlyAccount ? "Connected" : "",
               ]
                 .filter((part) => part !== "")
@@ -489,13 +496,23 @@ export function AppFront({
             storeId={extensionWay.storeId}
           />
         ) : isSettingUp ? (
-          <AppSetUp
-            app={app}
-            entry={entry}
-            isConnectingHere={isConnecting}
-            name={name}
-            slug={slug}
-          />
+          app?.type === "cli" ? (
+            <AppStepsCard
+              name={name}
+              onAskInstrument={() => {
+                askAgent(`Connect ${appMentionToken({ name, slug })}`);
+              }}
+              slug={slug}
+            />
+          ) : (
+            <AppSetUp
+              app={app}
+              entry={entry}
+              isConnectingHere={isConnecting}
+              name={name}
+              slug={slug}
+            />
+          )
         ) : null}
 
         {/* What it is good for, before it is connected and there is a box to
@@ -691,7 +708,7 @@ function asksForSignIn(app: App): boolean {
   return (
     app.status === "needs-sign-in" ||
     (app.status === "declined" &&
-      (app.type === "web" || app.authKind === "oauth"))
+      (app.type === "web" || (app.type !== "cli" && app.authKind === "oauth")))
   );
 }
 
@@ -1015,7 +1032,7 @@ function AppSetUp({
   name,
   slug,
 }: {
-  app: App | undefined;
+  app: Exclude<App, { type: "cli" }> | undefined;
   entry: CatalogEntry | undefined;
   /** The page's own Connect running, as one pressed off the page runs it. */
   isConnectingHere: boolean;
@@ -1130,9 +1147,9 @@ function AppSetUp({
   const isSwitching = switchWay.isPending || setUpByKey.isPending;
   const chooseKey = () => {
     if (app) {
-      switchWay.mutate({ slug, to: "key" });
+      switchWay.mutate({ slug, to: "token" });
     } else if (entry) {
-      setUpByKey.mutate({ byKey: true, slug: entry.slug });
+      setUpByKey.mutate({ way: "token", slug: entry.slug });
     }
   };
   // A sign-in that failed leaves the key as the likely way in, so it is the

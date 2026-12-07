@@ -381,7 +381,7 @@ describe("QuestionCard detail", () => {
     const { container } = renderWithProviders(
       <QuestionCard onAnswer={vi.fn()} questions={LAYOUT} status="open" />,
     );
-    const area = () => container.querySelector("[data-detail]");
+    const area = () => container.querySelector("[data-detail-shown]");
     expect(area()?.querySelector("table")).not.toBeNull();
 
     fireEvent.focus(screen.getByRole("radio", { name: /One-page summary/ }));

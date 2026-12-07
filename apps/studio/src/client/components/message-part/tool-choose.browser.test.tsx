@@ -328,43 +328,51 @@ async function renderDetail(width: number) {
     }
     return found;
   };
-  return { area, screen };
+  /** The detail on show, without the unseen ones sizing the area. */
+  const shown = () => {
+    const found = area().querySelector<HTMLElement>("[data-detail-shown]");
+    if (!found) {
+      throw new Error("no detail on show");
+    }
+    return found;
+  };
+  return { area, screen, shown };
 }
 
 it("follows the pointer only once it rests on a choice, and the keyboard at once", async () => {
-  const { area, screen } = await renderDetail(800);
-  expect(area().querySelector("table")).not.toBeNull();
+  const { screen, shown } = await renderDetail(800);
+  expect(shown().querySelector("table")).not.toBeNull();
 
   await userEvent.hover(screen.getByRole("radio", { name: /Bar chart/ }));
   // Crossing a choice on the way somewhere leaves the detail as it was.
-  expect(area().querySelector("table")).not.toBeNull();
-  await expect.poll(() => area().querySelector("pre")).not.toBeNull();
+  expect(shown().querySelector("table")).not.toBeNull();
+  await expect.poll(() => shown().querySelector("pre")).not.toBeNull();
 
   screen
     .getByRole("radio", { name: /One-page summary/ })
     .element()
     .focus();
   await expect
-    .poll(() => area().querySelector("[data-restated]")?.textContent)
+    .poll(() => shown().querySelector("[data-restated]")?.textContent)
     .toBe("One-page summaryA short write-up with the numbers in it");
 });
 
 it("starts a detail's code unwrapped, so its indentation reads as written", async () => {
-  const { area, screen } = await renderDetail(800);
+  const { screen, shown } = await renderDetail(800);
   screen
     .getByRole("radio", { name: /Bar chart/ })
     .element()
     .focus();
   await expect
     .poll(() => {
-      const pre = area().querySelector("pre");
+      const pre = shown().querySelector("pre");
       return pre ? getComputedStyle(pre).whiteSpace : undefined;
     })
     .toBe("pre");
 });
 
 it("drops a choice the pointer only crosses before it rests", async () => {
-  const { area, screen } = await renderDetail(800);
+  const { screen, shown } = await renderDetail(800);
   const own = screen.getByRole("textbox", { name: "Your own answer" });
   // The pointer is wherever the last test left it, which can be on a choice
   // of this card once it is drawn, and a pointer resting there shows that
@@ -372,7 +380,7 @@ it("drops a choice the pointer only crosses before it rests", async () => {
   // focused, the card starts on its first choice with no rest pending.
   await userEvent.hover(own);
   screen.getByRole("radio", { name: /Table/ }).element().focus();
-  await expect.poll(() => area().querySelector("table")).not.toBeNull();
+  await expect.poll(() => shown().querySelector("table")).not.toBeNull();
   // On the card's clock alone: a slow machine can take longer than the rest
   // between two hovers, and the choice has then rested.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -385,7 +393,7 @@ it("drops a choice the pointer only crosses before it rests", async () => {
   }
   // Long enough for React to draw a choice the timer had shown.
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(area().querySelector("table")).not.toBeNull();
+  expect(shown().querySelector("table")).not.toBeNull();
 });
 
 it.each([
@@ -418,6 +426,32 @@ it("keeps a narrow chat's detail short until the pointer is on it", async () => 
   await expect
     .poll(() => area().getBoundingClientRect().height)
     .toBeGreaterThan(short);
+});
+
+it("keeps the choices still in a narrow chat as the detail changes under them", async () => {
+  // Sitting on the composer, as the card does in a chat, it would grow
+  // upward, sliding another choice under a pointer at rest.
+  const screen = await renderInBrowser(
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: 800,
+        justifyContent: "flex-end",
+        width: 420,
+      }}
+    >
+      <QuestionCard onAnswer={noop} questions={[LAYOUT]} status="open" />
+    </div>,
+  );
+  const first = screen.getByRole("radio", { name: /Table/ }).element();
+  const top = first.getBoundingClientRect().top;
+
+  await userEvent.hover(screen.getByRole("radio", { name: /Bar chart/ }));
+  await expect
+    .poll(() => document.querySelector("[data-detail-shown] pre"))
+    .not.toBeNull();
+  expect(first.getBoundingClientRect().top).toBe(top);
 });
 
 it("opens a choice's detail in Quick Look, titled with the choice", async () => {

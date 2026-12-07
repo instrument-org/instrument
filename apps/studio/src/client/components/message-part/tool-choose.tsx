@@ -597,7 +597,7 @@ function QuestionStep({
       <div className="min-w-0 @2xl/question:w-[46%] @2xl/question:shrink-0">
         {choices}
       </div>
-      <DetailArea choice={shownChoice} />
+      <DetailArea choice={shownChoice} choices={question.choices} />
     </div>
   );
 }
@@ -607,8 +607,19 @@ function QuestionStep({
  * reply is, scrolling inside the area; or, for a choice without any, its own
  * label and description, so the area never stands empty. Its open button
  * shows the detail in Quick Look, with room to read it.
+ *
+ * Narrow, it is as tall as the tallest of `choices` would make it, so showing
+ * another choice's detail never moves the choices above it: the card sits on
+ * the composer, and a change in its height would slide another choice under
+ * a pointer at rest, which would then show its own detail, and so on.
  */
-function DetailArea({ choice }: { choice: Choice }) {
+function DetailArea({
+  choice,
+  choices,
+}: {
+  choice: Choice;
+  choices: Choice[];
+}) {
   const lookId = useId();
   const setLookAt = useSetAtom(lookAtAtom);
   return (
@@ -616,29 +627,26 @@ function DetailArea({ choice }: { choice: Choice }) {
       className="group/detail relative min-w-0 rounded-xl bg-background ring-1 ring-border/70 @2xl/question:min-h-40 @2xl/question:flex-1"
       data-detail=""
     >
+      {/* Narrow, every choice's detail laid out unseen in one cell gives the
+          area its height; wide, the choices give it. */}
       <div
+        aria-hidden
         className={cn(
-          "overflow-y-auto scroll-fade-y p-4 pr-11",
-          // Narrow, it stays a few lines tall until the pointer is on it;
-          // wide, it fills the height the choices give it.
+          "invisible grid overflow-hidden p-4 pr-11 *:col-start-1 *:row-start-1",
           "max-h-24 transition-[max-height] duration-200 group-hover/detail:max-h-72 motion-reduce:transition-none",
-          "@2xl/question:absolute @2xl/question:inset-0 @2xl/question:max-h-none",
+          "@2xl/question:hidden",
         )}
+        inert
       >
-        {choice.detail ? (
-          <CodeBlockWrapContext value={false}>
-            <SessionMarkdown markdown={choice.detail} />
-          </CodeBlockWrapContext>
-        ) : (
-          <div className="flex h-full flex-col justify-center" data-restated="">
-            <p className="text-sm font-medium">{choice.label}</p>
-            {choice.description ? (
-              <p className="mt-1 text-sm text-muted-foreground">
-                {choice.description}
-              </p>
-            ) : null}
-          </div>
-        )}
+        {choices.map((each, index) => (
+          <DetailBody choice={each} key={index} />
+        ))}
+      </div>
+      <div
+        className="absolute inset-0 overflow-y-auto scroll-fade-y p-4 pr-11"
+        data-detail-shown=""
+      >
+        <DetailBody choice={choice} />
       </div>
       {choice.detail ? (
         <Button
@@ -662,6 +670,24 @@ function DetailArea({ choice }: { choice: Choice }) {
             <Markdown markdown={choice.detail} />
           </CodeBlockWrapContext>
         </LookedAtContent>
+      ) : null}
+    </div>
+  );
+}
+
+/** A choice's detail as Markdown, or its label and description without one. */
+function DetailBody({ choice }: { choice: Choice }) {
+  return choice.detail ? (
+    <CodeBlockWrapContext value={false}>
+      <SessionMarkdown markdown={choice.detail} />
+    </CodeBlockWrapContext>
+  ) : (
+    <div className="flex h-full flex-col justify-center" data-restated="">
+      <p className="text-sm font-medium">{choice.label}</p>
+      {choice.description ? (
+        <p className="mt-1 text-sm text-muted-foreground">
+          {choice.description}
+        </p>
       ) : null}
     </div>
   );

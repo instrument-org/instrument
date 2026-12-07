@@ -117,6 +117,7 @@ import {
   type WaitInterrupt,
 } from "../lib/wait-interrupts";
 import { awakeMs } from "../lib/awake-clock";
+import { noFollowFlag } from "../lib/open-flags";
 import { dropsBetween } from "../lib/connection-drops";
 
 /**
@@ -737,7 +738,7 @@ const bashCapability = defineCapability({
               fsConstants.O_WRONLY |
               fsConstants.O_CREAT |
               fsConstants.O_TRUNC |
-              (fsConstants.O_NOFOLLOW ?? 0),
+              noFollowFlag(),
             signal,
           });
         }

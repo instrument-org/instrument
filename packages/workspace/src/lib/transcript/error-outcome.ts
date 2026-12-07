@@ -119,8 +119,7 @@ export function errorOutcomeOf(
     !endedTurn;
   if (isRetriedAway) {
     const isLatestAttempt =
-      next?.id === lastMessageId &&
-      next?.role === "assistant" &&
+      next.id === lastMessageId &&
       !next.metadata.error &&
       next.parts.length === 0;
     return {

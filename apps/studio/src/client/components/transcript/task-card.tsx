@@ -161,10 +161,10 @@ function LiveTaskCard({
   }
   const firstLine = isWorking
     ? (facts?.step ?? "Starting")
-    : (facts?.ended ?? title ?? "Task");
+    : (facts.ended ?? title ?? "Task");
   const span = isWorking
     ? now - (facts?.startedAt ?? startedAt).getTime()
-    : facts?.ranMs;
+    : facts.ranMs;
   return (
     <TaskCardFace
       badges={turn && <Badges apps={turn.apps} sites={turn.sites} />}

@@ -313,6 +313,7 @@ function canScrollFrom(from: Element | null, direction: "down" | "up") {
   }
   const htmlOverflow = getComputedStyle(document.documentElement).overflowY;
   const overflow =
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- null until the parser reaches <body>
     htmlOverflow === "visible" && document.body
       ? getComputedStyle(document.body).overflowY
       : htmlOverflow;

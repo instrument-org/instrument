@@ -76,9 +76,9 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
         ? standingIn.startsWith(currentPath)
           ? standingIn
           : currentPath
-        : deferredSelectedEntry?.kind === "folder" && !deferredIsSeveral
+        : deferredSelectedEntry.kind === "folder" && !deferredIsSeveral
           ? deferredSelectedEntry.path
-          : (deferredSelectedEntry?.parentPath ?? currentPath);
+          : deferredSelectedEntry.parentPath;
     const relativePath = targetFolder.slice(currentPath.length);
     let walkedPath = currentPath;
     for (const segment of relativePath.split("/")) {

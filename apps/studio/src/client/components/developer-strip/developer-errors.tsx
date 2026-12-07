@@ -285,7 +285,7 @@ function ErrorDetail({ event, now }: { event: ExceptionEvent; now: number }) {
   const captured = capturedOf(event);
   const frames = captured && splitFrames(captured);
   const causes = event.exceptions.slice(0, -1).toReversed();
-  const context = Object.entries(event.context).filter(
+  const context = Object.entries<string | undefined>(event.context).filter(
     ([key, value]) => value !== undefined && key !== "componentStack",
   );
 

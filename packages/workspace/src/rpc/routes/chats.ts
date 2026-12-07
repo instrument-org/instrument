@@ -170,6 +170,7 @@ async function* liveChildTasks(
     const moved = new Set(named);
     whole = false;
     named.clear();
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the keep callback while the batch was awaited
     tasks = readAll
       ? await childTasks(chatId)
       : await Promise.all(

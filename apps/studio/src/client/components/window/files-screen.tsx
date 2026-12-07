@@ -511,7 +511,7 @@ export function FilesScreen({
     showFile(file, { replace: true });
   });
   useEffect(() => {
-    if (!isVersionOver || version === undefined) {
+    if (!isVersionOver) {
       return;
     }
     const controller = new AbortController();

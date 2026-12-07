@@ -13,6 +13,7 @@ import {
 import { chatDir, sessionOfChat } from "./record-folders";
 import { DeviceIdSchema } from "./records/device-id";
 import { truncateWithoutSplitting } from "./sanitize-model-text";
+import { noFollowFlag, nonBlockFlag } from "./open-flags";
 import { getWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 
@@ -229,9 +230,7 @@ async function openNotesFile(
       file,
       // Windows has neither flag, and no sandbox for the agent's programs
       // either, so it reads the file as it finds it.
-      constants.O_RDONLY |
-        (constants.O_NOFOLLOW ?? 0) |
-        (constants.O_NONBLOCK ?? 0),
+      constants.O_RDONLY | noFollowFlag() | nonBlockFlag(),
     );
   } catch {
     return undefined;

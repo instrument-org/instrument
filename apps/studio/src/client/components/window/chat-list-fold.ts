@@ -135,7 +135,8 @@ export function shownChats(state: ChatListState): Chat[] | undefined {
           }
           const next: Record<string, unknown> = { ...row };
           for (const change of changes) {
-            for (const [key, value] of Object.entries(change)) {
+            // A field set to undefined is one taken off.
+            for (const [key, value] of Object.entries<unknown>(change)) {
               if (value === undefined) {
                 delete next[key];
               } else {

@@ -171,6 +171,7 @@ export function imageOfTag(
     if (!IMG_ATTRS.has(key) || found.has(key)) {
       return undefined;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- an unmatched capture group is undefined
     found.set(key, decodeEntities(values.find((v) => v !== undefined) ?? ""));
   }
   const src = found.get("src");

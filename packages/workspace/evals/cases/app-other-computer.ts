@@ -150,7 +150,7 @@ const toldOtherComputer: Assertion = {
     const notes = secondTurn(sessions).filter((step) => step.kind === "note");
     return {
       evidence: JSON.stringify(notes),
-      passed: notes.some((note) => note.kind === "note" && note.otherComputer),
+      passed: notes.some((note) => note.otherComputer),
       text,
     };
   },

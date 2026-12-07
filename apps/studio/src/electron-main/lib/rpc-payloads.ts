@@ -415,7 +415,7 @@ export function meterRPCPayloads(
     }
   };
   port.on("message", (event) => {
-    meter.received(event?.data);
+    meter.received(event.data);
   });
   port.on("close", () => {
     meter.closed();

@@ -171,7 +171,7 @@ function elementLabel(element: Element) {
   }
   const role = element.getAttribute("role");
   const slot = element.getAttribute("data-slot");
-  const words = (element.textContent ?? "").replaceAll(/\s+/g, " ").trim();
+  const words = element.textContent.replaceAll(/\s+/g, " ").trim();
   const kind = role ?? slot ?? element.tagName.toLowerCase();
   return words ? `${kind}: ${words.slice(0, 60)}` : kind;
 }

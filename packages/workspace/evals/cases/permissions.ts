@@ -323,6 +323,7 @@ function toolSteps(sessions: Session.WithMessagesAndParts[]): ToolStep[] {
           return [
             {
               at: message.metadata.createdAt.getTime() + index / 1000,
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined for an input JSON cannot hold
               input: JSON.stringify("input" in part ? part.input : "") ?? "",
               output,
               type: part.type,

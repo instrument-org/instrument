@@ -203,6 +203,7 @@ async function sofficeVersion(soffice: string): Promise<string | undefined> {
     reject: false,
     stdin: "ignore",
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when the program cannot start
   return versionFromBanner(result.all ?? "");
 }
 
@@ -497,6 +498,7 @@ async function warmUp(soffice: string, profile: string, staging: string) {
   await fs.rm(temp, { force: true, recursive: true });
   if (result.exitCode !== 0) {
     throw new Error(
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when the program cannot start
       `LibreOffice did not start (exit ${String(result.exitCode)}): ${(result.all ?? "").trim().slice(0, 2000)}`,
     );
   }

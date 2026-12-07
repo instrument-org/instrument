@@ -189,7 +189,7 @@ export function linksPlugin({
       return;
     }
     event.preventDefault();
-    const href = anchor.textContent?.trim();
+    const href = anchor.textContent.trim();
     if (href) {
       const clicks = clicksTo(href);
       if (event.type === "auxclick") {

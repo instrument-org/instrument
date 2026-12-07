@@ -84,7 +84,7 @@ function readFolder(input: {
         void keepUp({ client, controller, events, hash, queryKey: key });
       } else {
         controller.abort();
-        await events.return?.().catch(() => undefined);
+        await events.return().catch(() => undefined);
       }
       return first.value.folder;
     } finally {
@@ -129,6 +129,7 @@ async function keepUp({
       // off once the read is in, which the cache says nothing of.
       if (
         next.done ||
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the next event is awaited
         controller.signal.aborted ||
         !isFollowed(client.getQueryCache().find({ exact: true, queryKey }))
       ) {

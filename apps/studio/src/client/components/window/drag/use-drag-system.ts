@@ -1101,7 +1101,7 @@ function linkOfDrop(
     ? new DOMParser()
         .parseFromString(html, "text/html")
         .querySelector("a")
-        ?.textContent?.replaceAll(/\s+/g, " ")
+        ?.textContent.replaceAll(/\s+/g, " ")
         .trim()
     : undefined;
   return { title: words && words !== url ? words : "", url };

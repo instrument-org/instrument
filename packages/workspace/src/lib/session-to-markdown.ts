@@ -469,7 +469,7 @@ export async function sessionToMarkdown(
     ...(inheritedCount > 0 ? { inheritedMessageCount: inheritedCount } : {}),
   };
 
-  const yamlLines = Object.entries(combinedFrontMatter).flatMap(
+  const yamlLines = Object.entries<unknown>(combinedFrontMatter).flatMap(
     ([key, value]) => {
       if (value === undefined) {
         return [];

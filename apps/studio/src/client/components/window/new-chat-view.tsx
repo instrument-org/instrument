@@ -545,7 +545,7 @@ export function NewChatView({
       tabId,
     );
     const isBoxWordsOnly =
-      (inputRef.current?.snapshot()?.items.length ?? 0) === 0;
+      (inputRef.current?.snapshot().items.length ?? 0) === 0;
     if (!isBoxWordsOnly || (held !== undefined && !isWordsOnly(held))) {
       return;
     }

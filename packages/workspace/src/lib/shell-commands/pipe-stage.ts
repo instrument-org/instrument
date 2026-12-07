@@ -182,6 +182,7 @@ function shellStatus(code: number | null, signal: NodeJS.Signals | null) {
   if (code !== null) {
     return code;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- Windows numbers only a few signals
   return signal ? 128 + (constants.signals[signal] ?? 0) : undefined;
 }
 
@@ -293,7 +294,7 @@ export function startPipeStage(
       upstream?.destroy();
     }
   }
-  if (relay && upstream && child.stdin) {
+  if (relay && child.stdin) {
     const stdin = child.stdin;
     // A stage that exits early closes its stdin; the producer then finds
     // its pipe closed, as it would reading straight from it.

@@ -55,6 +55,7 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
       : dialog.closing === "quit" &&
           !(
             currentOs() === "windows" &&
+            // oxlint-disable-next-line typescript/no-unnecessary-condition -- `as const` makes the table's flag a literal; the check follows the table
             WINDOW_MENU_SHORTCUTS.quit.noChordOnWindows
           )
         ? WINDOW_MENU_SHORTCUTS.quit.accelerator

@@ -172,6 +172,7 @@ export async function* volumeChanges(
   signal.addEventListener("abort", stop);
   try {
     while (!signal.aborted) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the change listener while the loop waits
       if (changed) {
         changed = false;
         yield true;

@@ -204,7 +204,7 @@ export function LinkSurface({
     );
     const isEditing = anchor.closest("[contenteditable=true]") !== null;
     if (gesture === "menu") {
-      const rows = rowsOf(target, anchor.textContent?.trim() || undefined);
+      const rows = rowsOf(target, anchor.textContent.trim() || undefined);
       if (rows.length === 0) {
         // Left to a surface around this one, which may know the folder a
         // relative link is read against, or to the page.

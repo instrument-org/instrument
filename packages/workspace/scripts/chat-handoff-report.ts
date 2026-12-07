@@ -82,7 +82,7 @@ for (const chat of chats) {
       files: fileWrites,
       kind: isConversation ? "conversation" : "task",
       lastReply: last.length,
-      name: isConversation ? chat.title : (session.title ?? session.id),
+      name: isConversation ? chat.title : session.title,
       outputTokens: usage.outputTokens,
       truncated: last.length > WAKE_SUMMARY_MAX_LENGTH,
     });

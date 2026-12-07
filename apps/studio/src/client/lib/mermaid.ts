@@ -247,6 +247,7 @@ export function toDiagramImageUrl(svg: SVGSVGElement): string | undefined {
   image.style.backgroundColor = "var(--pele-bg)";
   image.style.maxWidth = "none";
   const box = svg.viewBox.baseVal;
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- null where the SVG has no viewBox
   if (box && box.width > 0 && box.height > 0) {
     const scale = Math.max(
       1,

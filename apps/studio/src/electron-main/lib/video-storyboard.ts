@@ -219,6 +219,7 @@ async function make(
     sheetArgs(hostPath, plan, partial),
     stop,
   );
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while ffmpeg runs
   if (signal.aborted) {
     await fs.rm(partial, { force: true });
     return null;

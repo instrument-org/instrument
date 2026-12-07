@@ -84,6 +84,7 @@ export function createNewTabDrafts({
 
     /** Leaves for good the drafts any of this names, whatever tabs do after. */
     keepNamedIn(value: unknown) {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined for a value JSON cannot hold
       const text = JSON.stringify(value) ?? "";
       const next = Object.fromEntries(
         Object.entries(records).filter(([id]) => !text.includes(id)),

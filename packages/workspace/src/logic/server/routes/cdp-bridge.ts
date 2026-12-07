@@ -656,6 +656,7 @@ export function openTargetSession({
     if (method === "Target.detachedFromTarget") {
       const { sessionId: detached } =
         params as Protocol.Target.DetachedFromTargetEvent;
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- params is CDP's JSON, cast unchecked
       if (detached !== undefined) {
         dropFrame(detached);
       }

@@ -19,6 +19,7 @@ import {
   isWebAddress,
   onlyPathOfFilesLink,
 } from "@instrument-org/shared";
+import { windowApi } from "@/client/lib/window-api";
 
 /**
  * A tab's address, the one thing a bookmark keeps and a link names, the
@@ -243,5 +244,5 @@ function withoutTrailingSlash(path: string): string {
 
 /** The home folder, which a path from `~` is read against; none outside the app. */
 function homeDir(): string | undefined {
-  return globalThis.window === undefined ? undefined : window.api?.homeDir;
+  return windowApi()?.homeDir;
 }

@@ -265,12 +265,7 @@ async function stillDriven(entry: BrowserEntry, state: PointerState) {
     !wc.isDestroyed() &&
     // A tab whose drivers cannot be read keeps its pointer until they can.
     (await isDrivenByWorkingAgent(entry.targetId).catch(() => true));
-  if (
-    driven &&
-    state.present &&
-    wc &&
-    pointerSizeIn(entry, wc) !== state.size
-  ) {
+  if (driven && state.present && pointerSizeIn(entry, wc) !== state.size) {
     // The page's zoom or the app's changed under a pointer at rest, which no
     // act of the agent's would resize until its next.
     void send(entry, state, { kind: "size" });

@@ -4,7 +4,7 @@ import {
   PAGE_LEAVING_CHANNEL,
 } from "@/shared/page-editor-channels";
 import { isDrivenByWorkingAgent } from "@instrument-org/workspace/electron";
-import { ipcMain, type WebContents } from "electron";
+import { ipcMain, type NavigationEntry, type WebContents } from "electron";
 import { z } from "zod";
 
 import { type BrowserEntry } from "./entry";
@@ -270,7 +270,11 @@ export function guardPageLeaving(
     if (!going?.byPage || going.kind === "reload") {
       return true;
     }
-    const history = guest.navigationHistory;
+    // Electron types an entry as always there; an index past either end has none.
+    const history: {
+      getActiveIndex: () => number;
+      getEntryAtIndex: (index: number) => NavigationEntry | null;
+    } = guest.navigationHistory;
     const url =
       going.kind === "traverse" && going.steps !== 0
         ? history.getEntryAtIndex(history.getActiveIndex() + going.steps)?.url

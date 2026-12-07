@@ -216,6 +216,7 @@ async function* streamDictation({
         yield event;
         continue;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the socket's handlers while the loop waits
       if (done || signal?.aborted) {
         return;
       }

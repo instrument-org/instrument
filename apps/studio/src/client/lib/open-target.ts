@@ -8,6 +8,7 @@ import {
   onlyFileOfFilesLink,
 } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
+import { windowApi } from "@/client/lib/window-api";
 
 /**
  * Something in the app that a click can open, named the way the surface
@@ -90,8 +91,7 @@ export function openTargetOfHref(
     return { href: link.href, kind: "screen" };
   }
   const file =
-    fileLinkOf(href) ??
-    onlyFileOfFilesLink(href, globalThis.window?.api?.homeDir);
+    fileLinkOf(href) ?? onlyFileOfFilesLink(href, windowApi()?.homeDir);
   if (file !== undefined) {
     return { kind: "path", ...file };
   }

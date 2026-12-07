@@ -331,6 +331,7 @@ export function useFinderFileActions({
       fileActionFailed("Couldn’t put that back", error);
     }
     reread();
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside the callback above
     if (first) {
       selectUndone(first);
     }

@@ -19,6 +19,7 @@ import {
 import { type ChatId } from "@instrument-org/workspace/client";
 import { atom } from "jotai";
 import { atomFamily, selectAtom } from "jotai/utils";
+import { windowApi } from "@/client/lib/window-api";
 
 /**
  * The drafts as this window shows them: main's (`shared/drafts.ts`), with the
@@ -37,8 +38,8 @@ const memory = memoryMirrorBridge<DraftsSnapshot, DraftOp>(
 );
 
 /** Main's side, or drafts kept in this window's memory where there is no main (tests, a browser). */
-const bridge: DraftsBridge & { reset?: (drafts: Draft[]) => void } = globalThis
-  .window?.api?.drafts ?? {
+const bridge: DraftsBridge & { reset?: (drafts: Draft[]) => void } = windowApi()
+  ?.drafts ?? {
   ...memory,
   reset: (drafts) => {
     memory.reset({ acks: {}, drafts });

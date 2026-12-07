@@ -12,6 +12,7 @@ import { instrumentLinkOf } from "@instrument-org/shared";
 import { atom } from "jotai";
 
 import { keptPaths } from "./address";
+import { windowApi } from "@/client/lib/window-api";
 
 /**
  * The bookmarks as this window shows them: main's (`shared/bookmarks.ts`),
@@ -21,7 +22,7 @@ import { keptPaths } from "./address";
 
 /** Main's side, or bookmarks kept in this window's memory where there is no main (tests, a browser). */
 const bridge: BookmarksBridge =
-  globalThis.window?.api?.bookmarks ??
+  windowApi()?.bookmarks ??
   memoryMirrorBridge<BookmarksSnapshot, BookmarkOp>(
     { acks: {}, bookmarks: [], folders: [] },
     (snapshot, ops) => ({ ...snapshot, ...applyBookmarkOps(snapshot, ops) }),

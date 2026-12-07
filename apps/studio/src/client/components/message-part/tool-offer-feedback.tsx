@@ -55,6 +55,7 @@ export function ToolOfferFeedback({
   if (
     part.state !== "output-available" ||
     !part.output.offered ||
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- a part read back from older records may have no input
     !part.input
   ) {
     return null;

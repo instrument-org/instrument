@@ -57,6 +57,7 @@ function withPaths(
     return mapped;
   };
   const mapped = mapPaths(part, map);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside the mapping callback
   return changed ? mapped : part;
 }
 

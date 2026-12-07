@@ -293,7 +293,7 @@ const checkedItsOwnWork: Assertion = {
             part.state === "output-available" &&
             part.output.exitCode === 0
           ) {
-            for (const [, name] of (part.input?.command ?? "").matchAll(
+            for (const [, name] of part.input.command.matchAll(
               /([\w-]+\.(?:docx|xlsx|pptx|png|pdf|csv|md))/g,
             )) {
               if (name) {

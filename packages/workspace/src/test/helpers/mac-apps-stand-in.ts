@@ -322,7 +322,7 @@ function photosChange(args: string[]): RunResult {
       return changeStore((store) => {
         const album = named === undefined ? undefined : ownAlbum(store, named);
         if (named !== undefined && album === undefined) {
-          return failed(`There is no album named ${named ?? ""}.`);
+          return failed(`There is no album named ${named}.`);
         }
         const made = files.map((file, index) => ({
           file,

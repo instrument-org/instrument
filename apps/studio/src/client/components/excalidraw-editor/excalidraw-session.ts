@@ -297,7 +297,7 @@ export function createExcalidrawSession(options: {
     const resized = measured.some(
       (element, index) =>
         element.width !== elements[index]?.width ||
-        element.height !== elements[index]?.height,
+        element.height !== elements[index].height,
     );
     if (resized) {
       api.updateScene({

@@ -416,6 +416,7 @@ function carried(script: ScriptNode): Carried | undefined {
     }
   };
   visit(script);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside visit()
   return known ? found : undefined;
 }
 

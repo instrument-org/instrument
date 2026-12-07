@@ -12,6 +12,7 @@ import {
   ChatIdSchema,
   StoreId,
 } from "@instrument-org/workspace/client";
+import { windowApi } from "@/client/lib/window-api";
 
 /**
  * A screen of the window, read off its address: every address a tab can
@@ -474,9 +475,9 @@ export function readTabsAgainstHomeDir(homeDir: string) {
 
 /** The home folder a folder rooted at `~` is read against: the window's, or what main was given. */
 function homeDirOfWindow() {
-  return globalThis.window === undefined
+  return typeof window === "undefined"
     ? homeDirOutsideWindow
-    : window.api?.homeDir;
+    : windowApi()?.homeDir;
 }
 
 function searchEntries(search: URLSearchParams) {

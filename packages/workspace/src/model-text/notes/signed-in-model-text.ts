@@ -12,6 +12,7 @@ export function signedInModelNote(
   data: SessionMessageDataPart.SignedInDataPart,
 ): string {
   switch (data.waitedFor) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- one reason so far; the switch takes the next
     case "image": {
       return systemNote`The person signed in to ${APP_NAME}, so images work now. Nobody typed anything; make the image they asked for.`;
     }

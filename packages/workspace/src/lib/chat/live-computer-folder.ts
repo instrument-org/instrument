@@ -195,6 +195,7 @@ export async function* liveComputerFolder({
       }
       if (read.folder.kind !== "listing" || !canWatch) {
         await sleep(pollMs);
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the sleep is awaited
         if (signal.aborted) {
           return;
         }
@@ -218,6 +219,7 @@ export async function* liveComputerFolder({
         await sleep(due - now);
         continue;
       }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the sleep is awaited
       if (signal.aborted) {
         return;
       }

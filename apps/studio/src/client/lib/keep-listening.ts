@@ -31,10 +31,12 @@ export async function keepListening<T>({
       }
     } catch (error) {
       // An aborted stream throws as it goes.
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the stream is awaited
       if (!signal.aborted) {
         captureException(error);
       }
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the stream is awaited
     if (!signal.aborted) {
       await sleep(RECONNECT_DELAY_MS);
     }

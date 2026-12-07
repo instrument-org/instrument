@@ -395,7 +395,7 @@
 
   new PerformanceObserver((list) => {
     for (const entry of /** @type {LongFrameTiming[]} */ (list.getEntries())) {
-      const top = [...entry.scripts].sort((a, b) => b.duration - a.duration)[0];
+      const top = [...entry.scripts].sort((a, b) => b.duration - a.duration).at(0);
       state.loaf.push({
         at: Math.round(entry.startTime - state.t0),
         ms: Math.round(entry.duration),
@@ -422,6 +422,7 @@
       subtree: true,
     });
   };
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- null for a script that runs before the document has an element
   if (document.documentElement) {
     startMutations();
   } else {

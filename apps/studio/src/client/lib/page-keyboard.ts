@@ -203,6 +203,7 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
   guest.addEventListener("focus", hear, { once: true });
   guest.focus({ preventScroll: true });
   guest.removeEventListener("focus", hear);
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the focus listener while focus() runs
   if (!isFocusHeard && document.activeElement === guest) {
     rpcClient.browser.syncFocus.call({ focused: true, targetId }).catch(() => {
       // Bookkeeping the person did not ask for: a lost report costs at

@@ -424,6 +424,7 @@ export function createDraftStore({
       do {
         lookAgain = false;
         await takeInFolder();
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by another call while the folder was taken in
       } while (lookAgain);
     })().finally(() => {
       looking = undefined;

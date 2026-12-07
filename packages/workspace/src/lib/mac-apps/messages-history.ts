@@ -371,16 +371,13 @@ export function listConversations(
       continue;
     }
     const from = senderOf(latest);
-    const lastMessage =
-      from === undefined
-        ? null
-        : {
-            date: appleDate(latest.date),
-            from,
-            fromName: from === "me" ? null : nameOf(people, from),
-            text: textOf(latest),
-          };
-    const awaitingReply = lastMessage !== null && lastMessage.from !== "me";
+    const lastMessage = {
+      date: appleDate(latest.date),
+      from,
+      fromName: from === "me" ? null : nameOf(people, from),
+      text: textOf(latest),
+    };
+    const awaitingReply = lastMessage.from !== "me";
     if (options.awaitingReply === true && !awaitingReply) {
       continue;
     }

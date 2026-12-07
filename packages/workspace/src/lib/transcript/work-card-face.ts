@@ -170,7 +170,7 @@ function imagesFace(
   }
   return {
     ...caption,
-    newest: pictureOf(place, newest?.modifiedAt),
+    newest: pictureOf(place, newest.modifiedAt),
     strip: stripOf(images, placeOf),
     view: "images/pictures",
   };
@@ -201,8 +201,8 @@ function generatedFace(
   // in as it is made.
   return place
     ? {
-        picture: pictureOf(place, newest?.modifiedAt),
-        title: newest?.path ? baseName(newest.path) : "An image",
+        picture: pictureOf(place, newest.modifiedAt),
+        title: newest.path ? baseName(newest.path) : "An image",
         view: "generated/picture",
       }
     : { title: "Generating the image", view: "generated/generating" };

@@ -785,13 +785,13 @@ function SideCard({
   const isPage = up?.kind === "page" && pageHost !== null;
   useTabSurface(
     "slot",
-    hasKeyboard && isPage && pageHost
+    hasKeyboard && isPage
       ? { chrome: pageChrome, host: pageHost, isShown: true }
       : null,
   );
   usePageHost(
     `side:${group}`,
-    isUp && !hasKeyboard && isPage && up
+    isUp && !hasKeyboard && isPage
       ? {
           chrome: pageChrome ?? false,
           into: pageHost,

@@ -275,7 +275,7 @@ export function FolderOverflowMenu({
           menuComponents={dropdownMenuComponents}
           newFolderFirst
         />
-        {opensFolder && openIn ? (
+        {opensFolder ? (
           <>
             {props.onNewFolder || props.paste ? <Separator /> : null}
             <OpenInAppMenuItems

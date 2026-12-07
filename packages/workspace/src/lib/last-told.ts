@@ -58,7 +58,7 @@ export function baselineRecorded<
   const value = baseline.find((message) => message.metadata[key] !== undefined)
     ?.metadata[key];
   const writtenAt = baseline.at(-1)?.id;
-  return value === undefined || value === null || writtenAt === undefined
+  return value === undefined || writtenAt === undefined
     ? undefined
     : { value, writtenAt };
 }

@@ -47,13 +47,15 @@
       // A test fails loudly the moment a null or `any` value is wrong, so these
       // ask for ceremony there rather than catch a mistake. `JSON.parse`,
       // mock calls and fixtures are `any`, a test builds thenables and reads
-      // mocked methods off objects on purpose, and a template literal there
-      // only names a case. The rules that catch a broken test stay on.
+      // mocked methods off objects on purpose, a `?.` there guards a fixture
+      // the test built itself, and a template literal there only names a
+      // case. The rules that catch a broken test stay on.
       "files": ["**/*.test.*"],
       "rules": {
         "no-unsafe-optional-chaining": "off",
         "typescript/no-base-to-string": "off",
         "typescript/no-non-null-assertion": "off",
+        "typescript/no-unnecessary-condition": "off",
         "typescript/no-unsafe-argument": "off",
         "typescript/no-unsafe-assignment": "off",
         "typescript/no-unsafe-call": "off",
@@ -66,9 +68,11 @@
     },
     {
       // Agent skill scripts are plain JavaScript run by node with no types, so
-      // every value is `any` and the type-aware rules flag every line of them.
+      // every value is `any` and the type-aware rules flag every line of them,
+      // and a flag a callback sets reads as the value it started with.
       "files": [".agents/**/*.mjs"],
       "rules": {
+        "typescript/no-unnecessary-condition": "off",
         "typescript/no-unsafe-argument": "off",
         "typescript/no-unsafe-assignment": "off",
         "typescript/no-unsafe-call": "off",
@@ -163,6 +167,11 @@
     "typescript/no-non-null-assertion": ["error"],
     "typescript/no-require-imports": ["error"],
     "typescript/no-this-alias": ["error"],
+    // Catches comparisons the types make impossible, like a boolean checked against null.
+    "typescript/no-unnecessary-condition": [
+      "error",
+      { "allowConstantLoopConditions": true }
+    ],
     "typescript/no-unnecessary-type-constraint": ["error"],
     "typescript/no-unsafe-argument": ["error"],
     "typescript/no-unsafe-assignment": ["error"],

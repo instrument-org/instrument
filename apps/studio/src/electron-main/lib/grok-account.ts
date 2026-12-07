@@ -651,6 +651,7 @@ export async function signInWithGrok({
     let interval = Math.max(device.interval ?? 5, 1) * 1000;
     while (!signal.aborted) {
       await sleep(interval, signal);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the sleep is awaited
       if (signal.aborted) {
         break;
       }

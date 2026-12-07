@@ -429,6 +429,7 @@ export const windowBrowserLogic = fromCallback<
         return memory;
       },
     );
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by stop() while memory was read
     if (stopped) {
       return;
     }
@@ -445,6 +446,7 @@ export const windowBrowserLogic = fromCallback<
     if (level !== "normal") {
       await closeForMemory(level);
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by stop() while the tabs were closed
     if (!stopped) {
       memoryTimer = setTimeout(
         () => void readMemory(),

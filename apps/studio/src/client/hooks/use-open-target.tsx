@@ -251,7 +251,7 @@ export function useGesturesFor() {
         event.preventDefault();
         // A link in text is kept as a bookmark by the words it shows, where
         // the surface named it nothing.
-        const text = event.currentTarget.textContent?.trim();
+        const text = event.currentTarget.textContent.trim();
         showOpenMenu(
           event,
           options?.isLink === true && options.title === undefined && text

@@ -108,10 +108,7 @@ function screenshots(sessions: Session.WithMessagesAndParts[]) {
       ),
     ),
   );
-  const bytes = shown.reduce(
-    (sum, shot) => sum + (shot.base64Data?.length ?? 0),
-    0,
-  );
+  const bytes = shown.reduce((sum, shot) => sum + shot.base64Data.length, 0);
   return { bytes, count: shown.length };
 }
 
@@ -154,7 +151,7 @@ function imagesSeen(sessions: Session.WithMessagesAndParts[]): number {
         (part) =>
           part.type === "tool-read_file" &&
           part.state === "output-available" &&
-          /\.(?:png|jpe?g|webp)$/i.test(part.input?.filePath ?? ""),
+          /\.(?:png|jpe?g|webp)$/i.test(part.input.filePath),
       ),
     ),
   );

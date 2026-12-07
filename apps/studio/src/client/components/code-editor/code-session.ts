@@ -69,6 +69,7 @@ import {
   textForm,
 } from "./text-sync";
 import { codeHighlighting, propertyColors, studioEditorTheme } from "./theme";
+import { windowApi } from "@/client/lib/window-api";
 
 export interface CodeExternalChange {
   /** Where the first changed line starts, in the document as it now stands. */
@@ -506,7 +507,7 @@ export function createCodeSession(options: CodeSessionOptions) {
   const setFocused = (next: boolean) => {
     if (next !== focused) {
       focused = next;
-      window.api?.codeEditorFocus?.(next);
+      windowApi()?.codeEditorFocus?.(next);
     }
   };
   const reportFocus = EditorView.domEventObservers({

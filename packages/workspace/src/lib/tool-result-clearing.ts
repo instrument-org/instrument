@@ -818,6 +818,7 @@ function cappedOutput(output: ToolResultOutput): ToolResultOutput | undefined {
         cut = true;
         return { ...item, text };
       });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside the map callback
       return cut ? { ...output, value } : undefined;
     }
     case "execution-denied": {

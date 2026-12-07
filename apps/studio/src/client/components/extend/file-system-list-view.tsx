@@ -171,7 +171,7 @@ export function FileSystemListView({
     (line) => "entry" in line && line.entry.path === selectedPath,
   )
     ? selectedPath
-    : (visible.find((line) => "entry" in line)?.entry?.path ?? null);
+    : (visible.find((line) => "entry" in line)?.entry.path ?? null);
   const renderRow = (line: {
     entry: FileSystemEntry;
     group?: string;

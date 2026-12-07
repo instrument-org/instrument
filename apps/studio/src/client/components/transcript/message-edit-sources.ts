@@ -102,8 +102,8 @@ function isSameSources(
     a.every(
       (source, index) =>
         source.from === b[index]?.from &&
-        source.text === b[index]?.text &&
-        source.subject === b[index]?.subject,
+        source.text === b[index].text &&
+        source.subject === b[index].subject,
     )
   );
 }

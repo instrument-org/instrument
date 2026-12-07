@@ -728,7 +728,7 @@ function park(state: string, flow: PendingFlow): void {
     void lapse(state);
   }, flow.expiresAt - Date.now());
   // A sign-in left open never holds the process up.
-  expiry.unref?.();
+  expiry.unref();
   pendingFlows.set(state, { ...flow, expiry });
 }
 

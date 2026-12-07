@@ -60,6 +60,7 @@ export function markRepeatSearchSources(
         marked = true;
         return { ...source, sameAs: earlier };
       });
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside the map callback
       if (!marked) {
         return part;
       }
@@ -69,6 +70,7 @@ export function markRepeatSearchSources(
         output: { ...part.output, results: { ...results, sources } },
       };
     });
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside the map callback
     return changed ? { ...message, parts } : message;
   });
 }

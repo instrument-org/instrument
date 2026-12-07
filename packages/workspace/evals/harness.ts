@@ -1761,7 +1761,7 @@ export async function runEvals(
                   !ownToolsStarted.has(part.toolCallId)
                 ) {
                   ownToolsStarted.add(part.toolCallId);
-                  if (part.type === "tool-bash" && part.input?.command) {
+                  if (part.type === "tool-bash" && part.input.command) {
                     ownCommandsInFlight.set(
                       part.toolCallId,
                       part.input.command,
@@ -2270,7 +2270,7 @@ function viewingNow(
         ...(shown && { title: shown.title || page.title, url: shown.url }),
         ...(page.tabs && {
           tabs: page.tabs.map((tab) => {
-            const now = tab.id === undefined ? undefined : live.get(tab.id);
+            const now = live.get(tab.id);
             return now
               ? { ...tab, title: now.title || tab.title, url: now.url }
               : tab;
@@ -2726,6 +2726,7 @@ async function taskOnceStarted(
     const task = (await listChildTasks(chatId)).find(
       (child) => child.handle === handle,
     );
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set when the turn settles while the list was awaited
     if (task || turnOver) {
       return task;
     }

@@ -210,7 +210,7 @@ export function routeGuestDownloads(
     pageBecameDownload?: (targetId: BrowserEntry["targetId"]) => void;
   } = {},
 ) {
-  session.on("will-download", (_event, item, page) => {
+  session.on("will-download", (_event, item, page: WebContents | null) => {
     // Electron types the page as always there, but it is null when no page
     // started the download: Chromium's PDF viewer downloads the document it
     // shows that way, and so does a page gone by the time it starts.

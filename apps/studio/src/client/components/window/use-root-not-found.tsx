@@ -94,7 +94,7 @@ export function useRootNotFound({
     };
   }, [isRootNotFoundShown]);
   const rootNotFound =
-    isRootNotFound && rootHostPath && goneRoot ? (
+    isRootNotFound && rootHostPath ? (
       <NotFound
         hostPath={rootHostPath}
         kind="folder"

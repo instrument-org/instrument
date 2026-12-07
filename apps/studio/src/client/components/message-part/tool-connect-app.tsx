@@ -43,6 +43,7 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
   );
   // Nothing until the call returns: a placeholder while it streams in would
   // show for a moment and go before the card comes up.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- a part read back from older records may have no input
   if (part.state !== "output-available" || !part.input) {
     return null;
   }

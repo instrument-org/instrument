@@ -344,7 +344,7 @@ export class Windows {
           from !== undefined && tabsIn(this.state, from).length === 1;
         this.moveTab(to, tab.id, group);
         // `useLetGoOfWholeGroup`: the window it left lets go of its group.
-        if (whole && from !== undefined) {
+        if (whole) {
           win.list = listedWithout(win.list, from);
         }
         return `${win.id}: move ${tab.id} into ${to.id}’s ${group}`;

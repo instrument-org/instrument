@@ -428,7 +428,7 @@ function contextWindowOf(
   if (model === undefined) {
     return undefined;
   }
-  // Typed as always there, but a recorded result or an older CLI's has none.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- typed as always there, but a recorded result or an older CLI's has none
   const totals: Partial<typeof result.modelUsage> = result.modelUsage ?? {};
   const usage =
     totals[model] ??

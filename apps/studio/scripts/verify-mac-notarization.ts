@@ -29,6 +29,7 @@ const NOTARIZED_SOURCE = "source=Notarized Developer ID";
 /** The command's exit status and its stdout and stderr together. */
 function run(command: string, args: string[]): { ok: boolean; output: string } {
   const result = spawnSync(command, args, { encoding: "utf8" });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- a command that cannot start leaves both undefined
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
   return {
     ok: result.status === 0,

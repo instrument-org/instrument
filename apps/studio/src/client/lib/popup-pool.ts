@@ -473,6 +473,7 @@ export function initPopupPool(): () => void {
           }
         }
       } catch (error) {
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the stream is awaited
         if (controller.signal.aborted) {
           return;
         }

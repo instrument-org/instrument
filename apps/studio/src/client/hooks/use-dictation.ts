@@ -773,6 +773,7 @@ export function useDictation({
       .enumerateDevices()
       .then((all) => all.filter((device) => device.kind === "audioinput"))
       .catch(() => []);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the microphones were listed
     if (current.ended) {
       // Canceled while the microphones were listed: the microphone stays closed.
       giveUp();
@@ -798,6 +799,7 @@ export function useDictation({
       );
       return;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the microphone opened
     if (current.ended) {
       // Canceled, or the surface went away, while the microphone opened.
       capture.cancel();

@@ -310,6 +310,7 @@ export function installKeyboardLoan({
       target.blur();
     }
     strayedOnto = null;
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- blur() runs focus handlers that can take the loan
     if (loan !== null) {
       tellWindowKeyboardLeft();
     }

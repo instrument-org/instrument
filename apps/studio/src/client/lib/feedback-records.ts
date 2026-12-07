@@ -174,6 +174,7 @@ function flatten(value: unknown, at = "", out: RecordField[] = []) {
     );
     return out;
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined for a value JSON cannot hold
   out.push({ name: at, value: JSON.stringify(value) ?? String(value) });
   return out;
 }

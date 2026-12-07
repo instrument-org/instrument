@@ -176,6 +176,7 @@ async function main() {
       graded.push({ grades, key: runKey, model, slug: record.slug, userView });
       process.stderr.write(
         `${runKey}: ${Object.entries(grades)
+          // oxlint-disable-next-line typescript/no-unnecessary-condition -- the grades are a model's JSON, cast unchecked
           .map(([id, one]) => `${id} ${one?.verdict ?? "?"}`)
           .join(", ")}\n`,
       );
@@ -200,6 +201,7 @@ async function main() {
         `- ${run.key}: ${Object.entries(run.grades)
           .map(
             ([id, one]) =>
+              // oxlint-disable-next-line typescript/no-unnecessary-condition -- the grades are a model's JSON, cast unchecked
               `${id} ${one?.verdict ?? "?"}${one?.verdict === "fail" ? ` (${one.reason})` : ""}`,
           )
           .join("; ")}`,

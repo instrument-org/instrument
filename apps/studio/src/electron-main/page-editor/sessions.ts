@@ -114,6 +114,7 @@ export async function loadEditablePage({
     // A copy that never showed ends its Edit here, and with the last one the
     // session's `file://` handler, rather than being left to a navigation that
     // may never come.
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- another Edit or its end can replace it while the page loads
     if (guest.edit?.generation === generation) {
       endEdit(guest);
     }

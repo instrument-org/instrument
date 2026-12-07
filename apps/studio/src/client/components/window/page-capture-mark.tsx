@@ -523,6 +523,7 @@ function CaptureAsk({
         setStream(next);
         const listed = await navigator.mediaDevices.enumerateDevices();
         const all = listed.filter((device) => !ALIASES.has(device.deviceId));
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- cleared by the effect's cleanup while the devices were listed
         if (!live) {
           return;
         }

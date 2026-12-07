@@ -6,6 +6,7 @@ import {
 } from "@/shared/kept-state";
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
+import { windowApi } from "@/client/lib/window-api";
 
 /**
  * What the windows keep across launches, as this window holds it: read from
@@ -21,7 +22,7 @@ const listeners = new Set<
 
 /** The preload's side of the kept state, where there is one. */
 function bridge() {
-  return globalThis.window === undefined ? undefined : window.api?.keptState;
+  return windowApi()?.keptState;
 }
 
 /** Where a value is held in this window: its file and key together. */

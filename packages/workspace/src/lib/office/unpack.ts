@@ -89,7 +89,8 @@ export async function macSignatureProblem(
   );
   return result.exitCode === 0
     ? undefined
-    : result.all?.trim() || "codesign refused the app";
+    : // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined when the program cannot start
+      result.all?.trim() || "codesign refused the app";
 }
 
 /**

@@ -56,10 +56,12 @@ function failureSentence(part: ErrorPart): string {
 function ErrorCard({ part }: { part: ErrorPart }) {
   const [isRawOpen, setIsRawOpen] = useState(false);
 
-  // A string input is text the model sent that never parsed as JSON.
-  const rawInput = typeof part.input === "string" ? part.input : undefined;
+  // A string input is text the model sent that never parsed as JSON, which
+  // the part's type leaves out.
+  const input: unknown = part.input;
+  const rawInput = typeof input === "string" ? input : undefined;
   const inputText =
-    rawInput ?? (part.input ? JSON.stringify(part.input, null, 2) : undefined);
+    rawInput ?? (input ? JSON.stringify(input, null, 2) : undefined);
   const inputLabel = rawInput ? "Raw input" : "Input";
   // A call the app's closing cut off did not fail: it reads as the call it
   // was, with being cut off as where it stands.

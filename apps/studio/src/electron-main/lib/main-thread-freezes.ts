@@ -117,7 +117,7 @@ export function createFreezeWatch() {
       const late = gap > HELD_AFTER_MS;
       // Main missed the check before too, so it was stuck before the process
       // was: a check after waking, before main has beaten, is still a hold.
-      const starved = late && !moved && previous?.moved === false;
+      const starved = late && !moved && previous.moved === false;
       // Before the counter, since main may beat first after a hold.
       if (late && !starved) {
         heldMs += gap;

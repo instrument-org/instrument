@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
+import { noFollowFlag, nonBlockFlag } from "./open-flags";
 
 /**
  * Opens a file the app reads or writes as itself in a folder the agent's
@@ -45,11 +46,7 @@ export function openOwnFile({
 }): number {
   ownFolder({ dir: path.dirname(file), folder, make });
   // oxlint-disable-next-line studio/no-sync-content-read -- every caller opens to write, in the agent's folders on local disk.
-  return openSync(
-    file,
-    flags | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
-    0o666,
-  );
+  return openSync(file, flags | noFollowFlag() | nonBlockFlag(), 0o666);
 }
 
 /**
@@ -122,9 +119,7 @@ export async function openOwnFileToRead({
   ownFolder({ dir: path.dirname(file), folder });
   const handle = await fsPromises.open(
     file,
-    constants.O_RDONLY |
-      (constants.O_NOFOLLOW ?? 0) |
-      (constants.O_NONBLOCK ?? 0),
+    constants.O_RDONLY | noFollowFlag() | nonBlockFlag(),
   );
   if (!(await handle.stat()).isFile()) {
     await handle.close();

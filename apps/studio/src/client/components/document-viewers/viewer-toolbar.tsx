@@ -363,7 +363,7 @@ export function ViewerZoomControl({
       <DropdownMenu
         onOpenChange={(open) => {
           if (open) {
-            setFolded(stepRef.current?.checkVisibility?.() === false);
+            setFolded(stepRef.current?.checkVisibility() === false);
           }
         }}
       >

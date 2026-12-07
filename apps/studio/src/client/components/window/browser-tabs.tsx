@@ -451,7 +451,7 @@ export function BrowserTabs({
             leftUrl && leftUrl !== "about:blank" && leftUrl !== url
               ? {
                   id: StoreId.newTabId(),
-                  ...(before?.title ? { title: before.title } : {}),
+                  ...(before.title ? { title: before.title } : {}),
                   url: leftUrl,
                 }
               : undefined;

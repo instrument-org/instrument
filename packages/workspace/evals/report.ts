@@ -592,7 +592,7 @@ export async function generateReport({
       );
       // A follow-up that had to land mid-work and landed after the turn
       // instead scored the case against a moment that never happened.
-      const missed = run?.metrics?.duringWorkMissed ?? 0;
+      const missed = run?.metrics.duringWorkMissed ?? 0;
       if (missed > 0) {
         assertionResults.push({
           evidence: `${String(missed)} sent after the turn ended instead`,

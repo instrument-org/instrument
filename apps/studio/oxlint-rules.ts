@@ -112,7 +112,7 @@ const noTitleUnderTooltip = defineRule({
         if (
           node.name.type !== "JSXIdentifier" ||
           node.name.name !== "title" ||
-          element?.type !== "JSXOpeningElement" ||
+          element.type !== "JSXOpeningElement" ||
           element.name.type !== "JSXIdentifier" ||
           !(
             isIntrinsic(element.name.name) ||
@@ -385,7 +385,7 @@ function isFloatingContentClass(node: ESTree.Node): boolean {
   }
   const element = attribute.parent;
   return (
-    element?.type === "JSXOpeningElement" &&
+    element.type === "JSXOpeningElement" &&
     element.name.type === "JSXIdentifier" &&
     floatingContent.test(element.name.name)
   );
@@ -651,11 +651,11 @@ const curlyApostrophes = defineRule({
         const parent = node.parent;
         if (
           typeof node.value !== "string" ||
-          parent?.type === "ImportDeclaration" ||
-          parent?.type === "ExportNamedDeclaration" ||
-          parent?.type === "ExportAllDeclaration" ||
-          parent?.type === "ImportExpression" ||
-          (parent?.type === "Property" && parent.key === node)
+          parent.type === "ImportDeclaration" ||
+          parent.type === "ExportNamedDeclaration" ||
+          parent.type === "ExportAllDeclaration" ||
+          parent.type === "ImportExpression" ||
+          (parent.type === "Property" && parent.key === node)
         ) {
           return;
         }
@@ -1223,8 +1223,8 @@ const thrownFate = (
       }
       const called = outer.parent;
       const isCalled =
-        called?.type === "ParenthesizedExpression" ? called.parent : called;
-      return isCalled?.type === "CallExpression" &&
+        called.type === "ParenthesizedExpression" ? called.parent : called;
+      return isCalled.type === "CallExpression" &&
         isCalled.callee === (called === isCalled ? outer : called)
         ? promiseFate(isCalled, hasComment)
         : "handled";

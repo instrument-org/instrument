@@ -105,6 +105,7 @@ async function firstFrame(guest: WebContents): Promise<boolean> {
     }, WAKE_FRAME_TIMEOUT_MS);
   });
   const drawn = (async () => {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the deadline's timer while a frame was awaited
     while (!outOfTime && !guest.isDestroyed()) {
       const drew: unknown = await guest
         .executeJavaScript(FRAME_PROBE_SCRIPT)

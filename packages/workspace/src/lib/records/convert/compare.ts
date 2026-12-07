@@ -190,6 +190,7 @@ function shown(value: unknown): string | undefined {
   }
   let text: string;
   try {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined for a value JSON cannot hold
     text = JSON.stringify(comparable(value)) ?? String(value);
   } catch {
     text = String(value);

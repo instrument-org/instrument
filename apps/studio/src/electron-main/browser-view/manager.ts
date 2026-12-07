@@ -2408,7 +2408,6 @@ function createBrowserViewManager(): BrowserViewManager {
       .map((entry) => entry.webContents)
       .filter(
         (guest) =>
-          guest !== undefined &&
           guest !== null &&
           !guest.isDestroyed() &&
           URL.parse(guest.getURL())?.host === host,

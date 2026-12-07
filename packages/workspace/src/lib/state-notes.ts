@@ -32,7 +32,7 @@ type StateNoteOptions = {
 /** A part declared `state` without an entry here does not compile. */
 const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
   browserStatus: {
-    isEmpty: (data) => data.status === "tabs" && data.tabs.length === 0,
+    isEmpty: (data) => data.tabs.length === 0,
     note: browserStatusModelNote,
   },
   project: {
@@ -83,7 +83,7 @@ export function stateNotes(
       return undefined;
     }
     lastSaid.set(state.name, { part, text });
-    return last === undefined ? text : (state.since?.(last.part) ?? text);
+    return last === undefined ? text : (state.since(last.part) ?? text);
   };
 }
 

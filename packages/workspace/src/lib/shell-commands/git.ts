@@ -210,7 +210,7 @@ export function createGitCommand({
     // where they keep changes out, git may only read; see `readsOnly`.
     const resolvedArgs = hostPathArgs(args);
     let refusal: string | undefined;
-    if (layout.rules && !readsOnly(args)) {
+    if (!readsOnly(args)) {
       // The path `init` or `clone` is given is the repository's folder, which
       // may not be there yet.
       const subcommand = findSubcommand(args);

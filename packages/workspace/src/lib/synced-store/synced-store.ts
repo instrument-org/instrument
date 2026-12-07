@@ -215,6 +215,7 @@ export async function openSyncedStore({
       // Seen only once read, so a read that failed (a cloud file that would
       // not download, one another program holds) is tried again next look.
       const bytes = await readIfThere(file).catch(() => undefined);
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by close() while the file was read
       if (closed) {
         return;
       }

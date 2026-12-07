@@ -408,6 +408,7 @@ export function describeCondition(condition: Condition): {
   found: string[];
 } {
   switch (condition) {
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- one condition so far; the switch takes the next
     case "sandbox-off": {
       const off = nativeSandboxOff() ?? "none";
       return {

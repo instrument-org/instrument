@@ -332,7 +332,6 @@ function classify(part: SessionMessagePart.Type, at: number): Step | undefined {
     const command =
       "input" in part &&
       typeof part.input === "object" &&
-      part.input !== null &&
       "command" in part.input &&
       typeof part.input.command === "string"
         ? part.input.command

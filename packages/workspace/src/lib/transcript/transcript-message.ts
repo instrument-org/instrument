@@ -417,6 +417,7 @@ export function isStillArriving(
   return (
     part.state === "input-streaming" &&
     typeof part.input === "object" &&
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- a streaming input is the model's partial JSON as parsed so far
     part.input !== null &&
     Object.keys(part.input).at(-1) === field
   );

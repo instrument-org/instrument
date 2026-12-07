@@ -284,8 +284,7 @@ export async function newMessage({
 
     const { part } = uploadResult.value;
     parts.push(
-      part.type === "data-attachments" &&
-        (sentFolders.value.length > 0 || picked)
+      sentFolders.value.length > 0 || picked
         ? {
             ...part,
             data: {

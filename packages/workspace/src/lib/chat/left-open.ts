@@ -69,13 +69,9 @@ export async function leftOpenOf(
   }
   const everUp = new Set(
     layouts.flatMap((each) =>
-      each.type === "data-groupLayout" || each.type === "data-turnEndLayout"
-        ? each.data.sides.flatMap((side) =>
-            side.tabs
-              .filter((tab) => tab.isUp === true)
-              .map((tab) => tab.address),
-          )
-        : [],
+      each.data.sides.flatMap((side) =>
+        side.tabs.filter((tab) => tab.isUp === true).map((tab) => tab.address),
+      ),
     ),
   );
   // Tabs on one address are one, Instrument's only if every one of them was.

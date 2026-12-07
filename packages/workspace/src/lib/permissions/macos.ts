@@ -116,6 +116,7 @@ export async function watchMacosPrompt(
   );
   while (!settled) {
     await Promise.race([done, sleep(PROMPT_POLL_MS)]);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the prompt's settling while these were awaited
     if (!settled && (await promptOnScreen()) && !settled) {
       await onAsking();
       return true;

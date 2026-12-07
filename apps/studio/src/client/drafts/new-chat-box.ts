@@ -126,7 +126,7 @@ export function closingNewChat(
     return { href };
   }
   const written = made ?? boxes[tabId]?.draftId ?? screen.draft;
-  if (written === undefined || written === null) {
+  if (written === undefined) {
     return { href };
   }
   // A project's page closes as that page, whatever became of its draft.

@@ -28,6 +28,7 @@ import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
 import { dropsBetween } from "../lib/connection-drops";
 import { siteGuideNoteFor } from "../lib/site-guides";
+import { noFollowFlag } from "../lib/open-flags";
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 // Converted pages can run to hundreds of thousands of characters (a single
@@ -180,7 +181,7 @@ export const webFetchCapability = defineCapability({
                   fsConstants.O_WRONLY |
                   fsConstants.O_CREAT |
                   fsConstants.O_TRUNC |
-                  (fsConstants.O_NOFOLLOW ?? 0),
+                  noFollowFlag(),
                 signal,
               },
             );

@@ -880,7 +880,7 @@ async function launchApp(
       resolve();
     });
   });
-  child.stderr?.on("data", (data: Buffer) => {
+  child.stderr.on("data", (data: Buffer) => {
     console.error(data.toString("utf8"));
   });
   return { browser: await connectWhenListening(port, 60_000), child, exited };
@@ -913,6 +913,7 @@ async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
       `The app crashed on its own: ${String(child.signalCode ?? child.exitCode)}`,
     );
   }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the timer while the exit was awaited
   if (isForced) {
     throw new Error(`The app was still running ten seconds after ${signal}`);
   }

@@ -1159,7 +1159,8 @@ export const llmRequestLogic = fromPromise<
           reason:
             error.name === "TimeoutError"
               ? "timeout"
-              : signal.aborted
+              : // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the request is awaited
+                signal.aborted
                 ? abortReason()
                 : "unknown",
         };

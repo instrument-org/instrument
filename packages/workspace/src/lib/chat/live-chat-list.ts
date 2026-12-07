@@ -598,6 +598,7 @@ function heldReads(signal: AbortSignal | undefined) {
       ready.delete(id);
     },
     due: (async function* () {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by stop() while the loop waits
       while (!stopped && !signal?.aborted) {
         if (ready.size === 0) {
           await new Promise<void>((resolve) => {

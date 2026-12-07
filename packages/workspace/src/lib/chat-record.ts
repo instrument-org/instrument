@@ -63,6 +63,7 @@ export async function updateChatState(
   });
   // A record's folder is named by its id.
   const id = ChatIdSchema.safeParse(path.basename(dir));
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside the update callback
   if (changed && id.success) {
     recordChanged(id.data, "state");
   }

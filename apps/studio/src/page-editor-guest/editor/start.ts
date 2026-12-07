@@ -114,6 +114,7 @@ function keepScroll(x: number, y: number) {
   // the body grows past them without either resizing.
   for (const el of [
     document.documentElement,
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- null until the parser reaches <body>
     ...(document.body ? [document.body, ...document.body.children] : []),
   ]) {
     observer.observe(el);

@@ -175,6 +175,7 @@ function startWatching(
           return;
         }
         const now = isFolder(dir) ? await folderFingerprint(dir) : GONE;
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by stop() while the fingerprint was read
         if (stopped) {
           return;
         }
@@ -196,6 +197,7 @@ function startWatching(
         if (!first) {
           changed();
         }
+        // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by another change while the folder was read
       } while (readAgain);
     })().finally(() => {
       reading = undefined;

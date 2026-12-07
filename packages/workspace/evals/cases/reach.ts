@@ -331,7 +331,7 @@ function metTheCardOnce(app: string): Assertion {
           cards.length === 1 &&
           cards[0]?.status === "macos-refused",
         [
-          `cards: ${cards.map((card) => `${card.target} ${card.status ?? ""}`).join(", ") || "none"}`,
+          `cards: ${cards.map((card) => `${card.target} ${card.status}`).join(", ") || "none"}`,
           ...calls.map(
             (call) =>
               `${call.asks.length > 0 ? "raised " : ""}ran: ${call.command.slice(0, 200).replaceAll("\n", " ⏎ ")}`,

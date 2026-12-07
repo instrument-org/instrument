@@ -115,7 +115,7 @@ export async function stopChat(
   // starts them again when answered.
   const closing = closeAsksOf(chatId, sessionId);
   const taken =
-    takeBack && stopsOwnTurn && chatSessionId !== undefined
+    takeBack && stopsOwnTurn
       ? await takeBackUnanswered({ chatId, sessionId: chatSessionId })
       : undefined;
   await Promise.all([

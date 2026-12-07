@@ -178,13 +178,13 @@ export function contextCycles(
       const commands = commandsOf(message);
       steps.push({
         cacheReadTokens:
-          message.metadata.usage?.inputTokenDetails.cacheReadTokens ?? 0,
+          message.metadata.usage.inputTokenDetails.cacheReadTokens ?? 0,
         cacheWriteTokens:
-          message.metadata.usage?.inputTokenDetails.cacheWriteTokens ?? 0,
+          message.metadata.usage.inputTokenDetails.cacheWriteTokens ?? 0,
         commands,
         kind: classify(commands),
         messageId: message.id,
-        outputTokens: message.metadata.usage?.outputTokens ?? 0,
+        outputTokens: message.metadata.usage.outputTokens ?? 0,
         prompt: promptOf(message),
         sentBrowserGuide: sentBrowserGuide(message),
         text: textOf(message),

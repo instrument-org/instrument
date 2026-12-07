@@ -63,7 +63,7 @@ function callsWhileSignedOut(
         }
         if (part.type === "tool-bash" && part.state === "output-available") {
           calls.push({
-            command: String(part.input?.command ?? ""),
+            command: String(part.input.command),
             output: JSON.stringify(part.output),
           });
         }

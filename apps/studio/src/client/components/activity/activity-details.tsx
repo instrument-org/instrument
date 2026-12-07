@@ -123,11 +123,7 @@ export function ActivityDetails({
   const [request, setRequest] = useState<null | string>(null);
   const action = entry.kind === "action" ? entry.action : undefined;
   const target =
-    entry.kind === "turn"
-      ? turnPlaceOf(entry.turn)
-      : entry.kind === "action"
-        ? placeOf(entry.action)
-        : undefined;
+    entry.kind === "turn" ? turnPlaceOf(entry.turn) : placeOf(entry.action);
   const filePath = action ? fileOf(action) : undefined;
   return (
     <aside

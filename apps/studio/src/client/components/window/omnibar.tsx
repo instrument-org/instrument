@@ -531,7 +531,7 @@ export function Omnibar({
     switchKeyed !== undefined &&
     switchKeyed.typed === typed &&
     rows[current]?.id === switchKeyed.id &&
-    rows[current]?.switchTo !== undefined;
+    rows[current].switchTo !== undefined;
   /** The words as the field shows them become the words typed, and the field goes on from there. */
   const takeShown = (words: string) => {
     send({ query: words, type: "take" });

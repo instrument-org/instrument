@@ -144,6 +144,7 @@ export function linkSelectionToPasted(
       onlyText = false;
     }
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside the nodesBetween callback
   if (!onlyText) {
     return null;
   }
@@ -169,7 +170,7 @@ export function withCopiedLinks(text: string, html: string): string {
   let at = 0;
   for (const anchor of anchors) {
     const href = anchor.getAttribute("href")?.trim() ?? "";
-    const label = (anchor.textContent ?? "").replace(/\s+/gu, " ").trim();
+    const label = anchor.textContent.replace(/\s+/gu, " ").trim();
     if (!URL_ONLY.test(href) || !label || label === href) {
       continue;
     }

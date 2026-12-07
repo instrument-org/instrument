@@ -111,7 +111,7 @@ export function mayOpenInAnotherApp(
     windowInputAt > 0 &&
     record.documentStartedAt >= windowInputAt &&
     now - windowInputAt <= USER_INPUT_WINDOW_MS &&
-    now - (record.entry?.lastAgentCommandAt ?? 0) > USER_INPUT_WINDOW_MS
+    now - record.entry.lastAgentCommandAt > USER_INPUT_WINDOW_MS
   );
 }
 

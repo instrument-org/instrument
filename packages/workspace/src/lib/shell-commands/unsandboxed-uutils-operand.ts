@@ -7,6 +7,7 @@ import {
   statSync,
 } from "node:fs";
 
+import { noFollowFlag, nonBlockFlag } from "../open-flags";
 import { reachOf } from "../permissions/rules";
 import {
   classifyHostPath,
@@ -60,10 +61,7 @@ export function shellSpellingOf(
 }
 
 /** Flags for opening the file: never through a link, never blocking on a FIFO. */
-const OPEN_FLAGS =
-  constants.O_RDONLY |
-  (constants.O_NOFOLLOW ?? 0) |
-  (constants.O_NONBLOCK ?? 0);
+const OPEN_FLAGS = constants.O_RDONLY | noFollowFlag() | nonBlockFlag();
 
 /**
  * The file a tier B call names, open for reading, or undefined to leave the

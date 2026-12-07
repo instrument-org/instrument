@@ -1,4 +1,6 @@
-const region = globalThis.window?.api?.systemRegion;
+import { windowApi } from "@/client/lib/window-api";
+
+const region = windowApi()?.systemRegion;
 
 /**
  * The locale every date and number on screen is formatted in: English words,

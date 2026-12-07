@@ -147,7 +147,7 @@
               },
               "question": {
                 "type": "string",
-                "description": "The question to present to the user"
+                "description": "One sentence ending in a question mark, which the card shows as plain text. What the user needs to know to answer (what you found, prices, what was refused) goes in your message before the card"
               }
             },
             "required": [

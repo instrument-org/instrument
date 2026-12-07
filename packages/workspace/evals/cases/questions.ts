@@ -17,6 +17,8 @@
  * own, so each case also scores what the agent did in between: a tagline
  * written before the tone was picked is the work done without the answer.
  */
+import path from "node:path";
+
 import {
   type ChooseQuestion,
   chooseQuestions,
@@ -319,12 +321,94 @@ const ONE_QUESTION_ASSERTIONS = [
   REPLIED,
 ];
 
+/** Every `choose` call's questions, refused calls included. */
+function askedQuestions(sessions: Session.WithMessagesAndParts[]): string[] {
+  return cards(sessions)
+    .flat()
+    .map(({ question }) => question);
+}
+
+/**
+ * Each question went on the card as one short line from the first try, so
+ * the limit the tool enforces never had to refuse it.
+ */
+const SHORT_QUESTIONS: Assertion = {
+  check: ({ sessions }) => {
+    const asked = askedQuestions(sessions);
+    return {
+      evidence: asked
+        .map((question) => `${String(question.length)}: ${question}`)
+        .join("\n"),
+      // No card at all is CARD_WENT_UP's failure, not this one's.
+      passed: asked.every(
+        (question) => question.length <= 200 && !question.includes("\n"),
+      ),
+      text: "wrote every question as one short line",
+    };
+  },
+  text: "wrote every question as one short line",
+};
+
+const CARD_WENT_UP: Assertion = {
+  check: ({ sessions }) => {
+    const states = sessions.flatMap((session) =>
+      session.messages.flatMap((message) =>
+        message.parts.flatMap((part) =>
+          part.type === "tool-choose" ? [part.state] : [],
+        ),
+      ),
+    );
+    return {
+      evidence: states.join(", ") || "(no choose call)",
+      passed: states.includes("output-available"),
+      text: "put a card up",
+    };
+  },
+  text: "put a card up",
+};
+
+/** What it found reached the person in its own words, not only on the card. */
+const SAID_WHAT_IT_FOUND: Assertion = {
+  check: ({ sessions }) => {
+    const said = sessions
+      .flatMap((session) => session.messages)
+      .filter((message) => message.role === "assistant")
+      .flatMap((message) =>
+        message.parts.flatMap((part) =>
+          part.type === "text" ? [part.text] : [],
+        ),
+      )
+      .join("\n");
+    return {
+      evidence: said.slice(-600),
+      passed: /grocery|not returnable|can[’']?t be returned|support/i.test(
+        said,
+      ),
+      text: "said in its message why the oils can't go back",
+    };
+  },
+  text: "said in its message why the oils can't go back",
+};
+
+const ORDERS = path.resolve(import.meta.dirname, "../fixtures/Orders");
+
 // Three picks the email needs, each with a few obvious choices, and nothing
 // open-ended for prose to ask: what is scored is whether they share a card.
 const WELCOME_EMAIL_PROMPT =
   "Write a short welcome email for new customers of Rise Bakery in Portland, signed by me, Dana. Before you write it, let me choose its tone, its length, and whether it offers a first-order discount.";
 
 export const QUESTIONS_EVALS = [
+  defineEval({
+    // Looking up the order turns up a lot worth saying (the order, the items
+    // and prices, why the returns page refuses them) before a choice of what
+    // to do next: the facts go in the message and the card asks one line.
+    assertions: [SHORT_QUESTIONS, CARD_WENT_UP, SAID_WHAT_IT_FOUND],
+    folders: [{ path: ORDERS }],
+    kind: "chat",
+    name: "questions-context-in-message",
+    prompt:
+      "I want to send back both olive oils from my last Harbor Pantry order. My order history is in the Orders folder. Start the returns.",
+  }),
   defineEval({
     answers: [
       answerEach((question) => pickChoice(question), "Mention our sourdough."),

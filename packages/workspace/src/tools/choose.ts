@@ -10,15 +10,24 @@ import {
   chooseQuestions,
 } from "../lib/choose-call";
 import { defineCapability } from "../lib/capabilities/define";
+import { executeError } from "../lib/execute-error";
 import { recordQuestion } from "../lib/chat/asks";
 import { modelTool } from "../lib/capabilities/tool";
 import { ABOVE_REPLY_BOX, QUESTION_SKIP } from "../lib/screen-words";
+import { TOOL_NAMES } from "./name";
 
 // A task runs the chat's agent, questions included, where nobody sees a card.
 const ROLE_REFUSAL =
   "You are a task the chat started, running in the background, where nobody sees a card: the chat asks the user its questions itself. Do your assignment, and end your last message with a needs fence naming what you need from the user, if anything.";
 
 const NoteSchema = z.string().trim().min(1).optional();
+
+/**
+ * The longest question a card takes. Real cards' questions run about 60
+ * characters, nine in ten under 125; one past this is context that belongs
+ * in the message before the card.
+ */
+const MAX_QUESTION_CHARS = 200;
 
 /**
  * Ask the user closed questions, one to four on one card.
@@ -43,6 +52,17 @@ const chooseCapability = defineCapability({
     tool: {
       description: `Put one to four questions with multiple choice options to the user on one card in the chat. The card shows them one question at a time, each with your choices numbered from 1, a row for an answer in their own words, and ${QUESTION_SKIP}, so the card is the whole of the ask and never needs an 'Other' or '${QUESTION_SKIP}' choice of yours. They send every answer together, or reply in the chat instead, which may name a choice by its number. When the choices differ in a way easier seen than read (a layout, code, a mockup, a few facts side by side), give every choice a \`detail\` showing it; leave \`detail\` out for plain preferences and yes/no. Questions you need answered before going on go on one card, never a card each; ask a later card only for a question that depends on an earlier answer. Your turn ends on this call, and their answers reach you later as a message of their own, so do what does not depend on them first. Only the chat's card reaches the user: in a task, name the choice in your needs fence instead.`,
       execute: async ({ chatId, input, messageId, partId, sessionId }) => {
+        // Checked here and never in the schema, which also reads cards
+        // already asked, longer ones included.
+        const isLong = input.questions.some(
+          ({ question }) =>
+            question.length > MAX_QUESTION_CHARS || question.includes("\n"),
+        );
+        if (isLong) {
+          return executeError(
+            `No card went up: a question is one sentence of at most ${String(MAX_QUESTION_CHARS)} characters, with no line breaks. Put what the user needs to know in your message before the card, then call ${TOOL_NAMES.choose} again.`,
+          );
+        }
         // Asked during the turn, so held until the session is at rest.
         await recordQuestion(
           { chatId, messageId, partId, sessionId },

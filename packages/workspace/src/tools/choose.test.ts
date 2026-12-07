@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { takeRoleRefusals } from "../lib/capabilities/role-refusals";
+import * as children from "../lib/chat/children";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
@@ -39,6 +40,39 @@ describe("choose", () => {
     );
     expect(takeRoleRefusals(sessionId)).toEqual(["choose"]);
   });
+
+  it.each([
+    { question: `${"Which one of these ".repeat(11)}?` },
+    {
+      question:
+        "Both sets are in one order:\n\n- Lime\n- Coconut\n\nReturn both?",
+    },
+  ])(
+    "refuses a question past one sentence and sends its context to the message: $question",
+    async ({ question }) => {
+      vi.spyOn(children, "sessionRole").mockReturnValue("chat");
+      const result = await runTool(TOOLS.Choose, {
+        chatId: ChatIdSchema.parse("2026-11-08-not-a-chat"),
+        input: {
+          activity: "Asking",
+          explanation: "Asking",
+          questions: [
+            {
+              choices: [{ label: "React" }, { label: "Vue" }],
+              header: "Framework",
+              question,
+            },
+          ],
+        },
+        model: createMockAIGatewayModel(),
+        signal: AbortSignal.timeout(10_000),
+      });
+      vi.restoreAllMocks();
+      expect(result._unsafeUnwrapErr().message).toMatchInlineSnapshot(
+        `"No card went up: a question is one sentence of at most 200 characters, with no line breaks. Put what the user needs to know in your message before the card, then call choose again."`,
+      );
+    },
+  );
 
   it("tells the model the card is up and its answers come later", () => {
     expect(

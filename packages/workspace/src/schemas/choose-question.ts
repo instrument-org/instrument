@@ -33,9 +33,10 @@ export const ChooseQuestionSchema = z.object({
     description:
       "True unless the choices exclude each other. Which things to include, install, or do (items, activities, days) take several; one tone, one date, or yes and no take one",
   }),
-  question: z
-    .string()
-    .meta({ description: "The question to present to the user" }),
+  question: z.string().meta({
+    description:
+      "One sentence ending in a question mark, which the card shows as plain text. What the user needs to know to answer (what you found, prices, what was refused) goes in your message before the card",
+  }),
 });
 
 export type ChooseQuestion = z.output<typeof ChooseQuestionSchema>;

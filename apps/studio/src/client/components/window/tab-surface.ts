@@ -2,7 +2,7 @@ import { type FinderShown, type ScreenView } from "@/client/atoms/window";
 import { useTabId } from "@/client/hooks/use-active-tab";
 import { atom, useAtomValue, useSetAtom } from "jotai";
 import { selectAtom } from "jotai/utils";
-import { useEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 
 import { type PageChromeSlots } from "./browser-tabs";
 import { useGroupTab } from "./group-tab";
@@ -193,7 +193,9 @@ export function useTabSurface<K extends keyof TabSurface>(
   if (said !== value && !sameSurface(field, said, value)) {
     setSaid(value);
   }
-  useEffect(() => {
+  // Before paint, so the window draws what a screen says (a page's slot
+  // above all) in the same frame as the screen that says it.
+  useLayoutEffect(() => {
     if (said === null) {
       return;
     }

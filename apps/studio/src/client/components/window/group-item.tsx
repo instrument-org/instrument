@@ -28,6 +28,7 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -133,7 +134,10 @@ export function GroupItem({
   const onPageChromeEvent = useEffectEvent(onPageChrome);
   const isPage = up.kind === "page";
   const pageFilePath = isPage ? hostPathOfFileUrl(up.url) : undefined;
-  useEffect(() => {
+  // Said before paint, as is the window's reading of it (`useTabSurface`):
+  // a page tab's row is drawn anew on every switch, and a frame painted
+  // between would show it without the page's reload and controls.
+  useLayoutEffect(() => {
     onPageChromeEvent(
       isPage
         ? {
@@ -144,7 +148,7 @@ export function GroupItem({
         : undefined,
     );
   }, [isPage, slots.field, slots.reload, slots.tail]);
-  useEffect(
+  useLayoutEffect(
     () => () => {
       onPageChromeEvent(undefined);
     },

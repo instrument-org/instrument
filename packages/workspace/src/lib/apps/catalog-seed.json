@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T18:10:45.005Z",
-  "entriesHash": "f481cd81cfa005c9",
+  "revision": "2026-12-07T18:10:47.699Z",
+  "entriesHash": "b3a4c42727846bde",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -15026,7 +15026,7 @@
               "text": "Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password.",
               "check": {
                 "run": "obsidian version",
-                "lacks": "not enabled"
+                "has": "installer"
               },
               "action": {
                 "openApp": "md.obsidian"

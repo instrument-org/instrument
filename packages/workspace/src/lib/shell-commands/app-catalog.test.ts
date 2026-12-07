@@ -132,7 +132,7 @@ describe("app catalog", () => {
         set up: instrument app new obsidian --name 'Obsidian' --command obsidian, then ask with connect_app, whose card walks the user through the steps below that are not done. Connected, it is worked through its own command line in bash: \`obsidian help\`.
         steps the user takes first, in order:
           1. Install Obsidian. (done once the app md.obsidian is installed)
-          2. Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password. (done once \`obsidian version\` exits 0 and no longer prints "not enabled")
+          2. Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password. (done once \`obsidian version\` exits 0 and prints "installer")
         limits: A command starts Obsidian when it isn't open. vault=<name> goes first to pick a vault (else the one open in Obsidian); file=<name> or path=<path in the vault> picks a note. Many commands take format=json. A vault is also a plain folder of Markdown files, readable and editable directly where the chat reaches it, Obsidian closed or not. Link a note in a reply as [title](obsidian://open?path=<its absolute path, URL-encoded>), which opens it in Obsidian.
       "
     `);

@@ -11,6 +11,7 @@ import { useAtom } from "jotai";
 import { useState } from "react";
 
 import { folderViewKey } from "./computer-folder-paths";
+import { joinHostPath } from "./host-path";
 
 /**
  * How many folders' layouts are kept. Past it the one left alone longest goes
@@ -25,6 +26,16 @@ const NAME_SORT: FileSystemSortState = { direction: "asc", key: "name" };
 const RECENTS_SORT: FileSystemSortState = {
   direction: "desc",
   key: "openedAt",
+};
+
+/**
+ * The order Downloads opens in, as the Finder's does: the newest first. A
+ * download's creation is when it arrived, which stands in for the Finder's
+ * Date Added.
+ */
+const DOWNLOADS_SORT: FileSystemSortState = {
+  direction: "desc",
+  key: "createdAt",
 };
 
 /** The layout, order and grouping of the folder on screen, kept per folder. */
@@ -52,12 +63,18 @@ export function useFolderLook({
   // layout it was shown in. Arriving at a folder directly (a place, a new
   // tab, a typed path) is the one time a folder's own layout counts
   // (`arrivalViewOf`). The order belongs to the folder however it is reached,
-  // and one never set is by name; the recents are a list of their own and
-  // open newest first.
+  // and one never set is by name, except Downloads, newest first; the recents
+  // are a list of their own and open newest first.
   const folderKeyOf = (prefix: string) => folderViewKey(root, prefix, homePath);
   const currentKey = folderKeyOf(current);
+  const downloadsKey = homePath ? joinHostPath(homePath, "Downloads") : null;
   const sortOf = (key: string) =>
-    folderViews[key]?.sort ?? (isRecents ? RECENTS_SORT : NAME_SORT);
+    folderViews[key]?.sort ??
+    (isRecents
+      ? RECENTS_SORT
+      : key === downloadsKey
+        ? DOWNLOADS_SORT
+        : NAME_SORT);
   const groupOf = (key: string) => folderViews[key]?.group ?? null;
   const [shown, setShown] = useState(() => ({
     at: currentKey,

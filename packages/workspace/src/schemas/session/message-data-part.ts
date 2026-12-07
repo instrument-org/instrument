@@ -1627,7 +1627,7 @@ export namespace SessionMessageDataPart {
     by: z.enum(["schedule", "person"]),
     /** The run time it was for, in epoch ms; absent for one the person started. */
     due: z.number().optional(),
-    /** The schedule's name when it ran. */
+    /** The name it ran under: its date's own title, else the schedule's name. */
     name: z.string(),
     /** Which nudge of a run that stopped this is, from 1; absent on the run itself. */
     nudge: z.number().int().positive().optional(),

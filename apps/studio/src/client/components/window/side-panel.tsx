@@ -113,7 +113,7 @@ import {
 } from "./bookmark-menu";
 import { bookmarkName } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
-import { runTimeWords } from "../transcript/schedule-line";
+import { waitingCaption } from "@/client/lib/schedule-times";
 import { type RowDensity, sidePanelRowDensityAtom } from "./chat-list-view";
 import { RecentChatRow } from "./chats-mark";
 import {
@@ -1042,8 +1042,8 @@ function ScheduledSection({
       if (!schedule || chat.archived) {
         return [];
       }
-      const [next] = nextRunTimes(schedule.rule, now, 1);
-      return [{ chat, next, schedule }];
+      const runs = nextRunTimes(schedule.rule, now, 2);
+      return [{ chat, isLast: runs.length === 1, next: runs[0], schedule }];
     })
     .sort(
       (a, b) =>
@@ -1075,7 +1075,7 @@ function ScheduledSection({
   return (
     <div className="flex shrink-0 flex-col not-first:mt-2">
       <Heading opens={{ onClick: toggle }}>Scheduled</Heading>
-      {shown.map(({ chat, next, schedule }) => (
+      {shown.map(({ chat, isLast, next, schedule }) => (
         <ContextMenu key={chat.id}>
           <Tooltip>
             <ContextMenuTrigger asChild>
@@ -1106,14 +1106,19 @@ function ScheduledSection({
                 </button>
               </TooltipTrigger>
             </ContextMenuTrigger>
-            <TooltipContent side="right">
-              {schedule.name}
-              {!schedule.paused &&
-                next !== undefined &&
-                ` · next ${runTimeWords(next, now)}`}
-              {elsewhere(schedule) !== undefined && (
-                <> · runs on {elsewhere(schedule)}</>
-              )}
+            <TooltipContent className="flex flex-col items-start" side="right">
+              <span>{schedule.name}</span>
+              <span className="text-muted-foreground">
+                {waitingCaption({
+                  ...(elsewhere(schedule) !== undefined && {
+                    computer: elsewhere(schedule),
+                  }),
+                  isLast,
+                  next,
+                  now,
+                  paused: schedule.paused,
+                })}
+              </span>
             </TooltipContent>
           </Tooltip>
           <ContextMenuContent>

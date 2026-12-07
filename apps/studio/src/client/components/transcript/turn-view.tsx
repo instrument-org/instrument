@@ -40,6 +40,7 @@ import { InstructionsChangesNote } from "../instructions-changes-note";
 import { WorkingMark } from "../icons/working-mark";
 import { MessageError } from "../message-error";
 import { RatingCard } from "../message-part/rating-card";
+import { ScheduleStoppedLine } from "../schedule-stopped-line";
 import { ToolCallBody } from "../message-part/tool-call";
 import { SentFolderChips } from "../sent-folder-chips";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
@@ -405,6 +406,13 @@ function ReplyFoot({
   );
 }
 
+/** A part that is the person's Stop Scheduling, kept in the chat. */
+function personStopOf(part: SessionMessagePart.DataPart) {
+  return part.type === "data-chatChanges" && part.data.by === "person"
+    ? { ...part, data: part.data }
+    : undefined;
+}
+
 function TurnBody({
   chatId,
   hasCard,
@@ -436,7 +444,15 @@ function TurnBody({
   // behind words still coming out, it waits to open with its own row.
   const heldFrom = useHeldFrom(turn, isFolded);
   const isHolding = heldFrom !== Number.POSITIVE_INFINITY;
-  const shown = turn.rows.slice(0, heldFrom);
+  // The person's Stop Scheduling stands under the reply's footer, where the
+  // waiting bubble it took away was.
+  const stops = turn.rows.flatMap((row) => {
+    const stop = row.kind === "note" ? personStopOf(row.part) : undefined;
+    return stop ? [stop] : [];
+  });
+  const shown = turn.rows
+    .slice(0, heldFrom)
+    .filter((row) => row.kind !== "note" || !personStopOf(row.part));
   const cardAt = shown.findLastIndex((row) => row.kind === "activity");
   const isUnderWords = shown
     .slice(cardAt + 1)
@@ -537,6 +553,21 @@ function TurnBody({
           }
         />
       )}
+      {!isHolding &&
+        stops.map((part) => (
+          <ScheduleStoppedLine
+            card={{
+              chatId,
+              messageId: part.metadata.messageId,
+              partId: part.metadata.id,
+              sessionId: part.metadata.sessionId,
+            }}
+            chatId={chatId}
+            data={part.data}
+            isLast={isLast}
+            key={part.metadata.id}
+          />
+        ))}
       {replyEnd?.ratingCard && !isHolding && (
         <RatingCard chatId={chatId} part={replyEnd.ratingCard} />
       )}

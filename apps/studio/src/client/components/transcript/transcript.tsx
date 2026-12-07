@@ -242,7 +242,7 @@ export function Transcript({
           !chatEnd.isWaiting &&
           !isRunning &&
           running.length === 0 && (
-            <ScheduleLine chatId={chatId} key="schedule" turn={last?.id} />
+            <ScheduleLine chatId={chatId} key="schedule" />
           )}
         {pausedAtMaxSteps && onContinue && (
           <MessageScrollerItem key="continue">

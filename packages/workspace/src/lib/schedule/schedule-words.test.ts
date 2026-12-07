@@ -77,6 +77,11 @@ describe("scheduleWords", () => {
     ],
     ["once", {}, "Once, Dec 7 at 8:00 AM"],
     [
+      "once, with the start named",
+      { recurrenceOverrides: { "2026-12-07T08:00": { title: "vs. Atlanta" } } },
+      "Once, Dec 7 at 8:00 AM",
+    ],
+    [
       "a list of dates",
       {
         recurrenceOverrides: {

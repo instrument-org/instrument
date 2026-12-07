@@ -234,9 +234,15 @@ export function scheduleWords(rule: ScheduleRule): string {
     return "On a custom schedule";
   }
   // The start and the dates added to it: one time, or a list of dates.
-  const times = [rule.start, ...added.map(([at]) => at)].map((at) =>
-    T.PlainDateTime.from(at),
-  );
+  // An override on the start only names it, so each time counts once.
+  const times = [
+    ...new Map(
+      [rule.start, ...added.map(([at]) => at)].map((at) => {
+        const time = T.PlainDateTime.from(at);
+        return [time.toString(), time] as const;
+      }),
+    ).values(),
+  ];
   const at = new Set(times.map((time) => clock(time.hour, time.minute)));
   const time = at.size === 1 ? ` at ${[...at][0] ?? ""}` : "";
   if (times.length === 1) {

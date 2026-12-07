@@ -820,6 +820,8 @@ export namespace SessionMessageDataPart {
    * chat tells the person and offers to undo it.
    */
   export const ChatChangesDataPartSchema = z.object({
+    /** Set when the person made the change in the app, not the agent: a schedule's Stop. */
+    by: z.literal("person").optional(),
     changes: z.array(ChatChangeSchema).min(1),
     /** Set once the person took the changes back with the card's Undo. */
     undone: CardUndoneSchema.optional(),

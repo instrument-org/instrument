@@ -101,6 +101,25 @@ export function undoneChatsModelNote(
 }
 
 /**
+ * Tells the agent the person stopped this chat's schedule from the app, so
+ * it does not count on the next run. Nothing once they put it back with
+ * Undo, which leaves the schedule as it was.
+ */
+export function scheduleStoppedModelNote(
+  data: SessionMessageDataPart.ChatChangesDataPart,
+): string | undefined {
+  const stopped = data.changes.find(
+    (change) => change.field === "schedule" && change.after === null,
+  );
+  if (data.by !== "person" || data.undone || stopped?.field !== "schedule") {
+    return undefined;
+  }
+  return systemNote`
+    The user stopped this chat's schedule ("${stopped.before?.name ?? ""}") in the app; it runs no more unless set again.
+  `;
+}
+
+/**
  * Tells the agent the person took back a turn's `instrument settings`
  * changes with the card's Undo, so it does not set them again. Nothing for a
  * card not undone.

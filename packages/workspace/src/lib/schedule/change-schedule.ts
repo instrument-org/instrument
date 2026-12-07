@@ -2,7 +2,11 @@ import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type Schedule, ScheduleSchema } from "../../schemas/schedule";
+import { StoreId } from "../../schemas/store-id";
+import { ChatReads } from "../chat-reads";
 import { chatSchedule, setChatSchedule } from "../chat-settings";
+import { ChatWrites } from "../chat-writes";
+import { sessionOfChat } from "../record-folders";
 import { overrideKeyOf } from "./run-times";
 
 /**
@@ -72,4 +76,51 @@ export async function changeChatSchedule(
     }
   }
   return { before };
+}
+
+/**
+ * Keeps the person's Stop in the chat: a changes part by the person on the
+ * chat's newest message, which shows as "Schedule stopped" with Undo while
+ * it is the last turn, and stays as history after. Nothing for a chat with
+ * no message yet.
+ */
+export async function keepScheduleStop(
+  chatId: ChatId,
+  before: Schedule,
+): Promise<void> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return;
+  }
+  const messages = await ChatReads.transcript({
+    chatId,
+    inherited: false,
+    sessionId,
+  });
+  if (messages.isErr()) {
+    throw messages.error;
+  }
+  const newest = messages.value.at(-1);
+  if (!newest) {
+    return;
+  }
+  const saved = await ChatWrites.savePart(
+    {
+      data: {
+        by: "person",
+        changes: [{ after: null, before, chat: chatId, field: "schedule" }],
+      },
+      metadata: {
+        createdAt: new Date(),
+        id: StoreId.newPartId(),
+        messageId: newest.id,
+        sessionId,
+      },
+      type: "data-chatChanges",
+    },
+    chatId,
+  );
+  if (saved.isErr()) {
+    throw saved.error;
+  }
 }

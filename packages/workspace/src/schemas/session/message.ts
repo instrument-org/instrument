@@ -33,6 +33,7 @@ import { dateChangeModelNote } from "../../model-text/notes/date-change-model-te
 import { diskSpaceModelNote } from "../../model-text/notes/disk-space-model-text";
 import { environmentChangeModelNote } from "../../model-text/context/environment-model-text";
 import {
+  scheduleStoppedModelNote,
   undoneChatsModelNote,
   undoneMemoriesModelNote,
   undoneProjectsModelNote,
@@ -575,6 +576,12 @@ export namespace SessionMessage {
             const text = undoneSettingsModelNote(part.data);
             return part.data.undone && text
               ? [{ at: Date.parse(part.data.undone.at), part, text }]
+              : [];
+          }
+          if (part.type === "data-chatChanges" && part.data.by === "person") {
+            const text = scheduleStoppedModelNote(part.data);
+            return text
+              ? [{ at: part.metadata.createdAt.getTime(), part, text }]
               : [];
           }
           if (part.type === "data-chatChanges") {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { TOOLS_FOR_MODEL_OUTPUT } from "../../tools/all";
 import { ChatIdSchema } from "../chat-id";
+import { DeviceIdSchema } from "../device-id";
 import { StoreId } from "../store-id";
 import { SessionMessage } from "./message";
 import { SessionMessagePart } from "./message-part";
@@ -1328,6 +1329,30 @@ describe("SessionMessage.toModelMessages", () => {
           metadata: partMetadata(replyId),
           type: "data-chatChanges",
         },
+        // The person's Stop from the app, kept on the newest message.
+        {
+          data: {
+            by: "person",
+            changes: [
+              {
+                after: null,
+                before: {
+                  name: "Every weekday at 8:00 AM",
+                  paused: false,
+                  rule: {
+                    start: "2024-01-02T08:00:00",
+                    timeZone: "America/New_York",
+                  },
+                  runsOn: DeviceIdSchema.parse("dev_0123ABCD"),
+                },
+                chat: ChatIdSchema.parse("2026-11-10-trip-a1b2"),
+                field: "schedule",
+              },
+            ],
+          },
+          metadata: { ...partMetadata(replyId), createdAt: at(3) },
+          type: "data-chatChanges",
+        },
       ],
       role: "assistant",
     };
@@ -1348,6 +1373,9 @@ describe("SessionMessage.toModelMessages", () => {
       [
         "2: <instrument-system-note>
       The user clicked Undo on your earlier project changes: Houseplants is Plants again, its color as before; Kitchen's mark as before. Do not redo them unless asked.
+      </instrument-system-note>",
+        "2: <instrument-system-note>
+      The user stopped this chat's schedule ("Every weekday at 8:00 AM") in the app; it runs no more unless set again.
       </instrument-system-note>",
         "3: <instrument-system-note>
       The user clicked Undo on your earlier chat changes: chat 2026-11-10-trip-a1b2's archive as before, except what they had changed since. Do not redo them unless asked.

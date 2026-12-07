@@ -668,6 +668,26 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         created: ["pdf"],
         updated: ["slides"],
       }),
+      scheduleStopped: undoneChanges.scheduleStoppedModelNote({
+        by: "person",
+        changes: [
+          {
+            after: null,
+            before: {
+              name: "Every weekday at 8:00 AM",
+              paused: false,
+              rule: {
+                recurrenceRules: [{ frequency: "daily" }],
+                start: "2026-12-07T08:00:00",
+                timeZone: "America/New_York",
+              },
+              runsOn: DeviceIdSchema.parse("dev_0123ABCD"),
+            },
+            chat: ChatIdSchema.parse("2026-11-10-trip-a1b2"),
+            field: "schedule",
+          },
+        ],
+      }),
       undoneChats: undoneChanges.undoneChatsModelNote({
         changes: [
           {

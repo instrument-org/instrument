@@ -80,8 +80,8 @@ export function serveGuides({
   personUsedAt: (guestId: number) => number | undefined;
   windows: GuideWindow;
 }) {
-  /** Guests an agent was at work in when their guide first called, which have leave without asking. */
-  const triedByAgent = new Set<number>();
+  /** The guide file each guest showed when an agent was at work in it, which has leave without asking while it stays up. */
+  const triedByAgent = new Map<number, string>();
   /** Guests whose guide's links open beside it. */
   const keptInTab = new Set<number>();
   /** The ask waiting on the person, by guide file, which a second call while it waits shares. */
@@ -156,9 +156,14 @@ export function serveGuides({
     change: { chat?: string; checked?: boolean },
   ) => {
     const store = await progressStore();
-    const kept = await progressOf(id);
-    kept.steps[step] = { ...kept.steps[step], ...change };
-    await store.apply([{ key: id, t: "set", value: kept }]);
+    // The whole guide's value is written, so two steps changing at once
+    // each build on the other's.
+    await store.exclusive(async () => {
+      await store.caughtUp();
+      const kept = await progressOf(id);
+      kept.steps[step] = { ...kept.steps[step], ...change };
+      await store.apply([{ key: id, t: "set", value: kept }]);
+    });
   };
 
   windows.watch(() => {
@@ -270,8 +275,10 @@ export function serveGuides({
 
   /**
    * Whether the guide may make this call: `agent` when an agent is at work
-   * in its tab, true when the person allowed it, false when it may not. Reading its steps never asks; any other call
-   * asks when the person just pressed something in the page.
+   * in its tab, true when the person allowed it, false when it may not.
+   * Reading its steps needs only the person's leave and never asks; any
+   * other call needs a press of theirs in the page just before, and asks
+   * for their leave when the guide has none.
    */
   async function allowed({
     call,
@@ -286,21 +293,24 @@ export function serveGuides({
     guest: WebContents;
     title: string;
   }): Promise<"agent" | boolean> {
-    if (triedByAgent.has(guest.id)) {
+    if (triedByAgent.get(guest.id) === file) {
       return "agent";
     }
     const pressed = personUsedAt(guest.id);
     const byPerson =
       pressed !== undefined && Date.now() - pressed < PERSON_PRESSED_MS;
     if (!byPerson && chatWorkingIn(entry.targetId)) {
-      triedByAgent.add(guest.id);
+      triedByAgent.set(guest.id, file);
       return "agent";
+    }
+    if (call.op === "steps") {
+      return (await readGrants()).has(file);
+    }
+    if (!byPerson) {
+      return false;
     }
     if ((await readGrants()).has(file)) {
       return true;
-    }
-    if (call.op === "steps" || !byPerson) {
-      return false;
     }
     const waiting = asking.get(file);
     if (waiting) {
@@ -395,8 +405,18 @@ async function readGrants(): Promise<Set<string>> {
   return new Set();
 }
 
+/** The grant being written, which the next one waits for so each adds to the other. */
+let writingGrant: Promise<void> = Promise.resolve();
+
+/** Adds a grant after any being written. */
+function writeGrant(file: string): Promise<void> {
+  const write = writingGrant.then(() => replaceGrants(file));
+  writingGrant = write.catch(() => {});
+  return write;
+}
+
 /** Writes through a sibling and renames, so a crash mid-write leaves the old file. */
-async function writeGrant(file: string) {
+async function replaceGrants(file: string) {
   const paths = (await readGrants()).add(file);
   const target = grantsFile();
   const temporary = `${target}.tmp-${process.pid.toString()}`;

@@ -28,7 +28,7 @@ Every call goes to main over `guide:call` (`electron-main/browser-view/page-guid
 
 ## Leave
 
-Each call needs the person's leave, given once per file by its path and kept in this computer's machine folder (`guide-grants.json`), since what names something on this computer stays there. The first call made within two seconds of a press of the person's in the page asks, as a page dialog of kind `guide` drawn over the page (`browser-page-dialog.tsx`). A call made with no press asks nothing and is refused, so a page can do nothing on load; reading steps never asks. A copy of the same guide at another path (a download, a link's copy) asks again.
+Each call needs the person's leave, given once per file by its path and kept in this computer's machine folder (`guide-grants.json`), since what names something on this computer stays there. Every call but reading the steps needs a press of the person's in the page within the two seconds before it, so a page can do nothing on load, allowed or not. The first such call asks, as a page dialog of kind `guide` drawn over the page (`browser-page-dialog.tsx`), and calls made while it is up share its answer. Reading the steps never asks. A copy of the same guide at another path (a download, a link's copy) asks again.
 
 A guide in a tab an agent is at work in (`chatWorkingIn`) has leave for as long as its page is open, without asking and without anything kept, so the agent that wrote a guide can try it. Its chats are ordinary chats, started as the person's would be.
 

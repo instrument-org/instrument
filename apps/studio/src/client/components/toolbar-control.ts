@@ -20,6 +20,12 @@ export const TOOLBAR_ICON_BUTTON_CLASSNAME = cn(
 export const TOOLBAR_FIELD_CLASSNAME =
   "h-7 rounded-lg bg-(--field-fill) ring-1 ring-foreground/[0.07] ring-inset [--field-fill:color-mix(in_oklab,var(--foreground)_4.5%,var(--background))] focus-within:ring-foreground/25 focus-within:[--field-fill:var(--card)]";
 
+// The one outlined word button that ends a bar (Chat, Feedback, a
+// viewer's Extract, the preview's Open): a hairline ring and no fill until
+// hover.
+export const TOOLBAR_OUTLINED_BUTTON_CLASSNAME =
+  "flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset hover:bg-foreground/5 hover:text-foreground";
+
 // Where you are, set in words on a tab's bar the way a chat's title is: no
 // box at rest, and the field's box under the pointer, which says the words
 // are one thing to press.

@@ -35,6 +35,7 @@ import { withoutWww, expandHomePath } from "@instrument-org/shared";
 import {
   TOOLBAR_CONTROL_CLASSNAME,
   TOOLBAR_FIELD_CLASSNAME,
+  TOOLBAR_OUTLINED_BUTTON_CLASSNAME,
   TOOLBAR_WORDS_CLASSNAME,
 } from "@/client/components/toolbar-control";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
@@ -394,7 +395,8 @@ export function ChatBesideButton({ onClick }: { onClick: () => void }) {
       <button
         aria-label="Chat"
         className={cn(
-          "flex h-7 shrink-0 cursor-default items-center gap-1.5 rounded-lg pr-2.5 pl-2 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset not-last:mr-1 hover:bg-foreground/5 hover:text-foreground @max-[36rem]/tabrow:px-1.75",
+          TOOLBAR_OUTLINED_BUTTON_CLASSNAME,
+          "cursor-default pr-2.5 pl-2 not-last:mr-1 @max-[36rem]/tabrow:px-1.75",
           fold.className,
         )}
         data-row-fold={fold["data-row-fold"]}

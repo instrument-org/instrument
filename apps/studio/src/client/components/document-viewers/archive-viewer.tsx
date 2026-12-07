@@ -1,3 +1,4 @@
+import { TOOLBAR_OUTLINED_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
@@ -267,7 +268,7 @@ function ExtractButton({ file }: { file: ViewerFile }) {
   const label = isMacOS() ? "Extract" : control.openLabel;
   return (
     <button
-      className="flex h-7 min-w-0 shrink-0 items-center rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset hover:bg-foreground/5 hover:text-foreground"
+      className={cn(TOOLBAR_OUTLINED_BUTTON_CLASSNAME, "min-w-0")}
       onClick={control.open}
       type="button"
     >

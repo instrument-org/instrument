@@ -1,5 +1,7 @@
+import { TOOLBAR_OUTLINED_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
+import { cn } from "@/client/lib/utils";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 /**
@@ -10,7 +12,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 export function FeedbackButton({ chatId }: { chatId: ChatId }) {
   return (
     <button
-      className="mr-1 flex h-7 shrink-0 items-center rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset hover:bg-foreground/5 hover:text-foreground"
+      className={cn(TOOLBAR_OUTLINED_BUTTON_CLASSNAME, "mr-1")}
       onClick={() => {
         openReportDialog(
           feedbackReport({ chatId, surface: "chat-head", tag: undefined }),

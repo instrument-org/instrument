@@ -47,6 +47,7 @@ import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import {
   TOOLBAR_CONTROL_CLASSNAME,
   TOOLBAR_ICON_BUTTON_CLASSNAME,
+  TOOLBAR_OUTLINED_BUTTON_CLASSNAME,
 } from "@/client/components/toolbar-control";
 import { rpcClient } from "@/client/rpc/client";
 import {} from "@instrument-org/workspace/client";
@@ -1472,7 +1473,7 @@ function FileRowName({ file }: { file: ViewerFile }) {
 function OpenWordButton({ onOpen }: { onOpen: () => void }) {
   return (
     <button
-      className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset hover:bg-foreground/5 hover:text-foreground"
+      className={TOOLBAR_OUTLINED_BUTTON_CLASSNAME}
       onClick={onOpen}
       type="button"
     >

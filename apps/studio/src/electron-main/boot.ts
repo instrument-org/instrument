@@ -45,7 +45,10 @@ if (gotTheLock) {
       // safeStorage first makes the one key before any cookie is read.
       // Where that read would ask, the keychain guide comes first and has
       // it ask.
-      if (keychain?.item === "asks") {
+      if (
+        keychain?.item === "asks" &&
+        process.env.SKIP_KEYCHAIN_GUIDE !== "true"
+      ) {
         const { guideKeychainPrompt } =
           await import("./windows/keychain-guide");
         await guideKeychainPrompt({

@@ -49,6 +49,7 @@
         "NODE_ENV",
         "PATH",
         "REMOTE_DEBUGGING_PORT",
+        "SKIP_KEYCHAIN_GUIDE",
         "SKIP_MOVE_TO_APPLICATIONS",
         "SKIP_ONBOARDING",
         "STUDIO_DRIVE_PURPOSE",

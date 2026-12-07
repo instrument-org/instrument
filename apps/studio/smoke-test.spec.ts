@@ -414,6 +414,7 @@ describe("Studio Smoke Test", () => {
           // Setup is where a workspace is chosen, so a run that skips it
           // names one.
           INSTRUMENT_WORKSPACE: path.join(tempUserDataDir, "workspace"),
+          SKIP_KEYCHAIN_GUIDE: "true",
           SKIP_MOVE_TO_APPLICATIONS: "true",
           SKIP_ONBOARDING: "true",
         },
@@ -869,6 +870,7 @@ async function launchApp(
         ELECTRON_USER_DATA_DIR: userData,
         INSTRUMENT_NOTICES_TEST_SOURCE: "smoke-test",
         INSTRUMENT_WORKSPACE: path.join(userData, "workspace"),
+        SKIP_KEYCHAIN_GUIDE: "true",
         SKIP_MOVE_TO_APPLICATIONS: "true",
         SKIP_ONBOARDING: "true",
       },

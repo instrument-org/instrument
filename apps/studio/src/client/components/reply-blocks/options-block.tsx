@@ -1,4 +1,5 @@
 import { cn } from "@/client/lib/utils";
+import { StarIcon } from "@phosphor-icons/react/Star";
 import {
   closeArrivingMarkdown,
   withoutArrivingInlineOpener,
@@ -13,6 +14,7 @@ import {
 import { optionName, type Options, parseOptions } from "./parse-options";
 import { plainTextOf } from "./plain-text";
 import { useReplyMarkdown } from "./reply-markdown-context";
+import { isShortCell } from "./table-shape";
 
 /**
  * An options block: the things to choose between and what they share. A
@@ -68,13 +70,28 @@ export function OptionsBlock({
   );
 }
 
+// The most characters an option's name has and still stays on one line with
+// its mark: a name of a few words, which a column squeezed by its neighbors
+// would otherwise break in two.
+const NAME_WHOLE_CHARS = 24;
+
+/**
+ * Whether a cell stays on one line where the table is one (`data-short`): an
+ * option's name of a few words, and any other cell a plain table keeps whole.
+ */
+const staysWhole = (cell: string, column: number) =>
+  column === 0
+    ? optionName(cell).length <= NAME_WHOLE_CHARS
+    : isShortCell(plainTextOf(cell));
+
 const alignClass = (align: Alignment) =>
   align === "right" ? "text-right" : align === "center" ? "text-center" : "";
 
-/** The small mark after the picked option's name. */
+/** The small mark after the picked option's name, which is all that marks it. */
 function PickTag() {
   return (
     <span className="reply-pick-tag" data-slot="pick-tag">
+      <StarIcon aria-hidden weight="fill" />
       Pick
     </span>
   );
@@ -103,6 +120,7 @@ function OptionsTable({ options }: { options: Options }) {
                 <td
                   className={alignClass(align[column])}
                   data-label={plainTextOf(head[column] ?? "")}
+                  data-short={staysWhole(cell, column) ? "" : undefined}
                   key={column}
                 >
                   {/* One element, so a value of several parts stays one

@@ -387,6 +387,32 @@ describe("An inline link in a browser", () => {
   });
 
   // A bare address is drawn short, with the whole of it a hover away.
+  it("keeps an option's linked name and its mark on one line in a table squeezed by its other columns", async () => {
+    // 600px: still a table, with two columns of sentences that take all the
+    // room the name's column would give up.
+    await renderReply(
+      [
+        "```options",
+        "pick: Ciccio Mio",
+        "| Restaurant | Where | Feel | Monday |",
+        "|---|---|---|---|",
+        "| [Ciccio Mio](https://dinner.test/ciccio-mio) | 226 W Kinzie, River North, on the way there | Cozy, intimate Italian with a long list of wines | Opens 4pm |",
+        "| [Lula Cafe](https://dinner.test/lula) | 2537 N Kedzie, Logan Square, a longer drive | The neighborhood classic, seasonal and unhurried | Opens 4:30pm |",
+        "```",
+      ].join("\n"),
+    );
+
+    const label = page.getByText("Ciccio Mio").element();
+    const mark = document.querySelector("[data-slot='pick-tag']");
+    expect(getComputedStyle(label.closest("table") ?? label).display).toBe(
+      "table",
+    );
+    expect(label.getClientRects()).toHaveLength(1);
+    expect(mark?.getBoundingClientRect().top).toBeLessThan(
+      label.getBoundingClientRect().bottom,
+    );
+  });
+
   it("draws a bare address short", async () => {
     const href =
       "https://www.giro.com/product/fixture-mips-ii-youth-helmet/100000001400000351.html";

@@ -33,7 +33,7 @@ Decided while the Markdown is parsed and switched by CSS container queries on th
 
 - **Tables** (`table-shape.ts`, `rehype-table-shape.ts`): one that fits stays a table; one that doesn't stacks into records when it has six rows or fewer (a total row aside), and otherwise scrolls with its first column held. Short cells never wrap. A total row (Total, Sum, a bare All) reads as one line. A two-column table of amounts written with a unit gets a bar beside each amount. A table still arriving is drawn plain until its block closes, so it doesn't jump while it streams.
 - **Chips and code** (`rehype-unbroken-inline.ts`): labels up to `UNBROKEN_LABEL_MAX` characters never break across lines.
-- **Charts** turn their bars sideways when narrow. **Options** become records at a phone's width, the pick tinted.
+- **Charts** turn their bars sideways when narrow. **Options** become records at a phone's width.
 - **Diagrams** draw with [pele](https://github.com/obsidianmd/pele) ([mermaid.ts](../../apps/studio/src/client/lib/mermaid.ts)), which turns a left-to-right flowchart too wide for any chat column vertical (`directionBreakpoint`) rather than shrinking its labels.
 
 ## Edits on a message

@@ -14,9 +14,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
  * The look every chip over a composer's words shares, what was attached and
  * what goes with the message alike: one quiet line on a faint fill with a
  * hairline ring, its mark and its name, and an x inside its end.
+ *
+ * In the row over a sent message the chip takes the bubble's size instead:
+ * its one-line height, its text size, its corners and the room it leaves
+ * before its words, so the chip and the bubble under it read as one stack.
+ * It is a little wider there, to fit the same name in the larger text.
  */
-export const COMPOSER_CHIP_CLASSNAME =
-  "inline-flex h-7 max-w-[min(100%,14rem)] min-w-0 shrink-0 items-center gap-1.5 rounded-[9px] bg-foreground/4 pl-1.5 text-[12.5px] text-foreground ring-1 ring-border";
+export const COMPOSER_CHIP_CLASSNAME = [
+  "inline-flex h-7 max-w-[min(100%,14rem)] min-w-0 shrink-0 items-center gap-1.5 rounded-[9px] bg-foreground/4 pl-1.5 text-[12.5px] text-foreground ring-1 ring-border",
+  "in-data-[slot=sent-with-message]:h-9 in-data-[slot=sent-with-message]:max-w-[min(100%,16rem)] in-data-[slot=sent-with-message]:gap-2 in-data-[slot=sent-with-message]:rounded-2xl in-data-[slot=sent-with-message]:pr-3.5 in-data-[slot=sent-with-message]:pl-2.5 in-data-[slot=sent-with-message]:text-sm",
+].join(" ");
 
 /** The look of the chip that is up, among chips that are a band's tabs. */
 export const COMPOSER_CHIP_SELECTED_CLASSNAME =

@@ -7,6 +7,7 @@ import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { chatAddressOf } from "@instrument-org/shared";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
@@ -32,6 +33,7 @@ import {
   useChatActions,
   useChatBookmarkChord,
 } from "./chat-actions";
+import { useScheduleInBox } from "./schedule-in-box";
 import { type ChatHeadAsk, listChatHead } from "./chat-head-requests";
 import { ChatCrumb } from "./chat-crumb";
 import {
@@ -261,6 +263,17 @@ function ChatHeading({
           </div>
         ) : (
           <div className={CHAT_TITLE_GROUP}>
+            {chat.schedule && (
+              // The chat runs on a schedule; dimmed while it is paused.
+              <ClockIcon
+                className={cn(
+                  "mr-1 size-4 shrink-0 self-center",
+                  chat.schedule.paused
+                    ? "text-foreground/30"
+                    : "text-foreground/65",
+                )}
+              />
+            )}
             <ChatTitleButton
               {...titleDrag}
               arrival={titleArrival}
@@ -381,7 +394,12 @@ export function ChatMenuItems({
         (action) => action.id !== "bookmark" && action.id !== "remove-bookmark",
       )
     : groups.marks;
-  const [rename, remove] = chatHeadActions({ onDelete, onRename });
+  const scheduleFor = useScheduleInBox();
+  const [rename, remove, schedule] = chatHeadActions({
+    onDelete,
+    onRename,
+    schedule: chat.archived ? undefined : scheduleFor?.(chat),
+  });
   const stop = useMutation(rpcClient.workspace.session.stop.mutationOptions());
   const item = (action: RowAction) => (
     <menu.Item
@@ -414,6 +432,7 @@ export function ChatMenuItems({
       {marks.map(item)}
       <menu.Separator />
       {rename && item(rename)}
+      {schedule && item(schedule)}
       {projectMenu && (
         <ProjectMenuItems
           chosen={chat.project}

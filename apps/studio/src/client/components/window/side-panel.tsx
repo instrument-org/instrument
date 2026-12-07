@@ -64,8 +64,10 @@ import { WINDOW_CARD_GAP, windowCardTop } from "@/shared/constants";
 import {
   type BrowserTargetId,
   type ChatId,
+  nextRunTimes,
 } from "@instrument-org/workspace/client";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -75,7 +77,7 @@ import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   type ComponentProps,
@@ -110,6 +112,7 @@ import {
 } from "./bookmark-menu";
 import { bookmarkName } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
+import { runTimeWords } from "../transcript/schedule-line";
 import { type RowDensity, sidePanelRowDensityAtom } from "./chat-list-view";
 import { RecentChatRow } from "./chats-mark";
 import {
@@ -547,6 +550,7 @@ export function SidePanel({
               openAppsPage={openAppsPage}
               openScreen={openScreen}
             />
+            <ScheduledSection group={group} open={openScreen} />
             <ChatsSection
               count={RECENT_CHATS_SHOWN}
               group={group}
@@ -984,6 +988,153 @@ function ChatRows({
 function useListedChats() {
   const { data } = useQuery(chatListOptions());
   return byLastUserMessage((data ?? []).filter((chat) => !chat.archived));
+}
+
+/** How many scheduled chats the panel lists before "N more". */
+const SCHEDULED_SHOWN = 4;
+
+/** A run time in a panel row's narrow date column. */
+function shortRunTime(at: number, now: number): string {
+  const date = new Date(at);
+  const days = (ms: number) =>
+    Math.floor(new Date(ms).setHours(0, 0, 0, 0) / 864e5);
+  const ahead = days(at) - days(now);
+  if (ahead <= 0) {
+    return date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+  if (ahead === 1) {
+    return "Tomorrow";
+  }
+  return ahead < 7
+    ? date.toLocaleDateString("en-US", { weekday: "short" })
+    : date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+}
+
+/**
+ * The chats that run on a schedule, soonest first, above Chats: each row
+ * with the clock and its next run in the date column, its schedule in a
+ * tooltip, and Run Now, Pause and Stop Scheduling on a right-click. Cut off
+ * after {@link SCHEDULED_SHOWN}; the heading, or the row after them, lists
+ * every one.
+ */
+function ScheduledSection({
+  group,
+  open,
+}: {
+  group: string;
+  open: OpenAddress;
+}) {
+  const { data } = useQuery(chatListOptions());
+  const openChat = useOpenChat(group, open);
+  const [isAll, setAll] = useState(false);
+  const change = useMutation(
+    rpcClient.workspace.chats.changeSchedule.mutationOptions(),
+  );
+  const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
+  const now = Date.now();
+  const scheduled = (data ?? [])
+    .flatMap((chat) => {
+      const { schedule } = chat;
+      if (!schedule || chat.archived) {
+        return [];
+      }
+      const [next] = nextRunTimes(schedule.rule, now, 1);
+      return [{ chat, next, schedule }];
+    })
+    .sort(
+      (a, b) =>
+        (a.schedule.paused || a.next === undefined ? Infinity : a.next) -
+        (b.schedule.paused || b.next === undefined ? Infinity : b.next),
+    );
+  if (scheduled.length === 0) {
+    return null;
+  }
+  const shown = isAll ? scheduled : scheduled.slice(0, SCHEDULED_SHOWN);
+  const toggle = () => {
+    setAll((all) => !all);
+  };
+  return (
+    <div className="flex shrink-0 flex-col not-first:mt-2">
+      <Heading opens={{ onClick: toggle }}>Scheduled</Heading>
+      {shown.map(({ chat, next, schedule }) => (
+        <ContextMenu key={chat.id}>
+          <Tooltip>
+            <ContextMenuTrigger asChild>
+              <TooltipTrigger asChild>
+                <button
+                  className={ROW}
+                  onClick={() => {
+                    openChat(chat.id);
+                  }}
+                  type="button"
+                >
+                  <ClockIcon
+                    className={cn(
+                      "size-4 shrink-0",
+                      schedule.paused
+                        ? "text-foreground/30"
+                        : "text-foreground/65",
+                    )}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {schedule.paused
+                      ? "Paused"
+                      : next === undefined
+                        ? "Done"
+                        : shortRunTime(next, now)}
+                  </span>
+                </button>
+              </TooltipTrigger>
+            </ContextMenuTrigger>
+            <TooltipContent side="right">
+              {schedule.name}
+              {!schedule.paused &&
+                next !== undefined &&
+                ` · next ${runTimeWords(next, now)}`}
+            </TooltipContent>
+          </Tooltip>
+          <ContextMenuContent>
+            <ContextMenuItem
+              onSelect={() => {
+                runNow.mutate({ id: chat.id });
+              }}
+            >
+              Run Now
+            </ContextMenuItem>
+            <ContextMenuItem
+              onSelect={() => {
+                change.mutate({
+                  change: { kind: schedule.paused ? "resume" : "pause" },
+                  id: chat.id,
+                });
+              }}
+            >
+              {schedule.paused ? "Resume" : "Pause"}
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              onSelect={() => {
+                change.mutate({ change: { kind: "stop" }, id: chat.id });
+              }}
+              variant="destructive"
+            >
+              Stop Scheduling
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+      ))}
+      {!isAll && scheduled.length > SCHEDULED_SHOWN && (
+        <MoreRow
+          label={`${scheduled.length - SCHEDULED_SHOWN} more`}
+          onClick={toggle}
+        />
+      )}
+    </div>
+  );
 }
 
 function ChatsSection({

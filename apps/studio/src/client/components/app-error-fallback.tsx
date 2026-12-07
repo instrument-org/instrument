@@ -61,6 +61,11 @@ export function AppErrorCard({
     <ErrorCardShell
       actions={
         <div className="flex gap-x-2">
+          <ReportErrorButton
+            error={error}
+            sample={sample}
+            surface="window-error"
+          />
           <Button
             onClick={() => {
               window.location.reload();
@@ -68,11 +73,6 @@ export function AppErrorCard({
           >
             Reload
           </Button>
-          <ReportErrorButton
-            error={error}
-            sample={sample}
-            surface="window-error"
-          />
         </div>
       }
       description="The app hit an unexpected error. Reload to recover, or send a report if it keeps happening."

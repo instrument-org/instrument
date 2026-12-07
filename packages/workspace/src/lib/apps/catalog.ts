@@ -170,7 +170,7 @@ const StepActionSchema = z.union([
   z.object({ confirm: z.literal(true) }),
 ]);
 
-export type StepAction = z.output<typeof StepActionSchema>;
+type StepAction = z.output<typeof StepActionSchema>;
 
 /** One thing the person does on a way. */
 export type AppStep = {

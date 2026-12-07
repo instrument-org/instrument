@@ -945,7 +945,7 @@ function ChoiceLink({
 /**
  * A page of the chat's the agent handed the person (`instrument window
  * wait`): the page's mark in a tile, what the agent asks them to do and why,
- * then Done and Skip, with Show Page while the page is out of sight. Pressing
+ * then Skip and Done, with Show Page while the page is out of sight. Pressing
  * the mark or the words brings that tab up in its group too.
  */
 function PageWaitCard({
@@ -1028,7 +1028,6 @@ function PageWaitCard({
               Show Page
             </AnswerButton>
           )}
-          <AnswerButton {...done}>{WAIT_CARD_WORDS.done}</AnswerButton>
           <AnswerButton
             {...skip}
             className="text-muted-foreground"
@@ -1036,6 +1035,7 @@ function PageWaitCard({
           >
             {WAIT_CARD_WORDS.skip}
           </AnswerButton>
+          <AnswerButton {...done}>{WAIT_CARD_WORDS.done}</AnswerButton>
         </div>
       )}
     </div>

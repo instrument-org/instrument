@@ -232,6 +232,7 @@ export {
   type RunVerdict,
   scheduledRunVerdict,
 } from "./lib/schedule/run-verdict";
+export { runTitle } from "./lib/schedule/schedule-words";
 export { type Schedule, ScheduleSchema } from "./schemas/schedule";
 export { type Stopper } from "./schemas/stop-notice";
 export { SCHEDULED_RUN_NUDGES } from "./model-text/notes/scheduled-run-model-text";

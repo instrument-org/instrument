@@ -120,6 +120,36 @@ describe("the scheduler", () => {
     expect(awake.held).toBe(0);
   });
 
+  it("names a run by its date's own title, and others by the schedule's name", async () => {
+    vi.setSystemTime(at("07:59:30"));
+    const { runs, scheduler } = harness({
+      chats: [
+        {
+          chatId: NEWS,
+          schedule: {
+            ...HOURLY,
+            rule: {
+              ...HOURLY.rule,
+              recurrenceOverrides: {
+                "2026-12-07T09:00": { title: "Panthers vs. Tampa Bay" },
+              },
+            },
+          },
+          setAt: at("00:00:00"),
+        },
+      ],
+      lastRunDue: at("07:00:00"),
+    });
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await scheduler.settled(NEWS);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(runs().map((run) => run.name)).toEqual([
+      "Every hour",
+      "Panthers vs. Tampa Bay",
+    ]);
+  });
+
   it("catches up only the latest run time missed, naming the ones before it", async () => {
     vi.setSystemTime(at("10:20:00"));
     const { runs, scheduler } = harness({ lastRunDue: at("07:00:00") });

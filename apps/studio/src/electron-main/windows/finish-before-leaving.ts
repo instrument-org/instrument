@@ -6,8 +6,8 @@ import { logger } from "../lib/electron-logger";
 /**
  * How long a quit waits on the windows to finish what they put off. What
  * they send is a few small writes to main, so a window that has not answered
- * by then is one that cannot (still loading, its page gone) and the quit goes
- * on without it.
+ * by then is one that cannot (still loading) and the quit goes on without it.
+ * A window whose page is gone is not waited on at all.
  */
 export const FINISH_BEFORE_LEAVING_MS = 2000;
 
@@ -24,7 +24,9 @@ export async function finishBeforeLeaving(
   windows: readonly WebContents[],
   { deadlineMs = FINISH_BEFORE_LEAVING_MS }: { deadlineMs?: number } = {},
 ): Promise<void> {
-  const asking = windows.filter((contents) => !contents.isDestroyed());
+  const asking = windows.filter(
+    (contents) => !contents.isDestroyed() && !contents.isCrashed(),
+  );
   if (asking.length === 0) {
     return;
   }
@@ -35,20 +37,38 @@ export async function finishBeforeLeaving(
   let onDone:
     | ((event: { sender: WebContents }, said: unknown) => void)
     | undefined;
+  // A window whose page goes while it is asked (a force quit ends every
+  // process of the app) has nothing left to send.
+  const goneWatches: (() => void)[] = [];
+  let gone = 0;
   try {
     await new Promise<void>((resolve) => {
-      onDone = ({ sender }, said) => {
-        if (said !== token) {
-          return;
-        }
-        waiting.delete(sender.id);
+      const settle = (id: number) => {
+        waiting.delete(id);
         if (waiting.size === 0) {
           resolve();
+        }
+      };
+      onDone = ({ sender }, said) => {
+        if (said === token) {
+          settle(sender.id);
         }
       };
       ipcMain.on(LEAVING_CHANNEL.done, onDone);
       timer = setTimeout(resolve, deadlineMs);
       for (const contents of asking) {
+        const onGone = () => {
+          if (waiting.has(contents.id)) {
+            gone += 1;
+            settle(contents.id);
+          }
+        };
+        contents.on("render-process-gone", onGone);
+        contents.on("destroyed", onGone);
+        goneWatches.push(() => {
+          contents.off("render-process-gone", onGone);
+          contents.off("destroyed", onGone);
+        });
         contents.send(LEAVING_CHANNEL.ask, token);
       }
     });
@@ -57,6 +77,14 @@ export async function finishBeforeLeaving(
     if (onDone) {
       ipcMain.off(LEAVING_CHANNEL.done, onDone);
     }
+    for (const unwatch of goneWatches) {
+      unwatch();
+    }
+  }
+  if (gone > 0) {
+    logger.info(
+      `Quit went on past ${gone.toString()} window(s) whose page went before finishing`,
+    );
   }
   if (waiting.size > 0) {
     logger.warn(

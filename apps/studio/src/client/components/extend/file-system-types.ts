@@ -281,9 +281,14 @@ export type FileSystemProps = {
   /**
    * Where the toolbar's controls go instead of a header of their own: `lead`
    * takes the views, sort, the host's actions and the search, at its right
-   * edge, and `tail` the host's primary action.
+   * edge, `menu`, where given, the host's actions in their place, and `tail`
+   * the host's primary action.
    */
-  toolbarInto?: { lead: HTMLElement | null; tail?: HTMLElement | null };
+  toolbarInto?: {
+    lead: HTMLElement | null;
+    menu?: HTMLElement | null;
+    tail?: HTMLElement | null;
+  };
   /**
    * What stands where a folder's contents would, for a folder the caller
    * cannot list (the system refused the read), given the folder; null for one

@@ -19,3 +19,9 @@ export const TOOLBAR_ICON_BUTTON_CLASSNAME = cn(
 // while it has the caret it takes the card's color with a firmer edge.
 export const TOOLBAR_FIELD_CLASSNAME =
   "h-7 rounded-lg bg-(--field-fill) ring-1 ring-foreground/[0.07] ring-inset [--field-fill:color-mix(in_oklab,var(--foreground)_4.5%,var(--background))] focus-within:ring-foreground/25 focus-within:[--field-fill:var(--card)]";
+
+// Where you are, set in words on a tab's bar the way a chat's title is: no
+// box at rest, and the field's box under the pointer, which says the words
+// are one thing to press.
+export const TOOLBAR_WORDS_CLASSNAME =
+  "h-8 rounded-lg ring-foreground/[0.07] ring-inset [--field-fill:color-mix(in_oklab,var(--foreground)_4.5%,var(--background))] hover:bg-(--field-fill) hover:ring-1";

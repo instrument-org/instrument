@@ -177,7 +177,7 @@ export function ComputerPage({
   /** The layout this step of the tab's history shows the folder in. */
   view: FileSystemView;
 }) {
-  const { rowLead, rowTail } = useWindow();
+  const { rowLead, rowMenu, rowTail } = useWindow();
   const keptPaths = useAtomValue(keptPathsAtom);
   const [rowTools, setRowTools] = useState<HTMLElement | null>(null);
   const { resolvedTheme } = useTheme();
@@ -1199,6 +1199,7 @@ export function ComputerPage({
                     ? {
                         toolbarInto: {
                           lead: rowTools,
+                          menu: rowMenu ?? null,
                           tail: rowTail ?? null,
                         },
                       }

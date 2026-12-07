@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/client/components/ui/select";
 import { cn } from "@/client/lib/utils";
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { bookmarkPlaces, keyOfPlace, placeOf } from "@/shared/bookmarks";
 import { instrumentAddressOf, SCREENS } from "@/shared/instrument-screens";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
@@ -55,7 +56,8 @@ function isFixedOnBar(address: string) {
 }
 
 /**
- * The star at the end of the address field: hollow until the address is
+ * The star at the end of the address field, or after where you are where
+ * the bar sets that in words: hollow until the address is
  * kept, filled once it is. A press keeps it where a new bookmark goes (the
  * folder picked last, or the bar) and opens its card, where it can be
  * renamed, filed or removed; pressed again, the card opens on the bookmark
@@ -68,12 +70,15 @@ function isFixedOnBar(address: string) {
 export function BookmarkStar({
   address,
   isFolding = false,
+  isOnBar = false,
   title,
 }: {
   /** What is kept: a site's address, or the app's own `instrument://` one. */
   address: string;
   /** Whether a narrow row folds it into its ⋮ menu (`ROW_FOLDS`), which shows it again while its card is up. */
   isFolding?: boolean;
+  /** Whether it stands on the bar as one of its 28px icons, after where you are, rather than inside the address field. */
+  isOnBar?: boolean;
   /** What the bookmark is called until it is renamed. */
   title: string;
 }) {
@@ -157,10 +162,13 @@ export function BookmarkStar({
             <button
               {...(isOutOfSight ? { "aria-hidden": true, tabIndex: -1 } : {})}
               className={cn(
-                "-mr-1 grid size-6 shrink-0 cursor-default place-items-center rounded-md hover:bg-foreground/8",
+                isOnBar
+                  ? TOOLBAR_ICON_BUTTON_CLASSNAME
+                  : "-mr-1 grid size-6 shrink-0 place-items-center rounded-md hover:bg-foreground/8",
+                "cursor-default",
                 kept
-                  ? "text-warning-500"
-                  : "text-foreground/45 hover:text-foreground",
+                  ? "text-warning-500 not-disabled:hover:text-warning-500"
+                  : !isOnBar && "text-foreground/45 hover:text-foreground",
                 !isLoaded &&
                   "text-foreground/20 hover:bg-transparent hover:text-foreground/20",
                 isOutOfSight && "pointer-events-none opacity-0",

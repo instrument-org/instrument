@@ -1805,6 +1805,12 @@ export function FileSystem({
       value={searchInput}
     />
   );
+  const hostActions = renderHeaderActions
+    ? renderHeaderActions(isFoldedIntoMore ? foldedIntoMore : undefined)
+    : null;
+  // The host's actions go where it put a place for them, which may not be
+  // up yet.
+  const hostActionsInMenu = toolbarInto?.menu !== undefined;
   // The folder's controls, at the toolbar's right edge as the Finder has
   // them, the search last.
   const toolbarControls = (
@@ -1815,9 +1821,7 @@ export function FileSystem({
           ? viewTabs("gap-0")
           : viewSelect}
       {isFoldedIntoMore ? null : sortMenu}
-      {renderHeaderActions
-        ? renderHeaderActions(isFoldedIntoMore ? foldedIntoMore : undefined)
-        : null}
+      {hostActionsInMenu ? null : hostActions}
       {searchField}
     </>
   );
@@ -1926,6 +1930,7 @@ export function FileSystem({
               </div>,
               toolbarInto.lead,
             )}
+          {toolbarInto.menu && createPortal(hostActions, toolbarInto.menu)}
           {toolbarInto.tail &&
             createPortal(
               <div

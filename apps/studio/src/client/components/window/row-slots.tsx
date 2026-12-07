@@ -3,24 +3,27 @@ import { type ReactNode, useState } from "react";
 /**
  * The places in a tab's location row that whatever is up draws into: the
  * head, ahead of the arrows (a folder's sidebar toggle); beside the arrows
- * (a page's reload); the end of the field (a page's zoom, "Updated"); and
- * the tail (a web page's controls, a file's). Null until the row is up.
+ * (a page's reload); the end of the field (a page's zoom, "Updated"); after
+ * the star (Files' ⋯); and the tail (a web page's controls, a file's). Null
+ * until the row is up.
  */
 interface RowSlots {
   field: HTMLElement | null;
   lead: HTMLElement | null;
+  menu: HTMLElement | null;
   reload: HTMLElement | null;
   tail: HTMLElement | null;
 }
 
 /**
  * One row's slots, and the props that draw them in a `TabLocationRow`.
- * Every row draws all four, each hidden while nothing is in it, so a row
+ * Every row draws all five, each hidden while nothing is in it, so a row
  * reads the same whatever is up and what is up decides which it fills.
  */
 export function useRowSlots() {
   const [field, setField] = useState<HTMLDivElement | null>(null);
   const [lead, setLead] = useState<HTMLDivElement | null>(null);
+  const [menu, setMenu] = useState<HTMLDivElement | null>(null);
   const [reload, setReload] = useState<HTMLDivElement | null>(null);
   const [tail, setTail] = useState<HTMLDivElement | null>(null);
   return {
@@ -37,6 +40,12 @@ export function useRowSlots() {
           ref={setLead}
         />
       ),
+      placeMenu: (
+        <div
+          className="flex shrink-0 items-center empty:hidden"
+          ref={setMenu}
+        />
+      ),
       reload: (
         <div
           className="flex shrink-0 items-center empty:hidden"
@@ -50,7 +59,7 @@ export function useRowSlots() {
         />
       ),
     },
-    slots: { field, lead, reload, tail } satisfies RowSlots,
+    slots: { field, lead, menu, reload, tail } satisfies RowSlots,
   };
 }
 

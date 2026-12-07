@@ -635,6 +635,7 @@ export function GroupItem({
             openScreen: tabWays.openScreen,
             rowField: slots.field,
             rowLead: slots.lead,
+            rowMenu: slots.menu,
             rowReload: slots.reload,
             rowTail: slots.tail,
           }}

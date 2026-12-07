@@ -6,6 +6,7 @@ import {
   chatOfTaskAddress,
   locationCrumbs,
   locationChip,
+  locationSeparator,
   type TabLocation,
   tasksOfHref,
 } from "./tab-location";
@@ -300,6 +301,35 @@ describe("locationCrumbs", () => {
       ]
     `);
   });
+});
+
+describe("locationSeparator", () => {
+  it.each<[string, TabLocation, string, string]>([
+    [
+      "a Windows folder",
+      { kind: "folder", path: "~\\Documents" },
+      "C:\\Users\\casey",
+      "\\",
+    ],
+    [
+      "a Windows file",
+      { kind: "file", name: "a.txt", path: "D:\\Work\\a.txt" },
+      "C:\\Users\\casey",
+      "\\",
+    ],
+    ["a Mac folder", { kind: "folder", path: "~/Documents" }, HOME, "/"],
+    [
+      "an app page",
+      { kind: "builtin", part: "General", screen: "settings" },
+      "C:\\Users\\casey",
+      "/",
+    ],
+  ])(
+    "sets the names of %s apart with its own separator",
+    (_, location, home, separator) => {
+      expect(locationSeparator(location, home)).toBe(separator);
+    },
+  );
 });
 
 describe("locationChip", () => {

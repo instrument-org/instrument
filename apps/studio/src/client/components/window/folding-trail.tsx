@@ -297,6 +297,8 @@ const ELLIPSIS = "···";
  * is not the first. The parts are measured off a copy drawn out of sight, so
  * `labelClassName` is a part's padding for that measure, `nameClassName` a
  * name's own type, and `reserve` is room the trail takes beyond its parts.
+ * With `spare`, the trail is as wide as what it shows, and the room a fold
+ * leaves goes to that box beside it.
  */
 export function FoldingTrail({
   className,
@@ -310,6 +312,7 @@ export function FoldingTrail({
   part,
   reserve = 0,
   separator,
+  spare,
 }: {
   className?: string;
   /** Whether a part's name, once cut, ends in an ellipsis rather than losing its middle: a title, which reads from its start. */
@@ -330,6 +333,8 @@ export function FoldingTrail({
   /** Pixels the trail takes beyond its parts. */
   reserve?: number;
   separator: ReactNode;
+  /** A box beside the trail that takes the room the trail leaves (a row's spacer), counted as room the trail may take. */
+  spare?: HTMLElement | null;
 }) {
   const box = useRef<HTMLSpanElement>(null);
   const natural = useRef<HTMLSpanElement>(null);
@@ -402,7 +407,7 @@ export function FoldingTrail({
         hasMark,
         separator: separatorWidth,
         sizes,
-        width: layoutWidth(element),
+        width: layoutWidth(element) + (spare ? layoutWidth(spare) : 0),
       };
       setFits({
         fonts: crumbs.map((crumb) =>
@@ -427,10 +432,13 @@ export function FoldingTrail({
     });
     observer.observe(element);
     observer.observe(copy);
+    if (spare) {
+      observer.observe(spare);
+    }
     return () => {
       observer.disconnect();
     };
-  }, [foldsUnmarked, reserve, trail]);
+  }, [foldsUnmarked, reserve, spare, trail]);
   const current = fits.trail === trail ? fits : undefined;
   // Past the point where even the marks fit, the head of the trail goes
   // off its start, so where you are stays in view. Not while a part is
@@ -493,6 +501,14 @@ export function FoldingTrail({
           reserve,
         })
       : current?.parts;
+  // Beside a spare box, no wider than what is shown, a pixel over so a cut
+  // name's rounding never clips it.
+  const widthShown =
+    spare && current?.measured && parts
+      ? reserve +
+        trailWidth(current.measured.sizes, parts, current.measured) +
+        1
+      : undefined;
   return (
     <span
       className={cn(
@@ -504,9 +520,16 @@ export function FoldingTrail({
       }}
       ref={box}
       // As wide as the whole trail when there is room for it, and never
-      // wider than what it is given, so what it shows never sizes it.
+      // wider than what it is given, so what it shows never sizes it: a box
+      // as wide as what it holds is as wide as the whole trail too.
       style={
-        current?.total === undefined ? undefined : { flexBasis: current.total }
+        current?.total === undefined
+          ? undefined
+          : {
+              flexBasis: current.total,
+              maxWidth: widthShown,
+              width: current.total,
+            }
       }
     >
       {labels.map((label, index) => {

@@ -205,6 +205,28 @@ export function locationCrumbs(
 }
 
 /**
+ * What the bar sets between the names of where you are: "\" through a path
+ * on Windows, as File Explorer writes it, and "/" everywhere else. Read off
+ * the path itself, so it says how that path is written whatever the app
+ * runs on.
+ */
+export function locationSeparator(location: TabLocation, home: string) {
+  switch (location.kind) {
+    case "file": {
+      return separatorOf(location.path);
+    }
+    case "folder": {
+      return separatorOf(
+        location.hostPath ?? expandHomePath(location.path, home),
+      );
+    }
+    default: {
+      return "/";
+    }
+  }
+}
+
+/**
  * Which of the app's own apps a location is in, whose chip leads the field:
  * Chat for a chat, a task and the index of chats, Files for a file or a folder, Apps for an
  * app's page, and each built-in page its own. A website, a debug page, a

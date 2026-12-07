@@ -37,10 +37,11 @@ import { withoutWww, expandHomePath } from "@instrument-org/shared";
 import {
   TOOLBAR_CONTROL_CLASSNAME,
   TOOLBAR_FIELD_CLASSNAME,
+  TOOLBAR_WORDS_CLASSNAME,
 } from "@/client/components/toolbar-control";
+import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { LinkBreakIcon } from "@phosphor-icons/react/LinkBreak";
@@ -62,6 +63,7 @@ import {
   type LocationCrumb,
   locationChip,
   locationCrumbs,
+  locationSeparator,
   type TabLocation,
 } from "./tab-location";
 import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
@@ -80,10 +82,13 @@ import { OPEN_IN_APP_FOLD, rowFold, type RowFold } from "./tab-row-folds";
  * The field says where you are in whatever terms the page has, and says it in
  * parts: the place itself last, and every place it sits under before it, each
  * of those a way there. So a file reaches its folder, an app page reaches Apps,
- * and a task reaches the work, without the row pretending to be a URL bar. A
- * chip ahead of the parts names which of the app's own apps the tab is in and
- * goes to its index. With the caret the field holds the place's real address to
- * edit; the star at the field's end keeps the tab's address as a bookmark.
+ * and a task reaches the work, without the row pretending to be a URL bar.
+ * Files, a file and the app's own pages set the parts in words, the way a
+ * chat's title is set, led by the app they are in, with no box until the
+ * pointer is over them; anywhere else a chip ahead of the parts names the app
+ * and goes to its index. With the caret the field holds the place's real
+ * address to edit. The star keeps the tab's address as a bookmark: after the
+ * words, or at the field's end.
  */
 export function TabLocationRow({
   address,
@@ -103,6 +108,7 @@ export function TabLocationRow({
   onForward,
   onSite,
   onVisit,
+  placeMenu,
   tabId,
   reload,
   title,
@@ -140,6 +146,8 @@ export function TabLocationRow({
   onSite?: (url: string) => void;
   /** Where a screen typed into the field goes, for a row over a tab the router does not follow. */
   onVisit?: (href: string) => void;
+  /** What acts on the place, after its star: Files' ⋯. */
+  placeMenu?: ReactNode;
   /** The group's tab the row is over, beside which the site card asks for skills. */
   tabId?: string;
   /** A page's reload, beside the arrows where a browser keeps it. */
@@ -156,6 +164,7 @@ export function TabLocationRow({
   const isWebStart =
     location.kind === "builtin" && location.screen === "browser";
   const place = isWebStart ? "" : locationText(location, address);
+  const isWords = readsInWords(location);
   // Whether the field's words have the caret, where a press selects in them
   // rather than carrying the address out.
   const [isEditing, setIsEditing] = useState(false);
@@ -173,6 +182,20 @@ export function TabLocationRow({
     afterHold: true,
     isOff: isEditing,
   });
+  // The words at rest, which take the field's box only under the pointer
+  // and are as wide as they are; with the caret they are the field, as wide
+  // as the row lets it be.
+  const isResting = isWords && !isEditing;
+  // The room after the words, which a fold of them gives back to.
+  const [spare, setSpare] = useState<HTMLDivElement | null>(null);
+  const star = address && !isWebStart && (
+    <BookmarkStar
+      address={address}
+      isFolding
+      isOnBar={isWords}
+      title={title || bookmarkTitleOf(location)}
+    />
+  );
   return (
     <div
       // A container, so what a screen or a page draws into the row can give
@@ -229,15 +252,21 @@ export function TabLocationRow({
         than the marks at its ends with a few letters between, the zoom's
         too while it shows, so a row with no room left runs out past its
         end rather than drawing the field's marks over its neighbors; as a
-        container its width never comes from what it holds. */}
+        container its width never comes from what it holds. Words at rest
+        are as wide as they are, down to their mark and a letter or two. */}
       {hasField ? (
         <div
           className={cn(
-            TOOLBAR_FIELD_CLASSNAME,
-            "group/field @container/field relative flex min-w-26 flex-1 cursor-text items-center gap-2 px-3 text-[13px] [-webkit-app-region:no-drag] has-[[data-field-zoom]]:min-w-36",
-            // The app's icon and the star sit at the field's end, with room
-            // to breathe inside the curve.
-            (openIn || address) && "pr-2",
+            "group/field relative flex cursor-text items-center [-webkit-app-region:no-drag]",
+            isResting
+              ? cn(TOOLBAR_WORDS_CLASSNAME, "min-w-12 gap-1.5 px-1 text-sm")
+              : cn(
+                  TOOLBAR_FIELD_CLASSNAME,
+                  "@container/field min-w-26 flex-1 gap-2 px-3 text-[13px] has-[[data-field-zoom]]:min-w-36",
+                  // The app's icon and the star sit at the field's end, with
+                  // room to breathe inside the curve.
+                  (openIn || (address && !isWords)) && "pr-2",
+                ),
           )}
           {...fieldDrag}
           onBlur={(event) => {
@@ -324,6 +353,7 @@ export function TabLocationRow({
               isWebStart ? undefined : (
                 <Field
                   location={location}
+                  spare={spare}
                   {...(onVisit ? { onVisit } : {})}
                   {...(tabId === undefined ? {} : { tabId })}
                 />
@@ -340,17 +370,20 @@ export function TabLocationRow({
               target={openIn}
             />
           )}
-          {address && !isWebStart && (
-            <BookmarkStar
-              address={address}
-              isFolding
-              title={title || bookmarkTitleOf(location)}
-            />
-          )}
+          {!isWords && star}
         </div>
       ) : (
         <div className="flex-1" />
       )}
+      {/* After the words, what acts on the place they name: its star, then
+          its menu. */}
+      {hasField && isWords && (
+        <div className="flex shrink-0 items-center gap-0.5 not-has-[button]:hidden">
+          {star}
+          {placeMenu}
+        </div>
+      )}
+      {hasField && isResting && <div className="flex-1" ref={setSpare} />}
       {trailing}
       {chat}
       {top?.corner}
@@ -439,10 +472,13 @@ export function TabRowControl({
 function Field({
   location,
   onVisit,
+  spare,
   tabId,
 }: {
   location: TabLocation;
   onVisit?: (href: string) => void;
+  /** The room after words at rest, which their trail takes as it unfolds (`FoldingTrail`'s `spare`). */
+  spare: HTMLElement | null;
   tabId?: string;
 }) {
   // The disks the sidebar lists, which name where a path outside the home
@@ -459,6 +495,8 @@ function Field({
     home: window.api.homeDir,
     ...(places.data ? { volumes: places.data.volumes } : {}),
   });
+  const chip = locationChip(location);
+  const toAppIndex = useAppIndexPress(chip, onVisit);
   if (location.kind === "newTab") {
     return (
       <>
@@ -469,9 +507,9 @@ function Field({
       </>
     );
   }
-  const chip = locationChip(location);
+  const isWords = readsInWords(location);
   // A built-in page at its start is the chip alone.
-  if (chip && crumbs.length === 0) {
+  if (chip && crumbs.length === 0 && !isWords) {
     return (
       <>
         <FieldChip app={chip} {...(onVisit ? { onVisit } : {})} />
@@ -526,18 +564,49 @@ function Field({
       </>
     );
   }
-  // Where the chip leads, the location's own mark moves beside its name, so
-  // two marks never sit side by side.
+  // Set in words, the place starts at the app it is in, by its name, which
+  // goes to the app's index as the chip does.
+  const appWords = isWords && chip ? 1 : 0;
+  const words =
+    isWords && chip ? [{ label: appName(chip) }, ...crumbs] : crumbs;
+  const last = words.length - 1;
+  // Where the chip or the app's name leads, the location's own mark moves
+  // beside its name, so two marks never sit side by side.
   const itemMark = chip ? locationItemMark(location) : null;
+  // A text separator, padded so the names on either side of it stand as
+  // far from it as the mark does from the first.
   const separator = (
-    <CaretRightIcon className="size-3 shrink-0 text-muted-foreground/50" />
+    <span className="mx-0.5 shrink-0 text-foreground/30">
+      {locationSeparator(location, window.api.homeDir)}
+    </span>
   );
   const crumbAt = (crumb: LocationCrumb, index: number, content: ReactNode) => {
+    const isHere = index === last;
+    if (index < appWords) {
+      return toAppIndex && !isHere ? (
+        <button
+          className={CRUMB_BUTTON}
+          data-app-chip={chip}
+          onClick={toAppIndex}
+          type="button"
+        >
+          {content}
+        </button>
+      ) : (
+        <span
+          className={cn(
+            "flex items-center px-1",
+            !isHere && "text-muted-foreground",
+          )}
+        >
+          {content}
+        </span>
+      );
+    }
     const gestures = crumb.to ? gesturesFor(crumb.to) : undefined;
     const open = gestures?.destinations.find(
       (destination) => destination.id === "open",
     );
-    const isHere = index === crumbs.length - 1;
     // A part of a path on the computer offers what the sidebar offers for a
     // place, the last one included: a press there still opens the field, and
     // its pill shows only while its menu is up.
@@ -552,7 +621,7 @@ function Field({
       );
     const part = open ? (
       <button
-        className="flex cursor-default items-center rounded px-1 py-0.5 text-muted-foreground hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground"
+        className={CRUMB_BUTTON}
         onAuxClick={gestures?.onAuxClick}
         onClick={(event) => {
           // A click with Command or Shift opens the part in a tab of its
@@ -603,15 +672,18 @@ function Field({
   const isPath = location.kind === "file" || location.kind === "folder";
   return (
     <>
-      {chip ? (
+      {isWords && chip ? (
+        <WordsMark app={chip} />
+      ) : chip ? (
         <FieldChip app={chip} nameFolds {...(onVisit ? { onVisit } : {})} />
       ) : (
         <LocationMark location={location} />
       )}
       {/* The parts pulled out to the box's own edge, so the place reads from
-          where it read before there was anything to press. */}
+          where it read before there was anything to press. Set in words,
+          they are as wide as they are. */}
       <FoldingTrail
-        className="-mx-1 flex-1"
+        className={cn("-mx-1", !isWords && "flex-1")}
         // A file's or folder's name loses its middle, as the Finder cuts
         // one; a title keeps its start.
         cutsAtEnd={() => !isPath}
@@ -619,17 +691,18 @@ function Field({
         // its one mark, so they fold into ··· rather than to marks.
         foldsUnmarked={isPath}
         labelClassName="px-1"
-        labels={crumbs.map((crumb) => crumb.label)}
-        mark={(at) => (at === crumbs.length - 1 ? itemMark : null)}
+        labels={words.map((crumb) => crumb.label)}
+        mark={(at) => (at === last ? itemMark : null)}
         // Where you are reads loud, every folder above it quiet.
         nameClassName={(at) =>
-          isPath && at === crumbs.length - 1 ? "font-medium" : undefined
+          (isPath || isWords) && at === last ? "font-medium" : undefined
         }
         part={(at, content) => {
-          const crumb = crumbs[at];
+          const crumb = words[at];
           return crumb ? crumbAt(crumb, at, content) : null;
         }}
         separator={separator}
+        {...(isWords ? { spare } : {})}
       />
     </>
   );
@@ -678,14 +751,44 @@ function editOnClick(input: HTMLInputElement, press: React.PointerEvent) {
   window.addEventListener("pointerdown", stop, { capture: true });
 }
 
+/** A part of the place that goes somewhere when pressed, quiet until the pointer is on it. */
+const CRUMB_BUTTON =
+  "flex cursor-default items-center rounded px-1 py-0.5 text-muted-foreground hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground";
+
 /**
- * The chip at the field's start, which goes to the app's index
+ * What a press on the app a place is in does: goes to the app's index
  * (`appIndexHref`) the way a file's folders go to each folder, and Chat's to
  * every chat in the side panel: on this tab,
  * through `onVisit`, which puts what a chat's tab goes to in a tab after it.
  * A row with no `onVisit` has Files' and Apps' do what the rail's own entry
  * does: the place, at its root when the window is already in it.
  */
+function useAppIndexPress(
+  app: BuiltInApp | undefined,
+  onVisit: ((href: string) => void) | undefined,
+) {
+  const shell = useContext(ShellContext);
+  if (app === undefined) {
+    return undefined;
+  }
+  const index = appIndexHref(app);
+  const place = app === "apps" ? "apps" : app === "files" ? "files" : undefined;
+  return app === "chat"
+    ? () => {
+        showChatsInPanel();
+      }
+    : onVisit && index !== undefined
+      ? () => {
+          onVisit(index);
+        }
+      : shell && place
+        ? () => {
+            shell.goToPlace(place);
+          }
+        : undefined;
+}
+
+/** The chip at the field's start, which goes to the app's index (`useAppIndexPress`). */
 function FieldChip({
   app,
   nameFolds = false,
@@ -696,23 +799,7 @@ function FieldChip({
   nameFolds?: boolean;
   onVisit?: (href: string) => void;
 }) {
-  const shell = useContext(ShellContext);
-  const index = appIndexHref(app);
-  const place = app === "apps" ? "apps" : app === "files" ? "files" : undefined;
-  const onPress =
-    app === "chat"
-      ? () => {
-          showChatsInPanel();
-        }
-      : onVisit && index !== undefined
-        ? () => {
-            onVisit(index);
-          }
-        : shell && place
-          ? () => {
-              shell.goToPlace(place);
-            }
-          : undefined;
+  const onPress = useAppIndexPress(app, onVisit);
   return (
     <AppChip
       app={app}
@@ -720,6 +807,48 @@ function FieldChip({
       {...(onPress ? { onPress } : {})}
     />
   );
+}
+
+/**
+ * The mark that leads where you are set in words: Files' own folder for a
+ * path on the computer, and the page's own mark for one of the app's pages.
+ */
+function WordsMark({ app }: { app: BuiltInApp }) {
+  return app === "files" ? (
+    <FileSystemFolderGlyph className="h-3.5 w-auto shrink-0" />
+  ) : (
+    <AppMark app={app} className="size-4 text-muted-foreground" />
+  );
+}
+
+/**
+ * Whether where you are is set in words rather than in a field: Files, a
+ * file and the app's own pages. A web page and the web's start are an
+ * address, a new tab and a new chat are nowhere yet, and a chat, a task, a
+ * debug page and a page that doesn't exist keep the field.
+ */
+function readsInWords(location: TabLocation) {
+  switch (location.kind) {
+    case "app":
+    case "apps":
+    case "file":
+    case "folder": {
+      return true;
+    }
+    case "builtin": {
+      return location.screen !== "browser";
+    }
+    case "chat":
+    case "chats":
+    case "debug":
+    case "missing":
+    case "newChat":
+    case "newTab":
+    case "page":
+    case "task": {
+      return false;
+    }
+  }
 }
 
 /**

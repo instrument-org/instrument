@@ -58,6 +58,7 @@ Each entry is the plan's title and the opening of its status.
 - [Model request controls](model-request-controls.md): Phases 1 and 3 built;
 - [Word, PowerPoint and Excel files through LibreOffice, fetched on first need](office-documents-with-libreoffice.md): Phases 1, 2, 3 and 5 are built and checked through `run-bash` on an Apple-silicon Mac, an arm64 Ubuntu host, and arm64 and x64 Windows 11 hosts;
 - [The onboarding setup assistant](onboarding-setup-assistant.md): Building.
+- [One row of plain controls on every tab's bar](one-row-tab-bars.md): Not started.
 - [One tab for a local file](one-tab-for-a-local-file.md): Steps 1 to 5 built and checked in the app through the agent's own commands;
 - [Plugins](plugins.md): Phase 1 landed under another shape, phase 2 not adopted, phase 3 overtaken, phase 4 not started.
 - [A page's popup is a tab of its group](popups-as-tabs.md): open

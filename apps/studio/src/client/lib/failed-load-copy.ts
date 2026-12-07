@@ -1,3 +1,5 @@
+import { parse } from "tldts";
+
 /**
  * What a tab says in place of a page that didn't load, in Chrome's words
  * and grouping: the table in Chromium's
@@ -104,6 +106,35 @@ export function failedLoadCopy(failure: FailedLoad): FailedLoadCopy {
       known?.summary(host, failure.url) ??
       `The page at ${failure.url} might be down, or it may have moved.`,
   };
+}
+
+/**
+ * Whether a failed load may be macOS's Local Network setting at work. With the
+ * app turned off there, the system refuses a connection to an address on the
+ * local network (a private or link-local IP, a one-word name, a name no public
+ * registry gives out such as `homeassistant.local`), which Chromium reports as
+ * ERR_ADDRESS_UNREACHABLE. Loopback and public addresses are never refused
+ * that way.
+ */
+export function mayBeLocalNetworkRefusal(failure: FailedLoad): boolean {
+  if (!("errorCode" in failure) || failure.errorCode !== -109) {
+    return false;
+  }
+  const host = URL.parse(failure.url)
+    ?.hostname.replace(/^\[|\]$/g, "")
+    .toLowerCase();
+  if (!host || host === "localhost" || host.endsWith(".localhost")) {
+    return false;
+  }
+  const { domain, isIcann, isIp, isPrivate } = parse(host, {
+    allowPrivateDomains: true,
+  });
+  if (isIp) {
+    return /^(?:10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|fe80:|f[cd][0-9a-f]{2}:)/.test(
+      host,
+    );
+  }
+  return domain == null || (isIcann !== true && isPrivate !== true);
 }
 
 function httpErrorCopy(status: number, host: string, url: string) {

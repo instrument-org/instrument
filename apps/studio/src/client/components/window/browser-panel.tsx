@@ -76,6 +76,7 @@ import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import {
   type FailedLoad,
   failedLoadCopy,
+  mayBeLocalNetworkRefusal,
   isEmptyResponseDocument,
   isResponseDocument,
   READ_RESPONSE_DOCUMENT,
@@ -84,8 +85,9 @@ import { segmentsOf } from "@/client/components/window/host-path";
 import { useTabsAtom } from "@/client/components/window/window-tabs";
 import { type TypedPath } from "@/client/lib/typed-path";
 import { fileHref } from "@/shared/computer-href";
-import { displayHostPath } from "@instrument-org/shared";
-import { cn } from "@/client/lib/utils";
+import { APP_NAME, displayHostPath } from "@instrument-org/shared";
+import { toast } from "@/client/lib/toast";
+import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
 import {
@@ -1151,7 +1153,8 @@ function CrashedPageNotice({ onReload }: { onReload: () => void }) {
  * it could not be reached; a path on the computer says what is there once
  * that is known: nothing, with the closest folder above it that opens, or a
  * place the system would not let the app read, opened in Files where that is
- * undone.
+ * undone. A Mac address on the local network that could not be reached points
+ * to the Local Network setting, which refuses it the same way.
  */
 function LoadErrorNotice({
   failure,
@@ -1169,6 +1172,10 @@ function LoadErrorNotice({
 }) {
   const { located, typed } = failure;
   const copy = failure.load ? failedLoadCopy(failure.load) : null;
+  const localNetwork =
+    isMacOS() &&
+    failure.load !== undefined &&
+    mayBeLocalNetworkRefusal(failure.load);
   const home = window.api.homeDir;
   const missed =
     located?.kind === "missing" || located?.kind === "failed"
@@ -1190,7 +1197,9 @@ function LoadErrorNotice({
         <div className="max-w-md space-y-1.5">
           <p className="text-base font-medium break-words">{copy.heading}</p>
           <p className="text-sm break-words text-muted-foreground">
-            {copy.summary}
+            {localNetwork
+              ? `${copy.summary} If ${APP_NAME} is off in Privacy & Security › Local Network, turn it on, then reload.`
+              : copy.summary}
           </p>
           <p className="font-mono text-xs text-muted-foreground">{copy.code}</p>
         </div>
@@ -1224,6 +1233,21 @@ function LoadErrorNotice({
             variant="outline"
           >
             {showInFolderLabel()}
+          </Button>
+        )}
+        {localNetwork && (
+          <Button
+            onClick={() => {
+              void rpcClient.features.openPrivacySettings
+                .call({ pane: "LocalNetwork" })
+                .catch((error: unknown) => {
+                  toast.error("Couldn’t open Settings", { cause: error });
+                });
+            }}
+            size="sm"
+            variant="outline"
+          >
+            Open Settings
           </Button>
         )}
         {typed && (

@@ -5,6 +5,7 @@ import {
   failedLoadCopy,
   isEmptyResponseDocument,
   isResponseDocument,
+  mayBeLocalNetworkRefusal,
 } from "./failed-load-copy";
 
 const url = "https://shop.example.com/cart";
@@ -162,5 +163,36 @@ describe("isEmptyResponseDocument", () => {
     ["<html></html>", false],
   ])("reads %o as a document: %s", (value, expected) => {
     expect(isResponseDocument(value)).toBe(expected);
+  });
+});
+
+describe("mayBeLocalNetworkRefusal", () => {
+  it.each([
+    ["http://homeassistant.local:8123/config", true],
+    ["http://nas/", true],
+    ["http://192.168.1.20/", true],
+    ["http://172.20.0.4/", true],
+    ["http://[fe80::1]/", true],
+    ["https://shop.example.com/cart", false],
+    ["http://8.8.8.8/", false],
+    ["http://localhost:3000/", false],
+  ])("%s", (address, expected) => {
+    expect(
+      mayBeLocalNetworkRefusal({
+        errorCode: -109,
+        errorDescription: "ERR_ADDRESS_UNREACHABLE",
+        url: address,
+      }),
+    ).toBe(expected);
+  });
+
+  it("is only the unreachable-address error", () => {
+    expect(
+      mayBeLocalNetworkRefusal({
+        errorCode: -102,
+        errorDescription: "ERR_CONNECTION_REFUSED",
+        url: "http://homeassistant.local:8123/",
+      }),
+    ).toBe(false);
   });
 });

@@ -737,7 +737,7 @@ function TabLink(props: {
         >
           <span className="whitespace-nowrap">
             <PageFavicon
-              className="my-0! mr-1 inline-block align-middle"
+              className="my-0! mr-1.5 inline-block align-middle"
               favicon={here?.kind === "page" ? here.favicon : undefined}
               hasTooltip={false}
               url={page.url}
@@ -991,7 +991,7 @@ function WebLink({
           label, so the icon keeps the label's first word and everything after
           that wraps as prose. */}
       <span className="whitespace-nowrap">
-        {url && <SiteIcon className="mr-1 inline-block" href={href} />}
+        {url && <SiteIcon className="mr-1.5 inline-block" href={href} />}
         <bdi
           className={cn("whitespace-normal", INLINE_LINK_UNDERLINE_CLASS_NAME)}
         >

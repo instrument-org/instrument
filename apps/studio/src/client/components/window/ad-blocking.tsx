@@ -13,14 +13,17 @@ import { rpcClient } from "@/client/rpc/client";
 import { type AdBlockingReport } from "@/shared/browser";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { useEffect, useState } from "react";
 
-// Loaded when the shield first opens, so it stays out of startup.
-const AdBlockingPanel = lazy(() =>
-  import("./ad-blocking-panel").then((module) => ({
-    default: module.AdBlockingPanel,
-  })),
-);
+// Kept out of startup, and loaded once a shield is up and the window is
+// idle, so the card opens at its full height on the first press. Held here
+// once loaded, so every shield after it draws the panel at once.
+type Panel = typeof import("./ad-blocking-panel").AdBlockingPanel;
+let loadedPanel: Panel | undefined;
+async function loadPanel() {
+  loadedPanel ??= (await import("./ad-blocking-panel")).AdBlockingPanel;
+  return loadedPanel;
+}
 
 /** What ad blocking did on each tab's page, kept current. */
 function useAdBlockingReport(): AdBlockingReport {
@@ -96,6 +99,27 @@ export function AdBlockingButton({
   targetId: BrowserTargetId | undefined;
 }) {
   const blocking = useAdBlocking();
+  const [AdBlockingPanel, setPanel] = useState(() => loadedPanel);
+  useEffect(() => {
+    if (AdBlockingPanel) {
+      return;
+    }
+    let isCurrent = true;
+    const idle = requestIdleCallback(
+      () => {
+        void loadPanel().then((panel) => {
+          if (isCurrent) {
+            setPanel(() => panel);
+          }
+        });
+      },
+      { timeout: 2000 },
+    );
+    return () => {
+      isCurrent = false;
+      cancelIdleCallback(idle);
+    };
+  }, [AdBlockingPanel]);
   useCloseOnWindowBlur(open, () => {
     onOpenChange(false);
   });
@@ -122,14 +146,14 @@ export function AdBlockingButton({
         </PopoverTrigger>
       </ToolbarTooltip>
       <PopoverContent align="end" className="w-80 p-0">
-        <Suspense fallback={null}>
+        {AdBlockingPanel && (
           <AdBlockingPanel
             onClose={() => {
               onOpenChange(false);
             }}
             targetId={targetId}
           />
-        </Suspense>
+        )}
       </PopoverContent>
     </Popover>
   );

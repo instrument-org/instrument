@@ -1,6 +1,6 @@
 # One browser tool for agents' page checks
 
-Status: open. Paused before any work: nothing installed or changed yet. Pick it up when there is time to test it.
+Status: done. The dotfiles' setup script installs agent-browser, and their Chrome DevTools skill covers profiling only.
 
 ## Problem
 
@@ -25,9 +25,9 @@ Across five pages, `snapshot -i` output was 67–99% smaller than the other tool
 
 ## Plan
 
-1. Install `agent-browser@0.45.0` globally on dev machines, matching Studio's pin. Then point `AGENT_BROWSER_EXECUTABLE_PATH` at an installed Chrome for Testing, or run `agent-browser install`.
+1. Install `agent-browser@0.45.0` globally on dev machines, matching Studio's pin: `pnpm add -g agent-browser@0.45.0` where pnpm manages Node. pnpm skips its build script, and the CLI works without it. With Google Chrome installed, agent-browser runs it headless on a profile of its own, so neither `AGENT_BROWSER_EXECUTABLE_PATH` nor `agent-browser install` is needed.
 2. Make agent-browser the default for driving pages in agents' setups, and keep the Chrome DevTools CLI only for performance traces, Lighthouse and heap snapshots, as [`studio-chrome-devtools`](../../.agents/skills/studio-chrome-devtools/SKILL.md) already does here.
-3. Re-run a page check from outside the repo, and confirm the layout probe runs instead of reporting the page as unchecked.
+3. Re-run a page check from outside the repo, and confirm the layout probe runs instead of reporting the page as unchecked. Confirmed: `agent-browser open` then `eval --stdin < lib/probe.js` from a scratch folder returned `pass` in about 2 s cold.
 
 ## Not changing
 

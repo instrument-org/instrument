@@ -29,7 +29,6 @@ Each entry is the plan's title and the opening of its status.
 
 - [What the classic window took with it](after-the-classic-window.md): Open list.
 - [An agent pointer in the in-app browser](agent-browser-cursor.md): The pointer is built;
-- [One browser tool for agents' page checks](agent-browser-for-dev-page-checks.md): Paused before any work: nothing installed or changed yet.
 - [Cut the harness cost of an agent driving Studio](agent-driving-studio-friction.md): Proposal, largely addressed.
 - [The agent prints for the person](agent-printing.md): Not started, and the card gets wireframed before any building.
 - [Move the agent turn off the Electron main thread](agent-turn-off-the-main-thread.md): Active.
@@ -90,6 +89,7 @@ Each entry is the plan's title and the opening of its status.
 - [A 1.x task becomes the chat](1x-task-becomes-the-chat.md): Built.
 - [A draft lives until its message is answered](a-draft-lives-until-answered.md): done
 - [Agent browser ad blocking](agent-browser-ad-blocking.md): Landed in 2699ce60e and its follow-ups.
+- [One browser tool for agents' page checks](agent-browser-for-dev-page-checks.md): The dotfiles' setup script installs agent-browser, and their Chrome DevTools skill covers profiling only.
 - [Agent browsing across several tabs](agent-browser-multiple-tabs.md): Landed.
 - [One agent-browser Command via an Instrument Browser Provider Plugin](agent-browser-provider-unification.md): Complete.
 - [Agent `chats` command](agent-chats-command.md): The note was built without the wireframe the plan asks for;

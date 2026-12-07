@@ -39,6 +39,8 @@ const APP_FOLDERS_TTL_MS = 30_000;
 let appFolders:
   | { answer: Promise<ICloudAppFolders>; at: number; binPath?: string }
   | undefined;
+/** The last granted answer, kept past its time so a name can be read off it without asking the helper again. */
+let lastGranted: ICloudAppFolders | undefined;
 
 /**
  * The app folders the Finder shows at the top of iCloud Drive (Pages,
@@ -72,8 +74,10 @@ export function iCloudAppFolders(): Promise<ICloudAppFolders> {
     at: Date.now(),
     ...(binPath === undefined ? {} : { binPath }),
   };
-  void answer.then(({ access }) => {
-    if (access === "refused" && appFolders?.answer === answer) {
+  void answer.then((answered) => {
+    if (answered.access === "granted") {
+      lastGranted = answered;
+    } else if (appFolders?.answer === answer) {
       appFolders = undefined;
     }
   });
@@ -103,4 +107,110 @@ export async function resolveICloudPath(
     (folder) => folder.name === first,
   );
   return app ? path.join(app.path, ...rest) : hostPath;
+}
+
+type ICloudApp = { name: string; path: string };
+
+/** What each container is called, once looked up: the lookup is the same for as long as the app runs. */
+const appNames = new Map<string, Promise<string>>();
+
+/**
+ * The app whose iCloud container `hostPath` is in or is, by the name the
+ * Finder shows it under at the top of iCloud Drive, with the container's own
+ * folder. Nothing for a path outside the containers, or in iCloud Drive's own.
+ *
+ * Nothing here reads inside the containers' folder, which macOS guards, so
+ * asking never brings up a prompt: the name comes from the Finder's list when
+ * the helper has already read it, then from the installed app Spotlight
+ * finds by the container's id, then from the id's own last word.
+ */
+export async function iCloudAppOf(
+  hostPath: string,
+): Promise<ICloudApp | undefined> {
+  const containers = iCloudContainersPath();
+  if (
+    process.platform !== "darwin" ||
+    !pathIsWithin(hostPath, containers) ||
+    pathIsWithin(hostPath, iCloudDrivePath())
+  ) {
+    return undefined;
+  }
+  const [container] = path.relative(containers, hostPath).split(path.sep);
+  if (!container) {
+    return undefined;
+  }
+  const containerPath = path.join(containers, container);
+  let name = appNames.get(container);
+  if (!name) {
+    name = appNameOf(container);
+    appNames.set(container, name);
+  }
+  const listed = lastGranted?.folders.find(
+    (folder) => path.dirname(folder.path) === containerPath,
+  );
+  return { name: listed?.name ?? (await name), path: containerPath };
+}
+
+/**
+ * The name of the app a container belongs to. Its folder is the app's id with
+ * `~` for each dot, after `iCloud` or the developer's team: `iCloud~md~obsidian`
+ * is `md.obsidian`. An app's own id often runs on past its container's
+ * (`com.example.Recorder-for-iOS`), so any app whose id starts with it counts.
+ */
+async function appNameOf(container: string): Promise<string> {
+  const id = container
+    .replace(/^(iCloud|[A-Z0-9]{10})~/, "")
+    .replaceAll("~", ".")
+    .replaceAll('"', "");
+  try {
+    const { stdout } = await execFileAsync(
+      "/usr/bin/mdfind",
+      [
+        `kMDItemContentType == "com.apple.application-bundle" && kMDItemCFBundleIdentifier == "${id}*"c`,
+      ],
+      { timeout: 3000 },
+    );
+    // An app inside another app's bundle is a part of it, not the app.
+    const app = stdout
+      .split("\n")
+      .find(
+        (line) => line.endsWith(".app") && !line.slice(0, -4).includes(".app/"),
+      );
+    if (app) {
+      return path.basename(app, ".app");
+    }
+  } catch {
+    // Without Spotlight the id says what it can.
+  }
+  return nameFromId(id);
+}
+
+/** Words an id ends on that name a platform rather than the app: `app.example.ios`. */
+const PLATFORM_WORDS = new Set([
+  "app",
+  "ios",
+  "ipad",
+  "iphone",
+  "mac",
+  "macos",
+  "mobile",
+]);
+
+/**
+ * An app's id's last word that is not a platform's, as a name:
+ * `just-press-record` reads Just Press Record, and a word with capitals stays
+ * as it is.
+ */
+function nameFromId(id: string): string {
+  const words = id.split(".");
+  const last =
+    words.findLast((word) => !PLATFORM_WORDS.has(word.toLowerCase())) ??
+    words.at(-1) ??
+    id;
+  return last === last.toLowerCase()
+    ? last
+        .split(/[-_]/)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ")
+    : last;
 }

@@ -17,6 +17,7 @@ import {
   listComputerFolder,
 } from "../../lib/chat/computer";
 import { computerFileTitles } from "../../lib/chat/computer-titles";
+import { iCloudAppOf } from "../../lib/chat/icloud-drive";
 import {
   LocatedPathSchema,
   locateComputerPath,
@@ -130,6 +131,16 @@ const liveVolumes = base
     yield* volumeChanges(signal ?? new AbortController().signal);
   });
 
+/**
+ * The app an iCloud container a path is in belongs to, by the name the
+ * Finder shows it under in iCloud Drive; null for a path in no app's
+ * container. Never asks the person for anything.
+ */
+const iCloudApp = base
+  .input(z.object({ path: z.string() }))
+  .output(z.object({ name: z.string(), path: z.string() }).nullable())
+  .handler(async ({ input }) => (await iCloudAppOf(input.path)) ?? null);
+
 /** The disks, with how much of each is free. */
 const drives = base
   .output(ComputerDriveSchema.array())
@@ -159,6 +170,7 @@ const titles = base
 export const computer = {
   describe,
   drives,
+  iCloudApp,
   list,
   live: { list: liveList, volumes: liveVolumes },
   locate,

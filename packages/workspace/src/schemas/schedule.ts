@@ -7,14 +7,14 @@ import { DeviceIdSchema } from "./device-id";
  * (`LocalDateTime`, RFC 8984): `2026-12-07T08:00:00`. The seconds may be
  * left off.
  */
-export const LocalDateTimeSchema = z
+const LocalDateTimeSchema = z
   .string()
   .regex(
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/,
     "a date and time as 2026-12-07T08:00:00, with no zone",
   );
 
-export const WeekdaySchema = z.enum(["mo", "tu", "we", "th", "fr", "sa", "su"]);
+const WeekdaySchema = z.enum(["mo", "tu", "we", "th", "fr", "sa", "su"]);
 
 export type Weekday = z.output<typeof WeekdaySchema>;
 
@@ -23,7 +23,7 @@ export type Weekday = z.output<typeof WeekdaySchema>;
  * takes: how often, every how many, which days, hours and minutes, which of
  * those in each period, and an end as a count or a last date.
  */
-export const RecurrenceRuleSchema = z.object({
+const RecurrenceRuleSchema = z.object({
   byDay: z
     .array(
       z.object({

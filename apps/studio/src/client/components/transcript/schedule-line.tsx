@@ -11,7 +11,9 @@ import {
 import { rpcClient } from "@/client/rpc/client";
 import {
   type ChatId,
+  lastRunTime,
   nextRunTimes,
+  runsOften,
   type Schedule,
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -130,11 +132,15 @@ export function ScheduleLine({
   }
   const runs = nextRunTimes(schedule.rule, now, RUNS_LISTED);
   const next = runs[0];
+  // A schedule that runs more than hourly has to end, and says when.
+  const last = runsOften(schedule.rule, now)
+    ? lastRunTime(schedule.rule, now)
+    : undefined;
   const said = schedule.paused
     ? "Paused"
     : next === undefined
       ? "no runs left"
-      : `next ${runTimeWords(next, now)}`;
+      : `next ${runTimeWords(next, now)}${last === undefined ? "" : ` · ends ${runTimeWords(last, now)}`}`;
   return (
     <EndRow>
       <div className="flex h-7 items-center gap-3 text-[13px]">

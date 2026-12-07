@@ -2,10 +2,10 @@ import { type ScheduleRule, ScheduleRuleSchema } from "../../schemas/schedule";
 import { hasEnd, nextRunTimes, shortestGapMs } from "./run-times";
 
 /** The closest two runs of any schedule may come. */
-export const MIN_RUN_GAP_MS = 5 * 60_000;
+const MIN_RUN_GAP_MS = 5 * 60_000;
 
 /** Runs closer than this need the schedule to end. */
-export const OFTEN_RUN_GAP_MS = 60 * 60_000;
+const OFTEN_RUN_GAP_MS = 60 * 60_000;
 
 /** How many coming runs the gap between runs is read from. */
 const GAP_SAMPLE = 500;

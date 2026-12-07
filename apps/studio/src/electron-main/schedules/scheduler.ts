@@ -11,16 +11,16 @@ import {
 import ms from "ms";
 
 /** The longest the timer waits before it looks at the clock again. */
-export const MAX_TIMER_MS = ms("60 seconds");
+const MAX_TIMER_MS = ms("60 seconds");
 
 /** How far back a missed run time is still caught up after a sleep or a quit. */
-export const CATCH_UP_MS = ms("7 days");
+const CATCH_UP_MS = ms("7 days");
 
 /** The least time between two scheduled starts. */
-export const START_GAP_MS = ms("60 seconds");
+const START_GAP_MS = ms("60 seconds");
 
 /** How long the start queue waits before reading memory, or a dark wake, again. */
-export const RECHECK_MS = ms("30 seconds");
+const RECHECK_MS = ms("30 seconds");
 
 /** How long a run's turn may write nothing before it is interrupted. */
 export const HUNG_MS = ms("15 minutes");

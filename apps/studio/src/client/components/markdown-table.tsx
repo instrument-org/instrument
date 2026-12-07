@@ -5,7 +5,6 @@ import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { useSetAtom } from "jotai";
 import {
-  type CSSProperties,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -216,7 +215,6 @@ const copy = (rows: string[][], format?: TableCopyFormat) => {
  */
 export const MarkdownTable = ({
   children,
-  columns,
   expandable = true,
   hasBars = false,
   isPictures = false,
@@ -224,12 +222,6 @@ export const MarkdownTable = ({
   stack,
 }: {
   children?: ReactNode;
-  /**
-   * How many columns the table has, which sets how far past the prose
-   * measure it may grow (`--table-columns` in globals.css). Without it, the
-   * whole room.
-   */
-  columns?: number;
   /** False inside Quick Look, which is already this table with room. */
   expandable?: boolean;
   /** Whether to show the bars `rehypeTableShape` measured beside its amounts. */
@@ -522,12 +514,6 @@ export const MarkdownTable = ({
             data-narrow={narrow?.shape}
             data-pictures={isPictures || undefined}
             data-stack={stack}
-            style={
-              columns === undefined
-                ? undefined
-                : // A custom property, which CSSProperties does not name.
-                  ({ "--table-columns": columns } as CSSProperties)
-            }
           >
             {children}
           </table>

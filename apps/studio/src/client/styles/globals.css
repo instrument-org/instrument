@@ -2155,30 +2155,17 @@ code:has(> [data-stream-word]) {
    both gutters, which is what the floor subtracts to arrive back at the
    measure.
 
-   The cap is `--table-column-room` per column (`--table-columns`, which
-   `rehypeTableShape` counts), never under the measure and never over the
-   whole room, which the table reaches by taking the slack past the measure's
-   trailing edge and then the spacer's. Room past the measure is earned by
-   columns, not by text:
-   a column of sentences is as wide as its longest one, so a cap that text
-   could earn would give two columns of sentences the whole transcript and
-   lines of a hundred and more characters. Up to the cap the table is laid out
-   at its own width; past it the cells wrap.
+   The cap is the whole room, which the table reaches by taking the slack past
+   the measure's trailing edge and then the spacer's. Up to there the table is
+   laid out at its own width, each cell that wraps held to a line length of
+   its own (below); past it the cells wrap further.
    Scrolling is what is left when even the wrapped table does not fit, which is
    a table with too many columns rather than one with too much text. */
 .markdown-table-frame > table {
-  --table-column-room: 20rem;
-
   flex: 0 0 auto;
   width: max-content;
   min-width: calc(100% - 2 * var(--table-bleed));
-  max-width: min(
-    100%,
-    max(
-      calc(100% - 2 * var(--table-bleed)),
-      calc(var(--table-columns, 1000) * var(--table-column-room))
-    )
-  );
+  max-width: 100%;
   margin: 0;
 }
 
@@ -2249,6 +2236,21 @@ code:has(> [data-stream-word]) {
    the line it wrapped. A column name wraps, unless it is a file chip. */
 .markdown-table-frame > table :is(th, td)[data-short] {
   white-space: nowrap;
+}
+
+/* A cell that wraps keeps to a reading line length, so a column of sentences
+   is a column of lines rather than one line as wide as its longest sentence.
+   Chromium's table layout counts a cell's `max-width` when it sizes the
+   columns at the table's own width, so room past the measure goes to a table
+   with several columns of text, and a table of one long column stays near
+   the measure. Past the floor (a table narrower than the measure) the column
+   takes its share of the rest regardless. Not for a table of pictures, whose
+   columns are of one width (below). */
+.markdown-table-frame
+  > table:not([data-pictures])
+  :is(th, td):not([data-short]) {
+  max-width: 60ch;
+  text-wrap-style: pretty;
 }
 
 /* A link's label wraps as prose wherever it is (`InlineLink`), which a short
@@ -3282,6 +3284,7 @@ span[data-unbroken] > * {
       display: grid;
       grid-column: 1 / -1;
       grid-template-columns: subgrid;
+      max-width: none;
       padding: 0 !important;
       text-align: start !important;
       /* A value that wraps never leaves one word on its last line. */
@@ -3581,6 +3584,7 @@ span[data-unbroken] > * {
       display: grid;
       grid-column: 1 / -1;
       grid-template-columns: subgrid;
+      max-width: none;
       padding: 0 !important;
       text-align: start;
       /* A record is as narrow as the block gets, so a cell held to one line

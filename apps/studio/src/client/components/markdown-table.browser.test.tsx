@@ -12,7 +12,7 @@ const TRANSCRIPT = 880;
 const MEASURE = 480;
 
 /** A transcript with room beside the text column, the way a wide pane has. */
-async function renderWideTranscript(table?: ReactNode, columns?: number) {
+async function renderWideTranscript(table?: ReactNode) {
   await renderInBrowser(
     <div
       className="[--transcript-room:880px]"
@@ -20,7 +20,7 @@ async function renderWideTranscript(table?: ReactNode, columns?: number) {
       style={{ width: TRANSCRIPT }}
     >
       <div style={{ marginInline: "auto", width: MEASURE }}>
-        <MarkdownTable {...(columns === undefined ? {} : { columns })}>
+        <MarkdownTable>
           {table ?? (
             <>
               <thead>
@@ -131,10 +131,12 @@ test("a table wider than the room wraps into it rather than scrolling", async ()
       <tr>
         <td>Harborview Commons</td>
         <td>{sentence}</td>
+        <td>{sentence}</td>
         <td>$1.9M over</td>
       </tr>
       <tr>
         <td>The Annex</td>
+        <td>{sentence}</td>
         <td>{sentence}</td>
         <td>$1.1M under</td>
       </tr>
@@ -147,10 +149,10 @@ test("a table wider than the room wraps into it rather than scrolling", async ()
   expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth + 1);
 });
 
-test("a table of two columns of sentences grows past the measure by its columns alone", async () => {
+test("a column of sentences keeps a reading line length rather than taking the room", async () => {
   const sentence =
     "The only site where the whole program fits on a single floor, which is what the ground-floor teams asked for.";
-  const { element } = await renderWideTranscript(
+  const { element, frame } = await renderWideTranscript(
     <tbody>
       <tr>
         <td>Harborview Commons</td>
@@ -161,12 +163,11 @@ test("a table of two columns of sentences grows past the measure by its columns 
         <td>{sentence}</td>
       </tr>
     </tbody>,
-    2,
   );
 
-  // Two columns' room (20rem each) rather than the whole room, which the
-  // sentences alone would take.
-  expect(element.offsetWidth).toBe(2 * 20 * 16);
+  // Each sentence on one line would take the whole room; held to a line
+  // length, the table stops short of it.
+  expect(element.offsetWidth).toBeLessThan(frame.clientWidth);
 });
 
 test("a table a little wider than the measure grows right and keeps its leading edge", async () => {
@@ -249,18 +250,22 @@ test("offers no Open on a table that fits", async () => {
 
 test("offers Open on a table the transcript wraps", async () => {
   const notes =
-    "A note long enough that the column wraps inside the transcript, even past both of its gutters, but reads on one line in Quick Look";
+    "A note long enough that its column wraps at a line length of its own, three of which take more than the transcript has";
   const wide = await renderWideTranscript(
     <>
       <thead>
         <tr>
           <th>Plan</th>
           <th>Notes</th>
+          <th>Risks</th>
+          <th>Next</th>
         </tr>
       </thead>
       <tbody>
         <tr>
           <td>Team</td>
+          <td>{notes}</td>
+          <td>{notes}</td>
           <td>{notes}</td>
         </tr>
       </tbody>

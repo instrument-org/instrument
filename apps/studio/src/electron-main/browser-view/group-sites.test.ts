@@ -34,30 +34,35 @@ describe("groupSites", () => {
         visits: [
           {
             actor: "user",
+            appHomeOnly: false,
             at: at(10),
             count: 10,
             url: "https://app.tasky.example/today",
           },
           {
             actor: "agent",
+            appHomeOnly: false,
             at: at(14),
             count: 2,
             url: "https://tasky.example/",
           },
           {
             actor: "agent",
+            appHomeOnly: false,
             at: at(15),
             count: 1,
             url: "https://research.example/paper",
           },
           {
             actor: "user",
+            appHomeOnly: false,
             at: at(7),
             count: 1,
             url: "https://news.shop.co.uk/a",
           },
           {
             actor: "user",
+            appHomeOnly: false,
             at: at(13),
             count: 1,
             url: "file:///Users/me/a.html",
@@ -157,43 +162,34 @@ describe("groupSites", () => {
 });
 
 describe("usedByUser", () => {
-  it("takes the user's pages, and site data on every site but one only agents visited", () => {
+  it("takes the user's pages, leaving out agents' and ones opened only from their app", () => {
     expect(
       usedByUser({
-        siteData: [
-          // Visited by both.
-          { kind: "Local Storage", origin: "https://app.tasky.example" },
-          // Visited by agents alone, on another of its hosts.
-          { kind: "IndexedDB", origin: "https://www.research.example" },
-          // Never visited.
-          { kind: "Local Storage", origin: "https://www.notes.example" },
-        ],
         visits: [
           {
             actor: "user",
+            appHomeOnly: false,
             at: at(10),
             count: 1,
             url: "https://app.tasky.example/today",
           },
           {
             actor: "agent",
+            appHomeOnly: false,
             at: at(11),
-            count: 1,
-            url: "https://tasky.example/pricing",
-          },
-          {
-            actor: "agent",
-            at: at(12),
             count: 3,
             url: "https://research.example/paper",
           },
+          {
+            actor: "user",
+            appHomeOnly: true,
+            at: at(12),
+            count: 1,
+            url: "https://video.example/app/",
+          },
         ],
       }),
-    ).toEqual([
-      { address: "https://app.tasky.example/today", at: at(10) },
-      { address: "https://app.tasky.example" },
-      { address: "https://www.notes.example" },
-    ]);
+    ).toEqual([{ address: "https://app.tasky.example/today", at: at(10) }]);
   });
 });
 

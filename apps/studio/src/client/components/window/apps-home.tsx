@@ -48,6 +48,7 @@ import {
 } from "@/client/components/window/app-website";
 import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
+import { noteAppHomePage } from "@/client/hooks/use-browser-history";
 import { useFindTarget } from "@/client/hooks/use-find-target";
 import {
   useOpenGestures,
@@ -1353,17 +1354,37 @@ function useAppPress({
       shortcut: { href, title: name },
     };
   }
+  // Opening the site from here is no sign the person uses the service, so
+  // history keeps it out of the Apps page's suggestions.
+  const clicks = opens.opening(() => {
+    opens.primary?.run();
+  });
+  const destinations = opens.destinations.map((destination) => ({
+    ...destination,
+    run: () => {
+      noteAppHomePage(website);
+      destination.run();
+    },
+  }));
   return {
-    clicks: opens.opening(() => {
-      opens.primary?.run();
-    }),
-    destinations: opens.destinations,
+    clicks: {
+      ...clicks,
+      onAuxClick: (event: Parameters<typeof clicks.onAuxClick>[0]) => {
+        noteAppHomePage(website);
+        clicks.onAuxClick(event);
+      },
+      onClick: (event: Parameters<typeof clicks.onClick>[0]) => {
+        noteAppHomePage(website);
+        clicks.onClick(event);
+      },
+    },
+    destinations,
     manage: onOpen,
     onContextMenu: (event: React.MouseEvent) => {
       event.preventDefault();
       // Info is the row that says what a thing is; for an app, its page.
       showOpenMenu(event, [
-        ...opens.destinations,
+        ...destinations,
         { id: "info", label: "Manage", run: onOpen, startsGroup: true },
       ]);
     },

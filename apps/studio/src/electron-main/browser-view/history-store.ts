@@ -32,9 +32,11 @@ export type HistoryActor = "agent" | "user";
 /**
  * How the visit came about, the core of Chromium's page transition: `typed`
  * from the address field or a bookmark, `back_forward` a step through the
- * tab's own history, `link` everything else a page or the app did.
+ * tab's own history, `app_home` a service's own site opened from its app in
+ * Instrument (its page, or its row on the Apps page), `link` everything else
+ * a page or the app did.
  */
-export type HistoryTransition = "back_forward" | "link" | "typed";
+export type HistoryTransition = "app_home" | "back_forward" | "link" | "typed";
 
 /**
  * Why a visit is kept out of history, or null when it is not: `redirect` a
@@ -78,6 +80,8 @@ export interface HistoryPage {
 /** A page visited, by the person or an agent: how many times and when last, in epoch ms. */
 interface VisitedPage {
   actor: HistoryActor;
+  /** Whether every one of these visits opened the page from its app in Instrument (`app_home`). */
+  appHomeOnly: boolean;
   at: number;
   count: number;
   url: string;
@@ -218,6 +222,7 @@ UPDATE urls SET
 export type HistoryStore = ReturnType<typeof createHistoryStore>;
 
 const TRANSITIONS: readonly HistoryTransition[] = [
+  "app_home",
   "back_forward",
   "link",
   "typed",
@@ -714,11 +719,12 @@ export function createHistoryStore(file: string) {
     visitedPages(): readonly VisitedPage[] {
       visited ??= database
         .prepare(
-          "SELECT urls.url AS url, visits.actor AS actor, count(*) AS count, max(visits.at) AS at FROM visits JOIN urls ON urls.id = visits.url_id WHERE visits.hidden_by IS NULL GROUP BY urls.id, visits.actor",
+          "SELECT urls.url AS url, visits.actor AS actor, count(*) AS count, max(visits.at) AS at, min(visits.transition = 'app_home') AS app_home_only FROM visits JOIN urls ON urls.id = visits.url_id WHERE visits.hidden_by IS NULL GROUP BY urls.id, visits.actor",
         )
         .all()
         .map((row) => ({
           actor: row.actor === "agent" ? "agent" : "user",
+          appHomeOnly: Number(row.app_home_only) === 1,
           at: Number(row.at),
           count: Number(row.count),
           url: String(row.url),

@@ -30,6 +30,7 @@ vi.mock("@/client/rpc/client", () => {
   });
   return {
     rpcClient: {
+      history: { noteAppHomePage: { call: () => Promise.resolve() } },
       apps: {
         catalogByMeaning: {
           queryOptions: () => ({

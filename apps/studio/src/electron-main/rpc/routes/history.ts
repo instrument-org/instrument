@@ -1,4 +1,5 @@
 import {
+  noteAppHome,
   noteHttpsByDefault as noteHttpsMark,
   noteTyped,
 } from "@/electron-main/browser-view/history-intents";
@@ -91,6 +92,17 @@ const noteTypedPage = base
   .input(z.object({ url: z.string() }))
   .handler(({ input }) => {
     noteTyped(input.url);
+  });
+
+/**
+ * Tells history the person is opening a service's own site from its app in
+ * Instrument, which the Apps page's suggestions don't count as using it.
+ * Said before the load starts.
+ */
+const noteAppHomePage = base
+  .input(z.object({ url: z.string() }))
+  .handler(({ input }) => {
+    noteAppHome(input.url);
   });
 
 /**
@@ -261,6 +273,7 @@ export const history = {
   fieldPicks,
   live,
   noteFieldPicked,
+  noteAppHomePage,
   noteFileOpened,
   noteHttpsByDefault,
   noteSearchPicked,

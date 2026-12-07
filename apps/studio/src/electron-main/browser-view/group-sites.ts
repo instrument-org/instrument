@@ -18,6 +18,8 @@ export interface SiteReads {
   /** Pages visited, by address and who visited them: how often and when last. */
   visits: readonly {
     actor: "agent" | "user";
+    /** Whether every one of these visits opened the page from its app in Instrument. */
+    appHomeOnly: boolean;
     at: number;
     count: number;
     url: string;
@@ -136,37 +138,15 @@ export function groupSites(reads: SiteReads): BrowserSite[] {
 
 /**
  * What the user used in the in-app browser, for the directory's services
- * the Apps page offers from it: the pages they visited, each with when last,
- * and the origins keeping site data, save on a site only agents visited:
- * agents browse in the same profile, so that data is their work. Data on a
- * site with no visits at all stays.
+ * the Apps page offers from it: the pages they visited, each with when last.
+ * An agent's visits are its work, a page opened only from its app in
+ * Instrument was looked at rather than used, and site data alone can't say
+ * who browsed there, so none of those count.
  */
 export function usedByUser({
-  siteData,
   visits,
-}: Pick<SiteReads, "siteData" | "visits">): UsedAddress[] {
-  const siteOf = (address: string) => {
-    const host = URL.parse(address)?.hostname;
-    return host ? siteOfHost(host) : undefined;
-  };
-  const visitedBy = { agent: new Set<string>(), user: new Set<string>() };
-  for (const { actor, url } of visits) {
-    const site = siteOf(url);
-    if (site !== undefined) {
-      visitedBy[actor].add(site);
-    }
-  }
-  return [
-    ...visits
-      .filter(({ actor }) => actor === "user")
-      .map(({ at, url }) => ({ address: url, at })),
-    ...siteData.flatMap(({ origin }) => {
-      const site = siteOf(origin);
-      return site !== undefined &&
-        visitedBy.agent.has(site) &&
-        !visitedBy.user.has(site)
-        ? []
-        : [{ address: origin }];
-    }),
-  ];
+}: Pick<SiteReads, "visits">): UsedAddress[] {
+  return visits
+    .filter((visit) => visit.actor === "user" && !visit.appHomeOnly)
+    .map(({ at, url }) => ({ address: url, at }));
 }

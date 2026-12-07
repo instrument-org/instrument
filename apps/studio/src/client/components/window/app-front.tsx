@@ -72,6 +72,7 @@ import {
 } from "@/client/components/window/site-sign-in";
 import { useTabSurface } from "@/client/components/window/tab-surface";
 import { signInsWaitingAtom } from "@/client/components/window/use-sign-in-landing";
+import { noteAppHomePage } from "@/client/hooks/use-browser-history";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
@@ -380,6 +381,7 @@ export function AppFront({
     if (macApp !== undefined) {
       openMacApp.mutate({ bundleId: macApp });
     } else if (home && browser) {
+      noteAppHomePage(home);
       openPage(home);
     }
   };
@@ -536,6 +538,7 @@ export function AppFront({
                     isSeveral && each.home !== undefined && browser
                       ? () => {
                           if (each.home !== undefined) {
+                            noteAppHomePage(each.home);
                             openPage(each.home);
                           }
                         }

@@ -532,12 +532,11 @@ const catalogByMeaning = base
 /**
  * The directory's services the person uses in the in-app browser, most
  * recently used first, each by its slug and the host it was used on: read
- * from the history and the browser profile when the Apps page asks, never
- * as pages load.
+ * from the history when the Apps page asks, never as pages load.
  */
 const fromBrowser = base
   .output(z.array(z.object({ host: z.string(), slug: z.string() })))
-  .handler(async () => catalogEntriesFromBrowser(await usedInBrowser()));
+  .handler(() => catalogEntriesFromBrowser(usedInBrowser()));
 
 /**
  * The directory's services whose app for macOS is installed here, most used

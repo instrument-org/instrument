@@ -98,6 +98,8 @@ export interface RecorderDeps {
   takeRestored: (urls: readonly string[]) => boolean;
   /** Whether the person typed this page in the address field or opened it from a bookmark, consuming the mark. */
   takeTyped: (urls: readonly string[]) => boolean;
+  /** Whether the person opened this page from its app in Instrument, consuming the mark. */
+  takeAppHome: (urls: readonly string[]) => boolean;
 }
 
 interface Start {
@@ -117,6 +119,7 @@ interface Current {
   chain: number[];
   /** The server redirect hops that led to this visit. */
   hops: Hop[];
+  transition: HistoryTransition;
   url: string;
   visitId: number;
 }
@@ -169,6 +172,7 @@ export function createTabRecorder(deps: RecorderDeps) {
     }
     const actor = deps.actorSince(start?.at ?? deps.now());
     const typed = actor === "user" && deps.takeTyped(urls);
+    const appHome = actor === "user" && !typed && deps.takeAppHome(urls);
     const hiddenBy: HiddenBy | undefined =
       (start?.isSignIn ?? inSignIn())
         ? "sign-in"
@@ -179,8 +183,16 @@ export function createTabRecorder(deps: RecorderDeps) {
     if (replaced) {
       deps.sink.hideVisit(replaced.visitId, "redirect");
     }
+    // A page that moves itself on from a site opened from its app is still
+    // that opening.
     const transition: HistoryTransition =
-      kind === "history-step" ? "back_forward" : typed ? "typed" : "link";
+      kind === "history-step"
+        ? "back_forward"
+        : typed
+          ? "typed"
+          : appHome || replaced?.transition === "app_home"
+            ? "app_home"
+            : "link";
     const at = deps.now();
     const hopUrls = [
       ...new Set(
@@ -219,6 +231,7 @@ export function createTabRecorder(deps: RecorderDeps) {
         visitId,
       ],
       hops,
+      transition,
       url,
       visitId,
     };

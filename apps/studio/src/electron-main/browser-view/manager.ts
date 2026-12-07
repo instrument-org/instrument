@@ -115,6 +115,7 @@ import {
   noteTyped,
   signInAt,
   signInPending,
+  takeAppHome,
   takeHttpsByDefault,
   takeRestored,
   takeTyped,
@@ -2763,6 +2764,7 @@ function recordHistory(entry: BrowserEntry, guest: WebContents): TabRecorder {
         signInAt,
         signInPending,
         sink: getHistoryStore(),
+        takeAppHome,
         takeRestored: (urls) => takeRestored(targetId, urls),
         takeTyped,
       });

@@ -108,13 +108,14 @@ export function toHistoryItem(page: PersonPage): ChromeHistoryItem {
 }
 
 /**
- * A visit's transition as Chrome names it. The history keeps three, which
+ * A visit's transition as Chrome names it. The history keeps four, which
  * map as closely as what it records allows:
  *
  * - `typed` (the address field, or a bookmark) is `typed`. Chrome says
  *   `auto_bookmark` for a bookmark, which the history does not tell apart.
  * - `link` (a link, a page moving itself, a client redirect, the app or an
- *   agent opening a page) is `link`. Chrome's `form_submit`, `generated`,
+ *   agent opening a page) is `link`, and so is `app_home`, a service's site
+ *   opened from its app. Chrome's `form_submit`, `generated`,
  *   `keyword`, `keyword_generated` and `auto_toplevel` all land here, since
  *   nothing records them.
  * - `back_forward` is a qualifier in Chrome, not a transition: a step keeps
@@ -134,6 +135,7 @@ export function chromeTransition(
     case "typed": {
       return "typed";
     }
+    case "app_home":
     case "link": {
       return "link";
     }

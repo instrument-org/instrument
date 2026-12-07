@@ -26,6 +26,7 @@ function tab({
   let now = 1_000_000;
   const store = createHistoryStore(":memory:");
   const typed = new Set<string>();
+  const appHomes = new Set<string>();
   const restored = new Set<string>();
   const take = (marks: Set<string>) => (urls: readonly string[]) => {
     const hit = urls.find((url) => marks.has(url));
@@ -43,6 +44,7 @@ function tab({
     signInAt: (url) => (signIn && url === signIn.url ? signIn.slug : undefined),
     signInPending: () => signIn?.pending() ?? false,
     sink: store,
+    takeAppHome: take(appHomes),
     takeRestored: take(restored),
     takeTyped: take(typed),
   });
@@ -90,6 +92,11 @@ function tab({
     recorder.settle(list());
   };
   return {
+    /** A service's site opened from its app in Instrument. */
+    appHome(url: string, options?: { redirects?: string[] }) {
+      appHomes.add(url);
+      crossDocument(url, options);
+    },
     advance(ms: number) {
       now += ms;
     },
@@ -360,6 +367,29 @@ describe("history recorder", () => {
     browser.go("https://agent.test/");
     expect(browser.recent()).toEqual([
       { title: "Found it", url: "https://agent.test/", visits: 1 },
+    ]);
+  });
+
+  it("marks a site opened from its app through its redirects, and counts the next page as the person's own", () => {
+    const browser = tab();
+    browser.appHome("https://app.klingai.com/", {
+      redirects: ["https://app.klingai.com/global/", "https://kling.ai/app/"],
+    });
+    browser.advance(1000);
+    browser.replace("https://kling.ai/app/home");
+    browser.advance(1000);
+    browser.go("https://kling.ai/app/video/new");
+    expect(
+      browser.store
+        .visitedPages()
+        .map(({ appHomeOnly, url }) => ({ appHomeOnly, url })),
+    ).toEqual([
+      { appHomeOnly: true, url: "https://kling.ai/app/home" },
+      { appHomeOnly: false, url: "https://kling.ai/app/video/new" },
+    ]);
+    expect(browser.recent().map(({ url }) => url)).toEqual([
+      "https://kling.ai/app/video/new",
+      "https://kling.ai/app/home",
     ]);
   });
 

@@ -131,9 +131,6 @@ export async function browserSites(): Promise<BrowserSite[]> {
  * What the person used in the in-app browser, for the directory's services
  * the Apps page offers from it (`usedByUser`).
  */
-export async function usedInBrowser(): Promise<UsedAddress[]> {
-  return usedByUser({
-    siteData: await siteDataOrigins(getBrowserSessionDir()),
-    visits: getHistoryStore().visitedPages(),
-  });
+export function usedInBrowser(): UsedAddress[] {
+  return usedByUser({ visits: getHistoryStore().visitedPages() });
 }

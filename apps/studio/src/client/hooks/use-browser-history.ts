@@ -68,7 +68,20 @@ export function useCompletionPages({
  * completions. Said before the page loads.
  */
 export function noteTypedPage(url: string) {
-  void rpcClient.history.noteTypedPage.call({ url }).catch(() => null);
+  void rpcClient.history.noteTypedPage.call({ url }).catch(() => {
+    // A lost mark only records the visit as a link; the page opens as asked.
+  });
+}
+
+/**
+ * Tells history the person is opening a service's own site from its app in
+ * Instrument, which the Apps page's suggestions don't count as using it.
+ * Said before the page loads.
+ */
+export function noteAppHomePage(url: string) {
+  void rpcClient.history.noteAppHomePage.call({ url }).catch(() => {
+    // A lost mark only records the visit as a link; the page opens as asked.
+  });
 }
 
 /**

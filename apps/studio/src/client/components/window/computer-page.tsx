@@ -758,14 +758,9 @@ export function ComputerPage({
   return (
     // A container, so the places give the folder their room when the tab is
     // narrow: below it they stand over the folder, behind a toggle at the
-    // head of the tab's row. In a tab it draws the rule under the tab's
-    // row, which a screen's row leaves to what is under it, so the places'
-    // and the columns' edges meet a line.
+    // head of the tab's row.
     <div
-      className={cn(
-        "@container/finder relative flex h-full min-h-0",
-        rowTail && "border-t border-border",
-      )}
+      className="@container/finder relative flex h-full min-h-0"
       ref={(element) => {
         frameRef.current = element;
         setFrame(element);

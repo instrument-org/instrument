@@ -255,6 +255,11 @@ export function serveGuides({
           words: call.words,
         });
         await setStep(guide.id, call.step, { chat: started, checked: false });
+        // The chat is this step's now, so the step it continues is done
+        // rather than showing where the chat stands.
+        if (call.continues && call.continues !== call.step && chat) {
+          await setStep(guide.id, call.continues, { checked: true });
+        }
         log.info(
           `guide step started guide=${guide.id} step=${call.step} byAgent=${String(leave === "agent")}`,
         );

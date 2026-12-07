@@ -437,9 +437,10 @@
     "license": "trademark"
   },
   "bank-of-america": {
-    "source": "app-store",
-    "id": 284847138,
-    "license": "trademark"
+    "source": "thesvg",
+    "path": "icons/bank-of-america/default.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "CC0-1.0"
   },
   "barnes-and-noble": {
     "source": "app-store",
@@ -1330,9 +1331,10 @@
     "license": "trademark"
   },
   "ebay": {
-    "source": "app-store",
-    "id": 282614216,
-    "license": "trademark"
+    "source": "svgl",
+    "path": "ebay.svg",
+    "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+    "license": "MIT"
   },
   "ecobee": {
     "source": "app-store",
@@ -2159,9 +2161,10 @@
     "license": "trademark"
   },
   "honda": {
-    "source": "app-store",
-    "id": 1508109148,
-    "license": "trademark"
+    "source": "thesvg",
+    "path": "icons/honda/mono.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "CC0-1.0"
   },
   "hoopla": {
     "source": "app-store",
@@ -2246,10 +2249,10 @@
     "license": "trademark"
   },
   "ifttt": {
-    "source": "app-store",
-    "id": 660944635,
-    "license": "trademark",
-    "override": "logos and thesvg carry only the bare wordmark"
+    "source": "thesvg",
+    "path": "icons/ifttt/default.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "CC0-1.0"
   },
   "iheart": {
     "source": "app-store",
@@ -2283,9 +2286,10 @@
     "license": "CC0-1.0"
   },
   "indeed": {
-    "source": "app-store",
-    "id": 309735670,
-    "license": "trademark"
+    "source": "thesvg",
+    "path": "icons/indeed/default.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "CC0-1.0"
   },
   "insight-timer": {
     "source": "app-store",
@@ -2613,9 +2617,10 @@
     "license": "trademark"
   },
   "luma-ai": {
-    "source": "app-store",
-    "id": 6478852867,
-    "license": "trademark"
+    "source": "thesvg",
+    "path": "icons/luma/color.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "MIT"
   },
   "lumosity": {
     "source": "app-store",
@@ -3014,9 +3019,10 @@
     "license": "trademark"
   },
   "nissan-usa": {
-    "source": "app-store",
-    "id": 407814405,
-    "license": "trademark"
+    "source": "thesvg",
+    "path": "icons/nissan/default.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "CC0-1.0"
   },
   "nordpass": {
     "source": "app-store",
@@ -3182,9 +3188,10 @@
     "license": "MIT"
   },
   "overleaf": {
-    "source": "site",
-    "url": "https://cdn.overleaf.com/apple-touch-icon.png",
-    "license": "trademark"
+    "source": "thesvg",
+    "path": "icons/overleaf/default.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "CC0-1.0"
   },
   "oxylabs": {
     "source": "site",
@@ -3220,9 +3227,10 @@
     "license": "trademark"
   },
   "pandora": {
-    "source": "app-store",
-    "id": 284035177,
-    "license": "trademark"
+    "source": "thesvg",
+    "path": "icons/pandora/default.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "CC0-1.0"
   },
   "panera-bread": {
     "source": "app-store",
@@ -4771,9 +4779,10 @@
     "license": "trademark"
   },
   "vsco": {
-    "source": "app-store",
-    "id": 588013838,
-    "license": "trademark"
+    "source": "thesvg",
+    "path": "icons/vsco/default.svg",
+    "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+    "license": "CC0-1.0"
   },
   "wakatime": {
     "source": "svgl",

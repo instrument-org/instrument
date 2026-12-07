@@ -24,9 +24,9 @@ export interface TurnEnd {
  *
  * - Its message is in the session whose turn ended: the turn it started is
  *   over, so the draft is finished. Not while that turn's Stop asked to take
- *   back a message nothing answered and this is that message: the take-back
- *   decides it once the turn has wound down, and the window it answers
- *   gives the draft back.
+ *   back the messages nothing answered and this is one of them: the
+ *   take-back decides it once the turn has wound down, and the window it
+ *   answers gives the draft back.
  * - Its message is in another session: that turn is not this one, so the
  *   draft waits for its own.
  * - Its message is not in the chat at all, taken back or the chat gone: the

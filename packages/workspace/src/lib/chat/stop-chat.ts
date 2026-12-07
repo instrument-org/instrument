@@ -114,7 +114,7 @@ export async function stopChat(
   // with them, unanswered, so it neither keeps the chat waiting nor
   // starts them again when answered.
   const closing = closeAsksOf(chatId, sessionId);
-  const takenBack =
+  const taken =
     takeBack && stopsOwnTurn && chatSessionId !== undefined
       ? await takeBackUnanswered({ chatId, sessionId: chatSessionId })
       : undefined;
@@ -122,7 +122,7 @@ export async function stopChat(
     closing,
     // The chat says the user stopped it until a turn starts after the
     // Stop, however far its turn had got, before it began included.
-    (stopsOwnTurn || closesQuestions) && takenBack === undefined
+    (stopsOwnTurn || closesQuestions) && (taken?.leavesWork ?? true)
       ? markChatStopped(chatId, pressedAt)
       : undefined,
   ]);
@@ -133,5 +133,5 @@ export async function stopChat(
       captureException,
     );
   }
-  return takenBack ? { takenBack } : {};
+  return taken ? { takenBack: { draftIds: taken.draftIds } } : {};
 }

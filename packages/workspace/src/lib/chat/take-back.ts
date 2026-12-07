@@ -17,33 +17,35 @@ import { joinedMidTurn } from "./mid-turn";
 const WIND_DOWN_MS = 15_000;
 
 /**
- * A message the person's Stop took back, by the draft it was sent from: the
- * draft is kept, folder and all, until its message is answered, so taking
- * the message back is giving the person that draft again.
+ * Messages taken back, by the drafts they were sent from, oldest first: a
+ * draft is kept, folder and all, until its message is answered, so taking a
+ * message back is giving the person that draft again.
  */
 export interface TakenBack {
-  draftId: string;
+  draftIds: string[];
 }
 
 /**
- * The message a Stop pressed now would take back, with what goes with it: the
- * person's newest message in the session, when the model has not answered it.
+ * The messages a Stop pressed now would take back, oldest first, with what
+ * goes with them: those the person typed since the model last answered.
  *
- * Answered is any words or any tool call in a reply since the last message
- * the person typed; reasoning alone is not, since nothing of it stays on
- * screen. It is the only message the person typed since the last answer, so
- * taking it back leaves no other request unanswered, and it started its turn
- * rather than joining one already at work, whose Stop ends more than this
- * message. A note the app wrote (a task finishing, a sign-in) is no answer
- * and stays where it is, and so does what the app told the agent as the
- * chat began.
+ * Answered is any words or any tool call in a reply; reasoning alone is not,
+ * since nothing of it stays on screen. That is the message that started the
+ * turn, when nothing answered it yet, and the ones queued behind it. A
+ * message that joined a turn already at work stays, since the agent read it
+ * and its Stop ends more than that message. A note the app wrote (a task
+ * finishing, a sign-in) is no answer and stays where it is, and so does what
+ * the app told the agent as the chat began.
  */
-export function unansweredMessage(
+export function unansweredMessages(
   history: readonly SessionMessage.WithParts[],
   sessionId: StoreId.Session,
 ):
   | undefined
-  | { message: SessionMessage.UserWithParts; takesOut: StoreId.Message[] } {
+  | {
+      messages: SessionMessage.UserWithParts[];
+      takesOut: StoreId.Message[];
+    } {
   const own = history.filter(
     (message) => message.metadata.sessionId === sessionId,
   );
@@ -60,27 +62,34 @@ export function unansweredMessage(
     (message): message is SessionMessage.UserWithParts =>
       message.role === "user" && isTypedByUser(message),
   );
-  const [message] = typed;
-  if (message === undefined || typed.length > 1 || joinedMidTurn(message)) {
+  const messages = typed.filter((message) => !joinedMidTurn(message));
+  const [first] = messages;
+  if (first === undefined) {
     return undefined;
   }
-  const from = since.indexOf(message);
   return {
-    message,
+    messages,
     takesOut: since
-      .slice(from)
-      .filter((each) => each === message || each.role === "assistant")
+      .slice(since.indexOf(first))
+      .filter(
+        (each) =>
+          each.role === "assistant" ||
+          messages.some((message) => message === each),
+      )
       .map(({ id }) => id),
   };
 }
 
 /**
- * Takes back the chat's message its Stop reached before the model answered
- * it: once the stopped turn has wound down, the message and the empty reply
- * under it go from the session, as a retraction every device reads, and the
- * draft it was sent from is answered for the window to give back. Nothing
- * when the model had answered it, the turn is still stopping after a while,
- * or the message came from no draft, which has nothing to give back.
+ * Takes back the chat's messages its Stop reached before the model answered
+ * them (`unansweredMessages`): once the stopped turn has wound down, they and
+ * the empty reply under them go from the session, as a retraction every
+ * device reads, and the drafts they were sent from are answered for the
+ * window to give back. Nothing when the model had answered, the turn is still
+ * stopping after a while, or no message came from a draft, which leaves
+ * nothing to give back; a message from no draft stays where it is.
+ * `leavesWork` when what the stopped turn did stays above them, which the
+ * chat still says was stopped.
  */
 export async function takeBackUnanswered({
   chatId,
@@ -88,7 +97,7 @@ export async function takeBackUnanswered({
 }: {
   chatId: ChatId;
   sessionId: StoreId.Session;
-}): Promise<TakenBack | undefined> {
+}): Promise<(TakenBack & { leavesWork: boolean }) | undefined> {
   const until = Date.now() + WIND_DOWN_MS;
   while (isWorking(chatId, sessionId)) {
     if (Date.now() > until) {
@@ -100,18 +109,40 @@ export async function takeBackUnanswered({
   if (history.isErr()) {
     return undefined;
   }
-  const found = unansweredMessage(history.value, sessionId);
-  const draftId = found?.message.metadata.fromDraft;
-  if (found === undefined || draftId === undefined) {
+  const found = unansweredMessages(history.value, sessionId);
+  const fromDrafts = (found?.messages ?? []).filter(
+    (message) => message.metadata.fromDraft !== undefined,
+  );
+  if (found === undefined || fromDrafts.length === 0) {
     return undefined;
   }
+  const kept = new Set(
+    found.messages
+      .filter((message) => !fromDrafts.includes(message))
+      .map(({ id }) => id),
+  );
+  const messageIds = found.takesOut.filter((id) => !kept.has(id));
   const retracted = await retractKeepingRollover({
     chatId,
     history: history.value,
-    messageIds: found.takesOut,
+    messageIds,
     sessionId,
   });
-  return retracted.isOk() ? { draftId } : undefined;
+  const left = history.value.findLast(
+    (message) =>
+      message.metadata.sessionId === sessionId &&
+      !messageIds.includes(message.id) &&
+      (message.role === "assistant" || message.role === "user"),
+  );
+  return retracted.isOk()
+    ? {
+        draftIds: fromDrafts.flatMap(({ metadata }) =>
+          metadata.fromDraft === undefined ? [] : [metadata.fromDraft],
+        ),
+        leavesWork:
+          left?.role === "assistant" && left.metadata.finishReason !== "stop",
+      }
+    : undefined;
 }
 
 /**
@@ -217,5 +248,5 @@ export async function takeBackQueued({
     sessionRef.getSnapshot().context.sessionId,
     [messageId],
   );
-  return retracted.isOk() ? { draftId } : undefined;
+  return retracted.isOk() ? { draftIds: [draftId] } : undefined;
 }

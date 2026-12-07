@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { unansweredMessage } from "../chat/take-back";
+import { unansweredMessages } from "../chat/take-back";
 import { chatDir } from "../record-folders";
 import { type FoldedChat } from "../records/fold";
 import { foldChatInFolder } from "../records/fold-folder";
@@ -163,7 +163,7 @@ async function draftsSentInto(dir: string): Promise<Set<string> | string> {
 
 /** Where a draft's message stands in its chat: the session it is in, and whether a Stop now would take it back. */
 export interface DraftMessage {
-  /** It is the message {@link unansweredMessage} names: nothing has answered it. */
+  /** It is one of the messages {@link unansweredMessages} names: nothing has answered it. */
   isUnanswered: boolean;
   sessionId: StoreId.Session;
 }
@@ -200,14 +200,15 @@ export async function draftMessagesInFolder(
   }
   const found = new Map<string, DraftMessage>();
   for (const session of chat.sessions) {
-    const waiting = unansweredMessage(session.messages, session.id)?.message;
+    const waiting =
+      unansweredMessages(session.messages, session.id)?.messages ?? [];
     for (const message of session.messages) {
       if (
         message.role === "user" &&
         typeof message.metadata.fromDraft === "string"
       ) {
         found.set(message.metadata.fromDraft, {
-          isUnanswered: message === waiting,
+          isUnanswered: waiting.some((each) => each === message),
           sessionId: session.id,
         });
       }

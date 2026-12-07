@@ -21,7 +21,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { MID_TURN_NOTE } from "./chat/mid-turn";
 import { latestStepIn } from "./chat/step-label";
-import { retractKeepingRollover, unansweredMessage } from "./chat/take-back";
+import { retractKeepingRollover, unansweredMessages } from "./chat/take-back";
 import { liveMessages } from "./chat/activity";
 import { ChatReads } from "./chat-reads";
 import { handoffNotesDir, handoffNotesPath } from "./chat-dir-utils";
@@ -2077,7 +2077,7 @@ describe("prepareModelMessages", () => {
         const history = (
           await ChatReads.history({ chatId, sessionId })
         )._unsafeUnwrap();
-        const found = unansweredMessage(history, sessionId);
+        const found = unansweredMessages(history, sessionId);
         (
           await retractKeepingRollover({
             chatId,

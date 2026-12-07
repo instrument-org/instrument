@@ -19,7 +19,7 @@ import { foldChatInFolder } from "../records/fold-folder";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { MID_TURN_NOTE } from "./mid-turn";
 import { chatById } from "./chats";
-import { unansweredMessage } from "./take-back";
+import { unansweredMessages } from "./take-back";
 
 /** The sessions whose turn is at work, until a stop reaches them. */
 const working = new Set<StoreId.Session>();
@@ -161,11 +161,13 @@ describe("the message a Stop takes back", () => {
     ],
   ])("after %s: %s", (_name, after, takes) => {
     const message = typed(sessionId, "two");
-    const found = unansweredMessage(
+    const found = unansweredMessages(
       [...answered, message, ...after],
       sessionId,
     );
-    expect(found?.message.id).toBe(takes ? message.id : undefined);
+    expect(found?.messages.map(({ id }) => id)).toEqual(
+      takes ? [message.id] : undefined,
+    );
   });
 
   it("takes out the message and the replies under it, and leaves the app's notes", () => {
@@ -173,7 +175,7 @@ describe("the message a Stop takes back", () => {
     const empty = reply(sessionId, [thought]);
     const note = taskNote(sessionId);
 
-    const found = unansweredMessage(
+    const found = unansweredMessages(
       [...answered, message, empty, note],
       sessionId,
     );
@@ -181,26 +183,33 @@ describe("the message a Stop takes back", () => {
     expect(found?.takesOut).toEqual([message.id, empty.id]);
   });
 
-  it("takes nothing back when two messages wait unanswered", () => {
-    expect(
-      unansweredMessage(
-        [...answered, typed(sessionId, "two"), typed(sessionId, "three")],
-        sessionId,
-      ),
-    ).toBeUndefined();
+  it("takes back every message waiting unanswered, oldest first", () => {
+    const two = typed(sessionId, "two");
+    const three = typed(sessionId, "three");
+    const empty = reply(sessionId, [thought]);
+
+    const found = unansweredMessages(
+      [...answered, two, empty, three],
+      sessionId,
+    );
+
+    expect(found?.messages.map(({ id }) => id)).toEqual([two.id, three.id]);
+    expect(found?.takesOut).toEqual([two.id, empty.id, three.id]);
   });
 
   it("takes nothing back of a message that joined a turn at work", () => {
     const joined = typed(sessionId, "and this", [
       { data: { text: MID_TURN_NOTE }, type: "data-intent" },
     ]);
-    expect(unansweredMessage([...answered, joined], sessionId)).toBeUndefined();
+    expect(
+      unansweredMessages([...answered, joined], sessionId),
+    ).toBeUndefined();
   });
 
   it("takes nothing back where no message of the person's waits", () => {
-    expect(unansweredMessage(answered, sessionId)).toBeUndefined();
+    expect(unansweredMessages(answered, sessionId)).toBeUndefined();
     expect(
-      unansweredMessage([...answered, taskNote(sessionId)], sessionId),
+      unansweredMessages([...answered, taskNote(sessionId)], sessionId),
     ).toBeUndefined();
   });
 });
@@ -247,7 +256,7 @@ describe("session.stop with takeBack", () => {
       { context: context() },
     );
 
-    expect(stopped.takenBack).toEqual({ draftId: "draft-1" });
+    expect(stopped.takenBack).toEqual({ draftIds: ["draft-1"] });
     expect(await wordsIn(chatId, sessionId)).toEqual(["one", "Here it is."]);
     // Another device reads the chat from its files.
     const folded = await foldChatInFolder(chatDir(chatId));
@@ -258,6 +267,33 @@ describe("session.stop with takeBack", () => {
     ]);
     // What it stopped is gone, so the chat does not say it was stopped.
     expect((await chatById(chatId))?.status).not.toBe("stopped");
+  });
+
+  it("takes back the messages queued behind a turn already at work, leaving its work", async () => {
+    const { chatId, sessionId } = await chatAtWork(
+      (id) => typed(id, "two"),
+      (id) => [
+        reply(id, [words("Looking now.")]),
+        typed(id, "three", [], "draft-3"),
+        typed(id, "four", [], "draft-4"),
+      ],
+    );
+
+    const stopped = await call(
+      session.stop,
+      { id: chatId, takeBack: true },
+      { context: context() },
+    );
+
+    expect(stopped.takenBack).toEqual({ draftIds: ["draft-3", "draft-4"] });
+    expect(await wordsIn(chatId, sessionId)).toEqual([
+      "one",
+      "Here it is.",
+      "two",
+      "Looking now.",
+    ]);
+    // The work it stopped stays, so the chat says so.
+    expect((await chatById(chatId))?.status).toBe("stopped");
   });
 
   it("takes nothing back of a message no draft sent, which has nothing to give back", async () => {

@@ -40,8 +40,9 @@ import {
   takeUpBoxAtom,
 } from "@/client/drafts/chat-box";
 import { flushWords, hasWaitingWords } from "@/client/drafts/settle-words";
-import { repliesOf } from "@/shared/drafts";
+import { type Draft, holdsSomething, repliesOf } from "@/shared/drafts";
 import {
+  applyDraftOpsAtom,
   draftsAtom,
   releaseDraftAtom,
   updateDraftAtom,
@@ -724,6 +725,7 @@ export function ChatConversation({
   const beginReplySend = useSetAtom(beginReplySendAtom);
   const failReplySend = useSetAtom(failReplySendAtom);
   const releaseDraft = useSetAtom(releaseDraftAtom);
+  const applyDraftOps = useSetAtom(applyDraftOpsAtom);
   const swapInReplyDraft = useSetAtom(swapInReplyAtom);
   const takeBackReply = useSetAtom(takeBackReplyAtom);
   const { moveTo: moveAsks } = useStagedAskActions();
@@ -787,19 +789,25 @@ export function ChatConversation({
     promptEditor?.moveCaretToEnd();
   };
   /**
-   * A message the Stop took back: the draft it was sent from is the
-   * person's again, exactly as it was. A reply goes in the box where the box
-   * is still empty, and otherwise waits beside it; its marked places go back
-   * over the box either way. A chat's opening draft, with nothing typed
-   * since and no reply waiting, turns the tab back into the new chat it was
-   * sent from, and the chat, left with nothing, goes to the trash as Delete
-   * sends it.
+   * Messages the Stop or Undo send took back: the drafts they were sent from
+   * are the person's again, exactly as they were. A reply goes in the box
+   * where the box is still empty, and otherwise waits beside it; its marked
+   * places go back over the box either way. Words alone that come back with
+   * it join it in the box, a paragraph each, so a run of queued messages
+   * comes back as one. A chat's opening draft, coming back alone with nothing
+   * typed since and no reply waiting, turns the tab back into the new chat it
+   * was sent from, and the chat, left with nothing, goes to the trash as
+   * Delete sends it.
    */
-  const giveBack = ({ draftId }: TakenBack) => {
-    const draft = store.get(draftsAtom).find((each) => each.id === draftId);
+  const giveBack = ({ draftIds }: TakenBack) => {
+    const drafts = store.get(draftsAtom);
+    const [draft, ...more] = draftIds.flatMap(
+      (draftId) => drafts.find((each) => each.id === draftId) ?? [],
+    );
     if (draftKey.scope !== "chat" || draft === undefined) {
       return;
     }
+    const draftId = draft.id;
     const replyChatId = draftKey.chatId;
     // Words typed since the send are a reply of their own by now, which the
     // box writes into; the empty write the send's clearing left is nothing.
@@ -812,6 +820,7 @@ export function ChatConversation({
     const router = tabId === undefined ? undefined : getGroupTabRouter(tabId);
     if (
       draft.chatId === undefined &&
+      more.length === 0 &&
       isEmptyNow &&
       router !== undefined &&
       repliesOf(store.get(draftsAtom), replyChatId).length === 0
@@ -829,14 +838,33 @@ export function ChatConversation({
     if (taken === undefined) {
       return;
     }
-    moveAsks(
-      (taken.draft.asks ?? []).map((ask) => ask.id),
-      { chatId: replyChatId, kind: "chat" },
-    );
+    const isWordsAlone = (each: Draft) =>
+      !holdsSomething({ ...each, words: "" });
+    const joined = taken.inBox ? more.filter(isWordsAlone) : [];
+    for (const each of more) {
+      if (joined.includes(each)) {
+        applyDraftOps([
+          { id: each.id, type: "release" },
+          { id: each.id, type: "remove" },
+        ]);
+      } else {
+        takeBackReply({
+          chatId: replyChatId,
+          draftId: each.id,
+          isBoxEmpty: false,
+        });
+      }
+    }
+    for (const each of [taken.draft, ...more]) {
+      moveAsks(
+        (each.asks ?? []).map((ask) => ask.id),
+        { chatId: replyChatId, kind: "chat" },
+      );
+    }
     if (taken.inBox) {
       promptInputRef.current?.swapIn({
         items: itemsOf(taken.draft),
-        prompt: taken.draft.words,
+        prompt: [taken.draft, ...joined].map(({ words }) => words).join("\n\n"),
       });
       promptEditor?.focus();
       promptEditor?.moveCaretToEnd();
@@ -1136,15 +1164,13 @@ export function ChatConversation({
     });
 
   const stop = () => {
-    // Before the model has answered, Stop takes the message back into the
-    // box: the likeliest reason to stop that early is to change what was
-    // just sent. Not while another send is on its way, or with something in
-    // the box, both of which say the person moved on.
+    // Stop takes back what the model has not answered (the message that
+    // started the turn, before any answer, and those queued behind it) into
+    // the box, or beside it when something is typed there: the likeliest
+    // reason to stop that early is to change what was just sent. Not while
+    // another send is on its way, which says the person moved on.
     const takeBack =
-      draftKey.scope === "chat" &&
-      isBoxEmpty &&
-      !isWaitingToSettle &&
-      !isSending;
+      draftKey.scope === "chat" && !isWaitingToSettle && !isSending;
     stopChat(
       { id, ...(takeBack && { takeBack }) },
       {

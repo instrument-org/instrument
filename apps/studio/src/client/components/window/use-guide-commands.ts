@@ -1,4 +1,5 @@
 import { createDraftAtom } from "@/client/drafts/store";
+import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { groupTabRouterWithin } from "@/client/lib/group-tab-router-registry";
 import { logger } from "@/client/lib/logger";
 import { createMessageOptions } from "@/client/lib/message-sends";
@@ -15,9 +16,10 @@ import { ulid } from "ulid";
 
 import { chatListOptions } from "./chat-list-query";
 import { type WindowShell } from "./shell-context";
+import { chatOfTab } from "./tab-model";
 import { type useOpeners } from "./use-openers";
 import { chatHref, newChatHref } from "./window-href";
-import { type useWindowTabs } from "./window-tabs";
+import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 /** How long a new chat's tab has to be drawn before the guide hears its chat did not start. */
 const TAB_DRAWN_MS = 5000;
@@ -86,7 +88,10 @@ export function useGuideCommands({
 
   /** Starts a chat with `words` in a new tab beside the guide's. */
   const startBeside = async (tabId: string, words: string) => {
-    const { defaultModelURI: modelURI } = latest.current;
+    // One model's URI and choice, read together so a change of default
+    // while the tab is drawn cannot pair them across two models.
+    const { defaultModelChoice: modelChoice, defaultModelURI: modelURI } =
+      latest.current;
     if (!modelURI) {
       return undefined;
     }
@@ -114,7 +119,7 @@ export function useGuideCommands({
       latest.current.startChat(
         draft.id,
         {
-          modelChoice: latest.current.defaultModelChoice,
+          modelChoice,
           modelURI,
           prompt: words,
         },
@@ -132,6 +137,16 @@ export function useGuideCommands({
       return undefined;
     }
     openScreen(chatHref(chat), { from: { kind: "besideTab", tab: tabId } });
+    // The chat's tab beside the guide is where its agent works from now,
+    // as a message sent from it would make it.
+    const { tabs } = store.get(windowTabsAtom);
+    const group = tabs.find((tab) => tab.id === tabId)?.group;
+    const chatTab = tabs.find(
+      (tab) => tab.group === group && chatOfTab(tab) === chat,
+    );
+    if (chatTab) {
+      windowTabs.markPrompted(chatTab.id);
+    }
     await createMessageOptions().mutationFn({
       id: chat,
       modelURI,
@@ -154,8 +169,12 @@ export function useGuideCommands({
       const tabId = tabOfGuide(pageTab);
       const from = { kind: "besideTab", tab: tabId } as const;
       const address = URL.parse(url);
-      if (address?.protocol === "file:") {
-        openScreen(fileHref(decodeURIComponent(address.pathname)), { from });
+      const hostPath = hostPathOfFileUrl(address?.href);
+      if (address && hostPath !== undefined) {
+        openScreen(
+          fileHref(hostPath, { place: address.search + address.hash }),
+          { from },
+        );
       } else if (address) {
         openPage(address.href, { from });
       }

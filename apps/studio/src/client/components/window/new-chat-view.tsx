@@ -386,7 +386,7 @@ export function NewChatView({
   const letterTyped = useRef(false);
   const typedPath = groupTab ? typedPathHere(words) : undefined;
   const { completable, offered } = useFieldPages({
-    enabled: groupTab !== undefined,
+    enabled: groupTab !== null,
   });
   /**
    * The box's words as they change. A letter typed onto the end of one word
@@ -407,7 +407,7 @@ export function NewChatView({
     setWords(next);
     setOneLine(inputRef.current?.isOneLine() ?? true);
     const site =
-      isTypedOn && groupTab !== undefined && typedPathHere(next) === undefined
+      isTypedOn && groupTab !== null && typedPathHere(next) === undefined
         ? siteToComplete(next, completable)
         : undefined;
     setAhead(
@@ -417,7 +417,7 @@ export function NewChatView({
     );
   };
   const opens =
-    groupTab === undefined
+    groupTab === null
       ? undefined
       : boxOpens({ completedSite: ahead?.url, path: typedPath, words });
   // The list under the box, until Escape puts it away for these words or the
@@ -431,7 +431,7 @@ export function NewChatView({
   const [isBoxMenuOpen, setBoxMenuOpen] = useState(false);
   const isListHidden = isListPutAway || isBoxMenuOpen;
   const pageRows =
-    groupTab === undefined || isListHidden
+    groupTab === null || isListHidden
       ? []
       : boxPageRows({
           completedSite: ahead?.url,
@@ -442,7 +442,7 @@ export function NewChatView({
   // The words the command key with Return searches the web for, while they
   // fit on one line and no menu up in the box has the keys.
   const searchWords =
-    groupTab === undefined || isBoxMenuOpen || !isOneLine
+    groupTab === null || isBoxMenuOpen || !isOneLine
       ? undefined
       : boxSearchWords(words);
   // The line that says so, at the list's foot or under the box alone.
@@ -473,10 +473,10 @@ export function NewChatView({
   // The app directory's service the words name, whose site a row opens.
   const directory = useQuery({
     ...rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
-    enabled: groupTab !== undefined,
+    enabled: groupTab !== null,
   }).data;
   const app =
-    groupTab === undefined || isListHidden
+    groupTab === null || isListHidden
       ? undefined
       : boxApp({ apps: directory ?? [], path: typedPath, words });
   // The pages open in this window's other tabs, whose rows end with Switch
@@ -484,11 +484,11 @@ export function NewChatView({
   const showTab = use(WindowContext)?.showTab;
   const openTabOf = useOpenPageTab({
     chatTitles: shell.chatTitles,
-    enabled: groupTab !== undefined && words !== "",
+    enabled: groupTab !== null && words !== "",
   });
   // Every row under the box, the first being what Return does from it.
   const rows =
-    groupTab === undefined || isListHidden
+    groupTab === null || isListHidden
       ? []
       : boxRows({
           app,
@@ -880,7 +880,7 @@ export function NewChatView({
           autoFocus={takesCaret}
           commands={commands}
           onMenuOpenChange={setBoxMenuOpen}
-          opensAddresses={groupTab !== undefined}
+          opensAddresses={groupTab !== null}
           // The first project named on a new tab files the chat; one named
           // after the chat has a project, or on a project's page, only goes
           // with the message.

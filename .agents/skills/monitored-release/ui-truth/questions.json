@@ -239,11 +239,19 @@
   {
     "id": 16,
     "question": "If I send another message while Instrument is still working, does it stop what it's doing?",
-    "answer": "No; the message joins the turn in progress and is read at its next step. It does not stop the work, unless you switched the chat's model before sending, which replaces the turn.",
+    "answer": "No; it waits under the work marked Queued, and the chat reads it at its next step. Pressing ⌘Enter instead sends it now, stopping the turn in progress, as switching the chat's model before sending does.",
     "readOff": [
       {
         "file": "packages/workspace/src/machines/session.ts",
         "text": "event.interrupt || switchesModel"
+      },
+      {
+        "file": "apps/studio/src/client/components/prompt-input.tsx",
+        "text": "...(now && { interrupt: true })"
+      },
+      {
+        "file": "apps/studio/src/client/components/transcript/turn-view.tsx",
+        "text": "Queued"
       }
     ]
   },

@@ -167,8 +167,8 @@ export function GroupItem({
   // A task draws a chat's head of its own, so it has no row over it either.
   const isTask = screenKind === "task";
   const computerTab = up.kind === "screen" ? computerTabOf(up.href) : undefined;
-  // A file has one row: its controls (its versions, its menu) at the
-  // address row's end, where a folder's go in a row of their own under it.
+  // A file has one row: its menu and its versions after the star, where a
+  // folder's controls go in a row of their own under it.
   const isFileAlone =
     pageFilePath !== undefined || computerTab?.file !== undefined;
   /**
@@ -383,6 +383,9 @@ export function GroupItem({
           onForward={goForward}
           onSite={openHere}
           onVisit={visitHere}
+          {...(versions
+            ? { placeNote: <FileVersionsButton {...versions} /> }
+            : {})}
           tabId={up.id}
           {...(up.kind === "page" ? { title: up.title } : {})}
           {...rowProps}
@@ -409,7 +412,6 @@ export function GroupItem({
               {location.kind === "page" && (
                 <BrowserExtensionButtons targetId={targetId} />
               )}
-              {isFileAlone && versions && <FileVersionsButton {...versions} />}
               {rowProps.trailing}
             </>
           }
@@ -588,7 +590,6 @@ export function GroupItem({
       />
     </AskedField>
   ) : null;
-  const versions = versionsOf(location);
   const content = router ? (
     <RouterProvider key={reloads} router={router} />
   ) : null;
@@ -614,11 +615,8 @@ export function GroupItem({
             )}
             {sidePanel}
             {/* Files' own row: the folder's controls over the folder. */}
-            {!isFileAlone && (isFiles || versions) && (
-              <ScreenToolsRow
-                end={versions && <FileVersionsButton {...versions} />}
-                {...(isFiles ? { lead: rowProps.leading } : {})}
-              />
+            {isFiles && !isFileAlone && (
+              <ScreenToolsRow lead={rowProps.leading} />
             )}
           </>
         )

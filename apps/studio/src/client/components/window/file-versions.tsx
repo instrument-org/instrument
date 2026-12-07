@@ -39,7 +39,6 @@ import {
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
-import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOutlineVertical";
 import { XIcon } from "@phosphor-icons/react/X";
 import {
@@ -140,9 +139,9 @@ function useOpenVersion(
 }
 
 /**
- * The Versions button in the row over a file in a chat's pane, with how
- * many versions the chat kept, opening their list. Absent for a file the
- * chat kept no other version of.
+ * How many versions the chat kept of the file in a chat's pane, as words on
+ * its bar after its ⋮ ("4 versions"), opening their list. Absent for a file
+ * the chat kept no other version of.
  */
 export function FileVersionsButton({
   chatId,
@@ -182,20 +181,16 @@ export function FileVersionsButton({
       }}
       open={isOpen}
     >
-      <ToolbarTooltip label="Versions">
-        <PopoverTrigger
-          aria-label="Versions"
-          className={cn(
-            TOOLBAR_CONTROL_CLASSNAME,
-            "flex h-7 items-center gap-1.5 px-1.5 text-[13px] font-medium",
-          )}
-        >
-          <ClockCounterClockwiseIcon className="size-4" />
-          {isTooBig ? null : versions.length}
-        </PopoverTrigger>
-      </ToolbarTooltip>
+      <PopoverTrigger
+        className={cn(
+          TOOLBAR_CONTROL_CLASSNAME,
+          "flex h-7 items-center px-1.5 text-[13px] whitespace-nowrap text-muted-foreground",
+        )}
+      >
+        {isTooBig ? "Versions" : `${String(versions.length)} versions`}
+      </PopoverTrigger>
       <PopoverContent
-        align="end"
+        align="start"
         className="w-87 overflow-y-auto p-1 scroll-fade-none"
       >
         {isTooBig ? (

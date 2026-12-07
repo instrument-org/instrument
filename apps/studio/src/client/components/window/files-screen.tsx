@@ -116,7 +116,7 @@ export function FilesScreen({
     view,
   } = here;
   const source = here.source ?? false;
-  const { openScreen, rowField, rowReload, rowTail } = useWindow();
+  const { openScreen, rowField, rowMenu, rowReload } = useWindow();
   // Changes to the tabs only: nothing here is drawn from them, so a change
   // to them leaves the screen as it is.
   const changeTabs = useWindowTabsChange();
@@ -731,7 +731,7 @@ export function FilesScreen({
               <div className="contents" inert={isVersionOver}>
                 {refusedView ?? (
                   <FileViewer
-                    actionsInto={isVersionOver ? null : rowTail}
+                    actionsInto={isVersionOver ? null : rowMenu}
                     // A tab opened behind waits to be looked at.
                     autoPlay={isActiveTab}
                     className={FULL_BLEED}

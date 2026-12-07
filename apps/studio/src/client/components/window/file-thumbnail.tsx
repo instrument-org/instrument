@@ -102,11 +102,11 @@ function DocumentThumbnail({ children }: { children: ReactNode }) {
       {/* The viewer is laid out at the box's width divided by the scale and
           drawn scaled back down, so it fills the box edge to edge; what it
           lays out past the box's height is clipped, the way a page preview
-          is. Its own chrome rows are hidden, and so is a markdown file's
+          is. Its own chrome rows and its toolbar are hidden, and so is a markdown file's
           outline, a rail of bars in the margin nobody reads at this size: a
           thumbnail is the document. */}
       <div
-        className="origin-top-left [&_.viewer-chrome-stroke]:hidden [&_[data-slot=markdown-outline]]:hidden"
+        className="origin-top-left [&_.viewer-chrome-stroke]:hidden [&_[data-slot=markdown-outline]]:hidden [&_[data-viewer-toolbar]]:hidden"
         style={{
           height: inverse,
           transform: `scale(${THUMBNAIL_SCALE})`,

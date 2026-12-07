@@ -1,5 +1,4 @@
 import { PlaceIcon } from "@/client/components/window/place-icons";
-import { OpenInAppButton } from "@/client/components/open-in-app";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "@/client/components/window/folder-mark";
@@ -26,7 +25,6 @@ import {
 } from "@/client/components/window/drag/content-drag";
 import { Omnibar } from "@/client/components/window/omnibar";
 import { editField } from "@/client/components/window/omnibar-field";
-import { type OpenInAppTarget } from "@/client/hooks/use-open-in-app";
 import { SiteInfo } from "./site-info";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { fileUrlOf } from "@/client/lib/file-url";
@@ -67,7 +65,7 @@ import {
   type TabLocation,
 } from "./tab-location";
 import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
-import { OPEN_IN_APP_FOLD, rowFold, type RowFold } from "./tab-row-folds";
+import { rowFold, type RowFold } from "./tab-row-folds";
 
 /**
  * The row every tab wears: back, forward, a page's reload, home, and where
@@ -109,6 +107,7 @@ export function TabLocationRow({
   onSite,
   onVisit,
   placeMenu,
+  placeNote,
   tabId,
   reload,
   title,
@@ -146,8 +145,10 @@ export function TabLocationRow({
   onSite?: (url: string) => void;
   /** Where a screen typed into the field goes, for a row over a tab the router does not follow. */
   onVisit?: (href: string) => void;
-  /** What acts on the place, after its star: Files' ⋯. */
+  /** What acts on the place, after its star: Files' ⋯, a file's ⋮. */
   placeMenu?: ReactNode;
+  /** What the row says of the place after its menu: a file's versions. */
+  placeNote?: ReactNode;
   /** The group's tab the row is over, beside which the site card asks for skills. */
   tabId?: string;
   /** A page's reload, beside the arrows where a browser keeps it. */
@@ -158,7 +159,6 @@ export function TabLocationRow({
   trailing?: ReactNode;
 }) {
   const top = usePaneTop();
-  const openIn = openInAppTargetOf(location);
   // The web's start is where an address is typed: its field is empty and
   // takes the caret, as a new tab's does, with nothing to star.
   const isWebStart =
@@ -246,9 +246,8 @@ export function TabLocationRow({
       {/* The box is the field everywhere the place itself is not: a press on
         one of the places you are under goes there, and a press anywhere else,
         edge to edge, puts the caret in the input the way a browser's address
-        bar does. Its fill is `--field-fill` (`TOOLBAR_FIELD_CLASSNAME`), which
-        what covers the words at its end (the open-in button, as it grows)
-        paints too. It is never narrower
+        bar does. Its fill is `--field-fill` (`TOOLBAR_FIELD_CLASSNAME`). It
+        is never narrower
         than the marks at its ends with a few letters between, the zoom's
         too while it shows, so a row with no room left runs out past its
         end rather than drawing the field's marks over its neighbors; as a
@@ -263,9 +262,9 @@ export function TabLocationRow({
               : cn(
                   TOOLBAR_FIELD_CLASSNAME,
                   "@container/field min-w-26 flex-1 gap-2 px-3 text-[13px] has-[[data-field-zoom]]:min-w-36",
-                  // The app's icon and the star sit at the field's end, with
-                  // room to breathe inside the curve.
-                  (openIn || (address && !isWords)) && "pr-2",
+                  // The star sits at the field's end, with room to breathe
+                  // inside the curve.
+                  address && !isWords && "pr-2",
                 ),
           )}
           {...fieldDrag}
@@ -361,15 +360,6 @@ export function TabLocationRow({
             }
           />
           {fieldEnd}
-          {/* A field too narrow for the place's name keeps the name and the
-              star. The app that opens it is a right press away, in the
-              place's menu. */}
-          {openIn && (
-            <OpenInAppButton
-              className={cn("@max-[12rem]/field:hidden", OPEN_IN_APP_FOLD)}
-              target={openIn}
-            />
-          )}
           {!isWords && star}
         </div>
       ) : (
@@ -383,6 +373,7 @@ export function TabLocationRow({
           {placeMenu}
         </div>
       )}
+      {hasField && isWords && placeNote}
       {hasField && isResting && <div className="flex-1" ref={setSpare} />}
       {trailing}
       {chat}
@@ -1029,33 +1020,6 @@ function bookmarkTitleOf(location: TabLocation): string {
         locationCrumbs(location, { home: window.api.homeDir }).at(-1)?.label ??
         appName(locationChip(location) ?? "")
       );
-    }
-  }
-}
-
-/**
- * What another app can open of the place, as a button in its field: a file,
- * or a folder (which the computer's file manager opens standing in it). The
- * recents and the disks are no folder, and have no path to hand over. A
- * page has none, since its ⋮ menu names the browser that opens it.
- */
-function openInAppTargetOf(location: TabLocation): OpenInAppTarget | undefined {
-  switch (location.kind) {
-    case "file": {
-      return { hostPath: location.path };
-    }
-    case "folder": {
-      return location.path && location.path !== COMPUTER_ROOT
-        ? {
-            hostPath:
-              location.hostPath ??
-              expandHomePath(location.path, window.api.homeDir),
-            ...(location.selected ? { reveal: location.selected } : {}),
-          }
-        : undefined;
-    }
-    default: {
-      return;
     }
   }
 }

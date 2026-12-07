@@ -112,28 +112,40 @@ export function OpenInAppButton({
  * The same way out, in a menu. Where the system can list every app that
  * takes a file (macOS), that is the Open With submenu with the default app
  * first; elsewhere, and for a site, there is nothing to choose between, so it
- * is one row naming the app.
+ * is one row naming the app. `leadsWithApp` puts a row for the app it
+ * usually opens in ahead of the submenu, for the menu of the file or folder
+ * a tab has up, whose bar has no other way out.
  */
 export function OpenInAppMenuItems({
+  leadsWithApp = false,
   menuComponents,
   target,
 }: {
+  leadsWithApp?: boolean;
   menuComponents: MenuComponents;
   target: OpenInAppTarget;
 }) {
   const { Item } = menuComponents;
   const app = useOpenInApp(target);
-  if ("hostPath" in target && isMacOS()) {
-    return <OpenWithMenu file={target} menuComponents={menuComponents} />;
-  }
-  return (
+  const appRow = (
     <Item onClick={app.open}>
       <IconWithFallback
         className="size-4"
         fallback={<ArrowSquareOutIcon className="size-4" />}
         src={app.iconUrl}
       />
-      <span>{app.label}</span>
+      <span>
+        {leadsWithApp && app.appName ? `Open in ${app.appName}` : app.label}
+      </span>
     </Item>
   );
+  if ("hostPath" in target && isMacOS()) {
+    return (
+      <>
+        {leadsWithApp && appRow}
+        <OpenWithMenu file={target} menuComponents={menuComponents} />
+      </>
+    );
+  }
+  return appRow;
 }

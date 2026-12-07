@@ -4,8 +4,8 @@ import { type ReactNode, useState } from "react";
  * The places in a tab's location row that whatever is up draws into: the
  * head, ahead of the arrows (a folder's sidebar toggle); beside the arrows
  * (a page's reload); the end of the field (a page's zoom, "Updated"); after
- * the star (Files' ⋯); and the tail (a web page's controls, a file's). Null
- * until the row is up.
+ * the star (Files' ⋯, a file's ⋮); and the tail (a web page's controls).
+ * Null until the row is up.
  */
 interface RowSlots {
   field: HTMLElement | null;
@@ -64,26 +64,18 @@ export function useRowSlots() {
 }
 
 /**
- * The view's own row, under the bookmarks bar: the folder's controls at its
- * left (`lead`, the row's lead slot) and a file's versions at its right
- * (`end`). Away while nothing is in either.
+ * The view's own row, under the bookmarks bar: the folder's controls (`lead`,
+ * the row's lead slot). Away while nothing is in it.
  *
  * A `tabrow` container like the address row, so what is drawn into it (the
  * folder's views) folds against the width this row has.
  */
-export function ScreenToolsRow({
-  end,
-  lead,
-}: {
-  end?: ReactNode;
-  lead?: ReactNode;
-}) {
+export function ScreenToolsRow({ lead }: { lead?: ReactNode }) {
   return (
     <div className="@container/tabrow hidden h-11 shrink-0 items-center gap-1.5 border-b border-border bg-background px-1.5 has-[>:not(:empty)]:flex">
       {lead}
       {/* Away while the lead takes the row, so the folder's controls reach its right edge. */}
       <div className="flex-1 peer-has-[>[data-fills-row]]:hidden" />
-      {end}
     </div>
   );
 }

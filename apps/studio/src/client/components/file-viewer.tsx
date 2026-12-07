@@ -972,8 +972,8 @@ export function FileViewer({
   const [imageErrorUrl, setImageErrorUrl] = useState<null | string>(null);
   const imageLoadError = imageErrorUrl === url;
   const contentRef = useRef<HTMLDivElement>(null);
-  // In a row of its own the file's app is the address field's, and the menu
-  // offers the others; the viewer's own head keeps the split button.
+  // In a row of its own the file's apps are in the menu, its usual app
+  // first; the viewer's own head keeps the split button.
   const isInRow = actionsInto !== undefined;
   const openControl = useFileOpenControl(file, { loadCandidates: !isInRow });
 
@@ -1056,8 +1056,8 @@ export function FileViewer({
     await downloadFile(file);
   };
   const fileRowRuns = useFileRowRuns()(() => hostPath, "file");
-  // The file's rows from the list every file menu reads: its apps where the
-  // tab's row folds them in, copying or saving it, its Info, its path,
+  // The file's rows from the list every file menu reads: its apps in the
+  // tab's row, copying or saving it, its Info, its path,
   // where it is, and the Mac's share menu.
   const fileRows = destinationsOf(
     linkMenuRows(
@@ -1162,27 +1162,31 @@ export function FileViewer({
     <UpdatedNote ago={updated.ago} shown={updated.shown} turn={updated.turn} />
   );
 
+  // Where the source was left from: the menu took the person here, and this
+  // takes them back without a trip through it.
+  const sourceChip = showsSource && (
+    <ToolbarTooltip label={`Show ${richView}`}>
+      <Button
+        aria-label={`Leave the source and show the ${richView}`}
+        className="h-7 gap-1 px-1.5 text-xs text-muted-foreground"
+        onClick={() => {
+          void handleSourceChange(false);
+        }}
+        size="sm"
+        variant="ghost"
+      >
+        <CodeIcon className="size-3.5" />
+        Source
+        <XIcon className="size-3" />
+      </Button>
+    </ToolbarTooltip>
+  );
+
+  // In the tab's row the menu comes first, right after the star, as it
+  // acts on the file the path names.
   const actions = (
     <>
-      {showsSource && (
-        // Where the source was left from: the menu took the person here, and
-        // this takes them back without a trip through it.
-        <ToolbarTooltip label={`Show ${richView}`}>
-          <Button
-            aria-label={`Leave the source and show the ${richView}`}
-            className="h-7 gap-1 px-1.5 text-xs text-muted-foreground"
-            onClick={() => {
-              void handleSourceChange(false);
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            <CodeIcon className="size-3.5" />
-            Source
-            <XIcon className="size-3" />
-          </Button>
-        </ToolbarTooltip>
-      )}
+      {!isInRow && sourceChip}
       {onOpen && (
         <Button
           className={fileViewerHeaderActionClassName}
@@ -1243,6 +1247,7 @@ export function FileViewer({
               render={{
                 openWith: (
                   <OpenInAppMenuItems
+                    leadsWithApp={isInRow}
                     menuComponents={dropdownMenuComponents}
                     target={{ hostPath }}
                   />
@@ -1307,6 +1312,7 @@ export function FileViewer({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      {isInRow && sourceChip}
     </>
   );
 

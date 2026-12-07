@@ -7,6 +7,7 @@ import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-contr
 import { listingKeys } from "@/client/components/extend/file-system-keys";
 import { IconWithFallback } from "@/client/components/icon-with-fallback";
 import { OpenTargetIcon } from "@/client/components/open-target-icon";
+import { OpenInAppMenuItems } from "@/client/components/open-in-app";
 import { OpenWithMenu } from "@/client/components/open-with-menu";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
@@ -208,11 +209,13 @@ export function FolderMenu({
  * The toolbar's More menu, the Finder's ⋯: the folder menu for what is
  * selected, or for the folder where nothing is, with New Folder at its head
  * either way, since a list with no empty space to right-click still needs a
- * way to make one.
+ * way to make one. With nothing selected it also opens the folder in another
+ * app, its usual one first, since the tab's bar has no other way out.
  */
 export function FolderOverflowMenu({
   folded,
   onClosed,
+  openIn,
   sidebar,
   ...props
 }: FolderMenuActions & {
@@ -220,12 +223,17 @@ export function FolderOverflowMenu({
   folded?: ReactNode;
   item: FileSystemItem | undefined;
   onClosed: () => void;
+  /** The folder on screen, which another app can open; the recents and the disks have none. */
+  openIn?: { hostPath: string } | undefined;
   /** The places beside the folder, shown or hidden from the menu's foot. */
   sidebar?: { isShown: boolean; onToggle: () => void };
 }) {
+  // Looked up ahead, so the app's row is named as the menu opens.
+  useFileOpenTarget(openIn);
+  const opensFolder = openIn !== undefined && props.item === undefined;
   // The recents with nothing selected have nothing to make or paste.
   const hasFolderItems = Boolean(
-    folded || props.item || props.onNewFolder || props.paste,
+    folded || props.item || props.onNewFolder || props.paste || opensFolder,
   );
   if (!hasFolderItems && !sidebar) {
     return null;
@@ -258,6 +266,16 @@ export function FolderOverflowMenu({
           menuComponents={dropdownMenuComponents}
           newFolderFirst
         />
+        {opensFolder && openIn ? (
+          <>
+            {props.onNewFolder || props.paste ? <Separator /> : null}
+            <OpenInAppMenuItems
+              leadsWithApp
+              menuComponents={dropdownMenuComponents}
+              target={openIn}
+            />
+          </>
+        ) : null}
         {sidebar ? (
           <>
             {hasFolderItems ? <Separator /> : null}

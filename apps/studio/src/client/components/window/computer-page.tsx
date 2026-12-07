@@ -1158,6 +1158,11 @@ export function ComputerPage({
                       folded={folded}
                       item={selectedItem}
                       onClosed={afterMenuClosed}
+                      openIn={
+                        folderOnScreenPath === undefined
+                          ? undefined
+                          : { hostPath: folderOnScreenPath }
+                      }
                       sidebar={sidebar}
                     />
                   )}

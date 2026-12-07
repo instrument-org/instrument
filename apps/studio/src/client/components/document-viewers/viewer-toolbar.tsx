@@ -57,12 +57,14 @@ const ROW_WORDS_CLASSNAME =
  * width. A side is resizable and the window is zoomable, so a viewport
  * breakpoint would be measuring the wrong thing.
  *
- * It wears `viewer-chrome-stroke` with the hairline taken off, since that
- * class is what a file's thumbnail hides the viewer's chrome rows by.
+ * `data-viewer-toolbar` is what a file's thumbnail hides it by.
  */
 export function ViewerToolbar({ children }: { children: ReactNode }) {
   return (
-    <div className="@container/viewer-toolbar relative flex h-10 shrink-0 items-center gap-1.5 bg-card px-1.5 shadow-none! viewer-chrome-stroke select-none in-data-headless:bg-background">
+    <div
+      className="@container/viewer-toolbar relative flex h-10 shrink-0 items-center gap-1.5 bg-card px-1.5 select-none in-data-headless:bg-background"
+      data-viewer-toolbar=""
+    >
       {children}
     </div>
   );

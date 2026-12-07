@@ -9,8 +9,7 @@
  * - Below 36rem: Downloads, while nothing downloads; and the pinned
  *   extensions' buttons and the shield, which the puzzle piece's menu lists
  *   (`PINNED_EXTENSIONS_FOLD`).
- * - Below 32rem: Forward, and a file's or folder's open-in-app button
- *   (`OPEN_IN_APP_FOLD`).
+ * - Below 32rem: Forward.
  * - Below 28rem: Chat, the pane's New Tab, and the whole extensions group.
  * - Below 22rem: the bookmark star.
  *
@@ -28,10 +27,6 @@ const ROW_FOLDS = {
 
 /** The pinned extensions' buttons and the shield, which fold into the puzzle piece's menu. */
 export const PINNED_EXTENSIONS_FOLD = "@max-[36rem]/tabrow:hidden";
-
-/** The field's open-in-app button, which a row's ⋮ names among its apps. */
-export const OPEN_IN_APP_FOLD =
-  "@max-[32rem]/tabrow:group-has-[[data-row-menu]]/tabrow:hidden";
 
 export type RowFold = keyof typeof ROW_FOLDS;
 

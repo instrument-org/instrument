@@ -3,7 +3,13 @@ import { skipToken } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OpenInAppButton } from "./open-in-app";
+import { OpenInAppButton, OpenInAppMenuItems } from "./open-in-app";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { dropdownMenuComponents } from "./ui/menu-components";
 
 const {
   browserTarget,
@@ -214,5 +220,44 @@ describe("OpenInAppButton", () => {
 
     expect(screen.queryByRole("button")).toBeNull();
     expect(container.firstElementChild?.className).toContain("size-5.5");
+  });
+});
+
+describe("OpenInAppMenuItems", () => {
+  it("leads a tab's menu with the app the file opens in, then Open With", async () => {
+    fileTarget.mockResolvedValue({
+      appName: "Preview",
+      iconUrl: "instrument-icon://preview.png",
+    });
+    renderWithProviders(
+      <DropdownMenu open>
+        <DropdownMenuTrigger>More</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <OpenInAppMenuItems
+            leadsWithApp
+            menuComponents={dropdownMenuComponents}
+            target={{ hostPath: "/Users/casey/report.pdf" }}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+
+    await screen.findByRole("menuitem", { name: "Open in Preview" });
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+        [
+          "Open in Preview",
+          "Open With",
+        ]
+      `);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open in Preview" }));
+    await waitFor(
+      () => {
+        expect(openPath.mock.calls[0]?.[0]).toEqual({
+          filepath: "/Users/casey/report.pdf",
+        });
+      },
+      { interval: 1 },
+    );
   });
 });

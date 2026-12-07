@@ -72,8 +72,12 @@ describe("scheduleWords", () => {
     ],
     [
       "days of the month",
-      { recurrenceRules: [{ byMonthDay: [15, 1], frequency: "monthly" }] },
-      "Monthly on the 1st and 15th at 8:00 AM",
+      {
+        recurrenceRules: [
+          { byMonthDay: [15, 1, 22, 3, 12], frequency: "monthly" },
+        ],
+      },
+      "Monthly on the 1st, 3rd, 12th, 15th and 22nd at 8:00 AM",
     ],
     ["once", {}, "Once, Dec 7 at 8:00 AM"],
     [

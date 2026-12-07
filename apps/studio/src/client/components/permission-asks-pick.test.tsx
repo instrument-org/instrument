@@ -37,6 +37,15 @@ vi.mock("@/client/rpc/client", () => {
       },
       utils: { showFilesPicker: { call: calls.showFilesPicker } },
       workspace: {
+        // The card names a folder in an app's iCloud container by its app.
+        computer: {
+          iCloudApp: {
+            queryOptions: () => ({
+              queryFn: () => null,
+              queryKey: ["icloud-app"],
+            }),
+          },
+        },
         chats: {
           live: {
             asks: {

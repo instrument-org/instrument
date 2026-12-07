@@ -1110,7 +1110,21 @@ function SideCard({
       {...(isUp && up?.kind === "page" ? { "data-page-tab": up.id } : {})}
       data-tab-up={up?.id}
       ref={cardRef}
-      onPointerDownCapture={() => {
+      onPointerDownCapture={(event) => {
+        // A middle press closes a tab or opens a link in the background,
+        // a right press on a tab opens the menu that closes it, and a press
+        // in that menu reaches here through its portal: none is the person
+        // turning to this side, so the keyboard stays put.
+        if (
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target) ||
+          event.button === 1 ||
+          (event.button === 2 &&
+            event.target instanceof Element &&
+            event.target.closest('[role="tab"]') !== null)
+        ) {
+          return;
+        }
         isPressed.current = true;
         window.addEventListener(
           "pointerup",

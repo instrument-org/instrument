@@ -39,6 +39,7 @@ import { folderNameFromPath } from "@instrument-org/shared";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
 import {
   keepPreviousData,
+  skipToken,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -431,6 +432,23 @@ export function ComputerPage({
   const folderOnScreenPath = isFolderless
     ? undefined
     : (currentListing?.path ?? hostPathOf(onScreen, rootHostPath ?? root));
+  // The room on the disk the folder is on, for the status bar, read again
+  // whenever the folder's listing changes, since what changed it took or
+  // gave back space.
+  const freeSpace = useQuery(
+    rpcClient.workspace.computer.freeSpace.queryOptions({
+      input:
+        currentListing === undefined
+          ? skipToken
+          : { path: currentListing.path },
+    }),
+  );
+  const { refetch: readFreeSpace } = freeSpace;
+  useEffect(() => {
+    if (currentListing !== undefined) {
+      void readFreeSpace({ cancelRefetch: false });
+    }
+  }, [currentListing, readFreeSpace]);
 
   // The screen's own frame, which says whether a key was pressed in the folder.
   const frameRef = useRef<HTMLDivElement | null>(null);
@@ -920,6 +938,9 @@ export function ComputerPage({
                         }
                       : undefined
                   }
+                  {...(freeSpace.data === undefined || freeSpace.data === null
+                    ? {}
+                    : { freeSpace: freeSpace.data })}
                   getHostPath={(item) => hostPathOfItem(item) || undefined}
                   {...(keptPaths.size === 0
                     ? {}

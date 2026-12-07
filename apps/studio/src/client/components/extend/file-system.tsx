@@ -175,6 +175,7 @@ export function FileSystem({
   defaultSelectedPath,
   defaultView = "icons",
   emptyState,
+  freeSpace,
   getHostPath,
   isBookmarked,
   partialFolder,
@@ -2091,6 +2092,9 @@ export function FileSystem({
                   ) ?? []
                 ).length
           }
+          // Search results are from every folder under this one, and so
+          // from any disk mounted there.
+          freeSpace={isSearching ? undefined : freeSpace}
           partialFolder={partialFolder}
           searchPending={isSearching && searchResultsPending === true}
           selected={selectedPaths.length}

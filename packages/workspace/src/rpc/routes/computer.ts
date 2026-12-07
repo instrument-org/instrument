@@ -7,6 +7,7 @@ import {
   ComputerDriveSchema,
   computerPlaces,
   ComputerPlacesSchema,
+  freeSpaceAt,
   volumeChanges,
 } from "../../lib/chat/computer-places";
 import {
@@ -147,6 +148,15 @@ const drives = base
   .handler(() => computerDrives());
 
 /**
+ * How many bytes are free on the disk a folder is on, as a file manager's
+ * status bar says it; null where the disk does not say in a moment.
+ */
+const freeSpace = base
+  .input(z.object({ path: z.string() }))
+  .output(z.number().nullable())
+  .handler(async ({ input }) => (await freeSpaceAt(input.path)) ?? null);
+
+/**
  * Files by host path, in the order asked, each with whether the chat `id`
  * can reach it. Paths no longer there, or no longer files, are left out.
  */
@@ -170,6 +180,7 @@ const titles = base
 export const computer = {
   describe,
   drives,
+  freeSpace,
   iCloudApp,
   list,
   live: { list: liveList, volumes: liveVolumes },

@@ -208,6 +208,18 @@ export async function computerDrives(): Promise<ComputerDrive[]> {
   );
 }
 
+/**
+ * How many bytes are free on the disk the folder `at` is on; undefined for a
+ * disk that reports no size (some network and virtual ones), cannot be read,
+ * or has not answered in a moment.
+ */
+export async function freeSpaceAt(at: string): Promise<number | undefined> {
+  const space = await inAMoment(at, spaceOf, checkingSpace);
+  return space === UNANSWERED || space === undefined || space.total === 0
+    ? undefined
+    : space.free;
+}
+
 /** How big the disk at `at` is and how much of it is free, in bytes. */
 async function spaceOf(at: string) {
   try {

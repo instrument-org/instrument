@@ -52,6 +52,7 @@ describe("OS_CONVENTIONS", () => {
             },
           },
           "folderPickerTitle": "Select Folder",
+          "freeSpaceWord": "free",
           "inFileManager": "your file manager",
           "keyJoiner": "+",
           "modifierKeys": {
@@ -116,6 +117,7 @@ describe("OS_CONVENTIONS", () => {
             },
           },
           "folderPickerTitle": undefined,
+          "freeSpaceWord": "available",
           "inFileManager": "Finder",
           "keyJoiner": "",
           "modifierKeys": {
@@ -173,6 +175,7 @@ describe("OS_CONVENTIONS", () => {
             },
           },
           "folderPickerTitle": undefined,
+          "freeSpaceWord": "free",
           "inFileManager": "File Explorer",
           "keyJoiner": "+",
           "modifierKeys": {

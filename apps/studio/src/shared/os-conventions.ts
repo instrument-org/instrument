@@ -111,6 +111,11 @@ export interface OsConventions {
   /** The system's file manager, as a row naming it in a list of apps. */
   fileManager: string;
   /**
+   * The word after a disk's free space in the status bar: the Finder's
+   * "38.55 GB available", "free" in File Explorer and the Linux file managers.
+   */
+  freeSpaceWord: string;
+  /**
    * The title the system's folder picker is given where its own default
    * would not say it picks a folder.
    */
@@ -171,6 +176,7 @@ export const OS_CONVENTIONS = {
     // Which file manager a Linux desktop has varies, and "Files", GNOME's
     // name for its own, is already the name of Instrument's.
     fileManager: "File Manager",
+    freeSpaceWord: "free",
     // The desktop portal titles a folder picker "Open File" unless told.
     folderPickerTitle: "Select Folder",
     inFileManager: "your file manager",
@@ -220,6 +226,7 @@ export const OS_CONVENTIONS = {
       trashKey: { key: "Backspace", withCommandKey: true },
     },
     fileManager: "Finder",
+    freeSpaceWord: "available",
     folderPickerTitle: undefined,
     inFileManager: "Finder",
     keyJoiner: "",
@@ -262,6 +269,7 @@ export const OS_CONVENTIONS = {
       trashKey: { key: "Delete", withCommandKey: false },
     },
     fileManager: "File Explorer",
+    freeSpaceWord: "free",
     folderPickerTitle: undefined,
     inFileManager: "File Explorer",
     keyJoiner: "+",

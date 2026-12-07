@@ -114,6 +114,12 @@ export type FileSystemProps = {
     total: number;
   };
   /**
+   * How many bytes are free on the disk the folder is on, said after the
+   * count in the status bar as the Finder says it. Left out, the status bar
+   * says only the count.
+   */
+  freeSpace?: number;
+  /**
    * Where an item lives on this computer, for dragging it out of the window
    * and into another app the way a row in the Finder drags. Left out, nothing
    * drags; an item it names nothing for does not either.

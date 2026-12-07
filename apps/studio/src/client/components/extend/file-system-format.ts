@@ -20,6 +20,28 @@ export function formatByteSize(size: number | undefined) {
   }
   return null;
 }
+// The decimals the Finder's status bar gives a disk's free space in each
+// unit: none for kilobytes, one for megabytes, two from gigabytes up.
+const FREE_SPACE_FORMATS = [0, 1, 2, 2].map(
+  (digits) =>
+    new Intl.NumberFormat(displayLocale, { maximumFractionDigits: digits }),
+);
+/**
+ * A disk's free space the way the Finder's status bar writes it, "38.55 GB",
+ * in the region's own digits and counting a kilobyte as `formatByteSize` does.
+ */
+export function formatFreeSpace(size: number) {
+  const step = isWindows() ? 1024 : 1000;
+  if (size < step) return `${size} bytes`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = size / step;
+  let index = 0;
+  while (value >= 1000 && index < units.length - 1) {
+    value /= step;
+    index += 1;
+  }
+  return `${FREE_SPACE_FORMATS[index]?.format(value) ?? String(value)} ${units[index] ?? ""}`;
+}
 // Made once: `toLocaleDateString` with options builds a formatter per call,
 // which a list of dates redrawn on every arrow press cannot afford.
 const DAY_FORMAT = new Intl.DateTimeFormat(displayLocale, {

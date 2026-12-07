@@ -100,7 +100,7 @@ import {
   setSharedChrome,
 } from "./lib/shared-chrome";
 import { serveSiteStandIns, type SitePage } from "./lib/site-stand-ins";
-import { serveGrokStandIn, type StandInPost } from "./lib/grok-stand-in";
+import { serveGrokStandIn, type StandInPlan } from "./lib/grok-stand-in";
 import { grokPlanSignedInHere } from "../src/lib/apps/x-app";
 import { type SignInCookieSite } from "../src/schemas/session/message-data-part";
 import {
@@ -576,7 +576,7 @@ export interface EvalCase {
    * `apps`, one plan serves every case in a run, with every such case's
    * posts.
    */
-  grokPlan?: { posts: StandInPost[] };
+  grokPlan?: StandInPlan;
   assertions?: Assertion[];
   /**
    * The Mac's own apps connected before the run, by their bundled server's
@@ -1070,9 +1070,7 @@ export async function runEvals(
   };
   const grokPlans = evals.flatMap((evalCase) => evalCase.grokPlan ?? []);
   if (grokPlans.length > 0) {
-    providerConfigs.push(
-      await serveGrokStandIn(grokPlans.flatMap((plan) => plan.posts)),
-    );
+    providerConfigs.push(await serveGrokStandIn(grokPlans));
   }
   const sites: Record<string, SitePage> = {};
   for (const evalCase of evals) {

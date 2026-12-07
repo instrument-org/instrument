@@ -1,6 +1,7 @@
 import { APP_EXECUTABLE, APP_NAME } from "@instrument-org/shared";
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -582,7 +583,17 @@ describe("Studio Smoke Test", () => {
           path.join(tmpdir(), `${APP_EXECUTABLE}-smoke-restore-`),
         );
         const keptDir = path.join(userData, "machine", "default", "window");
-        await seedRestoreState(userData);
+        // The page tab's page, served here so it loads offline on every system.
+        const pageServer = createHttpServer((_request, response) => {
+          response.writeHead(200, { "content-type": "text/html" });
+          response.end("<title>Smoke page</title><body>Smoke page</body>");
+        });
+        await new Promise<void>((resolve) => {
+          pageServer.listen(0, "127.0.0.1", resolve);
+        });
+        const address = pageServer.address();
+        const pageUrl = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}/`;
+        await seedRestoreState(userData, pageUrl);
         const executablePath = await resolveExecutablePath(distPath);
         let app: LaunchedApp | undefined;
         try {
@@ -635,6 +646,10 @@ describe("Studio Smoke Test", () => {
           await expect
             .poll(() => lookOf(second.a), { timeout: 30_000 })
             .toEqual({ ...SEEDED.a.look, up: TABS.page });
+          // The page tab up shows its page: drawn, and on top where it sits.
+          await expect
+            .poll(() => pageShown(second.a, pageUrl), { timeout: 30_000 })
+            .toEqual({ onTop: true, opacity: "1" });
           await expect
             .poll(() => lookOf(second.b), { timeout: 30_000 })
             .toEqual(SEEDED.b.look);
@@ -680,6 +695,7 @@ describe("Studio Smoke Test", () => {
           await endApp(app, "SIGTERM");
           app = undefined;
         } finally {
+          pageServer.close();
           if (app) {
             await endApp(app, "SIGKILL").catch(noop);
           }
@@ -741,7 +757,7 @@ const SEEDED = {
 };
 
 /** Writes the two windows into a userData no launch has opened yet. */
-async function seedRestoreState(userData: string) {
+async function seedRestoreState(userData: string, pageUrl: string) {
   const machine = path.join(userData, "machine", "default");
   const kept = path.join(machine, "window");
   await fs.mkdir(path.join(kept, "windows"), { recursive: true });
@@ -775,8 +791,8 @@ async function seedRestoreState(userData: string) {
               id: TABS.page,
               kind: "page",
               openedAt: 1,
-              title: "Blank",
-              url: "about:blank",
+              title: "Smoke page",
+              url: pageUrl,
             },
             screen(TABS.chat, "/chats/restored-chat"),
           ],
@@ -948,6 +964,32 @@ function lookOf(page: Page) {
           ?.getAttribute("data-tab-up") ?? null,
     };
   });
+}
+
+/**
+ * How the page at `url` shows in the window: its guest's opacity (a parked
+ * guest is all but transparent) and whether it is what the window has on top
+ * at its middle, which anything drawn over it takes.
+ */
+function pageShown(page: Page, url: string) {
+  return page.evaluate((src) => {
+    // oxlint-disable-next-line studio/no-raw-webview -- reads the packaged window's DOM from outside the app, where the pool's handles don't reach
+    const webview = [...document.querySelectorAll("webview")].find(
+      (element) => element.getAttribute("src") === src,
+    );
+    if (!webview?.parentElement) {
+      return null;
+    }
+    const box = webview.getBoundingClientRect();
+    const top = document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    );
+    return {
+      onTop: top !== null && webview.parentElement.contains(top),
+      opacity: getComputedStyle(webview.parentElement).opacity,
+    };
+  }, url);
 }
 
 /** Calls a main-process route as the window would, which Developer Mode opens to a script. */

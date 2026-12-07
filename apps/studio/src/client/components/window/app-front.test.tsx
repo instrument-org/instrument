@@ -663,3 +663,116 @@ describe("a service offering its Chrome extension beside its way in", () => {
     );
   });
 });
+
+describe("a service that takes a key as well as a sign-in", () => {
+  const github = {
+    authKind: "oauth",
+    connection: { status: "needs-sign-in", updatedAt: 1 },
+    credentialOrigin: "https://api.githubcopilot.com",
+    endpoint: "https://api.githubcopilot.com/mcp/",
+    hasCredential: false,
+    keys: [],
+    name: "GitHub",
+    neverConnected: true,
+    service: "github",
+    slug: "github",
+    status: "needs-sign-in",
+    type: "mcp",
+  };
+  const onKey = {
+    ...github,
+    authKind: "bearer",
+    connection: { status: "needs-key", updatedAt: 2 },
+    credentialOrigin: "https://api.github.com",
+    endpoint: "https://api.github.com",
+    keyHelp: { keyName: "token", page: "https://github.com/settings/tokens" },
+    keys: [{}],
+    status: "needs-key",
+    type: "api",
+  };
+
+  function render(apps: unknown[], keyName = "token") {
+    const { onToApps, wrap } = setUp(apps);
+    served.catalog = [
+      {
+        authMethods: [],
+        category: "developer",
+        description: "",
+        domain: "github.com",
+        examples: [],
+        interfaces: [],
+        keyWay: { keyName },
+        name: "GitHub",
+        signInKind: "sign-in",
+        slug: "github",
+        tagline: "",
+        tier: "featured",
+      },
+    ];
+    return renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="github" />,
+      ),
+    );
+  }
+
+  it.each([
+    ["token", "Use a token instead"],
+    ["API key", "Use an API key instead"],
+  ])("sets a service not set up yet up on its %s", async (keyName, link) => {
+    render([], keyName);
+    fireEvent.click(await screen.findByRole("button", { name: link }));
+    await waitFor(() => {
+      expect(served.mutations).toContainEqual([
+        "apps.setUp",
+        { byKey: true, slug: "github" },
+      ]);
+    });
+  });
+
+  it("moves an app waiting on its sign-in to the key, and back", async () => {
+    const { queryClient } = render([github]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Use a token instead" }),
+    );
+    setApps(queryClient, [onKey]);
+    expect(await screen.findByText("Add a GitHub token")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in instead" }));
+    await waitFor(() => {
+      expect(served.mutations).toEqual([
+        ["apps.switchWay", { slug: "github", to: "key" }],
+        ["apps.switchWay", { slug: "github", to: "sign-in" }],
+      ]);
+    });
+  });
+
+  it("offers the key in place of Fix with Instrument once the sign-in is refused", async () => {
+    render([
+      {
+        ...github,
+        connection: { ended: "refused", status: "failed", updatedAt: 3 },
+        status: "failed",
+      },
+    ]);
+    expect(
+      await screen.findByText(
+        "GitHub won’t let Instrument sign in, but you can still connect with a token.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Fix with Instrument" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Use a token" }));
+    await waitFor(() => {
+      expect(served.mutations).toEqual([
+        ["apps.switchWay", { slug: "github", to: "key" }],
+      ]);
+    });
+  });
+
+  it("leaves an app that has connected on its sign-in", async () => {
+    render([{ ...github, neverConnected: undefined }]);
+    await screen.findByText("Connect GitHub");
+    expect(screen.queryByRole("button", { name: /instead/ })).toBeNull();
+  });
+});

@@ -1030,6 +1030,7 @@ function AppSetUp({
   // Until the set-up answers, whatever it has written so far (an app
   // waiting on macOS's go-ahead) offers nothing to press.
   const isConnecting = isConnectPressed || isConnectingHere;
+  const { openScreen } = useWindow();
   // One of the Mac's own apps, not set up yet: Connect asks macOS.
   const isMacApp =
     entry?.family === "apple" &&
@@ -1089,6 +1090,54 @@ function AppSetUp({
     slug,
   });
   const isAi = entry?.category === "ai";
+  // A service the directory lists a key for beside its sign-in: the card
+  // offers the key under its line, and from the key the sign-in back, until
+  // the app first connects. An app that connected is reached the same way on
+  // every computer it is on, so it stays as it is.
+  const keyWay = entry?.keyWay;
+  const isOnKey =
+    app !== undefined &&
+    app.type !== "web" &&
+    app.authKind !== "oauth" &&
+    app.authKind !== "none";
+  const canSwitch =
+    keyWay !== undefined &&
+    (app === undefined ||
+      (app.neverConnected === true &&
+        (app.type === "api" || app.type === "mcp")));
+  const theKey = keyWay ? withArticle(keyWay.keyName) : "";
+  const switchWay = useMutation(
+    rpcClient.apps.switchWay.mutationOptions({
+      onError: (error) => {
+        toast.error(`Couldn’t set up ${name}`, { cause: error });
+      },
+    }),
+  );
+  const setUpByKey = useMutation(
+    rpcClient.apps.setUp.mutationOptions({
+      onError: (error) => {
+        toast.error(`Couldn’t set up ${name}`, { cause: error });
+      },
+      onSuccess: (result) => {
+        if (result.kind === "agent") {
+          askAgent(`Connect ${appMentionToken({ name, slug })}`);
+        } else if (result.slug !== slug) {
+          openScreen(`/apps/${result.slug}`);
+        }
+      },
+    }),
+  );
+  const isSwitching = switchWay.isPending || setUpByKey.isPending;
+  const chooseKey = () => {
+    if (app) {
+      switchWay.mutate({ slug, to: "key" });
+    } else if (entry) {
+      setUpByKey.mutate({ byKey: true, slug: entry.slug });
+    }
+  };
+  // A sign-in that failed leaves the key as the likely way in, so it is the
+  // button to press rather than a link.
+  const keyAfterFailure = canSwitch && !isOnKey && failure !== undefined;
   const asksForKey =
     app?.status === "needs-key" || rejectedKey || firstNeed === "key";
   const asksGoAhead =
@@ -1139,6 +1188,12 @@ function AppSetUp({
       ) : (
         `Copy the ${keyName} again and paste it here, or let Instrument take a look.`
       )
+    ) : keyAfterFailure ? (
+      failure === "refused" ? (
+        `${name} won’t let Instrument sign in, but you can still connect with ${theKey}.`
+      ) : (
+        `Try again, or connect with ${theKey}.`
+      )
     ) : failure === "refused" ? (
       `${name} won’t let Instrument connect directly, but it can look for another way.`
     ) : isFailed && isBundled ? (
@@ -1159,6 +1214,28 @@ function AppSetUp({
     ) : (
       gets
     );
+  const switchLink =
+    canSwitch &&
+    !keyAfterFailure &&
+    !isConnecting &&
+    waitingIn === undefined ? (
+      <div>
+        <button
+          className="text-[13px] leading-6 text-muted-foreground underline decoration-border underline-offset-4 not-disabled:hover:text-foreground disabled:opacity-50"
+          disabled={isSwitching}
+          onClick={() => {
+            if (isOnKey) {
+              switchWay.mutate({ slug, to: "sign-in" });
+            } else {
+              chooseKey();
+            }
+          }}
+          type="button"
+        >
+          {isOnKey ? "Sign in instead" : `Use ${theKey} instead`}
+        </button>
+      </div>
+    ) : null;
   const fixButton = <FixWithInstrumentButton onClick={fix} />;
   const tryAgain = (
     <Button
@@ -1196,6 +1273,24 @@ function AppSetUp({
           <Button disabled size="sm" variant="brand">
             Connecting…
           </Button>
+        ) : keyAfterFailure ? (
+          <div className="flex items-center gap-1.5">
+            <ConnectControls
+              kind="sign-in"
+              label="Try again"
+              name={name}
+              primary={false}
+              slug={slug}
+            />
+            <Button
+              disabled={isSwitching}
+              onClick={chooseKey}
+              size="sm"
+              variant="brand"
+            >
+              Use {theKey}
+            </Button>
+          </div>
         ) : signInKind !== undefined ? (
           controls
         ) : asksForKey ? undefined : isBundled && runs ? (
@@ -1236,7 +1331,16 @@ function AppSetUp({
           </Button>
         ) : undefined
       }
-      line={line}
+      line={
+        switchLink ? (
+          <>
+            {line}
+            {switchLink}
+          </>
+        ) : (
+          line
+        )
+      }
       title={title}
     >
       {asksForKey ? (
@@ -1283,4 +1387,9 @@ function AppSetUp({
       ) : null}
     </AskCard>
   );
+}
+
+/** A word with its article: "a token", "an API key". */
+function withArticle(word: string): string {
+  return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
 }

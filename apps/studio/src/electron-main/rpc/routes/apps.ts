@@ -74,9 +74,11 @@ import {
   catalogSignInKind,
   catalogWayIn,
   connectedElsewhere,
+  directoryKeyWay,
   setUpAgainIfUnreachable,
   setUpFromDirectory,
   setUpSite,
+  switchWayIn,
   askMacosForBundledApp,
   bundledMacApp,
   connectionsAsMacosSays,
@@ -698,6 +700,7 @@ const connectBannerFailed = base
 /** A directory entry with the icon it is drawn with. */
 async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
   const way = catalogWayIn(entry);
+  const keyWay = directoryKeyWay(entry);
   return {
     ...entry,
     // The Chrome extension its page adds, for a service reached only
@@ -709,6 +712,8 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     // How Connect on the service's page will sign in, so its card names
     // the step it starts before anything is set up.
     signInKind: catalogSignInKind(way),
+    // The key its card offers instead of that sign-in, where it lists one.
+    ...(keyWay && { keyWay }),
   };
 }
 
@@ -1424,12 +1429,15 @@ const markWebSignedIn = base
  * own page, sets a service that signs in directly up on its site. `add`,
  * from Add on that page, puts the app in the workspace's apps at once,
  * waiting on nothing: a chat that uses it looks at the site and asks for a
- * sign-in only if it loads signed out.
+ * sign-in only if it loads signed out. `byKey`, from "Use a key instead" on
+ * the service's page, sets it up on the key the directory lists beside its
+ * sign-in.
  */
 const setUp = base
   .input(
     z.object({
       add: z.boolean().optional(),
+      byKey: z.boolean().optional(),
       onSite: z.boolean().optional(),
       slug: z.string(),
     }),
@@ -1446,6 +1454,7 @@ const setUp = base
   )
   .handler(async ({ input, signal }) => {
     const result = await setUpFromDirectory({
+      byKey: input.byKey,
       onSite: input.onSite,
       signal,
       slug: input.slug,
@@ -1471,6 +1480,16 @@ const setUp = base
     const status = (await readConnection(result.slug))?.status;
     return { ...result, signsIn: status === "needs-sign-in" };
   });
+
+/**
+ * "Use a key instead" and "Sign in instead" on the set-up card of an app that
+ * never connected: the app moved between the sign-in the directory reaches
+ * its service by and the key it lists beside it.
+ */
+const switchWay = base
+  .input(z.object({ slug: AppSlugSchema, to: z.enum(["key", "sign-in"]) }))
+  .output(z.boolean())
+  .handler(({ input }) => switchWayIn(input.slug, input.to));
 
 /** The user naming the account an app is signed in as, or clearing the name. */
 const setAccount = base
@@ -1636,5 +1655,6 @@ export const apps = {
   startOAuth,
   startUpdate,
   startWebSignIn,
+  switchWay,
   test,
 };

@@ -343,14 +343,16 @@ describe("closing a page that holds its going up", () => {
   it("closes at once when the page does not hold the close up, keeping the page for the caller to close", async () => {
     const dialogs = createPageDialogs(vi.fn());
     const { guest, vetoes } = guestAnswering(true);
+    const bringUp = vi.fn();
     await expect(
       askBeforeClosingPage(
         guest as unknown as WebContents,
         { targetId: tab } as BrowserEntry,
-        { closing: "close", dialogs },
+        { bringUp, closing: "close", dialogs },
       ),
     ).resolves.toBe(true);
     expect(dialogs.list()).toEqual([]);
+    expect(bringUp).not.toHaveBeenCalled();
     expect(vetoes[0]).toHaveBeenCalledOnce();
   });
 
@@ -368,10 +370,11 @@ describe("closing a page that holds its going up", () => {
         { targetId: tab } as BrowserEntry,
         { dialogs, mayPageGoTo: () => true, personUsedAt: () => undefined },
       );
+      const bringUp = vi.fn();
       const asked = askBeforeClosingPage(
         guest as unknown as WebContents,
         { targetId: tab } as BrowserEntry,
-        { closing: "close", dialogs },
+        { bringUp, closing: "close", dialogs },
       );
       await vi.waitFor(
         () => {
@@ -379,6 +382,7 @@ describe("closing a page that holds its going up", () => {
         },
         { interval: 1 },
       );
+      expect(bringUp).toHaveBeenCalledOnce();
       dialogs.answer(dialogs.list()[0]!.id, answer);
       await expect(asked).resolves.toBe(closes);
       // The close's own hold never also asks as a navigation would.
@@ -396,7 +400,7 @@ describe("closing a page that holds its going up", () => {
         askBeforeClosingPage(
           guest as unknown as WebContents,
           { targetId: tab } as BrowserEntry,
-          { closing, dialogs },
+          { bringUp: vi.fn(), closing, dialogs },
         );
       const first = ask();
       await vi.waitFor(

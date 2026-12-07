@@ -291,8 +291,9 @@ export interface BrowserViewManager {
   // its guest goes to that window alone.
   isHostOf: (webContentsId: number, targetId: BrowserTargetId) => boolean;
   // A close the person asked for, of these tabs' pages or of every page one
-  // window (`hostId`) or the app shows: each page that may ask is brought up
-  // in its window and asked, one at a time, as Chromium does. A page in the
+  // window (`hostId`) or the app shows: each page that may ask runs its
+  // `beforeunload` in turn, and only one that holds the close up is brought
+  // up in its window and asked, as Chromium does. A page in the
   // window out of sight is not asked. True to close; false once one page's
   // leave question was answered Stay on Page.
   askBeforeClosingPages: (
@@ -2501,9 +2502,13 @@ function createBrowserViewManager(): BrowserViewManager {
         ) {
           continue;
         }
-        publisher.publish("browser.show-page", { targetId: entry.targetId });
         if (
           !(await askBeforeClosingPage(guest, entry, {
+            bringUp: () => {
+              publisher.publish("browser.show-page", {
+                targetId: entry.targetId,
+              });
+            },
             closing: closing === "all" ? "quit" : "close",
             dialogs: pageDialogs,
           }))

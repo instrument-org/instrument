@@ -459,8 +459,9 @@ const PageListenersSchema = z.object({
 
 /**
  * Runs a page's `beforeunload` for a close the person asked for and, when
- * the page asks, asks whether to leave in its tab, as Chromium does before it
- * closes a tab or a window. True to close. The close itself is left to the
+ * the page asks, brings it up (`bringUp`) and asks whether to leave in its
+ * tab, as Chromium does before it closes a tab or a window. A page that lets
+ * the close go is never brought up. True to close. The close itself is left to the
  * caller: a guest's own close would go ahead whatever the page says, so it
  * is always called off here (`-before-unload-fired`, Electron's internal
  * word on the answer), and only the page's answer read from it.
@@ -468,7 +469,15 @@ const PageListenersSchema = z.object({
 export function askBeforeClosingPage(
   guest: WebContents,
   entry: BrowserEntry,
-  { closing, dialogs }: { closing: "close" | "quit"; dialogs: PageDialogs },
+  {
+    bringUp,
+    closing,
+    dialogs,
+  }: {
+    bringUp: () => void;
+    closing: "close" | "quit";
+    dialogs: PageDialogs;
+  },
 ): Promise<boolean> {
   const guestId = guest.id;
   if (guest.isDestroyed() || closingChecks.has(guestId)) {
@@ -516,6 +525,7 @@ export function askBeforeClosingPage(
     if (proceed || guest.isDestroyed()) {
       return true;
     }
+    bringUp();
     const { accept } = await ask({
       dialogs,
       dialog: {

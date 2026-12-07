@@ -14,6 +14,7 @@ import {
   APP_OPEN_PATH,
   AUTH_CALLBACK_PATHS,
 } from "@/electron-main/auth/routes";
+import { markShapeOf } from "@/electron-main/auth/mark-shape";
 import { setAuthServerPort } from "@/electron-main/auth/state";
 import {
   appMark,
@@ -250,8 +251,10 @@ export function createAuthCallbackApp() {
     }
     const readable = appsReady();
     const name = readable ? await appName(result.slug) : result.slug;
+    const mark = readable ? await appMark(result.slug) : undefined;
     const service = {
-      mark: readable ? await appMark(result.slug) : undefined,
+      mark,
+      markShape: mark === undefined ? undefined : markShapeOf(mark),
       name,
     };
     switch (result.outcome) {
@@ -401,7 +404,12 @@ export function createAuthCallbackApp() {
     ),
   );
   get("/test/:index", async (c) => {
-    const previews = previewOutcomes(await directoryIconDataUri("linear"));
+    const tileMark = await directoryIconDataUri("mercury");
+    const previews = previewOutcomes(await directoryIconDataUri("linear"), {
+      mark: tileMark,
+      markShape: tileMark === undefined ? undefined : markShapeOf(tileMark),
+      name: "Mercury",
+    });
     const preview = previews[Number(c.req.param("index"))];
     return preview ? c.html(renderAuthPage(preview.outcome)) : c.notFound();
   });

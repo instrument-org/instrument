@@ -2,9 +2,13 @@ import { APP_NAME, APP_PROTOCOL, SUPPORT_URL } from "@instrument-org/shared";
 import { html, raw } from "hono/html";
 import { randomBytes } from "node:crypto";
 
+import type { MarkShape } from "./mark-shape";
+
 /** Who the user signed in to or connected: the name it goes by, and its mark as an image address when there is one. */
 interface AuthService {
   mark?: string;
+  /** How the mark is drawn; a glyph on a white plate when unsaid. */
+  markShape?: MarkShape;
   name: string;
 }
 
@@ -141,12 +145,21 @@ const markOnWhite = (mark: string) =>
       ).toString("base64")
     : mark;
 
+// A glyph on a white plate; a tile is its own plate, rounded as the plate
+// is; a Mac app's squircle stands bare in its own margin and shadow, drawn
+// larger by that margin so the squircle itself is the plate's size.
+const MARK_CLASS = {
+  glyph: "size-16 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5",
+  squircle: "-m-2 size-20 max-w-none",
+  tile: "size-16 rounded-2xl shadow-sm ring-1 ring-black/5",
+} satisfies Record<MarkShape, string>;
+
 const serviceMark = (service: AuthService, extra = "") =>
   service.mark
     ? html`<img
         src="${markOnWhite(service.mark)}"
         alt="${service.name}"
-        class="size-16 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5 ${extra}"
+        class="${MARK_CLASS[service.markShape ?? "glyph"]} ${extra}"
       />`
     : "";
 
@@ -312,10 +325,12 @@ function renderOutcome(outcome: AuthOutcome, inApp: boolean) {
 
 /**
  * Sample outcomes, for previewing each page without signing in. `sampleMark`
- * is the sample app's mark, which the caller looks up the way a real sign-in does.
+ * is the sample app's mark and `tileSample` an app whose mark is App Store
+ * art, which the caller looks up the way a real sign-in does.
  */
 export const previewOutcomes = (
   sampleMark?: string,
+  tileSample: AuthService = { name: "Mercury" },
 ): { label: string; outcome: AuthOutcome }[] => [
   {
     label: "Signed in",
@@ -339,6 +354,10 @@ export const previewOutcomes = (
       kind: "connected",
       service: { mark: sampleMark, name: "Linear" },
     },
+  },
+  {
+    label: "App connected (App Store icon)",
+    outcome: { kind: "connected", service: tileSample },
   },
   {
     label: "Declined",

@@ -15,6 +15,7 @@ import { SettingChangesNote } from "../setting-changes-note";
 import { FolderChangesNote } from "../folder-changes-note";
 import { PermissionAnswerNote } from "../permission-asks";
 import { PrintAnswerNote } from "../print-ask-card";
+import { ScheduledRunNote } from "../scheduled-run-note";
 import { SetupChangesNote } from "../setup-changes-note";
 import { TaskEventNote } from "../task-event-note";
 import { SentAsksNote } from "../window/ask-pills";
@@ -109,6 +110,15 @@ export function renderDataPart(
           {...(card && { card })}
           {...(part.data.undone && { undone: true })}
           {...(part.data.memoryUndone && { memoryUndone: true })}
+        />
+      );
+    }
+    case "data-scheduledRun": {
+      return (
+        <ScheduledRunNote
+          data={part.data}
+          key={part.metadata.id}
+          ranAt={part.metadata.createdAt.getTime()}
         />
       );
     }

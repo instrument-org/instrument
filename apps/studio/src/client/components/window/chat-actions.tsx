@@ -7,6 +7,7 @@ import { safe } from "@orpc/client";
 import { ArchiveIcon } from "@phosphor-icons/react/Archive";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { FileArrowDownIcon } from "@phosphor-icons/react/FileArrowDown";
 import { NotificationIcon } from "@phosphor-icons/react/Notification";
@@ -66,7 +67,8 @@ export function chatMenuGroups(actions: RowAction[]) {
  * What a chat's menus offer that only the place showing the chat can do,
  * since each happens there: renaming it in its title's field, filing it
  * from the project picker (left out where the menu files it from a submenu
- * of its own), and asking before it is deleted. Every menu of a chat lists
+ * of its own), and asking before it is deleted, then Schedule… where
+ * scheduled chats are on (`useScheduleInBox`). Every menu of a chat lists
  * them from here, beside `useChatActionsFor`'s.
  */
 export function chatHeadActions({
@@ -74,12 +76,14 @@ export function chatHeadActions({
   onDelete,
   onProject,
   onRename,
+  schedule,
 }: {
   /** Whether the chat is filed under a project in use, which names the filing Change Project rather than Add to Project. */
   isFiled?: boolean;
   onDelete: () => void;
   onProject?: () => void;
   onRename: () => void;
+  schedule?: { label: string; run: () => void } | undefined;
 }): RowAction[] {
   return [
     {
@@ -107,6 +111,17 @@ export function chatHeadActions({
       menuOnly: true,
       run: onDelete,
     },
+    ...(schedule
+      ? [
+          {
+            icon: <ClockIcon className="size-3.5" />,
+            id: "schedule",
+            label: schedule.label,
+            menuOnly: true,
+            run: schedule.run,
+          },
+        ]
+      : []),
   ];
 }
 

@@ -1,4 +1,7 @@
-import { APP_BUNDLE_ID } from "@instrument-org/shared";
+import {
+  APP_BUNDLE_ID,
+  WINDOWS_APP_USER_MODEL_ID,
+} from "@instrument-org/shared";
 
 import { type CandidateApp } from "./types";
 
@@ -122,7 +125,7 @@ function isUsefulCandidate(candidate: CandidateApp, ext: string) {
   // for files it is already showing, sometimes as the default. Offering to open
   // a file in the app the person is looking at does nothing useful.
   if (
-    candidate.bundleId === APP_BUNDLE_ID ||
+    isInstrument(candidate.bundleId) ||
     isUnnamedHandler(candidate.bundleId)
   ) {
     return false;
@@ -139,12 +142,25 @@ function isUsefulCandidate(candidate: CandidateApp, ext: string) {
   return allowedExtensions ? allowedExtensions.has(ext) : true;
 }
 
+// Any copy of Instrument: this build, a preview build or one from before the
+// Mac's identifier changed, each named "Instrument" in the list. Another copy
+// would open its own workspace rather than the file, so none is a way out.
+const INSTRUMENT_BUNDLE_IDS = [APP_BUNDLE_ID, WINDOWS_APP_USER_MODEL_ID].map(
+  (id) => id.replace(/\.preview\..*$/, ""),
+);
+
+function isInstrument(bundleId: string) {
+  return INSTRUMENT_BUNDLE_IDS.some(
+    (id) => bundleId === id || bundleId.startsWith(`${id}.preview.`),
+  );
+}
+
 // When Instrument is the system's choice, the first app left standing takes the
 // default's place, so "Open in {app}" never hands a file back to the app
 // already showing it.
 function promoteOverSelf(apps: CandidateApp[], useful: CandidateApp[]) {
   const isSelfDefault = apps.some(
-    (candidate) => candidate.isDefault && candidate.bundleId === APP_BUNDLE_ID,
+    (candidate) => candidate.isDefault && isInstrument(candidate.bundleId),
   );
   const [first, ...rest] = useful;
   if (!isSelfDefault || !first) {

@@ -38,6 +38,16 @@ describe("curateCandidates", () => {
     expect(names(curateCandidates(apps, ".md"))).toEqual(["com.example.one"]);
   });
 
+  it("drops other copies of Instrument: a preview build and an older identifier", () => {
+    const apps = [
+      app("com.finalpoint.instrument", { isDefault: true }),
+      app("com.oldhabit.instrument.preview.tab-bars"),
+      app("com.example.one"),
+    ];
+
+    expect(names(curateCandidates(apps, ".md"))).toEqual(["com.example.one"]);
+  });
+
   it("drops a system helper not worth naming, even as the default", () => {
     const apps = [
       app("com.apple.DiskImageMounter", { isDefault: true }),

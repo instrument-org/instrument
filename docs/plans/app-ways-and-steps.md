@@ -1,0 +1,112 @@
+# Plan: an app has ways to connect, and a way is a list of steps
+
+Status: open. Nothing built. The directory lists Obsidian with a `format: "app-cli"` interface and a `steps` sentence, which phase 1 replaces.
+
+The directory reaches each service one way. `catalogWayIn` picks it by an order written in code (extension, hosted server, signed-in API, local server, keyed API, Mac app, site), and every exception since is its own code: `catalogKeyWayIn` with `byKey` for a key beside a sign-in, `onSite` for the site beside a sign-in, `switchWayIn` between exactly those two, `keySteps` as a sentence the key card shows, and four `kind`s of connect control. An app on this computer that needs the person to install something, flip a switch in it, or let a program run has no place in that at all: Obsidian's command line, 2Do's server bundle, 1Password's command line.
+
+This plan makes the two ideas the directory's own: a service has an ordered list of **ways**, and a way is an ordered list of **steps**. What exists today becomes ways of one or two steps written from the fields the directory already has, so no entry changes to keep working and a way with one step draws as the one button it is now.
+
+Related: [`synced-stores.md`](../architecture/synced-stores.md) (the `apps` store), [`agent-sandbox.md`](../architecture/agent-sandbox.md) and [`threat-model.md`](../architecture/threat-model.md) (what runs outside the sandbox, and "What another app does for the agent").
+
+## Words
+
+| Concept | In code | In the app |
+|---|---|---|
+| One route to a connected app: a sign-in, a token, a command on this computer | `AppWay` | a row under the app's name, "Sign in with GitHub", "Use a token" |
+| One thing the person does on that route | `AppStep` | a numbered line in the card |
+| What says a step is done | `StepCheck` | the green check beside it |
+| What a step's button does | `StepAction` | the button's label |
+| Handing the whole setup to a chat | the `agent` way | "Set up with Instrument" |
+
+## The model
+
+```ts
+type AppWay = {
+  id: string;            // "sign-in", "token", "cli": stable, the agent and a stored choice name it
+  label: string;         // "Use a token"
+  line: string;          // one sentence under the label
+  reach: Interface;      // what the connected app is: today's interface (mcp, openapi, cli, mcp-bundle, web...)
+  steps: AppStep[];
+};
+
+type AppStep = {
+  text: string;
+  on?: ("mac" | "windows" | "linux")[];   // left out: every platform
+  check?: StepCheck;
+  action?: StepAction;
+};
+```
+
+Checks and actions are closed sets a build implements. An entry composes them and cannot extend them.
+
+| Check | Passes when |
+|---|---|
+| `{ app: bundleId }` | the app is installed (bundle id on macOS; the platform's own lookup elsewhere) |
+| `{ command: name }` | the command is found on the agent shell's `PATH` |
+| `{ run: command, has?: text, lacks?: text }` | the entry's own command, run in the agent's sandbox, exits 0 and its output has, or lacks, the text |
+| `{ file: path }` | a path under the home folder exists |
+| `{ connection: status }` | the app's connection has that status (`connected`, or past `needs-key`) |
+
+| Action | Does |
+|---|---|
+| `{ open: url }` | opens a page, with where it leads shown beside the button (`obsidian.md/download`, Mac App Store) |
+| `{ openApp: bundleId, at?: url }` | brings the app up, at a deep link when it has one |
+| `{ signIn: true }` | today's sign-in button, with its browser menu |
+| `{ key: true }` | today's key field, tested on arrival |
+| `{ site: true }` | today's site sign-in and "Done signing in" |
+| `{ allowRun: true }` | today's "Allow and connect" for a server that runs here |
+| `{ allowFolders: paths }` | adds the folders to this computer's permission rules as Allowed, named in the step; removed with the app |
+| `{ confirm: true }` | a Done button, for a step nothing can check |
+
+A step with no check is done when its action has been taken (`open`) or confirmed. Nothing about a step is stored: progress is the checks run again, when the card draws and when the window comes back to the front. The connection statuses and the ask records do not change, so an older build reading a newer workspace sees what it always did.
+
+There is no condition, loop or variable. A setup that needs one is a new action or check in code, written for every app, or it goes to the `agent` way.
+
+### Ways from what the directory has
+
+An entry may write `ways` outright. Where it does not, they are read from its `interfaces` in their order, which is already the directory's order of preference:
+
+| Interface | Way | Steps |
+|---|---|---|
+| `mcp` with a sign-in, `openapi` with `oauth-client` | `sign-in` | `signIn` |
+| any with `keyPage` | `token` | `open: keyPage` with `keySteps` as its text, then `key` |
+| `mcp` with `auth: none` | `server` | none: tested and connected on the spot |
+| a local package | `server` | `allowRun` |
+| `mac-app` (Apple's own) | `mac-app` | `allowRun` |
+| `extension` | `extension` | as today |
+| no interface, or `signIn`/`home` | `site` | `site` |
+
+Every entry ends with the `agent` way. The default is the first way whose platform matches; a way whose first unchecked step fails is still listed, with that step's text as its line and that step's action as its button, and is passed over as the default only when a later way is ready.
+
+### Two new kinds of reach
+
+- **`cli`**: a command on this computer. The agent runs it in its shell; `instrument app` has no part beyond the guide and the connection. Its guide comes from the entry's `limits`. Covers Obsidian now; `gh`, `stripe` and `op` are the same kind, and of those only `op` can connect on macOS, with `allowFolders`, since the other two keep their sign-in in the Keychain.
+- **`mcp-bundle`**: a vendor's server as an `.mcpb` bundle. The entry gives the download address and the developer's signing team; the app downloads it, refuses one not signed by that team, unpacks it into the machine folder's `app-servers/`, and runs it on the person's `allowRun`. The agent never names the program, which keeps "nothing outside the sandbox loads from a place the agent can write". The program's path is this computer's and stays in the machine folder. Covers 2Do.
+
+## What the agent reads
+
+`instrument app catalog <name>` prints the ways and each way's steps as text, with which are done. `connect_app` takes an optional way id, for a person who asked for one. The context message's apps section names an app found on this computer and not connected.
+
+## In the app
+
+- The app's page lists the ways, or the one card when there is one way. A way with one step draws as that step's control and nothing else.
+- In a chat, an app waiting on one action has its button in its row. One with more than one step left shows how far along it is and opens the app's page as the other side of the chat's tab group; several apps asked for together are rows of one card.
+- The sign-in button's menu gains "Other Ways to Connect", which opens the app's page.
+
+## Phases
+
+1. **Schema and derivation.** `AppWay`, `AppStep`, the checks and actions as Zod schemas in `catalog.ts`; `catalogWays(entry)` with the table above; `catalogWayIn` kept as "the default way's reach" so its callers do not move. `cli` replaces `app-cli`, and Obsidian's entry moves to written steps. Tests: every seed entry derives at least the way it has today.
+2. **Checks.** One module that runs a way's checks and answers each step's state, with `run` going through the agent's sandbox. Tests per check, each watched failing.
+3. **Setup by way.** `setUpFromDirectory` takes a way id; `byKey`, `onSite` and `switchWayIn`'s two-value argument become that id.
+4. **The card.** One steps card drawing the actions with today's controls; the app's page and the chat card both draw it. Split from a chat row.
+5. **`mcp-bundle` and `allowFolders`.** Download, signer check, unpack, run; permission rules added and removed with the app.
+6. **Agent text and an eval case** for an app on this computer going from not installed to connected.
+7. **First entries**: Obsidian, 2Do, GitHub (sign-in and token), Asana's token, 1Password.
+
+Phases 3 and 4 rewrite `way-in.ts`, `set-up.ts`, `connect-controls.tsx`, the chat's connect card and the app's page, so they start from a tree that has GitHub's token way in it.
+
+## Open
+
+- macOS protects another app's group container ("Data shared by 1Password"); the first use of `op` or 2Do's socket from an installed build raises a system prompt, and the step has to say so. Unchecked in a build with its own privacy grants.
+- Whether `site` can gain a check (a sign-in cookie seen for the service's domain) so "Done signing in" ticks itself.
+- Windows and Linux lookups for the `app` check, and each entry's steps there. Obsidian's command exists on both.

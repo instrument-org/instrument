@@ -171,7 +171,7 @@ describe("an app on x.com", () => {
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
       "3 tools on x. \`instrument app tool x <name>\` shows one with the JSON it takes; \`instrument app call x <name> '<json>'\` runs it, and in a script \`await instrument.apps["x"].<name>({...})\` (Node) or \`instrument.app("x").<name>(...)\` (Python) returns it as a value.
-      - search: Posts on X matching a query, an account's latest (from alone), or both: newest first, or the most engaged with sort top.
+      - search: Posts on X matching a query, an account's latest (from alone), or both: the most engaged first for a query, newest first for from alone.
       - thread: The conversation a post is in, oldest first: the posts it replies to, the post, and its replies.
       - people: Accounts on X by name or by what they post about: handle, name, bio and link.
       "
@@ -183,7 +183,7 @@ describe("an app on x.com", () => {
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
       "search
-      Posts on X matching a query, an account's latest (from alone), or both: newest first, or the most engaged with sort top.
+      Posts on X matching a query, an account's latest (from alone), or both: the most engaged first for a query, newest first for from alone.
 
       input: {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -211,7 +211,7 @@ describe("an app on x.com", () => {
             }
           },
           "since": {
-            "description": "Only posts from this day on, YYYY-MM-DD (UTC).",
+            "description": "Only posts from this day on, YYYY-MM-DD (UTC). For a post someone remembers seeing recently, a week back.",
             "type": "string",
             "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
           },
@@ -221,8 +221,7 @@ describe("an app on x.com", () => {
             "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
           },
           "sort": {
-            "default": "latest",
-            "description": "latest: newest first (unless given). top: the most engaged posts first.",
+            "description": "top: the most engaged posts first, the default with a query. latest: newest first, the default for from alone.",
             "type": "string",
             "enum": [
               "latest",
@@ -381,6 +380,24 @@ describe("app call x search", () => {
     expect(getXSearchModel).toHaveBeenCalledWith(
       expect.objectContaining({ options: { toDate: "2026-10-20" } }),
     );
+  });
+
+  it("asks for top results when a query names no sort", async () => {
+    const sent: { prompt: unknown }[] = [];
+    getXSearchModel.mockResolvedValue(
+      searched(answering((call) => sent.push(call))),
+    );
+
+    const result = await app([
+      "call",
+      "x",
+      "search",
+      '{"query": "pixel", "since": "2026-10-12"}',
+    ]);
+
+    expect(result.stderr).toBe("");
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0]?.prompt)).toContain("X's Top results");
   });
 
   it("reads the posts when xAI sends its answer twice", async () => {

@@ -124,7 +124,10 @@ const Day = (field: string) =>
     .regex(DATE, `${field} takes a day as YYYY-MM-DD.`)
     .optional()
     .meta({
-      description: `${field === "since" ? "Only posts from this day on" : "Only posts up to and including this day"}, YYYY-MM-DD (UTC).`,
+      description:
+        field === "since"
+          ? "Only posts from this day on, YYYY-MM-DD (UTC). For a post someone remembers seeing recently, a week back."
+          : "Only posts up to and including this day, YYYY-MM-DD (UTC).",
     });
 
 const limitError = (max: number, what: string) =>
@@ -169,9 +172,9 @@ const xSearch = defineCapability({
     }),
     since: Day("since"),
     until: Day("until"),
-    sort: z.enum(["latest", "top"]).default("latest").meta({
+    sort: z.enum(["latest", "top"]).optional().meta({
       description:
-        "latest: newest first (unless given). top: the most engaged posts first.",
+        "top: the most engaged posts first, the default with a query. latest: newest first, the default for from alone.",
     }),
     limit: Limit(DEFAULT_LIMIT, MAX_LIMIT, "posts"),
     media: Media,
@@ -190,6 +193,7 @@ const xSearch = defineCapability({
         "from and exclude can't be used together: xAI takes one or the other in a search.",
       );
     }
+    const order = sort ?? (words ? "top" : "latest");
     const authors = from.map((handle) => `@${handle}`).join(", ");
     const options: XSearchOptions = {
       ...(from.length > 0 && { allowedXHandles: from }),
@@ -205,12 +209,12 @@ const xSearch = defineCapability({
       words && from.length > 0 && `Only posts by ${authors}.`,
       since && `Posted on or after ${since}.`,
       through && `Posted on or before ${through}.`,
-      sort === "top"
+      order === "top"
         ? `X's Top results: the most engaged posts first, at most ${String(wanted)} posts.`
         : `X's Latest results: newest first, at most ${String(wanted)} posts.`,
     ];
 
-    if (sort === "top") {
+    if (order === "top") {
       // Top results are not in date order, so there is no page to ask for
       // next by date: one search, in the order it ranked them.
       const found = await searchPosts({
@@ -250,7 +254,7 @@ const xSearch = defineCapability({
     return posts.slice(0, limit);
   },
   summary:
-    "Posts on X matching a query, an account's latest (from alone), or both: newest first, or the most engaged with sort top.",
+    "Posts on X matching a query, an account's latest (from alone), or both: the most engaged first for a query, newest first for from alone.",
   surfaces: {},
   text: (posts) => JSON.stringify(posts, null, 2),
 });

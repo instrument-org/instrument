@@ -2,6 +2,7 @@ import { APP_NAME } from "@instrument-org/shared";
 
 import {
   type AppCatalogEntry,
+  type AppStep,
   type AppWay,
   type CatalogInterface,
   catalogEntryAppServer,
@@ -9,6 +10,7 @@ import {
   catalogEntryScriptedApp,
   catalogInterfaceSignsIn,
   isDesktopAppOnly,
+  keyVariableOf,
 } from "./catalog";
 import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
 import { catalogKeyPlacement } from "./way-in";
@@ -93,6 +95,7 @@ function waysFromInterfaces(entry: AppCatalogEntry): AppWay[] {
     add(
       serverWay(entry, local, "Runs on this computer.", [
         ...(local.steps ?? []),
+        ...keyStep(local),
         {
           action: { allowRun: true },
           text: "Allow it to run on this computer.",
@@ -186,6 +189,18 @@ function signInWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
   };
 }
 
+/** The step that gives a server on this machine the key it reads from its environment, where it takes one. */
+function keyStep(reach: CatalogInterface): AppStep[] {
+  return keyVariableOf(reach).envVar === undefined
+    ? []
+    : [
+        {
+          action: { key: true },
+          text: `Paste the ${reach.keyName ?? "key"}.`,
+        },
+      ];
+}
+
 /**
  * The app on this computer as the way in: the steps its interface writes,
  * then, for a server it ships inside itself, the go-ahead to run it, and
@@ -202,6 +217,7 @@ function appWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
       ...(reach.steps ?? []),
       ...(reach.program !== undefined
         ? [
+            ...keyStep(reach),
             {
               action: { allowRun: true as const },
               text: `Allow ${entry.name}’s own server to run.`,

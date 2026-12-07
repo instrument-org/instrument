@@ -227,11 +227,14 @@ const AppListItemBaseSchema = z.object({
   status: AppStatusSchema,
 });
 
-/** For an app opened with a key, where the directory says the user makes one, and what to do there. */
+/**
+ * For an app opened with a key, what the directory calls the key, and where
+ * the user makes one and what to do there when it is made on a page.
+ */
 const KeyHelpSchema = z
   .object({
     keyName: z.string().optional(),
-    page: z.string(),
+    page: z.string().optional(),
     steps: z.string().optional(),
   })
   .optional();
@@ -379,11 +382,11 @@ async function macAppIconFor(
     : undefined;
 }
 
-/** Where the key for an app opened with one is made, when the directory knows. */
+/** What the key for an app opened with one is called and where it is made, when the directory knows. */
 function keyHelpFor(
   slug: string,
   manifest: AppManifest,
-): { keyHelp?: { keyName?: string; page: string; steps?: string } } {
+): { keyHelp?: ReturnType<typeof catalogKeyHelp> } {
   if (
     manifest.type === "web" ||
     manifest.type === "cli" ||

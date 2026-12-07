@@ -1,9 +1,17 @@
 import { ok } from "neverthrow";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { stopwatchEntry } from "../../test/helpers/keyed-app-server";
 import { forgetApps } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { appSteps } from "./app-steps";
+import {
+  applyServedAppCatalog,
+  builtInAppCatalogRevision,
+  catalogKeyHelp,
+  getAppCatalog,
+  resetServedAppCatalog,
+} from "./catalog";
 import { appChanged } from "./changed";
 import { createMemoryAppsConfig } from "./memory-config";
 import { setUpFromDirectory } from "./set-up";
@@ -11,6 +19,7 @@ import { type StepProbes } from "./step-checks";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
 import { withAppMcpClient } from "./mcp/run";
+import { catalogWays } from "./ways";
 
 // What this computer answers a step's check with, set by each test in
 // place of the apps and commands really on it.
@@ -204,6 +213,50 @@ it("keeps a step the person marked done, through the go-ahead to run and a look 
     (await appSteps("busycontacts", signal))?.map((each) => each.state),
   ).toEqual(["done", "done"]);
 });
+
+// The directory says which variable the server reads its key from, so the
+// app waits on the key, which its card asks for, before the go-ahead to run.
+it.each([
+  ["program", "app", "Contents/MacOS/stopwatch-mcp"],
+  ["package", "server", "stopwatch-mcp"],
+] as const)(
+  "asks for the key a server's %s reads from its environment once its steps are done",
+  async (server, wayId, named) => {
+    applyServedAppCatalog({
+      entries: [stopwatchEntry(server)],
+      entriesHash: "",
+      revision: new Date(
+        Date.parse(builtInAppCatalogRevision()) + 1000,
+      ).toISOString(),
+    });
+    onTestFinished(resetServedAppCatalog);
+    const [way] = getAppCatalog().flatMap(catalogWays);
+    expect([way?.id, way?.steps.map((step) => step.action)]).toEqual([
+      wayId,
+      [
+        { open: "https://stopwatch.example/download" },
+        { openApp: "com.example.stopwatch" },
+        { key: true },
+        { allowRun: true },
+      ],
+    ]);
+
+    await setUpFromDirectory({ signal, slug: "stopwatch" });
+    expect((await loadApp("stopwatch"))._unsafeUnwrap().manifest).toMatchObject(
+      {
+        auth: { envVar: "STOPWATCH_TOKEN", kind: "env" },
+        macApp: "com.example.stopwatch",
+        package: named,
+      },
+    );
+    expect(await statusOf("stopwatch")).toBe("needs-steps");
+
+    here.installed = ["com.example.stopwatch"];
+    await appSteps("stopwatch", signal, new Set([1]));
+    expect(await statusOf("stopwatch")).toBe("needs-key");
+    expect(catalogKeyHelp("stopwatch", named)).toEqual({ keyName: "token" });
+  },
+);
 
 it("has no steps for an app that signs in", async () => {
   await setUpFromDirectory({ signal, slug: "linear" });

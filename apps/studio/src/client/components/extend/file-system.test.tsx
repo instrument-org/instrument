@@ -2130,13 +2130,30 @@ describe("the toolbar", () => {
     ]);
   });
 
-  it("keeps the view menu, sort and More beside the search field in a tab's row", () => {
-    const { controls } = renderToolbar(800, { inRow: true });
-    expect(controls()).toEqual(["View", "Sort by", "More", "Search files"]);
-    expect(screen.getByRole("searchbox").getAttribute("placeholder")).toBe(
-      "Search",
-    );
-  });
+  it.each([
+    [
+      800,
+      [
+        "Grid view",
+        "Table view",
+        "Columns view",
+        "List view",
+        "Sort by",
+        "More",
+        "Search files",
+      ],
+    ],
+    [700, ["View", "Sort by", "More", "Search files"]],
+  ])(
+    "in a %ipx tab's row, puts the views, sort and More beside the search field",
+    (width, expected) => {
+      const { controls } = renderToolbar(width, { inRow: true });
+      expect(controls()).toEqual(expected);
+      expect(screen.getByRole("searchbox").getAttribute("placeholder")).toBe(
+        "Search",
+      );
+    },
+  );
 
   it("folds the search to its button in a narrow row, and opens it over the view and sort", () => {
     const { controls } = renderToolbar(600, { inRow: true });

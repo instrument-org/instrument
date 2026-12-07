@@ -10,7 +10,7 @@ import { type StoreId } from "../../schemas/store-id";
  */
 export const MESSAGE_CAP = 30;
 
-export const MESSAGE_CAP_WINDOW_MS = ms("5 minutes");
+const MESSAGE_CAP_WINDOW_MS = ms("5 minutes");
 
 /** When each session was last sent a message, newest last, within the window. */
 const sentAt = new Map<StoreId.Session, number[]>();

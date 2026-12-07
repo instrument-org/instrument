@@ -1,4 +1,5 @@
 import {
+  type AppCatalogEntry,
   catalogEndpointNeedsClient,
   catalogEntryForApp,
   getAppCatalog,
@@ -17,11 +18,18 @@ import {
   guidePlaceholdersLeft,
   guideSkeleton,
   listApps,
+  loadApp,
   writeApp,
 } from "./store";
 import { runAppTest } from "./test-app";
 import { bundledMacAppHere } from "./mac-app";
-import { catalogSignInKind, catalogWayIn, parseAuth } from "./way-in";
+import {
+  catalogKeyWayIn,
+  catalogSignInKind,
+  catalogWayIn,
+  type CatalogWayIn,
+  parseAuth,
+} from "./way-in";
 
 const OPEN_TEST_TIMEOUT_MS = 30_000;
 
@@ -45,12 +53,18 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * With `onSite`, a service that signs in directly is set up on its site
  * instead, as one whose only way in is its site: the person is on it, and
  * the app's page offers the direct sign-in afterwards as an update.
+ *
+ * With `byKey`, a service the directory reaches by a sign-in and lists a key
+ * for as well (`catalogKeyWayIn`) is set up on the key. Without it, an app
+ * waiting on that key is taken up again as it is: the person chose the key.
  */
 export async function setUpFromDirectory({
+  byKey = false,
   onSite = false,
   signal,
   slug: entrySlug,
 }: {
+  byKey?: boolean;
   onSite?: boolean;
   signal?: AbortSignal;
   slug: string;
@@ -62,13 +76,16 @@ export async function setUpFromDirectory({
     return { kind: "agent" };
   }
   const directWay = catalogWayIn(entry);
+  const keyWay = catalogKeyWayIn(entry)?.way;
   const way =
-    onSite && catalogSignInKind(directWay) === "sign-in"
-      ? {
-          kind: "web" as const,
-          url: entry.home ?? `https://${entry.domain}`,
-        }
-      : directWay;
+    byKey && keyWay !== undefined
+      ? keyWay
+      : onSite && catalogSignInKind(directWay) === "sign-in"
+        ? {
+            kind: "web" as const,
+            url: entry.home ?? `https://${entry.domain}`,
+          }
+        : directWay;
   const macApp =
     way.kind === "mac-app" && entry.family === "apple"
       ? bundledMacAppHere(way.bundleId)
@@ -104,51 +121,21 @@ export async function setUpFromDirectory({
     ),
     web: way.kind === "web",
   });
-  const candidate: unknown =
-    way.kind === "mcp"
-      ? {
-          auth: parseAuth(way.auth, "mcp"),
-          ...fields,
-          type: "mcp",
-          url: way.endpoint,
-        }
-      : way.kind === "local"
-        ? {
-            auth: { kind: "none" },
-            package: way.package,
-            runtime: way.runtime,
-            ...fields,
-            type: "mcp-local",
-          }
-        : way.kind === "api" && way.test !== undefined
-          ? {
-              auth: parseAuth(way.auth, "api"),
-              ...fields,
-              test: { path: way.test },
-              type: "api",
-              url: way.endpoint,
-            }
-          : way.kind === "web"
-            ? {
-                ...fields,
-                type: "web",
-                url: way.url,
-              }
-            : macApp
-              ? {
-                  auth: { kind: "none" },
-                  macApp: macApp.bundleId,
-                  package: macApp.server,
-                  runtime: "bundled",
-                  ...fields,
-                  type: "mcp-local",
-                }
-              : undefined;
+  const candidate = manifestFor(way, fields, macApp);
   if (candidate === undefined) {
     return waiting ? { kind: "set-up", slug: waiting.slug } : { kind: "agent" };
   }
   const manifest = AppManifestSchema.parse(candidate);
-  if (waiting && reachedSameWay(waiting.manifest, manifest)) {
+  const keyManifest =
+    !byKey && !onSite && keyWay !== undefined
+      ? AppManifestSchema.parse(manifestFor(keyWay, fields))
+      : undefined;
+  if (
+    waiting &&
+    (reachedSameWay(waiting.manifest, manifest) ||
+      (keyManifest !== undefined &&
+        reachedSameWay(waiting.manifest, keyManifest)))
+  ) {
     return { kind: "set-up", slug: waiting.slug };
   }
   // A broken file keeps its id, so the next app of the service passes it by.
@@ -218,6 +205,139 @@ export async function setUpAgainIfUnreachable(
   }
   const result = await setUpFromDirectory({ signal, slug: entry.slug });
   return result.kind === "set-up" && result.slug === slug;
+}
+
+/**
+ * What the service calls the key it can be set up on instead of the sign-in
+ * the directory reaches it by (`catalogKeyWayIn`), where the directory can
+ * set that up with no agent; undefined where it cannot.
+ */
+export function directoryKeyWay(
+  entry: AppCatalogEntry,
+): undefined | { keyName: string } {
+  const keyWay = catalogKeyWayIn(entry);
+  const candidate =
+    keyWay &&
+    manifestFor(
+      keyWay.way,
+      serviceManifestFields(entry, { anotherAccount: false, web: false }),
+    );
+  const manifest = AppManifestSchema.safeParse(candidate).data;
+  return keyWay !== undefined &&
+    manifest !== undefined &&
+    guidePlaceholdersLeft(manifest, guideSkeleton(manifest, entry)).length === 0
+    ? { keyName: keyWay.keyName }
+    : undefined;
+}
+
+/**
+ * Moves an app set up from the directory, and never connected, between the
+ * sign-in the directory reaches its service by and the key it lists beside
+ * it (`catalogKeyWayIn`): "Use a key instead" and "Sign in instead" on the
+ * app's page. The app keeps its slug, name and account, and what was saved
+ * for the other way (a key, a sign-in's tokens) stays under the slug for a
+ * move back. False, writing nothing, for an app that has connected, whose
+ * service lists no such pair, or that is on that way already.
+ */
+export async function switchWayIn(
+  slug: AppSlug,
+  to: "key" | "sign-in",
+): Promise<boolean> {
+  const loaded = await loadApp(slug);
+  if (
+    loaded.isErr() ||
+    loaded.value.neverConnected !== true ||
+    (await readConnection(slug))?.status === "connected"
+  ) {
+    return false;
+  }
+  const app = loaded.value;
+  const entry = catalogEntryForApp(slug, app.manifest);
+  const keyWay = entry && catalogKeyWayIn(entry);
+  if (entry === undefined || keyWay === undefined) {
+    return false;
+  }
+  const manifest = AppManifestSchema.parse({
+    ...manifestFor(
+      to === "key" ? keyWay.way : catalogWayIn(entry),
+      serviceManifestFields(entry, { anotherAccount: false, web: false }),
+    ),
+    ...(app.manifest.account === undefined
+      ? {}
+      : { account: app.manifest.account }),
+  });
+  const guide = guideSkeleton(manifest, entry, slug);
+  if (
+    reachedSameWay(app.manifest, manifest) ||
+    guidePlaceholdersLeft(manifest, guide).length > 0
+  ) {
+    return false;
+  }
+  await writeApp({
+    guide,
+    manifest,
+    name: app.name,
+    replacesGuide: true,
+    slug,
+  });
+  await recordConnection(slug, {
+    status:
+      "auth" in manifest && manifest.auth.kind === "oauth"
+        ? "needs-sign-in"
+        : "needs-key",
+  });
+  return true;
+}
+
+/**
+ * The setup a way in writes, before it is checked, or undefined for one the
+ * directory cannot set up alone (a Mac app this computer does not run, an
+ * API whose way in names no test).
+ */
+function manifestFor(
+  way: CatalogWayIn,
+  fields: ReturnType<typeof serviceManifestFields>,
+  macApp?: ReturnType<typeof bundledMacAppHere>,
+): Record<string, unknown> | undefined {
+  return way.kind === "mcp"
+    ? {
+        auth: parseAuth(way.auth, "mcp"),
+        ...fields,
+        type: "mcp",
+        url: way.endpoint,
+      }
+    : way.kind === "local"
+      ? {
+          auth: { kind: "none" },
+          package: way.package,
+          runtime: way.runtime,
+          ...fields,
+          type: "mcp-local",
+        }
+      : way.kind === "api" && way.test !== undefined
+        ? {
+            auth: parseAuth(way.auth, "api"),
+            ...fields,
+            test: { path: way.test },
+            type: "api",
+            url: way.endpoint,
+          }
+        : way.kind === "web"
+          ? {
+              ...fields,
+              type: "web",
+              url: way.url,
+            }
+          : macApp
+            ? {
+                auth: { kind: "none" },
+                macApp: macApp.bundleId,
+                package: macApp.server,
+                runtime: "bundled",
+                ...fields,
+                type: "mcp-local",
+              }
+            : undefined;
 }
 
 /** Whether two setups reach a service the same way: kind, address, server package and sign-in. */

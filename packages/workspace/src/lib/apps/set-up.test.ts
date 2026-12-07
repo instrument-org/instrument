@@ -8,16 +8,23 @@ import {
   vi,
 } from "vitest";
 
-import { applyServedAppCatalog, resetServedAppCatalog } from "./catalog";
+import {
+  applyServedAppCatalog,
+  getAppCatalog,
+  resetServedAppCatalog,
+} from "./catalog";
 import seed from "./catalog-seed.json";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { createMemoryAppsConfig } from "./memory-config";
 import {
+  directoryKeyWay,
   setUpAgainIfUnreachable,
   setUpFromDirectory,
   setUpSite,
+  switchWayIn,
 } from "./set-up";
+import { lookupAppKeys } from "./credential-origin";
 import { recordConnection } from "./connection";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
@@ -218,6 +225,112 @@ describe("setUpFromDirectory", () => {
     "no-such-service",
   ])("hands %s to the agent", async (slug) => {
     expect(await setUpFromDirectory({ slug })).toEqual({ kind: "agent" });
+  });
+});
+
+/**
+ * GitHub as a directory that lists a sign-in beside its token serves it: a
+ * hosted server signed in to with Instrument's own client.
+ */
+function serveGithubWithSignIn() {
+  applyServedAppCatalog({
+    ...seed,
+    entries: seed.entries.map((entry) =>
+      entry.slug === "github"
+        ? {
+            ...entry,
+            interfaces: [
+              {
+                auth: "oauth-client",
+                clientId: "instrument-client",
+                endpoint: "https://api.githubcopilot.com/mcp/",
+                format: "mcp",
+                name: "GitHub MCP server",
+                tokenExchange: "api",
+              },
+              ...entry.interfaces,
+            ],
+          }
+        : entry,
+    ),
+  });
+  onTestFinished(resetServedAppCatalog);
+}
+
+describe("a key beside the sign-in", () => {
+  it("is offered only where the directory can set the key up alone", () => {
+    const named = (slug: string) => {
+      const entry = getAppCatalog().find(
+        (candidate) => candidate.slug === slug,
+      );
+      return entry && directoryKeyWay(entry);
+    };
+    // GitHub as listed has only its token; Linear's key has no page to make it.
+    expect([named("github"), named("linear")]).toEqual([undefined, undefined]);
+    serveGithubWithSignIn();
+    expect(named("github")).toEqual({ keyName: "token" });
+  });
+
+  it("sets the app up on the key, and keeps it there on another Connect", async () => {
+    serveGithubWithSignIn();
+    await setUpFromDirectory({ byKey: true, slug: "github" });
+    expect(await setUpFromDirectory({ slug: "github" })).toEqual({
+      kind: "set-up",
+      slug: "github",
+    });
+
+    expect(await manifestOf("github")).toMatchObject({
+      auth: { kind: "bearer" },
+      type: "api",
+      url: "https://api.github.com",
+    });
+    expect(
+      (await getWorkspaceConfig().apps.connections.get("github"))?.status,
+    ).toBe("needs-key");
+  });
+
+  it("moves an app between the sign-in and the key, keeping the key saved for it", async () => {
+    serveGithubWithSignIn();
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: createMemoryAppsConfig({
+        credentials: {
+          github: { origin: "https://api.github.com", value: "github_pat_1" },
+        },
+      }),
+    });
+    await setUpFromDirectory({ slug: "github" });
+    const github = AppSlugSchema.parse("github");
+    expect((await manifestOf("github")).type).toBe("mcp");
+
+    expect(await switchWayIn(github, "key")).toBe(true);
+    expect((await manifestOf("github")).type).toBe("api");
+    expect(
+      (await getWorkspaceConfig().apps.connections.get("github"))?.status,
+    ).toBe("needs-key");
+
+    expect(await switchWayIn(github, "sign-in")).toBe(true);
+    expect(await manifestOf("github")).toMatchObject({
+      type: "mcp",
+      url: "https://api.githubcopilot.com/mcp/",
+    });
+    expect(
+      (await getWorkspaceConfig().apps.connections.get("github"))?.status,
+    ).toBe("needs-sign-in");
+
+    await switchWayIn(github, "key");
+    expect(
+      (await lookupAppKeys("github", await manifestOf("github"))).kind,
+    ).toBe("ok");
+  });
+
+  it("leaves an app that has connected as it is", async () => {
+    serveGithubWithSignIn();
+    await setUpFromDirectory({ slug: "github" });
+    await recordConnection("github", { status: "connected" });
+
+    expect(await switchWayIn(AppSlugSchema.parse("github"), "key")).toBe(false);
+    expect((await manifestOf("github")).type).toBe("mcp");
   });
 });
 

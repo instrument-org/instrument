@@ -122,9 +122,11 @@ export {
 } from "./lib/apps/directory-icon";
 export { findAppIcon } from "./lib/apps/icon";
 export {
+  directoryKeyWay,
   setUpAgainIfUnreachable,
   setUpFromDirectory,
   setUpSite,
+  switchWayIn,
 } from "./lib/apps/set-up";
 export { catalogSignInKind, catalogWayIn } from "./lib/apps/way-in";
 export {

@@ -123,6 +123,45 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
 }
 
 /**
+ * The way in a key opens, for a service the directory reaches by a sign-in
+ * and lists a key for as well: a key the account holder makes on the
+ * service's own page (`keyPage`), for a server, or for an API whose guide
+ * the directory has. It is offered beside the sign-in, for someone whose
+ * sign-in will not do, such as an organization that blocks the app.
+ * Undefined for a service reached any other way first, or with no such key.
+ * `keyName` is what the service calls the key.
+ */
+export function catalogKeyWayIn(
+  entry: AppCatalogEntry,
+):
+  | undefined
+  | { keyName: string; way: Extract<CatalogWayIn, { kind: "api" | "mcp" }> } {
+  if (catalogSignInKind(catalogWayIn(entry)) !== "sign-in") {
+    return undefined;
+  }
+  for (const surface of entry.interfaces) {
+    const { endpoint, keyPage } = surface;
+    const auth = catalogKeyPlacement(surface.auth);
+    if (endpoint === undefined || keyPage === undefined || auth === undefined) {
+      continue;
+    }
+    const keyName =
+      surface.keyName ?? (surface.auth === "api_key" ? "API key" : "key");
+    if (surface.format === "mcp") {
+      if (auth === "bearer" || auth.startsWith("header:")) {
+        return { keyName, way: { auth, endpoint, kind: "mcp" } };
+      }
+    } else if (entry.apiGuide?.test !== undefined) {
+      return {
+        keyName,
+        way: { auth, endpoint, kind: "api", test: entry.apiGuide.test },
+      };
+    }
+  }
+  return undefined;
+}
+
+/**
  * How a service set up from this way in is signed in to, when it is: on its
  * own site in the window's browser (`web`), or through the service's sign-in
  * page (`sign-in`). Undefined for a way in that takes a key, the go-ahead to

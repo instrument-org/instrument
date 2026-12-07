@@ -30,7 +30,13 @@ export async function appSteps(
   const states = await stepStates(way, await stepProbesHere(way, { taken }));
   const isDone = states.every((each) => each.state === "done");
   const status = (await readConnection(app.slug))?.status;
-  if (isDone !== (status === "connected") && status !== "declined") {
+  // Only a command is connected by its steps; what follows a sign-in is the
+  // person's to do or leave.
+  if (
+    app.manifest.type === "cli" &&
+    isDone !== (status === "connected") &&
+    status !== "declined"
+  ) {
     const { passed } = await runAppTest({
       signal,
       slug,

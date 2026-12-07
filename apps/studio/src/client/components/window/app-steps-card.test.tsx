@@ -2,7 +2,7 @@ import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { AppStepsCard } from "./app-steps-card";
+import { AppStepsCard, AppThenSteps } from "./app-steps-card";
 
 const mocks = vi.hoisted(() => ({
   steps: vi.fn<(input: { slug: string; taken?: number[] }) => unknown>(),
@@ -84,4 +84,26 @@ it("asks again with a step that has nothing to check once its Done is pressed", 
   fireEvent.click(await screen.findByRole("button", { name: "Done" }));
   await screen.findByRole("img", { name: "Done" });
   expect(mocks.takeStep).not.toHaveBeenCalled();
+});
+
+it("offers what a connected app's entry says may still be done, under the directory's own words", async () => {
+  mocks.steps.mockReturnValue([
+    {
+      action: { host: "github.com", kind: "open" },
+      index: 0,
+      label: "Choose repositories",
+      state: "next",
+      text: "Private repositories work once you choose them on GitHub.",
+    },
+  ]);
+  renderWithProviders(<AppThenSteps name="GitHub" slug="github" />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Choose repositories" }),
+  );
+  await waitFor(() => {
+    expect(mocks.takeStep).toHaveBeenCalledWith(
+      { index: 0, slug: "github" },
+      expect.anything(),
+    );
+  });
 });

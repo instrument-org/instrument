@@ -97,6 +97,12 @@ const CatalogInterfaceSchema = z.object({
   keyName: z.string().optional(),
   /** What to do on `keyPage`, in a sentence the key card shows. */
   keySteps: z.string().optional(),
+  /**
+   * What the person may still do once this is connected, each a step with
+   * a button and nothing to check: choosing what the account shares, on the
+   * service's own page.
+   */
+  thenSteps: z.array(z.lazy(() => AppStepSchema)).optional(),
   /** For the Mac's own app or a command on this computer (`cli`), what a task can and cannot do in it, said before it tries. */
   limits: z.string().optional(),
   name: z.string(),
@@ -170,6 +176,8 @@ export type StepAction = z.output<typeof StepActionSchema>;
 export type AppStep = {
   action?: StepAction;
   check?: StepCheck;
+  /** The words on the step's button, where the action's own would not say enough. */
+  label?: string;
   /** The platforms the step is for; left out, every platform. */
   on?: StepPlatform[];
   text: string;
@@ -186,17 +194,22 @@ const AppStepSchema = z
   .object({
     action: z.unknown().optional(),
     check: z.unknown().optional(),
+    label: z.string().optional(),
     on: z.array(z.string()).optional(),
     text: z.string(),
   })
-  .transform(({ action, check, on, text }): AppStep => {
+  .transform(({ action, check, label, on, text }): AppStep => {
     const platforms = on?.flatMap((name) => {
       const platform = StepPlatformSchema.safeParse(name);
       return platform.success ? [platform.data] : [];
     });
     const knownCheck = StepCheckSchema.optional().safeParse(check);
     const knownAction = StepActionSchema.optional().safeParse(action);
-    const step = { text, ...(platforms && { on: platforms }) };
+    const step = {
+      text,
+      ...(label !== undefined && { label }),
+      ...(platforms && { on: platforms }),
+    };
     if (!knownCheck.success || !knownAction.success) {
       return { ...step, action: { confirm: true } };
     }

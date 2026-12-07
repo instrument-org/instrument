@@ -29,7 +29,10 @@ import {
 import { PageSection } from "@/client/components/window/page-section";
 import { AppWaysIn, hasWaysIn } from "@/client/components/window/app-ways-in";
 import { AppMenuButton } from "@/client/components/window/app-menu";
-import { AppStepsCard } from "@/client/components/window/app-steps-card";
+import {
+  AppStepsCard,
+  AppThenSteps,
+} from "@/client/components/window/app-steps-card";
 import { AppKeys } from "@/client/components/window/app-keys";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import {
@@ -513,6 +516,10 @@ export function AppFront({
               slug={slug}
             />
           )
+        ) : null}
+
+        {!isSettingUp && app && app.status === "connected" ? (
+          <AppThenSteps name={name} slug={app.slug} />
         ) : null}
 
         {/* What it is good for, before it is connected and there is a box to

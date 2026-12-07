@@ -88,7 +88,7 @@ export function AppStepsCard({
                     size="sm"
                     variant="outline"
                   >
-                    {actionLabel(step.action, name)}
+                    {step.label ?? actionLabel(step.action, name)}
                   </Button>
                   {step.action.kind === "open" ? (
                     <span className="text-[13px] text-muted-foreground">
@@ -114,14 +114,52 @@ export function AppStepsCard({
   );
 }
 
-/** A step button's words: where its page gets the app from, the app it opens, or Done. */
+/**
+ * What a connected app's entry says the person may still do, each a line
+ * and its button: choosing what the account shares, on the service's page.
+ * Nothing for an app with no such steps.
+ */
+export function AppThenSteps({ name, slug }: { name: string; slug: string }) {
+  const steps = useQuery(
+    rpcClient.apps.steps.queryOptions({ input: { slug } }),
+  );
+  const takeStep = useMutation(
+    rpcClient.apps.takeStep.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t open that", { cause: error });
+      },
+    }),
+  );
+  return steps.data?.map((step) =>
+    step.action === undefined || step.action.kind === "confirm" ? null : (
+      <AskCard
+        end={
+          <Button
+            className="text-foreground"
+            onClick={() => {
+              takeStep.mutate({ index: step.index, slug });
+            }}
+            size="sm"
+            variant="outline"
+          >
+            {step.label ?? actionLabel(step.action, name)}
+          </Button>
+        }
+        key={step.index}
+        title={step.text}
+      />
+    ),
+  );
+}
+
+/** A step button's words where the directory gives none: the page or the app it opens, or Done. */
 function actionLabel(action: NonNullable<Step["action"]>, name: string) {
   switch (action.kind) {
     case "confirm": {
       return "Done";
     }
     case "open": {
-      return `Get ${name}`;
+      return `Open ${action.host}`;
     }
     case "open-app": {
       return `Open ${name}`;

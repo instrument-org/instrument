@@ -159,7 +159,10 @@ function signInWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
     label: `Sign in with ${entry.name}`,
     line: `Connect the ${entry.name} account you sign in with.`,
     reach,
-    steps: [{ action: { signIn: true }, text: `Sign in to ${entry.name}.` }],
+    steps: [
+      { action: { signIn: true }, text: `Sign in to ${entry.name}.` },
+      ...(reach.thenSteps ?? []),
+    ],
   };
 }
 

@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T18:10:47.699Z",
-  "entriesHash": "b3a4c42727846bde",
+  "revision": "2026-12-07T18:10:49.917Z",
+  "entriesHash": "84802deef80493eb",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -10983,8 +10983,18 @@
           "name": "GitHub MCP server",
           "endpoint": "https://api.githubcopilot.com/mcp/",
           "auth": "oauth-client",
-          "clientId": "Iv23lidA5vS7haTDRBGh",
-          "tokenExchange": "api"
+          "tokenExchange": "api",
+          "thenSteps": [
+            {
+              "text": "Private repositories work once you choose them on GitHub.",
+              "action": {
+                "open": "https://github.com/apps/instrument-app/installations/new"
+              },
+              "label": "Choose repositories"
+            }
+          ],
+          "limits": "A private repository is reachable only once the user has chosen it for Instrument's GitHub App. One that answers 404 or is missing from a list has likely not been chosen: tell the user to press Choose repositories on GitHub's page in Apps, which opens https://github.com/apps/instrument-app/installations/new, rather than concluding it does not exist.",
+          "clientId": "Iv23lidA5vS7haTDRBGh"
         },
         {
           "format": "openapi",
@@ -15020,7 +15030,8 @@
               },
               "action": {
                 "open": "https://obsidian.md/download"
-              }
+              },
+              "label": "Get Obsidian"
             },
             {
               "text": "Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password.",

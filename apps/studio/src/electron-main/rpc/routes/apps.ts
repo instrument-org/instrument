@@ -1658,6 +1658,8 @@ const AppStepSchema = z.object({
     .optional(),
   /** The step's place among its way's steps, which `takeStep` names it by. */
   index: z.number(),
+  /** The button's words, where the directory gives them. */
+  label: z.string().optional(),
   state: z.enum(["done", "later", "next"]),
   text: z.string(),
 });
@@ -1695,7 +1697,13 @@ const steps = base
               : "confirm" in action
                 ? { kind: "confirm" as const }
                 : undefined;
-      return { ...(shown && { action: shown }), index, state, text: step.text };
+      return {
+        ...(shown && { action: shown }),
+        index,
+        ...(step.label !== undefined && { label: step.label }),
+        state,
+        text: step.text,
+      };
     });
   });
 

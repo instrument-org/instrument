@@ -506,7 +506,16 @@ export function guideSkeleton(
           : manifest.type === "web"
             ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser: a task opens the site in a tab and works there. No \`${APP_COMMAND.name}\` call or request reaches it.`
             : `Reached through its MCP server at ${manifest.url}: ${tools}`;
-    return `${entry ? `${entry.description}\n\n` : ""}${reach}\n`;
+    const limits =
+      manifest.type === "mcp"
+        ? entry?.interfaces.find(
+            (surface) =>
+              surface.format === "mcp" &&
+              surface.endpoint?.replace(/\/+$/, "") ===
+                manifest.url.replace(/\/+$/, ""),
+          )?.limits
+        : undefined;
+    return `${entry ? `${entry.description}\n\n` : ""}${reach}${limits ? `\n\n${limits}` : ""}\n`;
   }
   const guide = entry?.apiGuide;
   return `${entry?.description ?? GUIDE_PROMPTS.purpose}\n\nReached through its API at ${manifest.url}: \`${APP_COMMAND.name} request <slug> GET /path\`.\n\n## Endpoints\n\n${guide?.endpoints ?? GUIDE_PROMPTS.endpoints}\n\n## Conventions\n\n${guide?.conventions ?? GUIDE_PROMPTS.conventions}\n`;

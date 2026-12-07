@@ -525,7 +525,8 @@ function AdBlockingRow({ onActivate }: { onActivate: () => void }) {
   );
 }
 
-function PinButton({
+/** An extension's pin, in the puzzle piece's menu and on the Extensions page: filled while its button is in the bar. */
+export function PinButton({
   onPinnedChange,
   pinned,
 }: {

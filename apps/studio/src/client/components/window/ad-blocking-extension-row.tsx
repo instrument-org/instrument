@@ -7,20 +7,20 @@ import {
 import { Switch } from "@/client/components/ui/switch";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { useAdBlocking } from "./ad-blocking";
 import { ListsUpdated } from "./ad-blocking-panel";
+import { PinButton } from "./browser-extension-buttons";
 
 /**
  * Ad blocking at the head of the Extensions page, as the built-in extension
  * it is: the switch for every site, the sites it is off on, how fresh its
- * lists are, and whether its shield is in the row. No Remove, since it ships
+ * lists are, and its pin for whether its shield is in the bar. No Remove, since it ships
  * with the app.
  */
 export function AdBlockingExtensionRow() {
   const blocking = useAdBlocking();
-  const pinnedId = useId();
   const sites = blocking.offSites;
   const offOn =
     sites.length === 0
@@ -52,34 +52,29 @@ export function AdBlockingExtensionRow() {
             {updatedAt !== null && <ListsUpdated at={updatedAt} />}
           </p>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {sites.length > 0 && <OffSites sites={sites} />}
-          <span className="flex-1" />
-          {blocking.on && (
-            <label
-              className="flex items-center gap-2 text-[13px] text-muted-foreground"
-              htmlFor={pinnedId}
-            >
-              Show in the row
-              <Switch
-                checked={blocking.pinned}
-                id={pinnedId}
-                onCheckedChange={blocking.setPinned}
-              />
-            </label>
-          )}
-        </div>
+        {sites.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <OffSites sites={sites} />
+          </div>
+        )}
       </div>
-      <Switch
-        aria-label={
-          blocking.on ? "Turn off ad blocking" : "Turn on ad blocking"
-        }
-        checked={blocking.on}
-        className="mt-1"
-        onCheckedChange={(enabled) => {
-          blocking.setOn(enabled);
-        }}
-      />
+      <div className="flex shrink-0 items-center gap-2">
+        {blocking.on && (
+          <PinButton
+            onPinnedChange={blocking.setPinned}
+            pinned={blocking.pinned}
+          />
+        )}
+        <Switch
+          aria-label={
+            blocking.on ? "Turn off ad blocking" : "Turn on ad blocking"
+          }
+          checked={blocking.on}
+          onCheckedChange={(enabled) => {
+            blocking.setOn(enabled);
+          }}
+        />
+      </div>
     </div>
   );
 }

@@ -7,9 +7,8 @@ import {
 import { Switch } from "@/client/components/ui/switch";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { StorefrontIcon } from "@phosphor-icons/react/Storefront";
-import { useId } from "react";
-
 import { AdBlockingExtensionRow } from "./ad-blocking-extension-row";
+import { PinButton } from "./browser-extension-buttons";
 import {
   type BrowserExtension,
   ExtensionIcon,
@@ -25,7 +24,7 @@ import {
  * ad blocking, built in, and every extension the in-app browser runs, with its words, what of it does
  * not work here (its main job set apart, the rest folded), what to do when
  * its desktop app does not take this browser yet or an update asks for more,
- * whether it is on, whether its button is in the browser's row, and Remove; and the way to the Chrome Web Store.
+ * whether it is on, its pin for whether its button is in the bar, and Remove; and the way to the Chrome Web Store.
  */
 export function ExtensionsPage() {
   const extensions = useBrowserExtensions();
@@ -75,7 +74,6 @@ export function ExtensionsPage() {
 
 function ExtensionRow({ extension }: { extension: BrowserExtension }) {
   const actions = useExtensionActions();
-  const switchId = useId();
   return (
     <div className="flex items-start gap-4 px-5 py-4">
       <ExtensionIcon className="size-10 shrink-0" extension={extension} />
@@ -150,36 +148,29 @@ function ExtensionRow({ extension }: { extension: BrowserExtension }) {
           >
             Remove
           </Button>
-          <span className="flex-1" />
-          {extension.enabled && (
-            <label
-              className="flex items-center gap-2 text-[13px] text-muted-foreground"
-              htmlFor={switchId}
-            >
-              Show in the row
-              <Switch
-                checked={extension.pinned}
-                id={switchId}
-                onCheckedChange={(pinned) => {
-                  actions.setPinned(extension, pinned);
-                }}
-              />
-            </label>
-          )}
         </div>
       </div>
-      <Switch
-        aria-label={
-          extension.enabled
-            ? `Turn off ${extension.name}`
-            : `Turn on ${extension.name}`
-        }
-        checked={extension.enabled}
-        className="mt-1"
-        onCheckedChange={(enabled) => {
-          actions.setEnabled(extension, enabled);
-        }}
-      />
+      <div className="flex shrink-0 items-center gap-2">
+        {extension.enabled && (
+          <PinButton
+            onPinnedChange={(pinned) => {
+              actions.setPinned(extension, pinned);
+            }}
+            pinned={extension.pinned}
+          />
+        )}
+        <Switch
+          aria-label={
+            extension.enabled
+              ? `Turn off ${extension.name}`
+              : `Turn on ${extension.name}`
+          }
+          checked={extension.enabled}
+          onCheckedChange={(enabled) => {
+            actions.setEnabled(extension, enabled);
+          }}
+        />
+      </div>
     </div>
   );
 }

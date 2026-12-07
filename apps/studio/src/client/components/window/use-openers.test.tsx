@@ -1971,6 +1971,11 @@ describe("where a plain click on each surface opens", () => {
       { from: { chat: CHAT, kind: "chat", tab: CHAT_TAB } },
     ],
     [
+      "task",
+      taskHref(StoreId.newSessionId(), CHAT),
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
+    [
       "file",
       fileHref("/Users/mac-user/notes.md"),
       { from: { kind: "tab", tab: CHAT_TAB } },
@@ -2066,6 +2071,10 @@ describe("where a plain click on each surface opens", () => {
       chat | app | right, new tab, up
       chat | file | right, new tab, up
       chat | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
+      task | chat | right, new tab, up
+      task | app | right, new tab, up
+      task | file | right, new tab, up
+      task | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
       file | chat | left, new tab, up
       file | app | left, new tab, up
       file | file | left, in place, up
@@ -2104,6 +2113,32 @@ describe("where a plain click on each surface opens", () => {
       Settings › Apps | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
       "
     `);
+  });
+});
+
+describe("a task opened from a task's tab", () => {
+  const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
+
+  it("opens across from it, the task's tab keeping its task", () => {
+    const [shown, opened] = [StoreId.newSessionId(), StoreId.newSessionId()];
+    const { result, store } = windowOnTwoSides({
+      up: { href: taskHref(shown, CHAT), id: CHAT_TAB, kind: "screen" },
+    });
+    act(() => {
+      result.current.openers.openScreen(taskHref(opened, CHAT), {
+        from: { kind: "tab", tab: CHAT_TAB },
+      });
+    });
+    const { tabs } = store.get(windowTabsAtom);
+    expect(tabs.find((tab) => tab.id === CHAT_TAB)).toMatchObject({
+      href: taskHref(shown, CHAT),
+    });
+    const tab = tabs.find(
+      (each) => each.kind === "screen" && each.href === taskHref(opened, CHAT),
+    );
+    expect(result.current.windowTabs.layoutOf(GROUP).sides[1]?.up).toBe(
+      tab?.id,
+    );
   });
 });
 

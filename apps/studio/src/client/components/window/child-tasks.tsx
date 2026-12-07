@@ -20,6 +20,7 @@ import {
   type StoreId,
 } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
+import { type ReactNode } from "react";
 import { toast } from "@/client/lib/toast";
 
 import { useWindow } from "./context";
@@ -39,11 +40,14 @@ const noop = () => {
 export function ChildTranscript({
   chat,
   isWorking,
+  lead,
   sessionId,
   stoppedBy,
 }: {
   chat: ChatId;
   isWorking: boolean;
+  /** A line at the top of its messages, scrolled with them. */
+  lead?: ReactNode;
   sessionId: StoreId.Session;
   /** Who stopped its last turn, which the transcript ends by saying. */
   stoppedBy?: "agent" | "app" | "person";
@@ -71,6 +75,7 @@ export function ChildTranscript({
             {/* No composer below, so the last turn gets more room above the
                 pane's edge than a chat's does. */}
             <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-2 p-4 pb-16 [--transcript-room:100cqi]">
+              {lead}
               {/* Names the task and session for the links inside, so a page
                   the task names offers its browser as well as the user's. */}
               <ChatSessionProvider sessionId={sessionId} chatId={chat}>

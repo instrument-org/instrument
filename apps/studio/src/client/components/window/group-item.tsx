@@ -164,6 +164,8 @@ export function GroupItem({
   // sidebar, the view, the sort, search) in a row of their own under it.
   const isFiles = screenKind === "computer";
   const isChat = screenKind === "chat";
+  // A task draws a chat's head of its own, so it has no row over it either.
+  const isTask = screenKind === "task";
   const computerTab = up.kind === "screen" ? computerTabOf(up.href) : undefined;
   // A file has one row: its controls (its versions, its menu) at the
   // address row's end, where a folder's go in a row of their own under it.
@@ -294,10 +296,11 @@ export function GroupItem({
     );
   }, [isEditablePage, isShown, setEditTabs, targetId, up.id]);
 
-  // A chat has no row over it and a new tab's row has no field, and Open
-  // Location brings a field up over the head of either until the caret
-  // leaves it.
-  const isRowless = up.kind === "screen" && chatOfTab(up) !== undefined;
+  // A chat and a task have no row over them and a new tab's row has no
+  // field, and Open Location brings a field up over the head of each until
+  // the caret leaves it.
+  const isRowless =
+    up.kind === "screen" && (chatOfTab(up) !== undefined || isTask);
   const hasAskedField = isRowless || isNewChat;
   const [isFieldAsked, setFieldAsked] = useState(false);
   useEffect(() => {
@@ -438,9 +441,15 @@ export function GroupItem({
       openPathInWindow?.(path, openedHere(options));
     },
     // A chat's tasks and each task's page walk this tab in place,
-    // unless it is the chat's own, which stays on the chat.
+    // unless it is the chat's own or a task's, which stay where they are.
     openScreen: (href, options) => {
-      if (tasksOfHref(href) && !asksOwnPlace(options) && router && !isChat) {
+      if (
+        tasksOfHref(href) &&
+        !asksOwnPlace(options) &&
+        router &&
+        !isChat &&
+        !isTask
+      ) {
         router.history.push(href);
         return;
       }
@@ -557,7 +566,7 @@ export function GroupItem({
         }
       />
     </>
-  ) : chatOfTab(up) === undefined ? (
+  ) : chatOfTab(up) === undefined && !isTask ? (
     row(location)
   ) : isFieldAsked ? (
     <AskedField

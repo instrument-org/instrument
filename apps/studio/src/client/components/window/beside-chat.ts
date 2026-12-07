@@ -132,19 +132,22 @@ export function panelPickBeside(
     : undefined;
 }
 
-/** What a tab shows (`PageType`). */
+/**
+ * What a tab shows (`PageType`). A task's tab is read as a chat's: it stays
+ * on its task, and what it opens goes across from it.
+ */
 export function pageTypeOf(tab: WindowTab): PageType {
   if (tab.kind === "page") {
     return hostPathOfFileUrl(tab.url) === undefined ? "website" : "file";
   }
-  if (chatOfTab(tab) !== undefined) {
+  const screen = matchScreen(tab.href);
+  if (screen.kind === "chat" || screen.kind === "task") {
     return "chat";
   }
   const computer = computerTabOf(tab.href);
   if (computer) {
     return computer.file === undefined ? "folder" : "file";
   }
-  const screen = matchScreen(tab.href);
   if (screen.kind === "inbox") {
     return "newTab";
   }

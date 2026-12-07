@@ -698,9 +698,9 @@ export function useOpeners({
     const options = inGroup(asked);
     const { into } = gestureAsksOf(options);
     // A task is a tab beside the chat it was filed from, in the group with
-    // the chat's tab. A task's tab already up there walks there in place;
-    // anything else brings up the tab at that address, or opens one beside
-    // the chat as a click in the chat does (`besidePlacementOf`).
+    // the chat's tab: the tab at that address comes up, or one opens beside
+    // the chat as a click in the chat does (`besidePlacementOf`). A task's
+    // tab never walks to another task.
     const tasks = tasksOfHref(href);
     if (into && !tasks && isGroupScreenHref(href)) {
       openInto({ from: fromTabOf(options), into }, (picked) => {
@@ -739,19 +739,6 @@ export function useOpeners({
           }) === undefined
         ) {
           openChat(owner);
-        }
-        return;
-      }
-      const up = windowTabs.selectedTabIn(beside.group);
-      const walksInPlace =
-        !gestureAsksOf(options).newTab &&
-        !asksOwnTab(options) &&
-        beside.group === windowTabs.groupOnScreen &&
-        up?.kind === "screen" &&
-        tasksOfHref(up.href) !== undefined;
-      if (walksInPlace) {
-        if (!windowTabs.selectShowing(at)) {
-          windowTabs.navigateScreen(at);
         }
         return;
       }

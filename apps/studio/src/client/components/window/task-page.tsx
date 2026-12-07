@@ -5,18 +5,39 @@ import { Spinner } from "@/client/components/ui/spinner";
 import { ChildTranscript } from "@/client/components/window/child-tasks";
 import { useChildTask } from "@/client/components/window/child-tasks-query";
 import { useTabDeveloperMode } from "@/client/hooks/use-developer-mode";
+import {
+  separatorDayLabel,
+  separatorTimeLabel,
+} from "@/client/lib/chat-separators";
+import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
+import {
+  type ChatId,
+  type ChildTask,
+  type StoreId,
+} from "@instrument-org/workspace/client";
+import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { ChatCrumb } from "./chat-crumb";
+import { useListedChat } from "./chat-tab-menu";
+import { useWindow } from "./context";
+import { FeedbackButton } from "./feedback-button";
+import { useGroupTab } from "./group-tab";
+import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
+import { useShell } from "./shell-context";
+import { useSidePanel } from "./side-panel-state";
+import { useMinuteClock } from "./use-minute-clock";
+import { chatHref } from "./window-href";
+import { useWindowTabs } from "./window-tabs";
 
 /**
- * One task's own conversation, in its chat's pane: how the user looks over
- * the agent's shoulder. Headed by the task's title. While the task works or
- * waits on a card, a Stop at the header's far end halts it, with how long it
- * has run while it works; once it is done, how long that took stands there
- * instead. In developer mode the task's message and token totals sit beside it.
- * Nothing names the chat: the page stands under it.
+ * One task's own conversation, in its chat's group: how the user looks over
+ * the agent's shoulder. Headed as its chat is, with the task after the chat
+ * in the trail, and opened by a line saying when it started and how long it
+ * has run or took, with Stop while it works or waits on a card.
  */
 export function TaskPage({
   chat,
@@ -26,56 +47,179 @@ export function TaskPage({
   sessionId: StoreId.Session;
 }) {
   const task = useChildTask(chat, sessionId);
-  const stop = useMutation(rpcClient.workspace.session.stop.mutationOptions());
-  const isDeveloperMode = useTabDeveloperMode();
-  const now = useTicking(task?.working === true);
-  if (!task) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Spinner className="size-5" />
-      </div>
-    );
-  }
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
-        <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
-          {task.title}
-        </h2>
-        {isDeveloperMode && (
-          <TaskUsageSummary sessionId={sessionId} chatId={chat} />
-        )}
-        {task.stoppable && (
-          <Button
-            className="shrink-0 tabular-nums"
-            disabled={stop.isPending}
-            onClick={() => {
-              stop.mutate({ id: chat, sessionId });
-            }}
-            size="xs"
-            variant="outline"
-          >
-            <StopIcon weight="fill" />
-            Stop
-            {task.working && ` · ${formatSpan(now - task.createdAt.getTime())}`}
-          </Button>
-        )}
-        {!task.stoppable && task.status.kind === "done" && (
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            Done in{" "}
-            {formatSpan(task.updatedAt.getTime() - task.createdAt.getTime())}
-          </span>
-        )}
-      </div>
+      <TaskHead chatId={chat} title={task?.title} />
       <div className="min-h-0 flex-1">
-        <ChildTranscript
-          chat={chat}
-          isWorking={task.working}
-          key={sessionId}
-          sessionId={sessionId}
-          stoppedBy={task.working ? undefined : task.stoppedBy}
-        />
+        {task ? (
+          <ChildTranscript
+            chat={chat}
+            isWorking={task.working}
+            key={sessionId}
+            lead={
+              <TaskStatusLine chat={chat} sessionId={sessionId} task={task} />
+            }
+            sessionId={sessionId}
+            stoppedBy={task.working ? undefined : task.stoppedBy}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center">
+            <Spinner className="size-5" />
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** A step of the trail that is a press: a hover fill the size of the chat's own. */
+const CRUMB =
+  "flex h-8 items-center rounded-lg outline-none hover:bg-foreground/8 focus-visible:outline-[3px] focus-visible:-outline-offset-3 focus-visible:outline-ring/50 focus-visible:[outline-style:solid]";
+
+/**
+ * The head over a task, a chat's head: the chat's project, the chat, whose
+ * press brings up its tab, and the task, then Feedback about the chat. A
+ * task never moves to another page, so it has no address, Back or Forward.
+ */
+function TaskHead({
+  chatId,
+  title,
+}: {
+  chatId: ChatId;
+  title: string | undefined;
+}) {
+  const top = usePaneTop();
+  const groupTab = useGroupTab();
+  const shell = useShell();
+  const chat = useListedChat(chatId);
+  const sidePanel = useSidePanel(groupTab?.group);
+  const windowTabs = useWindowTabs();
+  const { openScreen } = useWindow();
+  const [isPickingProject, setPickingProject] = useState(false);
+  const project = shell.projects.find(
+    (entry) => entry.id === chat?.project && !entry.retired,
+  );
+  return (
+    <div
+      className={cn(
+        "flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background",
+        top ? "pr-1.5" : "pr-3",
+        top?.lead ? "pl-0" : "pl-4",
+        top && PANE_TOP_ROW,
+      )}
+    >
+      {top?.lead}
+      <div className="@container/chathead flex h-8 min-w-0 flex-1 items-center text-sm">
+        <ChatCrumb
+          isPicking={isPickingProject}
+          onNewProject={(name) => {
+            shell.onNewProject(chatId, name);
+          }}
+          onOpenProject={shell.openProject}
+          onPickingChange={setPickingProject}
+          onSetProject={(next) => {
+            shell.setChatProject(chatId, next);
+          }}
+          onShowChats={sidePanel.showChats}
+          project={project}
+          projects={shell.projects}
+        />
+        <button
+          className={cn(
+            CRUMB,
+            "-ml-1.5 max-w-56 min-w-0 shrink px-1.5 text-muted-foreground hover:text-foreground @max-md/chathead:max-w-36 @max-xs/chathead:hidden",
+          )}
+          onClick={() => {
+            const tab = windowTabs.chatTab(chatId);
+            if (tab !== undefined && tab.group === groupTab?.group) {
+              windowTabs.select(tab.id);
+            } else {
+              openScreen(chatHref(chatId));
+            }
+          }}
+          title={chat?.title}
+          type="button"
+        >
+          <span className="min-w-0 truncate">{chat?.title ?? "Chat"}</span>
+        </button>
+        <span
+          aria-hidden
+          className="w-5 shrink-0 text-center text-foreground/30 @max-xs/chathead:hidden"
+        >
+          /
+        </span>
+        <h2 className="flex min-w-0 items-center gap-1.5">
+          <CheckSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 truncate font-medium">
+            {title ?? "Task"}
+          </span>
+        </h2>
+      </div>
+      <div className="flex h-8 shrink-0 items-center gap-x-1">
+        <FeedbackButton chatId={chatId} />
+      </div>
+      {top?.corner}
+    </div>
+  );
+}
+
+/**
+ * The line at the top of a task's transcript, centered and faint as the
+ * line over a chat's first message: when the task started, then how long it
+ * took once it is done. While it works or waits on a card, Stop halts it,
+ * with how long it has run while it works. In developer mode the task's
+ * message and token totals follow.
+ */
+function TaskStatusLine({
+  chat,
+  sessionId,
+  task,
+}: {
+  chat: ChatId;
+  sessionId: StoreId.Session;
+  task: ChildTask;
+}) {
+  const stop = useMutation(rpcClient.workspace.session.stop.mutationOptions());
+  const isDeveloperMode = useTabDeveloperMode();
+  const now = useTicking(task.working);
+  const today = useMinuteClock();
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5 pt-1.5 pb-1 text-xs text-muted-foreground tabular-nums">
+      <span className="flex items-center gap-1.5 opacity-50">
+        <span>
+          <span className="font-medium">
+            {separatorDayLabel(task.createdAt, today)}
+          </span>{" "}
+          {separatorTimeLabel(task.createdAt)}
+        </span>
+        {!task.stoppable && task.status.kind === "done" && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>
+              Done in{" "}
+              {formatSpan(task.updatedAt.getTime() - task.createdAt.getTime())}
+            </span>
+          </>
+        )}
+      </span>
+      {isDeveloperMode && (
+        <TaskUsageSummary sessionId={sessionId} chatId={chat} />
+      )}
+      {task.stoppable && (
+        <Button
+          className="shrink-0"
+          disabled={stop.isPending}
+          onClick={() => {
+            stop.mutate({ id: chat, sessionId });
+          }}
+          size="xs"
+          variant="outline"
+        >
+          <StopIcon weight="fill" />
+          Stop
+          {task.working && ` · ${formatSpan(now - task.createdAt.getTime())}`}
+        </Button>
+      )}
     </div>
   );
 }

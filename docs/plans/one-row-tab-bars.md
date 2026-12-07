@@ -1,6 +1,6 @@
 # Plan: one row of plain controls on every tab's bar
 
-Status: open. Steps 1 (the shapes) and 2 (where you are, in words) are built; steps 3 to 9 are not started.
+Status: open. Steps 1 (the shapes), 2 (where you are, in words), 6 (the second row) and 7 (the task) are built; steps 3 to 5, 8 and 9 are not started.
 
 Every tab's bar today is built from two families that don't match: the 32px bordered boxes in `components/toolbar-control.ts` (back and forward, extensions, downloads, the page ⋮, Files' sort, search and ⋯, a file's ⋮ and versions) and the 28px plain icons the chat's head and a new tab already use. Files adds a second row for view, sort and search, a file viewer adds a toolbar of its own in a third style (`toolbarClassName` in `components/ui/toggle.tsx`), and the Files preview stacks two headers of its own. The design settles all of it on the chat's head, which is the bar the others now match.
 

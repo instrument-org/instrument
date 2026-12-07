@@ -1,7 +1,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
-import { macAppNamed } from "./apps";
 import { systemBackend } from "./backend";
+import { macAppNamed } from "./bundled-apps";
 import { createMacAppServer } from "./server";
 
 /**

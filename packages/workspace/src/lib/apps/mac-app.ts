@@ -2,7 +2,7 @@ import { APP_NAME } from "@instrument-org/shared";
 
 import { publisher } from "../../rpc/publisher";
 import { type Asker } from "../chat/asks";
-import { MAC_APPS, macAppNamed } from "../mac-apps/apps";
+import { macAppNamed, macAppWithBundleId } from "../mac-apps/bundled-apps";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { type MacAppDefinition } from "../mac-apps/tool";
 import {
@@ -41,7 +41,7 @@ export function bundledMacAppHere(
   if (process.platform !== "darwin" || macAppsServer === undefined) {
     return undefined;
   }
-  const app = MAC_APPS.find((each) => each.bundleId === bundleId);
+  const app = macAppWithBundleId(bundleId);
   return app?.through === "helper" && macHelperBinPath === undefined
     ? undefined
     : app;

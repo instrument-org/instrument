@@ -11,6 +11,9 @@ export interface RunResult {
   stdout: string;
 }
 
+/** The languages `osascript` runs a script in, by its own names for them. */
+export type ScriptLanguage = "AppleScript" | "JavaScript";
+
 /**
  * What the Mac apps' tools run on: the Swift helper's JSON commands, for
  * Calendar, Reminders and Contacts, and the app's own AppleScript, for Mail,
@@ -28,11 +31,15 @@ export interface MacAppBackend {
    * bundle reaches the tools' definitions, so the tools take them from here.
    */
   messagesHistory: typeof messagesHistory;
-  /** One of the app's scripts, with the values it reads as `on run argv`. */
+  /**
+   * One of the app's scripts, with the values it reads as `on run argv`, or
+   * as `run(argv)` in JavaScript. AppleScript where no language is named.
+   */
   script: (
     script: string,
     values: string[],
     signal?: AbortSignal,
+    language?: ScriptLanguage,
   ) => Promise<RunResult>;
 }
 
@@ -98,7 +105,8 @@ function run(
 /**
  * The backend the server runs on in the app: the helper at `helperPath`
  * where the build carries it, and `osascript -e <script> -- <values>`,
- * past whose `--` nothing reads as an option.
+ * past whose `--` nothing reads as an option, with `-l <language>` first
+ * for a script in a named language.
  */
 export function systemBackend(helperPath: string | undefined): MacAppBackend {
   const macosVersion = readMacosVersion();
@@ -109,8 +117,18 @@ export function systemBackend(helperPath: string | undefined): MacAppBackend {
     ...(macosVersion !== undefined && { macosVersion }),
     messagesDatabase: messagesHistory.MESSAGES_DATABASE,
     messagesHistory,
-    script: (script, values, signal) =>
-      run(OSASCRIPT_PATH, ["-e", script, "--", ...values], signal),
+    script: (script, values, signal, language) =>
+      run(
+        OSASCRIPT_PATH,
+        [
+          ...(language === undefined ? [] : ["-l", language]),
+          "-e",
+          script,
+          "--",
+          ...values,
+        ],
+        signal,
+      ),
   };
 }
 

@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
-import { macAppNamed } from "../../lib/mac-apps/apps";
+import { macAppNamed } from "../../lib/mac-apps/bundled-apps";
 import { recordConnection } from "../../lib/apps/connection";
 import { AppManifestSchema, AppSlugSchema } from "../../lib/apps/manifest";
 import { guideSkeleton, loadApp, writeApp } from "../../lib/apps/store";
@@ -25,16 +25,29 @@ const CallSchema = z.object({
  * The stand-in Mac apps' server (`mac-apps-stand-in.ts`) as a workspace's
  * `macAppsServer`, keeping its state in `dir`: what it is started with, the
  * calls it has had, which servers answer as macOS refusing them, and what
- * the calls added.
+ * the calls added. `scripted` is the Mac apps the directory has scripts for
+ * that it answers as, since it reads no directory a test made.
  */
-export function macAppsStandIn(dir: string) {
+export function macAppsStandIn(
+  dir: string,
+  scripted: {
+    bundleId: string;
+    description: string;
+    name: string;
+    scripts: unknown;
+    slug: string;
+  }[] = [],
+) {
   mkdirSync(dir, { recursive: true });
   const stateFile = path.join(dir, "state.json");
   const log = path.join(dir, "calls.jsonl");
   const store = path.join(dir, "store.json");
   writeFileSync(log, "");
   const refuse = (servers: string[]) => {
-    writeFileSync(stateFile, JSON.stringify({ log, refuse: servers, store }));
+    writeFileSync(
+      stateFile,
+      JSON.stringify({ log, refuse: servers, scripted, store }),
+    );
   };
   refuse([]);
   return {

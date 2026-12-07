@@ -8,6 +8,8 @@
  * what a call adds or changes (an event, a note, an album) is kept in its
  * `store`, so a later call that reads it back finds it, as it would in the
  * real app.
+ * A Mac app the directory has scripts for is one the state file's `scripted`
+ * brings, and each of its scripts answers the values it was given.
  * Contacts starts with a few people (`SEED_CONTACTS`) and Photos with a
  * small library; the rest start empty.
  */
@@ -22,7 +24,8 @@ import {
 import path from "node:path";
 import { z } from "zod";
 
-import { macAppNamed } from "../../lib/mac-apps/apps";
+import { AppScriptsSchema, scriptedApp } from "../../lib/mac-apps/app-scripts";
+import { macAppNamed } from "../../lib/mac-apps/bundled-apps";
 import { type RunResult } from "../../lib/mac-apps/backend";
 import * as messagesHistory from "../../lib/mac-apps/messages-history";
 import { MUSIC_SCRIPTS } from "../../lib/mac-apps/music-app";
@@ -32,6 +35,17 @@ import { createMacAppServer } from "../../lib/mac-apps/server";
 const StateSchema = z.object({
   log: z.string(),
   refuse: z.array(z.string()).default([]),
+  scripted: z
+    .array(
+      z.object({
+        bundleId: z.string(),
+        description: z.string(),
+        name: z.string(),
+        scripts: AppScriptsSchema,
+        slug: z.string(),
+      }),
+    )
+    .default([]),
   store: z.string(),
 });
 
@@ -105,12 +119,15 @@ const StoreSchema = z.object({
 type Store = z.output<typeof StoreSchema>;
 
 const [stateFile = "", name = ""] = process.argv.slice(2);
-const app = macAppNamed(name);
+const state = StateSchema.parse(JSON.parse(readFileSync(stateFile, "utf8")));
+const scripted = state.scripted
+  .map(scriptedApp)
+  .find((each) => each.server === name);
+const app = macAppNamed(name) ?? scripted;
 if (app === undefined) {
   process.stderr.write(`No Mac app server is called "${name}".\n`);
   process.exit(64);
 }
-const state = StateSchema.parse(JSON.parse(readFileSync(stateFile, "utf8")));
 const refused = state.refuse.includes(app.server);
 
 function logged(call: object) {
@@ -897,6 +914,9 @@ const server = createMacAppServer(app, {
         stderr: `execution error: Not authorized to send Apple events to ${app.name}. (-1743)`,
         stdout: "",
       });
+    }
+    if (app === scripted) {
+      return Promise.resolve(ok(JSON.stringify({ values })));
     }
     if (app.server === "apple-photos") {
       // Photos' one script is its search, answering ids one per line.

@@ -1536,11 +1536,15 @@ const setUp = base
     }
     // One of the Mac's own apps has nothing to give but the go-ahead, and
     // pressing Connect is that: macOS is asked and the app connected now.
+    // One that waits on steps (a Mac app to install first) is asked for
+    // on its card once they are done.
     const loaded = await loadApp(result.slug);
+    const standing = (await readConnection(result.slug))?.status;
     if (
       loaded.isOk() &&
       bundledMacApp(loaded.value.manifest) !== undefined &&
-      (await readConnection(result.slug))?.status !== "connected"
+      standing !== "connected" &&
+      standing !== "needs-steps"
     ) {
       await allowApp(result.slug, loaded.value, signal);
     }

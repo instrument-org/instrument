@@ -4,6 +4,7 @@ import {
   catalogEndpointNeedsClient,
   catalogEntryAppProgram,
   catalogEntryForApp,
+  catalogEntryScriptedApp,
   getAppCatalog,
   serviceManifestFields,
 } from "./catalog";
@@ -50,7 +51,8 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * next free slug (gmail, then gmail-2), for a second account; nothing that
  * is already there is written over. One of the Mac's own apps is set up on
  * the server the app ships for it, under the Mac app's own name, and waits
- * on the person's go-ahead like any server that runs here; on a computer
+ * on the person's go-ahead like any server that runs here, as a Mac app the
+ * directory has scripts for is once its steps are done; on a computer
  * that can't run it, as for a way in the directory cannot finish alone (an
  * API whose guide still has to be written), the answer is `agent`, which the
  * caller hands to the agent.
@@ -99,7 +101,8 @@ export async function setUpFromDirectory({
             }
           : directWay;
   const macApp =
-    way.kind === "mac-app" && entry.family === "apple"
+    (way.kind === "mac-app" && entry.family === "apple") ||
+    way.kind === "app-scripts"
       ? bundledMacAppHere(way.bundleId)
       : undefined;
   const name = macApp?.name ?? entry.name;
@@ -337,10 +340,19 @@ export async function switchWayIn(
 
 /**
  * The app on this computer as a way in to its service, where the directory
- * lists a server the app ships inside itself or serves while it runs.
+ * lists a server the app ships inside itself or serves while it runs, or
+ * has scripts for it.
  */
 function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
   const reach = catalogWays(entry).find((way) => way.id === "app")?.reach;
+  const scripted = catalogEntryScriptedApp(entry);
+  if (scripted !== undefined && reach === scripted.reach) {
+    return {
+      bundleId: scripted.bundleId,
+      kind: "app-scripts",
+      name: scripted.name,
+    };
+  }
   if (reach?.program !== undefined) {
     const inApp = catalogEntryAppProgram(entry);
     return (

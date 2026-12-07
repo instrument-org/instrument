@@ -21,8 +21,8 @@ export type StepProbes = {
   commandFound: (name: string) => Promise<boolean>;
   /** Where the app set up on this way stands, when one is. */
   connection?: AppConnectionStatus | undefined;
-  /** Whether the path, absolute and under the home folder, exists. */
-  fileExists: (absolutePath: string) => Promise<boolean>;
+  /** Whether the path, absolute and under the home folder, is there and this app can read it. */
+  fileReadable: (absolutePath: string) => Promise<boolean>;
   homeDir: string;
   /** The bundle ids of the apps installed here, on macOS; undefined where this build cannot list them. */
   installedApps: ReadonlySet<string> | undefined;
@@ -120,7 +120,7 @@ async function checkPasses(
     }
     if ("file" in check) {
       const absolute = homePath(check.file, probes.homeDir);
-      return absolute !== undefined && (await probes.fileExists(absolute));
+      return absolute !== undefined && (await probes.fileReadable(absolute));
     }
     if ("answers" in check) {
       return await probes.answers(check.answers);

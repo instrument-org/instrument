@@ -81,9 +81,11 @@ export async function stepProbesHere(
     },
     commandFound: async (name) => (await programNamed(name)) !== undefined,
     connection,
-    fileExists: async (absolutePath) => {
+    // Opened, since a file macOS keeps from this app until the person allows
+    // it, as another app's own data is, still answers a look at its details.
+    fileReadable: async (absolutePath) => {
       try {
-        await fs.access(absolutePath);
+        await (await fs.open(absolutePath, "r")).close();
         return true;
       } catch {
         return false;

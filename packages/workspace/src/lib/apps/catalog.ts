@@ -181,7 +181,7 @@ const StepCheckSchema = z.union([
     lacks: z.string().optional(),
     run: z.string(),
   }),
-  /** A path under the home folder exists. */
+  /** A path under the home folder is there and the app can read it. */
   z.object({ file: z.string() }),
   /** Something on this computer answers at the address, whatever it answers. */
   z.object({ answers: z.string().refine(isLoopbackAddress) }),

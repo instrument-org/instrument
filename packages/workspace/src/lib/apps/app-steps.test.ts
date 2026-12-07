@@ -26,7 +26,7 @@ vi.mock("./step-probes", () => ({
       answers: (address: string) =>
         Promise.resolve(here.answering.includes(address)),
       commandFound: () => Promise.resolve(here.version !== ""),
-      fileExists: () => Promise.resolve(false),
+      fileReadable: () => Promise.resolve(false),
       homeDir: "/Users/mac-user",
       installedApps: new Set(here.installed),
       platform: "mac",

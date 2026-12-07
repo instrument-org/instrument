@@ -44,7 +44,7 @@ Checks and actions are closed sets a build implements. An entry composes them an
 | `{ app: bundleId }` | the app is installed (bundle id on macOS; the platform's own lookup elsewhere) |
 | `{ command: name }` | the command is found on the agent shell's `PATH` |
 | `{ run: command, has?: text, lacks?: text }` | the entry's own command, run in the agent's sandbox, exits 0 and its output has, or lacks, the text |
-| `{ file: path }` | a path under the home folder exists |
+| `{ file: path }` | a path under the home folder is there and the app can open it, so a file macOS keeps from the app until the person allows it does not pass |
 | `{ connection: status }` | the app's connection has that status (`connected`, or past `needs-key`) |
 | `{ answers: address }` | anything answers at the address, which is plain http on this computer |
 
@@ -120,13 +120,14 @@ Phases 3 and 4 rewrite `way-in.ts`, `set-up.ts`, `connect-controls.tsx`, the cha
 - A build before this one reads a synced `cli` app as one whose setup it cannot read, and lists it broken. An app syncs only once connected, so this needs two computers on different builds sharing a workspace.
 - An app connected by its steps that stops answering (its switch turned off, its app quit) is noticed when its page is next opened or its window comes back to the front, and by `app test`; a call made in between fails with the server's own error.
 - A program inside an app is checked and then started, so a chat the person opened the Applications folder to could swap it in between.
-- Mac App Store and Setapp copies of an app can differ from the developer's own: a different bundle id (Setapp, Spark's App Store copy), or a server left out. An entry names one bundle id, so it reaches one copy; reaching the others takes an interface per copy and choosing the one installed. The App Store copies of Bear and Day One have their team from the group folder their vendors document, not from a signature read off a real copy.
+- Mac App Store and Setapp copies of an app can differ from the developer's own: a different bundle id (Setapp, Spark's App Store copy), or a server left out. An entry names one bundle id, so it reaches one copy; reaching the others takes an interface per copy and choosing the one installed. The App Store copies of Bear and Day One are the ones their entries name, read from installed copies.
+- A file in another app's own folder, such as Chrome's profile folder, is kept from the app by macOS. On macOS 27.0 a build with its own privacy grants was asked once to let it access Google Chrome's data, and could open the file after a yes; Chrome's own notes say some versions refuse without asking, where the grant is under Files & Folders in System Settings.
 - Apps looked at and not yet reachable, with what each waits on:
-  - Chrome through `chrome-devtools-mcp --autoConnect`: the server reads `DevToolsActivePort` in Chrome's profile folder, which macOS keeps other apps out of until the person allows the host app under Files & Folders. Needs a step for that grant, tried in a build with its own privacy grants.
+  - Chrome through `chrome-devtools-mcp --autoConnect` connects and answers from the Chrome that is open, and is held out of the directory: turning on remote debugging and answering macOS's question about Chrome's data is a lot to ask for a listed app, and Chrome listed beside the app's own browser reads as the browser to use with it. A browser extension is the likelier way in.
   - Tyme (`Contents/MacOS/tyme-mcp`, a token in `TYME_MCP_TOKEN`): a program inside an app that takes a pasted key, and a key step that says where in the app the key is shown.
   - BusyCal: its bridge ships only in a `.mcpb`, signed by the app's team, so it waits on `mcp-bundle`.
   - NotePlan's own server: the app's main program serves it, with an argument the vendor shows only behind Copy MCP Configuration. Its hosted server is listed.
   - Timing's server in the app (`http://127.0.0.1:8463/mcp`): signs a client in with OAuth against the loopback address and its own Allow dialog, untried. Its hosted server is listed.
-  - Things, OmniFocus, OmniPlan and TaskPaper: AppleScript, Omni Automation or a URL scheme only, with no server or command from the vendor. Needs a way for a chat to script an app the person allowed.
+  - Things, OmniFocus, OmniPlan and TaskPaper: AppleScript, Omni Automation or a URL scheme only, with no server or command from the vendor. They wait on commands the directory writes: a fixed script per command, run as the Mac apps' own server runs Mail's, with what a chat passes reaching it only as `argv`. A script a chat writes stays refused ([agent-sandbox.md](../architecture/agent-sandbox.md)).
   - Actual Budget: its command works against a sync server (address, password and sync id), which the desktop app can run; no single key to ask for.
   - Toggl: its server is for Toggl 2.0, not Toggl Track, and registers no client on the spot.

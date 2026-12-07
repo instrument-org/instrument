@@ -6,7 +6,7 @@ import { type StepProbes, stepStates } from "./step-checks";
 const probes = (over: Partial<StepProbes> = {}): StepProbes => ({
   answers: () => Promise.resolve(false),
   commandFound: () => Promise.resolve(false),
-  fileExists: () => Promise.resolve(false),
+  fileReadable: () => Promise.resolve(false),
   homeDir: "/home/mac-user",
   installedApps: new Set(),
   platform: "mac",
@@ -78,7 +78,7 @@ describe("stepStates", () => {
 
   it("looks for a file only under the home folder", async () => {
     const asked: string[] = [];
-    const fileExists = (absolutePath: string) => {
+    const fileReadable = (absolutePath: string) => {
       asked.push(absolutePath);
       return Promise.resolve(true);
     };
@@ -89,7 +89,7 @@ describe("stepStates", () => {
           { check: { file: "../other-user/.ssh/id_ed25519" }, text: "b" },
           { check: { file: "/etc/passwd" }, text: "c" },
         ],
-        { fileExists },
+        { fileReadable },
       ),
     ).toEqual(["done", "next", "later"]);
     expect(asked).toEqual(["/home/mac-user/.config/op/config"]);

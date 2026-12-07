@@ -38,6 +38,7 @@ import { liveChatRows, refreshChatRow } from "../../lib/chat/live-chat-list";
 import { retitleChat } from "../../lib/chat/retitle";
 import {
   changeChatSchedule,
+  keepScheduleStop,
   ScheduleChangeSchema,
 } from "../../lib/schedule/change-schedule";
 import { ScheduleSchema } from "../../schemas/schedule";
@@ -443,6 +444,10 @@ const changeScheduleRoute = base
       return { before: null };
     }
     const changed = await changeChatSchedule(chatId, input.change);
+    // A Stop stays in the chat as history, unless a turn is writing there.
+    if (input.change.kind === "stop" && changed.before && !isWorking(chatId)) {
+      await keepScheduleStop(chatId, changed.before);
+    }
     await refreshChatRow(chatId);
     return changed;
   });

@@ -5,7 +5,7 @@ import {
   type Schedule,
 } from "@instrument-org/workspace/client";
 import { queryOptions } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import {
@@ -16,27 +16,33 @@ import {
 } from "../ui/message-scroller";
 import { ScheduleLine } from "./schedule-line";
 
-const CHAT = ChatIdSchema.parse("2026-12-07-morning-news");
+const CHAT = ChatIdSchema.parse("2026-12-07-panthers-games");
 
-const SCHEDULE: Schedule = {
-  name: "Every morning",
+/** One game, years ahead, named for itself. */
+const GAME: Schedule = {
+  name: "Panthers home games",
   paused: false,
   rule: {
-    recurrenceRules: [{ frequency: "daily" }],
-    start: "2026-12-07T08:00:00",
+    recurrenceOverrides: { "2036-01-03T09:00:00": { title: "vs. Tampa Bay" } },
+    start: "2036-01-03T09:00:00",
     timeZone: "America/New_York",
   },
   runsOn: DeviceIdSchema.parse("dev_7Q2M4K9X"),
 };
 
-/** What the schedule's computer route answers: whether it is this one, and its name. */
-const computer = vi.hoisted(() => ({ here: true, name: "this computer" }));
+const state = vi.hoisted(() => ({
+  /** What the schedule's computer route answers. */
+  computer: { here: true, name: "this computer" },
+  schedule: undefined as unknown,
+}));
 
-/** Any `rpcClient` path: the computer route answers `computer`, the rest nothing. */
+/** Any `rpcClient` path: the computer route answers `state.computer`, the rest nothing. */
 function rpcPath(path: string[]): unknown {
   const options = () => ({
     queryFn: () =>
-      path.join(".") === "workspace.chats.scheduleComputer" ? computer : null,
+      path.join(".") === "workspace.chats.scheduleComputer"
+        ? state.computer
+        : null,
     queryKey: path,
   });
   const end: Record<string, unknown> = {
@@ -56,39 +62,78 @@ vi.mock("@/client/rpc/client", () => ({ rpcClient: rpcPath([]) }));
 vi.mock("../window/chat-list-query", () => ({
   chatListOptions: () =>
     queryOptions({
-      queryFn: () => [{ id: CHAT, schedule: SCHEDULE }],
+      queryFn: () => [{ id: CHAT, schedule: state.schedule }],
       queryKey: ["chats"],
     }),
 }));
 
-describe("the schedule line", () => {
+function showLine() {
+  return renderInBrowser(
+    <MessageScrollerProvider>
+      <MessageScroller style={{ height: 400 }}>
+        <MessageScrollerViewport>
+          <MessageScrollerContent>
+            <ScheduleLine chatId={CHAT} />
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+      </MessageScroller>
+    </MessageScrollerProvider>,
+  );
+}
+
+beforeEach(() => {
+  state.schedule = GAME;
+});
+
+describe("the waiting bubble", () => {
   it.each([true, false])(
-    "offers Run Now only on the computer the schedule runs on (here: %s)",
+    "names the run's date, and offers Run Now only on the schedule's computer (here: %s)",
     async (here) => {
-      Object.assign(computer, { here, name: "Studio Mac" });
-      await renderInBrowser(
-        <MessageScrollerProvider>
-          <MessageScroller style={{ height: 400 }}>
-            <MessageScrollerViewport>
-              <MessageScrollerContent>
-                <ScheduleLine chatId={CHAT} turn={undefined} />
-              </MessageScrollerContent>
-            </MessageScrollerViewport>
-          </MessageScroller>
-        </MessageScrollerProvider>,
-      );
-      const line = page.getByRole("button", { name: /^Every morning/ });
-      await expect.element(line).toBeVisible();
+      state.computer = { here, name: "Studio Mac" };
+      await showLine();
+      const bubble = page.getByRole("button", { name: "vs. Tampa Bay" });
+      await expect.element(bubble).toBeVisible();
       await expect
-        .poll(() => line.element().textContent?.includes("runs on Studio Mac"))
-        .toBe(!here);
-      await userEvent.click(line);
+        .poll(
+          () => page.getByText(/^Last one .* on Studio Mac$/).elements().length,
+        )
+        .toBe(here ? 0 : 1);
+      await userEvent.click(bubble);
+      await expect.element(page.getByText("Panthers home games")).toBeVisible();
       await expect
-        .element(page.getByRole("menuitem", { name: "Pause" }))
+        .element(
+          page.getByText(
+            here
+              ? "Once, Jan 3 at 9:00 AM"
+              : "Once, Jan 3 at 9:00 AM on Studio Mac",
+            { exact: true },
+          ),
+        )
         .toBeVisible();
       expect(
         page.getByRole("menuitem", { name: "Run Now" }).elements(),
       ).toHaveLength(here ? 1 : 0);
     },
   );
+
+  it("shows Skip in place of a coming run's time under the pointer", async () => {
+    state.computer = { here: true, name: "this computer" };
+    await showLine();
+    await userEvent.click(page.getByRole("button", { name: "vs. Tampa Bay" }));
+    const run = page.getByRole("menuitem", { name: /vs\. Tampa Bay/ });
+    await expect.element(run.getByText("Skip")).not.toBeVisible();
+    await userEvent.hover(run);
+    await expect.element(run.getByText("Skip")).toBeVisible();
+  });
+
+  it("says Paused over a paused schedule, with Resume beside it", async () => {
+    state.schedule = { ...GAME, paused: true };
+    await showLine();
+    await expect
+      .element(page.getByText("Paused", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Resume" }))
+      .toBeVisible();
+  });
 });

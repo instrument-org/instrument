@@ -820,6 +820,8 @@ export namespace SessionMessageDataPart {
    * chat tells the person and offers to undo it.
    */
   export const ChatChangesDataPartSchema = z.object({
+    /** Set when the person made the change in the app, not the agent: a schedule's Stop. */
+    by: z.literal("person").optional(),
     changes: z.array(ChatChangeSchema).min(1),
     /** Set once the person took the changes back with the card's Undo. */
     undone: CardUndoneSchema.optional(),
@@ -1625,7 +1627,7 @@ export namespace SessionMessageDataPart {
     by: z.enum(["schedule", "person"]),
     /** The run time it was for, in epoch ms; absent for one the person started. */
     due: z.number().optional(),
-    /** The schedule's name when it ran. */
+    /** The name it ran under: its date's own title, else the schedule's name. */
     name: z.string(),
     /** Which nudge of a run that stopped this is, from 1; absent on the run itself. */
     nudge: z.number().int().positive().optional(),

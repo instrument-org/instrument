@@ -70,6 +70,8 @@ Once the chat's own turn has ended, what of the chat still runs (its working tas
 
 Every duration reads `12s`, `3m 12s` or `1h 4m` ([format-time.ts](../../apps/studio/src/client/lib/format-time.ts)): `formatElapsed` for one that ticks (the activity row, Thinking, a working task's card and tab, the line and its list, a running command), which keeps a zero last unit (`3m 0s`), and `formatDuration` for one that has stopped (Worked for, the footer, a finished task's card and Done in).
 
+A chat with a schedule ends, once nothing runs and no card waits, on the schedule's name and next run, with its menu ([schedule-line.tsx](../../apps/studio/src/client/components/transcript/schedule-line.tsx), [scheduled-chats.md](scheduled-chats.md)).
+
 A reopened chat ends with a line naming the tabs its group had open that are not open now ("4 tabs from Nov 28"), read from the newest layout the chat's own session recorded, at a send (`data-groupLayout`) or as a turn ended (`data-turnEndLayout`) ([left-open-line.tsx](../../apps/studio/src/client/components/transcript/left-open-line.tsx)). Counted are the tabs the person opened and every tab that was up on its side at a recorded send; the pages Instrument opened behind those wait in its menu. Reopen opens them again beside the chat, and the line is hidden while the agent runs and goes once its tabs are open again.
 
 Whatever waits on the person (a permission, a question, a sign-in, a wait for them) docks above the reply box ([permission-asks.tsx](../../apps/studio/src/client/components/permission-asks.tsx), [question-dock.tsx](../../apps/studio/src/client/components/question-dock.tsx)), never inline under the step that raised it, since it stands between them and their next message.

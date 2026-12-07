@@ -163,6 +163,12 @@ export interface Turn {
   live?: TurnLive;
   opener?: TurnOpener;
   phase: "done" | "interrupted" | "working";
+  /**
+   * Its message waits for the agent to read it: sent while the turn before
+   * it works, and read at that turn's next step. Such a turn has nothing
+   * but its message.
+   */
+  queued: boolean;
   /** The card asking how it went, drawn after the turn and its footer. */
   ratingCard?: RatingCardPart;
   /** Its assistant messages, for what its footer says of them. */
@@ -199,6 +205,7 @@ export type TurnsCache = Map<
     /** No message the person typed comes after it, which its open questions read. */
     holdsLast: boolean;
     isLive: boolean;
+    queued: boolean;
     /** What was beside the chat before it, which its own is told apart from. */
     seenBefore: SessionMessageDataPart.SentChip | undefined;
     slice: TranscriptMessage[];
@@ -226,6 +233,7 @@ export function turnsOf(
   const lastTyped = slices.findLastIndex(
     ([first]) => first !== undefined && opensTurn(first),
   );
+  const liveAt = isRunning ? liveTurnAt(slices) : -1;
   let seen: SessionMessageDataPart.SentChip | undefined;
   return slices.flatMap((slice, index) => {
     const [first] = slice;
@@ -236,20 +244,15 @@ export function turnsOf(
     seen = seenAt(first) ?? seen;
     const next = slices[index + 1]?.[0];
     const cutAcross = next !== undefined && joinedMidTurn(next);
-    // A message sent during a step opens the next turn before the agent has
-    // read it, and until then that step is still going in this one.
-    const isLive =
-      isRunning &&
-      (next === undefined ||
-        (index === slices.length - 2 &&
-          !cutAcross &&
-          slice.some(isStillGoing)));
+    const isLive = index === liveAt;
+    const queued = liveAt !== -1 && index > liveAt;
     const holdsLast = index >= lastTyped;
     const endsSession = slice.at(-1) === lastMessage;
     const kept = cache?.get(first.id);
     if (
       kept &&
       kept.isLive === isLive &&
+      kept.queued === queued &&
       kept.cutAcross === cutAcross &&
       isSameSeen(kept.seenBefore, seenBefore) &&
       // Any message after it, a wake's included, tells an error it is not the
@@ -267,6 +270,7 @@ export function turnsOf(
       cutAcross,
       isLive,
       lastMessage,
+      queued,
       seenBefore,
       sessionId,
       writtenPast: !holdsLast,
@@ -276,6 +280,7 @@ export function turnsOf(
       endsSession,
       holdsLast,
       isLive,
+      queued,
       seenBefore,
       slice,
       turn,
@@ -368,17 +373,33 @@ function replyEndOf(chain: Turn[]): ReplyEnd {
 }
 
 /**
- * Whether the last turn's message is waiting on a step still going in the turn
- * before it (a call, words or a thought), which is that turn still working
- * (`isStillGoing`). The agent reads it when that step ends, and it joins that
- * turn then.
+ * Which turn the running agent is on, the rest after it being messages that
+ * wait for it. A message sent during a step opens a turn of its own before
+ * the agent has read it, so the messages the person sent since the agent last
+ * wrote are each a turn of nothing but that message. The agent is on the turn
+ * before them while a step there is still going (`isStillGoing`), and reads
+ * them all when it ends; otherwise it is on the first of them, and the rest
+ * wait behind it. With none, it is on the last turn.
  */
-export function waitsForStep(turns: readonly Turn[]): boolean {
-  const last = turns.at(-1);
+function liveTurnAt(slices: readonly (readonly TranscriptMessage[])[]): number {
+  let unread = slices.length;
+  while (unread > 0 && isUnreadMessage(slices[unread - 1])) {
+    unread -= 1;
+  }
+  if (unread === slices.length) {
+    return slices.length - 1;
+  }
+  return slices[unread - 1]?.some(isStillGoing) ? unread - 1 : unread;
+}
+
+/** A turn of one message the person sent that the agent has not read. */
+function isUnreadMessage(slice: readonly TranscriptMessage[] | undefined) {
+  const [message] = slice ?? [];
   return (
-    last?.live?.kind === "thinking" &&
-    last.rows.length === 0 &&
-    turns.at(-2)?.phase === "working"
+    slice?.length === 1 &&
+    message?.role === "user" &&
+    opensTurn(message) &&
+    !joinedMidTurn(message)
   );
 }
 
@@ -489,6 +510,7 @@ function joinedMidTurn(message: TranscriptMessage): boolean {
 
 interface BuildOptions {
   cutAcross: boolean;
+  queued: boolean;
   /** A message the person typed comes after this turn. */
   writtenPast: boolean;
   isLive: boolean;
@@ -556,6 +578,7 @@ function buildTurn(
     ...(live && { live }),
     ...(opener && { opener }),
     phase,
+    queued: options.queued,
     ...(ratingCard && { ratingCard }),
     replies,
     rows,

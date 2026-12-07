@@ -159,7 +159,6 @@ export {
   type TurnsCache,
   type TurnStep,
   turnsOf,
-  waitsForStep,
 } from "./lib/transcript/turns-of";
 export { latestStepIn } from "./lib/chat/step-label";
 export { SUMMARIZING_LINE } from "./lib/summarizing";

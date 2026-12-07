@@ -17,7 +17,6 @@ import {
   repliesOf,
   turnsOf,
   type TurnsCache,
-  waitsForStep,
 } from "./turns-of";
 
 const sessionId = StoreId.newSessionId();
@@ -1818,28 +1817,23 @@ describe("the work card", () => {
     );
   });
 
-  it("says a message is waiting while a step goes on above it", () => {
+  const waitingOf = (turns: Turn[]) =>
+    turns.map((turn) => (turn.queued ? "queued" : turn.phase));
+
+  it("queues every message sent while a step goes on above them", () => {
     const working = message("assistant", (id) => [
       call(id, "bash", { command: "sleep 9" }, undefined, "input-available"),
     ]);
-    const waiting = turnsOf([typed("One"), working, typed("Also this")], {
-      isRunning: true,
-    });
-    expect(waitsForStep(waiting)).toBe(true);
-    expect(waiting[0]?.live?.kind).toBe("activity");
-    const finished = message("assistant", (id) => [
-      call(id, "bash", { command: "sleep 9" }, { exitCode: 0 }),
-    ]);
-    expect(
-      waitsForStep(
-        turnsOf([typed("One"), finished, typed("Also this")], {
-          isRunning: true,
-        }),
-      ),
-    ).toBe(false);
+    const turns = turnsOf(
+      [typed("One"), working, typed("Also this"), typed("And this")],
+      { isRunning: true },
+    );
+    expect(waitingOf(turns)).toEqual(["working", "queued", "queued"]);
+    expect(turns[0]?.live?.kind).toBe("activity");
+    expect(turns[2]?.live).toBeUndefined();
   });
 
-  it("says a message is waiting while a thought goes on above it, with Thinking only there", () => {
+  it("queues messages behind a thought going on above them, with Thinking only there", () => {
     const thinking = message("assistant", (id) => [
       {
         metadata: meta(id),
@@ -1851,8 +1845,31 @@ describe("the work card", () => {
     const turns = turnsOf([typed("One"), thinking, typed("Also this")], {
       isRunning: true,
     });
+    expect(waitingOf(turns)).toEqual(["working", "queued"]);
     expect(turns[0]?.live?.kind).toBe("thinking");
-    expect(waitsForStep(turns)).toBe(true);
+  });
+
+  it("puts the agent on the first message when nothing above it is going, the rest queued", () => {
+    const finished = message("assistant", (id) => [
+      call(id, "bash", { command: "sleep 9" }, { exitCode: 0 }),
+      said(id, "Done."),
+    ]);
+    const turns = turnsOf(
+      [typed("One"), finished, typed("Next"), typed("Also this")],
+      { isRunning: true },
+    );
+    expect(waitingOf(turns)).toEqual(["done", "working", "queued"]);
+    expect(turns[1]?.live?.kind).toBe("thinking");
+  });
+
+  it("queues nothing once the chat stops", () => {
+    const working = message("assistant", (id) => [
+      call(id, "bash", { command: "sleep 9" }, undefined, "input-available"),
+    ]);
+    const turns = turnsOf([typed("One"), working, typed("Also this")], {
+      isRunning: false,
+    });
+    expect(turns.map((turn) => turn.queued)).toEqual([false, false]);
   });
 
   it("stays the working line between an activity's calls", () => {

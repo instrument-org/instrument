@@ -20,7 +20,6 @@ import {
   workCardTurnOf,
   turnsOf,
   type TurnsCache,
-  waitsForStep,
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
@@ -202,7 +201,6 @@ export function Transcript({
             separator={turn.opener && separators.get(turn.opener.message.id)}
             sessionId={sessionId}
             turn={turn}
-            waitsForStep={turn === last && waitsForStep(turns)}
           />
         </LinkedTabsContext>
       </MessageEditSourcesContext>

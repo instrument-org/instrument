@@ -174,7 +174,6 @@ export const TurnView = memo(function TurnView({
   separator,
   sessionId,
   turn,
-  waitsForStep,
 }: {
   /** It continues the turn above it as one reply, so it sits as close as that turn's rows. */
   carriesOn: boolean;
@@ -193,8 +192,6 @@ export const TurnView = memo(function TurnView({
   separator: ChatSeparator | undefined;
   sessionId: StoreId.Session;
   turn: Turn;
-  /** Its message is waiting on a step still going in the turn above it. */
-  waitsForStep: boolean;
 }) {
   const floorRef = useWorkingFloor(turn.phase === "working", isCardAway);
   // The last turn is where a reply streams and following the end reads, and
@@ -219,10 +216,11 @@ export const TurnView = memo(function TurnView({
           {separator && <ChatSeparatorRow separator={separator} />}
           <OpenerView
             chatId={chatId}
-            isWaiting={waitsForStep || turn.inherited === true}
+            isWaiting={turn.queued || turn.inherited === true}
             opener={turn.opener}
           />
-          {waitsForStep && (
+          {/* One label under the last of the messages that wait. */}
+          {turn.queued && isLast && (
             <p className="pr-1 text-right text-xs text-muted-foreground">
               Queued
             </p>
@@ -252,7 +250,6 @@ export const TurnView = memo(function TurnView({
           replyEnd={replyEnd}
           sessionId={sessionId}
           turn={turn}
-          waitsForStep={waitsForStep}
         />
       </MessageScrollerItem>
     </KeptOpenTurn>
@@ -397,7 +394,6 @@ function TurnBody({
   replyEnd,
   sessionId,
   turn,
-  waitsForStep,
 }: {
   chatId: ChatId;
   hasCard: boolean;
@@ -406,7 +402,6 @@ function TurnBody({
   replyEnd: ReplyEnd | undefined;
   sessionId: StoreId.Session;
   turn: Turn;
-  waitsForStep: boolean;
 }) {
   const isFolded = useIsFolded(turn);
   const [isOpened = false, setIsOpened] = useKeptOpen("worked");
@@ -499,7 +494,7 @@ function TurnBody({
       <AnimatePresence custom={isFolded} initial={false}>
         {rows}
       </AnimatePresence>
-      {turn.live?.kind === "thinking" && !waitsForStep && !isHolding && (
+      {turn.live?.kind === "thinking" && !isHolding && (
         <ThinkingRow
           isSummarizing={turn.live.summarizing === true}
           since={turn.live.since}

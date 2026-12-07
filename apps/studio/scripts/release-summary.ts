@@ -6,7 +6,7 @@
  * GitHub release is still a draft, and a button to review the draft until it
  * is published; the thread reply opens by asking `--mention` to publish it.
  *
- *   node release-summary.ts post --tag <tag> --release-url <url> --notes <file> --commits <file> [--skills-commits <file>] [--mention <mrkdwn>] [--save <file>]
+ *   node release-summary.ts post --tag <tag> --release-url <url> --notes <file> --commits <file> [--skills-commits <file>] [--mention <mrkdwn>] [--channel <id> --ts <ts>] [--save <file>]
  *   node release-summary.ts preview ...   (same flags; prints the JSON it would post)
  *   node release-summary.ts update --card <file> --published true|false [--release-url <url>]
  *
@@ -14,7 +14,9 @@
  * `--commits` and `--skills-commits` hold `git log --pretty="%h %s"` output.
  * Posts the card and its thread reply as the bot, with SLACK_BOT_TOKEN and
  * SLACK_RELEASE_CHANNEL, and `--save` writes the card's channel, the card's
- * and the thread reply's `ts`, and the release to a file. `update` reads that
+ * and the thread reply's `ts`, and the release to a file. With `--channel`
+ * and `--ts`, it redraws the card `release-progress.ts` posted when the build
+ * started, rather than posting a new one, and adds the thread reply to it. `update` reads that
  * file and rebuilds the card and the thread reply for the GitHub release's
  * state, which `release-card.yml` runs
  * whenever the release is published or unpublished. Dependency-free so a
@@ -150,7 +152,7 @@ type Release = {
 };
 
 /** The tag as a person says it: `v2.1.0` is 2.1.0, `v2.0.0-beta.139` is 2.0.0 beta 139. */
-function versionName(tag: string) {
+export function versionName(tag: string) {
   const match = /^v?(\d+\.\d+\.\d+)-(alpha|beta)\.(\d+)$/.exec(tag);
   return match ? match.slice(1).join(" ") : tag.replace(/^v(?=\d)/, "");
 }
@@ -329,10 +331,14 @@ type PostedCard = {
   ts: string;
 };
 
-/** Posts the card as the bot, then its thread reply, and returns where the card is. */
+/**
+ * Posts the card as the bot, or redraws `existing` as it, then posts its
+ * thread reply, and returns where the card is.
+ */
 export async function post(
   release: Release,
   env: Record<string, string | undefined>,
+  existing?: { channel: string; ts: string },
 ): Promise<PostedCard> {
   const { card, thread } = buildPost(release);
   const token = env.SLACK_BOT_TOKEN;
@@ -340,10 +346,13 @@ export async function post(
   if (!token || !channel) {
     throw new Error("Set SLACK_BOT_TOKEN and SLACK_RELEASE_CHANNEL");
   }
-  const posted = await slackApi(token, "chat.postMessage", {
-    ...card,
-    channel,
-  });
+  const posted = existing
+    ? await slackApi(token, "chat.update", {
+        ...existing,
+        blocks: card.blocks,
+        text: card.text,
+      })
+    : await slackApi(token, "chat.postMessage", { ...card, channel });
   if (!posted.ts) {
     throw new Error("chat.postMessage answered without a ts");
   }
@@ -392,7 +401,7 @@ export function updateBodies(
   ];
 }
 
-async function slackApi(
+export async function slackApi(
   token: string,
   method: "chat.postMessage" | "chat.update",
   body: Record<string, unknown>,
@@ -473,7 +482,15 @@ if (
     if (command === "preview") {
       console.log(JSON.stringify(buildPost(release), null, 2));
     } else {
-      const posted = await post(release, process.env);
+      const existing = {
+        channel: readFlag(args, "--channel"),
+        ts: readFlag(args, "--ts"),
+      };
+      const posted = await post(
+        release,
+        process.env,
+        existing.channel && existing.ts ? existing : undefined,
+      );
       const save = readFlag(args, "--save");
       if (save) {
         writeFileSync(save, JSON.stringify(posted));
@@ -481,7 +498,7 @@ if (
     }
   } else {
     console.error(
-      "usage: release-summary.ts post|preview --tag <tag> --release-url <url> --notes <file> --commits <file> [--skills-commits <file>] [--mention <mrkdwn>] [--save <file>]\n       release-summary.ts update --card <file> --published true|false [--release-url <url>]",
+      "usage: release-summary.ts post|preview --tag <tag> --release-url <url> --notes <file> --commits <file> [--skills-commits <file>] [--mention <mrkdwn>] [--channel <id> --ts <ts>] [--save <file>]\n       release-summary.ts update --card <file> --published true|false [--release-url <url>]",
     );
     process.exit(1);
   }

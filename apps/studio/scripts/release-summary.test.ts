@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildPost, mrkdwn, richInline, updateBodies } from "./release-summary";
+import {
+  buildPost,
+  mrkdwn,
+  post,
+  richInline,
+  updateBodies,
+} from "./release-summary";
 
 const NOTES = `A release focused on a cleaner, more private built-in browser, more ways to connect AI providers, and app icons.
 
@@ -413,5 +419,38 @@ describe("updateBodies", () => {
     expect(
       updateBodies({ channel: "C1", release, ts: "1.0" }, { published: true }),
     ).toHaveLength(1);
+  });
+});
+
+describe("post", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("redraws the card posted while building and threads the reply under it", async () => {
+    const calls: { body: Record<string, unknown>; method: string }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
+      calls.push({
+        body: JSON.parse(init.body),
+        method: url.split("/").at(-1) ?? "",
+      });
+      return Response.json({
+        channel: "C9",
+        ok: true,
+        ts: `${calls.length}.0`,
+      });
+    });
+    const posted = await post(
+      release,
+      { SLACK_BOT_TOKEN: "x", SLACK_RELEASE_CHANNEL: "C9" },
+      { channel: "C9", ts: "5.0" },
+    );
+    expect(
+      calls.map(({ body, method }) => [method, body.ts, body.thread_ts]),
+    ).toEqual([
+      ["chat.update", "5.0", undefined],
+      ["chat.postMessage", undefined, "1.0"],
+    ]);
+    expect(posted).toMatchObject({ channel: "C9", threadTs: "2.0", ts: "1.0" });
   });
 });

@@ -383,10 +383,15 @@ jobs:
   publish:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: [build, newer_release]
+    # `announce` is here only for its card's address. Its own result never
+    # matters, so the checks name the jobs that do in place of the implicit
+    # success() over every job in `needs`.
+    needs: [announce, build, newer_release]
     if: |
+      !cancelled() &&
       github.ref_type == 'tag' &&
       needs.build.result == 'success' &&
+      needs.newer_release.result == 'success' &&
       needs.newer_release.outputs.superseded != 'true'
     permissions:
       contents: write
@@ -689,7 +694,10 @@ jobs:
       # A stable release's card is tagged as a draft and links the draft's
       # `untagged-` editing URL, which only works until someone publishes.
       # release-card.yml then redraws the card from the slack-card artifact
-      # this job keeps, with the tag page as its address.
+      # this job keeps, with the tag page as its address. The card is the one
+      # `announce` posted when the build started, redrawn as the release
+      # card, or a new one when that post failed. `progress` stops redrawing
+      # it as soon as this step starts.
       - name: Post to Slack
         env:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -702,6 +710,8 @@ jobs:
             --notes /tmp/release-notes.md \
             --commits /tmp/app-commits.txt \
             --skills-commits /tmp/skills-commits.txt \
+            --channel "${{ needs.announce.outputs.channel }}" \
+            --ts "${{ needs.announce.outputs.ts }}" \
             --save slack-card.json
 
       # Uploaded after "Delete workflow artifacts" so that step leaves it.
@@ -712,3 +722,70 @@ jobs:
           path: slack-card.json
           retention-days: 90
           if-no-files-found: ignore
+
+  # The #releases card, posted as soon as the tag is pushed and redrawn by
+  # `progress` as each platform builds, until the publish job turns it into
+  # the release card. A Slack failure leaves the card behind and never the
+  # release: the script warns and exits cleanly, and both jobs continue on
+  # error, which also keeps them out of the run's result that
+  # newer_release reads for other tags.
+  announce:
+    name: Post the Slack card
+    runs-on: ubuntu-latest
+    if: github.ref_type == 'tag'
+    continue-on-error: true
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      channel: ${{ steps.post.outputs.channel }}
+      ts: ${{ steps.post.outputs.ts }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          sparse-checkout: |
+            apps/studio/scripts/release-progress.ts
+            apps/studio/scripts/release-summary.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "24"
+      - id: post
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_RELEASE_CHANNEL: ${{ vars.SLACK_RELEASE_CHANNEL }}
+        run: node apps/studio/scripts/release-progress.ts announce --tag "$GITHUB_REF_NAME" --output "$GITHUB_OUTPUT"
+
+  progress:
+    name: Update the Slack card
+    runs-on: ubuntu-latest
+    needs: [announce]
+    if: needs.announce.outputs.ts != ''
+    continue-on-error: true
+    timeout-minutes: 240
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      CHANNEL: ${{ needs.announce.outputs.channel }}
+      TS: ${{ needs.announce.outputs.ts }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          sparse-checkout: |
+            apps/studio/scripts/release-progress.ts
+            apps/studio/scripts/release-summary.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "24"
+      - name: Redraw the card as the run goes
+        run: node apps/studio/scripts/release-progress.ts watch --tag "$GITHUB_REF_NAME" --channel "$CHANNEL" --ts "$TS"
+      # Canceling the run stops the step above mid-wait, so draw once more.
+      - name: Show the run as canceled
+        if: cancelled()
+        run: node apps/studio/scripts/release-progress.ts watch --tag "$GITHUB_REF_NAME" --channel "$CHANNEL" --ts "$TS" --settle

@@ -4,6 +4,8 @@
 # launching the app; there is no mode that shows progress alone. Velopack
 # writes the uninstall entry under HKCU, keyed by the package id (vpk
 # --packId), with --packTitle as its name and --packAuthors as its publisher.
+# The app updates itself through Velopack, so `winget upgrade --all` leaves
+# it alone unless asked for by name, as Discord's Squirrel install does.
 PackageIdentifier: OldHabit.Instrument
 PackageVersion: $VERSION
 InstallerType: exe
@@ -17,6 +19,10 @@ InstallerSwitches:
   InstallLocation: --installto "<INSTALLPATH>"
   Log: --log "<LOGPATH>"
 UpgradeBehavior: install
+RequireExplicitUpgrade: true
+Protocols:
+  - instrument
+ReleaseDate: $RELEASE_DATE
 ProductCode: Instrument
 AppsAndFeaturesEntries:
   - DisplayName: Instrument

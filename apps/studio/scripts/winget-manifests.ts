@@ -52,6 +52,7 @@ type Release = {
   }[];
   draft: boolean;
   prerelease: boolean;
+  published_at: string;
 };
 
 async function main() {
@@ -95,6 +96,7 @@ async function main() {
       {
         INSTALLER_SHA256: sha256.toUpperCase(),
         INSTALLER_URL: setup.browser_download_url,
+        RELEASE_DATE: release.published_at.slice(0, 10),
         VERSION: version,
       },
     );

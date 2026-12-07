@@ -10,6 +10,7 @@ const values = {
   INSTALLER_SHA256: "AB".repeat(32),
   INSTALLER_URL:
     "https://github.com/instrument-org/instrument/releases/download/v2.1.0/Instrument-win-2.1.0-x64-Setup.exe",
+  RELEASE_DATE: "2026-12-06",
   VERSION: "2.1.0",
 };
 

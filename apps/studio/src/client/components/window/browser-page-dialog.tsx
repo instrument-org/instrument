@@ -2,6 +2,7 @@ import { dialogSurface } from "@/client/components/ui/dialog-surface";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
+import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { cn, currentOs } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type PageDialog, type PageDialogAnswer } from "@/shared/browser";
@@ -28,8 +29,15 @@ export function useGuestPageDialog(
  * A page's own dialog over its tab, the way a browser shows one. The page
  * is parked while it waits, since a guest is drawn above the panel.
  */
-function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
-  const [text, setText] = useState(dialog.defaultValue ?? "");
+function PageDialogSheet({
+  dialog,
+  setText,
+  text,
+}: {
+  dialog: PageDialog;
+  setText: (text: string) => void;
+  text: string;
+}) {
   const { isPending, mutate } = useMutation(
     rpcClient.browser.answerPageDialog.mutationOptions(),
   );
@@ -155,12 +163,23 @@ function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
  * the box it is placed in. A page a screen draws (Files) sits in the
  * screen's own stack (`Bare` in `group-item.tsx`) while the page itself is
  * drawn over the window, so a dialog in the screen's stack would be under it.
+ * Out of `ZoomRoot`, it takes the window's zoom itself. Shown only while
+ * its panel is (`isVisible`), and keeps what was typed into a prompt
+ * while hidden.
  */
-export function PageDialogOver({ dialog }: { dialog: PageDialog }) {
+export function PageDialogOver({
+  dialog,
+  isVisible,
+}: {
+  dialog: PageDialog;
+  isVisible: boolean;
+}) {
   const [place, setPlace] = useState<HTMLDivElement | null>(null);
   const [box, setBox] = useState<DOMRect | null>(null);
+  const [text, setText] = useState(dialog.defaultValue ?? "");
+  const zoomStyle = useAppZoomStyle();
   useLayoutEffect(() => {
-    if (!place) {
+    if (!place || !isVisible) {
       return;
     }
     const measure = () => {
@@ -170,14 +189,27 @@ export function PageDialogOver({ dialog }: { dialog: PageDialog }) {
     const observer = new ResizeObserver(measure);
     observer.observe(place);
     window.addEventListener("resize", measure);
+    // A scroller around the page (a narrow split's sides) moves it
+    // without resizing it.
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(place)) {
+        measure();
+      }
+    };
+    document.addEventListener("scroll", onScroll, {
+      capture: true,
+      passive: true,
+    });
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", measure);
+      document.removeEventListener("scroll", onScroll, { capture: true });
     };
-  }, [place]);
+  }, [place, isVisible]);
   return (
     <div aria-hidden className="absolute inset-0" ref={setPlace}>
       {box &&
+        isVisible &&
         createPortal(
           <div
             className="fixed z-20"
@@ -188,7 +220,9 @@ export function PageDialogOver({ dialog }: { dialog: PageDialog }) {
               width: box.width,
             }}
           >
-            <PageDialogSheet dialog={dialog} />
+            <div className="absolute inset-0" style={zoomStyle}>
+              <PageDialogSheet dialog={dialog} setText={setText} text={text} />
+            </div>
           </div>,
           document.body,
         )}

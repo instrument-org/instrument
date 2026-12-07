@@ -1057,9 +1057,12 @@ export function BrowserPanel({
               className="pointer-events-none absolute inset-0 z-10 bg-card"
             />
           )}
-          {/* Portalled like the find card, so only while this panel is seen. */}
-          {pageDialog && isVisible && (
-            <PageDialogOver dialog={pageDialog} key={pageDialog.id} />
+          {pageDialog && (
+            <PageDialogOver
+              dialog={pageDialog}
+              isVisible={isVisible}
+              key={pageDialog.id}
+            />
           )}
           {pageHang && !pageDialog && <PageHangCard targetId={targetId} />}
           {!blankPage && !loadError && !asking && (

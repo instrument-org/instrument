@@ -153,7 +153,15 @@ export const chatsSchedule = defineCapability({
   },
   text: (said) => said,
   where: {
-    available: () => getWorkspaceConfig().mayScheduleChats?.() === true,
+    available: () => {
+      // The bash worker's config has no functions, so a shell reads the
+      // command as there and the main thread, which runs every call, asks.
+      try {
+        return getWorkspaceConfig().mayScheduleChats?.() === true;
+      } catch {
+        return true;
+      }
+    },
     roleRefusal: CHATS_ARE_THE_CHATS,
     roles: ["chat"],
   },

@@ -2238,6 +2238,12 @@ code:has(> [data-stream-word]) {
   white-space: nowrap;
 }
 
+/* A link's label wraps as prose wherever it is (`InlineLink`), which a short
+   cell has to take back, or its one line breaks inside the link. */
+.markdown-table-frame > table :is(th, td)[data-short] a bdi {
+  white-space: nowrap;
+}
+
 /* A picture in a table shrinks to its column. A table of pictures alone, as
    a before and after side by side, keeps to the prose measure with columns
    of one width: laid out at its own width, each picture's full size would
@@ -2246,6 +2252,15 @@ code:has(> [data-stream-word]) {
 .markdown-table-frame > table :is(td, th) img {
   max-width: 100%;
   height: auto;
+}
+
+/* A link's site icon is not a picture: it keeps its size (`InlineLink` sets
+   it ahead of the label, in the span that holds the two together). An image
+   with a percentage for its most adds nothing to the narrowest its column
+   can be, so a column squeezed to that came out an icon short, and a cell
+   on one line ran into the next column's padding. */
+.markdown-table-frame > table :is(td, th) :is(a, [role="link"]) > span > img {
+  max-width: none;
 }
 
 .markdown-table-frame > table[data-pictures] {
@@ -3591,6 +3606,13 @@ span[data-unbroken] > * {
       grid-template-columns: subgrid;
       padding: 0 !important;
       text-align: start;
+      /* A record is as narrow as the block gets, so a cell held to one line
+         as a table's (`data-short`) wraps here. */
+      white-space: normal;
+    }
+
+    & td a bdi {
+      white-space: normal;
     }
 
     & td::before {

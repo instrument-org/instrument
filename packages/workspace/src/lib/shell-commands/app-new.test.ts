@@ -505,10 +505,10 @@ describe("app test and the guide skeleton", () => {
   });
 
   it("puts the directory's key test in the set-up line", async () => {
-    const result = await app("catalog", "github");
+    const result = await app("catalog", "front");
 
     expect(result.stdout).toContain(
-      "app new github --name 'GitHub' --api https://api.github.com --auth bearer --test /user",
+      "app new front --name 'Front' --api https://api2.frontapp.com --auth bearer --test /me",
     );
   });
 

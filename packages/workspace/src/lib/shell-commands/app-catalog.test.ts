@@ -130,9 +130,9 @@ describe("app catalog", () => {
   // had refused; a keyed API gets its real base, and a service with no way in
   // that a card can open is told so rather than handed a line that cannot run.
   it("sets a keyed API up at its own base", async () => {
-    const text = await catalog("github");
+    const text = await catalog("front");
     expect(text).toContain(
-      "set up: instrument app new github --name 'GitHub' --api https://api.github.com --auth bearer --test",
+      "set up: instrument app new front --name 'Front' --api https://api2.frontapp.com --auth bearer --test",
     );
     expect(text).not.toContain("<base-url>");
   });

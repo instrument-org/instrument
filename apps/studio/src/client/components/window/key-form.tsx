@@ -17,6 +17,7 @@ export type AppKey = RPCOutput["apps"]["list"]["apps"][number]["keys"][number];
 export function KeyForm({
   alongside,
   askedIn,
+  keyName,
   keys,
   name,
   origin,
@@ -26,6 +27,8 @@ export function KeyForm({
   alongside?: ReactNode;
   /** For a card in a chat, the chat, which hears what the user does here. */
   askedIn?: ChatId;
+  /** What the service calls its key, such as "token". */
+  keyName: string;
   keys: AppKey[];
   name: string;
   origin: string | undefined;
@@ -74,7 +77,7 @@ export function KeyForm({
     const id = key.label ?? "";
     return (
       <Input
-        aria-label={key.label ?? `${name} key`}
+        aria-label={key.label ?? `${name} ${keyName}`}
         autoFocus={index === 0}
         className="flex-1 font-mono text-xs"
         size="sm"
@@ -95,9 +98,9 @@ export function KeyForm({
         }}
         placeholder={
           key.endsIn !== undefined
-            ? `Saved key ends in ${key.endsIn}`
+            ? `Saved ${keyName} ends in ${key.endsIn}`
             : key.label === undefined
-              ? `Paste the ${name} key`
+              ? `Paste the ${name} ${keyName}`
               : key.isSaved
                 ? "Saved"
                 : `Paste the ${inSentence(key.label)}`
@@ -122,11 +125,6 @@ export function KeyForm({
   const [only] = keys;
   return (
     <div className="flex flex-col gap-2">
-      <Destination origin={origin}>
-        {keys.length > 1
-          ? "Instrument sends these keys to"
-          : "Instrument sends this key to"}
-      </Destination>
       {keys.length > 1 ? (
         <div className="flex flex-col gap-2.5">
           {keys.map((key, index) => (
@@ -143,6 +141,7 @@ export function KeyForm({
           {saveButton}
         </div>
       ) : null}
+      <Destination origin={origin}>Sent only to</Destination>
       {alongside ? (
         <div className="flex flex-wrap gap-2">{alongside}</div>
       ) : null}

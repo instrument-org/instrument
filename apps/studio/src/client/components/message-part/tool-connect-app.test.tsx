@@ -302,9 +302,7 @@ describe("the card for a local server that reads a key", () => {
       expect(reads()).toContain(asks);
     });
     if (status === "needs-key") {
-      expect(reads()).toContain(
-        "Instrument sends this key to the npm package service-mcp.",
-      );
+      expect(reads()).toContain("Sent only to the npm package service-mcp.");
     }
   });
 });
@@ -354,7 +352,7 @@ describe("the card for an app that takes several keys", () => {
 
     const first = await screen.findByPlaceholderText("Paste the API key");
     const second = screen.getByPlaceholderText("Paste the application key");
-    expect(screen.getByText(/Instrument sends these keys to/)).toBeTruthy();
+    expect(screen.getByText(/Sent only to/)).toBeTruthy();
     fireEvent.change(first, { target: { value: "one" } });
     expect(saveButton()).toHaveProperty("disabled", true);
     fireEvent.keyDown(first, { key: "Enter" });
@@ -437,9 +435,52 @@ describe("the card for one app", () => {
       await screen.findByPlaceholderText("Paste the Outlook key"),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add key" })).toBeNull();
-    expect(
-      await screen.findByText(/Instrument sends this key to/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/Sent only to/)).toBeTruthy();
+  });
+
+  it("numbers making a key where it is made and pasting it, in the service's word for it", async () => {
+    const [app] = outlook({ status: "needs-key" }).apps;
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          ...app,
+          authKind: "bearer",
+          keyHelp: {
+            keyName: "token",
+            page: "https://outlook.example/tokens/new",
+            steps: "Generate the token and copy it.",
+          },
+        },
+      ],
+    });
+    renderCard(undefined, {
+      kind: "key",
+      name: "Outlook",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    await screen.findByPlaceholderText("Paste the Outlook token");
+    expect(reads()).toMatchInlineSnapshot(`
+      [
+        "Connect Outlook",
+        "So I can read your mail.",
+        "Outlook",
+        "1",
+        "Create a token on Outlook.",
+        "Generate the token and copy it.",
+        "2",
+        "Copy it and paste it here.",
+        "Sent only to graph.microsoft.com.",
+        "[Not now]",
+        "[Create token]",
+        "[Save]",
+      ]
+    `);
+    fireEvent.click(screen.getByRole("button", { name: "Create token" }));
+    expect(openPage.mock.calls[0]?.[0]).toBe(
+      "https://outlook.example/tokens/new",
+    );
   });
 
   it("says an app with no sign-in is being tested, and offers nothing to press", async () => {

@@ -209,7 +209,11 @@ const AppListItemBaseSchema = z.object({
 
 /** For an app opened with a key, where the directory says the user makes one, and what to do there. */
 const KeyHelpSchema = z
-  .object({ page: z.string(), steps: z.string().optional() })
+  .object({
+    keyName: z.string().optional(),
+    page: z.string(),
+    steps: z.string().optional(),
+  })
   .optional();
 
 const AppUpdateSchema = z.object({
@@ -351,7 +355,7 @@ async function macAppIconFor(
 function keyHelpFor(
   slug: string,
   manifest: AppManifest,
-): { keyHelp?: { page: string; steps?: string } } {
+): { keyHelp?: { keyName?: string; page: string; steps?: string } } {
   if (
     manifest.type === "web" ||
     manifest.auth.kind === "none" ||

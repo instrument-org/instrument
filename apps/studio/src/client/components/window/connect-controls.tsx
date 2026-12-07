@@ -337,13 +337,33 @@ export function ConnectControls({
   // Where the directory says the key is made, so the card says where to go
   // rather than asking for something the user has never seen.
   const keyHelp = listed?.type === "web" ? undefined : listed?.keyHelp;
+  const keyName = keyHelp?.keyName ?? "key";
+  const form = (
+    <KeyForm
+      alongside={alongside}
+      askedIn={askedIn}
+      keyName={keyName}
+      keys={listed?.keys ?? []}
+      name={name}
+      origin={origin}
+      slug={slug}
+    />
+  );
+  if (keyHelp === undefined) {
+    return form;
+  }
   return (
-    <div className="flex flex-col gap-2">
-      {keyHelp ? (
+    <ol className="flex flex-col gap-3">
+      <KeyStep number={1}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-            {keyHelp.steps ?? `Make a key for ${name}, then paste it here.`}
-          </p>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] leading-6">
+              Create a {keyName} on {name}.
+            </p>
+            {keyHelp.steps ? (
+              <p className="text-xs text-muted-foreground">{keyHelp.steps}</p>
+            ) : null}
+          </div>
           <Button
             onClick={() => {
               if (appWindow?.browser) {
@@ -361,18 +381,32 @@ export function ConnectControls({
             size="sm"
             variant="outline"
           >
-            Get a key
+            Create {keyName}
           </Button>
         </div>
-      ) : null}
-      <KeyForm
-        alongside={alongside}
-        askedIn={askedIn}
-        keys={listed?.keys ?? []}
-        name={name}
-        origin={origin}
-        slug={slug}
-      />
-    </div>
+      </KeyStep>
+      <KeyStep number={2}>
+        <p className="text-[13px] leading-6">Copy it and paste it here.</p>
+        {form}
+      </KeyStep>
+    </ol>
+  );
+}
+
+/** One numbered step of making a key and pasting it. */
+function KeyStep({
+  children,
+  number,
+}: {
+  children: ReactNode;
+  number: number;
+}) {
+  return (
+    <li className="flex gap-3">
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums">
+        {number}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
+    </li>
   );
 }

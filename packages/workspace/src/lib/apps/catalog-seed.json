@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-06T15:45:37.177Z",
-  "entriesHash": "399872e58a24d51a",
+  "revision": "2026-12-07T15:39:23.185Z",
+  "entriesHash": "18d47daae7cf238f",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -10983,8 +10983,9 @@
           "name": "GitHub REST API",
           "endpoint": "https://api.github.com",
           "auth": "token",
-          "keyPage": "https://github.com/settings/personal-access-tokens/new",
-          "keySteps": "Name the token, choose the repositories and permissions it may use, generate it, and copy it."
+          "keyName": "token",
+          "keyPage": "https://github.com/settings/personal-access-tokens/new?name=Instrument&description=Used%20by%20Instrument&expires_in=366&contents=read&issues=write&pull_requests=write&actions=read",
+          "keySteps": "Choose the repositories Instrument may use, generate the token, and copy it."
         },
         {
           "format": "graphql",

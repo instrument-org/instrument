@@ -1054,6 +1054,9 @@ function AppSetUp({
       : "failed"
     : undefined;
   const several = (app?.keys.length ?? 0) > 1;
+  // What the service calls its key, such as "token".
+  const keyName =
+    (app?.type === "web" ? undefined : app?.keyHelp?.keyName) ?? "key";
   // Never connected on this computer: what it takes is asked for at once,
   // with nothing to try again.
   const isUntested = app?.status === "untested";
@@ -1108,12 +1111,14 @@ function AppSetUp({
       : `Connect ${name}`
     : isFailed
       ? keyRefused
-        ? `${name} didn’t accept the ${several ? "keys" : "key"}`
+        ? `${name} didn’t accept the ${several ? `${keyName}s` : keyName}`
         : `${name} didn’t connect`
       : asksForKey
         ? several
-          ? `Add keys from ${name}`
-          : `Add a key from ${name}`
+          ? `Add ${keyName}s from ${name}`
+          : keyName === "key"
+            ? `Add a key from ${name}`
+            : `Add a ${name} ${keyName}`
         : asksGoAhead && !isBundled
           ? `Allow ${name} to run on ${osConventions().thisComputer}`
           : app.status === "stale"
@@ -1130,9 +1135,9 @@ function AppSetUp({
       `Sign in on the ${name} page that opened, then press Done.`
     ) : keyRefused ? (
       several ? (
-        "Copy the keys again and paste them here, or let Instrument take a look."
+        `Copy the ${keyName}s again and paste them here, or let Instrument take a look.`
       ) : (
-        "Copy the key again and paste it here, or let Instrument take a look."
+        `Copy the ${keyName} again and paste it here, or let Instrument take a look.`
       )
     ) : failure === "refused" ? (
       `${name} won’t let Instrument connect directly, but it can look for another way.`

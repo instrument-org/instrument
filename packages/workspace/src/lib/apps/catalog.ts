@@ -203,6 +203,8 @@ const AppCatalogEntrySchema = z.object({
        * them at the card.
        */
       keyPage: z.string().optional(),
+      /** What the service calls its key, such as `token`, where it is not a key. */
+      keyName: z.string().optional(),
       /** What to do on `keyPage`, in a sentence the key card shows. */
       keySteps: z.string().optional(),
       /** For the Mac's own app, what a task can and cannot do in it, said before it tries. */
@@ -521,12 +523,13 @@ export function catalogApiSignInClient(
 export function catalogKeyHelp(
   slug: string,
   endpoint: string,
-): undefined | { page: string; steps?: string } {
+): undefined | { keyName?: string; page: string; steps?: string } {
   const surface = findCatalogEntry(slug, endpoint)?.interfaces.find(
     (candidate) => candidate.keyPage !== undefined,
   );
   return surface?.keyPage
     ? {
+        ...(surface.keyName ? { keyName: surface.keyName } : {}),
         page: surface.keyPage,
         ...(surface.keySteps ? { steps: surface.keySteps } : {}),
       }

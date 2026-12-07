@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+
+import { runCaption, runTimeWords, waitingCaption } from "./schedule-times";
+
+/** Monday, Dec 7, 2026, at a time of day on this computer. */
+const dec7 = (hour: number, minute = 0) =>
+  new Date(2026, 11, 7, hour, minute).getTime();
+const day = (date: number, hour: number) =>
+  new Date(2026, 11, date, hour).getTime();
+const now = dec7(10);
+
+describe("runTimeWords", () => {
+  it.each([
+    ["today", dec7(17), "Today at 5:00 PM"],
+    ["tomorrow", day(8, 8), "Tomorrow at 8:00 AM"],
+    ["this week", day(10, 9), "Thursday at 9:00 AM"],
+    ["a week out", day(14, 9), "Mon, Dec 14 at 9:00 AM"],
+    [
+      "next year",
+      new Date(2027, 0, 3, 9).getTime(),
+      "Sun, Jan 3, 2027 at 9:00 AM",
+    ],
+  ])("says %s", (_case, at, said) => {
+    expect(runTimeWords(at, now)).toBe(said);
+  });
+});
+
+describe("waitingCaption", () => {
+  const next = day(8, 8);
+  it.each([
+    [
+      "the next run",
+      { isLast: false, next, paused: false },
+      "Tomorrow at 8:00 AM",
+    ],
+    [
+      "the last one",
+      { isLast: true, next, paused: false },
+      "Last one tomorrow at 8:00 AM",
+    ],
+    [
+      "another computer",
+      { computer: "Sam’s Mac mini", isLast: false, next, paused: false },
+      "Tomorrow at 8:00 AM on Sam’s Mac mini",
+    ],
+    ["paused", { isLast: false, next, paused: true }, "Paused"],
+    [
+      "no runs left",
+      { isLast: false, next: undefined, paused: false },
+      "No runs left",
+    ],
+  ])("says %s", (_case, state, said) => {
+    expect(waitingCaption({ ...state, now })).toBe(said);
+  });
+});
+
+describe("runCaption", () => {
+  const run = {
+    by: "schedule",
+    name: "Weekday pricing check",
+    timeZone: "America/New_York",
+  } as const;
+  it.each([
+    ["Run Now", { ...run, by: "person" as const }, dec7(9), "Started by you"],
+    ["a run on time", { ...run, due: dec7(8) }, dec7(8, 2), undefined],
+    ["a late run", { ...run, due: dec7(8) }, dec7(9, 42), "Due at 8:00 AM."],
+    [
+      "a run late from the day before",
+      { ...run, due: day(6, 8) },
+      dec7(9),
+      "Due yesterday at 8:00 AM.",
+    ],
+    [
+      "a late run that skipped days",
+      { ...run, due: dec7(8), skipped: [day(4, 8), day(3, 8)] },
+      dec7(9, 42),
+      "Due at 8:00 AM. Skipped Friday and Thursday.",
+    ],
+    [
+      "a run that skipped an earlier one today",
+      { ...run, due: dec7(9), skipped: [dec7(8)] },
+      dec7(9),
+      "Skipped 8:00 AM.",
+    ],
+    [
+      "a run that skipped many",
+      { ...run, due: dec7(9), skipped: [1, 2, 3, 4].map((hour) => dec7(hour)) },
+      dec7(9),
+      "Skipped 4 runs.",
+    ],
+  ])("says %s", (_case, data, ranAt, said) => {
+    expect(runCaption(data, ranAt, now)).toBe(said);
+  });
+});

@@ -16,6 +16,7 @@ import { FolderChangesNote } from "../folder-changes-note";
 import { PermissionAnswerNote } from "../permission-asks";
 import { PrintAnswerNote } from "../print-ask-card";
 import { ScheduledRunNote } from "../scheduled-run-note";
+import { ScheduleStoppedLine } from "../schedule-stopped-line";
 import { SetupChangesNote } from "../setup-changes-note";
 import { TaskEventNote } from "../task-event-note";
 import { SentAsksNote } from "../window/ask-pills";
@@ -72,6 +73,16 @@ export function renderDataPart(
       );
     }
     case "data-chatChanges": {
+      if (part.data.by === "person" && chatId) {
+        return (
+          <ScheduleStoppedLine
+            chatId={chatId}
+            data={part.data}
+            isLast={false}
+            key={part.metadata.id}
+          />
+        );
+      }
       return (
         <ChatChangesNote
           changes={part.data.changes}

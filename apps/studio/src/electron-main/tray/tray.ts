@@ -40,6 +40,10 @@ import askBlack from "../../../resources/menu-bar/ask-black.png?asset";
 import askBlack2x from "../../../resources/menu-bar/ask-black@2x.png?asset";
 import askWhite from "../../../resources/menu-bar/ask-white.png?asset";
 import askWhite2x from "../../../resources/menu-bar/ask-white@2x.png?asset";
+import clockBlack from "../../../resources/menu-bar/clock-black.png?asset";
+import clockBlack2x from "../../../resources/menu-bar/clock-black@2x.png?asset";
+import clockWhite from "../../../resources/menu-bar/clock-white.png?asset";
+import clockWhite2x from "../../../resources/menu-bar/clock-white@2x.png?asset";
 import idleBlack from "../../../resources/menu-bar/idle-black.png?asset";
 import idleBlack2x from "../../../resources/menu-bar/idle-black@2x.png?asset";
 import idleWhite from "../../../resources/menu-bar/idle-white.png?asset";
@@ -140,6 +144,25 @@ function iconFor(state: TrayIcon): NativeImage {
   return image;
 }
 
+/**
+ * The clock a scheduled chat shows in the app, for its rows in the menu: a
+ * template image on a Mac, which the menu tints for light and dark, and
+ * black or white elsewhere by the theme.
+ */
+function clockIcon(): NativeImage {
+  const [oneX, twoX] =
+    !IS_MAC && nativeTheme.shouldUseDarkColors
+      ? [clockWhite, clockWhite2x]
+      : [clockBlack, clockBlack2x];
+  const image = nativeImage.createFromPath(oneX);
+  image.addRepresentation({
+    buffer: nativeImage.createFromPath(twoX).toPNG(),
+    scaleFactor: 2,
+  });
+  image.setTemplateImage(IS_MAC);
+  return image;
+}
+
 /** A section's name: a header where the Mac draws one, a dimmed row elsewhere. */
 function heading(label: string): MenuItemConstructorOptions {
   const macMajor = Number(process.getSystemVersion().split(".")[0]);
@@ -161,6 +184,7 @@ function sectionRows(section: TraySection): MenuItemConstructorOptions[] {
         label: chat.title,
         // Only the Mac draws a second line under a menu row.
         ...(IS_MAC && chat.line !== undefined && { sublabel: chat.line }),
+        ...(section.label === "Scheduled" && { icon: clockIcon() }),
       }),
     ),
     ...(section.label === "Scheduled"

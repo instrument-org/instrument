@@ -8,7 +8,7 @@ import path from "node:path";
 // one needs the person. Each state in a black glyph, for light menu bars and
 // taskbars, and a white one, for dark ones and Linux top bars, with the dot in
 // the system's own green or orange for that background. Each at 16px and
-// 32px (@2x).
+// 32px (@2x). Then the clock for scheduled rows in its menu.
 //
 // Run from the repository root:
 //   node apps/studio/scripts/generate-menu-bar-icons.ts
@@ -86,6 +86,40 @@ try {
         "-resize",
         "16x16",
         path.join(out, `${name}.png`),
+      ]);
+    }
+  }
+  // The clock a scheduled chat shows in the app (Phosphor's Clock, regular),
+  // for its rows in the icon's menu: black, which a Mac menu tints as a
+  // template image, and white for a dark menu elsewhere.
+  const clockSource = fs.readFileSync(
+    path.join(
+      studio,
+      "node_modules/@phosphor-icons/react/dist/defs/Clock.es.js",
+    ),
+    "utf8",
+  );
+  const clockPath = /"regular",[\s\S]*?d: "([^"]+)"/.exec(clockSource)?.[1];
+  if (!clockPath) {
+    throw new Error("@phosphor-icons/react no longer has a regular Clock path");
+  }
+  for (const color of ["black", "white"] as const) {
+    const svg = path.join(temporary, `clock-${color}.svg`);
+    fs.writeFileSync(
+      svg,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512"><path d="${clockPath}" fill="${color}"/></svg>`,
+    );
+    for (const [suffix, size] of [
+      ["", "16x16"],
+      ["@2x", "32x32"],
+    ] as const) {
+      execFileSync("magick", [
+        "-background",
+        "none",
+        svg,
+        "-resize",
+        size,
+        path.join(out, `clock-${color}${suffix}.png`),
       ]);
     }
   }

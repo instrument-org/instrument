@@ -53,10 +53,13 @@ const TONES = {
 };
 
 export const UserMessage = memo(function UserMessage({
+  isQueued = false,
   onEdit,
   onUndoSend,
   part,
 }: {
+  /** The agent has yet to read it. */
+  isQueued?: boolean;
   /** Opens the message for editing; none where it can't be edited. */
   onEdit?: () => void;
   /** Takes the message back into the reply box; only while it is queued. */
@@ -66,6 +69,7 @@ export const UserMessage = memo(function UserMessage({
   return (
     <div className="group flex w-full flex-col items-end">
       <MessageBubble
+        isQueued={isQueued}
         onEdit={onEdit}
         onUndoSend={onUndoSend}
         text={part.text}
@@ -87,11 +91,14 @@ export const UserMessage = memo(function UserMessage({
  * composer, and a long message clips with Show more.
  */
 export function MessageBubble({
+  isQueued = false,
   onEdit,
   onUndoSend,
   text: messageText,
   tone,
 }: {
+  /** Faded until the agent reads it, and brightens as it does. */
+  isQueued?: boolean;
   onEdit?: () => void;
   onUndoSend?: () => void;
   text: string;
@@ -183,8 +190,9 @@ export function MessageBubble({
         </div>
         <div
           className={cn(
-            "relative max-w-[80%] rounded-2xl rounded-br-md px-3.5 py-2 text-foreground",
+            "relative max-w-[80%] rounded-2xl rounded-br-md px-3.5 py-2 text-foreground transition-opacity",
             TONES[tone].fill,
+            isQueued && "opacity-60",
           )}
         >
           <Collapsible

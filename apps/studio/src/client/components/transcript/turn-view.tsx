@@ -323,6 +323,7 @@ function OpenerView({
       {fromChat && <AssignmentBubble fromChat={fromChat} />}
       {text && (
         <UserMessage
+          isQueued={isQueued}
           onEdit={
             canEdit
               ? () => {

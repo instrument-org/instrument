@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T15:43:39.874Z",
-  "entriesHash": "3063971e1cfe5198",
+  "revision": "2026-12-07T16:34:30.281Z",
+  "entriesHash": "4cbe208b628d6ad8",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -10963,7 +10963,7 @@
         "What changed in my repos this week?",
         "Which of my pull requests have new comments?"
       ],
-      "description": "GitHub exposes more agent-callable surface area than almost any service: a fully-specified REST API, a GraphQL API, the `gh` CLI, and a remote MCP server. The MCP server is not reachable from here: it only accepts OAuth clients GitHub has issued in advance and refuses one registered on the spot, so the way in is the REST API with a fine-grained personal access token.",
+      "description": "GitHub exposes more agent-callable surface area than almost any service: a fully-specified REST API, a GraphQL API, the `gh` CLI, and a remote MCP server. The MCP server takes no client registered on the spot, so it signs in through Instrument's own GitHub App, which only admins have while it is tested; everyone else comes in through the REST API with a fine-grained personal access token.",
       "domain": "github.com",
       "authMethods": [
         {
@@ -10974,10 +10974,20 @@
         {
           "type": "oauth2",
           "label": "OAuth 2.0",
-          "note": "Only for clients GitHub has issued in advance, which the sign-in card cannot be; not a way in from here."
+          "note": "Signs in to the MCP server through Instrument's own GitHub App, which only admins have while it is tested; the person picks the repositories it may use."
         }
       ],
       "interfaces": [
+        {
+          "format": "mcp",
+          "name": "GitHub MCP server",
+          "endpoint": "https://api.githubcopilot.com/mcp/",
+          "auth": "oauth-client",
+          "tokenExchange": "api",
+          "approval": {
+            "why": "Instrument's GitHub App is being tested before everyone gets it"
+          }
+        },
         {
           "format": "openapi",
           "name": "GitHub REST API",

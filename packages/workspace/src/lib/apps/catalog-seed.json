@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T15:39:23.185Z",
-  "entriesHash": "18d47daae7cf238f",
+  "revision": "2026-12-07T15:43:39.874Z",
+  "entriesHash": "3063971e1cfe5198",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -10985,7 +10985,7 @@
           "auth": "token",
           "keyName": "token",
           "keyPage": "https://github.com/settings/personal-access-tokens/new?name=Instrument&description=Used%20by%20Instrument&expires_in=366&contents=read&issues=write&pull_requests=write&actions=read",
-          "keySteps": "Choose the repositories Instrument may use, generate the token, and copy it."
+          "keySteps": "Choose the repositories Instrument may use, then generate the token."
         },
         {
           "format": "graphql",

@@ -3262,7 +3262,7 @@ span[data-unbroken] > * {
       grid-column: 1 / -1;
       grid-template-columns: subgrid;
       row-gap: 0.25em;
-      padding-block: 0.875em;
+      padding-block: 1em;
     }
 
     & td {
@@ -3271,6 +3271,8 @@ span[data-unbroken] > * {
       grid-template-columns: subgrid;
       padding: 0 !important;
       text-align: start !important;
+      /* A value that wraps never leaves one word on its last line. */
+      text-wrap-style: pretty;
     }
 
     & td::before {
@@ -3281,7 +3283,7 @@ span[data-unbroken] > * {
     & td:first-child,
     & td[data-rank] {
       display: block;
-      margin-bottom: 0.25em;
+      margin-bottom: 0.375em;
       font-weight: 500;
     }
 
@@ -3555,6 +3557,11 @@ span[data-unbroken] > * {
   border-end-end-radius: 0.5em;
 }
 
+/* A value that wraps never leaves one word on its last line. */
+.markdown-table-frame > table[data-stack="options"] td {
+  text-wrap-style: pretty;
+}
+
 /* An options table in a narrow column as one record per option: the first
    cell as its title, then each value beside its column's name, under 35rem.
    One label column for the whole block, so every record's values start at
@@ -3597,7 +3604,7 @@ span[data-unbroken] > * {
       grid-column: 1 / -1;
       grid-template-columns: subgrid;
       row-gap: 0.25em;
-      padding-block: 0.875em;
+      padding-block: 1em;
     }
 
     & td {
@@ -3622,7 +3629,7 @@ span[data-unbroken] > * {
 
     & td:first-child {
       display: block;
-      margin-bottom: 0.25em;
+      margin-bottom: 0.375em;
       font-weight: 500;
     }
 

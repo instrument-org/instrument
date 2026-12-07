@@ -304,7 +304,7 @@ describe("skillNoteDue", () => {
 
   it("asks to keep what the job taught, in the place that fits it", () => {
     expect(systemNoteBody(SKILL_NOTE)).toMatchInlineSnapshot(
-      `"If this job had you work out how something of the user's works that the next job on it would otherwise work out again, keep it before you reply: about a connected app, in its guide (\`instrument app guide <slug>\`); a standing fact about the user, as a memory; a way of reading their files or a site that is not an app, as a skill in \`$INSTRUMENT_WORKSPACE_SKILLS\`. Fix the skill you loaded if it was wrong. A lookup the tools already describe, or a slip of your own you fixed (a typo, a wrong flag, a script error), needs nothing kept. Otherwise carry on."`,
+      `"Nobody typed anything, and this is no reason to end your turn. If this job had you work out how something of the user's works that the next job on it would otherwise work out again, keep it as part of the job, before your final reply: about a connected app, in its guide (\`instrument app guide <slug>\`); a standing fact about the user, as a memory; a way of reading their files or a site that is not an app, as a skill in \`$INSTRUMENT_WORKSPACE_SKILLS\`. Fix the skill you loaded if it was wrong. A lookup the tools already describe, or a slip of your own you fixed (a typo, a wrong flag, a script error), needs nothing kept. Otherwise carry on with the job."`,
     );
   });
 });

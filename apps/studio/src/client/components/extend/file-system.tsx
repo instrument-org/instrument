@@ -25,6 +25,7 @@ import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { useFindTarget } from "@/client/hooks/use-find-target";
 import {
   FILES_CONTROLS_FOLD_PX,
+  FILES_VIEW_BUTTONS_PX,
   SEARCH_FOLD_PX,
 } from "@/client/components/window/tab-row-folds";
 import { foldName, foldWords, matchRank, NO_MATCH } from "@/shared/name-match";
@@ -841,9 +842,10 @@ export function FileSystem({
   // does: from 720px the four views, below it their menu, below 480px the
   // views and sort fold into More, and below 320px the search field into a
   // button (and the folder's name in a header of its own is dropped). That
-  // room is the folder's own width. In a tab's row the view is always its
-  // menu: the search folds to its button below `SEARCH_FOLD_PX` of the whole
-  // row, and the view and sort into More below `FILES_CONTROLS_FOLD_PX`,
+  // room is the folder's own width. In a tab's row it is the whole row's:
+  // the four views from `FILES_VIEW_BUTTONS_PX`, below it their menu, the
+  // search folds to its button below `SEARCH_FOLD_PX`, and the view and sort
+  // into More below `FILES_CONTROLS_FOLD_PX`,
   // as the row's own controls fold into the same menu.
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [headerLayout, setHeaderLayout] = React.useState<ToolbarLayout>("full");
@@ -864,7 +866,9 @@ export function FileSystem({
         toolbarRoom
           ? width < SEARCH_FOLD_PX
             ? "minimal"
-            : "compact"
+            : width < FILES_VIEW_BUTTONS_PX
+              ? "compact"
+              : "full"
           : width < 320
             ? "minimal"
             : width < 480

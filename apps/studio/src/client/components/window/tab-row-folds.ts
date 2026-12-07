@@ -15,7 +15,9 @@
  *
  * Ahead of every rung, below 42rem a search field at the row's end folds to
  * its icon until it is asked for (`SEARCH_FIELD_FOLD`), in any row. Files'
- * view and sort go into its ⋯ with Forward (`FILES_CONTROLS_FOLD_PX`).
+ * four view buttons become one button with a menu below 50rem
+ * (`FILES_VIEW_BUTTONS_PX`), and its view and sort go into its ⋯ with
+ * Forward (`FILES_CONTROLS_FOLD_PX`).
  *
  * A control whose own menu or card is open stays in the row while it is, so
  * what it opens has it to hang from (`rowFold`'s `isHeld`).
@@ -37,6 +39,9 @@ export const SEARCH_BUTTON_FOLD = "hidden @max-[42rem]/tabrow:grid";
 
 /** The same width in px, for a search that measures its row (Files'). */
 export const SEARCH_FOLD_PX = 672;
+
+/** From this width of row, in px, Files shows its four view buttons; below it, one button with a menu. */
+export const FILES_VIEW_BUTTONS_PX = 800;
 
 /** Below this width of row, in px, Files' view and sort go into its ⋯ menu, with Forward's rung (32rem). */
 export const FILES_CONTROLS_FOLD_PX = 512;

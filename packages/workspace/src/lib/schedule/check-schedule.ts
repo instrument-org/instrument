@@ -75,7 +75,7 @@ export function checkScheduleRule(
   if (nextRunTimes(rule, nowMs, 1).length === 0) {
     return { error: "the schedule has no run after now." };
   }
-  const gap = shortestGapMs(rule, nowMs, GAP_SAMPLE);
+  const gap = shortestGapOfAny(rule, nowMs);
   if (gap !== undefined && gap < MIN_RUN_GAP_MS) {
     return {
       error: "runs can be no closer than 5 minutes apart.",
@@ -94,6 +94,26 @@ export function checkScheduleRule(
 export function runsOften(rule: ScheduleRule, nowMs: number): boolean {
   const gap = shortestGapMs(rule, nowMs, GAP_SAMPLE);
   return gap !== undefined && gap < OFTEN_RUN_GAP_MS;
+}
+
+/**
+ * The shortest gap among the schedule's first {@link GAP_SAMPLE} runs, and
+ * among each of its rules' own first runs: a rule that starts late (only in
+ * February, say) is read from its own first run, past the whole schedule's
+ * sample.
+ */
+function shortestGapOfAny(
+  rule: ScheduleRule,
+  nowMs: number,
+): number | undefined {
+  const gaps = [
+    rule,
+    ...(rule.recurrenceRules ?? []).map((each) => ({
+      ...rule,
+      recurrenceRules: [each],
+    })),
+  ].flatMap((each) => shortestGapMs(each, nowMs, GAP_SAMPLE) ?? []);
+  return gaps.length > 0 ? Math.min(...gaps) : undefined;
 }
 
 /** The fields the rule has that a schedule doesn't take, each by its path. */

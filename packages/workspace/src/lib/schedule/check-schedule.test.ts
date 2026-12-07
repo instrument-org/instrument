@@ -50,6 +50,18 @@ describe("checkScheduleRule", () => {
       },
       "needs an end",
     ],
+    [
+      "a rule that runs every minute only from February, past the first runs read",
+      {
+        recurrenceRules: [
+          { frequency: "hourly" },
+          { byMonth: ["2"], frequency: "minutely" },
+        ],
+        start: "2026-12-13T00:00:00",
+        timeZone: "UTC",
+      },
+      "no closer than 5 minutes",
+    ],
   ])("refuses %s", (_case, rule, said) => {
     expect(check(rule)).toContain(said);
   });

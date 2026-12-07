@@ -1200,7 +1200,8 @@ function AppSetUp({
             ? `${name} changed since it last connected`
             : signInKind === "web" ||
                 firstNeed === "sign-in" ||
-                app.connection?.error
+                // A Mac app has nothing to sign in to: macOS asks about it.
+                (app.connection?.error && !isBundled)
               ? `Sign in to ${name}`
               : `Connect ${name}`;
   const line =

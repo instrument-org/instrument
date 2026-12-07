@@ -338,6 +338,36 @@ describe("a service not yet connected", () => {
   });
 });
 
+describe("a Mac app waiting on macOS", () => {
+  it("is still to connect, with nothing to sign in to", async () => {
+    const { onToApps, wrap } = setUp([
+      {
+        authKind: "none",
+        bundled: true,
+        connection: {
+          error: "Connecting tally needs the user's go-ahead.",
+          status: "needs-approval",
+          updatedAt: 1,
+        },
+        endpoint: "tally",
+        hasCredential: false,
+        keys: [],
+        name: "Tally",
+        neverConnected: true,
+        service: "tally",
+        slug: "tally",
+        status: "needs-approval",
+        type: "mcp-local",
+      },
+    ]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="tally" />),
+    );
+
+    expect(await screen.findByText("Connect Tally")).toBeTruthy();
+  });
+});
+
 describe("a service added as a Chrome extension", () => {
   const STORE_ID = "aeblfdkhhhdcdjpifhhbdiojplfjncoa";
   const extension = {

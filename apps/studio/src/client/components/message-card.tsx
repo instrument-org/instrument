@@ -880,7 +880,7 @@ function EditableText({
       "aria-label": label,
       className: cn(
         className,
-        "block w-full resize-none bg-transparent p-0 outline-none field-sizing-content",
+        "block field-sizing-content w-full resize-none bg-transparent p-0 outline-none",
       ),
       onBlur: () => {
         setCaret(undefined);

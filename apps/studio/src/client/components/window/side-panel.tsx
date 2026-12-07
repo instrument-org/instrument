@@ -173,6 +173,7 @@ import { useOwnApps, usePickedToSetUp } from "./use-own-apps";
 import {
   notePanelPickAcross,
   sidePanelChatFiltersAtom,
+  sidePanelScheduledWholeAtom,
   sidePanelSearchAskedAtom,
   type SidePanelView,
   sidePanelViewAtom,
@@ -1278,7 +1279,7 @@ function shortRunTime(at: number, now: number): string {
  * with the clock and its next run in the date column, its schedule in a
  * tooltip, and Run Now, Pause and Stop Scheduling on a right-click. Cut off
  * after {@link SCHEDULED_SHOWN}; the heading, or the row after them, lists
- * every one.
+ * every one, as the menu bar's All Scheduled Chats does.
  */
 function ScheduledSection({
   group,
@@ -1289,7 +1290,7 @@ function ScheduledSection({
 }) {
   const { data } = useQuery(chatListOptions());
   const openChat = useOpenChat(group, open);
-  const [isAll, setAll] = useState(false);
+  const [isAll, setAll] = useAtom(sidePanelScheduledWholeAtom(group));
   const change = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),
   );

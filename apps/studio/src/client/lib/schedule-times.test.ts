@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { runCaption, runTimeWords, waitingCaption } from "./schedule-times";
+import { runTimeWords } from "@/shared/run-time-words";
+
+import { runCaption, waitingCaption } from "./schedule-times";
 
 /** Monday, Dec 7, 2026, at a time of day on this computer. */
 const dec7 = (hour: number, minute = 0) =>

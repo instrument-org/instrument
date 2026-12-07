@@ -1,7 +1,9 @@
 import { logger } from "@/electron-main/lib/electron-logger";
-import { isQuitApproved } from "@/electron-main/lib/quit";
+import { isQuitApproved, requestQuitApproval } from "@/electron-main/lib/quit";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
+import { countScheduledHere } from "@/electron-main/schedules/scheduled-here";
 import { getMachineState } from "@/electron-main/stores/machine/state";
+import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import {
   getAppWindows,
   openAppNewChat,
@@ -18,6 +20,8 @@ import { APP_NAME } from "@instrument-org/shared";
 import {
   type Chat,
   type ChatId,
+  computerName,
+  type DeviceId,
   liveChatList,
 } from "@instrument-org/workspace/electron";
 import {
@@ -45,8 +49,18 @@ import workingBlack2x from "../../../resources/menu-bar/working-black@2x.png?ass
 import workingWhite from "../../../resources/menu-bar/working-white.png?asset";
 import workingWhite2x from "../../../resources/menu-bar/working-white@2x.png?asset";
 
-import { isTrayUp, setAppMenuQuit, setTrayUp } from "./tray-up";
-import { type TrayIcon, type TraySection, trayView } from "./tray-view";
+import {
+  isTrayUp,
+  setAppMenuQuit,
+  setIconQuitStops,
+  setTrayUp,
+} from "./tray-up";
+import {
+  type TrayIcon,
+  type TraySchedules,
+  type TraySection,
+  trayView,
+} from "./tray-view";
 
 const log = logger.scope("tray");
 const IS_MAC = process.platform === "darwin";
@@ -80,6 +94,10 @@ let shownMenu = "";
 let shownIcon: TrayIcon | undefined;
 let dockHide: NodeJS.Timeout | undefined;
 let reveal: ((id: ChatId) => void) | undefined;
+let here: DeviceId | undefined;
+
+/** The names of the other computers scheduled chats run on, as each is read. */
+const computerNames = new Map<DeviceId, string>();
 
 /** Windows Quit put away to keep running, which Open Instrument brings back as they were. */
 const hiddenByQuit = new Set<BrowserWindow>();
@@ -145,9 +163,25 @@ function sectionRows(section: TraySection): MenuItemConstructorOptions[] {
         ...(IS_MAC && chat.line !== undefined && { sublabel: chat.line }),
       }),
     ),
-    ...(section.more > 0
-      ? [{ click: openInstrument, label: `${section.more.toString()} more…` }]
-      : []),
+    ...(section.label === "Scheduled"
+      ? [
+          {
+            click: () => {
+              comeBack();
+              openAppScreen("/chat-list?place=scheduled");
+              comeForward();
+            },
+            label: IS_MAC ? "All Scheduled Chats…" : "All Scheduled Chats",
+          },
+        ]
+      : section.more > 0
+        ? [
+            {
+              click: openInstrument,
+              label: `${section.more.toString()} more…`,
+            },
+          ]
+        : []),
   ];
 }
 
@@ -179,18 +213,49 @@ function buildMenu(summary: string, sections: TraySection[]): Menu {
     {
       click: () => {
         // A question the quit asks comes up in front, as it would from the
-        // app menu.
+        // app menu, and counts the scheduled chats it stops.
         comeForward();
-        app.quit();
+        setIconQuitStops(scheduledHere);
+        void requestQuitApproval()
+          .then((approved) => {
+            if (approved) {
+              app.quit();
+            }
+          })
+          .finally(() => {
+            setIconQuitStops(undefined);
+          });
       },
       label: `Quit ${APP_NAME}`,
     },
   ]);
 }
 
+/**
+ * What the menu reads of scheduled chats while they are switched on: this
+ * computer, the names of the others as they come in, and the time now.
+ */
+function schedules(): TraySchedules | undefined {
+  if (here === undefined || !getWorkspaceFeatures().scheduled_chats) {
+    return undefined;
+  }
+  return {
+    here,
+    nameOf: (device) => computerNames.get(device) || undefined,
+    now: Date.now(),
+  };
+}
+
+/** How many chats this computer runs on a schedule, while scheduled chats are switched on. */
+function scheduledHere(): number {
+  return here !== undefined && schedules() !== undefined
+    ? countScheduledHere(chats, here, Date.now())
+    : 0;
+}
+
 /** The menu for the chats as they stand. */
 function currentMenu(): Menu {
-  const { sections, summary } = trayView(chats);
+  const { sections, summary } = trayView(chats, schedules());
   return buildMenu(summary, sections);
 }
 
@@ -214,7 +279,7 @@ function refresh() {
   if (!tray || tray.isDestroyed()) {
     return;
   }
-  const { icon, sections, summary } = trayView(chats);
+  const { icon, sections, summary } = trayView(chats, schedules());
   if (icon !== shownIcon) {
     shownIcon = icon;
     tray.setImage(iconFor(icon));
@@ -241,12 +306,35 @@ async function followChats(signal: AbortSignal) {
   try {
     for await (const list of liveChatList(signal)) {
       chats = list;
+      readComputerNames();
       refresh();
     }
   } catch (error) {
     if (!signal.aborted) {
       log.error("The menu bar icon stopped following the chats", error);
     }
+  }
+}
+
+/** Reads the name of each other computer a scheduled chat runs on, once. */
+function readComputerNames() {
+  for (const chat of chats) {
+    const device = chat.schedule?.runsOn;
+    if (device === undefined || device === here || computerNames.has(device)) {
+      continue;
+    }
+    // Empty while it is read, so it is read once.
+    computerNames.set(device, "");
+    computerName(device).then(
+      (name) => {
+        computerNames.set(device, name);
+        refresh();
+      },
+      (error: unknown) => {
+        computerNames.delete(device);
+        log.warn(`Could not read the name of ${device}`, error);
+      },
+    );
   }
 }
 
@@ -355,21 +443,30 @@ function noteStillRunning() {
     return;
   }
   log.info("Running behind the icon with no window");
-  if (
-    !Notification.isSupported() ||
-    getMachineState().get("stillRunningNoticeShown") === true
-  ) {
+  const scheduled = scheduledHere();
+  // Said once more the first time something is scheduled here, which is
+  // what keeping the app running is for.
+  const shown =
+    scheduled > 0
+      ? "stillRunningScheduledNoticeShown"
+      : "stillRunningNoticeShown";
+  if (!Notification.isSupported() || getMachineState().get(shown) === true) {
     return;
   }
   const title = `${APP_NAME} is still running`;
+  const body =
+    scheduled > 0
+      ? `${scheduled.toString()} ${scheduled === 1 ? "scheduled chat runs" : "scheduled chats run"} while it’s open. ${trayQuit}`
+      : trayQuit;
   // An instance an agent drives logs the notice rather than putting it, or
   // the system's question about notifications, on the person's screen.
   if (keepsOffScreen()) {
-    log.info(`Notice held off screen: ${title}. ${trayQuit}`);
+    log.info(`Notice held off screen: ${title}. ${body}`);
     return;
   }
   getMachineState().set("stillRunningNoticeShown", true);
-  const notice = new Notification({ body: trayQuit, title });
+  getMachineState().set(shown, true);
+  const notice = new Notification({ body, title });
   liveNotices.add(notice);
   const forget = () => {
     liveNotices.delete(notice);
@@ -471,10 +568,13 @@ function watchWindow(window: BrowserWindow) {
  * has started, since the menu reads its chats.
  */
 export function startTray({
+  deviceId,
   revealChat,
 }: {
+  deviceId: DeviceId;
   revealChat: (id: ChatId) => void;
 }) {
+  here = deviceId;
   reveal = revealChat;
   if (IS_MAC) {
     setAppMenuQuit(quitOrKeepRunning);

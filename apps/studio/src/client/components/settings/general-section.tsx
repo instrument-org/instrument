@@ -1,4 +1,5 @@
 import { DictationSettings } from "@/client/components/settings/dictation-settings";
+import { featuresAtom } from "@/client/atoms/features";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
   SettingsCard,
@@ -31,6 +32,7 @@ import {
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
 import { useEffect } from "react";
 import { toast } from "@/client/lib/toast";
 
@@ -188,6 +190,7 @@ function NextMessageSuggestions() {
  */
 function Background() {
   const queryClient = useQueryClient();
+  const features = useAtomValue(featuresAtom);
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
@@ -233,6 +236,11 @@ function Background() {
           />
         </SettingsSwitchRow>
         <SettingsSwitchRow
+          description={
+            features.scheduled_chats
+              ? `Scheduled chats run only while ${APP_NAME} is running.`
+              : undefined
+          }
           title="Open at login"
           {...settingAnchor("open-at-login")}
         >

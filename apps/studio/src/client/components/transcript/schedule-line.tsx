@@ -8,12 +8,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
-import {
-  clockTime,
-  dayWords,
-  waitingCaption,
-} from "@/client/lib/schedule-times";
+import { waitingCaption } from "@/client/lib/schedule-times";
 import { rpcClient } from "@/client/rpc/client";
+import { clockTime, dayWords } from "@/shared/run-time-words";
 import {
   type ChatId,
   nextRunTimes,

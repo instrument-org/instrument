@@ -1,3 +1,4 @@
+import { AdBlockingShield } from "@/client/components/icons/ad-blocking-shield";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { Button } from "@/client/components/ui/button";
@@ -31,7 +32,6 @@ import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { PushPinSlashIcon } from "@phosphor-icons/react/PushPinSlash";
 import { PowerIcon } from "@phosphor-icons/react/Power";
 import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
-import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
 import { CloseSidePanelIcon } from "@/client/components/icons/close-side-panel-icon";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { StorefrontIcon } from "@phosphor-icons/react/Storefront";
@@ -456,6 +456,7 @@ export function FoldedExtensionsItems({
   targetId: BrowserTargetId | undefined;
 }) {
   const extensions = useBrowserExtensions().filter(({ enabled }) => enabled);
+  const blocking = useAdBlocking();
   const isPanelShown = useIsExtensionSidePanelShown(targetId);
   const groupOf = () =>
     [...groups].find((group) => {
@@ -469,7 +470,7 @@ export function FoldedExtensionsItems({
           onPress(() => groupOf()?.openShield());
         }}
       >
-        <ShieldCheckIcon className="size-4" />
+        <AdBlockingShield className="size-4" isBlocking={blocking.on} />
         Ad blocking
       </DropdownMenuItem>
       {extensions.map((extension) => (
@@ -512,7 +513,7 @@ function AdBlockingRow({ onActivate }: { onActivate: () => void }) {
         onClick={onActivate}
         type="button"
       >
-        <ShieldCheckIcon className="size-5 shrink-0" />
+        <AdBlockingShield className="size-5" isBlocking={adBlocking.on} />
         <span className="truncate">Ad blocking</span>
       </button>
       <PinButton

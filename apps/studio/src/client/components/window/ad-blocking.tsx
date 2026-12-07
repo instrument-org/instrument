@@ -1,3 +1,4 @@
+import { AdBlockingShield } from "@/client/components/icons/ad-blocking-shield";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
   Popover,
@@ -11,8 +12,6 @@ import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type AdBlockingReport } from "@/shared/browser";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
-import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
-import { ShieldSlashIcon } from "@phosphor-icons/react/ShieldSlash";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 
@@ -106,7 +105,6 @@ export function AdBlockingButton({
   if (!blocking.pinned && blocking.on && !open) {
     return null;
   }
-  const Icon = isBlocking ? ShieldCheckIcon : ShieldSlashIcon;
   return (
     <Popover modal={false} onOpenChange={onOpenChange} open={open}>
       <ToolbarTooltip label="Ad blocking">
@@ -116,7 +114,7 @@ export function AdBlockingButton({
             className={cn(TOOLBAR_ICON_BUTTON_CLASSNAME, "relative", className)}
             type="button"
           >
-            <Icon className="size-4" />
+            <AdBlockingShield className="size-4.5" isBlocking={isBlocking} />
             {page?.agentOff && (
               <span className="absolute top-1 right-1 size-1.5 rounded-full bg-brand-500 ring-[1.5px] ring-background" />
             )}

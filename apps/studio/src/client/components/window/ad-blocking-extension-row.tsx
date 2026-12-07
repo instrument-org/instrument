@@ -1,3 +1,4 @@
+import { AdBlockingShield } from "@/client/components/icons/ad-blocking-shield";
 import { Button } from "@/client/components/ui/button";
 import {
   Popover,
@@ -6,7 +7,6 @@ import {
 } from "@/client/components/ui/popover";
 import { Switch } from "@/client/components/ui/switch";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
-import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
 import { useState } from "react";
 
 import { useAdBlocking } from "./ad-blocking";
@@ -31,9 +31,7 @@ export function AdBlockingExtensionRow() {
   const updatedAt = blocking.listsUpdatedAt;
   return (
     <div className="flex items-start gap-4 px-5 py-4">
-      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-foreground/5">
-        <ShieldCheckIcon className="size-6" />
-      </div>
+      <AdBlockingShield className="size-10" isBlocking={blocking.on} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-[15px] font-medium">Ad blocking</span>

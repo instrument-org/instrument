@@ -393,7 +393,7 @@ Every tool that acts on a page takes its id from `list_pages` as the first argum
 
 `cdt` resolves this checkout's port through `studio-drive.mjs port` (with the same `--workspace`, `--clean-room`, `--scenario`, `--as` or `--port` placed before the tool name), starts the daemon against it when it is not already pointed there, and sets both quieting variables, so output is the answer rather than the answer plus an update nag. Reaching for `pnpm exec chrome-devtools` directly means picking the port and remembering the variables yourself, and 48160 is almost certainly someone else's window.
 
-`bash .agents/skills/studio-chrome-devtools/scripts/connect-cli.sh [browserUrl] [urlFragment]` does the same and then selects a page by URL fragment, which is worth it when the profiler has to attach to a specific webview guest rather than the app page.
+The CLI sees only the app's own page. A tab's web page is a `<webview>` guest, a CDP target of type `webview` that `list_pages` leaves out, so the CLI cannot profile it; reach it through `studio-drive` (`tab(name).page()`) instead.
 
 A trace of a page load reloads the app and prints its insights:
 

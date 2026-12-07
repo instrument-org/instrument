@@ -24,6 +24,13 @@ const CatalogInterfaceSchema = z.object({
    * package (`format: "mcp-local"`).
    */
   args: z.array(z.string()).optional(),
+  /**
+   * How the interface is signed in to, or where its key rides. For a server
+   * that runs on this machine (`format: "mcp-local"`, or `"mcp-app"` with a
+   * `program`), `env:<VAR>` where it reads a key from that variable of its
+   * environment: the app is set up to take the key on its card, under what
+   * `keyName` calls it.
+   */
   auth: z.string().optional(),
   /**
    * For the Mac's own app (`format: "mac-app"`), which app; for a program
@@ -622,6 +629,8 @@ export function catalogEntryLocalServer(entry: AppCatalogEntry):
   | undefined
   | {
       args: string[];
+      /** The variable the server reads its key from, where it takes one. */
+      envVar?: string;
       /** The Mac app the server drives, by its bundle id. */
       macApp?: string;
       package: string;
@@ -633,6 +642,7 @@ export function catalogEntryLocalServer(entry: AppCatalogEntry):
   return surface?.package
     ? {
         args: surface.args ?? [],
+        ...keyVariableOf(surface),
         ...(surface.bundleId !== undefined && { macApp: surface.bundleId }),
         package: surface.package,
         runtime: surface.runtime ?? "node",
@@ -642,10 +652,21 @@ export function catalogEntryLocalServer(entry: AppCatalogEntry):
 
 export type CatalogInterface = AppCatalogEntry["interfaces"][number];
 
+/**
+ * The variable a server that runs on this machine reads its key from, where
+ * its interface says it takes one (`auth: "env:<VAR>"`).
+ */
+export function keyVariableOf(surface: CatalogInterface): { envVar?: string } {
+  const envVar = /^env:([a-z_]\w*)$/i.exec(surface.auth ?? "")?.[1];
+  return envVar === undefined ? {} : { envVar };
+}
+
 /** A server an installed app ships inside itself, as the directory names it. */
 export type AppProgram = {
   args: string[];
   bundleId: string;
+  /** The variable the program reads its key from, where it takes one. */
+  envVar?: string;
   /** The program's path inside the app, from `Contents`. */
   program: string;
   teamId: string;
@@ -658,7 +679,13 @@ function appProgramOf(surface: CatalogInterface): AppProgram | undefined {
     bundleId !== undefined &&
     program !== undefined &&
     teamId !== undefined
-    ? { args: surface.args ?? [], bundleId, program, teamId }
+    ? {
+        args: surface.args ?? [],
+        bundleId,
+        ...keyVariableOf(surface),
+        program,
+        teamId,
+      }
     : undefined;
 }
 
@@ -897,22 +924,32 @@ export function catalogApiSignInClient(
 
 /**
  * Where the key for an app's endpoint is made, and what to do there, when
- * the directory knows: what the key card shows beside the field.
+ * the directory knows: what the key card shows beside the field. For a
+ * server that runs on this machine, named by its package or its program,
+ * and reads a key from its environment, what its interface calls the key;
+ * there is no page for one the app itself shows.
  */
 export function catalogKeyHelp(
   slug: string,
   endpoint: string,
-): undefined | { keyName?: string; page: string; steps?: string } {
-  const surface = findCatalogEntry(slug, endpoint)?.interfaces.find(
+): undefined | { keyName?: string; page?: string; steps?: string } {
+  const interfaces = findCatalogEntry(slug, endpoint)?.interfaces ?? [];
+  const surface = interfaces.find(
     (candidate) => candidate.keyPage !== undefined,
   );
-  return surface?.keyPage
-    ? {
-        ...(surface.keyName ? { keyName: surface.keyName } : {}),
-        page: surface.keyPage,
-        ...(surface.keySteps ? { steps: surface.keySteps } : {}),
-      }
-    : undefined;
+  if (surface?.keyPage) {
+    return {
+      ...(surface.keyName ? { keyName: surface.keyName } : {}),
+      page: surface.keyPage,
+      ...(surface.keySteps ? { steps: surface.keySteps } : {}),
+    };
+  }
+  const keyName = interfaces.find(
+    (candidate) =>
+      (candidate.package === endpoint || candidate.program === endpoint) &&
+      keyVariableOf(candidate).envVar !== undefined,
+  )?.keyName;
+  return keyName ? { keyName } : undefined;
 }
 
 /** True when an entry offers a simple key or token path beside OAuth. */

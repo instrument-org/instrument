@@ -158,7 +158,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
         : way.kind === "mcp"
           ? `${start} --mcp ${way.endpoint}${way.auth ? ` --auth ${way.auth}` : ""}`
           : way.kind === "local"
-            ? `${start} --local ${way.package} --runtime ${way.runtime}${way.args.map((arg) => ` --arg='${arg}'`).join("")}${way.macApp ? ` --mac-app ${way.macApp}` : ""}${steps.length > 0 ? `, then ask with ${TOOL_NAMES.connectApp}, whose card walks the user through the steps below that are not done.` : ""}`
+            ? `${start} --local ${way.package} --runtime ${way.runtime}${way.args.map((arg) => ` --arg='${arg}'`).join("")}${way.macApp ? ` --mac-app ${way.macApp}` : ""}${way.envVar ? ` --auth env:${way.envVar}` : ""}${steps.length > 0 ? `, then ask with ${TOOL_NAMES.connectApp}, whose card walks the user through the steps below that are not done.` : ""}`
             : way.kind === "app-program"
               ? `${appProgramSetUp(start, way)}, then ask with ${TOOL_NAMES.connectApp}: the server ${entry.name} ships inside its own app, which the user allows on the card once the steps below are done.`
               : way.kind === "api"
@@ -244,9 +244,9 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
 /** The set-up line for a server an installed app ships inside itself. */
 function appProgramSetUp(
   start: string,
-  way: { bundleId: string; program: string },
+  way: { bundleId: string; envVar?: string; program: string },
 ): string {
-  return `${start} --local '${way.program}' --runtime app --mac-app ${way.bundleId}`;
+  return `${start} --local '${way.program}' --runtime app --mac-app ${way.bundleId}${way.envVar ? ` --auth env:${way.envVar}` : ""}`;
 }
 
 /** When a step is done, as its check says, for the agent to look for itself. */

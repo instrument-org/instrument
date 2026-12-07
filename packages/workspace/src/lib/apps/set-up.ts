@@ -29,6 +29,7 @@ import { bundledMacAppHere } from "./mac-app";
 import { catalogWays } from "./ways";
 import { wayOfApp } from "./app-way";
 import {
+  appProgramWayIn,
   catalogKeyPlacement,
   catalogKeyWayIn,
   catalogSignInKind,
@@ -355,13 +356,7 @@ function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
   }
   if (reach?.program !== undefined) {
     const inApp = catalogEntryAppProgram(entry);
-    return (
-      inApp && {
-        bundleId: inApp.bundleId,
-        kind: "app-program",
-        program: inApp.program,
-      }
-    );
+    return inApp && appProgramWayIn(inApp);
   }
   return reach?.endpoint === undefined
     ? undefined
@@ -393,7 +388,7 @@ function manifestFor(
     : way.kind === "local"
       ? {
           ...(way.args.length > 0 && { args: way.args }),
-          auth: { kind: "none" },
+          auth: serverAuth(way),
           ...(way.macApp !== undefined && { macApp: way.macApp }),
           package: way.package,
           runtime: way.runtime,
@@ -402,7 +397,7 @@ function manifestFor(
         }
       : way.kind === "app-program"
         ? {
-            auth: { kind: "none" },
+            auth: serverAuth(way),
             macApp: way.bundleId,
             package: way.program,
             runtime: "app",
@@ -442,6 +437,11 @@ function manifestFor(
                     type: "mcp-local",
                   }
                 : undefined;
+}
+
+/** What a server that runs on this machine takes: a key in the variable its way in names, or nothing. */
+function serverAuth({ envVar }: { envVar?: string }) {
+  return envVar === undefined ? { kind: "none" } : { envVar, kind: "env" };
 }
 
 /** Whether two setups reach a service the same way: kind, address, server package and sign-in. */

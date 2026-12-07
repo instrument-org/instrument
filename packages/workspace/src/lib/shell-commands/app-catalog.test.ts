@@ -1,11 +1,14 @@
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
+import { stopwatchEntry } from "../../test/helpers/keyed-app-server";
 import { serveRegisteredClient } from "../../test/helpers/serve-registered-client";
 import { APP_CATEGORIES } from "@instrument-org/shared/app-directory";
 import {
+  applyServedAppCatalog,
+  builtInAppCatalogRevision,
   isWebsiteEntry,
   resetServedAppCatalog,
   searchAppCatalog,
@@ -154,6 +157,23 @@ describe("app catalog", () => {
       "
     `);
   });
+
+  it.each(["program", "package"] as const)(
+    "names the variable a server's %s reads its key from in its set-up line",
+    async (server) => {
+      applyServedAppCatalog({
+        entries: [stopwatchEntry(server)],
+        entriesHash: "",
+        revision: new Date(
+          Date.parse(builtInAppCatalogRevision()) + 1000,
+        ).toISOString(),
+      });
+      onTestFinished(resetServedAppCatalog);
+      const text = await catalog("stopwatch");
+      expect(text).toContain("--auth env:STOPWATCH_TOKEN, then ask with");
+      expect(text).toContain("3. Paste the token.");
+    },
+  );
 
   it("sets an app up on the package that drives it, with the app it drives and its steps", async () => {
     const text = await catalog("airmail");

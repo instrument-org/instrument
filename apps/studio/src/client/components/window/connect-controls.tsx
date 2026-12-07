@@ -361,7 +361,10 @@ export function ConnectControls({
       slug={slug}
     />
   );
-  if (keyHelp === undefined) {
+  // A key the app itself shows is made on no page: the field alone asks
+  // for it, by its name.
+  const keyPage = keyHelp?.page;
+  if (keyHelp === undefined || keyPage === undefined) {
     return form;
   }
   return (
@@ -381,13 +384,13 @@ export function ConnectControls({
               if (appWindow?.browser) {
                 // Beside the card, so the key can be pasted here as it is made there.
                 appWindow.openPage(
-                  keyHelp.page,
+                  keyPage,
                   groupTabId === undefined
                     ? {}
                     : { from: { kind: "besideTab", tab: groupTabId } },
                 );
               } else {
-                openExternalLink(keyHelp.page, { addReferral: false });
+                openExternalLink(keyPage, { addReferral: false });
               }
             }}
             size="sm"

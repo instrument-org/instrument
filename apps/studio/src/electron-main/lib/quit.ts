@@ -30,6 +30,11 @@ export function isQuitApproved() {
   return quit?.getSnapshot().hasTag("approved") ?? true;
 }
 
+/** True while the quit waits on the person's answer to its questions. */
+export function isQuitApproving() {
+  return quit?.getSnapshot().matches("approving") ?? false;
+}
+
 /** Whether the dev build should run the prompt it normally skips. */
 export function isQuitGuardForcedInDev() {
   return forcedInDev;

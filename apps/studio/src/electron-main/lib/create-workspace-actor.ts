@@ -19,6 +19,10 @@ import {
   isPlatformSearchForEveryModel,
 } from "@/electron-main/lib/hosted-features";
 import { browserSites } from "@/electron-main/browser-view/browser-sites";
+import {
+  leavePagesForQuit,
+  pageDialogs,
+} from "@/electron-main/browser-view/page-dialogs";
 import { personHistory } from "@/electron-main/browser-view/person-history";
 import { lookUpSentLinkTitles } from "@/electron-main/browser-view/sent-link-titles";
 import { applyDraftOpsInMain } from "@/electron-main/drafts/serve-drafts";
@@ -48,6 +52,7 @@ import {
   resolveAlias,
 } from "@/electron-main/lib/mac-native";
 import {
+  isQuitApproving,
   isQuitGuardForcedInDev,
   requestQuit,
   startQuit,
@@ -474,11 +479,20 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           }
           // Then each page that holds its close up asks whether to leave in its
           // tab, one at a time, as Chromium does on quit.
+          quitWaitingOn = "dictation";
           return confirmQuitWhileDictating()
-            .then((quit) => quit && confirmQuitWithRunningWork())
-            .then(
-              (quit) => quit && browserViewManager.askBeforeClosingPages("all"),
-            );
+            .then((quit) => {
+              quitWaitingOn = "running work";
+              return quit && confirmQuitWithRunningWork();
+            })
+            .then((quit) => {
+              quitWaitingOn = "pages asking to leave";
+              return quit && browserViewManager.askBeforeClosingPages("all");
+            })
+            .finally(() => {
+              quitWaitingOn = null;
+              quitAsksAgain = 0;
+            });
         }),
         closeBrowserSessions: fromPromise(() => closeAllAgentBrowserSessions()),
         finishWindows: fromPromise(() => {
@@ -523,10 +537,34 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     },
   );
 
+  /** What the quit's approval waits on now, for the log of a quit asked again. */
+  let quitWaitingOn: string | null = null;
+  /** How many times the quit was asked again during this approval. */
+  let quitAsksAgain = 0;
+  /** Asks again past the first with nothing answered, at which a waiting quit is reported. */
+  const QUIT_ASKS_REPORTED = 3;
+
   app.on("before-quit", (e) => {
     // Always intercept; the teardown ends in app.exit. A second quit during
     // shutdown must not bypass preventDefault and skip cleanup.
     e.preventDefault();
+    // Cmd+Q again while a page asks whether to leave for this quit is its
+    // Leave Page. Asked again while the quit waits on anything else, it
+    // says what, and a quit still waiting after several asks is reported.
+    if (isQuitApproving()) {
+      const left = leavePagesForQuit(pageDialogs);
+      quitAsksAgain += 1;
+      logger.info(
+        `Quit asked again while waiting on ${quitWaitingOn ?? "approval"}; answered Leave Page for ${left} page(s)`,
+      );
+      if (left === 0 && quitAsksAgain === QUIT_ASKS_REPORTED) {
+        captureServerException(
+          new Error(
+            `Quit asked ${QUIT_ASKS_REPORTED} more times while waiting on ${quitWaitingOn ?? "approval"}`,
+          ),
+        );
+      }
+    }
     requestQuit();
   });
 

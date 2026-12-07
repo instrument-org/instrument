@@ -86,9 +86,33 @@ export function useStopBeforeClosing() {
       askToStop(tabs, what, close, cancel, chord);
       return;
     }
+    // A close of a page already asking whether to leave for a close is its
+    // Leave Page, as Cmd+W pressed again is: the close that asked goes ahead,
+    // and this one asks only the other pages. Queued behind that close, it
+    // would wait on its own answer.
+    const askingToLeave = (
+      queryClient.getQueryData(
+        rpcClient.browser.live.pageDialogs.experimental_liveOptions().queryKey,
+      ) ?? []
+    ).filter(
+      (dialog) =>
+        dialog.closing !== undefined && pages.includes(dialog.targetId),
+    );
+    for (const dialog of askingToLeave) {
+      void rpcClient.browser.answerPageDialog
+        .call({ answer: { accept: true }, id: dialog.id })
+        // A question no longer waiting was answered or its page went, and
+        // either way the page is leaving.
+        .catch(() => {});
+    }
+    const asked = pages.filter(
+      (page) => !askingToLeave.some((dialog) => dialog.targetId === page),
+    );
     leaving.current = leaving.current.then(() =>
-      rpcClient.browser.askBeforeClosingPages
-        .call({ targetIds: pages })
+      (asked.length === 0
+        ? Promise.resolve(true)
+        : rpcClient.browser.askBeforeClosingPages.call({ targetIds: asked })
+      )
         .catch(() => true)
         .then((isLeaving) => {
           if (isLeaving) {

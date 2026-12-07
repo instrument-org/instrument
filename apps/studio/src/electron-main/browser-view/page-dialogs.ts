@@ -464,10 +464,20 @@ const PageListenersSchema = z.object({
 export function askBeforeClosingPage(
   guest: WebContents,
   entry: BrowserEntry,
-  { dialogs }: { dialogs: PageDialogs },
+  { closing, dialogs }: { closing: "close" | "quit"; dialogs: PageDialogs },
 ): Promise<boolean> {
   const guestId = guest.id;
   if (guest.isDestroyed() || closingChecks.has(guestId)) {
+    return Promise.resolve(true);
+  }
+  // Closing a page that already asks for a close is the person's Leave Page,
+  // as a second Cmd+W is, so the page goes for both.
+  const asked = dialogs.oldestOf(guestId);
+  if (asked?.closing !== undefined) {
+    log.info(
+      `closing again answers a page's leave question targetId=${entry.targetId} closing=${asked.closing}`,
+    );
+    dialogs.answer(asked.id, { accept: true });
     return Promise.resolve(true);
   }
   const events: NodeJS.EventEmitter = guest;
@@ -505,6 +515,7 @@ export function askBeforeClosingPage(
     const { accept } = await ask({
       dialogs,
       dialog: {
+        closing,
         kind: "leave",
         message: "",
         site: siteOf(guest),
@@ -515,8 +526,23 @@ export function askBeforeClosingPage(
       // The person's close: theirs to answer, whoever else works in the tab.
       personUsedAt: Date.now(),
     });
+    log.info(
+      `a page's leave question for a ${closing} answered targetId=${entry.targetId} leave=${String(accept)}`,
+    );
     return accept;
   });
+}
+
+/**
+ * Answers Leave Page to every page asking whether to leave for the quit, as
+ * Cmd+Q pressed again does. How many it answered.
+ */
+export function leavePagesForQuit(dialogs: PageDialogs): number {
+  const asking = dialogs.list().filter((dialog) => dialog.closing === "quit");
+  for (const dialog of asking) {
+    dialogs.answer(dialog.id, { accept: true });
+  }
+  return asking.length;
 }
 
 /** How long after an agent's `Page.navigate` or `Page.reload` a held navigation is taken as that one. */

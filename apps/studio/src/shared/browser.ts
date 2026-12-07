@@ -69,6 +69,11 @@ export type GuestLastLoad =
  * with changes it has not saved (`leave`, its `beforeunload`).
  */
 export interface PageDialog {
+  /**
+   * The close or quit a `leave` question holds up, whose own chord pressed
+   * again answers Leave Page. Absent for a navigation.
+   */
+  closing?: "close" | "quit";
   /** What a `prompt` offers as the answer before anything is typed. */
   defaultValue?: string;
   id: string;

@@ -303,10 +303,14 @@ export function BrowserPanel({
     active,
     emulatedDeviceHeight: emulatedDevice?.height,
     emulatedDeviceWidth: emulatedDevice?.width,
-    // A guest raised above its floating host is above the card this panel
-    // draws over a blank page, so it stays parked until the page is there.
+    // A guest is drawn above whatever this panel puts over its slot, so it
+    // stays parked while a sheet asks over it, and, raised above its
+    // floating host, until a blank page has loaded.
     hasLoadError:
-      Boolean(loadError) || asking || (layer !== undefined && blankPage),
+      Boolean(loadError) ||
+      asking ||
+      pageDialog !== null ||
+      (layer !== undefined && blankPage),
     isVisible,
     layer,
     layoutWidth,

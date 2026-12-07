@@ -16,6 +16,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
 
 const {
   askBeforeClosingPage,
+  leavePagesForQuit,
   createPageDialogs,
   guardPageLeaving,
   noteGoing,
@@ -346,7 +347,7 @@ describe("closing a page that holds its going up", () => {
       askBeforeClosingPage(
         guest as unknown as WebContents,
         { targetId: tab } as BrowserEntry,
-        { dialogs },
+        { closing: "close", dialogs },
       ),
     ).resolves.toBe(true);
     expect(dialogs.list()).toEqual([]);
@@ -370,7 +371,7 @@ describe("closing a page that holds its going up", () => {
       const asked = askBeforeClosingPage(
         guest as unknown as WebContents,
         { targetId: tab } as BrowserEntry,
-        { dialogs },
+        { closing: "close", dialogs },
       );
       await vi.waitFor(
         () => {
@@ -382,6 +383,34 @@ describe("closing a page that holds its going up", () => {
       await expect(asked).resolves.toBe(closes);
       // The close's own hold never also asks as a navigation would.
       await vi.advanceTimersByTimeAsync(200);
+      expect(dialogs.list()).toEqual([]);
+    },
+  );
+
+  it.each(["close", "quit"] as const)(
+    "leaves the page when its %s is asked for again while it asks",
+    async (closing) => {
+      const dialogs = createPageDialogs(vi.fn());
+      const { guest } = guestAnswering(false);
+      const ask = () =>
+        askBeforeClosingPage(
+          guest as unknown as WebContents,
+          { targetId: tab } as BrowserEntry,
+          { closing, dialogs },
+        );
+      const first = ask();
+      await vi.waitFor(
+        () => {
+          expect(dialogs.list().map(({ kind }) => kind)).toEqual(["leave"]);
+        },
+        { interval: 1 },
+      );
+      if (closing === "close") {
+        await expect(ask()).resolves.toBe(true);
+      } else {
+        expect(leavePagesForQuit(dialogs)).toBe(1);
+      }
+      await expect(first).resolves.toBe(true);
       expect(dialogs.list()).toEqual([]);
     },
   );

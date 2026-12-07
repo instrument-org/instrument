@@ -1,7 +1,13 @@
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
+import { cn, currentOs } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type PageDialog, type PageDialogAnswer } from "@/shared/browser";
+import {
+  WINDOW_MENU_SHORTCUTS,
+  WINDOW_SHORTCUTS,
+} from "@/shared/window-shortcuts";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -17,8 +23,8 @@ export function useGuestPageDialog(
 }
 
 /**
- * A page's own dialog over its tab, the way a browser shows one: the page
- * stays in view behind it and waits until it is answered.
+ * A page's own dialog over its tab, the way a browser shows one. The page
+ * is parked while it waits, since a guest is drawn above the panel.
  */
 export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
   const [text, setText] = useState(dialog.defaultValue ?? "");
@@ -41,6 +47,18 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
             message: "Are you sure you want to reload this page?",
           }
         : undefined;
+  // The chord that asked to close or quit, pressed again, leaves (main
+  // answers it), as the stop-before-closing dialog's does.
+  const leaveKeys =
+    dialog.closing === "close"
+      ? WINDOW_SHORTCUTS.closeTab.accelerator
+      : dialog.closing === "quit" &&
+          !(
+            currentOs() === "windows" &&
+            WINDOW_MENU_SHORTCUTS.quit.noChordOnWindows
+          )
+        ? WINDOW_MENU_SHORTCUTS.quit.accelerator
+        : undefined;
   const title = `From “${dialog.site}”:`;
   return (
     <div
@@ -49,7 +67,11 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
     >
       <form
         aria-label={title}
-        className="w-full max-w-72 space-y-4 rounded-2xl border bg-popover p-5 shadow-float-lg"
+        className={cn(
+          "w-full space-y-4 rounded-2xl border bg-popover p-5 shadow-float-lg",
+          // Room for the keys beside Leave Page.
+          leaveKeys ? "max-w-80" : "max-w-72",
+        )}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -103,6 +125,11 @@ export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
             variant="brand"
           >
             {going?.accept ?? "OK"}
+            {leaveKeys && (
+              <span aria-hidden className="contents">
+                <ShortcutKeys accelerator={leaveKeys} />
+              </span>
+            )}
           </Button>
         </div>
       </form>

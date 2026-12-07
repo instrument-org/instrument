@@ -2504,7 +2504,10 @@ function createBrowserViewManager(): BrowserViewManager {
         }
         publisher.publish("browser.show-page", { targetId: entry.targetId });
         if (
-          !(await askBeforeClosingPage(guest, entry, { dialogs: pageDialogs }))
+          !(await askBeforeClosingPage(guest, entry, {
+            closing: closing === "all" ? "quit" : "close",
+            dialogs: pageDialogs,
+          }))
         ) {
           return false;
         }

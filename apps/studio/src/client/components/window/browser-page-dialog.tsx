@@ -28,7 +28,7 @@ export function useGuestPageDialog(
  * A page's own dialog over its tab, the way a browser shows one. The page
  * is parked while it waits, since a guest is drawn above the panel.
  */
-export function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
+function PageDialogSheet({ dialog }: { dialog: PageDialog }) {
   const [text, setText] = useState(dialog.defaultValue ?? "");
   const { isPending, mutate } = useMutation(
     rpcClient.browser.answerPageDialog.mutationOptions(),

@@ -26,9 +26,9 @@ let idleClose: NodeJS.Timeout | undefined;
 let reclaim: NodeJS.Timeout | undefined;
 
 /**
- * Mounts the pages an agent opens while no app window is open (macOS, where
- * the app runs on with none) in a window out of sight, made when the first
- * such page needs one, and those of a tab group only a window closed to come
+ * Mounts the pages an agent opens while no app window is open (macOS, and
+ * elsewhere while the tray icon is up, where the app runs on with none) in a
+ * window out of sight, made when the first such page needs one, and those of a tab group only a window closed to come
  * back lists, open windows or none (`pageHostId`). Its pages are ordinary
  * tabs in their chat's tab group: the first window to show one takes it
  * (`moveTarget`), with its history, and the window closes once it has had no
@@ -104,7 +104,7 @@ function keepTabCurrent({
 
 function openPageHost() {
   if (
-    quitsWithLastWindow ||
+    quitsWithLastWindow() ||
     isQuitApproved() ||
     !windowsMayOpen() ||
     getAppWindows().length > 0 ||
@@ -119,8 +119,8 @@ function openPageHost() {
  * The web contents of the window out of sight, made if there is none, for a
  * page of a tab group only a window closed to come back lists: the page
  * waits there for a window to show the group, which an open window may not
- * do for a while. Outside macOS the last app window's close quits, closing
- * this one too. Undefined while no window may open yet.
+ * do for a while. Where the last app window's close quits, this one closes
+ * too. Undefined while no window may open yet.
  */
 export function pageHostId(): number | undefined {
   if (!windowsMayOpen() || isQuitApproved()) {

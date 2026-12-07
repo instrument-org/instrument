@@ -94,6 +94,18 @@ export const SETTINGS_INDEX = [
     title: "Badge the app icon",
   },
   {
+    detail: `Keep ${APP_NAME} running behind its icon in the menu bar or system tray with every window closed.`,
+    id: "keep-running",
+    tab: "General",
+    title: "Keep running in the menu bar",
+  },
+  {
+    detail: `Open ${APP_NAME} when you log in to this computer.`,
+    id: "open-at-login",
+    tab: "General",
+    title: "Open at login",
+  },
+  {
     detail: "Pick the microphone you dictate into.",
     id: "dictation-microphone",
     tab: "Dictation",

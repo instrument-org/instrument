@@ -136,6 +136,10 @@ export interface OsConventions {
   systemSettings: string;
   /** Where a deleted file waits, in running text: "Moved it to the Trash". */
   trash: string;
+  /** Where the app's own icon waits while it runs with no window, in running text: "Keep running in the menu bar". */
+  trayPlace: string;
+  /** How to quit the app from that icon, as a sentence calling the app "it". */
+  trayQuit: string;
 }
 
 export const OS_CONVENTIONS = {
@@ -187,6 +191,8 @@ export const OS_CONVENTIONS = {
     thisComputer: "this computer",
     systemSettings: "Settings",
     trash: "Trash",
+    trayPlace: "the system tray",
+    trayQuit: "Quit from its icon in the system tray.",
   },
   mac: {
     appIconAlert:
@@ -230,6 +236,8 @@ export const OS_CONVENTIONS = {
     thisComputer: "this Mac",
     systemSettings: "System Settings",
     trash: "Trash",
+    trayPlace: "the menu bar",
+    trayQuit: "Quit from its icon in the menu bar.",
   },
   windows: {
     appIconAlert:
@@ -277,6 +285,8 @@ export const OS_CONVENTIONS = {
     thisComputer: "this PC",
     systemSettings: "Settings",
     trash: "Recycle Bin",
+    trayPlace: "the system tray",
+    trayQuit: "Right-click its icon in the system tray to quit.",
   },
 } as const satisfies Record<Os, OsConventions>;
 

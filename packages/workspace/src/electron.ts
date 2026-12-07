@@ -317,7 +317,13 @@ export {
   taskAskOpens,
   turnEnds,
 } from "./lib/host-events";
-export { chatIsWorking, listChats, settleIsNews } from "./lib/chat/chats";
+export {
+  type Chat,
+  chatIsWorking,
+  listChats,
+  settleIsNews,
+} from "./lib/chat/chats";
+export { liveChatList } from "./lib/chat/live-chat-list";
 export { FILES_FENCE } from "./lib/parse-files-block";
 export { MESSAGE_FENCE, parseMessage } from "./lib/parse-message";
 

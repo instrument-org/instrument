@@ -70,12 +70,13 @@ if (gotTheLock) {
 
   catchHandOvers();
 
-  // Closing the last window quits outside macOS, where the window's own close
-  // handler has already asked about running work. On macOS the app stays in
-  // the Dock with its work going, and Cmd+Q asks. Listened for before the
+  // Closing the last window quits outside macOS unless the tray icon is up,
+  // and the window's own close handler has already asked about running
+  // work. On macOS the app stays with its work going, in the Dock or behind
+  // its menu bar icon, and a quit asks. Listened for before the
   // first window is up, which Electron would otherwise quit with on close.
   app.on("window-all-closed", () => {
-    if (quitsWithLastWindow) {
+    if (quitsWithLastWindow()) {
       app.quit();
     }
   });

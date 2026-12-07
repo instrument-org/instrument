@@ -363,6 +363,14 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     logger.warn("Could not link soffice", error);
   });
 
+  // The window a quit's question hangs from: none while the app runs behind
+  // its menu bar icon with its windows put away, where a sheet on one would
+  // never be seen.
+  const visibleForegroundWindow = () => {
+    const window = getForegroundWindow();
+    return window?.isVisible() ? window : null;
+  };
+
   // Quitting mid-dictation throws away what was said, which the person likely
   // forgot was still recording, so it asks before anything else.
   const confirmQuitWhileDictating = async (): Promise<boolean> => {
@@ -378,7 +386,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       noLink: true,
       type: "warning",
     };
-    const parentWindow = getForegroundWindow();
+    const parentWindow = visibleForegroundWindow();
     const { response } = await (parentWindow
       ? dialog.showMessageBox(parentWindow, options)
       : dialog.showMessageBox(options));
@@ -431,7 +439,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // Parent the dialog on the window that is being closed so it is
     // window-modal, rather than a detached app-modal box that can end up behind
     // the window it is asking about.
-    const parentWindow = getForegroundWindow();
+    const parentWindow = visibleForegroundWindow();
     const { response } = await (parentWindow
       ? dialog.showMessageBox(parentWindow, options)
       : dialog.showMessageBox(options));

@@ -1,0 +1,199 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+  type AppWay,
+  applyServedAppCatalog,
+  builtInAppCatalogRevision,
+  catalogEntryCli,
+  getAppCatalog,
+  resetServedAppCatalog,
+} from "./catalog";
+import seed from "./catalog-seed.json";
+import { type CatalogWayIn, catalogKeyWayIn, catalogWayIn } from "./way-in";
+import { catalogWays } from "./ways";
+
+/** A way as the id it is offered under and what it reaches. */
+function reachOf(way: AppWay | undefined) {
+  const reach = way?.reach;
+  return {
+    at:
+      reach?.endpoint ??
+      reach?.package ??
+      reach?.bundleId ??
+      reach?.storeId ??
+      reach?.name,
+    id: way?.id,
+  };
+}
+
+/** What `catalogWayIn` reaches, under the id of the way that reaches it. */
+function wayInReach(way: CatalogWayIn) {
+  switch (way.kind) {
+    case "api": {
+      return {
+        at: way.endpoint,
+        id: way.auth === "oauth" ? "sign-in" : "token",
+      };
+    }
+    case "cli": {
+      return { at: way.command, id: "cli" };
+    }
+    case "extension": {
+      return { at: way.storeId, id: "extension" };
+    }
+    case "local": {
+      return { at: way.package, id: "server" };
+    }
+    case "mac-app": {
+      return { at: way.bundleId, id: "mac-app" };
+    }
+    case "mcp": {
+      return {
+        at: way.endpoint,
+        id:
+          way.auth === "none"
+            ? "server"
+            : way.auth === undefined || way.auth === "oauth"
+              ? "sign-in"
+              : "token",
+      };
+    }
+    case "web": {
+      return { at: way.url, id: "site" };
+    }
+  }
+}
+
+describe("catalogWays", () => {
+  afterEach(resetServedAppCatalog);
+
+  // Until setup goes by way, `catalogWayIn` decides how a service connects,
+  // so the way offered first has to be the one it picks.
+  it("offers first, for every entry, the way catalogWayIn reaches it", () => {
+    const disagreeing = getAppCatalog().flatMap((entry) => {
+      const first = reachOf(catalogWays(entry)[0]);
+      const expected = wayInReach(catalogWayIn(entry));
+      return first.id === expected.id && first.at === expected.at
+        ? []
+        : [{ expected, first, slug: entry.slug }];
+    });
+    expect(disagreeing).toEqual([]);
+  });
+
+  // No seed entry signs in and lists a key until GitHub's sign-in client is
+  // in the directory, so the entry is served with one.
+  it("offers a token way where a key is listed beside a sign-in", () => {
+    applyServedAppCatalog({
+      entries: seed.entries.map((entry) =>
+        entry.slug === "github"
+          ? {
+              ...entry,
+              interfaces: [
+                {
+                  auth: "oauth-client",
+                  clientId: "instrument-client",
+                  endpoint: "https://api.githubcopilot.com/mcp/",
+                  format: "mcp",
+                  name: "GitHub MCP server",
+                  tokenExchange: "api",
+                },
+                ...entry.interfaces,
+              ],
+            }
+          : entry,
+      ),
+      entriesHash: "",
+      revision: new Date(
+        Date.parse(builtInAppCatalogRevision()) + 1000,
+      ).toISOString(),
+    });
+    const github = getAppCatalog().find((entry) => entry.slug === "github");
+    const keyWay = github && catalogKeyWayIn(github);
+    expect(keyWay?.way.endpoint).toBe("https://api.github.com");
+    expect(
+      github && catalogWays(github).map((way) => [way.id, way.reach?.endpoint]),
+    ).toEqual([
+      ["sign-in", "https://api.githubcopilot.com/mcp/"],
+      ["token", keyWay?.way.endpoint],
+      ["site", "https://github.com"],
+      ["agent", undefined],
+    ]);
+  });
+
+  it("ends every entry's ways with the agent", () => {
+    const last = new Set(
+      getAppCatalog().map((entry) => catalogWays(entry).at(-1)?.id),
+    );
+    expect([...last]).toEqual(["agent"]);
+  });
+
+  // gh, stripe and vercel keep their sign-in in the Keychain, where the
+  // agent's shell cannot reach it, so a command is a way only once written.
+  it("reaches a command on this computer only where the entry writes the way", () => {
+    const reachedByCommand = getAppCatalog().flatMap((entry) =>
+      catalogEntryCli(entry) === undefined ? [] : [entry.slug],
+    );
+    expect(reachedByCommand).toEqual(["obsidian"]);
+    expect(
+      getAppCatalog().flatMap((entry) =>
+        entry.ways === undefined &&
+        catalogWays(entry).some((way) => way.reach?.format === "cli")
+          ? [entry.slug]
+          : [],
+      ),
+    ).toEqual([]);
+  });
+
+  // A newer directory can use a check or action this build has not met.
+  it("reads a step it does not know as one the person confirms, keeping the entry", () => {
+    const obsidian = seed.entries.find((entry) => entry.slug === "obsidian");
+    expect(
+      applyServedAppCatalog({
+        entries: [
+          {
+            ...obsidian,
+            ways: [
+              {
+                id: "cli",
+                label: "Use the Obsidian app",
+                line: "Through its command line.",
+                reach: { format: "cli", name: "obsidian" },
+                steps: [
+                  {
+                    action: { open: "https://obsidian.md/download" },
+                    check: { app: "md.obsidian" },
+                    on: ["mac", "visionos"],
+                    text: "Install Obsidian.",
+                  },
+                  {
+                    action: { openApp: "md.obsidian" },
+                    check: { cookie: "obsidian.md" },
+                    text: "Sign in.",
+                  },
+                  { action: { tap: "Register" }, text: "Register." },
+                ],
+              },
+              { id: "broken", steps: [] },
+            ],
+          },
+        ],
+        entriesHash: "",
+        revision: new Date(
+          Date.parse(builtInAppCatalogRevision()) + 1000,
+        ).toISOString(),
+      }),
+    ).toBe("used");
+    const [entry] = getAppCatalog();
+    expect(entry?.ways?.map((way) => way.id)).toEqual(["cli"]);
+    expect(entry?.ways?.[0]?.steps).toEqual([
+      {
+        action: { open: "https://obsidian.md/download" },
+        check: { app: "md.obsidian" },
+        on: ["mac"],
+        text: "Install Obsidian.",
+      },
+      { action: { confirm: true }, text: "Sign in." },
+      { action: { confirm: true }, text: "Register." },
+    ]);
+  });
+});

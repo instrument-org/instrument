@@ -4,7 +4,7 @@
 
 ## Context
 
-Obsidian 1.12 shipped an official command line, `obsidian` (`Obsidian.app/Contents/MacOS/obsidian-cli`), which the directory lists as Obsidian's way in (`format: "app-cli"` in `catalog-seed.json`). It is a thin client: it connects to the running app over a Unix socket in the home folder, `~/.obsidian-cli.sock`, and the app does the work. The user turns it on under Advanced in Obsidian's Settings › General.
+Obsidian 1.12 shipped an official command line, `obsidian` (`Obsidian.app/Contents/MacOS/obsidian-cli`), which the directory lists as Obsidian's way in (a `cli` way in `catalog-seed.json`). It is a thin client: it connects to the running app over a Unix socket in the home folder, `~/.obsidian-cli.sock`, and the app does the work. The user turns it on under Advanced in Obsidian's Settings › General.
 
 ## What we found
 

@@ -11,6 +11,10 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { appChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
 import {
+  type AppConnectionStatus,
+  AppConnectionStatusSchema,
+} from "./connection-status";
+import {
   type AppManifest,
   type AppSlug,
   AppSlugSchema,
@@ -27,21 +31,7 @@ import {
   shareConnectedApp,
 } from "./store";
 
-/**
- * Where an app stands on this computer. `connected` is the only state a call
- * goes through; the others say what is missing,
- * and the card in the conversation and the Apps screen draw them.
- */
-const AppConnectionStatusSchema = z.enum([
-  "connected",
-  "declined",
-  "failed",
-  "needs-approval",
-  "needs-key",
-  "needs-sign-in",
-]);
-
-export type AppConnectionStatus = z.output<typeof AppConnectionStatusSchema>;
+export type { AppConnectionStatus };
 
 /**
  * How a sign-in that started ended without connecting: the service refused

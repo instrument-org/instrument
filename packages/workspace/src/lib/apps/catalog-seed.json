@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T18:10:12.384Z",
-  "entriesHash": "8a98f2f29ce52aee",
+  "revision": "2026-12-07T18:10:45.005Z",
+  "entriesHash": "f481cd81cfa005c9",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -14998,10 +14998,41 @@
       "authMethods": [],
       "interfaces": [
         {
-          "format": "app-cli",
+          "format": "cli",
           "name": "obsidian",
-          "steps": "It answers only once the user turns on Command line interface under Advanced at the bottom of Obsidian's Settings › General and clicks Register, which asks for an administrator's password. Until then every command prints \"Command line interface is not enabled\" and still exits 0. Only the user can do this.",
           "limits": "A command starts Obsidian when it isn't open. vault=<name> goes first to pick a vault (else the one open in Obsidian); file=<name> or path=<path in the vault> picks a note. Many commands take format=json. A vault is also a plain folder of Markdown files, readable and editable directly where the chat reaches it, Obsidian closed or not. Link a note in a reply as [title](obsidian://open?path=<its absolute path, URL-encoded>), which opens it in Obsidian."
+        }
+      ],
+      "ways": [
+        {
+          "id": "cli",
+          "label": "Use the Obsidian app",
+          "line": "Chats work in your vaults through Obsidian’s command line.",
+          "reach": {
+            "format": "cli",
+            "name": "obsidian"
+          },
+          "steps": [
+            {
+              "text": "Install Obsidian.",
+              "check": {
+                "app": "md.obsidian"
+              },
+              "action": {
+                "open": "https://obsidian.md/download"
+              }
+            },
+            {
+              "text": "Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password.",
+              "check": {
+                "run": "obsidian version",
+                "lacks": "not enabled"
+              },
+              "action": {
+                "openApp": "md.obsidian"
+              }
+            }
+          ]
         }
       ],
       "macBundleIds": ["md.obsidian"],

@@ -10,8 +10,219 @@ import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
 import { askDecisionModel } from "../decision-model";
+import { AppConnectionStatusSchema } from "./connection-status";
 
 import catalogSeed from "./catalog-seed.json";
+
+/** One way the directory knows of reaching a service, by its `format`. */
+const CatalogInterfaceSchema = z.object({
+  auth: z.string().optional(),
+  /** For the Mac's own app (`format: "mac-app"`), which app. */
+  bundleId: z.string().optional(),
+  /**
+   * For `auth: "oauth-client"`, the client Instrument registered with the
+   * vendor, used with PKCE, so the id is no secret. Its sign-in comes
+   * back through our API's relay, the only https redirect the vendor
+   * accepts.
+   */
+  clientId: z.string().optional(),
+  /**
+   * For a vendor that lets a client register on the spot only with a
+   * callback it has approved: Instrument gives our API's relay, at
+   * `/oauth/<slug>/callback`. With `auth: "oauth-client"`, the address
+   * the vendor was asked to approve and has not yet.
+   */
+  callback: z.literal("relay").optional(),
+  /**
+   * For `auth: "oauth-client"`, that the vendor reads Instrument's client
+   * metadata document, which stands in for a client it issued.
+   */
+  clientDocument: z.literal(true).optional(),
+  /**
+   * Why a service Instrument has no client for takes only a client it
+   * issued or approved, and where one is asked for, when there is such a
+   * place.
+   */
+  approval: z
+    .object({ askAt: z.string().optional(), why: z.string() })
+    .optional(),
+  /**
+   * For a `clientId` whose vendor wants the client's secret at its token
+   * endpoint even with PKCE, where the code is redeemed and the token
+   * refreshed: `"api"` is our API's `/oauth/<slug>/token`, which adds
+   * the secret it holds and passes the request on to the vendor.
+   */
+  tokenExchange: z.literal("api").optional(),
+  /**
+   * For a `clientId`, the scopes its sign-in asks for, space-separated,
+   * when the server's own list offers more than the app needs.
+   */
+  scope: z.string().optional(),
+  /**
+   * For a `clientId`, what else its authorization page is opened with,
+   * such as what the vendor needs before it issues a refresh token.
+   */
+  authorizationParams: z.record(z.string(), z.string()).optional(),
+  /**
+   * For a `clientId` on a plain API rather than an MCP server, which
+   * publishes no sign-in metadata of its own: the vendor's authorization
+   * page. Such a sign-in redeems its code at our API, so it goes with
+   * `tokenExchange: "api"`.
+   */
+  authorizationEndpoint: z.string().optional(),
+  /**
+   * For a service whose way in is its Chrome extension in the window's
+   * browser (`format: "extension"`), that the vendor's desktop app
+   * pairs with the extension and unlocks it, over native messaging or a
+   * local socket. Said only: whether the app takes this browser is
+   * asked of the app once the extension runs.
+   */
+  desktopApp: z.literal(true).optional(),
+  endpoint: z.string().optional(),
+  /**
+   * How the service is reached. A format a build does not know still
+   * reads, so a new one ships in rows of a category older builds do not
+   * know, which they drop: `extension`, a password manager added from
+   * the Chrome Web Store, came with Passwords.
+   */
+  format: z.string(),
+  /**
+   * For a key or token, the page where the account holder makes one. A
+   * key is offered as the way in only with it, since a key the user
+   * cannot find (a bot token that takes building an app first) strands
+   * them at the card.
+   */
+  keyPage: z.string().optional(),
+  /** What the service calls its key, such as `token`, where it is not a key. */
+  keyName: z.string().optional(),
+  /** What to do on `keyPage`, in a sentence the key card shows. */
+  keySteps: z.string().optional(),
+  /** For the Mac's own app or a command on this computer (`cli`), what a task can and cannot do in it, said before it tries. */
+  limits: z.string().optional(),
+  name: z.string(),
+  /** For a server that runs on this machine, what to install. */
+  package: z.string().optional(),
+  runtime: z.enum(["node", "python"]).optional(),
+  /** For a Chrome extension, its id on the Chrome Web Store, which is the id the browser runs it under. */
+  storeId: z
+    .string()
+    .regex(/^[a-p]{32}$/)
+    .optional(),
+});
+
+/** The platforms a step can be for, by the names the directory writes. */
+const StepPlatformSchema = z.enum(["mac", "windows", "linux"]);
+
+export type StepPlatform = z.output<typeof StepPlatformSchema>;
+
+/**
+ * What says a step is done, from a closed set this build implements: an
+ * entry composes these and cannot extend them.
+ */
+const StepCheckSchema = z.union([
+  /** The app is installed: its bundle id on macOS. */
+  z.object({ app: z.string() }),
+  /** The command is found on the agent shell's PATH. */
+  z.object({ command: z.string() }),
+  /**
+   * The entry's own command, run in the agent's shell, exits 0 and its
+   * output has, or lacks, the text.
+   */
+  z.object({
+    has: z.string().optional(),
+    lacks: z.string().optional(),
+    run: z.string(),
+  }),
+  /** A path under the home folder exists. */
+  z.object({ file: z.string() }),
+  /** The app's connection has this status. */
+  z.object({ connection: AppConnectionStatusSchema }),
+]);
+
+export type StepCheck = z.output<typeof StepCheckSchema>;
+
+/**
+ * What a step's button does, from a closed set this build implements, as
+ * `StepCheckSchema` is.
+ */
+const StepActionSchema = z.union([
+  /** Opens a page. */
+  z.object({ open: z.url({ protocol: /^https$/ }) }),
+  /** Brings the app up, at a deep link when it has one. */
+  z.object({ at: z.string().optional(), openApp: z.string() }),
+  /** The sign-in button. */
+  z.object({ signIn: z.literal(true) }),
+  /** The key field, tested on arrival. */
+  z.object({ key: z.literal(true) }),
+  /** The site's sign-in and "Done signing in". */
+  z.object({ site: z.literal(true) }),
+  /** The go-ahead for a server that runs here. */
+  z.object({ allowRun: z.literal(true) }),
+  /** Adds the folders to this computer's permission rules as allowed. */
+  z.object({ allowFolders: z.array(z.string()) }),
+  /** A Done button, for a step nothing can check. */
+  z.object({ confirm: z.literal(true) }),
+]);
+
+export type StepAction = z.output<typeof StepActionSchema>;
+
+/** One thing the person does on a way. */
+export type AppStep = {
+  action?: StepAction;
+  check?: StepCheck;
+  /** The platforms the step is for; left out, every platform. */
+  on?: StepPlatform[];
+  text: string;
+};
+
+/**
+ * A step as the directory writes it. Builds older than a check or action
+ * read the directory too, so a step whose check or action this build does
+ * not know is read as a plain `confirm` step with no check, rather than
+ * costing the entry; a platform it does not know is dropped from `on`, and
+ * a step left with none is for no platform this build runs on.
+ */
+const AppStepSchema = z
+  .object({
+    action: z.unknown().optional(),
+    check: z.unknown().optional(),
+    on: z.array(z.string()).optional(),
+    text: z.string(),
+  })
+  .transform(({ action, check, on, text }): AppStep => {
+    const platforms = on?.flatMap((name) => {
+      const platform = StepPlatformSchema.safeParse(name);
+      return platform.success ? [platform.data] : [];
+    });
+    const knownCheck = StepCheckSchema.optional().safeParse(check);
+    const knownAction = StepActionSchema.optional().safeParse(action);
+    const step = { text, ...(platforms && { on: platforms }) };
+    if (!knownCheck.success || !knownAction.success) {
+      return { ...step, action: { confirm: true } };
+    }
+    return {
+      ...step,
+      ...(knownAction.data && { action: knownAction.data }),
+      ...(knownCheck.data && { check: knownCheck.data }),
+    };
+  });
+
+/** One route to a connected app: a sign-in, a token, a command on this computer. */
+const AppWaySchema = z.object({
+  /** Stable: the agent and a stored choice name a way by it. */
+  id: z.string(),
+  label: z.string(),
+  /** One sentence under the label. */
+  line: z.string(),
+  /**
+   * What the connected app is. Left out only by the `agent` way, which
+   * hands the setup to a chat.
+   */
+  reach: CatalogInterfaceSchema.optional(),
+  steps: z.array(AppStepSchema),
+});
+
+export type AppWay = z.output<typeof AppWaySchema>;
 
 /**
  * A service the directory knows how to reach, one product per entry. Seed data
@@ -119,114 +330,28 @@ const AppCatalogEntrySchema = z.object({
   accountHomeTakes: z.literal("email").optional(),
   /**
    * The ways in, tried in the order `instrument app catalog` describes: a hosted MCP
-   * server, one that runs here, an API a key opens, the Mac's own app, the
-   * command line of the service's own app (`app-cli`), and last the web app
-   * at `home`. A Chrome extension comes before all of
+   * server, one that runs here, an API a key opens, the Mac's own app, a
+   * command on this computer that `ways` names (`cli`), and last the web
+   * app at `home`. A Chrome extension comes before all of
    * them, since an entry that lists one is reached only through it; one
    * offered beside another way in is `browserExtension`.
    */
-  interfaces: z.array(
-    z.object({
-      auth: z.string().optional(),
-      /** For the Mac's own app (`format: "mac-app"`), which app. */
-      bundleId: z.string().optional(),
-      /**
-       * For `auth: "oauth-client"`, the client Instrument registered with the
-       * vendor, used with PKCE, so the id is no secret. Its sign-in comes
-       * back through our API's relay, the only https redirect the vendor
-       * accepts.
-       */
-      clientId: z.string().optional(),
-      /**
-       * For a vendor that lets a client register on the spot only with a
-       * callback it has approved: Instrument gives our API's relay, at
-       * `/oauth/<slug>/callback`. With `auth: "oauth-client"`, the address
-       * the vendor was asked to approve and has not yet.
-       */
-      callback: z.literal("relay").optional(),
-      /**
-       * For `auth: "oauth-client"`, that the vendor reads Instrument's client
-       * metadata document, which stands in for a client it issued.
-       */
-      clientDocument: z.literal(true).optional(),
-      /**
-       * Why a service Instrument has no client for takes only a client it
-       * issued or approved, and where one is asked for, when there is such a
-       * place.
-       */
-      approval: z
-        .object({ askAt: z.string().optional(), why: z.string() })
-        .optional(),
-      /**
-       * For a `clientId` whose vendor wants the client's secret at its token
-       * endpoint even with PKCE, where the code is redeemed and the token
-       * refreshed: `"api"` is our API's `/oauth/<slug>/token`, which adds
-       * the secret it holds and passes the request on to the vendor.
-       */
-      tokenExchange: z.literal("api").optional(),
-      /**
-       * For a `clientId`, the scopes its sign-in asks for, space-separated,
-       * when the server's own list offers more than the app needs.
-       */
-      scope: z.string().optional(),
-      /**
-       * For a `clientId`, what else its authorization page is opened with,
-       * such as what the vendor needs before it issues a refresh token.
-       */
-      authorizationParams: z.record(z.string(), z.string()).optional(),
-      /**
-       * For a `clientId` on a plain API rather than an MCP server, which
-       * publishes no sign-in metadata of its own: the vendor's authorization
-       * page. Such a sign-in redeems its code at our API, so it goes with
-       * `tokenExchange: "api"`.
-       */
-      authorizationEndpoint: z.string().optional(),
-      /**
-       * For a service whose way in is its Chrome extension in the window's
-       * browser (`format: "extension"`), that the vendor's desktop app
-       * pairs with the extension and unlocks it, over native messaging or a
-       * local socket. Said only: whether the app takes this browser is
-       * asked of the app once the extension runs.
-       */
-      desktopApp: z.literal(true).optional(),
-      endpoint: z.string().optional(),
-      /**
-       * How the service is reached. A format a build does not know still
-       * reads, so a new one ships in rows of a category older builds do not
-       * know, which they drop: `extension`, a password manager added from
-       * the Chrome Web Store, came with Passwords.
-       */
-      format: z.string(),
-      /**
-       * For a key or token, the page where the account holder makes one. A
-       * key is offered as the way in only with it, since a key the user
-       * cannot find (a bot token that takes building an app first) strands
-       * them at the card.
-       */
-      keyPage: z.string().optional(),
-      /** What the service calls its key, such as `token`, where it is not a key. */
-      keyName: z.string().optional(),
-      /** What to do on `keyPage`, in a sentence the key card shows. */
-      keySteps: z.string().optional(),
-      /** For the Mac's own app or an app's own command line, what a task can and cannot do in it, said before it tries. */
-      limits: z.string().optional(),
-      name: z.string(),
-      /** For a server that runs on this machine, what to install. */
-      package: z.string().optional(),
-      runtime: z.enum(["node", "python"]).optional(),
-      /**
-       * For an app's own command line (`format: "app-cli"`), what the person
-       * does in the app before the command answers, such as turning the
-       * command line on in its settings.
-       */
-      steps: z.string().optional(),
-      /** For a Chrome extension, its id on the Chrome Web Store, which is the id the browser runs it under. */
-      storeId: z
-        .string()
-        .regex(/^[a-p]{32}$/)
-        .optional(),
-    }),
-  ),
+  interfaces: z.array(CatalogInterfaceSchema),
+  /**
+   * The ways to connect the service, in the order they are offered, where
+   * the directory writes them; without them they are read from
+   * `interfaces` (`catalogWays`). A way this build cannot read is dropped
+   * rather than costing the entry.
+   */
+  ways: z
+    .array(z.unknown())
+    .transform((ways) =>
+      ways.flatMap((raw) => {
+        const way = AppWaySchema.safeParse(raw);
+        return way.success ? [way.data] : [];
+      }),
+    )
+    .optional(),
   /**
    * The bundle ids the vendor's own app for macOS goes by, its older or App
    * Store builds included: what tells the Apps page that the person has the
@@ -361,7 +486,7 @@ export function catalogEntryLocalServer(
     : undefined;
 }
 
-type CatalogInterface = AppCatalogEntry["interfaces"][number];
+export type CatalogInterface = AppCatalogEntry["interfaces"][number];
 
 /**
  * Whether an interface's sign-in needs an OAuth client registered with the
@@ -470,7 +595,7 @@ export type ApiSignInClient = {
  * client: one the directory gives a client id, the vendor's authorization
  * page, and our API's token route.
  */
-function catalogInterfaceSignsIn(
+export function catalogInterfaceSignsIn(
   surface: CatalogInterface,
 ): surface is CatalogInterface & {
   authorizationEndpoint: string;
@@ -637,14 +762,17 @@ export function catalogEntryFinder(
 
 /**
  * Whether an entry is reached only through an app on this computer (the
- * Mac's own app, or an app's own command line), which no site stands for,
- * even where the directory names its maker's.
+ * Mac's own app, or a command a way names, `catalogEntryCli`), which no
+ * site stands for, even where the directory names its maker's.
  */
 export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
+  const command = catalogEntryCli(entry)?.command;
   return (
     entry.interfaces.length > 0 &&
     entry.interfaces.every(
-      (surface) => surface.format === "mac-app" || surface.format === "app-cli",
+      (surface) =>
+        surface.format === "mac-app" ||
+        (surface.format === "cli" && surface.name === command),
     )
   );
 }
@@ -725,22 +853,16 @@ export function catalogEntryMacApp(
 }
 
 /**
- * The command an entry is worked through when that is its way in: the
- * command line of the service's own app on this computer, which answers only
- * while the app runs.
+ * The command on this computer an entry is worked through, when a way it
+ * writes reaches the service that way (`cli`): an interface of that format
+ * is a way only where `ways` names it, since a command such as `gh` keeps
+ * its sign-in where the agent's shell cannot reach it.
  */
-export function catalogEntryAppCli(
+export function catalogEntryCli(
   entry: AppCatalogEntry,
-): undefined | { command: string; steps?: string } {
-  const surface = entry.interfaces.find(
-    (candidate) => candidate.format === "app-cli",
-  );
-  return surface
-    ? {
-        command: surface.name,
-        ...(surface.steps === undefined ? {} : { steps: surface.steps }),
-      }
-    : undefined;
+): undefined | { command: string } {
+  const reach = entry.ways?.find((way) => way.reach?.format === "cli")?.reach;
+  return reach ? { command: reach.name } : undefined;
 }
 
 /**

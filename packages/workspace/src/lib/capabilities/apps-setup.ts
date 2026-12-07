@@ -25,6 +25,7 @@ import {
   searchAppCatalog,
   searchAppCatalogByMeaning,
   serviceManifestFields,
+  type StepCheck,
 } from "../apps/catalog";
 import { nameAppAccount, recordSiteSeen } from "../apps/connection";
 import { appFileOf } from "../apps/app-file";
@@ -60,6 +61,7 @@ import { checkAppIcon, setAppIcon } from "../apps/icon";
 import { mcpSignInSupport, packageExists } from "../apps/preflight";
 import { entrySignsInDirectly } from "../apps/update-connection";
 import { catalogWayIn, parseAuths } from "../apps/way-in";
+import { catalogWays } from "../apps/ways";
 import { macAppNamed } from "../mac-apps/apps";
 import { bundledMacAppHere } from "../apps/mac-app";
 import { formatAppTestReport, runAppTest } from "../apps/test-app";
@@ -122,8 +124,8 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
     way.kind === "mac-app" ? bundledMacAppHere(way.bundleId) : undefined;
   const start = `${APP_COMMAND.name} new ${entry.slug} --name '${entry.name}'`;
   const howTo =
-    way.kind === "app-cli"
-      ? `none: ${entry.name} is an app on this computer, worked through its own command line: run \`${way.command} help\` in bash and go from there.${way.steps ? ` ${way.steps}` : ""}`
+    way.kind === "cli"
+      ? `none: ${entry.name} is an app on this computer, worked through its own command line: run \`${way.command} help\` in bash and go from there.`
       : way.kind === "extension"
         ? `none: ${entry.name} is a Chrome extension the user adds to ${APP_NAME}'s browser from its page in Apps, and it fills passwords there for the user. Nothing is set up for a chat, and its own pages are refused to you.`
         : way.kind === "mcp"
@@ -148,8 +150,14 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
       ? entry.interfaces.find((surface) => surface.endpoint === way.endpoint)
       : undefined;
   const limits = entry.interfaces.find(
-    (surface) => surface.format === "mac-app" || surface.format === "app-cli",
+    (surface) => surface.format === "mac-app" || surface.format === "cli",
   )?.limits;
+  // What the user does before a command on this computer answers.
+  const steps =
+    way.kind === "cli"
+      ? (catalogWays(entry).find((each) => each.reach?.format === "cli")
+          ?.steps ?? [])
+      : [];
   return [
     `${entry.slug}  ${entry.name}  ${entry.domain}`,
     `  ${entry.tagline}`,
@@ -162,7 +170,16 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
         : `  auth: ${methods}`,
     ...(entry.docsUrl ? [`  docs: ${entry.docsUrl}`] : []),
     // A task sets nothing up, so it is given no line it cannot run.
-    `  set up: ${role === "chat" || way.kind === "extension" || way.kind === "app-cli" ? howTo : "by the chat, named in your needs fence"}`,
+    `  set up: ${role === "chat" || way.kind === "extension" || way.kind === "cli" ? howTo : "by the chat, named in your needs fence"}`,
+    ...(steps.length > 0
+      ? [
+          "  steps the user takes first, in order:",
+          ...steps.map(
+            (step, index) =>
+              `    ${index + 1}. ${step.text}${step.check ? ` (${describeStepCheck(step.check)})` : ""}`,
+          ),
+        ]
+      : []),
     ...(entry.addAccount && role === "chat"
       ? [
           `  another account: on the web, \`${APP_COMMAND.name} new ${entry.slug}-2 --name '${entry.name}' --web ${entry.home ?? `https://${entry.domain}`}\` beside the one already here; its card opens ${entry.name}'s page for adding an account.`,
@@ -173,10 +190,27 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
           `  key: made at ${keySurface.keyPage}${keySurface.keySteps ? `: ${keySurface.keySteps}` : ""} The key card links there.`,
         ]
       : []),
-    ...((way.kind === "mac-app" || way.kind === "app-cli") && limits
+    ...((way.kind === "mac-app" || way.kind === "cli") && limits
       ? [`  limits: ${limits}`]
       : []),
   ].join("\n");
+}
+
+/** When a step is done, as its check says, for the agent to look for itself. */
+function describeStepCheck(check: StepCheck): string {
+  if ("app" in check) {
+    return `done once the app ${check.app} is installed`;
+  }
+  if ("command" in check) {
+    return `done once \`${check.command}\` is on the PATH`;
+  }
+  if ("run" in check) {
+    return `done once \`${check.run}\` exits 0${check.has === undefined ? "" : ` and prints "${check.has}"`}${check.lacks === undefined ? "" : ` and no longer prints "${check.lacks}"`}`;
+  }
+  if ("file" in check) {
+    return `done once ${check.file} exists`;
+  }
+  return `done once the app is ${check.connection}`;
 }
 
 /** Writing or changing an app is the chat's: every chat uses it. */
@@ -969,8 +1003,8 @@ function summarizeCatalogEntry(entry: AppCatalogEntry): string {
             ? "mac-app"
             : way.kind === "extension"
               ? "extension"
-              : way.kind === "app-cli"
-                ? "app-cli"
+              : way.kind === "cli"
+                ? "cli"
                 : "web";
   return `  ${entry.slug} ${label} ${entry.tagline}`;
 }

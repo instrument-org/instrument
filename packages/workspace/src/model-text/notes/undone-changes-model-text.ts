@@ -17,6 +17,7 @@ const PROJECT_FIELD_WORDS: Record<ProjectFieldChange["field"], string> = {
 const CHAT_FIELD_WORDS: Record<ChatChange["field"], string> = {
   archived: "archive",
   project: "project",
+  schedule: "schedule",
   starred: "star",
   title: "title",
   unread: "unread mark",

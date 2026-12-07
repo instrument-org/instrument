@@ -43,6 +43,7 @@ import {
   chatsStop,
   chatsUnarchive,
 } from "./chats";
+import { chatsSchedule } from "./chats-schedule";
 import { type Capability } from "./define";
 import { memoryForget, memoryList, memorySave, memoryShow } from "./memory";
 import {
@@ -135,6 +136,7 @@ export const CAPABILITIES: readonly Capability[] = [
   chatsMarkRead,
   chatsMarkUnread,
   chatsStop,
+  chatsSchedule,
   generateImageCapability,
   locationGet,
   memoryList,

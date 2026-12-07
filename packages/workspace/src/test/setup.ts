@@ -3,6 +3,8 @@
 // paid once for each of them, since every file gets its own module registry.
 // This subpath is a leaf, so the setup every test file loads stays cheap.
 import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
+// Electron's V8 has Temporal; the Node that runs the tests has none.
+import "temporal-polyfill/global";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

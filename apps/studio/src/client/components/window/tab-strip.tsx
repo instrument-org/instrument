@@ -96,9 +96,11 @@ export interface StripTab {
 const GAP = 4;
 // A tab with nothing in it but its icon: a square at the strip's tab height.
 const MIN_TAB = 32;
-// A centered icon and a close, clear of each other.
+// An icon at the head of the tab, two or three characters of name after it,
+// and a close over the name's end, clear of the icon.
 const CLOSE_FITS = 60;
-// An icon at the head of the tab and a few characters of name after it.
+// An icon at the head of the tab and a few characters of name clear of its
+// close.
 const NAME_FITS = 80;
 // The control that adds a tab, and the gap it holds: room the tabs cannot use.
 const NEW_TAB_ROOM = 32 + GAP;
@@ -957,7 +959,7 @@ function Tab({
             "max-w-60 flex-1",
             { compact: "min-w-15", full: "min-w-20", icon: "min-w-8" }[density],
           ),
-    density === "full" ? "gap-2 px-2.5" : "justify-center px-1",
+    density === "icon" ? "justify-center px-1" : "gap-2 px-2.5",
   );
 
   const className = cn(
@@ -1051,7 +1053,7 @@ function Tab({
         >
           {tab.field}
         </span>
-      ) : density !== "full" && hasIcon ? (
+      ) : density === "icon" && hasIcon ? (
         <span className="sr-only">{tab.title}</span>
       ) : isFixed ? (
         <span
@@ -1092,7 +1094,7 @@ function Tab({
         <span
           className={cn(
             "flex shrink-0",
-            density === "full" && tab.chord !== undefined
+            density !== "icon" && tab.chord !== undefined
               ? "mr-4.5"
               : isClosable &&
                   !tab.field &&
@@ -1110,7 +1112,7 @@ function Tab({
         <ChordHint
           className={cn(
             "shrink-0",
-            density === "full"
+            density !== "icon"
               ? "absolute top-1/2 right-1.5 -translate-y-1/2"
               : "ml-1",
           )}

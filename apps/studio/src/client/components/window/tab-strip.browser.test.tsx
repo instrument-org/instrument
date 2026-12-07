@@ -461,6 +461,18 @@ describe("a strip that squeezes", () => {
     expect(tab("t7").getBoundingClientRect().width).toBeLessThan(80);
   });
 
+  it("keeps a few characters of each name on a tab too narrow for a whole one", async () => {
+    await renderInBrowser(<Squeezing count={8} width={600} />);
+    const { width } = tab("t7").getBoundingClientRect();
+    expect(width).toBeGreaterThanOrEqual(60);
+    expect(width).toBeLessThan(80);
+    const name = [...tab("t7").querySelectorAll("span")].find(
+      (element) => element.textContent === "Tab 7",
+    );
+    expect(name?.classList.contains("sr-only")).toBe(false);
+    expect(name?.getBoundingClientRect().width).toBeGreaterThan(10);
+  });
+
   it("scrolls its tabs as icons, the one up named, once icons no longer fit", async () => {
     await renderInBrowser(<Squeezing count={30} width={400} />);
     await expect.poll(() => scroller() !== null).toBe(true);

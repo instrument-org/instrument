@@ -505,7 +505,10 @@ export function BrowserPanel({
       guest.on("zoom-set", readZoom),
       guest.on("did-navigate", clearFailure),
       guest.on("did-navigate-in-page", clearFailure),
-      guest.on("did-start-loading", clearFailure),
+      // The notice stays up through a reload until the next page commits or
+      // fails, as Chrome's error page does: dropping it when loading starts
+      // unparks the guest over the blank error document Chromium left behind,
+      // which paints white, and a load that fails again flashes it.
       guest.on("did-fail-load", onFailLoad),
       guest.on("did-navigate", noteResponse),
       guest.on("did-stop-loading", checkEmptyResponse),

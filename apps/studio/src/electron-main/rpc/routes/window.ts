@@ -65,6 +65,7 @@ const AskSchema = z.discriminatedUnion("type", [
     group: z.string().optional(),
     hrefs: z.array(z.string()),
     left: z.array(z.string()).optional(),
+    project: z.string().optional(),
     right: z.array(z.string()).optional(),
     type: z.literal("openGroup"),
   }),

@@ -1304,6 +1304,124 @@ describe("what a link opens", () => {
 
 // Links are read at once, and each opens only after every link that came
 // before it, however long either took to read.
+// A link names the project its group is in by name or id, or by the folder
+// the agent that wrote it worked in: the project with a folder, primary or
+// other, holding it, the closest of several.
+describe("the project a link's group is in", () => {
+  const created = new Date(0);
+  const projects = () =>
+    Promise.resolve([
+      {
+        created,
+        folder: "/Users/mac-user/code/instrument",
+        folders: [
+          { path: "/Users/mac-user/code/instrument" },
+          { path: "/Users/mac-user/visual-answers" },
+        ],
+        id: "prj_instrument",
+        name: "Instrument",
+      },
+      {
+        created,
+        folder: "/Users/mac-user/code/instrument/skills/sites",
+        id: "prj_sites",
+        name: "Site guides",
+      },
+      { created, folder: "/Users/mac-user", id: "prj_home", name: "Home" },
+      {
+        created,
+        folder: "/Users/mac-user/old",
+        id: "prj_old",
+        name: "Old",
+        retired: true,
+      },
+    ]);
+  const projectOf = async (query: string) =>
+    outsideOpensOf(
+      await asksOfOutsideLink(
+        `instrument://files?path=~%2Fvisual-answers%2Fa.html&group=Work&${query}`,
+        {
+          home: "/Users/mac-user",
+          hostPaths: path.posix,
+          isDownloaded: allowed,
+          isRefused: allowed,
+          placeOf: aFile,
+          projects,
+        },
+      ),
+    ).flatMap((ask) => (ask.type === "openGroup" ? [ask.project] : []))[0];
+
+  it.each([
+    ["a folder of a project", "cwd=~%2Fcode%2Finstrument", "prj_instrument"],
+    [
+      "a folder inside one",
+      "cwd=~%2Fcode%2Finstrument%2Fapps",
+      "prj_instrument",
+    ],
+    [
+      "an other folder",
+      "cwd=%2FUsers%2Fmac-user%2Fvisual-answers",
+      "prj_instrument",
+    ],
+    [
+      "the closest of two",
+      "cwd=~%2Fcode%2Finstrument%2Fskills%2Fsites%2Famazon",
+      "prj_sites",
+    ],
+    ["a name beside it", "cwd=~%2Fcode%2Finstrument-old", undefined],
+    ["a folder holding home", "cwd=~%2FDesktop", undefined],
+    ["a retired project's folder", "cwd=~%2Fold", undefined],
+    ["a relative folder", "cwd=code%2Finstrument", undefined],
+    [
+      "a project by name, whatever its case",
+      "project=site%20GUIDES",
+      "prj_sites",
+    ],
+    ["a project by id", "project=prj_sites", "prj_sites"],
+    [
+      "a named project over the folder",
+      "project=Site%20guides&cwd=~%2Fcode%2Finstrument",
+      "prj_sites",
+    ],
+    [
+      "the folder past a name nothing has",
+      "project=Nope&cwd=~%2Fcode%2Finstrument",
+      "prj_instrument",
+    ],
+  ])("reads %s", async (_, query, expected) => {
+    expect(await projectOf(query)).toBe(expected);
+  });
+
+  it("files several files with no group under the project", async () => {
+    expect(
+      outsideOpensOf(
+        await asksOfOutsideLink(
+          "instrument://files?path=~%2Fa.md&path=~%2Fb.md&cwd=~%2Fcode%2Finstrument",
+          {
+            home: "/Users/mac-user",
+            hostPaths: path.posix,
+            isDownloaded: allowed,
+            isRefused: allowed,
+            placeOf: aFile,
+            projects,
+          },
+        ),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "hrefs": [
+            "/files?file=%2FUsers%2Fmac-user%2Fa.md&path=&root=~",
+            "/files?file=%2FUsers%2Fmac-user%2Fb.md&path=&root=~",
+          ],
+          "project": "prj_instrument",
+          "type": "openGroup",
+        },
+      ]
+    `);
+  });
+});
+
 describe("arrival order", () => {
   const later = <T>(ms: number, value: T) =>
     new Promise<T>((resolve) => {

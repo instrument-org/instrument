@@ -5,7 +5,9 @@ import {
   type OutsideTab,
   outsideLinkOf,
   PAGES_DOMAIN,
+  projectOfLink,
 } from "@instrument-org/shared";
+import { listProjects } from "@instrument-org/workspace/electron";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -107,6 +109,8 @@ type PathChecks = {
   isRefused?: (hostPath: string) => Promise<boolean>;
   keepPage?: (id: string, body: Uint8Array) => Promise<string>;
   placeOf?: (hostPath: string) => Promise<Place>;
+  /** The projects a link's `project` or `cwd` may name, with their folders on this computer. */
+  projects?: typeof listProjects;
 };
 
 /**
@@ -150,6 +154,7 @@ export async function asksOfOutsideLink(
       return ask ? [ask] : [];
     }
     case "files": {
+      const project = await projectOfFilesLink(link, checks);
       if (
         link.tabs.some((tab) => tab.kind !== "path" || tab.side !== undefined)
       ) {
@@ -161,6 +166,7 @@ export async function asksOfOutsideLink(
               : []),
           ],
           link.group,
+          project,
         );
       }
       const asks = new Map<string, AppWindowAsk>();
@@ -178,12 +184,78 @@ export async function asksOfOutsideLink(
       if (link.notOpened > 0) {
         all.push({ count: link.notOpened, type: "notOpened" });
       }
-      return link.group === undefined ? all : outsideOpensOf(all, link.group);
+      return link.group === undefined && project === undefined
+        ? all
+        : outsideOpensOf(all, link.group, project);
     }
     case "page": {
       return [await askOfPage(link, checks)];
     }
   }
+}
+
+/**
+ * The id of the project a group a `files` link makes is in: the one its
+ * `project` names, by id or name (`projectOfLink`), and otherwise the one
+ * with a folder on this computer, primary or other, holding the link's `cwd`,
+ * the closest of several. A folder holding the home folder names nothing,
+ * since every agent's work is in it. None where neither names a project in
+ * use.
+ */
+async function projectOfFilesLink(
+  { cwd, project }: { cwd?: string; project?: string },
+  {
+    home = os.homedir(),
+    hostPaths = path,
+    projects = listProjects,
+  }: PathChecks,
+): Promise<string | undefined> {
+  if (project === undefined && cwd === undefined) {
+    return undefined;
+  }
+  const known = await projects();
+  const named =
+    project === undefined ? undefined : projectOfLink(known, project);
+  if (named !== undefined || cwd === undefined) {
+    return named?.id;
+  }
+  const worked = hostPathOfUrlPath(fromHome(cwd, home, hostPaths), hostPaths);
+  if (worked === undefined || !hostPaths.isAbsolute(worked)) {
+    return undefined;
+  }
+  const holds = (folder: string, inner: string) => {
+    const between = hostPaths.relative(folder, inner);
+    return (
+      between === "" ||
+      (between !== ".." &&
+        !between.startsWith(`..${hostPaths.sep}`) &&
+        !hostPaths.isAbsolute(between))
+    );
+  };
+  let closest: { depth: number; id: string } | undefined;
+  for (const each of known) {
+    if (each.retired === true) {
+      continue;
+    }
+    for (const folder of [
+      each.folder,
+      ...(each.folders ?? []).map((other) => other.path),
+    ]) {
+      if (
+        folder === undefined ||
+        !hostPaths.isAbsolute(folder) ||
+        holds(folder, home) ||
+        !holds(folder, worked)
+      ) {
+        continue;
+      }
+      const depth = hostPaths.resolve(folder).split(hostPaths.sep).length;
+      if (closest === undefined || depth > closest.depth) {
+        closest = { depth, id: each.id };
+      }
+    }
+  }
+  return closest?.id;
 }
 
 /**

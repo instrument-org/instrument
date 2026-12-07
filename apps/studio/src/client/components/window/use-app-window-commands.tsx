@@ -319,14 +319,23 @@ export function useAppWindowCommands({
       // and the first of them comes up and lights, the group keeping its
       // place. A web page never joins a group with a chat in it, where the
       // chat's agent would have it in front of it: the tabs make a group of
-      // their own under the name.
-      openGroup: ({ group: groupName, hrefs, left = [], right = [] }) => {
+      // their own under the name. A link that names a project prefers the
+      // group with that name in it, and a group it makes is in it.
+      openGroup: ({
+        group: groupName,
+        hrefs,
+        left = [],
+        project,
+        right = [],
+      }) => {
         const asked = [
           ...hrefs.map((href) => ({ href, side: undefined })),
           ...left.map((href) => ({ href, side: 0 as const })),
           ...right.map((href) => ({ href, side: 1 as const })),
         ];
         const hasPage = asked.some(({ href }) => isWebAddress(href));
+        const inLinkProject = (group: string) =>
+          windowTabs.groupOwn[group]?.project === project ? 1 : 0;
         const open = store.get(windowTabsAtom);
         const joined =
           groupName === undefined
@@ -345,8 +354,9 @@ export function useAppWindowCommands({
                 )
                 .toSorted(
                   (a, b) =>
+                    inLinkProject(b) - inLinkProject(a) ||
                     (windowTabs.groupOwn[b]?.shownAt ?? 0) -
-                    (windowTabs.groupOwn[a]?.shownAt ?? 0),
+                      (windowTabs.groupOwn[a]?.shownAt ?? 0),
                 )[0];
         // Each tab right after the last one put on its side.
         const placeAll = (group: string, sideOf: (side?: 0 | 1) => 0 | 1) => {
@@ -406,8 +416,11 @@ export function useAppWindowCommands({
         }
         groups.make({
           fill: (group) => {
-            if (groupName !== undefined) {
-              windowTabs.setGroupOwn(group, { name: groupName });
+            if (groupName !== undefined || project !== undefined) {
+              windowTabs.setGroupOwn(group, {
+                ...(groupName === undefined ? {} : { name: groupName }),
+                ...(project === undefined ? {} : { project }),
+              });
             }
             // A group made of the right side's tabs alone has them as its one side.
             const onLeft = asked.some(({ side }) => side !== 1);

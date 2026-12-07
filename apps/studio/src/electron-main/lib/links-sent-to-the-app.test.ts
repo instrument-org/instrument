@@ -82,6 +82,14 @@ const SENT: [string, string][] = [
     "instrument://files?path=instrument%3A%2F%2Ffile%2F~%2Fwireframes%2Fboard.html%3Fframe%3D3&path=~%2Fwireframes%2Fnotes.md&group=Board",
   ],
   [
+    "files in a group from a working folder",
+    "instrument://files?path=~%2Fwireframes%2Fcheckout-3.html&group=Checkout%20redesign&cwd=~%2Fcode%2Fshop",
+  ],
+  [
+    "files in a group in a named project",
+    "instrument://files?path=~%2Fwireframes%2Fcheckout-3.html&group=Checkout%20redesign&project=Shop",
+  ],
+  [
     "sides from home",
     "instrument://files?left=~%2FProjects%2Fpricing%2Fdraft.md&right=~%2FProjects%2Fpricing%2Fsources%2F&right=https%3A%2F%2Fwww.zendesk.com%2Fpricing&right=instrument%3A%2F%2Fchat%2Fc_8f2k&group=Pricing%20check",
   ],
@@ -106,6 +114,7 @@ async function open(url: string) {
       isDownloaded: no,
       isRefused: no,
       keepPage: (id) => Promise.resolve(`/Users/sam/Downloads/${id}.html`),
+      projects: () => Promise.resolve([]),
       placeOf: (hostPath) =>
         Promise.resolve(hostPath.endsWith("/") ? "folder" : "other"),
     },

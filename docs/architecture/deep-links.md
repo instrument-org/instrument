@@ -21,7 +21,7 @@ Inside the window, a link to the website's open page carrying an address of a no
 | `instrument://settings/<name>` | the settings section (`settings/models`) |
 | `instrument://screen/<name>` | one of `SCREENS` in [`instrument-screens.ts`](../../apps/studio/src/shared/instrument-screens.ts) |
 | `instrument://file/<absolute path>?<query>#<fragment>` | a file in its viewer, or a folder in Files; a page's file at the place its query and fragment name |
-| `instrument://files?path=<path>&path=<path>&group=<word>` | a tab group: each file or folder as `file/` opens one, each web page and each screen a chat, app, task or `screen/` address names, up to 20, in tabs of their own; `left=` and `right=` in place of `path=` put a tab on that side; `group` names the tab group they belong in |
+| `instrument://files?path=<path>&path=<path>&group=<word>` | a tab group: each file or folder as `file/` opens one, each web page and each screen a chat, app, task or `screen/` address names, up to 20, in tabs of their own; `left=` and `right=` in place of `path=` put a tab on that side; `group` names the tab group they belong in; `project` and `cwd` say which project a group they make is in |
 | `instrument://open?path=<path>&group=<word>` | the same as `files`: `open` is the website's word (`instrument.work/open`), which agents guess for it |
 | `instrument://page/<id>/<token>` | a copy of the page hosted at `https://<id>.instrument.page/<token>/`, kept in Downloads |
 | `instrument://new?text=<words>&project=<id>` | a new chat's draft with the words in it |
@@ -57,6 +57,13 @@ A tab group's name (`GroupOwn.name`) is the one thing anyone gives a group; its 
 A later link naming the group joins the group with that name in any window, the one up last of several (`windowWithGroupNamed` in [`tab-showing.ts`](../../apps/studio/src/electron-main/windows/tab-showing.ts) picks the window, which picks the group). A path already a tab there comes up; each other goes at the end of the group's right side, or its one side, and the first of them comes up and lights. The group comes up and keeps its place in the list. With no group open under the name (closed, or never made), the link makes a new group with that name. A build that predates the parameter ignores it and opens a new group, as it would without it. Files dropped on the window from outside are a drag, not a hand-over, and open as a new group in drop order.
 
 An agent usually links a file again because it has just rewritten it, and every viewer already follows its file. A page in its file tab is watched and reloads when written, keeping its place on the page. Markdown, text and code pull a write into the editor, watching only while their tab is up and catching up in one pull when it comes up. An image, a video, a PDF and the other viewers take the file at a URL carrying its modified time, which a tab behind another holds still until it comes up again, so coming up is when a write shows. Each watch looks about once a second, so a link sent the moment a file is written can show the old version for up to that second before the new one replaces it.
+
+
+## The project a link's group is in
+
+A `files` link may say which project a group it makes is in, so an agent working outside the app files its tabs where the person keeps that work (`projectOfFilesLink` in [`outside-links.ts`](../../apps/studio/src/electron-main/lib/outside-links.ts)). `project` names one by its id or its name, whatever its case (`projectOfLink`). `cwd` is the folder the agent that wrote the link worked in, which the open-in-instrument skill sends on every link: the project whose folder on this computer, primary or other, holds it is the one, the closest of several, so an agent in `~/code/shop/web` files under a project with `~/code/shop` among its folders without knowing projects exist. A named project wins over the folder, and the folder decides where the name matches no project in use. A folder holding the home folder names nothing, since every agent's work is in it, and a retired project is named by nothing. Where neither names one, the group is in no project, as before.
+
+The project is main's to read, since only main lists the projects with their folders here, and goes to the window as the id on the `openGroup` ask. A group the link makes is in it, and a link joining a group by name picks one of that name in the project before one elsewhere; a group joined is never moved. A link that opens one thing alone with no group makes no group and files nothing.
 
 ## Tabs on a side, web pages and chats
 

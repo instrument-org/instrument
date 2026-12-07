@@ -194,9 +194,19 @@ export type OutsideLink =
   | ({ kind: "file" } & FileLink)
   /**
    * The tabs to open, in the order written, and how many past the cap were
-   * left; `group` is the name of the tab group they belong in.
+   * left; `group` is the name of the tab group they belong in, `project` the
+   * project a group they make is in, by its id or name, and `cwd` the folder
+   * the agent that wrote the link worked in, which names that project where
+   * `project` does not.
    */
-  | { group?: string; kind: "files"; notOpened: number; tabs: OutsideTab[] }
+  | {
+      cwd?: string;
+      group?: string;
+      kind: "files";
+      notOpened: number;
+      project?: string;
+      tabs: OutsideTab[];
+    }
   | { kind: "new"; project?: string; words: string }
   /**
    * A hosted page by its id, the label of its `<id>.instrument.page` host,
@@ -377,7 +387,9 @@ function pageOf(
  * path, with its own query and fragment the place in its page. Each tab is opened once, up to `OUTSIDE_FILES_MAX`; what is past
  * the cap is counted for the person to be told, and a value that is none of
  * those counts for nothing. A `group` parameter is the name of the tab
- * group they belong in (`plainGroupName`).
+ * group they belong in (`plainGroupName`), a `project` parameter the project
+ * a group they make is in, by its id or name, read the same way, and a `cwd`
+ * parameter the folder the agent that wrote the link worked in, as written.
  */
 function filesOf(
   params: URLSearchParams,
@@ -403,8 +415,12 @@ function filesOf(
     return undefined;
   }
   const group = plainGroupName(params.get("group") ?? "");
+  const project = plainGroupName(params.get("project") ?? "");
+  const cwd = params.get("cwd")?.trim();
   return {
+    ...(cwd === undefined || cwd === "" ? {} : { cwd }),
     ...(group === undefined ? {} : { group }),
+    ...(project === undefined ? {} : { project }),
     kind: "files",
     notOpened: Math.max(0, tabs.length - OUTSIDE_FILES_MAX),
     tabs: tabs.slice(0, OUTSIDE_FILES_MAX),

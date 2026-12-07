@@ -23,12 +23,15 @@ export type AppWindowAsk =
    * that side of the group, each side's first up. An address is a screen's
    * route or a web page's. With a `group`, the name of the group a link put
    * them in, they join the group with that name instead, where there is
-   * one, and a group they make takes the name.
+   * one, and a group they make takes the name. `project` is the id of the
+   * project a group they make is in, which also picks among groups of that
+   * name the one in it.
    */
   | {
       group?: string;
       hrefs: string[];
       left?: string[];
+      project?: string;
       right?: string[];
       type: "openGroup";
     }
@@ -96,19 +99,22 @@ const isFilesHref = (href: string) => /^\/files(?:[?#]|$)/.test(href);
  * stood among the asks. One alone is a screen (`openScreen`), which a tab
  * already showing it brings forward, unless the link named a group
  * (`named`, or one an `openGroup` among the asks carries), which keeps even
- * one in its group. Everything else stays as it was: a chat is never in the
- * group, and comes forward where it is open.
+ * one in its group. The group is in `project` where one is given, or one an
+ * `openGroup` among the asks carries. Everything else stays as it was: a
+ * chat is never in the group, and comes forward where it is open.
  */
 export function outsideOpensOf(
   asked: readonly AppWindowAsk[],
   named?: string,
+  project?: string,
 ): AppWindowAsk[] {
-  const word =
-    named ??
-    asked.find(
-      (ask): ask is Extract<AppWindowAsk, { type: "openGroup" }> =>
-        ask.type === "openGroup" && ask.group !== undefined,
-    )?.group;
+  const groupAsks = asked.filter(
+    (ask): ask is Extract<AppWindowAsk, { type: "openGroup" }> =>
+      ask.type === "openGroup",
+  );
+  const word = named ?? groupAsks.find((ask) => ask.group !== undefined)?.group;
+  const inProject =
+    project ?? groupAsks.find((ask) => ask.project !== undefined)?.project;
   const sides = {
     hrefs: [] as string[],
     left: [] as string[],
@@ -149,6 +155,7 @@ export function outsideOpensOf(
     ...(word === undefined ? {} : { group: word }),
     hrefs: sides.hrefs,
     ...(sides.left.length === 0 ? {} : { left: sides.left }),
+    ...(inProject === undefined ? {} : { project: inProject }),
     ...(sides.right.length === 0 ? {} : { right: sides.right }),
     type: "openGroup",
   };

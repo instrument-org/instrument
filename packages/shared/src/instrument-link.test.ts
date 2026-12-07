@@ -534,6 +534,20 @@ describe("outsideLinkOf", () => {
       });
     });
 
+    it("reads the project a group is in and the folder the link was written from", () => {
+      expect(
+        outsideLinkOf(
+          "instrument://files?path=%2Fa.md&project=%20Site%20%20guides%20&cwd=~%2Fcode%2Fshop",
+        ),
+      ).toEqual({
+        cwd: "~/code/shop",
+        kind: "files",
+        notOpened: 0,
+        project: "Site guides",
+        tabs: pathTabs("/a.md"),
+      });
+    });
+
     it.each([
       ["empty", ""],
       ["only spaces", "%20%20"],

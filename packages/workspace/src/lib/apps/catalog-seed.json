@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T18:10:49.917Z",
-  "entriesHash": "84802deef80493eb",
+  "revision": "2026-12-07T18:15:00.117Z",
+  "entriesHash": "ad968b1693ef7fa3",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -1612,10 +1612,16 @@
           "name": "Asana REST API",
           "endpoint": "https://app.asana.com/api/1.0",
           "auth": "pat",
+          "keyName": "personal access token",
           "keyPage": "https://app.asana.com/0/my-apps",
           "keySteps": "Create a personal access token, name it Instrument, and copy it."
         }
       ],
+      "apiGuide": {
+        "conventions": "- Every response wraps its result in `data`, and every write takes its fields wrapped the same way: `{\"data\": {\"name\": \"...\"}}`.\n- A record comes back compact (`gid`, `name`, `resource_type`) unless `opt_fields` names more: `opt_fields=name,due_on,completed,assignee.name,projects.name,permalink_url`.\n- Ids are `gid` strings. Most lists need a workspace: read `GET /workspaces` once and reuse its `gid`.\n- `due_on` is a date (`2026-09-01`); `due_at` is ISO 8601 UTC. `completed_since=now` lists only tasks not yet completed.\n- Link a task in a reply by its `permalink_url`.",
+        "endpoints": "- `GET /users/me`: the token's user, with `workspaces`.\n- `GET /workspaces`: the workspaces and organizations the user is in.\n- `GET /tasks`: needs `assignee` with `workspace` (`assignee=me&workspace={gid}`), or one of `project`, `section`, `tag`. `completed_since`, `modified_since`.\n- `GET /tasks/{gid}`: one task. `GET /tasks/{gid}/subtasks`, `GET /tasks/{gid}/stories` (its comments and history).\n- `GET /projects`: `workspace={gid}`, `archived=false`. `GET /projects/{gid}/sections`, `GET /sections/{gid}/tasks`.\n- `GET /workspaces/{gid}/typeahead`: `resource_type=task|project|user|tag` and `query`, to find something by name.\n- `GET /workspaces/{gid}/tasks/search`: `text`, `assignee.any`, `projects.any`, `completed`, `due_on.before`. Paid plans only; a 402 means use the lists above.\n- `POST /tasks`: `{\"data\": {\"name\": \"...\", \"workspace\": \"{gid}\", \"assignee\": \"me\", \"due_on\": \"...\", \"notes\": \"...\", \"projects\": [\"{gid}\"]}}`.\n- `PUT /tasks/{gid}`: change fields, `{\"data\": {\"completed\": true}}` to complete it.\n- `POST /tasks/{gid}/stories`: `{\"data\": {\"text\": \"...\"}}` adds a comment.\n- `POST /tasks/{gid}/addProject`: `{\"data\": {\"project\": \"{gid}\", \"section\": \"{gid}\"}}`.\n\nPagination: `limit` (1 to 100) and `offset`; a response with more carries `next_page.offset` to send back.\n\nRate limits: 150 requests a minute on a free workspace, 1500 on a paid one. A 429 names how long to wait in `Retry-After` (seconds).",
+        "test": "/users/me"
+      },
       "macBundleIds": ["com.electron.asana"],
       "home": "https://app.asana.com",
       "category": "tasks",

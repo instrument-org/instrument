@@ -90,7 +90,7 @@ export function ProjectPageHead({
           />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h1 className="truncate font-serif text-3xl leading-none font-normal tracking-[-0.03em] text-(--project-tint-ink)">
+          <h1 className="truncate font-serif text-3xl leading-tight font-normal tracking-[-0.03em] text-(--project-tint-ink)">
             {project.name}
           </h1>
           {folder !== undefined && (

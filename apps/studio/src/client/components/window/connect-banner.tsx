@@ -197,7 +197,7 @@ function WaitingAppStrip({
     waiting.status === "needs-sign-in" &&
     (waiting.connection?.connectedAt !== undefined ||
       waiting.connection?.error !== undefined);
-  const action = isSignedOut ? "Sign in" : "Connect";
+  const action = isSignedOut ? "Reconnect" : "Connect";
   return (
     <div className={PAGE_STRIP}>
       <span className="flex shrink-0">
@@ -211,13 +211,11 @@ function WaitingAppStrip({
       <OfferLine
         sentence={
           isSignedOut
-            ? `Sign in to ${waiting.name} again to use it in your chats`
+            ? `Reconnect ${waiting.name} to use it in your chats`
             : `Connect ${waiting.name} to use it in your chats`
         }
         short={
-          isSignedOut
-            ? `Sign in to ${waiting.name} again`
-            : `Connect ${waiting.name}`
+          isSignedOut ? `Reconnect ${waiting.name}` : `Connect ${waiting.name}`
         }
       />
       <div className="flex shrink-0 items-center gap-1.5">

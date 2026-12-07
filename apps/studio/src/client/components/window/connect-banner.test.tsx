@@ -392,7 +392,7 @@ describe("the strip over a waiting app's site", () => {
     expect(store.get(signInsDueAtom).get("notion")).toBe("app");
   });
 
-  it("asks to sign in again where the service signed the app out", async () => {
+  it("asks to reconnect where the service signed the app out", async () => {
     mocks.apps.mockResolvedValue({
       apps: [
         {
@@ -410,11 +410,9 @@ describe("the strip over a waiting app's site", () => {
     banner("https://www.notion.so/workspace");
 
     expect(
-      await screen.findByText(
-        "Sign in to Notion again to use it in your chats",
-      ),
+      await screen.findByText("Reconnect Notion to use it in your chats"),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reconnect" })).toBeTruthy();
   });
 
   it("opens the page of one waiting on a key without starting a sign-in", async () => {

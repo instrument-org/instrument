@@ -132,18 +132,18 @@ export function screenIdentity(
       };
     }
     // The plain bubble the Chats list wears: one chat is one of those. A
-    // branch wears the branch instead.
+    // branch wears the branch instead, and a chat on a schedule the clock.
     case "chat":
     case "chatLink":
     case "chatOfSession": {
       const title = chatTitleOf(screen, chatTitles);
       return {
-        icon:
-          screen.kind === "chat" ? (
-            <ChatGlyph chat={screen.chat} className="size-3.5" />
-          ) : (
-            <ChatCircleIcon className="size-3.5" />
-          ),
+        icon: (
+          <ChatGlyph
+            chat={screen.kind === "chat" ? screen.chat : undefined}
+            className="size-3.5"
+          />
+        ),
         location: { kind: "chat", title },
         title,
       };

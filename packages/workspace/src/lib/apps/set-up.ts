@@ -1,5 +1,6 @@
 import {
   type AppCatalogEntry,
+  type AppWay,
   catalogEndpointNeedsClient,
   catalogEntryForApp,
   getAppCatalog,
@@ -23,6 +24,7 @@ import {
 } from "./store";
 import { runAppTest } from "./test-app";
 import { bundledMacAppHere } from "./mac-app";
+import { catalogWays } from "./ways";
 import {
   catalogKeyWayIn,
   catalogSignInKind,
@@ -238,6 +240,30 @@ export function directoryKeyWay(
     guidePlaceholdersLeft(manifest, guideSkeleton(manifest, entry)).length === 0
     ? { keyName: keyWay.keyName }
     : undefined;
+}
+
+/**
+ * The ways to connect a service besides the sign-in it is first reached by,
+ * as its page lists them under that sign-in: the key the directory lists
+ * for it, its site, and then a chat. Empty for a service first reached any
+ * other way, or with nothing but a chat beside its sign-in.
+ */
+export function catalogOtherWays(
+  entry: AppCatalogEntry,
+): Pick<AppWay, "id" | "label" | "line">[] {
+  const [first, ...rest] = catalogWays(entry);
+  if (first?.id !== "sign-in") {
+    return [];
+  }
+  const others = rest.filter(
+    (way) =>
+      (way.id === "token" && directoryKeyWay(entry) !== undefined) ||
+      way.id === "site",
+  );
+  const agent = rest.find((way) => way.id === "agent");
+  return others.length === 0 || agent === undefined
+    ? []
+    : [...others, agent].map(({ id, label, line }) => ({ id, label, line }));
 }
 
 /**

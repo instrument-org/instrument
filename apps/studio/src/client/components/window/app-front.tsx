@@ -86,6 +86,7 @@ import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { UserIcon } from "@phosphor-icons/react/User";
 import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -1137,7 +1138,7 @@ function AppSetUp({
       },
     }),
   );
-  const setUpByKey = useMutation(
+  const setUpOnWay = useMutation(
     rpcClient.apps.setUp.mutationOptions({
       onError: (error) => {
         toast.error(`Couldn’t set up ${name}`, { cause: error });
@@ -1151,12 +1152,12 @@ function AppSetUp({
       },
     }),
   );
-  const isSwitching = switchWay.isPending || setUpByKey.isPending;
+  const isSwitching = switchWay.isPending || setUpOnWay.isPending;
   const chooseKey = () => {
     if (app) {
       switchWay.mutate({ slug, to: "token" });
     } else if (entry) {
-      setUpByKey.mutate({ way: "token", slug: entry.slug });
+      setUpOnWay.mutate({ way: "token", slug: entry.slug });
     }
   };
   // A sign-in that failed leaves the key as the likely way in, so it is the
@@ -1191,7 +1192,7 @@ function AppSetUp({
           ? `Add ${keyName}s from ${name}`
           : keyName === "key"
             ? `Add a key from ${name}`
-            : `Add a ${name} ${keyName}`
+            : `Add ${withArticle(name)} ${keyName}`
         : asksGoAhead && !isBundled
           ? `Allow ${name} to run on ${osConventions().thisComputer}`
           : app.status === "stale"
@@ -1238,8 +1239,12 @@ function AppSetUp({
     ) : (
       gets
     );
+  // Before anything is set up, the ways beside the sign-in are listed under
+  // the card, the key among them.
+  const otherWays = app === undefined ? (entry?.otherWays ?? []) : [];
   const switchLink =
     canSwitch &&
+    otherWays.length === 0 &&
     !keyAfterFailure &&
     !isConnecting &&
     waitingIn === undefined ? (
@@ -1291,125 +1296,183 @@ function AppSetUp({
       />
     ) : undefined;
   return (
-    <AskCard
-      end={
-        isConnecting ? (
-          <Button disabled size="sm" variant="brand">
-            Connecting…
-          </Button>
-        ) : keyAfterFailure ? (
-          <div className="flex items-center gap-1.5">
-            <ConnectControls
-              kind="sign-in"
-              label="Try again"
-              name={name}
-              primary={false}
-              slug={slug}
-            />
+    <>
+      <AskCard
+        end={
+          isConnecting ? (
+            <Button disabled size="sm" variant="brand">
+              Connecting…
+            </Button>
+          ) : keyAfterFailure ? (
+            <div className="flex items-center gap-1.5">
+              <ConnectControls
+                kind="sign-in"
+                label="Try again"
+                name={name}
+                primary={false}
+                slug={slug}
+              />
+              <Button
+                disabled={isSwitching}
+                onClick={chooseKey}
+                size="sm"
+                variant="brand"
+              >
+                Use {theKey}
+              </Button>
+            </div>
+          ) : signInKind !== undefined ? (
+            controls
+          ) : asksForKey ? undefined : isBundled && runs ? (
+            runs
+          ) : isBundled && isFailed ? (
+            <div className="flex items-center gap-1.5">
+              <Button
+                onClick={() => {
+                  openPrivacySettings.mutate({ pane: privacyPaneForApp(name) });
+                }}
+                size="sm"
+                variant="outline"
+              >
+                {/* oxlint-disable-next-line studio/no-os-words -- a Mac app's page shows only on a Mac */}
+                Open System Settings
+              </Button>
+              <ConnectControls
+                kind="run"
+                label="Try again"
+                name={name}
+                slug={slug}
+              />
+            </div>
+          ) : runs ? undefined : app ? (
+            <div className="flex items-center gap-1.5">
+              {isFailed ? fixButton : null}
+              {tryAgain}
+            </div>
+          ) : entry ? (
             <Button
-              disabled={isSwitching}
-              onClick={chooseKey}
+              onClick={() => {
+                connect(entry);
+              }}
               size="sm"
               variant="brand"
             >
-              Use {theKey}
+              Connect
             </Button>
-          </div>
-        ) : signInKind !== undefined ? (
-          controls
-        ) : asksForKey ? undefined : isBundled && runs ? (
+          ) : undefined
+        }
+        line={
+          switchLink ? (
+            <>
+              {line}
+              {switchLink}
+            </>
+          ) : (
+            line
+          )
+        }
+        title={title}
+      >
+        {asksForKey ? (
+          <ConnectControls
+            alongside={
+              rejectedKey ? (
+                <>
+                  {tryAgain}
+                  {fixButton}
+                </>
+              ) : undefined
+            }
+            kind="key"
+            name={name}
+            slug={slug}
+          />
+        ) : runs && !isBundled ? (
           runs
-        ) : isBundled && isFailed ? (
-          <div className="flex items-center gap-1.5">
-            <Button
-              onClick={() => {
-                openPrivacySettings.mutate({ pane: privacyPaneForApp(name) });
-              }}
-              size="sm"
-              variant="outline"
-            >
-              {/* oxlint-disable-next-line studio/no-os-words -- a Mac app's page shows only on a Mac */}
-              Open System Settings
-            </Button>
-            <ConnectControls
-              kind="run"
-              label="Try again"
-              name={name}
-              slug={slug}
-            />
-          </div>
-        ) : runs ? undefined : app ? (
-          <div className="flex items-center gap-1.5">
-            {isFailed ? fixButton : null}
-            {tryAgain}
-          </div>
-        ) : entry ? (
-          <Button
-            onClick={() => {
-              connect(entry);
-            }}
-            size="sm"
-            variant="brand"
-          >
-            Connect
-          </Button>
-        ) : undefined
-      }
-      line={
-        switchLink ? (
-          <>
-            {line}
-            {switchLink}
-          </>
-        ) : (
-          line
-        )
-      }
-      title={title}
-    >
-      {asksForKey ? (
-        <ConnectControls
-          alongside={
-            rejectedKey ? (
-              <>
-                {tryAgain}
-                {fixButton}
-              </>
-            ) : undefined
-          }
-          kind="key"
-          name={name}
-          slug={slug}
-        />
-      ) : runs && !isBundled ? (
-        runs
-      ) : isFailed && app.connection?.error ? (
-        <details className="text-xs text-muted-foreground">
-          <summary className="w-fit cursor-default hover:text-foreground">
-            Details
-          </summary>
-          <div className="group/detail relative mt-2 rounded-lg bg-muted/60 px-3 py-2 select-text">
-            <pre className="max-h-32 scrollbar-thin scrollbar-color overflow-auto scroll-fade-y pr-7 font-mono text-xs leading-5 wrap-break-word whitespace-pre-wrap text-foreground/80">
-              {app.connection.error}
-            </pre>
-            {/* `focus-within` as well as hover: the button stays in the tab
+        ) : isFailed && app.connection?.error ? (
+          <details className="text-xs text-muted-foreground">
+            <summary className="w-fit cursor-default hover:text-foreground">
+              Details
+            </summary>
+            <div className="group/detail relative mt-2 rounded-lg bg-muted/60 px-3 py-2 select-text">
+              <pre className="max-h-32 scrollbar-thin scrollbar-color overflow-auto scroll-fade-y pr-7 font-mono text-xs leading-5 wrap-break-word whitespace-pre-wrap text-foreground/80">
+                {app.connection.error}
+              </pre>
+              {/* `focus-within` as well as hover: the button stays in the tab
               order while it is transparent. */}
-            <div className="absolute top-2 right-2 opacity-0 group-hover/detail:opacity-100 focus-within:opacity-100">
-              <CopyButton
-                className={blockToolbarButtonClassName}
-                iconSize={12}
-                onCopy={async () => {
-                  await navigator.clipboard.writeText(
-                    app.connection?.error ?? "",
-                  );
-                }}
-                tooltip="Copy"
-              />
+              <div className="absolute top-2 right-2 opacity-0 group-hover/detail:opacity-100 focus-within:opacity-100">
+                <CopyButton
+                  className={blockToolbarButtonClassName}
+                  iconSize={12}
+                  onCopy={async () => {
+                    await navigator.clipboard.writeText(
+                      app.connection?.error ?? "",
+                    );
+                  }}
+                  tooltip="Copy"
+                />
+              </div>
             </div>
-          </div>
-        </details>
+          </details>
+        ) : null}
+      </AskCard>
+      {otherWays.length > 0 && entry ? (
+        <OtherWays
+          disabled={isConnecting || isSwitching}
+          onChoose={(way) => {
+            if (way === "agent") {
+              askAgent(`Connect ${appMentionToken({ name, slug })}`);
+            } else {
+              setUpOnWay.mutate({ slug: entry.slug, way });
+            }
+          }}
+          ways={otherWays}
+        />
       ) : null}
-    </AskCard>
+    </>
+  );
+}
+
+/**
+ * The ways to connect a service besides the one its card offers, a row
+ * each, pressed anywhere.
+ */
+function OtherWays({
+  disabled,
+  onChoose,
+  ways,
+}: {
+  disabled: boolean;
+  onChoose: (way: string) => void;
+  ways: { id: string; label: string; line: string }[];
+}) {
+  return (
+    <section className="mt-6">
+      <h2 className="px-1 text-[13px] leading-5 font-medium text-muted-foreground">
+        Other ways to connect
+      </h2>
+      <div className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card">
+        {ways.map((way) => (
+          <button
+            className="flex w-full items-center gap-3 px-5 py-3 text-left first:rounded-t-2xl last:rounded-b-2xl not-disabled:hover:bg-muted/50 disabled:opacity-50"
+            disabled={disabled}
+            key={way.id}
+            onClick={() => {
+              onChoose(way.id);
+            }}
+            type="button"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm">{way.label}</span>
+              <span className="block text-[13px] leading-5 text-muted-foreground">
+                {way.line}
+              </span>
+            </span>
+            <CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

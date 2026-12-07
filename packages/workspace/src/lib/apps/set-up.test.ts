@@ -18,6 +18,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { createMemoryAppsConfig } from "./memory-config";
 import {
+  catalogOtherWays,
   directoryKeyWay,
   setUpAgainIfUnreachable,
   setUpFromDirectory,
@@ -268,6 +269,18 @@ describe("a key beside the sign-in", () => {
     // Linear's key has no page to make it.
     expect(named("linear")).toBeUndefined();
     expect(named("github")).toEqual({ keyName: "token" });
+  });
+
+  it("is listed with the site and a chat as the other ways to connect", () => {
+    const ids = (slug: string) => {
+      const entry = getAppCatalog().find(
+        (candidate) => candidate.slug === slug,
+      );
+      return entry && catalogOtherWays(entry).map((way) => way.id);
+    };
+    expect(ids("github")).toEqual(["token", "site", "agent"]);
+    // Reached by a command first, which has no sign-in to stand beside.
+    expect(ids("obsidian")).toEqual([]);
   });
 
   it("sets the app up on the key, and keeps it there on another Connect", async () => {

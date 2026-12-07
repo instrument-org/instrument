@@ -70,6 +70,7 @@ export function ConnectControls({
   kind,
   label,
   name,
+  onOtherWays,
   primary = true,
   onStarted,
   runs,
@@ -88,6 +89,8 @@ export function ConnectControls({
   /** The button's words, where they differ from what it does by default. */
   label?: string;
   name: string;
+  /** Shows the ways to connect besides the sign-in, from its menu. */
+  onOtherWays?: (() => void) | undefined;
   /** Whether a sign-in's button is lit as the one to press next. */
   primary?: boolean;
   /** Called once `startsIn` has been acted on. */
@@ -326,6 +329,7 @@ export function ConnectControls({
                 fixRef.current.getClientRects().length === 0,
             );
           }}
+          onOtherWays={onOtherWays}
           onStart={signIn}
           variant={primary ? "brand" : "outline"}
           waiting={waitingIn !== undefined}

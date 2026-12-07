@@ -691,7 +691,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     type: "api",
   };
 
-  function render(apps: unknown[], keyName = "token") {
+  function render(apps: unknown[], keyName = "token", otherWays?: unknown[]) {
     const { onToApps, wrap } = setUp(apps);
     served.catalog = [
       {
@@ -703,6 +703,7 @@ describe("a service that takes a key as well as a sign-in", () => {
         interfaces: [],
         keyWay: { keyName },
         name: "GitHub",
+        ...(otherWays && { otherWays }),
         signInKind: "sign-in",
         slug: "github",
         tagline: "",
@@ -726,6 +727,22 @@ describe("a service that takes a key as well as a sign-in", () => {
       expect(served.mutations).toContainEqual([
         "apps.setUp",
         { way: "token", slug: "github" },
+      ]);
+    });
+  });
+
+  it("lists a service's other ways under its card and sets it up on the one pressed", async () => {
+    render([], "token", [
+      { id: "token", label: "Use a token", line: "Paste a token." },
+      { id: "site", label: "Use the website", line: "Sign in on github.com." },
+    ]);
+    expect(await screen.findByText("Other ways to connect")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /instead/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Use the website/ }));
+    await waitFor(() => {
+      expect(served.mutations).toContainEqual([
+        "apps.setUp",
+        { slug: "github", way: "site" },
       ]);
     });
   });

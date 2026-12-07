@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T18:15:00.117Z",
-  "entriesHash": "ad968b1693ef7fa3",
+  "revision": "2026-12-07T18:21:35.799Z",
+  "entriesHash": "7dfb0392d31ad260",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -1614,7 +1614,7 @@
           "auth": "pat",
           "keyName": "personal access token",
           "keyPage": "https://app.asana.com/0/my-apps",
-          "keySteps": "Create a personal access token, name it Instrument, and copy it."
+          "keySteps": "Name the token Instrument and agree to the API terms."
         }
       ],
       "apiGuide": {

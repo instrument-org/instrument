@@ -417,7 +417,8 @@ function ConnectRow({
 }) {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
   const drawn = useAppsBySlug().get(row.slug);
-  const askedIn = useContext(WindowContext)?.chatId;
+  const appWindow = useContext(WindowContext);
+  const askedIn = appWindow?.chatId;
   const live =
     status === "open" ||
     status === "waiting" ||
@@ -449,6 +450,16 @@ function ConnectRow({
         fix={fix}
         kind={kind === "none" ? "sign-in" : kind}
         name={row.name}
+        {...(app?.hasOtherWays && {
+          onOtherWays: () => {
+            appWindow?.openScreen(`/apps/${row.slug}`, {
+              gesture: "split",
+              ...(askedIn !== undefined && {
+                from: { chat: askedIn, kind: "chat" },
+              }),
+            });
+          },
+        })}
         primary={lit}
         slug={row.slug}
       />

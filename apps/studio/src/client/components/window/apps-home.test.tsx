@@ -115,6 +115,7 @@ const figma: RPCOutput["apps"]["catalogByMeaning"][number] = {
   icon: undefined,
   interfaces: [],
   name: "Figma",
+  otherWays: [],
   signInKind: "sign-in",
   slug: "figma",
   tagline: "Design files, components, and variables.",

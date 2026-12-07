@@ -77,6 +77,7 @@ import {
   catalogSignInKind,
   catalogWayIn,
   connectedElsewhere,
+  catalogOtherWays,
   directoryKeyWay,
   setUpAgainIfUnreachable,
   setUpFromDirectory,
@@ -200,6 +201,8 @@ const AppListItemBaseSchema = z.object({
   keys: z.array(AppKeySchema),
   /** Not connected on any computer since it was set up: Your apps leaves it out, and its service's page finds it. */
   neverConnected: z.boolean().optional(),
+  /** Its page offers another way to connect it than the sign-in it waits on. */
+  hasOtherWays: z.boolean().optional(),
   /** The signed-in web app, for the page's primary action. */
   home: z.string().optional(),
   /** The app's own icon, else its Mac app's for a local server that drives one, else the directory's; drawn in place of the site's. */
@@ -420,6 +423,10 @@ const list = base.output(AppListSchema).handler(async () => {
           hasCredential: getAppCredentials(app.slug).length > 0,
           keys: shownKeys(app.slug, app.manifest),
           ...(app.neverConnected && { neverConnected: true }),
+          ...(app.neverConnected &&
+            (app.manifest.type === "api" || app.manifest.type === "mcp") &&
+            entry !== undefined &&
+            directoryKeyWay(entry) !== undefined && { hasOtherWays: true }),
           home: appHomeFor(app.slug, app.manifest),
           ...(await iconFor(app)),
           name: shownAppName(app.name, entry?.name),
@@ -734,6 +741,8 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     signInKind: catalogSignInKind(way),
     // The key its card offers instead of that sign-in, where it lists one.
     ...(keyWay && { keyWay }),
+    // What its page lists under that sign-in before anything is set up.
+    otherWays: catalogOtherWays(entry),
   };
 }
 

@@ -54,6 +54,7 @@ export function SignInButton({
   onCancel,
   onCopyLink,
   onMenuOpen,
+  onOtherWays,
   onStart,
   size = "sm",
   variant = "outline",
@@ -74,6 +75,8 @@ export function SignInButton({
    */
   onCopyLink?: () => void;
   onMenuOpen?: () => void;
+  /** Shows the ways to connect besides this sign-in; without it the menu has no such item. */
+  onOtherWays?: (() => void) | undefined;
   onStart: (where: SignInDestination) => void;
   size?: "default" | "sm" | "xs";
   variant?: "brand" | "default" | "ghost" | "outline";
@@ -183,6 +186,14 @@ export function SignInButton({
                   <LinkIcon className="size-4" />
                   Copy sign-in link
                 </DropdownMenuItem>
+              ) : null}
+              {onOtherWays ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={onOtherWays}>
+                    Other Ways to Connect
+                  </DropdownMenuItem>
+                </>
               ) : null}
               {fix ? (
                 <>

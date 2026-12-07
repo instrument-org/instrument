@@ -5,6 +5,7 @@ import {
 import { errAsync, type ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";
+import { type Schedule } from "../schemas/schedule";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
@@ -82,5 +83,40 @@ export function setChatModel(
   return ChatWrites.setting(chatId, sessionId, {
     field: "model",
     value: modelURI,
+  });
+}
+
+/**
+ * The chat's schedule and when it was set, from the `schedule` setting on
+ * the chat's own session; nothing for a chat with none.
+ */
+export async function chatSchedule(
+  chatId: ChatId,
+): Promise<{ at: Date; schedule: Schedule } | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const settings = await ChatReads.settings({ chatId, sessionId });
+  const setting = settings.isOk() ? settings.value.schedule : undefined;
+  return setting?.value
+    ? { at: setting.at, schedule: setting.value }
+    : undefined;
+}
+
+/** Sets when the chat runs by itself, or takes its schedule off with `null`. */
+export function setChatSchedule(
+  chatId: ChatId,
+  schedule: null | Schedule,
+): ResultAsync<void, TypedError.NotFound | TypedError.Storage> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return errAsync(
+      new TypedError.NotFound(`Chat ${chatId} has no session of its own`),
+    );
+  }
+  return ChatWrites.setting(chatId, sessionId, {
+    field: "schedule",
+    value: schedule,
   });
 }

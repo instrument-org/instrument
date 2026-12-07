@@ -82,6 +82,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
   }
 
   switch (part.type) {
+    case "data-scheduledRun": {
+      return `<data-scheduledRun by="${part.data.by}" />`;
+    }
     case "data-pageTakeover": {
       return `<data-pageTakeover ${part.data.stage}="${part.data.tab}" />`;
     }

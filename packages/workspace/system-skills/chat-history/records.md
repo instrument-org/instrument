@@ -24,6 +24,7 @@ A chat's folder holds JSON Lines files, one record per line, with `t` naming the
   - `starred`: whether it is starred
   - `title`: its title, in `value.text`; `value.auto` is true while the app may still rename it
   - `project`: its project id, a key of the `projects` store, or `null` for none
+  - `schedule`: when it runs by itself: `name`, `rule` (a JSCalendar recurrence), `paused` and `runsOn` (the device that runs it), or `null` for none
   - `unread`: `new` or `marked` (the user marked it) while unread, `null` once read
 - `blobs/`: bytes a tool returned, which its part names in a `blob` field (`sha256-<hex>.<ext>`).
   - `derived-sha256-<hex>-<how>`: an image as a request sends it, made once from the bytes `<hex>` names, so every later request sends the same bytes.

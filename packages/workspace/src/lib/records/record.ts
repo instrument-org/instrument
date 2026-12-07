@@ -1,6 +1,8 @@
 import { ModelChoiceSchema } from "@instrument-org/ai-gateway";
 import { z } from "zod";
 
+import { ScheduleSchema } from "../../schemas/schedule";
+
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AnswerGivenSchema, AskRecordSchema } from "../../schemas/ask";
 import { Session } from "../../schemas/session";
@@ -234,6 +236,11 @@ const SettingRecordSchema = z.discriminatedUnion("field", [
   settingSchema("model", z.string().min(1)),
   /** What the person chose for that model; `null` is its defaults. */
   settingSchema("choice", ModelChoiceSchema.nullable()),
+  /**
+   * When the chat runs by itself, set on the chat's own session; `null` is
+   * no schedule.
+   */
+  settingSchema("schedule", ScheduleSchema.nullable()),
 ]);
 
 export type SettingRecord = z.output<typeof SettingRecordSchema>;

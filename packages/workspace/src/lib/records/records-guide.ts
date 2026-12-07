@@ -49,6 +49,8 @@ const SETTING_FIELDS = {
   title:
     "its title, in `value.text`; `value.auto` is true while the app may still rename it",
   project: "its project id, a key of the `projects` store, or `null` for none",
+  schedule:
+    "when it runs by itself: `name`, `rule` (a JSCalendar recurrence), `paused` and `runsOn` (the device that runs it), or `null` for none",
   unread:
     "`new` or `marked` (the user marked it) while unread, `null` once read",
 } satisfies Record<SettingField, string>;

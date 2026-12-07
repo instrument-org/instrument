@@ -476,6 +476,12 @@ export interface WorkspaceConfig {
    */
   maySuggestNextMessage?: () => boolean;
   /**
+   * Whether this computer runs scheduled chats, which the agent's
+   * `instrument chats schedule` and its line in the system information
+   * follow. Absent means it doesn't.
+   */
+  mayScheduleChats?: () => boolean;
+  /**
    * Whether the person lets the chat's agent hear what they did in the app
    * (`lib/actions/`): the note on each message they type and
    * `instrument activity`. Absent means it may.

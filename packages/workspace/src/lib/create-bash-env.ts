@@ -127,6 +127,7 @@ import { createRgCommand, RG_COMMAND } from "./shell-commands/rg";
 import { createWindowCommand } from "./shell-commands/window";
 import { WINDOW_COMMAND } from "../model-text/commands/window-command";
 import { TASK_COMMAND } from "../model-text/commands/task-command";
+import { SCHEDULED_CHATS_LINE } from "../model-text/commands/schedule-command";
 import { createTaskCommand } from "./shell-commands/task";
 import {
   createUvCommand,
@@ -787,9 +788,16 @@ export function computerCommandsText(): string {
         .filter((name) => !listed.has(name)),
     ),
   ].sort();
-  return added.length > 0
-    ? `Your shell on this computer also has ${added.map((name) => `\`${name}\``).join(", ")}.`
-    : "";
+  return [
+    added.length > 0
+      ? `Your shell on this computer also has ${added.map((name) => `\`${name}\``).join(", ")}.`
+      : "",
+    getWorkspaceConfig().mayScheduleChats?.() === true
+      ? SCHEDULED_CHATS_LINE
+      : "",
+  ]
+    .filter((line) => line !== "")
+    .join(" ");
 }
 
 export function createBashDescription() {

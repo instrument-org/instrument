@@ -69,6 +69,7 @@ const ROW_FIELDS = [
   "title",
   "titled",
   "project",
+  "schedule",
   "unread",
   "unreadByUser",
   "updatedAt",

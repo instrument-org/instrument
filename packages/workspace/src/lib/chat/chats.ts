@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
 import { type QuestionAsk } from "../../schemas/chat-state";
+import { ScheduleSchema } from "../../schemas/schedule";
 import { type Session } from "../../schemas/session";
 import { SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -149,6 +150,8 @@ export const ChatSchema = z.object({
   titleByApp: z.boolean(),
   /** The project's id, from the session record; absent when it is filed under none. */
   project: z.string().optional(),
+  /** When the chat runs by itself, from its `schedule` setting; absent when it has none. */
+  schedule: ScheduleSchema.optional(),
   /** Whether something in the chat has not been looked at: the mark on its session record. */
   unread: z.boolean(),
   /** Whether the user set that mark themselves, which holds until they come back to the chat. */
@@ -795,6 +798,7 @@ async function chatFor(
     titleByApp: session.titleByApp === true,
     titled: !isUntitledChatSessionTitle(session.title),
     ...(session.project ? { project: session.project } : {}),
+    ...(session.schedule ? { schedule: session.schedule } : {}),
     unread: session.unreadAt !== undefined,
     unreadByUser: session.unreadByUser === true,
     // When anything last happened: the session's own stamp moves when a turn

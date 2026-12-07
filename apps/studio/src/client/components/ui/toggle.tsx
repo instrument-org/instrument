@@ -28,22 +28,6 @@ const toolbarSurface = tv({
   },
 });
 
-function toolbarClassName({
-  className,
-  pressed,
-}: {
-  className?: string;
-  pressed: boolean;
-}) {
-  return cn(
-    toggleSharedChrome,
-    toolbarSurface({ pressed }),
-    pressed &&
-      "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
-    className,
-  );
-}
-
 const toggleVariants = tv({
   base: cn(
     toggleSharedChrome,
@@ -84,4 +68,4 @@ function Toggle({
   );
 }
 
-export { Toggle, toggleVariants, toolbarClassName };
+export { Toggle, toggleVariants };

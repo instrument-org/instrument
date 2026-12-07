@@ -42,7 +42,10 @@ import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { destinationsOf, useFileRowRuns } from "@/client/hooks/use-open-target";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
-import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
+import {
+  TOOLBAR_CONTROL_CLASSNAME,
+  TOOLBAR_ICON_BUTTON_CLASSNAME,
+} from "@/client/components/toolbar-control";
 import { rpcClient } from "@/client/rpc/client";
 import {} from "@instrument-org/workspace/client";
 import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react/ArrowElbowDownLeft";
@@ -107,7 +110,6 @@ import {
   contextMenuComponents,
   dropdownMenuComponents,
 } from "./ui/menu-components";
-import { toolbarClassName } from "./ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 // The editor and everything under it (Milkdown, CodeMirror's languages) load
@@ -880,21 +882,10 @@ function richViewName(
   }
 }
 
-const fileViewerHeaderActionClassName = toolbarClassName({
-  className: "h-7 gap-1.5 px-2 text-xs has-[>svg]:px-2",
-  pressed: false,
-});
-
-const fileViewerHeaderIconActionClassName = toolbarClassName({
-  className: "size-7",
-  pressed: false,
-});
-
-const fileViewerHeaderMenuTriggerClassName = toolbarClassName({
-  className:
-    "size-7 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
-  pressed: false,
-});
+const fileViewerHeaderActionClassName = cn(
+  TOOLBAR_CONTROL_CLASSNAME,
+  "h-7 gap-1.5 px-2 text-xs has-[>svg]:px-2",
+);
 
 export function FileViewer({
   atPage,
@@ -1223,11 +1214,7 @@ export function FileViewer({
               <Button
                 {...(isInRow ? folded.triggerProps : {})}
                 aria-label="More actions"
-                className={
-                  isInRow
-                    ? TOOLBAR_ICON_BUTTON_CLASSNAME
-                    : fileViewerHeaderMenuTriggerClassName
-                }
+                className={TOOLBAR_ICON_BUTTON_CLASSNAME}
                 size="icon-sm"
                 variant="ghost"
               >
@@ -1471,8 +1458,8 @@ export function ContentViewer({
  * back to back every time a file is opened, so any difference between them
  * reads as the name jumping the moment the viewer takes over.
  *
- * Where the format's viewer opens a toolbar, that row closes the band of chrome
- * and this one carries no stroke. The registry is asked rather than the tree,
+ * Where the format's viewer opens a toolbar, neither row carries a stroke, and
+ * the file starts under the toolbar. The registry is asked rather than the tree,
  * so the answer holds from the first frame -- including in the placeholder,
  * which knows the path and nothing else yet.
  */
@@ -1501,8 +1488,8 @@ function FileViewerHeader({
   const dragProps = useFileDrag(hostPath ? { hostPath } : undefined);
 
   return (
-    // `h-10 px-2` matches `ViewerToolbar`, which some viewers render right
-    // below this, so the two rows read as one band.
+    // `h-10` matches `ViewerToolbar`, which some viewers render right below
+    // this, so the two rows read as one band.
     <div
       className={cn(
         "@container flex h-10 min-w-0 shrink-0 items-center gap-2 px-2",
@@ -1539,7 +1526,7 @@ function FileViewerHeader({
         {actions}
         {onClose && (
           <Button
-            className={fileViewerHeaderIconActionClassName}
+            className={TOOLBAR_ICON_BUTTON_CLASSNAME}
             onClick={onClose}
             size="icon-sm"
             variant="ghost"

@@ -177,24 +177,24 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
           open={railOpen}
         />
         {deck && (
-          <>
-            <ViewerPageControl
-              count={deck.slideCount}
-              label="slide"
-              onPageChange={(page) => {
-                goToSlide(page - 1);
-              }}
-              page={slideIndex + 1}
-            />
-            <ViewerZoomControl
-              isFit={isFit}
-              onFit={fit}
-              onZoomChange={selectZoom}
-              zoom={zoom}
-            />
-          </>
+          <ViewerPageControl
+            count={deck.slideCount}
+            label="slide"
+            onPageChange={(page) => {
+              goToSlide(page - 1);
+            }}
+            page={slideIndex + 1}
+          />
         )}
         <ViewerToolbarSpacer />
+        {deck && (
+          <ViewerZoomControl
+            isFit={isFit}
+            onFit={fit}
+            onZoomChange={selectZoom}
+            zoom={zoom}
+          />
+        )}
         <ViewerFindControl
           activeMatch={activeMatch}
           matchCount={matches.length}

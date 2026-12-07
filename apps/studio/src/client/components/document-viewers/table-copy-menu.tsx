@@ -1,3 +1,4 @@
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 
 import { Button } from "../ui/button";
@@ -7,7 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { toolbarClassName } from "../ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { type TableCopyFormat } from "./table-clipboard";
 import { TABLE_COPY_ALTERNATES } from "./table-copy-formats";
@@ -28,10 +28,7 @@ export function TableCopyMenu({
           <DropdownMenuTrigger asChild>
             <Button
               aria-label="Copy table"
-              className={toolbarClassName({
-                className: "size-7",
-                pressed: false,
-              })}
+              className={TOOLBAR_ICON_BUTTON_CLASSNAME}
               size="icon-sm"
               variant="ghost"
             >

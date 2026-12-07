@@ -86,33 +86,15 @@ export function ZoomLevelMenu({
   zoom: number;
 }) {
   const levels = (
-    <>
-      {onFit && (
-        <DropdownMenuCheckboxItem checked={isFit} onClick={onFit}>
-          Fit width
-        </DropdownMenuCheckboxItem>
-      )}
-      {ZOOM_LEVELS.filter((level) => level >= min && level <= max).map(
-        (level) => (
-          <DropdownMenuCheckboxItem
-            checked={!isFit && Math.abs(level - zoom) < 0.001}
-            key={level}
-            onClick={() => {
-              onSelect(level);
-            }}
-          >
-            {Math.round(level * 100)}%
-            {namesResetKey && level === 1 ? (
-              <DropdownMenuShortcut>
-                {formatAcceleratorText(
-                  WINDOW_MENU_SHORTCUTS.actualSize.accelerator,
-                )}
-              </DropdownMenuShortcut>
-            ) : null}
-          </DropdownMenuCheckboxItem>
-        ),
-      )}
-    </>
+    <ZoomLevelItems
+      isFit={isFit}
+      max={max}
+      min={min}
+      namesResetKey={namesResetKey}
+      onFit={onFit}
+      onSelect={onSelect}
+      zoom={zoom}
+    />
   );
 
   // A menu already inside an open menu has to be a submenu of it rather than a
@@ -152,6 +134,59 @@ export function ZoomLevelMenu({
         {levels}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * The rows of {@link ZoomLevelMenu}: fit width where there is one, then each
+ * fixed level in range, the current one ticked. Exported for a zoom whose
+ * readout opens a menu with rows of its own above these.
+ */
+export function ZoomLevelItems({
+  isFit = false,
+  max,
+  min,
+  namesResetKey = false,
+  onFit,
+  onSelect,
+  zoom,
+}: {
+  isFit?: boolean;
+  max: number;
+  min: number;
+  namesResetKey?: boolean;
+  onFit?: () => void;
+  onSelect: (zoom: number) => void;
+  zoom: number;
+}) {
+  return (
+    <>
+      {onFit && (
+        <DropdownMenuCheckboxItem checked={isFit} onClick={onFit}>
+          Fit width
+        </DropdownMenuCheckboxItem>
+      )}
+      {ZOOM_LEVELS.filter((level) => level >= min && level <= max).map(
+        (level) => (
+          <DropdownMenuCheckboxItem
+            checked={!isFit && Math.abs(level - zoom) < 0.001}
+            key={level}
+            onClick={() => {
+              onSelect(level);
+            }}
+          >
+            {Math.round(level * 100)}%
+            {namesResetKey && level === 1 ? (
+              <DropdownMenuShortcut>
+                {formatAcceleratorText(
+                  WINDOW_MENU_SHORTCUTS.actualSize.accelerator,
+                )}
+              </DropdownMenuShortcut>
+            ) : null}
+          </DropdownMenuCheckboxItem>
+        ),
+      )}
+    </>
   );
 }
 

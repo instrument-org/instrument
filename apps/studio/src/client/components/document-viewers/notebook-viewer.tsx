@@ -27,6 +27,7 @@ import { NotebookHtml } from "./notebook-html";
 import { FindScrollMarks, useRangeMarks } from "../find-scroll-marks";
 import { useFindHighlights } from "./use-find-highlights";
 import {
+  ViewerCount,
   ViewerFindControl,
   ViewerToolbar,
   ViewerToolbarSpacer,
@@ -245,10 +246,10 @@ function NotebookDocument({ text }: { text: string }) {
       <style>{styleSheet}</style>
 
       <ViewerToolbar>
-        <span className="px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+        <ViewerCount>
           {notebook.cells.length.toLocaleString(displayLocale)}{" "}
           {notebook.cells.length === 1 ? "cell" : "cells"}
-        </span>
+        </ViewerCount>
         <ViewerToolbarSpacer />
         <ViewerFindControl
           activeMatch={activeMatch}

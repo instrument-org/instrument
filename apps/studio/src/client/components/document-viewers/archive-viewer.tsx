@@ -13,8 +13,6 @@ import {
   FileTypeIcon,
 } from "../extend/file-system-icons";
 import { FileLoading } from "../file-loading";
-import { OpenTargetIcon } from "../open-target-icon";
-import { Button } from "../ui/button";
 import { readArchiveEntries } from "./archive";
 import {
   archiveTree,
@@ -23,6 +21,7 @@ import {
   visibleRows,
 } from "./archive-tree";
 import {
+  ViewerCount,
   ViewerFindControl,
   ViewerToolbar,
   ViewerToolbarSpacer,
@@ -127,14 +126,14 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
   return (
     <>
       <ViewerToolbar>
-        <span className="min-w-0 truncate px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+        <ViewerCount>
           {root.fileCount.toLocaleString(displayLocale)}{" "}
           {root.fileCount === 1 ? "item" : "items"}
           {/* Sizes are what the archive says about itself, which is exactly
               what a compression bomb overstates, so the total is labeled as a
               claim rather than presented as a measurement. */}
           {` · ${formatBytes(root.size)} unpacked`}
-        </span>
+        </ViewerCount>
         <ViewerToolbarSpacer />
         <ExtractButton file={file} />
         <ViewerFindControl
@@ -267,16 +266,13 @@ function ExtractButton({ file }: { file: ViewerFile }) {
   }
   const label = isMacOS() ? "Extract" : control.openLabel;
   return (
-    <Button
-      className="h-7 gap-1.5 px-2 text-xs"
+    <button
+      className="flex h-7 min-w-0 shrink-0 items-center rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset hover:bg-foreground/5 hover:text-foreground"
       onClick={control.open}
-      size="sm"
       type="button"
-      variant="ghost"
     >
-      <OpenTargetIcon className="size-4" file={file} />
       <span className="truncate">{label}</span>
-    </Button>
+    </button>
   );
 }
 

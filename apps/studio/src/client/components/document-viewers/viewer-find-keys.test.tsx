@@ -49,14 +49,14 @@ describe("Find Next in a file viewer", () => {
     expect(screen.getByLabelText("Document").textContent).toBe("match 2");
     findAgain(false);
     expect(screen.getByLabelText("Document").textContent).toBe("match 1");
-    expect(screen.queryByPlaceholderText("Find in document")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText("Document"));
   });
 
-  it("opens find when there is no query", () => {
+  it("puts the keyboard in the search field when there is no query", () => {
     renderWithProviders(<Viewer initialQuery="" />);
     screen.getByLabelText("Document").focus();
     findAgain(true);
-    expect(screen.getByPlaceholderText("Find in document")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByPlaceholderText("Search"));
     expect(screen.getByLabelText("Document").textContent).toBe("match 0");
   });
 });

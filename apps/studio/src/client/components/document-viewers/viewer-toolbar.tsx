@@ -1,134 +1,131 @@
-import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import { FieldKeys } from "@/client/components/field-keys";
+import {
+  TOOLBAR_FIELD_CLASSNAME,
+  TOOLBAR_ICON_BUTTON_CLASSNAME,
+} from "@/client/components/toolbar-control";
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { useFindTarget } from "@/client/hooks/use-find-target";
 import { displayLocale } from "@/client/lib/display-locale";
+import { formatAcceleratorText } from "@/client/lib/format-accelerator";
+import { leaveField } from "@/client/lib/keyboard-home";
 import {
   type PictureChord,
   setViewerZoomKeys,
 } from "@/client/lib/picture-keys";
 import { cn } from "@/client/lib/utils";
 import { MAX_ZOOM, MIN_ZOOM } from "@/client/lib/zoom-levels";
-import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
+import { WINDOW_MENU_SHORTCUTS } from "@/shared/window-shortcuts";
 import { steppedZoom } from "@/shared/zoom";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
+import { MinusIcon } from "@phosphor-icons/react/Minus";
+import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
-import { FindRow } from "../find-row";
 import { ThumbnailsIcon } from "../icons/thumbnails-icon";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { toolbarClassName } from "../ui/toggle";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
-import { ZoomLevelMenu, ZoomStepperControl } from "../zoom-controls";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
+import { ZoomLevelItems } from "../zoom-controls";
 
-const actionClassName = toolbarClassName({
-  className: "size-7",
-  pressed: false,
-});
+// The row folds against its own width, search first: below 32rem the search
+// field is its icon, and below 24rem zoom is its percentage with a menu.
+// Each class names its width in full, since Tailwind reads class names from
+// the source as written.
 
-const openableClassName =
-  "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground";
+/** Words in the row: a count, and a table's name before it. */
+const ROW_WORDS_CLASSNAME =
+  "min-w-0 truncate px-1 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums";
 
 /**
- * Find lives behind a popover in every viewer rather than in the toolbar
- * itself, so the toolbar stays the same width at every panel size and the
- * narrow artifact panel does not have to drop it. The popover is the card the
- * browser's find opens over a page, at the same width, around the same
- * {@link FindRow}.
+ * The row over a file, on the ground of the bar above it with no line
+ * between, in the bar's shapes: 28px plain icons, and the field's box for a
+ * number, a percentage or a search. Left is where you are in the file (the
+ * thumbnails, the page, a count), then `ViewerToolbarSpacer`, then what you do
+ * to the view: zoom, actions, and a search last.
+ *
+ * Declares a container so the controls inside fold against the row's own
+ * width. A side is resizable and the window is zoomable, so a viewport
+ * breakpoint would be measuring the wrong thing.
+ *
+ * It wears `viewer-chrome-stroke` with the hairline taken off, since that
+ * class is what a file's thumbnail hides the viewer's chrome rows by.
  */
-export function ViewerFindControl({
-  activeMatch,
-  matchCount,
-  onNextMatch,
-  onPreviousMatch,
-  onQueryChange,
-  query,
-}: {
-  activeMatch: number;
-  matchCount: number;
-  onNextMatch: () => void;
-  onPreviousMatch: () => void;
-  onQueryChange: (query: string) => void;
-  query: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const openFind = () => {
-    setOpen(true);
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  };
-  // The popover is portalled out of the viewer, so a press with the caret
-  // already in its field is the viewer's too.
-  useFindTarget({
-    anchor: triggerRef,
-    // The query outlives a popover closed with Escape, so Cmd+G steps through
-    // its matches with or without the popover up, and opens find when there
-    // is nothing to step through.
-    findAgain: (forward) => {
-      if (matchCount === 0) {
-        openFind();
-      } else if (forward) {
-        onNextMatch();
-      } else {
-        onPreviousMatch();
-      }
-    },
-    holdsKeyboard: () => document.activeElement === inputRef.current,
-    openFind,
-  });
-
-  useEffect(() => {
-    if (open) {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    }
-  }, [open]);
-
+export function ViewerToolbar({ children }: { children: ReactNode }) {
   return (
-    <Popover onOpenChange={setOpen} open={open}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <Button
-              aria-label="Find in document"
-              ref={triggerRef}
-              className={toolbarClassName({
-                className: cn("size-7", openableClassName),
-                pressed: false,
-              })}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <MagnifyingGlassIcon className="size-4" />
-            </Button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent className="flex items-center gap-2">
-          Find in document
-          <ShortcutKeys accelerator={WINDOW_SHORTCUTS.findInPage.accelerator} />
-        </TooltipContent>
-      </Tooltip>
-      <PopoverContent align="end" className="w-90 p-1.5">
-        <FindRow
-          activeMatch={activeMatch + 1}
-          inputRef={inputRef}
-          matchCount={matchCount}
-          onClose={() => {
-            onQueryChange("");
-            setOpen(false);
-          }}
-          onNextMatch={onNextMatch}
-          onPreviousMatch={onPreviousMatch}
-          onQueryChange={onQueryChange}
-          placeholder="Find in document"
-          query={query}
-        />
-      </PopoverContent>
-    </Popover>
+    <div className="@container/viewer-toolbar relative flex h-10 shrink-0 items-center gap-1.5 bg-card px-1.5 shadow-none! viewer-chrome-stroke select-none in-data-headless:bg-background">
+      {children}
+    </div>
+  );
+}
+
+export function ViewerToolbarSpacer() {
+  return <div className="flex-1" />;
+}
+
+/** Words at the row's start saying how much the file has: "12 cells". */
+export function ViewerCount({ children }: { children: ReactNode }) {
+  return <span className={ROW_WORDS_CLASSNAME}>{children}</span>;
+}
+
+/**
+ * How many rows a table has, leading its row: "3 rows", or "2 of 3 rows"
+ * while a filter hides some (`shown`), after the table's name where it has one.
+ */
+export function ViewerRowCount({
+  note,
+  shown,
+  title,
+  total,
+}: {
+  note?: string;
+  shown?: number;
+  title?: string;
+  total: number;
+}) {
+  return (
+    <ViewerCount>
+      {title && <span className="text-foreground">{title}</span>}
+      {title && " · "}
+      {shown === undefined
+        ? total.toLocaleString(displayLocale)
+        : `${shown.toLocaleString(displayLocale)} of ${total.toLocaleString(displayLocale)}`}{" "}
+      {total === 1 ? "row" : "rows"}
+      {note ? ` (${note})` : ""}
+    </ViewerCount>
+  );
+}
+
+export function ViewerRailToggle({
+  onToggle,
+  open,
+}: {
+  onToggle: () => void;
+  open: boolean;
+}) {
+  return (
+    <ToolbarTooltip label={open ? "Hide thumbnails" : "Show thumbnails"}>
+      <button
+        aria-pressed={open}
+        className={cn(
+          TOOLBAR_ICON_BUTTON_CLASSNAME,
+          "aria-pressed:bg-foreground/8 aria-pressed:text-foreground",
+        )}
+        onClick={onToggle}
+        type="button"
+      >
+        <ThumbnailsIcon className="size-4" />
+      </button>
+    </ToolbarTooltip>
   );
 }
 
@@ -169,30 +166,27 @@ export function ViewerPageControl({
 
   return (
     <div className="flex items-center gap-0.5">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            aria-label={`Previous ${label}`}
-            className={cn(
-              actionClassName,
-              "@max-[360px]/viewer-toolbar:hidden",
-            )}
-            disabled={page <= 1}
-            onClick={() => {
-              onPageChange(page - 1);
-            }}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <CaretLeftIcon className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Previous {label}</TooltipContent>
-      </Tooltip>
-      <Input
+      <ToolbarTooltip label={`Previous ${label}`}>
+        <button
+          className={cn(
+            TOOLBAR_ICON_BUTTON_CLASSNAME,
+            "@max-[360px]/viewer-toolbar:hidden",
+          )}
+          disabled={page <= 1}
+          onClick={() => {
+            onPageChange(page - 1);
+          }}
+          type="button"
+        >
+          <CaretLeftIcon className="size-4" />
+        </button>
+      </ToolbarTooltip>
+      <input
         aria-label={`Current ${label}`}
-        size="xs"
-        className="w-11 px-1 text-center text-xs tabular-nums"
+        className={cn(
+          TOOLBAR_FIELD_CLASSNAME,
+          "w-10 px-1 text-center text-[13px] text-foreground tabular-nums outline-none",
+        )}
         inputMode="numeric"
         onBlur={(event) => {
           commit(event.target.value);
@@ -217,132 +211,42 @@ export function ViewerPageControl({
         }}
         value={draft ?? String(page)}
       />
-      <span className="px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+      <span className="px-1 text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
         / {count}
       </span>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            aria-label={`Next ${label}`}
-            className={cn(
-              actionClassName,
-              "@max-[360px]/viewer-toolbar:hidden",
-            )}
-            disabled={page >= count}
-            onClick={() => {
-              onPageChange(page + 1);
-            }}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <CaretRightIcon className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Next {label}</TooltipContent>
-      </Tooltip>
-    </div>
-  );
-}
-
-export function ViewerRailToggle({
-  onToggle,
-  open,
-}: {
-  onToggle: () => void;
-  open: boolean;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          aria-label={open ? "Hide thumbnails" : "Show thumbnails"}
-          className={toolbarClassName({ className: "size-7", pressed: open })}
-          onClick={onToggle}
-          size="icon-sm"
-          variant="ghost"
+      <ToolbarTooltip label={`Next ${label}`}>
+        <button
+          className={cn(
+            TOOLBAR_ICON_BUTTON_CLASSNAME,
+            "@max-[360px]/viewer-toolbar:hidden",
+          )}
+          disabled={page >= count}
+          onClick={() => {
+            onPageChange(page + 1);
+          }}
+          type="button"
         >
-          <ThumbnailsIcon className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>
-        {open ? "Hide thumbnails" : "Show thumbnails"}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
- * The row of document controls beneath the file viewer's own header. Same
- * height as that header (`h-10` in both) and no rule between them, so the two
- * read as one band of chrome. Being the last row of that band, this is the one
- * that carries the hairline closing it; the header defers to it for every
- * format the viewer registry marks as having a toolbar.
- *
- * Groups are spaced apart rather than ruled apart: the zoom stepper is a single
- * bounded control and the rest are ghost buttons, so gaps alone carry the
- * grouping without stacking a second set of vertical lines onto it.
- *
- * Under the header its controls sit high, tucked against it; in a viewer with
- * no header of its own (its actions in a tab's row above) it is a row by
- * itself, and they are centered in it.
- *
- * Declares a container so the controls inside can collapse against the panel's
- * own width. The artifact panel is resizable and the window is zoomable, so a
- * viewport breakpoint would be measuring the wrong thing.
- */
-export function ViewerToolbar({ children }: { children: ReactNode }) {
-  return (
-    <div className="@container/viewer-toolbar flex h-10 shrink-0 items-center gap-3 px-2 pb-3 viewer-chrome-stroke select-none in-data-headless:pb-0">
-      {children}
+          <CaretRightIcon className="size-4" />
+        </button>
+      </ToolbarTooltip>
     </div>
   );
 }
 
-export function ViewerToolbarSpacer() {
-  return <div className="flex-1" />;
-}
-
 /**
- * How many rows a table has, leading its toolbar: "3 rows", or "2 of 3 rows"
- * while a filter hides some (`shown`), after the table's name where it has one.
- */
-export function ViewerRowCount({
-  note,
-  shown,
-  title,
-  total,
-}: {
-  note?: string;
-  shown?: number;
-  title?: string;
-  total: number;
-}) {
-  return (
-    <span className="min-w-0 truncate px-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-      {title && <span className="text-foreground">{title}</span>}
-      {title && " · "}
-      {shown === undefined
-        ? total.toLocaleString(displayLocale)
-        : `${shown.toLocaleString(displayLocale)} of ${total.toLocaleString(displayLocale)}`}{" "}
-      {total === 1 ? "row" : "rows"}
-      {note ? ` (${note})` : ""}
-    </span>
-  );
-}
-
-/**
- * The app's zoom stepper, with its readout opened up into a menu of fixed
- * levels. `onFit` is optional because not every format has a meaningful
+ * − [n%] +, the percentage opening a menu of fixed levels. Folded, it is the
+ * percentage alone with a caret, and its menu leads with Zoom In and Zoom
+ * Out. `onFit` is optional because not every format has a meaningful
  * fit-to-width (a spreadsheet does not).
  *
  * `min`/`max` default to the range the level menu offers; a format whose engine
- * clamps to its own range passes that instead, so the stepper stops where the
+ * clamps to its own range passes that instead, so the steps stop where the
  * document actually stops.
  *
  * `isFit` marks fit-width as the current selection. Fit is a mode that survives
  * container resizes, not a one-off jump to a level, so the menu has to show
  * which of the two the document is on; the readout stays a percentage because
- * that is still what the stepper would move from.
+ * that is still what a step would move from.
  */
 export function ViewerZoomControl({
   isFit = false,
@@ -381,15 +285,18 @@ export function ViewerZoomControl({
       }
     };
   });
+  // Whether the steps were folded away when the menu opened, which then
+  // offers them itself.
+  const stepRef = useRef<HTMLButtonElement>(null);
+  const [isFolded, setFolded] = useState(false);
+  const stepClassName = cn(
+    TOOLBAR_ICON_BUTTON_CLASSNAME,
+    "@max-[24rem]/viewer-toolbar:hidden",
+  );
+
   return (
-    <ZoomStepperControl
-      canZoomIn={zoom < max}
-      canZoomOut={zoom > min}
-      // Leading the row, the stepper's own box edge is what has to land on the
-      // filename's column, not a glyph inset like the ghost buttons have.
-      className="first:ml-1.5"
-      onZoomIn={zoomIn}
-      onZoomOut={zoomOut}
+    <div
+      className="flex shrink-0 items-center gap-0.5"
       // The zoom chords zoom the document while the keyboard is in its viewer.
       ref={(element) =>
         element
@@ -398,19 +305,296 @@ export function ViewerZoomControl({
             })
           : undefined
       }
+    >
+      <ToolbarTooltip label="Zoom Out">
+        <button
+          className={stepClassName}
+          disabled={zoom <= min}
+          onClick={zoomOut}
+          ref={stepRef}
+          type="button"
+        >
+          <MinusIcon className="size-4" />
+        </button>
+      </ToolbarTooltip>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open) {
+            setFolded(stepRef.current?.checkVisibility?.() === false);
+          }
+        }}
+      >
+        <DropdownMenuTrigger
+          aria-label="Zoom"
+          className={cn(
+            TOOLBAR_FIELD_CLASSNAME,
+            "flex min-w-13 items-center justify-center gap-0.5 px-1.5 text-[13px] text-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:ring-foreground/25 data-[state=open]:[--field-fill:var(--card)]",
+          )}
+        >
+          {Math.round(zoom * 100)}%
+          <CaretDownIcon className="hidden size-3 text-muted-foreground @max-[24rem]/viewer-toolbar:block" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-36">
+          {isFolded && (
+            <>
+              <DropdownMenuItem
+                disabled={zoom >= max}
+                onSelect={(event) => {
+                  // Kept open, so the level shows as it steps.
+                  event.preventDefault();
+                  zoomIn();
+                }}
+              >
+                Zoom In
+                <DropdownMenuShortcut>
+                  {formatAcceleratorText(
+                    WINDOW_MENU_SHORTCUTS.zoomIn.accelerator,
+                  )}
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={zoom <= min}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  zoomOut();
+                }}
+              >
+                Zoom Out
+                <DropdownMenuShortcut>
+                  {formatAcceleratorText(
+                    WINDOW_MENU_SHORTCUTS.zoomOut.accelerator,
+                  )}
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <ZoomLevelItems
+            isFit={isFit}
+            max={max}
+            min={min}
+            onFit={onFit}
+            onSelect={onZoomChange}
+            zoom={zoom}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ToolbarTooltip label="Zoom In">
+        <button
+          className={stepClassName}
+          disabled={zoom >= max}
+          onClick={zoomIn}
+          type="button"
+        >
+          <PlusIcon className="size-4" />
+        </button>
+      </ToolbarTooltip>
+    </div>
+  );
+}
+
+/**
+ * A search in the row: a field with ⌘F at its end, last in the row. While it
+ * has words, `readout` sits at its end and `children` (the match arrows)
+ * follow it. Below the row's first fold it is its icon, and ⌘F or the icon
+ * opens the field in that place, over the controls before it, until the
+ * keyboard leaves it or Escape.
+ *
+ * Escape empties it and gives the keyboard back to the file. Where the search
+ * has matches to step through (`onStep`), Return steps to the next and
+ * Shift-Return the previous, as ⌘G and Shift-⌘G do with the keyboard anywhere
+ * in the file, which open the field while there are none (`canStep`).
+ */
+export function ViewerSearchField({
+  canStep = false,
+  children,
+  label,
+  onQueryChange,
+  onStep,
+  query,
+  readout,
+}: {
+  canStep?: boolean;
+  children?: ReactNode;
+  label: string;
+  onQueryChange: (query: string) => void;
+  onStep?: (forward: boolean) => void;
+  query: string;
+  readout?: string;
+}) {
+  // Asked for while folded to its icon. The field drawn in the row needs no
+  // asking, so this changes nothing there.
+  const [isOpen, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const openFind = () => {
+    // Drawn before it is focused: folded, it is not there to focus until then.
+    flushSync(() => {
+      setOpen(true);
+    });
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  };
+  useFindTarget({
+    anchor: inputRef,
+    ...(onStep
+      ? {
+          findAgain: (forward: boolean) => {
+            if (canStep) {
+              onStep(forward);
+            } else {
+              openFind();
+            }
+          },
+        }
+      : {}),
+    holdsKeyboard: () => document.activeElement === inputRef.current,
+    openFind,
+  });
+  const isSearched = query !== "";
+
+  return (
+    <>
+      <ToolbarTooltip chord="findInPage" label={label}>
+        <button
+          className={cn(
+            TOOLBAR_ICON_BUTTON_CLASSNAME,
+            "hidden",
+            !isOpen && "@max-[32rem]/viewer-toolbar:grid",
+            // Folded with words in it, it says a search is narrowing the file.
+            isSearched && "text-primary not-disabled:hover:text-primary",
+          )}
+          onClick={openFind}
+          type="button"
+        >
+          <MagnifyingGlassIcon className="size-4" />
+        </button>
+      </ToolbarTooltip>
+      <div
+        className={cn(
+          "flex min-w-0 shrink-0 items-center gap-0.5",
+          isOpen
+            ? "@max-[32rem]/viewer-toolbar:absolute @max-[32rem]/viewer-toolbar:inset-y-0 @max-[32rem]/viewer-toolbar:right-1.5 @max-[32rem]/viewer-toolbar:z-10 @max-[32rem]/viewer-toolbar:w-[min(18rem,calc(100%-0.75rem))] @max-[32rem]/viewer-toolbar:bg-inherit @max-[32rem]/viewer-toolbar:pl-1.5"
+            : "@max-[32rem]/viewer-toolbar:hidden",
+        )}
+        onBlur={(event) => {
+          if (
+            !(
+              event.relatedTarget instanceof Node &&
+              event.currentTarget.contains(event.relatedTarget)
+            )
+          ) {
+            setOpen(false);
+          }
+        }}
+      >
+        <label
+          className={cn(
+            TOOLBAR_FIELD_CLASSNAME,
+            "group/field flex w-44 min-w-0 items-center gap-1.5 px-2 text-[13px] text-foreground",
+            isOpen &&
+              "@max-[32rem]/viewer-toolbar:w-auto @max-[32rem]/viewer-toolbar:flex-1",
+          )}
+        >
+          <MagnifyingGlassIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          <input
+            aria-label={label}
+            className="h-full w-0 min-w-0 flex-1 bg-transparent text-ellipsis outline-none placeholder:text-muted-foreground"
+            onChange={(event) => {
+              onQueryChange(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && onStep && canStep) {
+                event.preventDefault();
+                onStep(!event.shiftKey);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                onQueryChange("");
+                setOpen(false);
+                leaveField(event.currentTarget);
+              }
+            }}
+            placeholder={label}
+            ref={inputRef}
+            spellCheck={false}
+            type="text"
+            value={query}
+          />
+          {isSearched ? (
+            readout && (
+              <span
+                aria-live="polite"
+                className="shrink-0 text-xs text-muted-foreground tabular-nums"
+              >
+                {readout}
+              </span>
+            )
+          ) : (
+            <FieldKeys className="static shrink-0 translate-y-0" />
+          )}
+        </label>
+        {isSearched && children}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Find in a file, as the row's search field: the match count at the field's
+ * end and the arrows after it while it has words.
+ */
+export function ViewerFindControl({
+  activeMatch,
+  matchCount,
+  onNextMatch,
+  onPreviousMatch,
+  onQueryChange,
+  query,
+}: {
+  activeMatch: number;
+  matchCount: number;
+  onNextMatch: () => void;
+  onPreviousMatch: () => void;
+  onQueryChange: (query: string) => void;
+  query: string;
+}) {
+  return (
+    <ViewerSearchField
+      canStep={matchCount > 0}
+      label="Search"
+      onQueryChange={onQueryChange}
+      onStep={(forward) => {
+        if (forward) {
+          onNextMatch();
+        } else {
+          onPreviousMatch();
+        }
+      }}
+      query={query}
       readout={
-        <ZoomLevelMenu
-          size="sm"
-          isFit={isFit}
-          max={max}
-          min={min}
-          onFit={onFit}
-          onSelect={onZoomChange}
-          zoom={zoom}
-        />
+        matchCount === 0 ? "No matches" : `${activeMatch + 1} of ${matchCount}`
       }
-      size="sm"
-      stepClassName="@max-[330px]/viewer-toolbar:hidden"
-    />
+    >
+      <ToolbarTooltip chord="findPrevious" label="Previous match">
+        <button
+          className={TOOLBAR_ICON_BUTTON_CLASSNAME}
+          disabled={matchCount === 0}
+          onClick={onPreviousMatch}
+          type="button"
+        >
+          <CaretUpIcon className="size-4" />
+        </button>
+      </ToolbarTooltip>
+      <ToolbarTooltip chord="findNext" label="Next match">
+        <button
+          className={TOOLBAR_ICON_BUTTON_CLASSNAME}
+          disabled={matchCount === 0}
+          onClick={onNextMatch}
+          type="button"
+        >
+          <CaretDownIcon className="size-4" />
+        </button>
+      </ToolbarTooltip>
+    </ViewerSearchField>
   );
 }

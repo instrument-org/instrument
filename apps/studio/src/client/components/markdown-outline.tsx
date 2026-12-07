@@ -20,8 +20,8 @@ import { useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { MarkdownFind } from "./markdown-find";
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "./toolbar-control";
 import { Button } from "./ui/button";
-import { toolbarClassName } from "./ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 // Layout px left between the top of the viewer and a heading jumped to, so it
@@ -452,8 +452,8 @@ function MarkdownOutline({
   );
 }
 
-// Sits over the trailing end of the first entry's row: `top-2.5` centers a
-// 24px button on a 28px entry that starts under the list's 8px of padding.
+// Sits over the trailing end of the first entry's row: `top-2` lines a 28px
+// button up with a 28px entry that starts under the list's 8px of padding.
 // Drawn on the surface it sits on, so whatever the list has scrolled under it
 // does not show through the glyph.
 function OutlineToggle({
@@ -472,13 +472,11 @@ function OutlineToggle({
       <TooltipTrigger asChild>
         <Button
           aria-label={label}
-          className={toolbarClassName({
-            className: cn(
-              "absolute top-2.5 right-2 size-6 bg-(--markdown-surface)",
-              className,
-            ),
-            pressed: false,
-          })}
+          className={cn(
+            TOOLBAR_ICON_BUTTON_CLASSNAME,
+            "absolute top-2 right-2 bg-(--markdown-surface)",
+            className,
+          )}
           onClick={onClick}
           size="icon-sm"
           variant="ghost"

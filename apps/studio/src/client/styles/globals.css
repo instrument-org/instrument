@@ -1385,10 +1385,11 @@ body {
 }
 
 /* Hairline closing the file viewer's chrome band, inset so it costs no height.
- * Worn by whichever row is last: the document toolbar where the format has one,
- * and the title row where it does not. Which of the two that is comes from the
- * viewer registry rather than from the shape of the rendered tree, so it does
- * not change under a document that is still loading. */
+ * Worn by the title row where the format has no toolbar. A toolbar wears it
+ * with the hairline off, so the file starts right under it. Whether a format
+ * has one comes from the viewer registry rather than from the shape of the
+ * rendered tree, so it does not change under a document that is still
+ * loading. */
 @utility viewer-chrome-stroke {
   /* Only the color is themed, so `box-shadow` is declared once here rather than
      restated per theme. */

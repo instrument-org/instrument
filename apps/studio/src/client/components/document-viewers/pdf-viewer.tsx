@@ -598,6 +598,7 @@ function PdfDocumentView({
           }}
           page={scrollState.currentPage}
         />
+        <ViewerToolbarSpacer />
         <ViewerZoomControl
           // `zoomLevel` is the level that was asked for and `currentZoomLevel`
           // the factor it resolved to, so fit-width is only visible in the
@@ -613,7 +614,6 @@ function PdfDocumentView({
           }}
           zoom={zoomState.currentZoomLevel}
         />
-        <ViewerToolbarSpacer />
         <ViewerFindControl
           activeMatch={searchState.activeResultIndex}
           matchCount={searchState.total}

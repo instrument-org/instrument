@@ -1,5 +1,4 @@
-import { FieldKeys } from "@/client/components/field-keys";
-import { useFindTarget } from "@/client/hooks/use-find-target";
+import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { guestBottomCorners } from "@/client/lib/guest-bottom-radius";
 import { logger } from "@/client/lib/logger";
@@ -54,9 +53,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { Input } from "../ui/input";
 import { MenuScrollArea } from "../ui/menu-scroll-area";
-import { toolbarClassName } from "../ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { AskButton } from "./ask-selection";
 import { tableClipboardItem, type TableCopyFormat } from "./table-clipboard";
@@ -65,6 +62,7 @@ import { TableCopyMenu } from "./table-copy-menu";
 import { useCopyShortcut } from "./use-copy-shortcut";
 import {
   ViewerRowCount,
+  ViewerSearchField,
   ViewerToolbar,
   ViewerToolbarSpacer,
 } from "./viewer-toolbar";
@@ -188,14 +186,6 @@ export function DataGrid({
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
-  const filterRef = useRef<HTMLInputElement>(null);
-  useFindTarget({
-    anchor: filterRef,
-    openFind: () => {
-      filterRef.current?.focus();
-      filterRef.current?.select();
-    },
-  });
   // Whether a copy of part of the grid carries the column names. On for the
   // formats that are unreadable without them, and a setting rather than a
   // second row of menu items, which is what the pair of Copy entries this
@@ -736,26 +726,19 @@ export function DataGrid({
           total={rows.length}
         />
         <ViewerToolbarSpacer />
-        <div className="group/field relative min-w-20 shrink">
-          <Input
-            aria-label="Filter rows"
-            className="w-40 max-w-full text-xs"
-            size="xs"
-            onChange={(event) => {
-              setGlobalFilter(event.target.value);
+        <div className="flex shrink-0 items-center gap-0.5">
+          <TableCopyMenu
+            onCopy={(format) => {
+              copyBlock(readTable(), format);
             }}
-            placeholder="Filter rows"
-            ref={filterRef}
-            value={globalFilter}
           />
-          {globalFilter === "" ? <FieldKeys className="right-1" /> : null}
+          <ColumnMenu columns={columns} table={table} />
         </div>
-        <TableCopyMenu
-          onCopy={(format) => {
-            copyBlock(readTable(), format);
-          }}
+        <ViewerSearchField
+          label="Filter rows"
+          onQueryChange={setGlobalFilter}
+          query={globalFilter}
         />
-        <ColumnMenu columns={columns} table={table} />
       </ViewerToolbar>
 
       {emptyState ? (
@@ -1220,10 +1203,7 @@ function ColumnMenu({
             <Button
               aria-label="Columns"
               disabled={columns.length === 0}
-              className={toolbarClassName({
-                className: "size-7",
-                pressed: false,
-              })}
+              className={TOOLBAR_ICON_BUTTON_CLASSNAME}
               size="icon-sm"
               variant="ghost"
             >

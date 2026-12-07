@@ -179,29 +179,29 @@ export function DocxViewer({
             the import itself, so it stays raised while a save re-imports the
             open document and the controls it is not changing stay put. */}
         {editor.documentLoadNonce > 0 && (
-          <>
-            <ViewerPageControl
-              count={Math.max(editor.totalPages, 1)}
-              onPageChange={(page) => {
-                revealPage({
-                  layout,
-                  pageIndex: page - 1,
-                  scrollElement,
-                  zoom,
-                });
-              }}
-              page={Math.min(currentPage, Math.max(editor.totalPages, 1))}
-            />
-            <ViewerZoomControl
-              isFit={isFit}
-              max={MAX_DOCX_ZOOM}
-              onFit={fit}
-              onZoomChange={selectZoom}
-              zoom={zoom}
-            />
-          </>
+          <ViewerPageControl
+            count={Math.max(editor.totalPages, 1)}
+            onPageChange={(page) => {
+              revealPage({
+                layout,
+                pageIndex: page - 1,
+                scrollElement,
+                zoom,
+              });
+            }}
+            page={Math.min(currentPage, Math.max(editor.totalPages, 1))}
+          />
         )}
         <ViewerToolbarSpacer />
+        {editor.documentLoadNonce > 0 && (
+          <ViewerZoomControl
+            isFit={isFit}
+            max={MAX_DOCX_ZOOM}
+            onFit={fit}
+            onZoomChange={selectZoom}
+            zoom={zoom}
+          />
+        )}
         <ViewerFindControl
           activeMatch={activeMatch}
           matchCount={matches.length}

@@ -225,15 +225,19 @@ export function relaunchViewOfWindows(
  * How a launch puts its window up, from the marker the restart before it
  * left: `undefined` for an ordinary launch. A marker that is old means this
  * launch is not the restart that wrote it. A window can be left hidden only
- * on macOS, where the Dock brings it back; elsewhere it comes back minimized,
- * so it can still be found.
+ * where something brings it back: macOS's Dock, or the tray icon where the
+ * app keeps running behind it; elsewhere it comes back minimized, so it can
+ * still be found.
  */
 export function relaunchViewOf({
+  keepsRunning = false,
   marker,
   now,
   platform,
   timings = IDLE_RESTART,
 }: {
+  /** Whether the app keeps running behind its tray icon (`keepRunning`). */
+  keepsRunning?: boolean;
   marker: { at: number; view: RelaunchView } | undefined;
   now: number;
   platform: NodeJS.Platform;
@@ -242,7 +246,7 @@ export function relaunchViewOf({
   if (!marker || now - marker.at > timings.relaunchFreshMs || now < marker.at) {
     return undefined;
   }
-  if (marker.view === "hidden" && platform !== "darwin") {
+  if (marker.view === "hidden" && platform !== "darwin" && !keepsRunning) {
     return "minimized";
   }
   return marker.view;

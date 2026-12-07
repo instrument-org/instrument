@@ -1111,8 +1111,9 @@ function ScheduledSection({
               {!schedule.paused &&
                 next !== undefined &&
                 ` · next ${runTimeWords(next, now)}`}
-              {elsewhere(schedule) !== undefined &&
-                ` · runs on ${elsewhere(schedule)}`}
+              {elsewhere(schedule) !== undefined && (
+                <> · runs on {elsewhere(schedule)}</>
+              )}
             </TooltipContent>
           </Tooltip>
           <ContextMenuContent>

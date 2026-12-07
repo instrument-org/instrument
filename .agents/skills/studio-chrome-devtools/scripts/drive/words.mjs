@@ -479,7 +479,7 @@ export function createWords(app, config = {}) {
         const bits = modifierBits(modifiers);
         await mouse("mouseMoved", point, { modifiers: bits });
         for (let press = 1; press <= count; press++) {
-          await mouse("mousePressed", point, { button, buttons: button === "right" ? 2 : 1, clickCount: press, modifiers: bits });
+          await mouse("mousePressed", point, { button, buttons: { middle: 4, right: 2 }[button] ?? 1, clickCount: press, modifiers: bits });
           await mouse("mouseReleased", point, { button, buttons: 0, clickCount: press, modifiers: bits });
         }
         const settled = await settle();

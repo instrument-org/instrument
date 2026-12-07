@@ -35,7 +35,7 @@ const RUNS_LISTED = 3;
 /** How often the bubble reads the clock again, so "next" moves on. */
 const CLOCK_MS = 30_000;
 
-export function useNow(): number {
+function useNow(): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => {
@@ -52,9 +52,7 @@ export function useNow(): number {
  * The computer a schedule runs on, by name, when it is another one: nothing
  * on its own computer, or before the answer comes.
  */
-export function useOtherComputer(
-  device: string | undefined,
-): string | undefined {
+function useOtherComputer(device: string | undefined): string | undefined {
   const { data } = useQuery(
     rpcClient.workspace.chats.scheduleComputer.queryOptions({
       input: device === undefined ? skipToken : { device },

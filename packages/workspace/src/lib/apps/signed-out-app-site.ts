@@ -56,9 +56,8 @@ export function signedOutAppAt(
 
 /**
  * The line an `agent-browser` result ends with when the tab the session last
- * drove is on the site of an app that needs the user to sign in, once per
- * session and app: the page's sign-in does not connect the app, which the
- * chat asks for.
+ * drove is on the site of an app that needs the user to sign in
+ * ({@link signedOutAppNoteFor}).
  */
 export async function signedOutAppSiteNote({
   browser,
@@ -71,8 +70,29 @@ export async function signedOutAppSiteNote({
 }): Promise<string | undefined> {
   const [tab] = tabsActedInBy(sessionId);
   const targetId = tab === undefined ? undefined : pageOfTab(tab);
-  const address =
-    targetId === undefined ? undefined : browser.getTargetAddress(targetId);
+  return signedOutAppNoteFor({
+    address:
+      targetId === undefined ? undefined : browser.getTargetAddress(targetId),
+    role,
+    sessionId,
+  });
+}
+
+/**
+ * The line for a page at `address` the session opened, drove or read, when
+ * it is on the site of an app that needs the user to sign in, once per
+ * session and app: the page's sign-in does not connect the app, which the
+ * chat asks for.
+ */
+export async function signedOutAppNoteFor({
+  address,
+  role,
+  sessionId,
+}: {
+  address: string | undefined;
+  role: Role;
+  sessionId: StoreId.Session;
+}): Promise<string | undefined> {
   const page = address === undefined ? null : URL.parse(address);
   if (page === null || !/^https?:$/.test(page.protocol)) {
     return undefined;

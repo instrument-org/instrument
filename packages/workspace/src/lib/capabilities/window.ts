@@ -1,3 +1,4 @@
+import { signedOutAppNoteFor } from "../apps/signed-out-app-site";
 import {
   withoutWww,
   chatAddressOf,
@@ -487,7 +488,12 @@ export const windowRead = defineCapability({
     if (showsFileOutside(answer.targetId ?? tab, ctx)) {
       throw new Error(outsideFile(answer.tabId ?? tab));
     }
-    return answer.text ?? "";
+    const note = await signedOutAppNoteFor({
+      address: page?.url,
+      role: ctx.role,
+      sessionId: ctx.sessionId,
+    });
+    return `${answer.text ?? ""}${note === undefined ? "" : `\n\n${note.trimEnd()}`}`;
   },
   summary:
     "The text of the page in a tab, as the user sees it, signed in where they are, and what each of its form fields holds now.",
@@ -711,9 +717,16 @@ async function showOne(
         (answer?.behind
           ? "hidden behind another tab, since the user is working on that side"
           : undefined));
+  // A page on the site of an app that needs a sign-in says the page's
+  // sign-in is not the app's.
+  const note = await signedOutAppNoteFor({
+    address: arg,
+    role: ctx.role,
+    sessionId: ctx.sessionId,
+  });
   return {
     failed: false,
-    said: `Opened ${describeTarget(target)}${tabId ? ` (tab ${tabId})` : ""}${place ? `: ${place}` : ""}.`,
+    said: `Opened ${describeTarget(target)}${tabId ? ` (tab ${tabId})` : ""}${place ? `: ${place}` : ""}.${note === undefined ? "" : ` ${note.trimEnd()}`}`,
     ...(tabId ? { tab: tabId } : {}),
     target: arg,
   };

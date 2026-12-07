@@ -65,6 +65,7 @@ import {
   type BrowserTargetId,
   type ChatId,
   nextRunTimes,
+  type Schedule,
 } from "@instrument-org/workspace/client";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
@@ -77,7 +78,7 @@ import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   type ComponentProps,
@@ -1049,6 +1050,21 @@ function ScheduledSection({
         (a.schedule.paused || a.next === undefined ? Infinity : a.next) -
         (b.schedule.paused || b.next === undefined ? Infinity : b.next),
     );
+  const devices = [
+    ...new Set(scheduled.map(({ schedule }) => schedule.runsOn)),
+  ];
+  const computers = useQueries({
+    queries: devices.map((device) =>
+      rpcClient.workspace.chats.scheduleComputer.queryOptions({
+        input: { device },
+      }),
+    ),
+  });
+  /** The computer the schedule runs on, when it is another one. */
+  const elsewhere = (schedule: Schedule) => {
+    const computer = computers[devices.indexOf(schedule.runsOn)]?.data;
+    return computer?.here === false ? computer.name : undefined;
+  };
   if (scheduled.length === 0) {
     return null;
   }
@@ -1095,16 +1111,20 @@ function ScheduledSection({
               {!schedule.paused &&
                 next !== undefined &&
                 ` · next ${runTimeWords(next, now)}`}
+              {elsewhere(schedule) !== undefined &&
+                ` · runs on ${elsewhere(schedule)}`}
             </TooltipContent>
           </Tooltip>
           <ContextMenuContent>
-            <ContextMenuItem
-              onSelect={() => {
-                runNow.mutate({ id: chat.id });
-              }}
-            >
-              Run Now
-            </ContextMenuItem>
+            {elsewhere(schedule) === undefined && (
+              <ContextMenuItem
+                onSelect={() => {
+                  runNow.mutate({ id: chat.id });
+                }}
+              >
+                Run Now
+              </ContextMenuItem>
+            )}
             <ContextMenuItem
               onSelect={() => {
                 change.mutate({

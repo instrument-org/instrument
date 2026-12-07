@@ -45,7 +45,8 @@ import { TaskStatusKindSchema, taskStatus } from "../../lib/chat/task-status";
 import { answerQuestionAsk, declineSignInAsk } from "../../lib/chat/drive-asks";
 import { openAsksOf, openAsksUntil } from "../../lib/chat/open-asks";
 import { AskSchema, SignInAskSchema } from "../../schemas/chat-state";
-import { signInOfCall } from "../../lib/chat/asks";
+import { computerName, signInOfCall, thisDevice } from "../../lib/chat/asks";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { recordChanges } from "../../lib/record-changes";
 import {
@@ -445,6 +446,18 @@ const changeScheduleRoute = base
     await refreshChatRow(chatId);
     return changed;
   });
+
+/**
+ * The computer a schedule runs on (its `runsOn`): whether it is this one,
+ * and the name it goes by, which the schedule line shows for another.
+ */
+const scheduleComputerRoute = base
+  .input(z.object({ device: DeviceIdSchema }))
+  .output(z.object({ here: z.boolean(), name: z.string() }))
+  .handler(async ({ input }) => ({
+    here: input.device === thisDevice(),
+    name: await computerName(input.device),
+  }));
 
 /** Files a chat under a project, or under none with `null`. */
 const setChatProjectRoute = base
@@ -1018,6 +1031,7 @@ export const chats = {
     taskTitles: liveTaskTitlesRoute,
   },
   changeSchedule: changeScheduleRoute,
+  scheduleComputer: scheduleComputerRoute,
   ofSession: chatOfSessionRoute,
   read: readChatRoute,
   rename: renameChatRoute,

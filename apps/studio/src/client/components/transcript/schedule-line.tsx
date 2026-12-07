@@ -18,7 +18,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -102,6 +102,14 @@ export function ScheduleLine({
   );
   const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
   const putInBox = useSetAtom(appendToPromptAtom);
+  const { data: computer } = useQuery(
+    rpcClient.workspace.chats.scheduleComputer.queryOptions({
+      input: schedule ? { device: schedule.runsOn } : skipToken,
+    }),
+  );
+  // Only the schedule's own computer starts a run: elsewhere Run Now would
+  // start nothing. A change to the setting reaches it there.
+  const runsHere = computer?.here !== false;
   if (!schedule) {
     if (!stopped || stopped.turn !== turn) {
       return null;
@@ -154,7 +162,11 @@ export function ScheduleLine({
                 <ClockIcon className="size-4 text-foreground/65" />
               </span>
               <span className="truncate text-foreground">{schedule.name}</span>
-              <span className="shrink-0 text-muted-foreground">· {said}</span>
+              <span className="shrink-0 text-muted-foreground">
+                · {said}
+                {!runsHere &&
+                  ` · runs on ${computer?.name ?? "another computer"}`}
+              </span>
               <CaretDownIcon className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[state=open]:opacity-100" />
             </button>
           </DropdownMenuTrigger>
@@ -188,13 +200,15 @@ export function ScheduleLine({
                 <DropdownMenuSeparator />
               </>
             )}
-            <DropdownMenuItem
-              onSelect={() => {
-                runNow.mutate({ id: chatId });
-              }}
-            >
-              Run Now
-            </DropdownMenuItem>
+            {runsHere && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  runNow.mutate({ id: chatId });
+                }}
+              >
+                Run Now
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={() => {
                 change.mutate({

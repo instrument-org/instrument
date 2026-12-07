@@ -74,6 +74,12 @@ export interface AppFixture {
    * `signed-in` app, the same `get_viewer` answer on its tracker.
    */
   viewer?: unknown;
+  /**
+   * For a `signed-out` app, that an earlier call already met the refusal,
+   * so the app is recorded as needing the user to sign in (as
+   * `noteSignInLost` leaves it) rather than as connected.
+   */
+  signInLostNoted?: true;
 }
 
 /** A service an `api` app serves on loopback, described by its guide. */
@@ -237,6 +243,16 @@ export async function seedConnectedApps(
         apps,
         ...(signedIn && { signedInFrom: "external" }),
       });
+      if (!signedIn && fixture.signInLostNoted) {
+        const connected = await apps.connections.get(fixture.slug);
+        if (connected) {
+          await apps.connections.set(fixture.slug, {
+            ...connected,
+            error: "The service no longer accepts the sign-in.",
+            status: "needs-sign-in",
+          });
+        }
+      }
       continue;
     }
     if (fixture.kind === "unfinished") {

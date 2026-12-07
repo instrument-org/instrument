@@ -80,6 +80,12 @@ export interface CapabilityContext {
    * folder; absent where no shell names paths (a script).
    */
   shellPath?: (named: string) => Promise<ShellPath>;
+  /**
+   * A path the command line names, resolved from the shell's folder without
+   * looking at what is there, so a path the chat does not reach is not
+   * refused to it; absent where no shell names paths (a script).
+   */
+  resolveShellPath?: (named: string) => string;
   signal?: AbortSignal;
   surface: Exclude<Surface, "tool">;
 }

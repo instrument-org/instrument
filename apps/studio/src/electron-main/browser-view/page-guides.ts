@@ -84,6 +84,8 @@ export function serveGuides({
   const triedByAgent = new Set<number>();
   /** Guests whose guide's links open beside it. */
   const keptInTab = new Set<number>();
+  /** The ask waiting on the person, by guide file, which a second call while it waits shares. */
+  const asking = new Map<string, Promise<boolean>>();
   /** Guides open now, by guest, for telling each of its steps. */
   const open = new Map<number, { guest: WebContents; id: string }>();
   let progress: Promise<SyncedStore> | undefined;
@@ -295,7 +297,11 @@ export function serveGuides({
     if (call.op === "steps" || !byPerson) {
       return false;
     }
-    const allow = await new Promise<boolean>((resolve) => {
+    const waiting = asking.get(file);
+    if (waiting) {
+      return waiting;
+    }
+    const ask = new Promise<boolean>((resolve) => {
       dialogs.add(
         { kind: "guide", message: title, site: "", targetId: entry.targetId },
         guest.id,
@@ -303,14 +309,19 @@ export function serveGuides({
           resolve(answer.accept);
         },
       );
+    }).then(async (allow) => {
+      log.info(
+        `guide ${allow ? "allowed" : "not allowed"} targetId=${entry.targetId}`,
+      );
+      if (allow) {
+        await writeGrant(file);
+      }
+      return allow;
     });
-    log.info(
-      `guide ${allow ? "allowed" : "not allowed"} targetId=${entry.targetId}`,
-    );
-    if (allow) {
-      await writeGrant(file);
-    }
-    return allow;
+    asking.set(file, ask);
+    const done = () => asking.delete(file);
+    void ask.then(done, done);
+    return ask;
   }
 }
 

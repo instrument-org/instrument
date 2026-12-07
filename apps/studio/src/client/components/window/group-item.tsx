@@ -374,7 +374,12 @@ export function GroupItem({
           {...(onChatBeside && (isPage || isFiles)
             ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
             : {})}
-          className="border-b-0"
+          // A folder's list starts right under the row, so the row keeps its
+          // rule there for the list's dividers to meet; every other screen
+          // draws its own top.
+          {...(isFiles && computerTab?.file === undefined
+            ? {}
+            : { className: "border-b-0" })}
           location={location}
           onBack={goBack}
           onForward={goForward}

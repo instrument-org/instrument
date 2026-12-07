@@ -14,7 +14,8 @@
  * - Below 22rem: the bookmark star.
  *
  * Ahead of every rung, below 42rem a search field at the row's end folds to
- * its icon until it is asked for (`SEARCH_FIELD_FOLD`), in any row.
+ * its icon until it is asked for (`SEARCH_FIELD_FOLD`), in any row. Files'
+ * view and sort go into its ⋯ with Forward (`FILES_CONTROLS_FOLD_PX`).
  *
  * A control whose own menu or card is open stays in the row while it is, so
  * what it opens has it to hang from (`rowFold`'s `isHeld`).
@@ -36,6 +37,9 @@ export const SEARCH_BUTTON_FOLD = "hidden @max-[42rem]/tabrow:grid";
 
 /** The same width in px, for a search that measures its row (Files'). */
 export const SEARCH_FOLD_PX = 672;
+
+/** Below this width of row, in px, Files' view and sort go into its ⋯ menu, with Forward's rung (32rem). */
+export const FILES_CONTROLS_FOLD_PX = 512;
 
 /** The pinned extensions' buttons and the shield, which fold into the puzzle piece's menu. */
 export const PINNED_EXTENSIONS_FOLD = "@max-[36rem]/tabrow:hidden";

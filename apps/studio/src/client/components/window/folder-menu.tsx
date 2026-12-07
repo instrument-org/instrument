@@ -28,6 +28,7 @@ import {
   dropdownMenuComponents,
   type MenuComponents,
 } from "@/client/components/ui/menu-components";
+import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
 import { useFileOpenTarget } from "@/client/hooks/use-file-open-target";
 import { useOpenFile } from "@/client/hooks/use-open-file";
 import { currentOs, isMacOS } from "@/client/lib/utils";
@@ -230,6 +231,8 @@ export function FolderOverflowMenu({
 }) {
   // Looked up ahead, so the app's row is named as the menu opens.
   useFileOpenTarget(openIn);
+  // In a tab's row, the controls the row folds come first in the menu.
+  const rowFolds = useFoldedRowItems();
   const opensFolder = openIn !== undefined && props.item === undefined;
   // The recents with nothing selected have nothing to make or paste.
   const hasFolderItems = Boolean(
@@ -240,10 +243,11 @@ export function FolderOverflowMenu({
   }
   const { Item, Separator } = dropdownMenuComponents;
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={rowFolds.onOpenChange}>
       <ToolbarTooltip label="More">
         <DropdownMenuTrigger asChild>
           <button
+            {...rowFolds.triggerProps}
             aria-label="More"
             className={TOOLBAR_ICON_BUTTON_CLASSNAME}
             type="button"
@@ -256,10 +260,17 @@ export function FolderOverflowMenu({
         align="end"
         className="min-w-48"
         onCloseAutoFocus={(event) => {
+          // A folded control picked from the menu is pressed now, and what it
+          // opens takes the focus.
+          rowFolds.onCloseAutoFocus(event);
+          if (event.defaultPrevented) {
+            return;
+          }
           event.preventDefault();
           onClosed();
         }}
       >
+        {rowFolds.items}
         {folded}
         <FolderMenuItems
           {...props}

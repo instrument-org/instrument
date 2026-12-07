@@ -23,7 +23,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { useFileDragArea } from "@/client/hooks/use-file-drag";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { useFindTarget } from "@/client/hooks/use-find-target";
-import { SEARCH_FOLD_PX } from "@/client/components/window/tab-row-folds";
+import {
+  FILES_CONTROLS_FOLD_PX,
+  SEARCH_FOLD_PX,
+} from "@/client/components/window/tab-row-folds";
 import { foldName, foldWords, matchRank, NO_MATCH } from "@/shared/name-match";
 import { cn, currentOs, osConventions } from "@/client/lib/utils";
 import * as React from "react";
@@ -838,11 +841,12 @@ export function FileSystem({
   // views and sort fold into More, and below 320px the search field into a
   // button (and the folder's name in a header of its own is dropped). That
   // room is the folder's own width. In a tab's row the view is always its
-  // menu and nothing folds into More: the search alone folds to its button,
-  // below `SEARCH_FOLD_PX` of the whole row, before the row's own
-  // controls fold.
+  // menu: the search folds to its button below `SEARCH_FOLD_PX` of the whole
+  // row, and the view and sort into More below `FILES_CONTROLS_FOLD_PX`,
+  // as the row's own controls fold into the same menu.
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [headerLayout, setHeaderLayout] = React.useState<ToolbarLayout>("full");
+  const [isRowCramped, setIsRowCramped] = React.useState(false);
   const toolbarRoom = toolbarInto?.controls;
   const isInRow = toolbarInto !== undefined;
   React.useLayoutEffect(() => {
@@ -852,6 +856,9 @@ export function FileSystem({
     if (!root || typeof ResizeObserver === "undefined") return;
     const applyWidth = (width: number | undefined) => {
       if (width === undefined) return;
+      setIsRowCramped(
+        toolbarRoom !== undefined && width < FILES_CONTROLS_FOLD_PX,
+      );
       setHeaderLayout(
         toolbarRoom
           ? width < SEARCH_FOLD_PX
@@ -1746,12 +1753,14 @@ export function FileSystem({
   const sortMenu = (
     <FileSystemSortMenu {...sortMenuProps} onClosed={focusListing} />
   );
-  // Below 480px the views and sort fold into the host's More menu, which
-  // takes them at its head; a host with no More keeps them in the toolbar.
+  // Below 480px, or in a cramped row, the views and sort fold into the
+  // host's More menu, which takes them at its head; a host with no More
+  // keeps them in the toolbar.
   const isFoldedIntoMore =
-    !isInRow &&
     renderHeaderActions !== undefined &&
-    (headerLayout === "narrow" || headerLayout === "minimal");
+    (isInRow
+      ? isRowCramped
+      : headerLayout === "narrow" || headerLayout === "minimal");
   const foldedIntoMore = (
     <>
       <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">

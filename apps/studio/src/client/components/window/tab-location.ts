@@ -10,7 +10,13 @@ import {
 } from "@instrument-org/workspace/client";
 
 import type { BuiltInApp } from "./app-chip";
-import { isInside, segmentsOf, separatorOf } from "./host-path";
+import {
+  isInside,
+  joinHostPath,
+  parentFolderOf,
+  segmentsOf,
+  separatorOf,
+} from "./host-path";
 import {
   chatHref,
   LINK_ADDRESSES,
@@ -34,6 +40,11 @@ export interface Volume {
   name: string;
   path: string;
 }
+
+/** An app's iCloud container, by the name the Finder shows it under in iCloud Drive. */
+export type ICloudApp = { name: string; path: string };
+
+type PathPlaces = { home: string; iCloudApp?: ICloudApp; volumes: Volume[] };
 
 /**
  * The address of one task's page: its session, and the chat whose store
@@ -123,8 +134,18 @@ export type TabLocation =
  */
 export function locationCrumbs(
   location: TabLocation,
-  { home, volumes = [] }: { home: string; volumes?: Volume[] },
+  {
+    home,
+    iCloudApp,
+    volumes = [],
+  }: {
+    home: string;
+    /** The app whose iCloud container the path is in, when it is in one. */
+    iCloudApp?: ICloudApp | undefined;
+    volumes?: Volume[];
+  },
 ): LocationCrumb[] {
+  const places = { home, ...(iCloudApp ? { iCloudApp } : {}), volumes };
   switch (location.kind) {
     // An app's page is under Apps, which the field's chip says, as a part
     // of the Apps page is, and Apps itself is the chip alone.
@@ -146,13 +167,13 @@ export function locationCrumbs(
     // hands over a path with the home folder as `~`, and a file arrives as it
     // sits on the disk.
     case "file": {
-      return pathCrumbs(location.path, { home, volumes });
+      return pathCrumbs(location.path, places);
     }
     case "folder": {
       if (location.path === COMPUTER_ROOT) {
         return [{ label: osConventions().computer }];
       }
-      return pathCrumbs(location.path, { home, volumes });
+      return pathCrumbs(location.path, places);
     }
     case "chats":
     case "debug":
@@ -256,11 +277,12 @@ function join(base: string, name: string, separator: string) {
  * no place on the computer -- a prefix under a root -- is names alone with
  * nowhere to go.
  */
-function pathCrumbs(
-  path: string,
-  { home, volumes }: { home: string; volumes: Volume[] },
-): LocationCrumb[] {
+function pathCrumbs(path: string, places: PathPlaces): LocationCrumb[] {
+  const { home, iCloudApp, volumes } = places;
   const hostPath = expandHomePath(path, home);
+  if (iCloudApp && isInside(hostPath, iCloudApp.path)) {
+    return iCloudAppCrumbs(hostPath, iCloudApp, volumes);
+  }
   // A place kept inside the home folder, iCloud Drive or a cloud service's
   // folder, is named for itself rather than walked to from home.
   const named = volumeOf(hostPath, volumes);
@@ -302,6 +324,50 @@ function pathCrumbs(
       ? { label: name, path: at }
       : { label: name, path: at, to: { href: folderHref(at), kind: "screen" } };
   });
+}
+
+/**
+ * A path in an app's iCloud container as the Finder shows it: in iCloud
+ * Drive, under the app's name, which stands for the container's Documents
+ * folder, so that folder is not named again.
+ */
+function iCloudAppCrumbs(
+  hostPath: string,
+  app: ICloudApp,
+  volumes: Volume[],
+): LocationCrumb[] {
+  const drivePath = joinHostPath(
+    parentFolderOf(app.path) ?? app.path,
+    "com~apple~CloudDocs",
+  );
+  const drive = volumes.find((volume) => volume.path === drivePath);
+  const [first, ...rest] = segmentsOf(hostPath).slice(
+    segmentsOf(app.path).length,
+  );
+  const inDocuments = first === "Documents";
+  const below = inDocuments
+    ? rest
+    : [first, ...rest].filter((name) => name !== undefined);
+  const appFolder = inDocuments
+    ? joinHostPath(app.path, "Documents")
+    : app.path;
+  const parts = [
+    ...(drive ? [{ label: drive.name, path: drive.path }] : []),
+    { label: app.name, path: appFolder },
+  ];
+  let at = appFolder;
+  for (const name of below) {
+    at = joinHostPath(at, name);
+    parts.push({ label: name, path: at });
+  }
+  return parts.map((part, index) =>
+    index === parts.length - 1
+      ? part
+      : {
+          ...part,
+          to: { href: folderHref(part.path), kind: "screen" as const },
+        },
+  );
 }
 
 /** Where a walk down a path on no known disk starts: a drive, or the root. */

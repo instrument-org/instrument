@@ -4,7 +4,7 @@ import {
   DeviceIdSchema,
   StoreId,
 } from "@instrument-org/workspace/client";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { renderWithProviders } from "../../tests/render";
@@ -550,7 +550,7 @@ describe("a home file's answer row", () => {
     [{}, "You allowed “notes.txt” in this chat."],
     [{ home: true }, "You allowed your home folder in this chat."],
   ] as const)("reads %o as %s", (given, line) => {
-    render(
+    renderWithProviders(
       <PermissionAnswerNote
         data={{
           answer: "allowed",
@@ -570,7 +570,7 @@ describe("an admin command's answer row", () => {
   const command = "systemsetup -settimezone America/New_York";
 
   it("names what ran and opens to the command and its output", () => {
-    render(
+    renderWithProviders(
       <PermissionAnswerNote
         data={{
           answer: "allowed",
@@ -597,7 +597,7 @@ describe("an admin command's answer row", () => {
     [{ answer: "without-admin" }, "Not run as administrator"],
     [{ answer: "ran-by-hand" }, "You ran"],
   ] as const)("reads %o as %s", (given, lead) => {
-    render(
+    renderWithProviders(
       <PermissionAnswerNote
         data={{ ask: "ask-1", kind: "admin", target: command, ...given }}
       />,

@@ -2,6 +2,7 @@ import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { PageFavicon } from "@/client/components/favicon";
 import { rpcClient } from "@/client/rpc/client";
 import { FolderRow } from "@/client/components/folder-row";
+import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { isInside, segmentsOf } from "@/client/components/window/host-path";
 import { agentNamedTab } from "@/client/components/window/hosted-page";
@@ -47,6 +48,21 @@ type Decision =
   | "declined"
   | "ran-by-hand"
   | "without-admin";
+
+/**
+ * The folder or app an ask is about, as a line names it (`askTargetName`),
+ * with an app's iCloud folder named as the Finder names it: “Obsidian”.
+ */
+function useAskTargetName(
+  kind: Parameters<typeof askTargetName>[0],
+  target: string,
+) {
+  const iCloudName = useICloudFolderName(target);
+  return kind === "folder" && iCloudName
+    ? `“${iCloudName}”`
+    : askTargetName(kind, target);
+}
+
 type Ask = Exclude<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
   { kind: "pick" | "question" | "sign-in" }
@@ -225,7 +241,7 @@ function PermissionAskCard({
   const asking = ask.status === "macos-asking";
   const isPrivate = ask.status === "macos-private";
   const blocked = ask.status === "windows-blocked";
-  const name = askTargetName(ask.kind, ask.target);
+  const name = useAskTargetName(ask.kind, ask.target);
   // What the agent said it needs this for, from the first to ask.
   const reason = ask.askers[0]?.reason;
   // A card waiting on macOS's own prompt settles once the person answers it,
@@ -1120,7 +1136,7 @@ function MacFixes({
       window.removeEventListener("focus", tryAgain);
     };
   });
-  const name = askTargetName(ask.kind, ask.target);
+  const name = useAskTargetName(ask.kind, ask.target);
   const choose = async () => {
     const picked = await rpcClient.utils.showFolderPicker.call({
       buttonLabel: "Allow",
@@ -1310,6 +1326,7 @@ export function PermissionAnswerNote({
   data: SessionMessageDataPart.PermissionAnswerDataPart;
 }) {
   const openSettings = useOpenSettings();
+  const shown = useAskTargetName(data.kind, data.target);
   if (data.kind === "admin") {
     return <AdminAnswerNote data={data} />;
   }
@@ -1332,7 +1349,6 @@ export function PermissionAnswerNote({
       </p>
     );
   }
-  const shown = askTargetName(data.kind, data.target);
   return (
     <p className={NOTE_ROW}>
       <span className={NOTE_MARK}>

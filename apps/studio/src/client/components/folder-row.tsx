@@ -17,6 +17,7 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import { FolderTrail } from "@/client/components/folder-trail";
+import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { FolderMark } from "@/client/components/window/folder-mark";
 import { folderLabel } from "@/client/lib/path-utils";
 import {
@@ -85,7 +86,8 @@ export function FolderRow({
   onOpen?: (event: { ctrlKey: boolean; metaKey: boolean }) => void;
   path: string;
 }) {
-  const label = name ?? folderLabel(path);
+  const iCloudName = useICloudFolderName(path);
+  const label = name ?? iCloudName ?? folderLabel(path);
   const openInFiles = () => {
     void showInFolder(path, { kind: "folder" });
   };

@@ -120,6 +120,45 @@ describe("locationCrumbs", () => {
     ).toEqual(crumbs);
   });
 
+  it("names an app's iCloud container in iCloud Drive by the app's name", () => {
+    const containers = "/Users/casey/Library/Mobile Documents";
+    const crumbs = (path: string) =>
+      locationCrumbs(
+        { kind: "folder", path },
+        {
+          home: HOME,
+          iCloudApp: {
+            name: "Obsidian",
+            path: `${containers}/iCloud~md~obsidian`,
+          },
+          volumes: [
+            { name: "iCloud Drive", path: `${containers}/com~apple~CloudDocs` },
+          ],
+        },
+      ).map((crumb) =>
+        crumb.to?.kind === "screen"
+          ? `${crumb.label} -> ${crumb.to.href}`
+          : crumb.label,
+      );
+    expect(crumbs(`${containers}/iCloud~md~obsidian`)).toMatchInlineSnapshot(`
+      [
+        "iCloud Drive -> /files?path=&root=%2FUsers%2Fcasey%2FLibrary%2FMobile+Documents%2Fcom%7Eapple%7ECloudDocs",
+        "Obsidian",
+      ]
+    `);
+    expect(
+      crumbs(
+        "~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Personal",
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "iCloud Drive -> /files?path=&root=%2FUsers%2Fcasey%2FLibrary%2FMobile+Documents%2Fcom%7Eapple%7ECloudDocs",
+        "Obsidian -> /files?path=&root=%2FUsers%2Fcasey%2FLibrary%2FMobile+Documents%2FiCloud%7Emd%7Eobsidian%2FDocuments",
+        "Personal",
+      ]
+    `);
+  });
+
   it("starts a path in iCloud Drive at iCloud Drive rather than home", () => {
     const volumes = [
       { name: "Macintosh HD", path: "/" },

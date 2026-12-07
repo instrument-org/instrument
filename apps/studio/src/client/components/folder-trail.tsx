@@ -1,4 +1,5 @@
 import { FoldingTrail } from "@/client/components/window/folding-trail";
+import { useICloudApp } from "@/client/components/window/computer-volumes";
 import { isInside } from "@/client/components/window/host-path";
 import { locationCrumbs } from "@/client/components/window/tab-location";
 import {
@@ -125,13 +126,14 @@ export function FolderTrail({
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const volumes = places.data?.volumes;
   const home = window.api.homeDir;
+  const iCloudApp = useICloudApp(path);
   const crumbs = locationCrumbs(
     { kind: "folder", path },
-    { home, ...(volumes ? { volumes } : {}) },
+    { home, iCloudApp, ...(volumes ? { volumes } : {}) },
   );
   const labels = crumbs.map((crumb) => crumb.label);
   const hostPath = expandHomePath(path, home);
-  const Lead = placeIcon(hostPath, volumes);
+  const Lead = iCloudApp ? CloudIcon : placeIcon(hostPath, volumes);
   // Its room is padding rather than a gap, so the trail's measure of it
   // counts the room too.
   const separator = (

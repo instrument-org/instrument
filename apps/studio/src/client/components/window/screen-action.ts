@@ -1,6 +1,6 @@
-import { type ScreenView } from "@/client/atoms/window";
+import { type ScreenView, type WindowTab } from "@/client/atoms/window";
 import { recordWindowAction, type WindowAction } from "@/client/lib/actions";
-import { SETTINGS_SECTIONS } from "@/shared/instrument-screens";
+import { SETTINGS_SECTIONS, screenOfHref } from "@/shared/instrument-screens";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useEffect, useState } from "react";
 
@@ -92,6 +92,23 @@ export function screenActionOf({
       return null;
     }
   }
+}
+
+/**
+ * The address a tab up in a tab group names its screen by: a built-in page,
+ * as Settings at its part, or an app's page, which says nothing of itself
+ * there. Nothing for any other tab.
+ */
+export function groupScreenHrefOf(
+  tab: undefined | WindowTab,
+): string | undefined {
+  if (tab?.kind !== "screen") {
+    return undefined;
+  }
+  return screenOfHref(tab.href) !== undefined ||
+    matchScreen(tab.href).kind === "app"
+    ? tab.href
+    : undefined;
 }
 
 /**

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createScreenSettler,
+  groupScreenHrefOf,
   SCREEN_SETTLE_MS,
   screenActionOf,
 } from "./screen-action";
@@ -90,6 +91,18 @@ describe("screenActionOf", () => {
     ["nothing for the inbox", { href: "/chats/" }, null],
   ])("names %s", (_name, patch, action) => {
     expect(of(patch)).toEqual(action);
+  });
+});
+
+describe("groupScreenHrefOf", () => {
+  it.each([
+    ["an app's page", "/apps/linear", "/apps/linear"],
+    ["a part of Settings", "/settings/providers", "/settings/providers"],
+    ["nothing for a chat", "/chat/2026-10-01-roofer", undefined],
+  ])("%s", (_name, href, expected) => {
+    expect(groupScreenHrefOf({ href, id: "tab_1", kind: "screen" })).toBe(
+      expected,
+    );
   });
 });
 

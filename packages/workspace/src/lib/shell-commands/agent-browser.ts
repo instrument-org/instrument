@@ -89,6 +89,8 @@ import {
   savedScreenshotPath,
 } from "./agent-browser-follow-up";
 import { siteGuideNote } from "../site-guides";
+import { signedOutAppSiteNote } from "../apps/signed-out-app-site";
+import { type Role } from "../capabilities/define";
 import { humanCheckNote } from "./agent-browser-human-check";
 import { zoomOutNarrowPage } from "./agent-browser-narrow-page";
 import {
@@ -1134,6 +1136,7 @@ export function createAgentBrowserCommand({
   callPartId,
   chatId,
   layout,
+  role = "task",
   sessionId,
 }: {
   /** The shell call it runs in, whose facts name the sites it reached. */
@@ -1141,6 +1144,8 @@ export function createAgentBrowserCommand({
   chatId: ChatId;
   /** The layout of the shell it runs in, which its paths resolve against. */
   layout: WorkspaceFsLayout;
+  /** Whether a chat or a task runs it, which says who asks for an app's sign-in. */
+  role?: Role;
   sessionId: StoreId.Session;
 }) {
   return defineCommand(AGENT_BROWSER_COMMAND.name, async (args, ctx) => {
@@ -1776,7 +1781,8 @@ export function createAgentBrowserCommand({
     // pickers they were refused. And,
     // after a command that changed or read the page, whether it asks for a
     // check only the user can complete, whether the app zoomed it out to
-    // the desktop width, and whether the app has a guide to its site.
+    // the desktop width, whether the app has a guide to its site, and whether
+    // the site is an app's that needs the user to sign in.
     const notes = [
       screenshotNote,
       ...(drivesChatTabs
@@ -1797,6 +1803,11 @@ export function createAgentBrowserCommand({
                   zoomedOutNote,
                   await siteGuideNote({
                     browser: workspaceConfig.browser,
+                    sessionId,
+                  }),
+                  await signedOutAppSiteNote({
+                    browser: workspaceConfig.browser,
+                    role,
                     sessionId,
                   }),
                 ]),

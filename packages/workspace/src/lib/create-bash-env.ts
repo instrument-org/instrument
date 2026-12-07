@@ -1064,6 +1064,7 @@ export async function createLocalBashEnv({
         callPartId,
         chatId,
         layout,
+        role,
         sessionId,
       }),
       // Registered after the bundled commands, which is what lets it shadow

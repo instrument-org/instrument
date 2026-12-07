@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { omit } from "radashi";
 import { z } from "zod";
 
-import { MAC_APPS } from "../mac-apps/apps";
+import { bundledMacApps, macAppNamed } from "../mac-apps/bundled-apps";
 import { siteOf } from "./same-site";
 
 // An app's `id` is its identity everywhere (the `app` command, the connection
@@ -212,6 +212,13 @@ const PACKAGE_SPEC = {
  */
 export const APP_PROGRAM_PATH = /^Contents(?:\/(?!\.{1,2}(?:\/|$))[\w.+ -]+)+$/;
 
+/** The servers the app ships, which a manifest with the bundled runtime names one of. */
+function bundledServers(): string {
+  return bundledMacApps()
+    .map((app) => app.server)
+    .join(", ");
+}
+
 /**
  * Whether `spec` is one package to fetch for `runtime`, for `bundled` one of
  * the servers the app ships, or for `app` a program inside an installed app.
@@ -221,7 +228,7 @@ function isPackageFor(
   spec: string,
 ) {
   return runtime === "bundled"
-    ? MAC_APPS.some((app) => app.server === spec)
+    ? macAppNamed(spec) !== undefined
     : runtime === "app"
       ? APP_PROGRAM_PATH.test(spec)
       : PACKAGE_SPEC[runtime].test(spec);
@@ -320,7 +327,8 @@ export type McpAppManifest = z.output<typeof McpAppManifestSchema>;
 // An "mcp-local" app: an MCP server that runs on this machine over stdio,
 // installed from a package registry and launched with the runtime the app
 // carries, or, with runtime "bundled", one of the servers the app ships
-// (the Mac's own apps), named by `package`, or, with runtime "app", a
+// (the Mac's own apps, and the Mac apps the built-in directory has scripts
+// for), named by `package`, or, with runtime "app", a
 // program an installed Mac app (`macApp`) ships inside itself, `package`
 // being its path in the app; the directory says which programs those are and
 // what each is started with (`appProgramLaunch`), so `args` is not read.
@@ -347,7 +355,8 @@ const LocalMcpAppManifestSchema = z
     type: z.literal("mcp-local"),
   })
   .refine((value) => isPackageFor(value.runtime, value.package), {
-    message: `package must be one package to install: an npm name for the node runtime ("@scope/name", optionally "@version"), a PyPI name for python, for bundled one of ${MAC_APPS.map((app) => app.server).join(", ")}, or for app the program's path inside the app ("Contents/MacOS/name"). Other paths, flags, and shell characters are refused; put arguments in "args".`,
+    error: () =>
+      `package must be one package to install: an npm name for the node runtime ("@scope/name", optionally "@version"), a PyPI name for python, for bundled one of ${bundledServers()}, or for app the program's path inside the app ("Contents/MacOS/name"). Other paths, flags, and shell characters are refused; put arguments in "args".`,
     path: ["package"],
   })
   .refine((value) => value.runtime !== "app" || value.macApp !== undefined, {

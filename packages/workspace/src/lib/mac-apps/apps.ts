@@ -18,8 +18,3 @@ export const MAC_APPS: readonly MacAppDefinition[] = [
   PHOTOS_APP,
   REMINDERS_APP,
 ];
-
-/** The bundled Mac app a server name names, if any. */
-export function macAppNamed(server: string): MacAppDefinition | undefined {
-  return MAC_APPS.find((app) => app.server === server);
-}

@@ -8,6 +8,7 @@ import { DefenseInDepthBox } from "just-bash";
 
 import { type Asker, recordAsk } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
+import { scriptedApps } from "../mac-apps/bundled-apps";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type MacApp } from "./apps";
 import { ABOVE_REPLY_BOX } from "../screen-words";
@@ -221,8 +222,9 @@ export async function lookAsTheApp(
 /**
  * The apps the app reaches through a permission macOS keeps: Calendar,
  * Reminders, Contacts, Photos and Music by their data's privacy settings (the helper), and
- * Mail, Notes and Messages by controlling them (the app's scripts). Asking
- * macOS about any other app would raise a prompt nothing needs.
+ * Mail, Notes and Messages by controlling them (the app's scripts), as a
+ * Mac app the built-in directory has scripts for is (`reachedByPermission`).
+ * Asking macOS about any other app would raise a prompt nothing needs.
  */
 const MACOS_PERMISSION_APPS: ReadonlySet<string> = new Set([
   "com.apple.AddressBook",
@@ -234,6 +236,14 @@ const MACOS_PERMISSION_APPS: ReadonlySet<string> = new Set([
   "com.apple.mail",
   "com.apple.reminders",
 ]);
+
+/** Whether the app reaches `app` through a permission macOS keeps. */
+function reachedByPermission(app: MacApp): boolean {
+  return (
+    MACOS_PERMISSION_APPS.has(app.bundleId) ||
+    scriptedApps().some((scripted) => scripted.bundleId === app.bundleId)
+  );
+}
 
 /**
  * Raises the chat's card for what macOS says about `app`, which the
@@ -367,7 +377,7 @@ export async function macAppStatus(
   }: { automation?: true; request?: boolean } = {},
 ): Promise<"allowed" | "denied" | "not-asked" | "unknown"> {
   const access = getWorkspaceConfig().macAppAccess;
-  if (access === undefined || !MACOS_PERMISSION_APPS.has(app.bundleId)) {
+  if (access === undefined || !reachedByPermission(app)) {
     return "unknown";
   }
   const asked = access(app, { automation, request }).catch(

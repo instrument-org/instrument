@@ -1,4 +1,5 @@
 import { type AppStep, appProgramLaunch, catalogEntryForApp } from "./catalog";
+import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
 import { type AppManifest } from "./manifest";
 
 /** The steps of the way an app was set up on, and how many of them come before it connects. */
@@ -48,8 +49,11 @@ export function wayOfApp(
             candidate.bundleId === manifest.macApp &&
             candidate.program === manifest.package &&
             appProgramLaunch(manifest.macApp, manifest.package) !== undefined
-          : candidate.format === "mcp-local" &&
-            candidate.package === manifest.package,
+          : manifest.runtime === "bundled"
+            ? candidate.format === APP_SCRIPTS_FORMAT &&
+              entry.slug === manifest.package
+            : candidate.format === "mcp-local" &&
+              candidate.package === manifest.package,
   );
   const before = surface?.steps ?? [];
   const after = surface?.thenSteps ?? [];

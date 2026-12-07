@@ -12,7 +12,7 @@ import {
   type SyncedStore,
 } from "../synced-store/synced-store";
 import { type SyncedOp } from "../synced-store/synced-record";
-import { macAppNamed } from "../mac-apps/apps";
+import { macAppNamed } from "../mac-apps/bundled-apps";
 import { getWorkspaceConfig } from "../workspace-config";
 import { publisher } from "../../rpc/publisher";
 import { APP_COMMAND } from "../../model-text/commands/app-command";

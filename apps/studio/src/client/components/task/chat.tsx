@@ -800,9 +800,9 @@ export function ChatConversation({
    * Delete sends it.
    */
   const giveBack = ({ draftIds }: TakenBack) => {
-    const drafts = store.get(draftsAtom);
+    const stored = store.get(draftsAtom);
     const [draft, ...more] = draftIds.flatMap(
-      (draftId) => drafts.find((each) => each.id === draftId) ?? [],
+      (draftId) => stored.find((each) => each.id === draftId) ?? [],
     );
     if (draftKey.scope !== "chat" || draft === undefined) {
       return;
@@ -843,7 +843,7 @@ export function ChatConversation({
     const joined = taken.inBox ? more.filter(isWordsAlone) : [];
     for (const each of more) {
       if (joined.includes(each)) {
-        applyDraftOps([
+        void applyDraftOps([
           { id: each.id, type: "release" },
           { id: each.id, type: "remove" },
         ]);

@@ -157,6 +157,7 @@ export function FilesPreviewBody({
         // Flush with the pane's edges: the folder's own page is the card.
         className="rounded-none shadow-none"
         file={target.tab}
+        nameInRow
         onOpen={onOpen}
         {...(page ? { page } : {})}
       />

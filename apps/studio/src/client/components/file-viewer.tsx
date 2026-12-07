@@ -4,6 +4,8 @@ import { fileViewerWrapLinesAtom } from "@/client/atoms/file-viewer-wrap-lines";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import { SoftKey } from "@/client/components/soft-key";
+import { FileMark } from "@/client/components/window/file-mark";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import {
   LazyArchiveViewer,
@@ -73,6 +75,11 @@ import { useFileDrag } from "../hooks/use-file-drag";
 import { useFileOpenControl } from "../hooks/use-file-open-control";
 import { useSyntaxHighlighting } from "../hooks/use-syntax-highlighting";
 import { AskSelection } from "./document-viewers/ask-selection";
+import {
+  ViewerRowEnds,
+  ViewerToolbar,
+  ViewerToolbarSpacer,
+} from "./document-viewers/viewer-toolbar";
 import { ViewerSurface } from "./document-viewers/viewer-surface";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { FileLoading } from "./file-loading";
@@ -896,6 +903,7 @@ export function FileViewer({
   editable = false,
   file,
   keyboardHome = false,
+  nameInRow = false,
   onClose,
   onInfo,
   onOpen,
@@ -940,6 +948,12 @@ export function FileViewer({
    * editor's words, or the file's view.
    */
   keyboardHome?: boolean;
+  /**
+   * Whether the file's name and Open stand at the ends of the viewer's own
+   * row, in place of a head (the Files preview). A viewer with no row of its
+   * own gets one with the two alone.
+   */
+  nameInRow?: boolean;
   onClose?: () => void;
   /** The file's info card, where the screen holding the viewer has one. */
   onInfo?: () => void;
@@ -972,10 +986,21 @@ export function FileViewer({
   const [imageErrorUrl, setImageErrorUrl] = useState<null | string>(null);
   const imageLoadError = imageErrorUrl === url;
   const contentRef = useRef<HTMLDivElement>(null);
+  // How many of the viewer's rows are up to take the name and Open
+  // (`nameInRow`); with none, the viewer draws a row of its own for them.
+  const [rowsUp, setRowsUp] = useState(0);
+  const claimRow = () => {
+    setRowsUp((count) => count + 1);
+    return () => {
+      setRowsUp((count) => count - 1);
+    };
+  };
   // In a row of its own the file's apps are in the menu, its usual app
   // first; the viewer's own head keeps the split button.
   const isInRow = actionsInto !== undefined;
-  const openControl = useFileOpenControl(file, { loadCandidates: !isInRow });
+  const openControl = useFileOpenControl(file, {
+    loadCandidates: !isInRow && !nameInRow,
+  });
 
   const readType = useFileType(file);
   const fileType = readType ?? "unknown";
@@ -1316,6 +1341,14 @@ export function FileViewer({
     </>
   );
 
+  const rowEnds = nameInRow
+    ? {
+        claim: claimRow,
+        lead: <FileRowName file={file} />,
+        trail: onOpen && <OpenWordButton onOpen={onOpen} />,
+      }
+    : null;
+
   // After a picture's own home, which takes its keys.
   const homeProps = keyboardHome
     ? { "data-keyboard-home": "3", tabIndex: -1 }
@@ -1327,9 +1360,17 @@ export function FileViewer({
       data-find-surface
       // Read by a format's toolbar, which sits under the head when there is
       // one and stands alone as the first row when there is not.
-      data-headless={isInRow || undefined}
+      data-headless={isInRow || nameInRow || undefined}
     >
-      {actionsInto === undefined ? (
+      {rowEnds ? (
+        rowsUp === 0 && (
+          <ViewerToolbar>
+            {rowEnds.lead}
+            <ViewerToolbarSpacer />
+            {rowEnds.trail}
+          </ViewerToolbar>
+        )
+      ) : actionsInto === undefined ? (
         <FileViewerHeader
           actions={actions}
           filename={filename}
@@ -1349,44 +1390,95 @@ export function FileViewer({
         )
       )}
 
-      {mediaLoadError ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <FilePreviewFallback
-            fallbackExtension={mediaErrorType}
-            file={file}
-            filename={filename}
-          />
-        </div>
-      ) : viewer.scrolls === "self" ? (
-        // Viewers that scroll internally own the whole content area, so they
-        // are not nested inside the shared scroll container. The content is
-        // the file, so it is text; a viewer's own toolbar and rail say not.
-        <div
-          className="relative flex min-h-0 flex-1 flex-col outline-none select-text"
-          {...homeProps}
-        >
-          <UpdatedNoteContext value={markUpdated}>
-            {rendered}
-          </UpdatedNoteContext>
-          {note}
-        </div>
-      ) : (
-        // The note sits beside the scroller rather than in it, so it stays
-        // at the top of the view however far down the file is read.
-        <div className="relative flex min-h-0 flex-1 flex-col">
+      <ViewerRowEnds value={rowEnds}>
+        {mediaLoadError ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <FilePreviewFallback
+              fallbackExtension={mediaErrorType}
+              file={file}
+              filename={filename}
+            />
+          </div>
+        ) : viewer.scrolls === "self" ? (
+          // Viewers that scroll internally own the whole content area, so they
+          // are not nested inside the shared scroll container. The content is
+          // the file, so it is text; a viewer's own toolbar and rail say not.
           <div
-            className="relative min-h-0 flex-1 overflow-auto outline-none select-text scroll-fade-none"
-            ref={contentRef}
+            className="relative flex min-h-0 flex-1 flex-col outline-none select-text"
             {...homeProps}
           >
             <UpdatedNoteContext value={markUpdated}>
               {rendered}
             </UpdatedNoteContext>
+            {note}
           </div>
-          {note}
-        </div>
-      )}
+        ) : (
+          // The note sits beside the scroller rather than in it, so it stays
+          // at the top of the view however far down the file is read.
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div
+              className="relative min-h-0 flex-1 overflow-auto outline-none select-text scroll-fade-none"
+              ref={contentRef}
+              {...homeProps}
+            >
+              <UpdatedNoteContext value={markUpdated}>
+                {rendered}
+              </UpdatedNoteContext>
+            </div>
+            {note}
+          </div>
+        )}
+      </ViewerRowEnds>
     </div>
+  );
+}
+
+/**
+ * Where a file is, at the start of its row in one row (`nameInRow`): its
+ * mark and name, which drag the file out as a head's name does.
+ */
+function FileRowName({ file }: { file: ViewerFile }) {
+  const dragProps = useFileDrag({ hostPath: file.hostPath });
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className={cn(
+            "flex max-w-1/2 min-w-0 shrink items-center gap-1.5 pl-1.5 text-[13px] font-medium",
+            dragProps.draggable && "cursor-grab active:cursor-grabbing",
+          )}
+          {...dragProps}
+        >
+          <FileMark
+            className="size-4 shrink-0"
+            hostPath={file.hostPath}
+            name={file.filename}
+          />
+          <span className="min-w-0 truncate">{file.filename}</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent
+        className="wrap-break-word"
+        collisionPadding={10}
+        maxWidth="500px"
+      >
+        {file.hostPath}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Open as the outlined word that ends a row, with the key the folder opens it with too. */
+function OpenWordButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button
+      className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset hover:bg-foreground/5 hover:text-foreground"
+      onClick={onOpen}
+      type="button"
+    >
+      Open
+      <SoftKey>{formatAcceleratorText("CmdOrCtrl+O")}</SoftKey>
+    </button>
   );
 }
 

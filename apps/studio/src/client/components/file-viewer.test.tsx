@@ -33,6 +33,20 @@ vi.mock("../hooks/use-image-panzoom", () => ({
   IMAGE_PANZOOM_VIEWPORT_CLASS: "",
   useImagePanzoom: () => ({ canReset: false }),
 }));
+// A table's viewer stands in as its row alone, which is what the Files
+// preview's one row is built from.
+vi.mock("@/client/lib/document-viewers", async (importOriginal) => {
+  const { ViewerCount, ViewerToolbar } =
+    await import("./document-viewers/viewer-toolbar");
+  return {
+    ...(await importOriginal()),
+    LazyCsvViewer: () => (
+      <ViewerToolbar>
+        <ViewerCount>3 rows</ViewerCount>
+      </ViewerToolbar>
+    ),
+  };
+});
 vi.mock("@/client/lib/computer-file-url", () => ({
   getComputerThumbnailUrl: vi.fn(
     () => "instrument://computer-test/artwork.psd?thumbnail=1024&version=123",
@@ -296,5 +310,56 @@ describe("FileViewer for a file with no extension", () => {
     renderWithProviders(<FileViewer file={file} />);
 
     expect(await screen.findByRole("heading", { name: "2024" })).toBeTruthy();
+  });
+});
+
+// The Files preview: the file's name and Open at the ends of the viewer's own
+// row, and no head above it.
+describe("FileViewer with its name in the row", () => {
+  /** Each row with an Open in it, as its words. */
+  const rowsWithOpen = () =>
+    screen
+      .getAllByRole("button", { name: /^Open/ })
+      .map((open) => open.closest("[data-headless] > *")?.textContent);
+
+  it("draws a row of its own for a viewer with none", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("# Notes")));
+    const onOpen = vi.fn();
+    renderWithProviders(
+      <FileViewer
+        file={{
+          filename: "notes.md",
+          hostPath: "/Users/casey/notes.md",
+          url: "instrument://computer-test/Users/casey/notes.md",
+        }}
+        nameInRow
+        onOpen={onOpen}
+      />,
+    );
+
+    await screen.findByRole("heading", { name: "Notes" });
+    expect(rowsWithOpen()).toEqual([expect.stringMatching(/^notes\.mdOpen/)]);
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Open/ }));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("puts them at the ends of the viewer's row, which takes the place of its own", async () => {
+    renderWithProviders(
+      <FileViewer
+        file={{
+          filename: "prices.csv",
+          hostPath: "/Users/casey/prices.csv",
+          url: "instrument://computer-test/Users/casey/prices.csv",
+        }}
+        nameInRow
+        onOpen={vi.fn()}
+      />,
+    );
+
+    await screen.findByText("3 rows");
+    expect(rowsWithOpen()).toEqual([
+      expect.stringMatching(/^prices\.csv3 rowsOpen/),
+    ]);
   });
 });

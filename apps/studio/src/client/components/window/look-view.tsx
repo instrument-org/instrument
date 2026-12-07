@@ -59,6 +59,7 @@ export function isPageFile(name: string) {
 export function LookedAtFile({
   className,
   file,
+  nameInRow = false,
   onClose,
   onOpen,
   page,
@@ -66,6 +67,8 @@ export function LookedAtFile({
   /** Added to the viewer's card, for a surface that draws it differently. */
   className?: string;
   file: FileTab;
+  /** The name and Open in the viewer's row rather than a head of their own (`FileViewer`'s). */
+  nameInRow?: boolean;
   onClose?: () => void;
   /** Opens the file where its folder opens files. */
   onOpen?: (tab: FileTab) => void;
@@ -85,6 +88,7 @@ export function LookedAtFile({
         url: fileUrl,
       }}
       key={file.hostPath}
+      nameInRow={nameInRow}
       {...(onClose ? { onClose } : {})}
       {...(onOpen
         ? {

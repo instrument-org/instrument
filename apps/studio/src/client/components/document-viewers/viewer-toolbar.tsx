@@ -23,7 +23,15 @@ import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { MinusIcon } from "@phosphor-icons/react/Minus";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 
 import { ThumbnailsIcon } from "../icons/thumbnails-icon";
@@ -60,15 +68,43 @@ const ROW_WORDS_CLASSNAME =
  * `data-viewer-toolbar` is what a file's thumbnail hides it by.
  */
 export function ViewerToolbar({ children }: { children: ReactNode }) {
+  const ends = use(ViewerRowEnds);
+  const claim = ends?.claim;
+  useLayoutEffect(() => claim?.(), [claim]);
   return (
     <div
       className="@container/viewer-toolbar relative flex h-10 shrink-0 items-center gap-1.5 bg-card px-1.5 select-none in-data-headless:bg-background"
       data-viewer-toolbar=""
     >
-      {children}
+      {ends ? (
+        <>
+          {ends.lead}
+          {/* The row's controls fold against what the ends leave them, which
+              is never less than their folded width: the name gives way
+              first. */}
+          <div className="@container/viewer-toolbar relative flex min-w-46 flex-1 items-center gap-1.5 bg-inherit">
+            {children}
+          </div>
+          {ends.trail}
+        </>
+      ) : (
+        children
+      )}
     </div>
   );
 }
+
+/**
+ * What a surface showing a file in one row puts at the ends of the viewer's
+ * row: where the file is first (`lead`), and its own buttons last (`trail`).
+ * A row drawn under it calls `claim` while it is up, so the surface draws a
+ * row of its own around the ends while the viewer has none.
+ */
+export const ViewerRowEnds = createContext<null | {
+  claim: () => () => void;
+  lead: ReactNode;
+  trail: ReactNode;
+}>(null);
 
 export function ViewerToolbarSpacer() {
   return <div className="flex-1" />;
@@ -114,6 +150,11 @@ export function ViewerRailToggle({
   onToggle: () => void;
   open: boolean;
 }) {
+  // A file shown in one row (`ViewerRowEnds`) is a glance, which leaves the
+  // row's room to the page, zoom and search.
+  if (use(ViewerRowEnds)) {
+    return null;
+  }
   return (
     <ToolbarTooltip label={open ? "Hide thumbnails" : "Show thumbnails"}>
       <button

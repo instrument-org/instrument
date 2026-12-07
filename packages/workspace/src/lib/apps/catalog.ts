@@ -119,8 +119,9 @@ const AppCatalogEntrySchema = z.object({
   accountHomeTakes: z.literal("email").optional(),
   /**
    * The ways in, tried in the order `instrument app catalog` describes: a hosted MCP
-   * server, one that runs here, an API a key opens, the Mac's own app, and
-   * last the web app at `home`. A Chrome extension comes before all of
+   * server, one that runs here, an API a key opens, the Mac's own app, the
+   * command line of the service's own app (`app-cli`), and last the web app
+   * at `home`. A Chrome extension comes before all of
    * them, since an entry that lists one is reached only through it; one
    * offered beside another way in is `browserExtension`.
    */
@@ -207,12 +208,18 @@ const AppCatalogEntrySchema = z.object({
       keyName: z.string().optional(),
       /** What to do on `keyPage`, in a sentence the key card shows. */
       keySteps: z.string().optional(),
-      /** For the Mac's own app, what a task can and cannot do in it, said before it tries. */
+      /** For the Mac's own app or an app's own command line, what a task can and cannot do in it, said before it tries. */
       limits: z.string().optional(),
       name: z.string(),
       /** For a server that runs on this machine, what to install. */
       package: z.string().optional(),
       runtime: z.enum(["node", "python"]).optional(),
+      /**
+       * For an app's own command line (`format: "app-cli"`), what the person
+       * does in the app before the command answers, such as turning the
+       * command line on in its settings.
+       */
+      steps: z.string().optional(),
       /** For a Chrome extension, its id on the Chrome Web Store, which is the id the browser runs it under. */
       storeId: z
         .string()
@@ -628,11 +635,17 @@ export function catalogEntryFinder(
   };
 }
 
-/** Whether an entry is reached only through the Mac's own app, which no site stands for, even where the directory names its maker's. */
-export function isMacAppOnly(entry: AppCatalogEntry): boolean {
+/**
+ * Whether an entry is reached only through an app on this computer (the
+ * Mac's own app, or an app's own command line), which no site stands for,
+ * even where the directory names its maker's.
+ */
+export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
   return (
     entry.interfaces.length > 0 &&
-    entry.interfaces.every((surface) => surface.format === "mac-app")
+    entry.interfaces.every(
+      (surface) => surface.format === "mac-app" || surface.format === "app-cli",
+    )
   );
 }
 
@@ -708,6 +721,25 @@ export function catalogEntryMacApp(
   );
   return surface?.bundleId
     ? { bundleId: surface.bundleId, name: surface.name }
+    : undefined;
+}
+
+/**
+ * The command an entry is worked through when that is its way in: the
+ * command line of the service's own app on this computer, which answers only
+ * while the app runs.
+ */
+export function catalogEntryAppCli(
+  entry: AppCatalogEntry,
+): undefined | { command: string; steps?: string } {
+  const surface = entry.interfaces.find(
+    (candidate) => candidate.format === "app-cli",
+  );
+  return surface
+    ? {
+        command: surface.name,
+        ...(surface.steps === undefined ? {} : { steps: surface.steps }),
+      }
     : undefined;
 }
 

@@ -1,5 +1,6 @@
 import {
   type AppCatalogEntry,
+  catalogEntryAppCli,
   catalogEntryExtension,
   catalogEntryLocalServer,
   catalogEntryMacApp,
@@ -11,6 +12,7 @@ import { type CalledAppManifest } from "./manifest";
 /** How a service is reached: one decision, shared by the index and the detail. */
 export type CatalogWayIn =
   | { auth: string; endpoint: string; kind: "api"; test?: string }
+  | { command: string; kind: "app-cli"; steps?: string }
   | { auth?: string; endpoint: string; kind: "mcp" }
   | { bundleId: string; kind: "mac-app"; name: string }
   | { desktopApp: boolean; kind: "extension"; storeId: string }
@@ -49,7 +51,8 @@ function catalogKeyPlacement(auth: string | undefined): string | undefined {
  * which the card cannot make) is set up as a web app at its home, rather than
  * handed a set-up line of placeholders that no --auth the command takes can
  * fill. A service added as a Chrome extension is reached only through it,
- * by the person, and nothing is set up for it.
+ * by the person, and nothing is set up for it; nor for one worked through
+ * its own app's command line, which the agent runs as it is.
  */
 export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
   const extension = catalogEntryExtension(entry);
@@ -114,6 +117,11 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
   const macApp = catalogEntryMacApp(entry);
   if (macApp) {
     return { bundleId: macApp.bundleId, kind: "mac-app", name: macApp.name };
+  }
+  // An app's own command line is set up nowhere: the agent runs it.
+  const appCli = catalogEntryAppCli(entry);
+  if (appCli) {
+    return { kind: "app-cli", ...appCli };
   }
   return {
     kind: "web",

@@ -118,6 +118,23 @@ describe("app catalog", () => {
     `);
   });
 
+  // An app worked through its own command line has nothing to set up: the
+  // entry says which command to run and what the user turns on first. The
+  // snapshot keeps the exact lines the agent reads in review.
+  it("hands an app's own command line no set-up line", async () => {
+    const text = await catalog("obsidian");
+    expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`
+      "obsidian  Obsidian  obsidian.md
+        Markdown notes in vaults on your computer.
+          app-cli   obsidian
+        auth: none needed
+        docs: https://obsidian.md/help/cli
+        set up: none: Obsidian is an app on this computer, worked through its own command line: run \`obsidian help\` in bash and go from there. It answers only once the user turns on Settings › General › Advanced › Command line interface in Obsidian; until then every command prints "Command line interface is not enabled" and still exits 0. Only the user can turn it on.
+        limits: A command starts Obsidian when it isn't open. vault=<name> goes first to pick a vault (else the one open in Obsidian); file=<name> or path=<path in the vault> picks a note. Many commands take format=json. A vault is also a plain folder of Markdown files, readable and editable directly where the chat reaches it, Obsidian closed or not.
+      "
+    `);
+  });
+
   it("names the MCP server as the way in when a service has one", async () => {
     const text = await catalog("linear");
     expect(text).toContain(

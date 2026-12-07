@@ -5,7 +5,7 @@ import {
 import { group } from "radashi";
 import { describe, expect, it } from "vitest";
 
-import { getAppCatalog } from "./catalog";
+import { getAppCatalog, isDesktopAppOnly } from "./catalog";
 
 describe("the Apps page's categories", () => {
   // The page shows each category's first nine. A new row that passes a
@@ -176,7 +176,7 @@ describe("the directory's web apps", () => {
         (entry) =>
           entry.home === undefined &&
           !noWebApp.has(entry.slug) &&
-          !entry.interfaces.every(({ format }) => format === "mac-app"),
+          !isDesktopAppOnly(entry),
       )
       .map((entry) => entry.slug);
     expect(missing).toEqual([]);

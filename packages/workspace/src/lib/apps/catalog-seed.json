@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T17:54:07.320Z",
-  "entriesHash": "0a3a2112cef8e136",
+  "revision": "2026-12-07T18:10:09.999Z",
+  "entriesHash": "aa9a240c16279e00",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -14982,6 +14982,33 @@
       "tier": "featured",
       "rank": 6,
       "registryName": "com.notion/mcp"
+    },
+    {
+      "slug": "obsidian",
+      "name": "Obsidian",
+      "tagline": "Markdown notes in vaults on your computer.",
+      "benefit": "search, read and add to your notes",
+      "examples": [
+        "What did I write in today’s daily note?",
+        "Which notes link to this project?",
+        "Add this to my daily note"
+      ],
+      "description": "Obsidian on this computer, worked through its own command line. Turn on Command line interface in Obsidian’s Settings › General › Advanced, and keep Obsidian open while a chat uses it.",
+      "domain": "obsidian.md",
+      "authMethods": [],
+      "interfaces": [
+        {
+          "format": "app-cli",
+          "name": "obsidian",
+          "steps": "It answers only once the user turns on Settings › General › Advanced › Command line interface in Obsidian; until then every command prints \"Command line interface is not enabled\" and still exits 0. Only the user can turn it on.",
+          "limits": "A command starts Obsidian when it isn't open. vault=<name> goes first to pick a vault (else the one open in Obsidian); file=<name> or path=<path in the vault> picks a note. Many commands take format=json. A vault is also a plain folder of Markdown files, readable and editable directly where the chat reaches it, Obsidian closed or not."
+        }
+      ],
+      "macBundleIds": ["md.obsidian"],
+      "docsUrl": "https://obsidian.md/help/cli",
+      "category": "notes",
+      "tier": "listed",
+      "rank": 60
     },
     {
       "slug": "offerup",

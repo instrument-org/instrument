@@ -122,31 +122,33 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
     way.kind === "mac-app" ? bundledMacAppHere(way.bundleId) : undefined;
   const start = `${APP_COMMAND.name} new ${entry.slug} --name '${entry.name}'`;
   const howTo =
-    way.kind === "extension"
-      ? `none: ${entry.name} is a Chrome extension the user adds to ${APP_NAME}'s browser from its page in Apps, and it fills passwords there for the user. Nothing is set up for a chat, and its own pages are refused to you.`
-      : way.kind === "mcp"
-        ? `${start} --mcp ${way.endpoint}${way.auth ? ` --auth ${way.auth}` : ""}`
-        : way.kind === "local"
-          ? `${start} --local ${way.package} --runtime ${way.runtime}`
-          : way.kind === "api"
-            ? `${start} --api ${way.endpoint} --auth ${way.auth} --test ${way.test ?? "<a cheap GET, such as /me>"}`
-            : way.kind === "mac-app"
-              ? macApp === undefined
-                ? entry.family === "apple"
-                  ? `none: ${APP_NAME} has no way into ${way.name} in this build, so tell the user that rather than looking for another way in.`
-                  : `${start} --web ${entry.home ?? `https://${entry.domain}`}  (${APP_NAME} has no way into ${way.name} in this build, so ${entry.name} is worked on its site)`
-                : entry.family === "apple"
-                  ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
-                  : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
-              : isXApp({ type: "web", url: way.url })
-                ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok plan; the rest of X is worked on its site in a tab)`
-                : `${start} --web ${way.url}  (on the web: no other way in works from here yet, so the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
+    way.kind === "app-cli"
+      ? `none: ${entry.name} is an app on this computer, worked through its own command line: run \`${way.command} help\` in bash and go from there.${way.steps ? ` ${way.steps}` : ""}`
+      : way.kind === "extension"
+        ? `none: ${entry.name} is a Chrome extension the user adds to ${APP_NAME}'s browser from its page in Apps, and it fills passwords there for the user. Nothing is set up for a chat, and its own pages are refused to you.`
+        : way.kind === "mcp"
+          ? `${start} --mcp ${way.endpoint}${way.auth ? ` --auth ${way.auth}` : ""}`
+          : way.kind === "local"
+            ? `${start} --local ${way.package} --runtime ${way.runtime}`
+            : way.kind === "api"
+              ? `${start} --api ${way.endpoint} --auth ${way.auth} --test ${way.test ?? "<a cheap GET, such as /me>"}`
+              : way.kind === "mac-app"
+                ? macApp === undefined
+                  ? entry.family === "apple"
+                    ? `none: ${APP_NAME} has no way into ${way.name} in this build, so tell the user that rather than looking for another way in.`
+                    : `${start} --web ${entry.home ?? `https://${entry.domain}`}  (${APP_NAME} has no way into ${way.name} in this build, so ${entry.name} is worked on its site)`
+                  : entry.family === "apple"
+                    ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
+                    : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
+                : isXApp({ type: "web", url: way.url })
+                  ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok plan; the rest of X is worked on its site in a tab)`
+                  : `${start} --web ${way.url}  (on the web: no other way in works from here yet, so the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
   const keySurface =
     way.kind === "mcp" || way.kind === "api"
       ? entry.interfaces.find((surface) => surface.endpoint === way.endpoint)
       : undefined;
   const limits = entry.interfaces.find(
-    (surface) => surface.format === "mac-app",
+    (surface) => surface.format === "mac-app" || surface.format === "app-cli",
   )?.limits;
   return [
     `${entry.slug}  ${entry.name}  ${entry.domain}`,
@@ -160,7 +162,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
         : `  auth: ${methods}`,
     ...(entry.docsUrl ? [`  docs: ${entry.docsUrl}`] : []),
     // A task sets nothing up, so it is given no line it cannot run.
-    `  set up: ${role === "chat" || way.kind === "extension" ? howTo : "by the chat, named in your needs fence"}`,
+    `  set up: ${role === "chat" || way.kind === "extension" || way.kind === "app-cli" ? howTo : "by the chat, named in your needs fence"}`,
     ...(entry.addAccount && role === "chat"
       ? [
           `  another account: on the web, \`${APP_COMMAND.name} new ${entry.slug}-2 --name '${entry.name}' --web ${entry.home ?? `https://${entry.domain}`}\` beside the one already here; its card opens ${entry.name}'s page for adding an account.`,
@@ -171,7 +173,9 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
           `  key: made at ${keySurface.keyPage}${keySurface.keySteps ? `: ${keySurface.keySteps}` : ""} The key card links there.`,
         ]
       : []),
-    ...(way.kind === "mac-app" && limits ? [`  limits: ${limits}`] : []),
+    ...((way.kind === "mac-app" || way.kind === "app-cli") && limits
+      ? [`  limits: ${limits}`]
+      : []),
   ].join("\n");
 }
 
@@ -965,7 +969,9 @@ function summarizeCatalogEntry(entry: AppCatalogEntry): string {
             ? "mac-app"
             : way.kind === "extension"
               ? "extension"
-              : "web";
+              : way.kind === "app-cli"
+                ? "app-cli"
+                : "web";
   return `  ${entry.slug} ${label} ${entry.tagline}`;
 }
 

@@ -3,7 +3,7 @@ import {
   catalogEntryExtension,
   catalogEntryFinder,
   getAppCatalog,
-  isMacAppOnly,
+  isDesktopAppOnly,
 } from "./catalog";
 import { catalogWayIn } from "./way-in";
 import { withoutWww } from "@instrument-org/shared";
@@ -70,7 +70,7 @@ export function catalogEntriesFromBrowser(
   const entries = catalog.filter(
     (entry) =>
       entry.tier !== "hidden" &&
-      !isMacAppOnly(entry) &&
+      !isDesktopAppOnly(entry) &&
       catalogEntryExtension(entry) === undefined,
   );
   // The directory is read once, so a page costs a lookup by its host.
@@ -134,7 +134,7 @@ export function catalogEntryOfferedAt(
   const offered = catalog.filter(
     (candidate) =>
       candidate.tier !== "hidden" &&
-      !isMacAppOnly(candidate) &&
+      !isDesktopAppOnly(candidate) &&
       (connectsBySignIn(candidate) || catalogWayIn(candidate).kind === "web"),
   );
   const atWebApp = catalogEntryFinder(offered)(url);

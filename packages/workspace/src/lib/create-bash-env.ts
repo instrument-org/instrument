@@ -226,7 +226,7 @@ const BROKEN_COMMANDS: ReadonlySet<string> = new Set<CommandName>([
  * Apps, reached through the server the app ships for each.
  */
 function osascriptRefusal(): string {
-  return `AppleScript you write doesn't run here. ${MAC_APPS.map((app) => app.name).join(", ")} are apps (\`${APP_COMMAND.name} catalog ${MAC_APPS[0]?.server ?? ""}\` has one's set-up line), reached with \`${APP_COMMAND.name} call\` once connected. Any other app has no way in from here, so tell the person what you couldn't do in it.`;
+  return `AppleScript you write doesn't run here. ${MAC_APPS.map((app) => app.name).join(", ")} are apps (\`${APP_COMMAND.name} catalog ${MAC_APPS[0]?.server ?? ""}\` has one's set-up line), reached with \`${APP_COMMAND.name} call\` once connected, and so is any other app the directory lists (\`${APP_COMMAND.name} catalog <its name>\`). An app it doesn't list has no way in from here, so tell the person what you couldn't do in it.`;
 }
 
 /**

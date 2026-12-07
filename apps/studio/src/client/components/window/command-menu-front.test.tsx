@@ -58,6 +58,9 @@ vi.mock("@/client/rpc/client", () => {
         if (key === "queryOptions" || key === "experimental_liveOptions") {
           return () => ({ queryFn: pending, queryKey: path });
         }
+        if (key === "key") {
+          return () => path;
+        }
         if (key === "mutationOptions") {
           return (options: object) => ({ mutationFn: pending, ...options });
         }

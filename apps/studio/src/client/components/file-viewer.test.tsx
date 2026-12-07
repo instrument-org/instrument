@@ -91,6 +91,10 @@ vi.mock("@/client/rpc/client", () => ({
         places: {
           queryOptions: () => ({ enabled: false, queryKey: ["places"] }),
         },
+        iCloudApp: {
+          key: () => ["iCloudApp"],
+          queryOptions: () => ({ enabled: false, queryKey: ["iCloudApp"] }),
+        },
       },
     },
   },

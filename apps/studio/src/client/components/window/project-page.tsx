@@ -94,11 +94,17 @@ export function ProjectPageHead({
             {project.name}
           </h1>
           {folder !== undefined && (
-            <FolderTrail
-              className="text-[13px] font-medium text-foreground/80"
-              muteParents
-              path={folder}
-            />
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-foreground/80">
+              <FolderMark path={folder} />
+              <FolderTrail
+                className="min-w-0 flex-1"
+                muteParents
+                onOpenFolder={(hostPath) => {
+                  onOpenBeside(folderHref(hostPath));
+                }}
+                path={folder}
+              />
+            </span>
           )}
         </div>
       </div>

@@ -112,6 +112,7 @@ export function FolderTrail({
   className,
   lastHasMenu = true,
   muteParents = false,
+  onOpenFolder,
   path,
   wrap = false,
 }: {
@@ -119,6 +120,8 @@ export function FolderTrail({
   /** Whether the last folder has a menu of its own; off where what it sits in already offers one for that folder. */
   lastHasMenu?: boolean;
   muteParents?: boolean;
+  /** Opens a folder of the path on a click on its name, given the folder's real path; without it the names are only text. */
+  onOpenFolder?: (hostPath: string) => void;
   path: string;
   wrap?: boolean;
 }) {
@@ -226,18 +229,27 @@ export function FolderTrail({
         onShortChange={setIsShort}
         part={(at, content) => {
           const crumbPath = crumbs[at]?.path;
-          const shown = (
-            <span
-              className={cn(
-                "flex min-w-0 items-center",
-                muteParents &&
-                  at < labels.length - 1 &&
-                  "text-muted-foreground",
-              )}
-            >
-              {content}
-            </span>
+          const partClass = cn(
+            "flex min-w-0 items-center",
+            muteParents && at < labels.length - 1 && "text-muted-foreground",
           );
+          const shown =
+            onOpenFolder && crumbPath !== undefined ? (
+              <button
+                className={cn(
+                  partClass,
+                  "rounded-sm hover:text-foreground hover:underline",
+                )}
+                onClick={() => {
+                  onOpenFolder(expandHomePath(crumbPath, home));
+                }}
+                type="button"
+              >
+                {content}
+              </button>
+            ) : (
+              <span className={partClass}>{content}</span>
+            );
           return crumbPath === undefined ||
             (!lastHasMenu && at === labels.length - 1) ? (
             shown

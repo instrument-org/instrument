@@ -606,6 +606,34 @@ it("opens Edit Instructions beside the page, keeping the page in its tab", async
   );
 });
 
+it("opens a folder of the project's path beside the page", async () => {
+  await withProjects();
+  await userEvent.click(
+    page.getByRole("button", { name: "New chat in “Travel”" }),
+  );
+  await settled();
+  const pageTab = tabUp()?.id;
+
+  await userEvent.click(
+    page
+      .getByLabelText(/Travel$/)
+      .getByRole("button", { exact: true, name: "Travel" }),
+  );
+  await settled();
+
+  const store = getDefaultStore();
+  const group = store.get(groupOnScreenAtom) ?? "";
+  const tabs = store.get(windowTabsAtom);
+  const beside = [tabs.activeByGroup[group], tabs.besideByGroup?.[group]];
+  expect(beside).toContain(pageTab);
+  const folder = tabs.tabs.find(
+    (tab) => beside.includes(tab.id) && tab.id !== pageTab,
+  );
+  expect(folder?.kind === "screen" ? folder.href : undefined).toContain(
+    encodeURIComponent(TRAVEL_FOLDER),
+  );
+});
+
 it("opens the Projects page from the Projects heading, every project on it", async () => {
   await withProjects();
   await userEvent.click(projectsHeading());

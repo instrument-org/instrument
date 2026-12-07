@@ -1422,6 +1422,7 @@ export function ChatConversation({
         const {
           files,
           folders,
+          interrupt,
           modelChoice: chosen,
           modelURI,
           prompt,
@@ -1473,6 +1474,7 @@ export function ChatConversation({
                 folders,
                 ...(outgoing ? { fromDraft: outgoing.draftId } : {}),
                 id,
+                ...(interrupt && { interrupt }),
                 ...(layout ? { layout } : {}),
                 modelChoice: chosen ?? null,
                 modelURI,
@@ -1510,6 +1512,7 @@ export function ChatConversation({
           },
         );
       }}
+      canSendNow={isAgentRunning}
       onCommandEnterWhenEmpty={
         firstNextStep === undefined
           ? undefined

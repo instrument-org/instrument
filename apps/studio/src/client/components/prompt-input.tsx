@@ -296,6 +296,8 @@ interface PromptInputProps {
   onSubmit: (value: {
     files?: FileUpload.Input[];
     folders?: { path: string }[];
+    /** Sent with the command key: the agent stops the step it is on and reads this next. */
+    interrupt?: boolean;
     modelChoice: ModelChoice | undefined;
     modelURI: AIGatewayModelURI.Type;
     prompt: string;
@@ -315,6 +317,11 @@ interface PromptInputProps {
    * no words, nothing attached, and nobody dictating.
    */
   onCommandEnterWhenEmpty?: () => void;
+  /**
+   * While the agent works, the command key with Enter sends at once: the
+   * agent stops the step it is on and reads the message next.
+   */
+  canSendNow?: boolean;
   /** Whether the box has nothing in it, as it opens and each time that changes. */
   onEmptyChange?: (empty: boolean) => void;
   /** The box's words, as it opens and each time they change. */
@@ -371,6 +378,7 @@ export const PromptInput = ({
   ref,
   selectedSessionId,
   onCommandEnterWhenEmpty,
+  canSendNow,
   onEmptyChange,
   onWordsChange,
   onShowQuote,
@@ -982,7 +990,7 @@ export const PromptInput = ({
     return Boolean(canSubmit);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = (now: boolean) => {
     if (!validateSubmission() || !modelURI) {
       return;
     }
@@ -1013,6 +1021,7 @@ export const PromptInput = ({
         attachedFolders.length > 0
           ? attachedFolders.map((folder) => ({ path: folder.path }))
           : undefined,
+      ...(now && { interrupt: true }),
       modelChoice: readModelChoice.kept,
       modelURI,
       prompt,
@@ -1026,29 +1035,30 @@ export const PromptInput = ({
   // Enter pressed while recording waits for the words, then sends them with
   // whatever else is in the box. It goes on the render that has them, since
   // the send reads the draft as rendered.
-  const sendWhenLanded = useRef(false);
-  const submitLanded = useEffectEvent(() => {
-    handleSubmit();
+  const sendWhenLanded = useRef<{ now: boolean }>(undefined);
+  const submitLanded = useEffectEvent((now: boolean) => {
+    handleSubmit(now);
   });
   useEffect(() => {
-    if (sendWhenLanded.current) {
-      sendWhenLanded.current = false;
-      submitLanded();
+    const landed = sendWhenLanded.current;
+    if (landed) {
+      sendWhenLanded.current = undefined;
+      submitLanded(landed.now);
     }
   }, [value]);
   // The Send button and Enter alike. While recording, the words are
   // transcribed and appended first; while the mic opens or the words are on
   // their way, nothing goes, so a send never leaves them behind.
-  const send = () => {
+  const send = (now = false) => {
     switch (sendDuringDictation(dictation.phase)) {
       case "send": {
-        handleSubmit();
+        handleSubmit(now);
         break;
       }
       case "stop-then-send": {
         dictation.stop({
           onLanded: () => {
-            sendWhenLanded.current = true;
+            sendWhenLanded.current = { now };
           },
         });
         break;
@@ -1384,7 +1394,12 @@ export const PromptInput = ({
                           aria-label={goLabel}
                           className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
                           disabled={!canSubmit && !onGo}
-                          onClick={onGo ?? send}
+                          onClick={
+                            onGo ??
+                            (() => {
+                              send();
+                            })
+                          }
                           variant="brand"
                         >
                           {isLoading ? (
@@ -1398,12 +1413,23 @@ export const PromptInput = ({
                           )}
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent className="flex items-center gap-2">
-                        {goLabel}
-                        <ShortcutKeys
-                          accelerator={goSearches ? "CmdOrCtrl+Enter" : "Enter"}
-                        />
-                      </TooltipContent>
+                      {canSendNow && !onGo ? (
+                        <TooltipContent className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1">
+                          {goLabel}
+                          <ShortcutKeys accelerator="Enter" />
+                          Send now
+                          <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
+                        </TooltipContent>
+                      ) : (
+                        <TooltipContent className="flex items-center gap-2">
+                          {goLabel}
+                          <ShortcutKeys
+                            accelerator={
+                              goSearches ? "CmdOrCtrl+Enter" : "Enter"
+                            }
+                          />
+                        </TooltipContent>
+                      )}
                     </Tooltip>
                   )}
                 </div>
@@ -1506,10 +1532,20 @@ export const PromptInput = ({
             onChange={setValue}
             onEscape={dictating ? undefined : onEscape}
             onUpFromEmpty={dictating ? undefined : onUpFromEmpty}
-            onCommandEnter={hasNothing ? onCommandEnterWhenEmpty : undefined}
+            onCommandEnter={
+              hasNothing
+                ? onCommandEnterWhenEmpty
+                : canSendNow
+                  ? () => {
+                      send(true);
+                    }
+                  : undefined
+            }
             onPaste={handlePaste}
             onShowQuote={onShowQuote}
-            onSubmit={send}
+            onSubmit={() => {
+              send();
+            }}
             opensAddresses={opensAddresses}
             placeholder={placeholder}
             ref={promptEditorRef}

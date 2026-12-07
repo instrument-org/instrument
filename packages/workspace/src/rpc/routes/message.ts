@@ -109,6 +109,8 @@ const create = base
        * an edit, which keeps them as an earlier version.
        */
       edits: StoreId.MessageSchema.optional(),
+      /** Send now: stops the step in flight, so the agent reads this next. */
+      interrupt: z.boolean().optional(),
       /** The tab group the chat works in, as the window read it at the send. */
       layout: LayoutReadSchema.optional(),
       /** The message card the person pressed Send on, for the agent to send. */
@@ -143,6 +145,7 @@ const create = base
         folders,
         fromDraft,
         id,
+        interrupt,
         layout,
         messageSend,
         modelChoice,
@@ -325,6 +328,7 @@ const create = base
           type: "addMessage",
           value: {
             id,
+            ...(interrupt && { interrupt }),
             message,
             model,
             saved: true,

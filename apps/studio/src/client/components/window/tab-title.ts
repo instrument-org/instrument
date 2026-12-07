@@ -2,7 +2,7 @@ import { type WindowTab } from "@/client/atoms/window";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import { useAppsBySlug } from "./apps-by-slug";
-import { useComputerVolumes } from "./computer-volumes";
+import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
 import { pageTabTitle } from "./file-tabs";
 import { useProjectsById } from "./projects-by-id";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
@@ -24,10 +24,12 @@ export function useTabNames(chatTitles: Map<ChatId, string>) {
   const appsBySlug = useAppsBySlug();
   const taskTitles = useTaskTitles();
   const volumes = useComputerVolumes();
+  const iCloudApps = useKnownICloudApps();
   const projects = useProjectsById();
   return {
     appsBySlug,
     chatTitles,
+    iCloudApps,
     projects,
     taskTitles,
     ...(volumes ? { volumes } : {}),

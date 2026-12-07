@@ -1,5 +1,6 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { folderOf } from "@/client/components/window/host-path";
+import { useICloudApp } from "@/client/components/window/computer-volumes";
 import { locationCrumbs } from "@/client/components/window/tab-location";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
@@ -240,10 +241,12 @@ function BlankPage({
 /** The folder the file is in, which shows the file there when pressed. */
 function FolderChip({ hostPath }: { hostPath: string }) {
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
+  const iCloudApp = useICloudApp(folderOf(hostPath));
   const folder = locationCrumbs(
     { kind: "folder", path: folderOf(hostPath) },
     {
       home: window.api.homeDir,
+      iCloudApp,
       ...(places.data ? { volumes: places.data.volumes } : {}),
     },
   ).at(-1)?.label;

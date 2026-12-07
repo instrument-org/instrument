@@ -47,11 +47,12 @@ import {
   siteOf,
   taskLines,
 } from "./row-lines";
-import { screenIdentity } from "./screen-presentation";
+import { useICloudApp, useKnownICloudApps } from "./computer-volumes";
+import { type ScreenNames, screenIdentity } from "./screen-presentation";
 import { chatOfTab, draftOfTab, projectPageOf } from "./tab-model";
 import { tabTitle } from "./tab-title";
 import { useTaskTitles } from "./task-titles";
-import { locationCrumbs, tasksOfHref } from "./tab-location";
+import { locationCrumbs, type TabLocation, tasksOfHref } from "./tab-location";
 import { useChatsUpIn } from "./window-tabs";
 
 /**
@@ -220,20 +221,28 @@ export function useRowLines(
     named?.chat === undefined ? [] : [{ chat: named.chat, id: named.task }],
   );
   const projects = useProjectsById();
+  const iCloudApps = useKnownICloudApps();
   const names = {
     appsBySlug,
     chatTitles,
     ...(fileTitles ? { fileTitles } : {}),
     projects,
     taskTitles,
+    iCloudApps,
     ...(volumes ? { volumes } : {}),
   };
+  const place =
+    tab.kind === "page"
+      ? hostPathOfFileUrl(tab.url)
+      : placePathOf(screenIdentity(tab.href, names).location);
+  // The row asks which app an iCloud container it shows is, so its lines and
+  // the tab's title name it as the bar does, before the tab is ever up.
+  useICloudApp(place ?? "");
   const title = tabTitle(tab, names);
   if (tab.kind === "page") {
-    const path = hostPathOfFileUrl(tab.url);
-    return path === undefined
+    return place === undefined
       ? pageLines(title, tab.url, load)
-      : placeLines(title, foldersOf(path, volumes));
+      : placeLines(title, foldersOf(place, names));
   }
   const { location } = screenIdentity(tab.href, names);
   switch (location.kind) {
@@ -254,7 +263,7 @@ export function useRowLines(
     }
     case "file":
     case "folder": {
-      return placeLines(title, foldersOf(location.path, volumes));
+      return placeLines(title, foldersOf(location.path, names));
     }
     case "builtin": {
       return quiet(title, location.part ?? startLines[location.screen]);
@@ -292,17 +301,28 @@ export function useRowLines(
   }
 }
 
+/** The file or folder a location is, where it is one. */
+function placePathOf(location: TabLocation) {
+  return location.kind === "file" || location.kind === "folder"
+    ? location.path
+    : undefined;
+}
+
 /**
  * The folders a file or folder is in, named as the address field names them
  * and outermost first, or the computer for one at the top.
  */
 function foldersOf(
   path: string,
-  volumes: Parameters<typeof locationCrumbs>[1]["volumes"],
+  { iCloudApps, volumes }: Pick<ScreenNames, "iCloudApps" | "volumes">,
 ): string[] {
   const folders = locationCrumbs(
     { kind: "folder", path },
-    { home: window.api.homeDir, ...(volumes ? { volumes } : {}) },
+    {
+      home: window.api.homeDir,
+      ...(iCloudApps ? { iCloudApps } : {}),
+      ...(volumes ? { volumes } : {}),
+    },
   )
     .slice(0, -1)
     .map((crumb) => crumb.label);

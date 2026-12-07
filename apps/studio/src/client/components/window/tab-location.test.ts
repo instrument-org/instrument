@@ -160,6 +160,25 @@ describe("locationCrumbs", () => {
     `);
   });
 
+  it("names a container by the known app it is in, among several", () => {
+    const containers = "/Users/casey/Library/Mobile Documents";
+    expect(
+      locationCrumbs(
+        {
+          kind: "folder",
+          path: `${containers}/iCloud~md~obsidian/Documents/Personal`,
+        },
+        {
+          home: HOME,
+          iCloudApps: [
+            { name: "Pages", path: `${containers}/com~apple~Pages` },
+            { name: "Obsidian", path: `${containers}/iCloud~md~obsidian` },
+          ],
+        },
+      ).map((crumb) => crumb.label),
+    ).toEqual(["Obsidian", "Personal"]);
+  });
+
   it("starts a path in iCloud Drive at iCloud Drive rather than home", () => {
     const volumes = [
       { name: "Macintosh HD", path: "/" },

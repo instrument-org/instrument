@@ -57,8 +57,10 @@ import {
   type BuiltInApp,
 } from "./app-chip";
 import { BookmarkStar } from "./bookmark-star";
+import { useICloudApp, useKnownICloudApps } from "./computer-volumes";
 import { ShellContext } from "./shell-context";
 import {
+  type ICloudApp,
   type LocationCrumb,
   locationChip,
   locationCrumbs,
@@ -163,6 +165,7 @@ export function TabLocationRow({
     location.kind === "builtin" && location.screen === "browser";
   const place = isWebStart ? "" : locationText(location, address);
   const isWords = readsInWords(location);
+  const iCloudApps = useKnownICloudApps();
   // Whether the field's words have the caret, where a press selects in them
   // rather than carrying the address out.
   const [isEditing, setIsEditing] = useState(false);
@@ -172,7 +175,7 @@ export function TabLocationRow({
   // own redirect or an agent's press moves on does, leaves them as they are.
   const [typedIn, setTypedIn] = useState<string | null>(null);
   const fieldContent = address
-    ? contentOfAddress(address, title || bookmarkTitleOf(location))
+    ? contentOfAddress(address, title || bookmarkTitleOf(location, iCloudApps))
     : undefined;
   // A press on the field is a click that edits it, so a link drags out of
   // it only once held.
@@ -194,7 +197,7 @@ export function TabLocationRow({
       address={address}
       isFolding
       isOnBar={isWords}
-      title={title || bookmarkTitleOf(location)}
+      title={title || bookmarkTitleOf(location, iCloudApps)}
     />
   );
   return (
@@ -483,8 +486,13 @@ function Field({
   );
   const gesturesFor = useGesturesFor();
   const placeMenuProps = usePlaceMenuProps();
+  // The app an iCloud container is named by, as Files names its folder.
+  const iCloudApp = useICloudApp(
+    location.kind === "file" || location.kind === "folder" ? location.path : "",
+  );
   const crumbs = locationCrumbs(location, {
     home: window.api.homeDir,
+    iCloudApp,
     ...(places.data ? { volumes: places.data.volumes } : {}),
   });
   const chip = locationChip(location);
@@ -999,7 +1007,10 @@ function locationText(location: TabLocation, address: string | undefined) {
 }
 
 /** What a bookmark of the place is called until it is renamed: the name the field shows it by. */
-function bookmarkTitleOf(location: TabLocation): string {
+function bookmarkTitleOf(
+  location: TabLocation,
+  iCloudApps: readonly ICloudApp[],
+): string {
   switch (location.kind) {
     case "builtin": {
       return location.part === undefined
@@ -1009,8 +1020,9 @@ function bookmarkTitleOf(location: TabLocation): string {
     case "file":
     case "folder": {
       return (
-        locationCrumbs(location, { home: window.api.homeDir }).at(-1)?.label ??
-        location.path
+        locationCrumbs(location, { home: window.api.homeDir, iCloudApps }).at(
+          -1,
+        )?.label ?? location.path
       );
     }
     case "page": {

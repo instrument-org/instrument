@@ -5,7 +5,7 @@ import { useAtomValue } from "jotai";
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { draftTitle } from "./chats";
-import { useComputerVolumes } from "./computer-volumes";
+import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
 import { useFileTabTitles } from "./file-tab-titles";
 import { leadTabOf, type RowSides, rowSidesOf } from "./group-leads";
 import { sidebarRowOrderAtom } from "./held-chord-hints";
@@ -52,6 +52,7 @@ export function useOpenGroupRows({
   const appsBySlug = useAppsBySlug();
   const taskTitles = useTaskTitles();
   const volumes = useComputerVolumes();
+  const iCloudApps = useKnownICloudApps();
   const projects = useProjectsById();
   const rows = useAtomValue(sidebarRowOrderAtom);
   const shown =
@@ -83,6 +84,7 @@ export function useOpenGroupRows({
       ...(fileTitles ? { fileTitles } : {}),
       projects,
       taskTitles,
+      iCloudApps,
       ...(volumes ? { volumes } : {}),
     });
     return {

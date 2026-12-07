@@ -31,7 +31,12 @@ import { joinHostPath, segmentsOf } from "./host-path";
 import { askedAddressOf } from "./missing-page";
 import { type Project } from "./chats";
 import { ProjectMark } from "./project-mark";
-import { locationCrumbs, type TabLocation, type Volume } from "./tab-location";
+import {
+  type ICloudApp,
+  locationCrumbs,
+  type TabLocation,
+  type Volume,
+} from "./tab-location";
 import { type ComputerTab, matchScreen, type Screen } from "./window-href";
 
 /**
@@ -56,6 +61,8 @@ export interface ScreenNames {
   projects?: ReadonlyMap<string, Project>;
   /** Each task's title by its id, for a tab standing on one; a task not in it is a "Task". */
   taskTitles?: Map<StoreId.Session, string>;
+  /** Apps whose iCloud containers are known, which name a folder tab at the top of one (`useKnownICloudApps`). */
+  iCloudApps?: readonly ICloudApp[];
   /** The disks the sidebar lists, which name a folder tab at the top of one. */
   volumes?: Volume[];
 }
@@ -80,6 +87,7 @@ export function screenIdentity(
     appsBySlug,
     chatTitles,
     fileTitles,
+    iCloudApps,
     projects,
     taskTitles,
     volumes,
@@ -172,7 +180,10 @@ export function screenIdentity(
       return {
         icon: <FolderMark path={folderPathOf(screen)} />,
         location: { kind: "folder", path: folderPathOf(screen) },
-        title: folderTitle(screen, { volumes }),
+        title: folderTitle(screen, {
+          ...(iCloudApps ? { iCloudApps } : {}),
+          ...(volumes ? { volumes } : {}),
+        }),
       };
     }
     case "task": {
@@ -353,7 +364,7 @@ function folderPathOf({ path, root }: ComputerTab) {
  */
 function folderTitle(
   tab: ComputerTab,
-  { volumes }: Pick<ScreenNames, "volumes">,
+  { iCloudApps, volumes }: Pick<ScreenNames, "iCloudApps" | "volumes">,
 ) {
   if (tab.root === RECENTS_ROOT) {
     return "Recents";
@@ -365,7 +376,11 @@ function folderTitle(
   const path = folderPathOf(tab);
   const crumbs = locationCrumbs(
     { kind: "folder", path },
-    { home, ...(volumes ? { volumes } : {}) },
+    {
+      home,
+      ...(iCloudApps ? { iCloudApps } : {}),
+      ...(volumes ? { volumes } : {}),
+    },
   );
   return crumbs.at(-1)?.label ?? osConventions().computer;
 }

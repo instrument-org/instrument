@@ -1,7 +1,8 @@
 import { isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { expandHomePath } from "@instrument-org/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useSyncExternalStore } from "react";
 
 import { isInside, joinHostPath, segmentsOf } from "./host-path";
 import { type ICloudApp, type Volume } from "./tab-location";
@@ -65,4 +66,35 @@ function iCloudContainerOf(path: string): string | undefined {
   return container === undefined || container === "com~apple~CloudDocs"
     ? undefined
     : joinHostPath(containers, container);
+}
+
+/**
+ * Every app whose iCloud container something in the window has asked about
+ * (`useICloudApp`), for names said where each row can't ask for its own: a
+ * tab's title, a group's row. The bar, Files and each tab's row ask for the
+ * path they show, so a container is named as soon as any of them is up.
+ */
+export function useKnownICloudApps(): readonly ICloudApp[] {
+  const client = useQueryClient();
+  const last = useRef<readonly ICloudApp[]>([]);
+  const read = () => {
+    const apps = client
+      .getQueriesData<ICloudApp | null>({
+        queryKey: rpcClient.workspace.computer.iCloudApp.key(),
+      })
+      .flatMap(([, app]) => (app ? [app] : []));
+    // The same list while nothing new is named, so a render that reads it
+    // again sees no change.
+    if (
+      apps.length !== last.current.length ||
+      apps.some((app, at) => app.path !== last.current[at]?.path)
+    ) {
+      last.current = apps;
+    }
+    return last.current;
+  };
+  return useSyncExternalStore(
+    (changed) => client.getQueryCache().subscribe(changed),
+    read,
+  );
 }

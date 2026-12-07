@@ -12,7 +12,10 @@ import { Button } from "@/client/components/ui/button";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { folderOf, nameOf } from "@/client/components/window/host-path";
 import { locationCrumbs } from "@/client/components/window/tab-location";
-import { useComputerVolumes } from "@/client/components/window/computer-volumes";
+import {
+  useComputerVolumes,
+  useICloudApp,
+} from "@/client/components/window/computer-volumes";
 import {
   type Destination,
   type FolderPick,
@@ -51,9 +54,10 @@ export function showRefusal(
 /** A folder's name as Files names it: iCloud Drive rather than its folder on disk. */
 function useFolderName(path: string) {
   const volumes = useComputerVolumes();
+  const iCloudApp = useICloudApp(path);
   const crumbs = locationCrumbs(
     { kind: "folder", path },
-    { home: window.api.homeDir, ...(volumes ? { volumes } : {}) },
+    { home: window.api.homeDir, iCloudApp, ...(volumes ? { volumes } : {}) },
   );
   const name = crumbs.at(-1)?.label ?? nameOf(path);
   // A place the computer names (iCloud Drive, a disk) is said as it is; a

@@ -30,7 +30,7 @@ import { chatListOptions } from "./chat-list-query";
 import { chatDotOf, ChatMarkIcon, isAsking } from "./chat-mark";
 import { type Chat } from "./chats";
 import { useTasksOf } from "./child-tasks-query";
-import { useComputerVolumes } from "./computer-volumes";
+import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
 import { useDeleteChat } from "./delete-chat";
 import { useTabPictures } from "./hover-pictures";
 import { useFileTabTitles } from "./file-tab-titles";
@@ -136,6 +136,7 @@ export function PaneTabs({
   ].join("\n");
   const chatsUp = useChatsUpIn(groups);
   const volumes = useComputerVolumes();
+  const iCloudApps = useKnownICloudApps();
   const fileTitles = useFileTabTitles(
     tabs.map((tab) => (tab.kind === "page" ? undefined : tab.href)),
   );
@@ -198,6 +199,7 @@ export function PaneTabs({
     ...(fileTitles ? { fileTitles } : {}),
     projects,
     taskTitles,
+    iCloudApps,
     ...(volumes ? { volumes } : {}),
   };
 

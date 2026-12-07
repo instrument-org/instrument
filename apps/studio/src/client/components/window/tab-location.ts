@@ -137,15 +137,25 @@ export function locationCrumbs(
   {
     home,
     iCloudApp,
+    iCloudApps,
     volumes = [],
   }: {
     home: string;
     /** The app whose iCloud container the path is in, when it is in one. */
     iCloudApp?: ICloudApp | undefined;
+    /** Apps whose containers are known (`useKnownICloudApps`), for a caller naming many paths; the one the path is in names it. */
+    iCloudApps?: readonly ICloudApp[];
     volumes?: Volume[];
   },
 ): LocationCrumb[] {
-  const places = { home, ...(iCloudApp ? { iCloudApp } : {}), volumes };
+  const inApp =
+    iCloudApp ??
+    (location.kind === "file" || location.kind === "folder"
+      ? iCloudApps?.find((app) =>
+          isInside(expandHomePath(location.path, home), app.path),
+        )
+      : undefined);
+  const places = { home, ...(inApp ? { iCloudApp: inApp } : {}), volumes };
   switch (location.kind) {
     // An app's page is under Apps, which the field's chip says, as a part
     // of the Apps page is, and Apps itself is the chip alone.

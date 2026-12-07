@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T18:10:09.999Z",
-  "entriesHash": "aa9a240c16279e00",
+  "revision": "2026-12-07T18:10:12.384Z",
+  "entriesHash": "8a98f2f29ce52aee",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -14993,15 +14993,15 @@
         "Which notes link to this project?",
         "Add this to my daily note"
       ],
-      "description": "Obsidian on this computer, worked through its own command line. Turn on Command line interface in Obsidian’s Settings › General › Advanced, and keep Obsidian open while a chat uses it.",
+      "description": "Obsidian on this computer, worked through its own command line. Turn on Command line interface under Advanced in Obsidian’s Settings › General, and keep Obsidian open while a chat uses it.",
       "domain": "obsidian.md",
       "authMethods": [],
       "interfaces": [
         {
           "format": "app-cli",
           "name": "obsidian",
-          "steps": "It answers only once the user turns on Settings › General › Advanced › Command line interface in Obsidian; until then every command prints \"Command line interface is not enabled\" and still exits 0. Only the user can turn it on.",
-          "limits": "A command starts Obsidian when it isn't open. vault=<name> goes first to pick a vault (else the one open in Obsidian); file=<name> or path=<path in the vault> picks a note. Many commands take format=json. A vault is also a plain folder of Markdown files, readable and editable directly where the chat reaches it, Obsidian closed or not."
+          "steps": "It answers only once the user turns on Command line interface under Advanced at the bottom of Obsidian's Settings › General and clicks Register, which asks for an administrator's password. Until then every command prints \"Command line interface is not enabled\" and still exits 0. Only the user can do this.",
+          "limits": "A command starts Obsidian when it isn't open. vault=<name> goes first to pick a vault (else the one open in Obsidian); file=<name> or path=<path in the vault> picks a note. Many commands take format=json. A vault is also a plain folder of Markdown files, readable and editable directly where the chat reaches it, Obsidian closed or not. Link a note in a reply as [title](obsidian://open?path=<its absolute path, URL-encoded>), which opens it in Obsidian."
         }
       ],
       "macBundleIds": ["md.obsidian"],

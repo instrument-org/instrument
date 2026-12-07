@@ -129,8 +129,8 @@ describe("app catalog", () => {
           app-cli   obsidian
         auth: none needed
         docs: https://obsidian.md/help/cli
-        set up: none: Obsidian is an app on this computer, worked through its own command line: run \`obsidian help\` in bash and go from there. It answers only once the user turns on Settings › General › Advanced › Command line interface in Obsidian; until then every command prints "Command line interface is not enabled" and still exits 0. Only the user can turn it on.
-        limits: A command starts Obsidian when it isn't open. vault=<name> goes first to pick a vault (else the one open in Obsidian); file=<name> or path=<path in the vault> picks a note. Many commands take format=json. A vault is also a plain folder of Markdown files, readable and editable directly where the chat reaches it, Obsidian closed or not.
+        set up: none: Obsidian is an app on this computer, worked through its own command line: run \`obsidian help\` in bash and go from there. It answers only once the user turns on Command line interface under Advanced at the bottom of Obsidian's Settings › General and clicks Register, which asks for an administrator's password. Until then every command prints "Command line interface is not enabled" and still exits 0. Only the user can do this.
+        limits: A command starts Obsidian when it isn't open. vault=<name> goes first to pick a vault (else the one open in Obsidian); file=<name> or path=<path in the vault> picks a note. Many commands take format=json. A vault is also a plain folder of Markdown files, readable and editable directly where the chat reaches it, Obsidian closed or not. Link a note in a reply as [title](obsidian://open?path=<its absolute path, URL-encoded>), which opens it in Obsidian.
       "
     `);
   });

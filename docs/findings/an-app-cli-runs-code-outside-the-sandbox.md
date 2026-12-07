@@ -1,0 +1,29 @@
+# An app's command line runs code outside the sandbox
+
+**Status:** open, found 2026-12-07 on Obsidian 1.15.1 (macOS 27). Nothing in the app refuses it yet.
+
+## Context
+
+Obsidian 1.12 shipped an official command line, `obsidian` (`Obsidian.app/Contents/MacOS/obsidian-cli`), which the directory lists as Obsidian's way in (`format: "app-cli"` in `catalog-seed.json`). It is a thin client: it connects to the running app over a Unix socket in the home folder, `~/.obsidian-cli.sock`, and the app does the work. The user turns it on under Advanced in Obsidian's Settings › General.
+
+## What we found
+
+**The sandbox lets the client reach the socket.** Run from the agent's shell (`script:run-bash`, Seatbelt on), `obsidian version` and `obsidian vaults` answer, so the native profile allows connecting to a socket in the home folder.
+
+**What the app does on the other end is outside every rule.** The app is an Electron app with Node in its renderer, and the client's `eval` command runs JavaScript there. From the agent's shell, `ls ~/Library/Keychains` is refused ("marked Not allowed in Settings › Permissions"), while
+
+```bash
+obsidian eval code="require('fs').readdirSync(require('os').homedir() + '/Library/Keychains').length"
+```
+
+answers `=> 3`. The same command can read or write any file the user can and start any program, unsandboxed. `plugin:install` (a community plugin is code the app runs) and `command id=<id>` (any command a plugin registered) reach the same place by other routes.
+
+**It does not depend on the directory entry.** Any user who turns on Obsidian's command line has given every chat this way out, and a model that knows the CLI can find `eval` in `obsidian help`. The directory entry makes it likelier by pointing the agent at `obsidian help`.
+
+**The class is wider than Obsidian.** Any program a chat can start that hands its arguments to an app running outside the sandbox (over a socket, Apple events, a URL scheme, a local HTTP server) carries the app's reach, not the sandbox's. `osascript` is already held to the Mac app grants for this reason (`agent-sandbox.md`).
+
+## What might resolve it
+
+- Refuse the app's code-running subcommands by reading the command line (`eval`, `plugin:install`, `dev:*`), as the shell already reads other commands' operands. Cheap, and leaves the reading and writing commands, which reach only the vault, which the user chose to expose by turning the command line on.
+- Hold the socket closed in the native profiles unless the chat has the app granted, as a Mac app is asked for with `ask_permission`, so turning the CLI on in Obsidian does not open it to every chat without a card.
+- Both: the grant decides whether the app is reachable at all, and the refusal keeps a granted app from being a way out.

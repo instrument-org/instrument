@@ -144,6 +144,7 @@ import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { FlaskIcon } from "@phosphor-icons/react/Flask";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
@@ -1411,7 +1412,13 @@ export function useCommandMenuRows({
       detail: project?.name ?? (chat.archived ? "Archived" : undefined),
       dot: chatDotOf(chat),
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
-      icon: isAsking(chat) ? <ChatAskIcon /> : <ChatCircleIcon />,
+      icon: isAsking(chat) ? (
+        <ChatAskIcon />
+      ) : chat.schedule ? (
+        <ClockIcon />
+      ) : (
+        <ChatCircleIcon />
+      ),
       id: `chat:${chat.id}`,
       label: chat.title,
       ...(isOpen ? {} : { navigates: true as const }),

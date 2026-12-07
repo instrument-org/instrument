@@ -303,13 +303,15 @@ export function BrowserPanel({
     active,
     emulatedDeviceHeight: emulatedDevice?.height,
     emulatedDeviceWidth: emulatedDevice?.width,
-    // A guest is drawn above whatever this panel puts over its slot, so it
-    // stays parked while a sheet asks over it, and, raised above its
-    // floating host, until a blank page has loaded.
+    // A guest is drawn on the body above the window (`browser-pool.ts`), so
+    // nothing this panel puts over its slot shows while it is up, whatever
+    // its z-index: it stays parked while a sheet or the hang card is over
+    // it, and, raised above its floating host, until a blank page loads.
     hasLoadError:
       Boolean(loadError) ||
       asking ||
       pageDialog !== null ||
+      pageHang !== null ||
       (layer !== undefined && blankPage),
     isVisible,
     layer,

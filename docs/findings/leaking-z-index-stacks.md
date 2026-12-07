@@ -52,3 +52,7 @@ sidebar rail's resize handle, `ui/sidebar.tsx`'s
 fixed rail, `ui/button-group.tsx`'s focus ring, and the debug route's sticky
 header. Anything inside a Dialog is already contained by the fixed `z-50`
 content and needs nothing.
+
+## Over a page guest
+
+A shown page is a `position: fixed` element at the end of `document.body` (`lib/browser-pool.ts`), stacked by the `layer` its host hands it, so it sits above the window's own content. A `z-20` drawn inside a browser panel beats its `z-0` only while no ancestor of the panel makes a stacking context, and the tab frame (`window/group-item.tsx`) carries `isolate` for a project page's wash. Inside that frame no z-index reaches above the page. What has to show over a page either parks the guest while it is up (the sign-in, certificate, screen-share and page dialog sheets and the hang card, through `hasLoadError` in `window/browser-panel.tsx`) or portals onto the body a layer above it (`window/link-address-bubble.tsx`).

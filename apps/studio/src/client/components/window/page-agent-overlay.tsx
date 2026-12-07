@@ -1,4 +1,3 @@
-import { BorderSweep } from "@/client/components/shimmer-sweep";
 import { Button } from "@/client/components/ui/button";
 import {
   Tooltip,
@@ -28,9 +27,8 @@ import { agentIdOf } from "./tab-history";
 
 /**
  * The overlay's box, its bottom corners cut to the side card's own
- * (`WINDOW_CARD`), which the page fills to its foot: the glow and the arc
- * inherit them, so their edges follow the card's corners rather than run on
- * square past them.
+ * (`WINDOW_CARD`), which the page fills to its foot: the glow inherits them,
+ * so its edges follow the card's corners rather than run on square past them.
  */
 const OVER_PAGE = "pointer-events-none absolute inset-0 z-10 rounded-b-pane";
 
@@ -72,15 +70,15 @@ export function useForgetDismissedChips() {
  * What a chat's page says about the agent over the page itself: while the
  * chat waits on the person there (`instrument window wait`), an amber glow
  * until they are in the page, whose banner (`PageWaitBanner`) says what to
- * do; while its agent is using the page, a glow, the arc round its edge and a
- * chip whose X dismisses it. Nothing otherwise.
+ * do; while its agent is using the page, a glow and a chip whose X dismisses
+ * it. Nothing otherwise.
  *
  * While the agent uses the page and the chip is up, presses, scrolls and
  * right clicks meant for the page stop at the overlay, so a stray press never
  * lands under the agent or shows a hover there; a press shakes the chip,
  * whose X is the way in. Dismissing it lets everything through for the rest
- * of the turn, with the agent still at work, and leaves the glow and arc as
- * the sign of it. The waiting glow lets everything through, since there the
+ * of the turn, with the agent still at work, and leaves the glow as the sign
+ * of it. The waiting glow lets everything through, since there the
  * person is meant to act. A popup's page is a native view over all of this,
  * so main lays a copy of the glow and chip over it (`popup-agent-overlay.ts`),
  * which goes as the chip is dismissed.
@@ -211,10 +209,6 @@ function UsingOverlay({
       ref={over}
     >
       <div className="page-glow" ref={glow} />
-      {/* Turned smoothly rather than at the card glint's 15 fps: across a
-          whole page each step jumps the arc's head by about 100px, and the
-          glow's breathing has the compositor drawing every frame anyway. */}
-      <BorderSweep className="p-0.5 [--border-sweep-color:var(--brand-300)] after:[animation-timing-function:linear]" />
       {isDismissed ? null : (
         <div className="absolute inset-x-0 bottom-4 flex justify-center">
           <div

@@ -1,3 +1,4 @@
+import { isTrayUp } from "@/electron-main/tray/tray-up";
 import { type Actor, createActor, waitFor } from "xstate";
 
 import { quitMachine } from "./quit-machine";
@@ -14,12 +15,16 @@ export type RunningWork = {
 };
 
 /**
- * Whether closing the last window quits the app. On macOS the app stays in
- * the Dock, its agents and their jobs keep working, and the Dock icon brings
- * a window back; Cmd+Q is the quit. Elsewhere a process with no window has
- * nothing to come back from, so the last close is the quit.
+ * Whether closing the last window quits the app. On macOS the app stays,
+ * in the Dock or behind its menu bar icon, its jobs keep working, and the
+ * Dock icon or the menu bar's Open Instrument brings a window back. Elsewhere
+ * it stays only while its tray icon is up to bring one back (the setting on
+ * and a workspace started); without it a process with no window has nothing
+ * to come back from, so the last close is the quit.
  */
-export const quitsWithLastWindow = process.platform !== "darwin";
+export function quitsWithLastWindow(): boolean {
+  return process.platform !== "darwin" && !isTrayUp();
+}
 
 /**
  * True once this quit is approved; no further prompt is needed. Before boot

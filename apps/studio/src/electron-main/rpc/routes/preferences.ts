@@ -10,6 +10,7 @@ import {
 import { effectiveDefaultModelURI } from "@/electron-main/lib/set-default-model";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
+import { opensAtLogin, setOpensAtLogin } from "@/electron-main/tray/login-item";
 import {
   buildDefaultPlatformApiBaseUrl,
   platformApiBaseUrl,
@@ -178,6 +179,25 @@ const setShowBookmarksBar = base
   .input(z.object({ enabled: z.boolean() }))
   .handler(({ input }) => {
     getWorkspacePreferences().set("showBookmarksBar", input.enabled);
+  });
+
+/** Keeps the app running behind its menu bar or tray icon once its windows are gone, or stops doing so. */
+const setKeepRunning = base
+  .input(z.object({ enabled: z.boolean() }))
+  .handler(({ input }) => {
+    getMachinePreferences().set("keepRunning", input.enabled);
+  });
+
+/** Whether the system opens the app at login, as the system itself has it. */
+const openAtLogin = base.output(z.boolean()).handler(() => opensAtLogin());
+
+/** Has the system open the app at login, or stop doing so. */
+const setOpenAtLogin = base
+  .input(z.object({ enabled: z.boolean() }))
+  .output(z.boolean())
+  .handler(async ({ input }) => {
+    await setOpensAtLogin(input.enabled);
+    return opensAtLogin();
   });
 
 const setSuggestNextMessage = base
@@ -370,6 +390,7 @@ export const preferences = {
   get,
   getAppVersion,
   live,
+  openAtLogin,
   openNotificationSettings,
   addFavoritePlace,
   platformApiServer,
@@ -384,6 +405,8 @@ export const preferences = {
   setRunProgramsWithoutSandbox,
   setDefaultModelURI,
   setDeveloperMode,
+  setKeepRunning,
+  setOpenAtLogin,
   setPlatformApiServer,
   setReleaseChannel,
   setKeepHistory,

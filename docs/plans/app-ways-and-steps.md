@@ -1,6 +1,6 @@
 # Plan: an app has ways to connect, and a way is a list of steps
 
-Status: open. Nothing built. The directory lists Obsidian with a `format: "app-cli"` interface and a `steps` sentence, which phase 1 replaces.
+Status: open. Phases 1 and 2 are built: the schema, `catalogWays`, Obsidian as written steps, and `stepStates`. Nothing sets an app up by way or draws steps yet.
 
 The directory reaches each service one way. `catalogWayIn` picks it by an order written in code (extension, hosted server, signed-in API, local server, keyed API, Mac app, site), and every exception since is its own code: `catalogKeyWayIn` with `byKey` for a key beside a sign-in, `onSite` for the site beside a sign-in, `switchWayIn` between exactly those two, `keySteps` as a sentence the key card shows, and four `kind`s of connect control. An app on this computer that needs the person to install something, flip a switch in it, or let a program run has no place in that at all: Obsidian's command line, 2Do's server bundle, 1Password's command line.
 

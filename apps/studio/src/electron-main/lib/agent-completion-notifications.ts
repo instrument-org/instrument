@@ -30,6 +30,7 @@ import {
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
 import { call, type InferRouterOutputs } from "@orpc/server";
+import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
 import { app, BrowserWindow, Notification } from "electron";
 import { sleep } from "radashi";
@@ -217,6 +218,9 @@ export function startAgentCompletionNotifications({
   }) {
     const { id, sessionId } = settle;
     const fromPhone = turnsFromPhone.delete(id);
+    // Asked before any read: the scheduler finishes the run once it has
+    // checked how it went. A run notifies with the app in front too.
+    const scheduled = isScheduledRunUnderWay(id);
     // Whether the app is in front is asked last, once the reads below are
     // done: on Windows the answer costs a process start.
     if (
@@ -259,7 +263,10 @@ export function startAgentCompletionNotifications({
 
     const inFront = await isAppInFront();
     if (
-      !(await canShowAgentCompletionNotification({ canRevealChat, inFront }))
+      !(await canShowAgentCompletionNotification({
+        canRevealChat,
+        inFront: inFront && !scheduled,
+      }))
     ) {
       return;
     }

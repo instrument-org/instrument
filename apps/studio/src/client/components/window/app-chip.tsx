@@ -197,7 +197,8 @@ export const SITE_APP_CHIP_ARRIVED = "data-arrived";
  * The same chip ahead of the address of a page on an app's site: which app
  * the page is, and the press that opens its site card. `faded` for an app
  * that can't be used here yet, its icon gray and its name softer, and
- * `failed` adds a warning mark in the chip's own ink.
+ * `failed` adds a warning mark in the chip's own ink. The address after it
+ * gives way first; the name truncates only past half the field.
  */
 export function SiteAppChip({
   className,
@@ -216,7 +217,7 @@ export function SiteAppChip({
 }) {
   return (
     <button
-      className={cn(FIELD_CHIP, FIELD_CHIP_PRESSED, "max-w-32", className)}
+      className={cn(FIELD_CHIP, FIELD_CHIP_PRESSED, "max-w-[50cqw]", className)}
       data-site-app-chip
       type="button"
       {...button}

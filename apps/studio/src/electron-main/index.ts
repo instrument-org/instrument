@@ -36,7 +36,11 @@ import {
   idleRestartTimings,
   relaunchViewOf,
 } from "@/electron-main/lib/idle-restart-policy";
-import { canRelaunch, startAgainAfterQuit } from "@/electron-main/lib/relaunch";
+import {
+  canRelaunch,
+  setRestartUpdater,
+  startAgainAfterQuit,
+} from "@/electron-main/lib/relaunch";
 import {
   canInstallUnattended,
   createStudioAppUpdater,
@@ -453,6 +457,7 @@ async function bootstrapPrimaryInstance() {
       withdrawQuit: withdrawQuitApproval,
     }),
   );
+  setRestartUpdater(updater);
   if (process.env.DISABLE_AUTO_UPDATE_POLLING !== "true") {
     updater.pollForUpdates();
     powerMonitor.on("resume", updater.checkAfterWake);

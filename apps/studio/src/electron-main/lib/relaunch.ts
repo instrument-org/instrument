@@ -2,7 +2,13 @@ import { app } from "electron";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
-import { requestQuitApproval } from "./quit";
+import type { AppUpdaterHandle } from "./create-app-updater";
+
+import {
+  approveQuitQuietly,
+  isQuitApproved,
+  requestQuitApproval,
+} from "./quit";
 import { deferInstallOnQuit } from "./update";
 
 /**
@@ -14,6 +20,42 @@ import { deferInstallOnQuit } from "./update";
 const DEV_RELAUNCH_EXIT_CODE = 75;
 
 let exitCode = 0;
+
+let restartUpdater:
+  | Pick<
+      AppUpdaterHandle,
+      "installsUnattended" | "quitAndInstall" | "readiness"
+    >
+  | undefined;
+
+/**
+ * The updater a restart installs a staged update through. Without it, the
+ * restart's quit would hand the update to the installer (Squirrel.Mac,
+ * Velopack) while the old version starts again beside it.
+ */
+export function setRestartUpdater(updater: typeof restartUpdater) {
+  restartUpdater = updater;
+}
+
+/**
+ * Quit by installing the staged update, which brings the app back on the new
+ * version. False, having changed nothing, when there is none to install
+ * unattended or the install did not start; the caller then restarts as usual.
+ */
+async function restartIntoStagedUpdate(
+  confirm: () => boolean,
+): Promise<boolean> {
+  if (
+    !restartUpdater?.installsUnattended ||
+    restartUpdater.readiness().type !== "ready"
+  ) {
+    return false;
+  }
+  const outcome = await restartUpdater
+    .quitAndInstall({ confirm: async () => confirm(), type: "automatic" })
+    .catch(() => undefined);
+  return outcome?.type === "installing";
+}
 
 /**
  * Whether this run can bring itself back after quitting: every packaged
@@ -43,6 +85,10 @@ export async function relaunchApp({
     return "canceled";
   }
   beforeRestart();
+  // The quit is approved already, so the install needs no approval of its own.
+  if (await restartIntoStagedUpdate(() => true)) {
+    return "relaunching";
+  }
   startAgainAfterQuit();
   app.quit();
   return "relaunching";
@@ -64,11 +110,20 @@ export function startAgainAfterQuit() {
  * Exit and come back up at once, for a window shown before anything opened
  * (`workspace-refusal.ts`): there is nothing running to ask about or tear
  * down. Answers false, having done nothing, for a run that cannot bring
- * itself back.
+ * itself back. A staged update is installed on the way, as `relaunchApp` does.
  */
-export function restartNow(): boolean {
+export async function restartNow(): Promise<boolean> {
   if (!canRelaunch()) {
     return false;
+  }
+  // Nothing runs to ask about; before boot starts the quit it reads as
+  // approved already.
+  if (
+    await restartIntoStagedUpdate(
+      () => approveQuitQuietly() || isQuitApproved(),
+    )
+  ) {
+    return true;
   }
   if (app.isPackaged) {
     startAgainOnExit();

@@ -93,6 +93,8 @@ The restart is the same request as a click on the update button, in its automati
 
 Linux is left out: the deb, rpm and pacman installs ask for a password, and the AppImage install moves the image the relaunch would start from.
 
+A restart the app makes for its own reasons (setup's folder step, switching workspaces, turning on dictation) goes the same way when an update is staged ([`relaunch.ts`](../../apps/studio/src/electron-main/lib/relaunch.ts)): it installs it in the automatic mode and comes back on the new version. A plain relaunch would hand the update to the installer on the way out while the old version started again beside it. When the install does not start, the restart goes ahead as usual.
+
 ### What the person is told
 
 Where the update installs by itself (`updates.installsUnattended`), a ready update shows as a dot on the ? at the sidebar's foot and a card leading Help, whose Restart to update installs it sooner and whose line says it installs by itself; there is no Update pill. A Linux package keeps the Update pill and its card, with its password line. While an update is ready, the app menu's Check for Updates… reads Restart to Update and installs it as the pill does. A download the app started on its own shows no pill; one the person started (Settings, the menus) shows its progress, as Settings always does.

@@ -588,7 +588,9 @@ const place = base
       if (how.kind === "restart") {
         answerSetupIn(workspaceMachineDirOf(getUserDataDir(), how.id));
         // Nothing runs yet, so there is nothing to ask about or stop.
-        return { kind: restartNow() ? "relaunching" : "on-next-launch" };
+        return {
+          kind: (await restartNow()) ? "relaunching" : "on-next-launch",
+        };
       }
       placeRun(
         placeWorkspace({

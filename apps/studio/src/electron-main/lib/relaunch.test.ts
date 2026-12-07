@@ -11,11 +11,25 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { relaunchApp, restartCommand } from "./relaunch";
+import {
+  relaunchApp,
+  restartCommand,
+  restartNow,
+  setRestartUpdater,
+} from "./relaunch";
 
-const app = vi.hoisted(() => ({ isPackaged: true, quit: vi.fn() }));
+const app = vi.hoisted(() => ({
+  exit: vi.fn(),
+  isPackaged: true,
+  quit: vi.fn(),
+  relaunch: vi.fn(),
+}));
 vi.mock("electron", () => ({ app }));
-vi.mock("./quit", () => ({ requestQuitApproval: vi.fn(async () => true) }));
+vi.mock("./quit", () => ({
+  approveQuitQuietly: vi.fn(() => false),
+  isQuitApproved: vi.fn(() => true),
+  requestQuitApproval: vi.fn(async () => true),
+}));
 const deferInstallOnQuit = vi.hoisted(() => vi.fn());
 vi.mock("./update", () => ({ deferInstallOnQuit }));
 
@@ -57,6 +71,61 @@ describe("relaunchApp on Linux", () => {
       expect(app.quit).toHaveBeenCalledOnce();
     },
   );
+});
+
+describe("a restart with an update staged", () => {
+  const platform = process.platform;
+  const updater = (outcome: "failed" | "installing") => ({
+    installsUnattended: true,
+    quitAndInstall: vi.fn(
+      async (mode?: { confirm: (version: string) => Promise<boolean> }) => {
+        if (!(await mode?.confirm("9.9.9"))) {
+          return { type: "quit-canceled" as const };
+        }
+        return outcome === "installing"
+          ? { type: "installing" as const }
+          : { message: "Couldn’t install", type: "failed" as const };
+      },
+    ),
+    readiness: () => ({
+      stagedSince: 0,
+      type: "ready" as const,
+      version: "9.9.9",
+    }),
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", { value: platform });
+    setRestartUpdater(undefined);
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    ["relaunchApp", () => relaunchApp({ beforeRestart: vi.fn() })],
+    ["restartNow", () => restartNow()],
+  ])(
+    "%s installs it instead of starting the old version",
+    async (_name, restart) => {
+      Object.defineProperty(process, "platform", { value: "darwin" });
+      const staged = updater("installing");
+      setRestartUpdater(staged);
+      await restart();
+      expect(staged.quitAndInstall).toHaveBeenCalledOnce();
+      expect(app.relaunch).not.toHaveBeenCalled();
+      expect(app.quit).not.toHaveBeenCalled();
+      expect(app.exit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("restarts as usual when the install does not start", async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    setRestartUpdater(updater("failed"));
+    await expect(relaunchApp({ beforeRestart: vi.fn() })).resolves.toBe(
+      "relaunching",
+    );
+    expect(app.relaunch).toHaveBeenCalledOnce();
+    expect(app.quit).toHaveBeenCalledOnce();
+  });
 });
 
 describe.skipIf(process.platform === "win32")("restartCommand", () => {

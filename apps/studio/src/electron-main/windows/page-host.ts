@@ -2,7 +2,7 @@ import { originOf } from "@/client/atoms/window";
 import { titleAtNavigation } from "@/client/components/window/tab-model";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { loadWindowURL } from "@/electron-main/lib/load-window-url";
-import { quitsWithLastWindow } from "@/electron-main/lib/quit";
+import { isQuitApproved, quitsWithLastWindow } from "@/electron-main/lib/quit";
 import { pageHostURL } from "@/electron-main/lib/urls";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getAppWindows } from "@/electron-main/windows/app-window";
@@ -15,8 +15,15 @@ import { BrowserWindow } from "electron";
 /** How long the window out of sight stays with no pages before it closes. */
 const IDLE_CLOSE_MS = 30_000;
 
+/**
+ * How long every page in the window out of sight may stay asleep before
+ * they are unloaded, their tabs kept to load again where a window shows them.
+ */
+const RECLAIM_MS = 30 * 60_000;
+
 let host: BrowserWindow | null = null;
 let idleClose: NodeJS.Timeout | undefined;
+let reclaim: NodeJS.Timeout | undefined;
 
 /**
  * Mounts the pages an agent opens while no app window is open (macOS, where
@@ -26,7 +33,9 @@ let idleClose: NodeJS.Timeout | undefined;
  * tabs in their chat's tab group: the first window to show one takes it
  * (`moveTarget`), with its history, and the window closes once it has had no
  * pages for a while. While a page is there, main keeps its tab's address
- * and title as a window showing it would (`keepTabCurrent`).
+ * and title as a window showing it would (`keepTabCurrent`). Once every page
+ * there has slept for half an hour, they are unloaded (`reclaimWhenAsleep`).
+ * None is made while the app quits.
  */
 export function servePageHost() {
   getBrowserViewManager().whenNoHost(openPageHost);
@@ -34,6 +43,7 @@ export function servePageHost() {
   void (async () => {
     for await (const _ of publisher.subscribe("browser.targets-changed")) {
       closeWhenIdle();
+      reclaimWhenAsleep();
     }
   })();
 }
@@ -95,6 +105,7 @@ function keepTabCurrent({
 function openPageHost() {
   if (
     quitsWithLastWindow ||
+    isQuitApproved() ||
     !windowsMayOpen() ||
     getAppWindows().length > 0 ||
     (host !== null && !host.isDestroyed())
@@ -112,7 +123,7 @@ function openPageHost() {
  * this one too. Undefined while no window may open yet.
  */
 export function pageHostId(): number | undefined {
-  if (!windowsMayOpen()) {
+  if (!windowsMayOpen() || isQuitApproved()) {
     return undefined;
   }
   const open = host !== null && !host.isDestroyed() ? host : makePageHost();
@@ -156,4 +167,38 @@ function closeWhenIdle() {
       open.destroy();
     }
   }, IDLE_CLOSE_MS);
+}
+
+/**
+ * Unloads the pages in the window out of sight once every one has been asleep
+ * for {@link RECLAIM_MS}: a page an agent left there costs its memory until a
+ * window shows it, and nothing there is seen. A page that wakes (an agent's
+ * command) starts the wait again. Each tab keeps its address and history,
+ * and its page loads again when a window shows it, as after any discard.
+ */
+function reclaimWhenAsleep() {
+  const open = host;
+  const targets =
+    open === null || open.isDestroyed()
+      ? []
+      : getBrowserViewManager().getTargets(open.webContents.id);
+  if (targets.length === 0 || targets.some((target) => !target.asleep)) {
+    clearTimeout(reclaim);
+    reclaim = undefined;
+    return;
+  }
+  reclaim ??= setTimeout(() => {
+    reclaim = undefined;
+    if (open === null || host !== open || open.isDestroyed()) {
+      return;
+    }
+    const manager = getBrowserViewManager();
+    const asleep = manager.getTargets(open.webContents.id);
+    if (asleep.some((target) => !target.asleep)) {
+      return;
+    }
+    for (const target of asleep) {
+      void manager.browser.discardTarget(target.id);
+    }
+  }, RECLAIM_MS);
 }

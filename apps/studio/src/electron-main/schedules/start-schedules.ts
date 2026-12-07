@@ -72,7 +72,14 @@ export function startSchedules({
             await listChats()
           )
             .filter((chat) => chat.schedule !== undefined)
-            .map((chat) => readSchedule(chat.id)),
+            .map((chat) =>
+              // One chat's unreadable setting doesn't keep the rest from
+              // running; its next settings change reads it again.
+              readSchedule(chat.id).catch((error: unknown) => {
+                log.warn(`Could not read ${chat.id}'s schedule`, error);
+                return undefined;
+              }),
+            ),
         )
       ).filter((chat) => chat !== undefined),
     log: (message) => {
@@ -111,7 +118,7 @@ export function startSchedules({
   })();
   void (async () => {
     for await (const settle of chatSettles()) {
-      await started.settled(settle.id);
+      await started.settled(settle.id, settle.by);
     }
   })();
   powerMonitor.on("resume", () => {

@@ -121,8 +121,11 @@ async function undoChatChange(change: ChatChange): Promise<boolean> {
       return setChatProject(chatId, change.before);
     }
     case "schedule": {
-      const now = (await chatSchedule(chatId))?.schedule ?? null;
-      if (!isDeepEqual(now, change.after)) {
+      const read = await chatSchedule(chatId).then(
+        (found) => ({ now: found?.schedule ?? null }),
+        () => undefined,
+      );
+      if (!read || !isDeepEqual(read.now, change.after)) {
         return false;
       }
       return (await setChatSchedule(chatId, change.before)).isOk();

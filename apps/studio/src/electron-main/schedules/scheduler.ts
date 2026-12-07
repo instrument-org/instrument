@@ -7,6 +7,7 @@ import {
   type RunVerdict,
   type Schedule,
   SCHEDULED_RUN_NUDGES,
+  type Stopper,
 } from "@instrument-org/workspace/electron";
 import ms from "ms";
 
@@ -58,11 +59,17 @@ export interface SchedulerDeps {
   enabled: () => boolean;
   /** Holds the computer awake while a run works, until the returned release. */
   holdAwake: () => () => void;
-  /** Stops a run's turn that has written nothing for {@link HUNG_MS}. */
+  /**
+   * Stops a run's turn that has written nothing for {@link HUNG_MS}, as the
+   * app: its chat's settling is never published, so the run ends here.
+   */
   interrupt: (chatId: ChatId) => void;
   isDarkWake: () => Promise<boolean>;
   isWorking: (chatId: ChatId) => Promise<boolean>;
-  /** The latest run time the chat's records say a run was for. */
+  /**
+   * The latest run time the chat's records say a run was for; rejects when
+   * the records can't be read, which is not the same as no run.
+   */
   lastRunDue: (chatId: ChatId) => Promise<number | undefined>;
   /** Every chat that has a schedule, read once at start. */
   listSchedules: () => Promise<ScheduledChat[]>;
@@ -72,7 +79,7 @@ export interface SchedulerDeps {
   notifyStalled: (chatId: ChatId) => void;
   /** Lists the chat's tab group in the sidebar: its run ended waiting on the person. */
   showChat: (chatId: ChatId) => void;
-  /** One chat's schedule as it stands, none when it has none. */
+  /** One chat's schedule as it stands, none when it has none; rejects when it can't be read. */
   readSchedule: (chatId: ChatId) => Promise<ScheduledChat | undefined>;
   /** Starts the run's turn in the chat; settles once the turn is under way. */
   startRun: (chatId: ChatId, part: ScheduledRunPart) => Promise<void>;
@@ -100,6 +107,8 @@ interface Running {
 interface Start {
   chatId: ChatId;
   part: ScheduledRunPart;
+  /** The `setAt` of the schedule it came from: a start from one since changed is dropped. */
+  setAt: number;
 }
 
 /**
@@ -169,7 +178,7 @@ export function createScheduler(deps: SchedulerDeps) {
     for (const [chatId, run] of running) {
       if (wall - run.lastWriteAt > HUNG_MS) {
         deps.log(`Interrupting ${chatId}: nothing written for too long`);
-        run.lastWriteAt = wall;
+        finish(chatId);
         deps.interrupt(chatId);
       }
     }
@@ -183,7 +192,14 @@ export function createScheduler(deps: SchedulerDeps) {
         continue;
       }
       if (chat.handledThrough === undefined) {
-        chat.handledThrough = await deps.lastRunDue(chatId);
+        try {
+          chat.handledThrough = await deps.lastRunDue(chatId);
+        } catch (error) {
+          // Catching up from the setting's time could run a slot a run
+          // already took: wait for a read that works.
+          deps.log(`Could not read ${chatId}'s last run: ${String(error)}`);
+          continue;
+        }
       }
       if (schedule.paused) {
         continue;
@@ -219,6 +235,7 @@ export function createScheduler(deps: SchedulerDeps) {
       chat.skipped = [];
       queue.push({
         chatId,
+        setAt: chat.setAt,
         part: {
           by: "schedule",
           due,
@@ -241,15 +258,22 @@ export function createScheduler(deps: SchedulerDeps) {
     return ticking;
   }
 
+  /** Starts a run unless one of the chat is under way; says whether it did. */
   async function begin(chatId: ChatId, part: ScheduledRunPart) {
+    if (running.has(chatId)) {
+      return false;
+    }
     const release = deps.holdAwake();
     running.set(chatId, { lastWriteAt: Date.now(), nudges: 0, part, release });
+    // The timer is what notices a run that stops writing.
+    arm();
     try {
       await deps.startRun(chatId, part);
     } catch (error) {
       deps.log(`Could not start ${chatId}'s run: ${String(error)}`);
       finish(chatId);
     }
+    return true;
   }
 
   /** Starts what the queue holds, first in first out, one at a time. */
@@ -278,15 +302,23 @@ export function createScheduler(deps: SchedulerDeps) {
           break;
         }
         const chat = chats.get(start.chatId);
-        if (!chat || chat.schedule.paused) {
+        if (
+          !chat ||
+          chat.setAt !== start.setAt ||
+          chat.schedule.paused ||
+          chat.schedule.runsOn !== deps.deviceId ||
+          !deps.enabled()
+        ) {
           continue;
         }
-        if (await deps.isWorking(start.chatId)) {
+        if (
+          (await deps.isWorking(start.chatId)) ||
+          !(await begin(start.chatId, start.part))
+        ) {
           skip(chat, start.part.due === undefined ? [] : [start.part.due]);
           continue;
         }
         lastStartAt = Date.now();
-        await begin(start.chatId, start.part);
       }
     } finally {
       draining = false;
@@ -299,9 +331,14 @@ export function createScheduler(deps: SchedulerDeps) {
     run?.release();
   }
 
-  async function settled(chatId: ChatId) {
+  async function settled(chatId: ChatId, by?: Stopper) {
     const run = running.get(chatId);
     if (!run) {
+      return;
+    }
+    // The person's Stop ends the run: nudging it would undo their stop.
+    if (by === "person") {
+      finish(chatId);
       return;
     }
     const verdict = await deps.verdict(chatId).catch(() => undefined);
@@ -339,7 +376,15 @@ export function createScheduler(deps: SchedulerDeps) {
     },
     /** Reads one chat's schedule again, after its settings changed. */
     async scheduleChanged(chatId: ChatId) {
-      const read = await deps.readSchedule(chatId);
+      let read: ScheduledChat | undefined;
+      try {
+        read = await deps.readSchedule(chatId);
+      } catch (error) {
+        // An unreadable setting is not a removed schedule: keep timing the
+        // one read last, until a read works.
+        deps.log(`Could not read ${chatId}'s schedule: ${String(error)}`);
+        return;
+      }
       const had = chats.get(chatId);
       if (!read) {
         if (had) {
@@ -385,19 +430,24 @@ export function createScheduler(deps: SchedulerDeps) {
     },
     /**
      * The person's Run Now: starts a run at once, past the queue, unless
-     * the chat is working. Leaves the next run time as it was.
+     * the chat is working or its schedule runs on another computer. Leaves
+     * the next run time as it was.
      */
     async runNow(chatId: ChatId) {
       const chat = chats.get(chatId) ?? (await deps.readSchedule(chatId));
-      if (!chat || running.has(chatId) || (await deps.isWorking(chatId))) {
+      if (
+        !chat ||
+        chat.schedule.runsOn !== deps.deviceId ||
+        running.has(chatId) ||
+        (await deps.isWorking(chatId))
+      ) {
         return false;
       }
-      await begin(chatId, {
+      return begin(chatId, {
         by: "person",
         name: chat.schedule.name,
         timeZone: chat.schedule.rule.timeZone,
       });
-      return true;
     },
     /** Whether a run of the chat is under way, from its start to its settling. */
     isRunning(chatId: ChatId) {

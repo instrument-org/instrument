@@ -9,12 +9,14 @@ interface RuntimeEnvironment {
   runningUnderARM64Translation: boolean;
 }
 
+// Mac only: Windows has no arm64 build to point people to, so Windows on Arm
+// runs the x64 build under emulation by design.
 export function shouldShowARM64TranslationWarning(
   environment: RuntimeEnvironment,
 ): boolean {
   return (
     environment.isPackaged &&
-    (environment.platform === "darwin" || environment.platform === "win32") &&
+    environment.platform === "darwin" &&
     environment.arch === "x64" &&
     environment.runningUnderARM64Translation
   );

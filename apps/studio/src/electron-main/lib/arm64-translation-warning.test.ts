@@ -13,7 +13,11 @@ const translated = {
 describe("shouldShowARM64TranslationWarning", () => {
   it.each([
     ["a translated x64 Mac build", {}, true],
-    ["a translated x64 Windows build", { platform: "win32" }, true],
+    [
+      "a translated x64 Windows build, which has no arm64 build to move to",
+      { platform: "win32" },
+      false,
+    ],
     ["a development build", { isPackaged: false }, false],
     [
       "an x64 build that is not translated",

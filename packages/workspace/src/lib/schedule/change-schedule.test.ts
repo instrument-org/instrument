@@ -41,4 +41,11 @@ describe("changedSchedule", () => {
       "2026-12-10T13:00:00.000Z",
     ]);
   });
+
+  it("puts back a stopped schedule only while the chat has none", () => {
+    const restore = { kind: "restore", schedule } as const;
+    const setSince = { ...schedule, name: "Every Monday" };
+    expect(changedSchedule(null, restore)).toBe(schedule);
+    expect(changedSchedule(setSince, restore)).toBe(setSince);
+  });
 });

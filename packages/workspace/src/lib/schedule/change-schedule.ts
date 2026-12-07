@@ -26,7 +26,8 @@ export function changedSchedule(
 ): null | Schedule {
   switch (change.kind) {
     case "restore": {
-      return change.schedule;
+      // Undo puts back only what the Stop took off: a schedule set since stands.
+      return had ?? change.schedule;
     }
     case "stop": {
       return null;

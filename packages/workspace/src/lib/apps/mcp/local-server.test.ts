@@ -90,4 +90,28 @@ describe("prepareLocalServer", () => {
     );
     expect(fs.readFileSync(path.join(buildConfig, "npmrc"), "utf8")).toBe("");
   });
+
+  // A program inside another app runs outside every sandbox, so only one
+  // the directory lists is ever started, whatever a setup names.
+  it("starts no program inside an app that the directory does not list", async () => {
+    const unlisted = AppManifestSchema.parse({
+      auth: { kind: "none" },
+      macApp: "com.flexibits.fantastical2.mac",
+      package: "Contents/MacOS/Fantastical",
+      runtime: "app",
+      type: "mcp-local",
+    });
+    if (unlisted.type !== "mcp-local") {
+      throw new Error("Expected a local app's manifest");
+    }
+
+    const prepared = await prepareLocalServer({
+      manifest: unlisted,
+      slug: "fantastical",
+    });
+
+    expect(prepared.isErr() && prepared.error).toContain(
+      "is not a server the directory lists",
+    );
+  });
 });

@@ -4,6 +4,7 @@ import {
   type AppCatalogEntry,
   type AppWay,
   type CatalogInterface,
+  catalogEntryAppServer,
   catalogEntryMcpEndpoint,
   catalogInterfaceSignsIn,
   isDesktopAppOnly,
@@ -20,7 +21,9 @@ import { catalogKeyPlacement } from "./way-in";
  * Read from interfaces, a hosted server signed in to and an API Instrument's
  * own client signs in to are `sign-in`; a key made on the service's page
  * (`keyPage`) is `token`; a hosted server that wants nothing, or one that
- * runs here, is `server`; the Mac's own app is `mac-app`; a Chrome extension
+ * runs here, is `server`; an app on this computer that serves or ships its
+ * own server is `app`, last where its interface says it is one of the other
+ * ways (`otherWay`); the Mac's own app is `mac-app`; a Chrome extension
  * is `extension` and nothing else; and the site is `site`, for an entry with
  * no interface or a web app of its own. A command on this computer (`cli`)
  * is a way only where the entry writes it, since one such as `gh` keeps its
@@ -77,6 +80,9 @@ function waysFromInterfaces(entry: AppCatalogEntry): AppWay[] {
   if (signedInApi) {
     add(signInWay(entry, signedInApi));
   }
+  // The app on this computer, beside whatever else reaches the service:
+  // a server it ships inside itself, or one it serves while it runs.
+  const inApp = catalogEntryAppServer(entry);
   const local = entry.interfaces.find(
     (surface) => surface.format === "mcp-local" && surface.package,
   );
@@ -89,6 +95,9 @@ function waysFromInterfaces(entry: AppCatalogEntry): AppWay[] {
         },
       ]),
     );
+  }
+  if (inApp && inApp.otherWay !== true) {
+    add(appWay(entry, inApp));
   }
   // Beside a sign-in, a key opens a hosted server, or an API whose guide
   // the directory has; otherwise, an API whatever it has.
@@ -145,6 +154,9 @@ function waysFromInterfaces(entry: AppCatalogEntry): AppWay[] {
       steps: [{ action: { site: true }, text: `Sign in on ${entry.domain}.` }],
     });
   }
+  if (inApp?.otherWay === true) {
+    add(appWay(entry, inApp));
+  }
   return ways;
 }
 
@@ -162,6 +174,30 @@ function signInWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
     steps: [
       { action: { signIn: true }, text: `Sign in to ${entry.name}.` },
       ...(reach.thenSteps ?? []),
+    ],
+  };
+}
+
+/**
+ * The app on this computer as the way in: the steps its interface writes,
+ * then, for a server it ships inside itself, the go-ahead to run it.
+ */
+function appWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
+  return {
+    id: "app",
+    label: `Use the ${entry.name} app`,
+    line: `Works through ${entry.name} on this computer.`,
+    reach,
+    steps: [
+      ...(reach.steps ?? []),
+      ...(reach.program !== undefined
+        ? [
+            {
+              action: { allowRun: true as const },
+              text: `Allow ${entry.name}’s own server to run.`,
+            },
+          ]
+        : []),
     ],
   };
 }

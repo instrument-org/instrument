@@ -43,7 +43,8 @@ export function AppStepsCard({
       },
     }),
   );
-  if (steps.data === undefined) {
+  // None are left to show once the last one connected the app.
+  if (steps.data === undefined || steps.data.length === 0) {
     return null;
   }
   return (
@@ -121,7 +122,13 @@ export function AppStepsCard({
  */
 export function AppThenSteps({ name, slug }: { name: string; slug: string }) {
   const steps = useQuery(
-    rpcClient.apps.steps.queryOptions({ input: { slug } }),
+    rpcClient.apps.steps.queryOptions({
+      input: { slug },
+      // Asking is also what finds an app connected by its steps waiting on
+      // one again, such as a server its app no longer serves.
+      refetchOnMount: "always",
+      refetchOnWindowFocus: "always",
+    }),
   );
   const takeStep = useMutation(
     rpcClient.apps.takeStep.mutationOptions({

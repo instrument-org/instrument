@@ -188,6 +188,97 @@ describe("app new --command", () => {
   });
 });
 
+describe("app new --runtime app", () => {
+  const FANTASTICAL = [
+    "--local",
+    "Contents/Helpers/FantasticalMCP.app/Contents/MacOS/FantasticalMCP",
+    "--runtime",
+    "app",
+  ];
+
+  it("writes an app on the server the directory lists inside its app", async () => {
+    const result = await app(
+      "new",
+      "fantastical",
+      "--name",
+      "Fantastical",
+      ...FANTASTICAL,
+      "--mac-app",
+      "com.flexibits.fantastical2.mac",
+    );
+    expect(result.stderr).toBe("");
+    expect(await manifestOf("fantastical")).toMatchObject({
+      macApp: "com.flexibits.fantastical2.mac",
+      runtime: "app",
+      type: "mcp-local",
+    });
+  });
+
+  it.each([
+    [
+      "in an app the directory lists another program for",
+      FANTASTICAL,
+      "md.obsidian",
+    ],
+    [
+      "the directory does not list in that app",
+      ["--local", "Contents/MacOS/Fantastical", "--runtime", "app"],
+      "com.flexibits.fantastical2.mac",
+    ],
+  ])("refuses a program %s", async (_, program, macApp) => {
+    const result = await app(
+      "new",
+      "fantastical",
+      "--name",
+      "Fantastical",
+      ...program,
+      "--mac-app",
+      macApp,
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("--runtime app starts only a server");
+  });
+});
+
+describe("app new for a server an app on this computer serves", () => {
+  it("sets it up at the address the directory lists, to be connected by its steps", async () => {
+    const result = await app(
+      "new",
+      "figma",
+      "--name",
+      "Figma",
+      "--mcp",
+      "http://127.0.0.1:3845/mcp",
+      "--auth",
+      "none",
+    );
+    expect(result.stderr).toBe("");
+    expect(await manifestOf("figma")).toMatchObject({
+      auth: { kind: "none" },
+      type: "mcp",
+    });
+    expect(result.stdout).toContain(
+      "its card walks the user through the steps not yet done on this computer",
+    );
+  });
+
+  it("refuses an address on this computer the directory does not list for it", async () => {
+    const result = await app(
+      "new",
+      "figma",
+      "--name",
+      "Figma",
+      "--mcp",
+      "http://127.0.0.1:9999/mcp",
+      "--auth",
+      "none",
+      "--force",
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("is not Figma's MCP server");
+  });
+});
+
 describe("app new --mac-app", () => {
   it("names the Mac app a local server drives", async () => {
     await app(

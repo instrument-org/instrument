@@ -59,10 +59,10 @@ export function boundTo<T>(
 }
 
 function packageName(
-  runtime: "bundled" | "node" | "python",
+  runtime: "app" | "bundled" | "node" | "python",
   spec: string,
 ): string {
-  if (runtime === "bundled") {
+  if (runtime === "bundled" || runtime === "app") {
     return spec;
   }
   if (runtime === "node") {

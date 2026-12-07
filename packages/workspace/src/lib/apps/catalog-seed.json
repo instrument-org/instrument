@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T18:53:21.171Z",
-  "entriesHash": "961f041ae7bd1c80",
+  "revision": "2026-12-07T19:37:29.076Z",
+  "entriesHash": "65cf3ab08d401a8a",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -10212,6 +10212,52 @@
       ]
     },
     {
+      "slug": "fantastical",
+      "name": "Fantastical",
+      "tagline": "Calendar events and tasks in Fantastical.",
+      "benefit": "check your schedule and add events",
+      "examples": [
+        "What’s on my calendar tomorrow?",
+        "When am I free on Friday afternoon?",
+        "Add lunch with Sam on Thursday at noon"
+      ],
+      "description": "Fantastical on this Mac, worked through the server that comes with the app: the events and tasks of the calendars added to it.",
+      "domain": "flexibits.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Fantastical on this computer",
+          "note": "No sign-in: the Fantastical app has the calendars, and its own server works in them."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Fantastical MCP server",
+          "bundleId": "com.flexibits.fantastical2.mac",
+          "program": "Contents/Helpers/FantasticalMCP.app/Contents/MacOS/FantasticalMCP",
+          "teamId": "85C27NK92C",
+          "limits": "Needs Fantastical 4.1.17 or later.",
+          "steps": [
+            {
+              "text": "Install Fantastical.",
+              "check": {
+                "app": "com.flexibits.fantastical2.mac"
+              },
+              "action": {
+                "open": "https://flexibits.com/fantastical"
+              },
+              "label": "Get Fantastical"
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.flexibits.fantastical2.mac"],
+      "docsUrl": "https://flexibits.com/fantastical/help/fantastical-mcp-server-in-app",
+      "category": "calendar",
+      "tier": "listed"
+    },
+    {
       "slug": "fastmail",
       "name": "Fastmail",
       "tagline": "Mail, contacts, and calendar.",
@@ -10380,6 +10426,35 @@
             "askAt": "https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/",
             "why": "Figma registers only the clients in its catalog"
           }
+        },
+        {
+          "format": "mcp-app",
+          "name": "Figma desktop MCP server",
+          "endpoint": "http://127.0.0.1:3845/mcp",
+          "auth": "none",
+          "otherWay": true,
+          "limits": "Answers only while the Figma desktop app is open with its desktop MCP server on, and takes a Dev or Full seat on a paid plan. It reads the file open in Figma and cannot write to the canvas.",
+          "steps": [
+            {
+              "text": "Install the Figma desktop app.",
+              "check": {
+                "app": "com.figma.Desktop"
+              },
+              "action": {
+                "open": "https://www.figma.com/downloads/"
+              },
+              "label": "Get Figma"
+            },
+            {
+              "text": "Open a design file in Figma, switch to Dev Mode (Shift D), and click Enable desktop MCP server in the right sidebar.",
+              "check": {
+                "answers": "http://127.0.0.1:3845/mcp"
+              },
+              "action": {
+                "openApp": "com.figma.Desktop"
+              }
+            }
+          ]
         }
       ],
       "macBundleIds": ["com.figma.Desktop"],
@@ -16359,6 +16434,61 @@
         "What did I order last time?",
         "What's on my shopping list?"
       ]
+    },
+    {
+      "slug": "proxyman",
+      "name": "Proxyman",
+      "tagline": "Captured HTTP and HTTPS traffic, and rules for debugging it.",
+      "benefit": "inspect captured requests and set up debugging rules",
+      "examples": [
+        "Show the latest requests to api.example.com",
+        "Why did the last request to the login endpoint fail?",
+        "Export that request as a cURL command"
+      ],
+      "description": "Proxyman on this Mac, worked through the server that comes with the app: the requests and responses it has captured, and its breakpoints, Map Local and Map Remote rules and scripts.",
+      "domain": "proxyman.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Proxyman on this computer",
+          "note": "No sign-in: the Proxyman app has the captured traffic, and its own server works in it."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Proxyman MCP server",
+          "bundleId": "com.proxyman.NSProxy",
+          "program": "Contents/MacOS/mcp-server",
+          "teamId": "3X57WP8E8V",
+          "limits": "Answers only while Proxyman is open with Enable MCP Server on. It reads what Proxyman has captured, so traffic has to pass through Proxyman first.",
+          "steps": [
+            {
+              "text": "Install Proxyman.",
+              "check": {
+                "app": "com.proxyman.NSProxy"
+              },
+              "action": {
+                "open": "https://proxyman.com/download"
+              },
+              "label": "Get Proxyman"
+            },
+            {
+              "text": "Turn on Enable MCP Server in Proxyman’s Settings › MCP, and keep Proxyman open.",
+              "check": {
+                "file": "~/Library/Application Support/com.proxyman.NSProxy/mcp-handshake.json"
+              },
+              "action": {
+                "openApp": "com.proxyman.NSProxy"
+              }
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.proxyman.NSProxy"],
+      "docsUrl": "https://docs.proxyman.com/mcp",
+      "category": "developer",
+      "tier": "listed"
     },
     {
       "slug": "quickbooks",

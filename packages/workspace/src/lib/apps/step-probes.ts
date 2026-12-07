@@ -17,6 +17,9 @@ import { type StepProbes, stepPlatform } from "./step-checks";
 /** How long a step's command may take before its check counts as not passed. */
 const RUN_TIMEOUT_MS = 10_000;
 
+/** How long an app on this computer has to answer at its address. */
+const ANSWER_TIMEOUT_MS = 2000;
+
 type InstalledApps = (bundleIds: string[]) => Promise<ReadonlySet<string>>;
 
 let installedAppsHere: InstalledApps | undefined;
@@ -66,6 +69,19 @@ export async function stepProbesHere(
     return (await programsOnPath(name, { path: process.env.PATH }))[0];
   };
   return {
+    answers: async (address) => {
+      // Any answer will do, a refusal included: the check is that the app
+      // is serving, and what it serves is the connection test's to judge.
+      try {
+        await fetch(address, {
+          method: "GET",
+          signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    },
     commandFound: async (name) => (await programNamed(name)) !== undefined,
     connection,
     fileExists: async (absolutePath) => {

@@ -2,6 +2,7 @@ import {
   type AppCatalogEntry,
   type AppWay,
   catalogEndpointNeedsClient,
+  catalogEntryAppProgram,
   catalogEntryForApp,
   getAppCatalog,
   serviceManifestFields,
@@ -25,7 +26,9 @@ import {
 import { runAppTest } from "./test-app";
 import { bundledMacAppHere } from "./mac-app";
 import { catalogWays } from "./ways";
+import { wayOfApp } from "./app-way";
 import {
+  catalogKeyPlacement,
   catalogKeyWayIn,
   catalogSignInKind,
   catalogWayIn,
@@ -87,12 +90,14 @@ export async function setUpFromDirectory({
   const way =
     byKey && keyWay !== undefined
       ? keyWay
-      : onSite && catalogSignInKind(directWay) === "sign-in"
-        ? {
-            kind: "web" as const,
-            url: entry.home ?? `https://${entry.domain}`,
-          }
-        : directWay;
+      : wayId === "app"
+        ? (appWayIn(entry) ?? directWay)
+        : onSite && catalogSignInKind(directWay) === "sign-in"
+          ? {
+              kind: "web" as const,
+              url: entry.home ?? `https://${entry.domain}`,
+            }
+          : directWay;
   const macApp =
     way.kind === "mac-app" && entry.family === "apple"
       ? bundledMacAppHere(way.bundleId)
@@ -166,10 +171,12 @@ export async function setUpFromDirectory({
 
   if (
     manifest.type === "cli" ||
-    (manifest.type === "mcp" && manifest.auth.kind === "none")
+    (manifest.type === "mcp" && manifest.auth.kind === "none") ||
+    (wayOfApp(slug, manifest, name)?.before ?? 0) > 0
   ) {
-    // Nothing for the user to give here: the test is the whole of
-    // connecting, and leaves a command waiting on the steps not yet done.
+    // Nothing for the user to give here yet: the test is the whole of
+    // connecting, or leaves the app waiting on the steps not yet done, or
+    // on what it needs once they are.
     await runAppTest({
       signal: AbortSignal.any([
         AbortSignal.timeout(OPEN_TEST_TIMEOUT_MS),
@@ -244,20 +251,22 @@ export function directoryKeyWay(
 
 /**
  * The ways to connect a service besides the sign-in it is first reached by,
- * as its page lists them under that sign-in: the key the directory lists
- * for it, its site, and then a chat. Empty for a service first reached any
- * other way, or with nothing but a chat beside its sign-in.
+ * its own or its site's, as its page lists them under that sign-in: the key
+ * the directory lists for it, its app on this computer, its site, and then
+ * a chat. Empty for a service first reached any other way, or with nothing
+ * but a chat beside its sign-in.
  */
 export function catalogOtherWays(
   entry: AppCatalogEntry,
 ): Pick<AppWay, "id" | "label" | "line">[] {
   const [first, ...rest] = catalogWays(entry);
-  if (first?.id !== "sign-in") {
+  if (first?.id !== "sign-in" && first?.id !== "site") {
     return [];
   }
   const others = rest.filter(
     (way) =>
       (way.id === "token" && directoryKeyWay(entry) !== undefined) ||
+      way.id === "app" ||
       way.id === "site",
   );
   const agent = rest.find((way) => way.id === "agent");
@@ -327,6 +336,31 @@ export async function switchWayIn(
 }
 
 /**
+ * The app on this computer as a way in to its service, where the directory
+ * lists a server the app ships inside itself or serves while it runs.
+ */
+function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
+  const reach = catalogWays(entry).find((way) => way.id === "app")?.reach;
+  if (reach?.program !== undefined) {
+    const inApp = catalogEntryAppProgram(entry);
+    return (
+      inApp && {
+        bundleId: inApp.bundleId,
+        kind: "app-program",
+        program: inApp.program,
+      }
+    );
+  }
+  return reach?.endpoint === undefined
+    ? undefined
+    : {
+        auth: catalogKeyPlacement(reach.auth) ?? "none",
+        endpoint: reach.endpoint,
+        kind: "mcp",
+      };
+}
+
+/**
  * The setup a way in writes, before it is checked, or undefined for one the
  * directory cannot set up alone (a Mac app this computer does not run, an
  * API whose way in names no test).
@@ -352,39 +386,48 @@ function manifestFor(
           ...fields,
           type: "mcp-local",
         }
-      : way.kind === "api" && way.test !== undefined
+      : way.kind === "app-program"
         ? {
-            auth: parseAuth(way.auth, "api"),
+            auth: { kind: "none" },
+            macApp: way.bundleId,
+            package: way.program,
+            runtime: "app",
             ...fields,
-            test: { path: way.test },
-            type: "api",
-            url: way.endpoint,
+            type: "mcp-local",
           }
-        : way.kind === "web"
+        : way.kind === "api" && way.test !== undefined
           ? {
+              auth: parseAuth(way.auth, "api"),
               ...fields,
-              type: "web",
-              url: way.url,
+              test: { path: way.test },
+              type: "api",
+              url: way.endpoint,
             }
-          : way.kind === "cli"
+          : way.kind === "web"
             ? {
-                command: way.command,
-                ...(entry.macBundleIds?.[0] && {
-                  macApp: entry.macBundleIds[0],
-                }),
                 ...fields,
-                type: "cli",
+                type: "web",
+                url: way.url,
               }
-            : macApp
+            : way.kind === "cli"
               ? {
-                  auth: { kind: "none" },
-                  macApp: macApp.bundleId,
-                  package: macApp.server,
-                  runtime: "bundled",
+                  command: way.command,
+                  ...(entry.macBundleIds?.[0] && {
+                    macApp: entry.macBundleIds[0],
+                  }),
                   ...fields,
-                  type: "mcp-local",
+                  type: "cli",
                 }
-              : undefined;
+              : macApp
+                ? {
+                    auth: { kind: "none" },
+                    macApp: macApp.bundleId,
+                    package: macApp.server,
+                    runtime: "bundled",
+                    ...fields,
+                    type: "mcp-local",
+                  }
+                : undefined;
 }
 
 /** Whether two setups reach a service the same way: kind, address, server package and sign-in. */

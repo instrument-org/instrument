@@ -278,6 +278,8 @@ const AppListItemSchema = z.discriminatedUnion("type", [
     authKind: z.enum(["env", "keys", "none"]),
     /** One of the Mac's own apps, on the server the app ships for it: nothing to install. */
     bundled: z.boolean(),
+    /** Whether the server is a program inside an installed app, which nothing installs. */
+    inApp: z.boolean(),
     keyHelp: KeyHelpSchema,
     /** What runs on this computer, in words. */
     runs: z.string(),
@@ -469,8 +471,9 @@ const list = base.output(AppListSchema).handler(async () => {
               authKind: manifest.auth.kind,
               bundled: manifest.runtime === "bundled",
               endpoint: manifest.package,
+              inApp: manifest.runtime === "app",
               ...keyHelpFor(app.slug, manifest),
-              runs: describeLocalLaunch(manifest),
+              runs: describeLocalLaunch(manifest, app.name),
               type: manifest.type,
             };
           }

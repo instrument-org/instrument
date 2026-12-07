@@ -329,17 +329,20 @@ export function ConnectAppCard({
 
 /**
  * What a row asks for as its app stands. An app moved to its site since the
- * card asked signs in there, and a local server that reads a key asks for it
- * once it is allowed.
+ * card asked signs in there, an app waiting on steps shows them, and a
+ * local server asks to be allowed once its steps are done and for the key
+ * it reads once it is allowed.
  */
 function kindNow(row: Row, app: ListedApp | undefined): Row["kind"] {
   return app?.type === "web"
     ? "web"
-    : app?.type === "cli"
+    : app?.type === "cli" || app?.status === "needs-steps"
       ? "steps"
       : app?.type === "mcp-local" && app.status === "needs-key"
         ? "key"
-        : row.kind;
+        : app?.type === "mcp-local" && app.status === "needs-approval"
+          ? "run"
+          : row.kind;
 }
 
 /** The line under a row's name, saying where it stands. */

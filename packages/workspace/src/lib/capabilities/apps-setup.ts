@@ -26,6 +26,9 @@ import {
   searchAppCatalogByMeaning,
   serviceManifestFields,
   type StepCheck,
+  appProgramLaunch,
+  catalogEntryAppProgram,
+  isServedByApp,
 } from "../apps/catalog";
 import { nameAppAccount, recordSiteSeen } from "../apps/connection";
 import { appFileOf } from "../apps/app-file";
@@ -60,7 +63,8 @@ import {
 import { checkAppIcon, setAppIcon } from "../apps/icon";
 import { mcpSignInSupport, packageExists } from "../apps/preflight";
 import { entrySignsInDirectly } from "../apps/update-connection";
-import { catalogWayIn, parseAuths } from "../apps/way-in";
+import { catalogKeyPlacement, catalogWayIn, parseAuths } from "../apps/way-in";
+import { wayOfApp } from "../apps/app-way";
 import { catalogWays } from "../apps/ways";
 import { macAppNamed } from "../mac-apps/apps";
 import { bundledMacAppHere } from "../apps/mac-app";
@@ -123,6 +127,23 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
   const macApp =
     way.kind === "mac-app" ? bundledMacAppHere(way.bundleId) : undefined;
   const start = `${APP_COMMAND.name} new ${entry.slug} --name '${entry.name}'`;
+  const ways = catalogWays(entry);
+  // What the user does before an app on this computer answers; the
+  // go-ahead to run its server is the card's own.
+  const onThisComputer = ways.find(
+    (each) => each.id === "app" || each.reach?.format === "cli",
+  );
+  const steps =
+    onThisComputer !== undefined && onThisComputer === ways[0]
+      ? onThisComputer.steps.filter(
+          (step) => !(step.action && "allowRun" in step.action),
+        )
+      : [];
+  // The app on this computer where another way comes first.
+  const besides =
+    onThisComputer?.id === "app" && onThisComputer !== ways[0]
+      ? onThisComputer.reach
+      : undefined;
   const howTo =
     way.kind === "cli"
       ? `${start} --command ${way.command}, then ask with ${TOOL_NAMES.connectApp}, whose card walks the user through the steps below that are not done. Connected, it is worked through its own command line in bash: \`${way.command} help\`.`
@@ -132,32 +153,41 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
           ? `${start} --mcp ${way.endpoint}${way.auth ? ` --auth ${way.auth}` : ""}`
           : way.kind === "local"
             ? `${start} --local ${way.package} --runtime ${way.runtime}`
-            : way.kind === "api"
-              ? `${start} --api ${way.endpoint} --auth ${way.auth} --test ${way.test ?? "<a cheap GET, such as /me>"}`
-              : way.kind === "mac-app"
-                ? macApp === undefined
-                  ? entry.family === "apple"
-                    ? `none: ${APP_NAME} has no way into ${way.name} in this build, so tell the user that rather than looking for another way in.`
-                    : `${start} --web ${entry.home ?? `https://${entry.domain}`}  (${APP_NAME} has no way into ${way.name} in this build, so ${entry.name} is worked on its site)`
-                  : entry.family === "apple"
-                    ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
-                    : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
-                : isXApp({ type: "web", url: way.url })
-                  ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok plan; the rest of X is worked on its site in a tab)`
-                  : `${start} --web ${way.url}  (on the web: no other way in works from here yet, so the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
+            : way.kind === "app-program"
+              ? `${appProgramSetUp(start, way)}, then ask with ${TOOL_NAMES.connectApp}: the server ${entry.name} ships inside its own app, which the user allows on the card once the steps below are done.`
+              : way.kind === "api"
+                ? `${start} --api ${way.endpoint} --auth ${way.auth} --test ${way.test ?? "<a cheap GET, such as /me>"}`
+                : way.kind === "mac-app"
+                  ? macApp === undefined
+                    ? entry.family === "apple"
+                      ? `none: ${APP_NAME} has no way into ${way.name} in this build, so tell the user that rather than looking for another way in.`
+                      : `${start} --web ${entry.home ?? `https://${entry.domain}`}  (${APP_NAME} has no way into ${way.name} in this build, so ${entry.name} is worked on its site)`
+                    : entry.family === "apple"
+                      ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
+                      : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
+                  : isXApp({ type: "web", url: way.url })
+                    ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok plan; the rest of X is worked on its site in a tab)`
+                    : `${start} --web ${way.url}  (on the web: ${besides ? "" : "no other way in works from here yet, so "}the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
   const keySurface =
     way.kind === "mcp" || way.kind === "api"
       ? entry.interfaces.find((surface) => surface.endpoint === way.endpoint)
       : undefined;
   const limits = entry.interfaces.find(
-    (surface) => surface.format === "mac-app" || surface.format === "cli",
+    (surface) =>
+      surface.format === "mac-app" ||
+      surface.format === "cli" ||
+      (way.kind === "app-program" && surface.program === way.program) ||
+      (way.kind === "mcp" &&
+        isServedByApp(surface) &&
+        surface.endpoint === way.endpoint),
   )?.limits;
-  // What the user does before a command on this computer answers.
-  const steps =
-    way.kind === "cli"
-      ? (catalogWays(entry).find((each) => each.reach?.format === "cli")
-          ?.steps ?? [])
-      : [];
+  const besidesInApp =
+    besides?.program === undefined ? undefined : catalogEntryAppProgram(entry);
+  const besidesSetUp = besidesInApp
+    ? appProgramSetUp(start, besidesInApp)
+    : besides?.endpoint
+      ? `${start} --mcp ${besides.endpoint} --auth ${catalogKeyPlacement(besides.auth) ?? "none"}`
+      : undefined;
   return [
     `${entry.slug}  ${entry.name}  ${entry.domain}`,
     `  ${entry.tagline}`,
@@ -171,6 +201,11 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
     ...(entry.docsUrl ? [`  docs: ${entry.docsUrl}`] : []),
     // A task sets nothing up, so it is given no line it cannot run.
     `  set up: ${role === "chat" || way.kind === "extension" ? howTo : "by the chat, named in your needs fence"}`,
+    ...(besidesSetUp
+      ? [
+          `  through the ${entry.name} app on this computer instead, when the user asks for that: ${besidesSetUp}, then ${TOOL_NAMES.connectApp}, whose card walks the user through its steps.${besides?.limits ? ` ${besides.limits}` : ""}`,
+        ]
+      : []),
     ...(steps.length > 0
       ? [
           "  steps the user takes first, in order:",
@@ -190,10 +225,16 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
           `  key: made at ${keySurface.keyPage}${keySurface.keySteps ? `: ${keySurface.keySteps}` : ""} The key card links there.`,
         ]
       : []),
-    ...((way.kind === "mac-app" || way.kind === "cli") && limits
-      ? [`  limits: ${limits}`]
-      : []),
+    ...(limits ? [`  limits: ${limits}`] : []),
   ].join("\n");
+}
+
+/** The set-up line for a server an installed app ships inside itself. */
+function appProgramSetUp(
+  start: string,
+  way: { bundleId: string; program: string },
+): string {
+  return `${start} --local '${way.program}' --runtime app --mac-app ${way.bundleId}`;
 }
 
 /** When a step is done, as its check says, for the agent to look for itself. */
@@ -209,6 +250,9 @@ function describeStepCheck(check: StepCheck): string {
   }
   if ("file" in check) {
     return `done once ${check.file} exists`;
+  }
+  if ("answers" in check) {
+    return `done once ${check.answers} answers`;
   }
   return `done once the app is ${check.connection}`;
 }
@@ -780,11 +824,20 @@ async function runNew(input: z.output<typeof NewInput>) {
     local &&
     runtime !== "node" &&
     runtime !== "python" &&
-    runtime !== "bundled"
+    runtime !== "bundled" &&
+    runtime !== "app"
   ) {
     throw new Error(
-      `--runtime takes node (an npm package), python (a PyPI one) or bundled (a Mac app's server ${APP_NAME} ships), and defaults to node (got "${runtime}").`,
+      `--runtime takes node (an npm package), python (a PyPI one), bundled (a Mac app's server ${APP_NAME} ships) or app (a server an installed app ships inside itself), and defaults to node (got "${runtime}").`,
     );
+  }
+  if (local && runtime === "app") {
+    const inApp = input.mac_app?.trim();
+    if (!inApp || appProgramLaunch(inApp, local) === undefined) {
+      throw new Error(
+        `--runtime app starts only a server the directory lists inside an installed app, by the set-up line \`${APP_COMMAND.name} catalog\` gives for it (got "${local}"${inApp ? ` in ${inApp}` : " with no --mac-app"}).`,
+      );
+    }
   }
   const bundled =
     local && runtime === "bundled" ? macAppNamed(local) : undefined;
@@ -889,15 +942,17 @@ async function runNew(input: z.output<typeof NewInput>) {
       ? `Open ${manifest.url} in a tab first: the user may already be signed in there. If it loads signed in, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it loads signed out, ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
       : manifest.type === "cli"
         ? `Ask with ${TOOL_NAMES.connectApp}: it connects the app when \`${manifest.command}\` already answers, and otherwise its card walks the user through what is left.`
-        : manifest.auth.kind === "none"
-          ? `Run \`${APP_COMMAND.name} test ${slug}\`.`
-          : manifest.auth.kind === "oauth"
-            ? `Ask the user to sign in with ${TOOL_NAMES.connectApp}; the app connects on its own when they do.`
-            : stored?.kind === "ok"
-              ? `${appKeySlots(manifest).length > 1 ? "Keys for this app are" : "A key for this app is"} already stored for ${credentialOrigin(manifest)}: run \`${APP_COMMAND.name} test ${slug}\` to try this setup with what is stored, without asking the user again. Ask for it again with ${TOOL_NAMES.connectApp} only once every placement has been refused.`
-              : stored?.kind === "moved"
-                ? credentialMovedMessage({ noun: "key", ...stored })
-                : `Ask the user for the ${appKeySlots(manifest).length > 1 ? `${appKeySlots(manifest).length} keys, on one card,` : "key"} with ${TOOL_NAMES.connectApp}, then \`${APP_COMMAND.name} test ${slug}\` after the note.`;
+        : (wayOfApp(slug, manifest, name)?.before ?? 0) > 0
+          ? `Ask with ${TOOL_NAMES.connectApp}: its card walks the user through the steps not yet done on this computer, and the app connects when they are.`
+          : manifest.auth.kind === "none"
+            ? `Run \`${APP_COMMAND.name} test ${slug}\`.`
+            : manifest.auth.kind === "oauth"
+              ? `Ask the user to sign in with ${TOOL_NAMES.connectApp}; the app connects on its own when they do.`
+              : stored?.kind === "ok"
+                ? `${appKeySlots(manifest).length > 1 ? "Keys for this app are" : "A key for this app is"} already stored for ${credentialOrigin(manifest)}: run \`${APP_COMMAND.name} test ${slug}\` to try this setup with what is stored, without asking the user again. Ask for it again with ${TOOL_NAMES.connectApp} only once every placement has been refused.`
+                : stored?.kind === "moved"
+                  ? credentialMovedMessage({ noun: "key", ...stored })
+                  : `Ask the user for the ${appKeySlots(manifest).length > 1 ? `${appKeySlots(manifest).length} keys, on one card,` : "key"} with ${TOOL_NAMES.connectApp}, then \`${APP_COMMAND.name} test ${slug}\` after the note.`;
   const another =
     siblings.length > 0
       ? ` It is another ${name} account beside ${siblings.map((app) => (app.manifest.account ? `${app.slug} (${app.manifest.account})` : app.slug)).join(", ")}, so it keeps the name ${name}${givenName === name ? "" : ` rather than "${givenName}"`}: its account is what tells them apart, named when the user has signed in.`
@@ -925,7 +980,7 @@ async function refuseWhatCannotConnect(
   const listed = getAppCatalog().find((candidate) => candidate.slug === slug);
   if (listed && manifest.type === "mcp") {
     const hosts = listed.interfaces.flatMap((surface) =>
-      surface.format === "mcp" &&
+      (surface.format === "mcp" || isServedByApp(surface)) &&
       surface.endpoint &&
       URL.canParse(surface.endpoint)
         ? [new URL(surface.endpoint).host]
@@ -969,6 +1024,7 @@ async function refuseWhatCannotConnect(
   if (
     manifest.type === "mcp-local" &&
     manifest.runtime !== "bundled" &&
+    manifest.runtime !== "app" &&
     (await packageExists(manifest.package, manifest.runtime)) === "missing"
   ) {
     throw new Error(
@@ -1014,17 +1070,19 @@ function summarizeCatalogEntry(entry: AppCatalogEntry): string {
           : "mcp"
       : way.kind === "local"
         ? "mcp:local"
-        : way.kind === "api"
-          ? way.auth === "oauth"
-            ? "api"
-            : "api:key"
-          : way.kind === "mac-app"
-            ? "mac-app"
-            : way.kind === "extension"
-              ? "extension"
-              : way.kind === "cli"
-                ? "cli"
-                : "web";
+        : way.kind === "app-program"
+          ? "mcp:app"
+          : way.kind === "api"
+            ? way.auth === "oauth"
+              ? "api"
+              : "api:key"
+            : way.kind === "mac-app"
+              ? "mac-app"
+              : way.kind === "extension"
+                ? "extension"
+                : way.kind === "cli"
+                  ? "cli"
+                  : "web";
   return `  ${entry.slug} ${label} ${entry.tagline}`;
 }
 

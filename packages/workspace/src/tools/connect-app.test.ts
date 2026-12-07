@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readConnection, recordConnection } from "../lib/apps/connection";
 import { signInProgress } from "../lib/apps/sign-in-group";
+import { type StepProbes } from "../lib/apps/step-checks";
 import { type AppManifest } from "../lib/apps/manifest";
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import { loadApp, writeApp } from "../lib/apps/store";
@@ -27,6 +28,22 @@ import { runTool } from "../test/helpers/run-tool";
 import { ChatWrites } from "../lib/chat-writes";
 import { ConnectApp } from "./connect-app";
 
+// The apps this computer has installed, in place of the ones really on it.
+const here = vi.hoisted(() => ({ installed: [] as string[] }));
+
+vi.mock("../lib/apps/step-probes", () => ({
+  stepProbesHere: (): Promise<StepProbes> =>
+    Promise.resolve({
+      answers: () => Promise.resolve(false),
+      commandFound: () => Promise.resolve(false),
+      fileExists: () => Promise.resolve(false),
+      homeDir: "/Users/mac-user",
+      installedApps: new Set(here.installed),
+      platform: "mac",
+      run: () => Promise.resolve({ exitCode: 1, output: "" }),
+    }),
+}));
+
 // Every ask here comes from a chat's own session, where the card is seen.
 vi.mock(import("../lib/chat/children"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -47,6 +64,7 @@ const manifest = {
 } satisfies AppManifest;
 
 beforeEach(async () => {
+  here.installed = [];
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     apps: {
@@ -146,6 +164,43 @@ describe("connect_app", () => {
     expect(await readConnection("local")).toMatchObject({
       approvedManifestHash: manifestHash,
       status: "needs-key",
+    });
+  });
+
+  it("shows the steps of an app on this computer while one waits, then asks to run the server inside it", async () => {
+    await writeApp({
+      guide: "",
+      manifest: {
+        auth: { kind: "none" },
+        macApp: "com.flexibits.fantastical2.mac",
+        package:
+          "Contents/Helpers/FantasticalMCP.app/Contents/MacOS/FantasticalMCP",
+        runtime: "app",
+        type: "mcp-local",
+      },
+      name: "Fantastical",
+      slug: AppSlugSchema.parse("fantastical"),
+    });
+    const lisbon = await chat();
+    expect(await ask(lisbon, ["fantastical"])).toMatchObject({
+      apps: [{ kind: "steps", state: "asked" }],
+    });
+    expect(await readConnection("fantastical")).toMatchObject({
+      status: "needs-steps",
+    });
+
+    here.installed = ["com.flexibits.fantastical2.mac"];
+    expect(await ask(lisbon, ["fantastical"])).toMatchObject({
+      apps: [
+        {
+          kind: "run",
+          runs: "the server that comes with Fantastical",
+          state: "asked",
+        },
+      ],
+    });
+    expect(await readConnection("fantastical")).toMatchObject({
+      status: "needs-approval",
     });
   });
 

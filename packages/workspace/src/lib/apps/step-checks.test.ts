@@ -4,6 +4,7 @@ import { type AppStep } from "./catalog";
 import { type StepProbes, stepStates } from "./step-checks";
 
 const probes = (over: Partial<StepProbes> = {}): StepProbes => ({
+  answers: () => Promise.resolve(false),
   commandFound: () => Promise.resolve(false),
   fileExists: () => Promise.resolve(false),
   homeDir: "/home/mac-user",
@@ -92,6 +93,18 @@ describe("stepStates", () => {
       ),
     ).toEqual(["done", "next", "later"]);
     expect(asked).toEqual(["/home/mac-user/.config/op/config"]);
+  });
+
+  it("asks whether an app answers at the address a step names", async () => {
+    const steps: AppStep[] = [
+      { check: { answers: "http://127.0.0.1:3845/mcp" }, text: "a" },
+      { check: { answers: "http://127.0.0.1:8463/mcp" }, text: "b" },
+    ];
+    expect(
+      await states(steps, {
+        answers: (address) => Promise.resolve(address.includes(":3845")),
+      }),
+    ).toEqual(["done", "next"]);
   });
 
   it("leaves out another platform's steps, keeping each step's own place", async () => {

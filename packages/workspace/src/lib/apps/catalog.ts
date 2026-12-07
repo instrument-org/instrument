@@ -11,13 +11,19 @@ import { z } from "zod";
 import { publisher } from "../../rpc/publisher";
 import { askDecisionModel } from "../decision-model";
 import { AppConnectionStatusSchema } from "./connection-status";
+import { APP_PROGRAM_PATH, isLoopbackHost } from "./manifest";
 
 import catalogSeed from "./catalog-seed.json";
 
 /** One way the directory knows of reaching a service, by its `format`. */
 const CatalogInterfaceSchema = z.object({
+  /** For a program inside an installed app (`format: "mcp-app"` with a `program`), the arguments it is started with. */
+  args: z.array(z.string()).optional(),
   auth: z.string().optional(),
-  /** For the Mac's own app (`format: "mac-app"`), which app. */
+  /**
+   * For the Mac's own app (`format: "mac-app"`), which app; for a program
+   * inside an installed app (`format: "mcp-app"`), the app it is in.
+   */
   bundleId: z.string().optional(),
   /**
    * For `auth: "oauth-client"`, the client Instrument registered with the
@@ -98,11 +104,35 @@ const CatalogInterfaceSchema = z.object({
   /** What to do on `keyPage`, in a sentence the key card shows. */
   keySteps: z.string().optional(),
   /**
+   * For a server an installed app ships inside itself (`format:
+   * "mcp-app"`), the program's path inside the app, from `Contents`. It
+   * speaks MCP over stdio and runs outside the sandbox, as the app it
+   * belongs to does, so it is started only from an app signed by `teamId`.
+   */
+  program: z.string().regex(APP_PROGRAM_PATH).optional(),
+  /**
+   * What the person does before this answers, in order: installing the
+   * app, turning on a setting in it. The app is connected once each one
+   * checks out.
+   */
+  steps: z.array(z.lazy(() => AppStepSchema)).optional(),
+  /** For `format: "mcp-app"`, the Apple developer team that signs the app. */
+  teamId: z
+    .string()
+    .regex(/^[A-Z0-9]{10}$/)
+    .optional(),
+  /**
    * What the person may still do once this is connected, each a step with
    * a button and nothing to check: choosing what the account shares, on the
    * service's own page.
    */
   thenSteps: z.array(z.lazy(() => AppStepSchema)).optional(),
+  /**
+   * For a server an app on this computer has (`format: "mcp-app"`), that
+   * it is offered among the entry's other ways and is never the first: it
+   * takes something most accounts lack, such as a paid seat.
+   */
+  otherWay: z.literal(true).optional(),
   /** For the Mac's own app or a command on this computer (`cli`), what a task can and cannot do in it, said before it tries. */
   limits: z.string().optional(),
   name: z.string(),
@@ -115,6 +145,12 @@ const CatalogInterfaceSchema = z.object({
     .regex(/^[a-p]{32}$/)
     .optional(),
 });
+
+/** Whether an address is plain http on this computer, where an app serves its own. */
+function isLoopbackAddress(address: string): boolean {
+  const url = URL.parse(address);
+  return url?.protocol === "http:" && isLoopbackHost(url.hostname);
+}
 
 /** The platforms a step can be for, by the names the directory writes. */
 const StepPlatformSchema = z.enum(["mac", "windows", "linux"]);
@@ -141,6 +177,8 @@ const StepCheckSchema = z.union([
   }),
   /** A path under the home folder exists. */
   z.object({ file: z.string() }),
+  /** Something on this computer answers at the address, whatever it answers. */
+  z.object({ answers: z.string().refine(isLoopbackAddress) }),
   /** The app's connection has this status. */
   z.object({ connection: AppConnectionStatusSchema }),
 ]);
@@ -504,6 +542,79 @@ export function catalogEntryLocalServer(
 
 export type CatalogInterface = AppCatalogEntry["interfaces"][number];
 
+/** A server an installed app ships inside itself, as the directory names it. */
+export type AppProgram = {
+  args: string[];
+  bundleId: string;
+  /** The program's path inside the app, from `Contents`. */
+  program: string;
+  teamId: string;
+};
+
+/** An interface as the program inside an installed app it names, when it names one whole. */
+function appProgramOf(surface: CatalogInterface): AppProgram | undefined {
+  const { bundleId, program, teamId } = surface;
+  return surface.format === "mcp-app" &&
+    bundleId !== undefined &&
+    program !== undefined &&
+    teamId !== undefined
+    ? { args: surface.args ?? [], bundleId, program, teamId }
+    : undefined;
+}
+
+/** The server an entry's app ships inside itself, when that is a way in to it. */
+export function catalogEntryAppProgram(
+  entry: AppCatalogEntry,
+): AppProgram | undefined {
+  return entry.interfaces.flatMap((surface) => appProgramOf(surface) ?? [])[0];
+}
+
+/**
+ * The program inside an installed app that the directory lists for the app
+ * and path, with what it is started with and who signs it. Undefined for
+ * any other program: only what the directory names is ever started from
+ * inside another app.
+ */
+export function appProgramLaunch(
+  bundleId: string,
+  program: string,
+): AppProgram | undefined {
+  for (const entry of getAppCatalog()) {
+    for (const surface of entry.interfaces) {
+      const listed = appProgramOf(surface);
+      if (listed?.bundleId === bundleId && listed.program === program) {
+        return listed;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether an interface is a server an app on this computer serves while it
+ * runs (`format: "mcp-app"` with an `endpoint`), at a loopback address: an
+ * address anywhere else is not one an app here serves, and is not reached.
+ */
+export function isServedByApp(surface: CatalogInterface): boolean {
+  return (
+    surface.format === "mcp-app" &&
+    surface.endpoint !== undefined &&
+    isLoopbackAddress(surface.endpoint)
+  );
+}
+
+/**
+ * The server an entry's app on this computer has, when that is a way in to
+ * it: one the app ships inside itself, or one it serves while it runs.
+ */
+export function catalogEntryAppServer(
+  entry: AppCatalogEntry,
+): CatalogInterface | undefined {
+  return entry.interfaces.find(
+    (surface) => appProgramOf(surface) !== undefined || isServedByApp(surface),
+  );
+}
+
 /**
  * Whether an interface's sign-in needs an OAuth client registered with the
  * vendor ahead of time (`auth: "oauth-client"`) and Instrument has none for
@@ -778,8 +889,9 @@ export function catalogEntryFinder(
 
 /**
  * Whether an entry is reached only through an app on this computer (the
- * Mac's own app, or a command a way names, `catalogEntryCli`), which no
- * site stands for, even where the directory names its maker's.
+ * Mac's own app, a server the app ships or serves itself, or a command a way
+ * names, `catalogEntryCli`), which no site stands for, even where the
+ * directory names its maker's.
  */
 export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
   const command = catalogEntryCli(entry)?.command;
@@ -788,6 +900,7 @@ export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
     entry.interfaces.every(
       (surface) =>
         surface.format === "mac-app" ||
+        surface.format === "mcp-app" ||
         (surface.format === "cli" && surface.name === command),
     )
   );

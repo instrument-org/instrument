@@ -7,10 +7,11 @@ import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
 
 /**
- * Where each step of an app's way stands now, or undefined for an app with
- * no steps. An app whose steps are all done and that is not yet connected
- * is tested, which connects it, so looking at the steps is what finishes
- * them.
+ * Where the steps of an app's way stand now, or undefined for an app with
+ * none: the ones that come before it connects while it has not, and the
+ * ones the person may still take once it has. An app whose steps are all
+ * done and that waits on them is tested, which connects it or moves it on
+ * to what it needs next, so looking at the steps is what finishes them.
  */
 export async function appSteps(
   slug: string,
@@ -27,15 +28,18 @@ export async function appSteps(
   if (way === undefined) {
     return undefined;
   }
-  const states = await stepStates(way, await stepProbesHere(way, { taken }));
-  const isDone = states.every((each) => each.state === "done");
+  const all = await stepStates(way, await stepProbesHere(way, { taken }));
+  const before = all.filter((each) => each.index < way.before);
+  const isDone = before.every((each) => each.state === "done");
   const status = (await readConnection(app.slug))?.status;
-  // Only a command is connected by its steps; what follows a sign-in is the
-  // person's to do or leave.
+  // The steps that come before connecting decide where the app stands: the
+  // last one done moves an app waiting on them on, and one undone again
+  // (the app quit, its setting turned off) puts a connected app back.
   if (
-    app.manifest.type === "cli" &&
-    isDone !== (status === "connected") &&
-    status !== "declined"
+    way.before > 0 &&
+    (isDone
+      ? status === "needs-steps" || status === undefined
+      : status === "connected")
   ) {
     const { passed } = await runAppTest({
       signal,
@@ -46,5 +50,8 @@ export async function appSteps(
     // waiting on its card hears as it hears a sign-in.
     await appChanged(app.slug, passed ? { event: "connected" } : undefined);
   }
-  return states;
+  // Connected, what is left to show is what the person may still do.
+  return (await readConnection(app.slug))?.status === "connected"
+    ? all.filter((each) => each.index >= way.before)
+    : before;
 }

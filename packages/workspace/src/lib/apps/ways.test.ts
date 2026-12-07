@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  type AppCatalogEntry,
   type AppWay,
   applyServedAppCatalog,
   builtInAppCatalogRevision,
   catalogEntryCli,
   getAppCatalog,
+  catalogEntryAppServer,
   resetServedAppCatalog,
 } from "./catalog";
 import seed from "./catalog-seed.json";
@@ -27,7 +29,7 @@ function reachOf(way: AppWay | undefined) {
 }
 
 /** What `catalogWayIn` reaches, under the id of the way that reaches it. */
-function wayInReach(way: CatalogWayIn) {
+function wayInReach(way: CatalogWayIn, entry: AppCatalogEntry) {
   switch (way.kind) {
     case "api": {
       return {
@@ -41,6 +43,9 @@ function wayInReach(way: CatalogWayIn) {
     case "extension": {
       return { at: way.storeId, id: "extension" };
     }
+    case "app-program": {
+      return { at: way.bundleId, id: "app" };
+    }
     case "local": {
       return { at: way.package, id: "server" };
     }
@@ -51,11 +56,13 @@ function wayInReach(way: CatalogWayIn) {
       return {
         at: way.endpoint,
         id:
-          way.auth === "none"
-            ? "server"
-            : way.auth === undefined || way.auth === "oauth"
-              ? "sign-in"
-              : "token",
+          catalogEntryAppServer(entry)?.endpoint === way.endpoint
+            ? "app"
+            : way.auth === "none"
+              ? "server"
+              : way.auth === undefined || way.auth === "oauth"
+                ? "sign-in"
+                : "token",
       };
     }
     case "web": {
@@ -72,7 +79,7 @@ describe("catalogWays", () => {
   it("offers first, for every entry, the way catalogWayIn reaches it", () => {
     const disagreeing = getAppCatalog().flatMap((entry) => {
       const first = reachOf(catalogWays(entry)[0]);
-      const expected = wayInReach(catalogWayIn(entry));
+      const expected = wayInReach(catalogWayIn(entry), entry);
       return first.id === expected.id && first.at === expected.at
         ? []
         : [{ expected, first, slug: entry.slug }];
@@ -198,14 +205,46 @@ describe("catalogWays", () => {
   });
 });
 
-describe("an entry first reached by a command", () => {
+describe("an entry first reached through an app on this computer", () => {
+  // A build that knows neither way reads such an entry as a website at its
+  // maker's site, so it has to skip the entry.
   it("names the app as how it signs in, which builds before the way skip the entry for", () => {
-    const hidden = getAppCatalog()
-      .filter((entry) => catalogWays(entry)[0]?.reach?.format === "cli")
-      .map((entry) => [
-        entry.slug,
-        entry.authMethods.some((method) => method.type === "app"),
-      ]);
-    expect(hidden).toEqual([["obsidian", true]]);
+    const shown = getAppCatalog()
+      .filter((entry) => {
+        const first = catalogWays(entry)[0];
+        return first?.reach?.format === "cli" || first?.id === "app";
+      })
+      .filter(
+        (entry) => !entry.authMethods.some((method) => method.type === "app"),
+      )
+      .map((entry) => entry.slug);
+    expect(shown).toEqual([]);
+  });
+
+  it("offers the app after the entry's other ways where its interface says so", () => {
+    const ids = (otherWay: boolean) => {
+      applyServedAppCatalog({
+        entries: seed.entries.map((entry) =>
+          entry.slug === "figma"
+            ? {
+                ...entry,
+                interfaces: entry.interfaces.map((surface) =>
+                  surface.format === "mcp-app"
+                    ? { ...surface, otherWay: otherWay || undefined }
+                    : surface,
+                ),
+              }
+            : entry,
+        ),
+        entriesHash: "",
+        revision: new Date(
+          Date.parse(builtInAppCatalogRevision()) + (otherWay ? 1000 : 2000),
+        ).toISOString(),
+      });
+      const figma = getAppCatalog().find((entry) => entry.slug === "figma");
+      return figma && catalogWays(figma).map((way) => way.id);
+    };
+    expect(ids(true)).toEqual(["site", "app", "agent"]);
+    expect(ids(false)).toEqual(["app", "site", "agent"]);
   });
 });

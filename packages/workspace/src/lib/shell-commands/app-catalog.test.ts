@@ -138,6 +138,38 @@ describe("app catalog", () => {
     `);
   });
 
+  // The snapshots keep the exact lines the agent reads in review.
+  it("sets an app up on the server it ships inside itself, and lists its steps", async () => {
+    const text = await catalog("fantastical");
+    expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`
+      "fantastical  Fantastical  flexibits.com
+        Calendar events and tasks in Fantastical.
+          mcp-app   Fantastical MCP server
+        auth: Fantastical on this computer: No sign-in: the Fantastical app has the calendars, and its own server works in them.
+        docs: https://flexibits.com/fantastical/help/fantastical-mcp-server-in-app
+        set up: instrument app new fantastical --name 'Fantastical' --local 'Contents/Helpers/FantasticalMCP.app/Contents/MacOS/FantasticalMCP' --runtime app --mac-app com.flexibits.fantastical2.mac, then ask with connect_app: the server Fantastical ships inside its own app, which the user allows on the card once the steps below are done.
+        steps the user takes first, in order:
+          1. Install Fantastical. (done once the app com.flexibits.fantastical2.mac is installed)
+        limits: Needs Fantastical 4.1.17 or later.
+      "
+    `);
+  });
+
+  it("gives the app on this computer as another way where the site comes first", async () => {
+    const text = await catalog("figma");
+    expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`
+      "figma  Figma  figma.com
+        Design files, components, and variables.
+          mcp       https://mcp.figma.com/mcp (not usable: its sign-in takes only a client registered with Figma, which Instrument does not have yet; Figma registers only the clients in its catalog)
+          mcp-app   http://127.0.0.1:3845/mcp (none)
+        auth: Figma sign-in: Signs in on figma.com in Instrument's browser, on any plan. Figma's own MCP sign-in takes only clients Figma has approved, which Instrument is not.
+        docs: https://developers.figma.com/docs/figma-mcp-server/local-server-installation/
+        set up: instrument app new figma --name 'Figma' --web https://www.figma.com/files  (on the web: the user signs in on the site in Instrument's browser and it is worked in a tab)
+        through the Figma app on this computer instead, when the user asks for that: instrument app new figma --name 'Figma' --mcp http://127.0.0.1:3845/mcp --auth none, then connect_app, whose card walks the user through its steps. Answers only while the Figma desktop app is open with its desktop MCP server on, and takes a Dev or Full seat on a paid plan. It reads the file open in Figma and cannot write to the canvas.
+      "
+    `);
+  });
+
   it("names the MCP server as the way in when a service has one", async () => {
     const text = await catalog("linear");
     expect(text).toContain(

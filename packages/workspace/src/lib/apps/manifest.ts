@@ -206,11 +206,25 @@ const PACKAGE_SPEC = {
     /^[\da-z](?:[\w.-]*[\da-z])?(?:\[[\w,.-]+\])?(?:[!<=>~]=?[\w.*+-]+)?$/i,
 } as const;
 
-/** Whether `spec` is one package to fetch for `runtime`, or for `bundled` one of the servers the app ships. */
-function isPackageFor(runtime: "bundled" | "node" | "python", spec: string) {
+/**
+ * A program's path inside a Mac app, from `Contents`, with no segment that
+ * leads out of the app.
+ */
+export const APP_PROGRAM_PATH = /^Contents(?:\/(?!\.{1,2}(?:\/|$))[\w.+ -]+)+$/;
+
+/**
+ * Whether `spec` is one package to fetch for `runtime`, for `bundled` one of
+ * the servers the app ships, or for `app` a program inside an installed app.
+ */
+function isPackageFor(
+  runtime: "app" | "bundled" | "node" | "python",
+  spec: string,
+) {
   return runtime === "bundled"
     ? MAC_APPS.some((app) => app.server === spec)
-    : PACKAGE_SPEC[runtime].test(spec);
+    : runtime === "app"
+      ? APP_PROGRAM_PATH.test(spec)
+      : PACKAGE_SPEC[runtime].test(spec);
 }
 
 export function isLoopbackHost(hostname: string): boolean {
@@ -306,8 +320,11 @@ export type McpAppManifest = z.output<typeof McpAppManifestSchema>;
 // An "mcp-local" app: an MCP server that runs on this machine over stdio,
 // installed from a package registry and launched with the runtime the app
 // carries, or, with runtime "bundled", one of the servers the app ships
-// (the Mac's own apps), named by `package`. Tools are discovered and called
-// exactly as a hosted server's are.
+// (the Mac's own apps), named by `package`, or, with runtime "app", a
+// program an installed Mac app (`macApp`) ships inside itself, `package`
+// being its path in the app; the directory says which programs those are and
+// what each is started with (`appProgramLaunch`), so `args` is not read.
+// Tools are discovered and called exactly as a hosted server's are.
 const LocalMcpAppManifestSchema = z
   .strictObject({
     account: AccountSchema,
@@ -325,13 +342,18 @@ const LocalMcpAppManifestSchema = z
       })
       .optional(),
     package: z.string().min(1),
-    runtime: z.enum(["bundled", "node", "python"]),
+    runtime: z.enum(["app", "bundled", "node", "python"]),
     service: ServiceSchema,
     type: z.literal("mcp-local"),
   })
   .refine((value) => isPackageFor(value.runtime, value.package), {
-    message: `package must be one package to install: an npm name for the node runtime ("@scope/name", optionally "@version"), a PyPI name for python, or for bundled one of ${MAC_APPS.map((app) => app.server).join(", ")}. Paths, flags, and shell characters are refused; put arguments in "args".`,
+    message: `package must be one package to install: an npm name for the node runtime ("@scope/name", optionally "@version"), a PyPI name for python, for bundled one of ${MAC_APPS.map((app) => app.server).join(", ")}, or for app the program's path inside the app ("Contents/MacOS/name"). Other paths, flags, and shell characters are refused; put arguments in "args".`,
     path: ["package"],
+  })
+  .refine((value) => value.runtime !== "app" || value.macApp !== undefined, {
+    message:
+      'runtime "app" runs a program inside an installed app, so it needs "macApp", the app\'s bundle identifier.',
+    path: ["macApp"],
   });
 
 export type LocalMcpAppManifest = z.output<typeof LocalMcpAppManifestSchema>;
@@ -387,7 +409,7 @@ const CliAppManifestSchema = z.strictObject({
   type: z.literal("cli"),
 });
 
-export type CliAppManifest = z.output<typeof CliAppManifestSchema>;
+type CliAppManifest = z.output<typeof CliAppManifestSchema>;
 
 /**
  * A local app's manifest with any `env` left out. Its server runs outside

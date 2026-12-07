@@ -35,3 +35,47 @@ it("gives a command the directory does not list the one step of installing it", 
     { check: { command: "notes" } },
   ]);
 });
+
+it("counts as before connecting the steps an app on this computer takes to answer", () => {
+  const figma = AppManifestSchema.parse({
+    auth: { kind: "none" },
+    type: "mcp",
+    url: "http://127.0.0.1:3845/mcp",
+  });
+  expect(wayOfApp("figma", figma, "Figma")).toMatchObject({
+    before: 2,
+    steps: [
+      { check: { app: "com.figma.Desktop" } },
+      { check: { answers: "http://127.0.0.1:3845/mcp" } },
+    ],
+  });
+  const github = AppManifestSchema.parse({
+    auth: { kind: "oauth" },
+    type: "mcp",
+    url: "https://api.githubcopilot.com/mcp/",
+  });
+  expect(wayOfApp("github", github, "GitHub")?.before).toBe(0);
+});
+
+it("gives a server inside an app its steps only where the directory lists that program", () => {
+  const inApp = (program: string) =>
+    AppManifestSchema.parse({
+      auth: { kind: "none" },
+      macApp: "com.flexibits.fantastical2.mac",
+      package: program,
+      runtime: "app",
+      type: "mcp-local",
+    });
+  expect(
+    wayOfApp(
+      "fantastical",
+      inApp(
+        "Contents/Helpers/FantasticalMCP.app/Contents/MacOS/FantasticalMCP",
+      ),
+      "Fantastical",
+    ),
+  ).toMatchObject({ before: 1 });
+  expect(
+    wayOfApp("fantastical", inApp("Contents/MacOS/Fantastical"), "Fantastical"),
+  ).toBeUndefined();
+});

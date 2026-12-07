@@ -234,8 +234,11 @@ export function ConnectControls({
       <div className="flex flex-col gap-2">
         {runs ? (
           <p className="text-xs text-muted-foreground">
-            Instrument will install and run {runs} on{" "}
-            {osConventions().thisComputer}.
+            Instrument will{" "}
+            {listed?.type === "mcp-local" && listed.inApp
+              ? "run"
+              : "install and run"}{" "}
+            {runs} on {osConventions().thisComputer}.
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">

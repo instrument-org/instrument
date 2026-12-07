@@ -15,6 +15,7 @@ import { lookupAppKeys } from "../lib/apps/credential-origin";
 import { connectionAsMacosSays } from "../lib/apps/mac-app";
 import { type LocalMcpAppManifest } from "../lib/apps/manifest";
 import { describeLocalLaunch } from "../lib/apps/mcp/local-server";
+import { wayOfApp } from "../lib/apps/app-way";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
 import { runAppTest } from "../lib/apps/test-app";
@@ -167,12 +168,16 @@ async function askFor(
     manifest,
     await readConnection(slug),
   );
-  // A command's steps may all be done already, which only running its
-  // checks says: then it connects here, with no card.
+  // An app's steps may all be done already, which only running its checks
+  // says: then it connects here, with no card, or waits on what it needs
+  // once they are.
+  const hasSteps = (wayOfApp(slug, manifest, name)?.before ?? 0) > 0;
   const connected =
     isConnected(connection, manifestHash) ||
-    (manifest.type === "cli" &&
+    (hasSteps &&
       (await runAppTest({ signal: AbortSignal.timeout(30_000), slug })).passed);
+  const waitsOnSteps =
+    hasSteps && (await readConnection(slug))?.status === "needs-steps";
   // X's search runs on the Grok plan, which X asked for with none signed in
   // here asks for once a search needs it: its site is signed in already, or
   // an X tool was refused for want of the plan in this chat lately.
@@ -245,12 +250,12 @@ async function askFor(
   const kind =
     manifest.type === "web"
       ? "web"
-      : manifest.type === "mcp-local"
-        ? await localServerNeeds(slug, manifest, {
-            approved: connection?.approvedManifestHash === manifestHash,
-          })
-        : manifest.type === "cli"
-          ? "steps"
+      : manifest.type === "cli" || waitsOnSteps
+        ? "steps"
+        : manifest.type === "mcp-local"
+          ? await localServerNeeds(slug, manifest, {
+              approved: connection?.approvedManifestHash === manifestHash,
+            })
           : manifest.auth.kind === "oauth"
             ? "sign-in"
             : manifest.auth.kind === "none"
@@ -288,7 +293,7 @@ async function askFor(
     // One of the Mac's own apps installs nothing, so its card says nothing
     // of what runs.
     ...(manifest.type === "mcp-local" && manifest.runtime !== "bundled"
-      ? { runs: describeLocalLaunch(manifest) }
+      ? { runs: describeLocalLaunch(manifest, name) }
       : {}),
     site: appSiteFor(slug, manifest),
     slug,

@@ -15,6 +15,8 @@ import { type AppConnectionStatus } from "./connection-status";
  * sandboxed shell.
  */
 export type StepProbes = {
+  /** Whether anything answers at the address, which is on this computer. */
+  answers: (address: string) => Promise<boolean>;
   /** Whether the command is found on the agent shell's PATH. */
   commandFound: (name: string) => Promise<boolean>;
   /** Where the app set up on this way stands, when one is. */
@@ -102,6 +104,9 @@ async function checkPasses(
     if ("file" in check) {
       const absolute = homePath(check.file, probes.homeDir);
       return absolute !== undefined && (await probes.fileExists(absolute));
+    }
+    if ("answers" in check) {
+      return await probes.answers(check.answers);
     }
     return probes.connection === check.connection;
   } catch {

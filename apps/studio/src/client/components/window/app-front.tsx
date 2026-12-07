@@ -416,7 +416,8 @@ export function AppFront({
                     ? `Browser extension · ${entry.domain}`
                     : (domain ??
                       // A command has no address; its service's site says what it is.
-                      (app?.type === "cli"
+                      (app?.type === "cli" ||
+                      (app?.type === "mcp-local" && app.inApp)
                         ? (entry?.domain ?? "")
                         : app
                           ? app.endpoint
@@ -500,7 +501,7 @@ export function AppFront({
             storeId={extensionWay.storeId}
           />
         ) : isSettingUp ? (
-          app?.type === "cli" ? (
+          app?.type === "cli" || app?.status === "needs-steps" ? (
             <AppStepsCard
               name={name}
               onAskInstrument={() => {

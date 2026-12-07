@@ -1,8 +1,10 @@
 import {
   type AppCatalogEntry,
   catalogEntryCli,
+  catalogEntryAppProgram,
   catalogEntryExtension,
   catalogEntryLocalServer,
+  catalogEntryAppServer,
   catalogEntryMacApp,
   catalogEntryMcpEndpoint,
   catalogEntrySignedInApi,
@@ -17,7 +19,8 @@ export type CatalogWayIn =
   | { bundleId: string; kind: "mac-app"; name: string }
   | { desktopApp: boolean; kind: "extension"; storeId: string }
   | { kind: "web"; signIn?: string; url: string }
-  | { kind: "local"; package: string; runtime: "node" | "python" };
+  | { kind: "local"; package: string; runtime: "node" | "python" }
+  | { bundleId: string; kind: "app-program"; program: string };
 
 /**
  * Where a keyed surface's key rides, as the --auth the command takes, or
@@ -48,7 +51,8 @@ export function catalogKeyPlacement(
 /**
  * How a service is reached, decided once so the index and the detail cannot
  * disagree about it: a hosted server, an API Instrument's own client signs
- * in to, a server that runs here, then an API a key opens. A service with
+ * in to, a server that runs here, the server an app on this computer ships
+ * or serves, then an API a key opens. A service with
  * none of those (every way in wants a sign-in client of the user's own,
  * which the card cannot make) is set up as a web app at its home, rather than
  * handed a set-up line of placeholders that no --auth the command takes can
@@ -97,6 +101,26 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
   const local = catalogEntryLocalServer(entry);
   if (local) {
     return { kind: "local", ...local };
+  }
+  // The app on this computer, by the server it ships inside itself or
+  // serves while it runs, unless the entry keeps it to its other ways.
+  const onThisComputer = catalogEntryAppServer(entry);
+  if (onThisComputer !== undefined && onThisComputer.otherWay !== true) {
+    const inApp = catalogEntryAppProgram(entry);
+    if (onThisComputer.program !== undefined && inApp) {
+      return {
+        bundleId: inApp.bundleId,
+        kind: "app-program",
+        program: inApp.program,
+      };
+    }
+    if (onThisComputer.endpoint !== undefined) {
+      return {
+        auth: catalogKeyPlacement(onThisComputer.auth) ?? "none",
+        endpoint: onThisComputer.endpoint,
+        kind: "mcp",
+      };
+    }
   }
   for (const surface of entry.interfaces) {
     if (

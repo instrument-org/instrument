@@ -2,9 +2,11 @@ import { APP_NAME, WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { execa } from "execa";
 import { err, ok, type Result } from "neverthrow";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { pick } from "radashi";
 
+import { APP_COMMAND } from "../../../model-text/commands/app-command";
 import { type AbsolutePath } from "../../../schemas/paths";
 import { absolutePathJoin } from "../../absolute-path-join";
 import { commandLineToolsEnv } from "../../command-line-tools-env";
@@ -12,6 +14,8 @@ import { nodeBuildEnvFor, uvBuildEnvFor } from "../../tool-isolation-env";
 import { shellPathReady } from "../../login-shell-path";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { macAppNamed } from "../../mac-apps/apps";
+import { appProgramPath } from "../app-program";
+import { appProgramLaunch } from "../catalog";
 import { type LocalMcpAppManifest } from "../manifest";
 import { workspaceMachineDir } from "../../workspace-machine-dir";
 
@@ -38,9 +42,16 @@ const INSTALL_TIMEOUT_MS = 120_000;
  * The package and the runtime are the whole of it: there is no command line to
  * show, because the manifest cannot name one.
  */
-export function describeLocalLaunch(manifest: LocalMcpAppManifest): string {
+export function describeLocalLaunch(
+  manifest: LocalMcpAppManifest,
+  /** The app's name, for a server that comes inside the app itself. */
+  name?: string,
+): string {
   if (manifest.runtime === "bundled") {
     return `${APP_NAME}'s own server for ${macAppNamed(manifest.package)?.name ?? manifest.package}`;
+  }
+  if (manifest.runtime === "app") {
+    return `the server that comes with ${name ?? "the app"}`;
   }
   const registry = manifest.runtime === "node" ? "npm" : "PyPI";
   const args =
@@ -77,6 +88,9 @@ export async function prepareLocalServer({
   await shellPathReady();
   if (manifest.runtime === "bundled") {
     return bundledLaunch(manifest);
+  }
+  if (manifest.runtime === "app") {
+    return appProgramLaunchFor(manifest, slug);
   }
   if (manifest.runtime === "python") {
     return ok({
@@ -124,6 +138,44 @@ function bundledLaunch(
     env: {
       ...nodeExecEnv,
       ...(macHelperBinPath && { INSTRUMENT_MAC_HELPER: macHelperBinPath }),
+    },
+  });
+}
+
+/**
+ * How a server an installed app ships inside itself starts: the program
+ * the directory lists for that app, with the arguments the directory
+ * gives, in the person's own environment as the app itself runs. Nothing
+ * the manifest says beyond which app and which program is read, and a
+ * program the directory does not list is never started.
+ */
+async function appProgramLaunchFor(
+  manifest: LocalMcpAppManifest,
+  slug: string,
+): Promise<Result<LocalServerLaunch, string>> {
+  const listed =
+    manifest.macApp === undefined
+      ? undefined
+      : appProgramLaunch(manifest.macApp, manifest.package);
+  if (listed === undefined) {
+    return err(
+      `${manifest.package} in ${manifest.macApp ?? "an app"} is not a server the directory lists, so it is not started. \`${APP_COMMAND.name} catalog\` has the set-up line for an app that ships one.`,
+    );
+  }
+  const program = await appProgramPath(listed, slug);
+  if ("error" in program) {
+    return err(program.error);
+  }
+  return ok({
+    args: listed.args,
+    command: program.path,
+    // What a program of the person's own apps expects to find, and none
+    // of this app's own settings.
+    env: {
+      HOME: os.homedir(),
+      ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
+      TMPDIR: os.tmpdir(),
+      USER: os.userInfo().username,
     },
   });
 }

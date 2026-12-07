@@ -1,40 +1,58 @@
-import { type AppWay, catalogEntryForApp } from "./catalog";
+import { type AppStep, appProgramLaunch, catalogEntryForApp } from "./catalog";
 import { type AppManifest } from "./manifest";
 
+/** The steps of the way an app was set up on, and how many of them come before it connects. */
+export type AppWaySteps = {
+  /**
+   * How many of the steps, from the first, the person takes before the app
+   * can connect. The rest are theirs to take or leave once it has.
+   */
+  before: number;
+  steps: AppStep[];
+};
+
 /**
- * The way an app was set up on, where that way has steps the person takes
- * on this computer: a command's, as its service's directory entry writes
- * them, or the one step every command needs when no entry does; and for an
- * app at an address the directory has, what the entry says the person may
- * still do once it is connected (`thenSteps`). Undefined for any other app.
+ * The steps the person takes for an app, on the way it was set up on: what
+ * its service's directory entry says comes before it connects (installing
+ * the app, turning on a setting in it), then what the entry says they may
+ * still do once it has (`thenSteps`). A command with no entry has the one
+ * step every command needs. Undefined for an app with no steps either side.
  */
 export function wayOfApp(
   slug: string,
   manifest: AppManifest,
   name: string,
-): Pick<AppWay, "steps"> | undefined {
-  if (manifest.type === "mcp" || manifest.type === "api") {
-    const steps = catalogEntryForApp(slug, manifest)?.interfaces.find(
-      (surface) => sameAddress(surface.endpoint, manifest.url),
-    )?.thenSteps;
-    return steps === undefined ? undefined : { steps };
+): AppWaySteps | undefined {
+  const entry = catalogEntryForApp(slug, manifest);
+  if (manifest.type === "cli") {
+    const written = entry?.ways?.find(
+      (way) =>
+        way.reach?.format === "cli" && way.reach.name === manifest.command,
+    );
+    const steps = written?.steps ?? [
+      {
+        check: { command: manifest.command },
+        text: `Install ${name}’s ${manifest.command} command.`,
+      },
+    ];
+    return { before: steps.length, steps };
   }
-  if (manifest.type !== "cli") {
-    return undefined;
-  }
-  const written = catalogEntryForApp(slug, manifest)?.ways?.find(
-    (way) => way.reach?.format === "cli" && way.reach.name === manifest.command,
+  const surface = entry?.interfaces.find((candidate) =>
+    manifest.type === "mcp" || manifest.type === "api"
+      ? sameAddress(candidate.endpoint, manifest.url)
+      : manifest.type === "mcp-local" &&
+        manifest.runtime === "app" &&
+        candidate.format === "mcp-app" &&
+        manifest.macApp !== undefined &&
+        candidate.bundleId === manifest.macApp &&
+        candidate.program === manifest.package &&
+        appProgramLaunch(manifest.macApp, manifest.package) !== undefined,
   );
-  return (
-    written ?? {
-      steps: [
-        {
-          check: { command: manifest.command },
-          text: `Install ${name}’s ${manifest.command} command.`,
-        },
-      ],
-    }
-  );
+  const before = surface?.steps ?? [];
+  const after = surface?.thenSteps ?? [];
+  return before.length + after.length === 0
+    ? undefined
+    : { before: before.length, steps: [...before, ...after] };
 }
 
 function sameAddress(one: string | undefined, other: string): boolean {

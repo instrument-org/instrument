@@ -1,6 +1,6 @@
 # Plan: an app has ways to connect, and a way is a list of steps
 
-Status: open. Phases 1 and 2 are built, and of 3 and 4 the part a command needs: a `cli` app, its `needs-steps` status, `setUpFromDirectory` taking `token` and `site` as way ids, the steps card on the app's page and the steps row on the chat's card. A service first reached by a sign-in lists its other ways (its key, its site, a chat) under the card on its page, and a sign-in's menu on a chat's card has Other Ways to Connect. A sign-in, a key and a server to allow still draw with their own controls, and `mcp-bundle` and `allowFolders` (phase 5) are not built. The agent sets a command up with `app new --command` (phase 6); its eval case is `app-command-on-this-computer`.
+Status: open. Phases 1 and 2 are built, and of 3 and 4 the part a command needs: a `cli` app, its `needs-steps` status, `setUpFromDirectory` taking `token` and `site` as way ids, the steps card on the app's page and the steps row on the chat's card. A service first reached by a sign-in lists its other ways (its key, its site, a chat) under the card on its page, and a sign-in's menu on a chat's card has Other Ways to Connect. An app's own server on this computer (`mcp-app`: a program inside the installed app, or an address the running app serves) is built, with Fantastical, Proxyman and Figma's desktop server as its first entries; its steps come before connecting, and any app waiting on such steps has the `needs-steps` status and the steps card. A sign-in, a key and a server to allow still draw with their own controls, and `mcp-bundle` and `allowFolders` (phase 5) are not built. The agent sets a command up with `app new --command` (phase 6); its eval case is `app-command-on-this-computer`.
 
 The directory reaches each service one way. `catalogWayIn` picks it by an order written in code (extension, hosted server, signed-in API, local server, keyed API, Mac app, site), and every exception since is its own code: `catalogKeyWayIn` with `byKey` for a key beside a sign-in, `onSite` for the site beside a sign-in, `switchWayIn` between exactly those two, `keySteps` as a sentence the key card shows, and four `kind`s of connect control. An app on this computer that needs the person to install something, flip a switch in it, or let a program run has no place in that at all: Obsidian's command line, 2Do's server bundle, 1Password's command line.
 
@@ -46,6 +46,7 @@ Checks and actions are closed sets a build implements. An entry composes them an
 | `{ run: command, has?: text, lacks?: text }` | the entry's own command, run in the agent's sandbox, exits 0 and its output has, or lacks, the text |
 | `{ file: path }` | a path under the home folder exists |
 | `{ connection: status }` | the app's connection has that status (`connected`, or past `needs-key`) |
+| `{ answers: address }` | anything answers at the address, which is plain http on this computer |
 
 | Action | Does |
 |---|---|
@@ -72,15 +73,20 @@ An entry may write `ways` outright. Where it does not, they are read from its `i
 | any with `keyPage` | `token` | `open: keyPage` with `keySteps` as its text, then `key` |
 | `mcp` with `auth: none` | `server` | none: tested and connected on the spot |
 | a local package | `server` | `allowRun` |
+| `mcp-app` with a `program` | `app` | the interface's `steps`, then `allowRun` |
+| `mcp-app` with an `endpoint` | `app` | the interface's `steps` |
 | `mac-app` (Apple's own) | `mac-app` | `allowRun` |
 | `extension` | `extension` | as today |
 | no interface, or `signIn`/`home` | `site` | `site` |
 
+The `app` way sits where the local package would, before a key and the site, unless its interface says `otherWay`: then it comes after the site, for a server that takes something most accounts lack (Figma's desktop server and its paid seat). An interface's `steps` come before the app connects and its `thenSteps` after, and `wayOfApp` says how many of an app's steps are the first kind.
+
 Every entry ends with the `agent` way. The default is the first way whose platform matches; a way whose first unchecked step fails is still listed, with that step's text as its line and that step's action as its button, and is passed over as the default only when a later way is ready.
 
-### Two new kinds of reach
+### Three new kinds of reach
 
 - **`cli`**: a command on this computer. The agent runs it in its shell; `instrument app` has no part beyond the guide and the connection. Its guide comes from the entry's `limits`. Covers Obsidian now; `gh`, `stripe` and `op` are the same kind, and of those only `op` can connect on macOS, with `allowFolders`, since the other two keep their sign-in in the Keychain.
+- **`mcp-app`**: the server an app on this computer has for itself, in one of two forms. With a `program`, it is a stdio MCP server inside the installed app's bundle, at a path from `Contents`: the manifest is `mcp-local` with `runtime: "app"`, and the program is started, outside the sandbox as the app itself runs, only when the directory lists that program for that app, the app is in the Applications folder, and the program's signature is the listed developer team's at every start (`app-program.ts`), a Developer ID one or Apple's for a Mac App Store copy. With an `endpoint`, it is a server the running app serves at a loopback address, set up as an `mcp` app with no sign-in; an address anywhere else is not read as one. Either form lists `steps` (install the app, turn on its setting), checked with `app`, `file` and `answers`. A build before the format reads past the interface, so an entry reached this way alone names an `app` auth method, which those builds skip the entry for. Covers Fantastical and Proxyman (program) and Figma's desktop server (address).
 - **`mcp-bundle`**: a vendor's server as an `.mcpb` bundle. The entry gives the download address and the developer's signing team; the app downloads it, refuses one not signed by that team, unpacks it into the machine folder's `app-servers/`, and runs it on the person's `allowRun`. The agent never names the program, which keeps "nothing outside the sandbox loads from a place the agent can write". The program's path is this computer's and stays in the machine folder. Covers 2Do.
 
 ## What the agent reads
@@ -111,4 +117,6 @@ Phases 3 and 4 rewrite `way-in.ts`, `set-up.ts`, `connect-controls.tsx`, the cha
 - Whether `site` can gain a check (a sign-in cookie seen for the service's domain) so "Done signing in" ticks itself.
 - Windows and Linux lookups for the `app` check, and each entry's steps there. Obsidian's command exists on both.
 - A build before this one reads a synced `cli` app as one whose setup it cannot read, and lists it broken. An app syncs only once connected, so this needs two computers on different builds sharing a workspace.
-- A connected command that stops answering (its switch turned off) is noticed only when its steps are next asked for, which the app's page no longer does once it shows connected.
+- An app connected by its steps that stops answering (its switch turned off, its app quit) is noticed when its page is next opened or its window comes back to the front, and by `app test`; a call made in between fails with the server's own error.
+- A program inside an app is checked and then started, so a chat the person opened the Applications folder to could swap it in between.
+- Mac App Store and Setapp copies of an app can differ from the developer's own: a different bundle id (Setapp), or a server left out. Each entry needs the copies its vendor ships checked.

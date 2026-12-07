@@ -2,6 +2,7 @@ import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
 
 import { APP_COMMAND } from "../../model-text/commands/app-command";
+import { type AppStep } from "./catalog";
 import { macAppStatus } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
 import { bundledMacApp } from "./mac-app";
@@ -20,7 +21,6 @@ import {
 import {
   APP_MANIFEST_EXAMPLE,
   isMcpManifest,
-  type CliAppManifest,
   type WebAppManifest,
 } from "./manifest";
 import { clientRefused, listMcpTools } from "./mcp/client";
@@ -146,8 +146,23 @@ export async function runAppTest({
       await testWebApp({ app: { ...app, manifest: app.manifest }, checks }),
     );
   }
-  if (app.manifest.type === "cli") {
-    return finishCli(await testCliApp({ ...app, manifest: app.manifest }));
+  const waiting = await stepWaitedOn(app);
+  if (waiting !== undefined || app.manifest.type === "cli") {
+    checks.push(
+      waiting === undefined
+        ? {
+            detail: "Every step is done.",
+            name: "canary",
+            status: "pass",
+          }
+        : {
+            name: "canary",
+            ...failure(
+              `Waiting on the user: ${waiting.text} Only the user can do this; ask with ${TOOL_NAMES.connectApp}, which shows them the steps.`,
+            ),
+          },
+    );
+    return finishSteps(report());
   }
 
   const guide = await readAppGuide(app.slug);
@@ -457,33 +472,23 @@ export async function runAppTest({
   // connect_app and the card write: a pass leaves it as it stands, and a
   // failure says what is missing.
   /**
-   * A command on this computer is connected once every step of its way
-   * checks out, and waits on its steps until then.
+   * The first step the person has yet to take before the app can connect,
+   * on the way it was set up on; undefined once none is left, or for an app
+   * with no such steps.
    */
-  async function testCliApp(
-    cli: AppInfo & { manifest: CliAppManifest },
-  ): Promise<AppTestReport> {
-    const way = wayOfApp(cli.slug, cli.manifest, cli.name) ?? { steps: [] };
+  async function stepWaitedOn(tested: AppInfo): Promise<AppStep | undefined> {
+    const way = wayOfApp(tested.slug, tested.manifest, tested.name);
+    if (way === undefined || way.before === 0) {
+      return undefined;
+    }
     const states = await stepStates(way, await stepProbesHere(way, { taken }));
-    const waiting = states.find((each) => each.state !== "done");
-    checks.push(
-      waiting === undefined
-        ? {
-            detail: `\`${cli.manifest.command}\` answers; every step is done.`,
-            name: "canary",
-            status: "pass",
-          }
-        : {
-            name: "canary",
-            ...failure(
-              `Waiting on the user: ${waiting.step.text} Only the user can do this; ask with ${TOOL_NAMES.connectApp}, which shows them the steps.`,
-            ),
-          },
-    );
-    return report();
+    return states.find(
+      (each) => each.index < way.before && each.state !== "done",
+    )?.step;
   }
 
-  async function finishCli(result: AppTestReport) {
+  /** A command is connected by its steps alone; any app waits on the ones not done. */
+  async function finishSteps(result: AppTestReport) {
     await recordConnection(
       slug,
       result.passed

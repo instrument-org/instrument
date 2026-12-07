@@ -281,6 +281,10 @@ describe("a key beside the sign-in", () => {
     expect(ids("github")).toEqual(["token", "site", "agent"]);
     // Reached by a command first, which has no sign-in to stand beside.
     expect(ids("obsidian")).toEqual([]);
+    // Signed in to on its site, with its app on this computer beside that.
+    expect(ids("figma")).toEqual(["app", "agent"]);
+    // A site with nothing beside it but a chat.
+    expect(ids("day-one")).toEqual([]);
   });
 
   it("sets the app up on the key, and keeps it there on another Connect", async () => {

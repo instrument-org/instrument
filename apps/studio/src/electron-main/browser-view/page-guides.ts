@@ -82,6 +82,8 @@ export function serveGuides({
 }) {
   /** Guests an agent was at work in when their guide first called, which have leave without asking. */
   const triedByAgent = new Set<number>();
+  /** Guests whose guide's links open beside it. */
+  const keptInTab = new Set<number>();
   /** Guides open now, by guest, for telling each of its steps. */
   const open = new Map<number, { guest: WebContents; id: string }>();
   let progress: Promise<SyncedStore> | undefined;
@@ -163,11 +165,42 @@ export function serveGuides({
 
   ipcMain.on(GUIDE_BOOT_CHANNEL, (event) => {
     const guest = event.sender;
-    event.returnValue =
+    const guide =
       event.senderFrame === guest.mainFrame && entryOf(guest.id)
         ? guideOf(guest)
         : null;
+    if (guide) {
+      keepInItsTab(guest);
+    }
+    event.returnValue = guide;
   });
+
+  /**
+   * Keeps a guide in its tab: a web page or file its page goes to opens
+   * beside it instead, so following a link never loses the guide.
+   */
+  function keepInItsTab(guest: WebContents) {
+    if (keptInTab.has(guest.id)) {
+      return;
+    }
+    keptInTab.add(guest.id);
+    guest.once("destroyed", () => keptInTab.delete(guest.id));
+    guest.on("will-navigate", (event) => {
+      const entry = entryOf(guest.id);
+      const url = URL.parse(event.url);
+      if (
+        !event.isMainFrame ||
+        !entry ||
+        !url ||
+        !["file:", "http:", "https:"].includes(url.protocol) ||
+        !guideOf(guest)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      windows.open(entry, guest, url.href);
+    });
+  }
 
   ipcMain.handle(GUIDE_CALL_CHANNEL, async (event, call: GuideCall) => {
     const guest = event.sender;

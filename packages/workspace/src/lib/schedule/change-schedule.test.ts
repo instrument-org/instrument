@@ -1,8 +1,17 @@
-import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { DeviceIdSchema } from "../../schemas/device-id";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type Schedule } from "../../schemas/schedule";
-import { changedSchedule } from "./change-schedule";
+import { StoreId } from "../../schemas/store-id";
+import { chatFor } from "../../test/helpers/chat-record";
+import { ChatReads } from "../chat-reads";
+import { ChatWrites } from "../chat-writes";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { changedSchedule, keepScheduleStop } from "./change-schedule";
 import { nextRunTimes } from "./run-times";
 
 const schedule: Schedule = {
@@ -47,5 +56,65 @@ describe("changedSchedule", () => {
     const setSince = { ...schedule, name: "Every Monday" };
     expect(changedSchedule(null, restore)).toBe(schedule);
     expect(changedSchedule(setSince, restore)).toBe(setSince);
+  });
+});
+
+describe("keepScheduleStop", () => {
+  beforeAll(() => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "schedule-stop-"));
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
+      rootDir: WorkspaceDirSchema.parse(root),
+      workspaceMachineDir: AbsolutePathSchema.parse(root),
+    });
+  });
+
+  it("keeps the Stop on the chat's newest message, as the person's", async () => {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await chatFor(sessionId);
+    const said = async (text: string) => {
+      const id = StoreId.newMessageId();
+      const createdAt = new Date();
+      const saved = await ChatWrites.saveMessageWithParts(
+        {
+          id,
+          metadata: { createdAt, sessionId },
+          parts: [
+            {
+              metadata: {
+                createdAt,
+                id: StoreId.newPartId(),
+                messageId: id,
+                sessionId,
+              },
+              state: "done",
+              text,
+              type: "text",
+            },
+          ],
+          role: "user",
+        },
+        chatId,
+      );
+      expect(saved.isOk()).toBe(true);
+      return id;
+    };
+    await said("Check the prices every morning");
+    const id = await said("Thanks");
+    await keepScheduleStop(chatId, schedule);
+    const messages = (
+      await ChatReads.transcript({ chatId, sessionId })
+    )._unsafeUnwrap();
+    expect(messages.at(-1)?.parts.at(-1)).toMatchObject({
+      data: {
+        by: "person",
+        changes: [
+          { after: null, before: schedule, chat: chatId, field: "schedule" },
+        ],
+      },
+      metadata: { messageId: id },
+      type: "data-chatChanges",
+    });
   });
 });

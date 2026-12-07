@@ -55,7 +55,7 @@ export function stepPlatform(platform: NodeJS.Platform): StepPlatform {
  * the steps for other platforms. Every check is run, so a step done out of
  * order shows as done; the first one that is not is `next`, and the rest
  * wait on it. A step with no check is done once the person has acted on it
- * (`taken`), which nothing stores: it is asked again in a new window.
+ * (`taken`).
  */
 export async function stepStates(
   way: Pick<AppWay, "steps">,
@@ -79,6 +79,23 @@ export async function stepStates(
     state: done[place] === true ? "done" : place === next ? "next" : "later",
     step,
   }));
+}
+
+/**
+ * The places of a way's steps with no check that the person took, from the
+ * texts kept with the app's connection (`AppConnection.stepsTaken`).
+ */
+export function stepsTakenAmong(
+  way: Pick<AppWay, "steps">,
+  texts: readonly string[] | undefined,
+): ReadonlySet<number> {
+  return new Set(
+    way.steps.flatMap((step, index) =>
+      step.check === undefined && (texts?.includes(step.text) ?? false)
+        ? [index]
+        : [],
+    ),
+  );
 }
 
 /** Whether a check passes here. One that cannot be answered, or that fails to run, does not. */

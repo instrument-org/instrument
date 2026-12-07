@@ -104,6 +104,11 @@ export const AppConnectionSchema = z.object({
   seenSignedIn: z.literal(true).optional(),
   site: SiteSeenSchema.optional(),
   status: AppConnectionStatusSchema,
+  /**
+   * The steps with no check that the person said they took, each by its
+   * text, so a step the directory rewords is asked again.
+   */
+  stepsTaken: z.array(z.string()).optional(),
   toolCount: z.number().optional(),
   updatedAt: z.number(),
 });
@@ -297,6 +302,30 @@ export async function recordConnection(
   await publishStanding(slug, next);
   await appChanged(slug);
   return next;
+}
+
+/**
+ * Records the steps with no check that the person took, leaving how the app
+ * stands as it is. An app with no record on this computer gets the one a new
+ * app of its kind starts with.
+ */
+export async function recordStepsTaken(
+  slug: string,
+  manifest: AppManifest,
+  texts: readonly string[],
+): Promise<void> {
+  const { apps } = getWorkspaceConfig();
+  const current = await apps.connections.get(slug);
+  const known = current?.stepsTaken ?? [];
+  const added = texts.filter((text) => !known.includes(text));
+  if (added.length === 0) {
+    return;
+  }
+  await apps.connections.set(slug, {
+    ...(current ?? { status: startingStatus(manifest) }),
+    stepsTaken: [...known, ...added],
+    updatedAt: Date.now(),
+  });
 }
 
 /**

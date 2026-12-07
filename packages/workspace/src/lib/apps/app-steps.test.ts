@@ -9,6 +9,7 @@ import { createMemoryAppsConfig } from "./memory-config";
 import { setUpFromDirectory } from "./set-up";
 import { type StepProbes } from "./step-checks";
 import { loadApp } from "./store";
+import { runAppTest } from "./test-app";
 import { withAppMcpClient } from "./mcp/run";
 
 // What this computer answers a step's check with, set by each test in
@@ -184,6 +185,24 @@ it("walks a package that drives a Mac app through its steps before the go-ahead 
     (await appSteps("airmail", signal))?.map((each) => each.state),
   ).toEqual(["done", "done"]);
   expect(await statusOf("airmail")).toBe("needs-approval");
+});
+
+it("keeps a step the person marked done, through the go-ahead to run and a look from another window", async () => {
+  await setUpFromDirectory({ signal, slug: "busycontacts" });
+  here.installed = ["com.busymac.busycontacts"];
+  expect(
+    (await appSteps("busycontacts", signal))?.map((each) => each.state),
+  ).toEqual(["done", "next"]);
+
+  await appSteps("busycontacts", signal, new Set([1]));
+  expect(await statusOf("busycontacts")).toBe("needs-approval");
+
+  // Neither the test the go-ahead runs nor another window names the step.
+  await runAppTest({ signal, slug: "busycontacts" });
+  expect(await statusOf("busycontacts")).toBe("needs-approval");
+  expect(
+    (await appSteps("busycontacts", signal))?.map((each) => each.state),
+  ).toEqual(["done", "done"]);
 });
 
 it("has no steps for an app that signs in", async () => {

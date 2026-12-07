@@ -59,7 +59,7 @@ Checks and actions are closed sets a build implements. An entry composes them an
 | `{ allowFolders: paths }` | adds the folders to this computer's permission rules as Allowed, named in the step; removed with the app |
 | `{ confirm: true }` | a Done button, for a step nothing can check |
 
-A step with no check is done when its action has been taken (`open`) or confirmed. Nothing about a step is stored: progress is the checks run again, when the card draws and when the window comes back to the front. The connection statuses and the ask records do not change, so an older build reading a newer workspace sees what it always did.
+A step with no check is done when its action has been taken (`open`) or confirmed, which the app's connection on this computer keeps by the step's text (`stepsTaken`), so the go-ahead to run, another window and a later launch do not ask again, and a step the directory rewords is asked again. Nothing else about a step is stored: progress is the checks run again, when the card draws and when the window comes back to the front. The connection statuses and the ask records do not change, so an older build reading a newer workspace sees what it always did.
 
 There is no condition, loop or variable. A setup that needs one is a new action or check in code, written for every app, or it goes to the `agent` way.
 

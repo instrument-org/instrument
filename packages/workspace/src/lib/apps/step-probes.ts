@@ -53,10 +53,7 @@ export async function installedAppsHereAmong(
  */
 export async function stepProbesHere(
   way: Pick<AppWay, "steps">,
-  {
-    connection,
-    taken,
-  }: { connection?: AppConnectionStatus; taken?: ReadonlySet<number> } = {},
+  { connection }: { connection?: AppConnectionStatus } = {},
 ): Promise<StepProbes> {
   const bundleIds = way.steps.flatMap((step) =>
     step.check && "app" in step.check ? [step.check.app] : [],
@@ -116,6 +113,5 @@ export async function stepProbesHere(
       });
       return { exitCode: result.exitCode ?? 1, output: result.all };
     },
-    ...(taken && { taken }),
   };
 }

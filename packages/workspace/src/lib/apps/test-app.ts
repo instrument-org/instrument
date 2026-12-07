@@ -34,7 +34,7 @@ import { webInsteadCommand } from "./web-instead";
 import { performAppRequest, redactKeys } from "./request";
 import { scanAppRecord } from "./secret-scan";
 import { wayOfApp } from "./app-way";
-import { stepStates } from "./step-checks";
+import { stepStates, stepsTakenAmong } from "./step-checks";
 import { stepProbesHere } from "./step-probes";
 import {
   type AppInfo,
@@ -94,13 +94,10 @@ export function formatAppTestReport(report: AppTestReport): string {
 export async function runAppTest({
   signal,
   slug,
-  taken,
   trying,
 }: {
   signal: AbortSignal;
   slug: string;
-  /** For an app set up in steps: the steps with no check that the person acted on. */
-  taken?: ReadonlySet<number>;
   /**
    * Keys to test in place of the stored ones, on a connected app: one that
    * fails leaves the connection as it stands, since the stored keys are the
@@ -481,7 +478,13 @@ export async function runAppTest({
     if (way === undefined || way.before === 0) {
       return undefined;
     }
-    const states = await stepStates(way, await stepProbesHere(way, { taken }));
+    const states = await stepStates(way, {
+      ...(await stepProbesHere(way)),
+      taken: stepsTakenAmong(
+        way,
+        (await readConnection(tested.slug))?.stepsTaken,
+      ),
+    });
     return states.find(
       (each) => each.index < way.before && each.state !== "done",
     )?.step;

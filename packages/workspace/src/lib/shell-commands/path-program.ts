@@ -189,7 +189,8 @@ function createPathProgramCommand(
   asker: Asker | undefined,
 ): Command {
   const command = defineCommand(name, async (args, ctx) => {
-    const waits = await appCommandRefusal(name);
+    // By the program's file name, since a path names it as well as a bare name does.
+    const waits = await appCommandRefusal(nodePath.posix.basename(name));
     if (waits) {
       return {
         exitCode: 1,

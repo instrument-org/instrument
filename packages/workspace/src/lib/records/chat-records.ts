@@ -299,11 +299,11 @@ export class ChatRecords {
     this.#onError = onError;
   }
 
-  /** A fold that reads a part's paths into the workspace as this computer's. */
-  #newFold(): ChatFold {
+  /** A fold that reads a part's paths into the workspace and the chat's record folder (`dir`) as this computer's. */
+  #newFold(dir: string): ChatFold {
     const root = this.#workspaceRoot;
     return new ChatFold(
-      root === undefined ? undefined : (part) => localPart(part, root),
+      root === undefined ? undefined : (part) => localPart(part, root, dir),
     );
   }
 
@@ -468,7 +468,7 @@ export class ChatRecords {
       refold = (await grownInto(chat, name)) === "shrank";
     }
     if (refold) {
-      const fold = this.#newFold();
+      const fold = this.#newFold(chat.dir);
       for (const name of await recordFiles(chat.dir)) {
         fold.add(name, await fs.readFile(path.join(chat.dir, name)));
       }
@@ -1057,7 +1057,7 @@ export class ChatRecords {
         part: await partToRecord(
           this.#workspaceRoot === undefined
             ? part
-            : portablePart(part, this.#workspaceRoot),
+            : portablePart(part, this.#workspaceRoot, chat.dir),
           (bytes, mediaType) => writeBlob(chat.dir, bytes, mediaType),
         ),
       }),
@@ -1343,7 +1343,7 @@ export class ChatRecords {
 
   async #load(chatId: ChatId, entry: ChatEntry): Promise<OpenChat> {
     const dir = this.#dirOf(chatId);
-    const fold = this.#newFold();
+    const fold = this.#newFold(dir);
     for (const name of await recordFiles(dir)) {
       fold.add(name, await fs.readFile(path.join(dir, name)));
     }

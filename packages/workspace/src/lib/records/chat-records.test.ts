@@ -867,4 +867,50 @@ describe("paths into the workspace", () => {
       { path: "/Users/sam/Code" },
     ]);
   });
+  // Each computer keeps a chat's record folder in its own machine folder: a
+  // folder sent from a draft, copied into the chat's `attachments/`, is kept
+  // by its place there, which every computer reads in its own copy.
+  it("keep a folder in the chat's record folder by its place there", async () => {
+    const mac = onComputer(DEVICE_A, "/Users/sam/Instrument");
+    await mac.startSession(CHAT, { createdAt: at(0), id: chatSession });
+    await mac.appendMessage(
+      CHAT,
+      userMessage(chatSession, messageId(1), at(1)),
+    );
+    const sent = path.join(records.dirOf(CHAT), "attachments", "m1", "Plan");
+    await mac.appendPart(CHAT, {
+      data: { files: [], folders: [{ path: sent }] },
+      metadata: {
+        createdAt: at(2),
+        id: partId(3),
+        messageId: messageId(1),
+        sessionId: chatSession,
+      },
+      type: "data-attachments",
+    });
+    await mac.dispose();
+
+    const log = await fs.readFile(
+      path.join(records.dirOf(CHAT), logFileName(chatSession, DEVICE_A)),
+      "utf8",
+    );
+    expect(log).toContain('"attachments/m1/Plan"');
+    expect(log).not.toContain(records.dirOf(CHAT));
+
+    const elsewhere = path.join(path.dirname(records.dirOf(CHAT)), "copy");
+    await fs.cp(records.dirOf(CHAT), elsewhere, { recursive: true });
+    const other = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_B,
+      dirOf: () => elsewhere,
+      fsync: false,
+      workspaceRoot: "/home/sam/work",
+    });
+    const read = await other.read(CHAT);
+    await other.dispose();
+    const part = read.chat.sessions[0]?.messages[0]?.parts[0];
+    expect(part?.type === "data-attachments" && part.data.folders).toEqual([
+      { path: path.join(elsewhere, "attachments", "m1", "Plan") },
+    ]);
+  });
 });

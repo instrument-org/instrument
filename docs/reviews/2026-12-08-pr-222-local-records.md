@@ -14,7 +14,7 @@ Two outside readers went over the pull request that moves chat records, the sync
 
 ### B. A folder sent from a draft is stored by this computer's machine folder path
 
-- Status: open
+- Status: fixed
 - Where: [write-uploaded-attachments.ts:184](/packages/workspace/src/lib/write-uploaded-attachments.ts#L184)
 - What: `copyDraftFolders` answers paths in the local copy, which the message stores as they are; `portablePart` only rewrites paths in the workspace, so another computer gets a path into this computer's machine folder.
 

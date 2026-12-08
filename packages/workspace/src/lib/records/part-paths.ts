@@ -1,3 +1,4 @@
+import { IN_WORKSPACE_PREFIX } from "../../schemas/paths";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import {
   inWorkspacePath,
@@ -9,7 +10,10 @@ import {
  * The paths a part names, as a log keeps them. A file or folder in the
  * workspace is kept by its place there (`workspace:/Chats/Plan/plan.md`),
  * which names the same file on every computer the workspace syncs to and on
- * one that only views it; one outside the workspace keeps its own absolute
+ * one that only views it. One in the chat's own record folder, which each
+ * computer keeps in its machine folder (a folder sent from a draft, copied
+ * into `attachments/`), is kept by its path there
+ * (`attachments/<message>/Plan`). One outside both keeps its own absolute
  * path, which means something only where it was written. Everything that
  * reads a chat through its fold sees this computer's host paths again.
  *
@@ -22,27 +26,52 @@ import {
 
 type MapPath = (path: string) => string;
 
-/** The part with every path the app put in it kept by its place in the workspace, where it is in it. */
+/**
+ * The part with every path the app put in it kept by its place in the
+ * chat's record folder (`chatDir`) or the workspace, where it is in one.
+ */
 export function portablePart(
   part: SessionMessagePart.Type,
   workspaceRoot: string,
+  chatDir?: string,
 ): SessionMessagePart.Type {
   return withPaths(
     part,
-    (path) => inWorkspacePath(path, workspaceRoot) ?? path,
+    (path) =>
+      (chatDir === undefined ? undefined : inChatDir(path, chatDir)) ??
+      inWorkspacePath(path, workspaceRoot) ??
+      path,
   );
 }
 
-/** The part with every path kept by its place in the workspace read as this computer's host path. */
+/**
+ * The part with every path kept by its place in the workspace, or in the
+ * chat's record folder (`chatDir`), read as this computer's host path.
+ */
 export function localPart(
   part: SessionMessagePart.Type,
   workspaceRoot: string,
+  chatDir?: string,
 ): SessionMessagePart.Type {
-  return withPaths(part, (path) =>
-    isInWorkspacePath(path)
-      ? (workspaceHostPath(path, workspaceRoot) ?? path)
-      : path,
-  );
+  return withPaths(part, (path) => {
+    if (isInWorkspacePath(path)) {
+      return workspaceHostPath(path, workspaceRoot) ?? path;
+    }
+    if (chatDir !== undefined && !ABSOLUTE.test(path)) {
+      return (
+        workspaceHostPath(`${IN_WORKSPACE_PREFIX}${path}`, chatDir) ?? path
+      );
+    }
+    return path;
+  });
+}
+
+/** A path as the system or a person spells one from the top: `/`, `\\`, `C:`, `~`. */
+const ABSOLUTE = /^(?:[/\\~]|[a-z]:)/i;
+
+/** A path in the chat's record folder by its place there, with forward slashes. */
+function inChatDir(path: string, chatDir: string): string | undefined {
+  return inWorkspacePath(path, chatDir)?.slice(IN_WORKSPACE_PREFIX.length);
 }
 
 /** The part with `map` applied to each of its paths; the part itself when no path changes. */

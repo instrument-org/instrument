@@ -9,9 +9,6 @@ import { openWorkspaceDb } from "../workspace-db";
 import { recordLine } from "../records/record";
 import { DEVICE_A, DEVICE_B, header, sessionId } from "../records/test-records";
 import { openSyncedStore } from "../synced-store/synced-store";
-import { closeHeldStores } from "../synced-store/held-stores";
-import { projectsStore } from "../chat/project-records";
-import { installRecordsCopier } from "./held-copies";
 import { syncedLine } from "../synced-store/synced-record";
 import { type Copier, type CopierOptions, runCopier } from "./copier";
 import { type CopierConnection, CopierClient } from "./copier-client";
@@ -123,44 +120,6 @@ function copierAndClient(options: CopierOptions = {}) {
     evicted,
   };
 }
-
-/** The text of every file under a folder, joined. */
-function textUnder(root: string): string {
-  return fs
-    .readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => read(path.join(entry.parentPath, entry.name)))
-    .join("");
-}
-
-describe("a store a launch upgrade opened before the copier", () => {
-  afterEach(async () => {
-    await closeHeldStores();
-  });
-
-  it("is let go once the copier is installed, so a write lands in the local copy and reaches the folder through the copier", async () => {
-    const place = {
-      device: DEVICE_A,
-      rootDir: path.join(dir.path, "workspace"),
-    };
-    fs.mkdirSync(dataDir("devices"), { recursive: true });
-    // The upgrade reads the projects before the copier is up.
-    await projectsStore(place);
-
-    const { client, copier } = copierAndClient();
-    closing.push({ close: installRecordsCopier(client) });
-    await client.settled();
-    await (
-      await projectsStore(place)
-    ).apply([{ key: "project/trip", t: "set", value: { name: "Trip" } }]);
-
-    expect(textUnder(local().devicesDir)).toContain("Trip");
-    expect(textUnder(dataDir("devices"))).not.toContain("Trip");
-    await copier()?.devices.settled();
-    await client.settled();
-    expect(textUnder(dataDir("devices"))).toContain("Trip");
-  });
-});
 
 describe("the copier's messages", () => {
   it("read what each side sends and nothing else", () => {

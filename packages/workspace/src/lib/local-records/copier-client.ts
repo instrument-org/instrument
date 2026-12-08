@@ -153,6 +153,25 @@ export class CopierClient implements DevicesCopy {
     };
   }
 
+  /**
+   * Answers once a copier has looked through the whole workspace folder:
+   * the local copy then has every device's files the folder had that could
+   * be read.
+   */
+  lookedOnce(): Promise<void> {
+    if (this.#status?.lookedOnce) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const stop = this.onStatus((status) => {
+        if (status.lookedOnce) {
+          stop();
+          resolve();
+        }
+      });
+    });
+  }
+
   /** Hears each status the copier says; answers the stop. */
   onStatus(listener: (status: CopyStatus) => void): () => void {
     this.#statusListeners.add(listener);

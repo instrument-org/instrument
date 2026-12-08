@@ -285,6 +285,18 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   chatFolders: "chat-folders.json",
   /**
+   * Where each folder the launch moved out of `Chats/` went, by its name
+   * there, held until the launch's steps over the synced stores write it
+   * into the `chatfoldermoves` store, which only they open.
+   */
+  chatFolderMoves: "chat-folder-moves.json",
+  /**
+   * The 1.x projects the 1.x upgrade filed its chats under, held until the
+   * launch's steps over the synced stores make each a project, which only
+   * they open.
+   */
+  legacyProjects: "1.x-projects.json",
+  /**
    * The config folder our copy of Claude Code runs with, holding the Claude
    * subscription it is signed in to. Beside `keys` because it is one, and
    * per workspace for the same reason every other sign-in is.

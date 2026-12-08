@@ -119,7 +119,7 @@ import {
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
 import { appDataOutputFolder, workspaceDbFileOf } from "./workspaces";
-import { giveBackProjectNames, upgradeWorkspace } from "./upgrade-workspace";
+import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { ensureOutputFolderIcon } from "./output-folder-icon";
 import { isRefusedFile } from "./refused-files";
 import { BROWSER_SESSIONS_CLOSE_MS, quitMachine } from "./quit-machine";
@@ -186,16 +186,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const recordsCopier = startRecordsCopier({ deviceId, rootDir });
   // What setup reads of the chats waits on the copier's first look, before
   // which a first launch's local copy has none of them.
-  let namesGivenBack = false;
-  recordsCopier.onStatus((status) => {
-    if (status.lookedOnce) {
-      noteRecordsLookedOnce();
-      if (!namesGivenBack) {
-        namesGivenBack = true;
-        void giveBackProjectNames(deviceId, rootDir);
-      }
-    }
-  });
+  void recordsCopier.lookedOnce().then(noteRecordsLookedOnce);
 
   // Read before the actor publishes the workspace config, which every use of
   // the chat index needs, so each one after it answers from memory.
@@ -337,6 +328,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   }
 
   const workspaceConfig = snapshot.context.config;
+  // In the background, once the copier has looked: the upgrades that write
+  // the synced stores, against the local copy.
+  void upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir });
   rememberAppsReady();
   recordInstalledUpdate();
   startAppSignInChecks();

@@ -7,7 +7,11 @@ import superjson from "superjson";
 import { ulid } from "ulid";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { migrateLegacyTasks } from "./migrate-legacy-tasks";
+import { projectRecords, projectsStore } from "./chat/project-records";
+import {
+  makeHeldLegacyProjects,
+  migrateLegacyTasks,
+} from "./migrate-legacy-tasks";
 import { runningPlace } from "./synced-store/held-stores";
 import { legacyProjectsDir } from "./workspace-layout";
 import {
@@ -288,7 +292,6 @@ describe("migrateLegacyTasks", () => {
       adoptedCount: 1,
       emptyCount: 0,
       leftOver: 0,
-      projectCount: 0,
       unreadable: [],
     });
 
@@ -634,7 +637,10 @@ describe("migrateLegacyTasks", () => {
       settings: { name: "A bug", projectId: "prj_01M00Q67JH4P7FHH53ZBHH2XWZ" },
     });
 
-    expect((await migrateLegacyTasks(root, machineDir)).projectCount).toBe(1);
+    await migrateLegacyTasks(root, machineDir);
+    expect(
+      await makeHeldLegacyProjects({ machineDir, place: place() }),
+    ).toEqual({ left: 0, made: 1 });
 
     const projects = await readProjects(place());
     expect(
@@ -673,9 +679,19 @@ describe("migrateLegacyTasks", () => {
     expect(projects.find((project) => project.name === "Bug tasks")?.id).toBe(
       "prj_01M00Q67JH4P7FHH53ZBHH2XWZ",
     );
+    // Filed under the 1.x project's id, which is read as the project it
+    // joined.
     expect(sessionOf("2026-06-23-buy-socks").project).toBe(
-      "top_01M2R5DNCH9PJ09F2CV1VEMM77",
+      "prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1",
     );
+    expect(
+      projectRecords(await projectsStore(place())).get(
+        "prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1",
+      ),
+    ).toMatchObject({
+      legacyId: "top_01M2R5DNCH9PJ09F2CV1VEMM77",
+      retired: true,
+    });
     expect(sessionOf("2026-06-23-a-bug").project).toBe(
       "prj_01M00Q67JH4P7FHH53ZBHH2XWZ",
     );
@@ -710,9 +726,15 @@ describe("migrateLegacyTasks", () => {
       settings: { name: "Plan", projectId: "prj_01M00Q67JH4P7FHH53ZBHH2XWZ" },
     });
 
-    expect((await migrateLegacyTasks(root, machineDir)).projectCount).toBe(2);
+    await migrateLegacyTasks(root, machineDir);
+    expect(
+      await makeHeldLegacyProjects({ machineDir, place: place() }),
+    ).toEqual({ left: 0, made: 2 });
     legacyTask("2026-06-24-later", { sessions: ONE_ASK });
     await migrateLegacyTasks(root, machineDir);
+    expect(
+      await makeHeldLegacyProjects({ machineDir, place: place() }),
+    ).toEqual({ left: 0, made: 0 });
 
     const folders = projectFolders();
     expect(
@@ -795,7 +817,6 @@ describe("migrateLegacyTasks", () => {
       adoptedCount: 0,
       emptyCount: 0,
       leftOver: 0,
-      projectCount: 0,
       unreadable: [],
     });
     expect(fs.readdirSync(root, { recursive: true }).toSorted()).toEqual(

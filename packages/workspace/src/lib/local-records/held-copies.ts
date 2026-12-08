@@ -20,29 +20,14 @@ let installed: CopierClient | undefined;
 /** One copy per workspace and device in the process, started on first use. */
 const copies = new Map<string, RecordsCopy>();
 
-/** Told when a copier is installed, so what was opened before it can move onto its local copy. */
-const installListeners = new Set<(client: CopierClient) => void>();
-
-/** Hears each copier installed; answers the stop. */
-export function onRecordsCopierInstalled(
-  listener: (client: CopierClient) => void,
-): () => void {
-  installListeners.add(listener);
-  return () => {
-    installListeners.delete(listener);
-  };
-}
-
 /**
  * Says which copier the workspace this process runs is copied by: the app
- * starts one in a process of its own once the launch's upgrades are done,
- * and stops it at quit. Answers the uninstall.
+ * starts one in a process of its own once the launch's upgrades of the
+ * workspace folder are done, before anything opens a synced store, and
+ * stops it at quit. Answers the uninstall.
  */
 export function installRecordsCopier(client: CopierClient): () => void {
   installed = client;
-  for (const listener of installListeners) {
-    listener(client);
-  }
   return () => {
     if (installed === client) {
       installed = undefined;
@@ -58,10 +43,11 @@ export function installedRecordsCopier(): CopierClient | undefined {
 /**
  * The local copy of the devices folder of the workspace this process runs,
  * as the device it runs as: the only workspace whose machine folder and
- * `workspace.db` it knows. The app's copier where one was installed;
- * otherwise one in this process (tests, scripts). Undefined for any other
- * workspace or device (tests and scripts that name a folder of their own,
- * or write as another device), which is then read and written where it is.
+ * `workspace.db` it knows. The app's copier, for its workspace and device;
+ * with none installed, one in this process (tests, scripts). Undefined for
+ * any other workspace or device (tests and scripts that name a folder of
+ * their own, or write as another device), which is then read and written
+ * where it is.
  */
 export function recordsCopyOf({
   device,
@@ -70,8 +56,6 @@ export function recordsCopyOf({
   device: DeviceId;
   rootDir: string;
 }): DevicesCopy | undefined {
-  // The installed copier's workspace and device, before the workspace
-  // config is published as after.
   if (
     installed?.device === device &&
     path.resolve(installed.folderDir) ===
@@ -88,9 +72,6 @@ export function recordsCopyOf({
     device !== config.deviceId
   ) {
     return undefined;
-  }
-  if (installed?.device === device) {
-    return installed;
   }
   const local = localDevicesDir(config.workspaceMachineDir);
   const key = `${path.resolve(rootDir)}\0${local}\0${device}`;

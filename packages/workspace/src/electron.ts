@@ -193,6 +193,7 @@ export {
   renameChatDatabases,
   type WorkspaceLayoutMigration,
 } from "./lib/migrate-workspace-layout";
+export { makeHeldLegacyProjects } from "./lib/migrate-legacy-tasks";
 export { type ChatRecordsSplit } from "./lib/split-chat-records";
 export {
   markedWhereNoSettings,
@@ -229,6 +230,7 @@ export {
 export { convertChatSettingsFiles } from "./lib/records/convert/convert-chat-settings";
 export { chatModelURI } from "./lib/chat-settings";
 export { moveChatFoldersToFiles } from "./lib/chats-folder/move-chat-folders-to-files";
+export { recordHeldChatFolderMoves } from "./lib/chats-folder/folder-moves";
 export { type DraftsSettled, settleDrafts } from "./lib/drafts/boot";
 export { type DraftMessage, draftMessagesIn } from "./lib/drafts/send";
 export { writeDataDirReadme } from "./lib/data-dir-readme";
@@ -286,7 +288,7 @@ export {
   openSyncedStore,
   type SyncedStore,
 } from "./lib/synced-store/synced-store";
-export { storeFolders } from "./lib/synced-store/held-stores";
+export { closeHeldStores, storeFolders } from "./lib/synced-store/held-stores";
 export {
   installedRecordsCopier,
   installRecordsCopier,
@@ -294,7 +296,10 @@ export {
 } from "./lib/local-records/held-copies";
 export { CopierClient } from "./lib/local-records/copier-client";
 export { type CopyStatus } from "./lib/local-records/copier-protocol";
-export { spawnCopier } from "./lib/local-records/copier-process";
+export {
+  copierInThisProcess,
+  spawnCopier,
+} from "./lib/local-records/copier-process";
 export { localRecordsLayout } from "./lib/local-records/local-layout";
 export { upgradeLeftoversDir } from "./lib/upgrade-leftovers";
 export { type SyncedOp } from "./lib/synced-store/synced-record";

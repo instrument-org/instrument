@@ -10,6 +10,7 @@ describe("page", () => {
       {
         steps: [
           {
+            after: "<i>",
             detail: '<img src=x onerror="alert(1)">',
             keys: ["<b>"],
             text: "<script>alert(1)</script>",
@@ -22,6 +23,7 @@ describe("page", () => {
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<img src=x");
     expect(html).not.toContain("<b>");
+    expect(html).not.toContain("<i>");
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
   });
 
@@ -32,6 +34,19 @@ describe("page", () => {
     );
     expect(script).not.toContain("<script>");
     expect(script).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  });
+
+  it("says what is done in the head of a card with both apps' icons, and leaves the sentence out under it", () => {
+    const view = { done: "Notes is connected.", title: "Connect Notes" };
+    const paired = page(view, {
+      ...OPTIONS,
+      beside: "data:,b",
+      icon: "data:,a",
+    });
+    expect(paired).toContain('<p class="title">Notes is connected</p>');
+    expect(paired).not.toContain("Notes is connected.");
+    expect(page(view, OPTIONS)).toContain("Notes is connected.");
+    expect(page(view, OPTIONS)).toContain('<p class="title">Connect Notes</p>');
   });
 
   it("writes a button's action so the window reads back the same action", () => {

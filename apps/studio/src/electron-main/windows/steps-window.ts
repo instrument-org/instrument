@@ -67,7 +67,7 @@ export interface StepsWindow {
 let up: StepsWindow | undefined;
 const windows = new Set<BrowserWindow>();
 
-/** The app's icon as a data URL for the card's head, read once; empty when it can't be read. */
+/** The app's icon as a data URL for the card's head, read once at twice the 40px it is drawn at most; empty when it can't be read. */
 let appIcon: Promise<string> | undefined;
 function readAppIcon(): Promise<string> {
   appIcon ??= import("../../../resources/icon.png?asset")
@@ -75,7 +75,7 @@ function readAppIcon(): Promise<string> {
       const image = nativeImage.createFromPath(icon.default);
       return image.isEmpty()
         ? ""
-        : image.resize({ height: 36, width: 36 }).toDataURL();
+        : image.resize({ height: 80, width: 80 }).toDataURL();
     })
     .catch(() => "");
   return appIcon;
@@ -89,7 +89,8 @@ export function isStepsWindow(window: BrowserWindow): boolean {
 /**
  * Puts up the card showing `view`, from the app window `opener`, in place of
  * any card already up. `beside` names the app whose window it stands beside,
- * by bundle id. `watch` is asked every so often whether the steps are done,
+ * by bundle id, and `besideIcon` is that app's icon, which the card then
+ * shows on top beside this app's. `watch` is asked every so often whether the steps are done,
  * and the view it answers with once they are is shown until the card closes
  * soon after. `onAction` hears
  * every button but the card's own close; `onClosed` hears it go, however it
@@ -100,12 +101,14 @@ export function openStepsWindow(
   view: StepsView,
   {
     beside,
+    besideIcon,
     onAction,
     onClosed,
     opener,
     watch,
   }: {
     beside?: { bundleId: string };
+    besideIcon?: string;
     onAction?: (action: string) => void;
     onClosed?: () => void;
     opener: BrowserWindow | null;
@@ -374,7 +377,7 @@ export function openStepsWindow(
       const icon = await readAppIcon();
       if (isLoaded) {
         const turned: unknown = await window.webContents
-          .executeJavaScript(turnScript(next, { icon }))
+          .executeJavaScript(turnScript(next, { beside: besideIcon, icon }))
           .catch(() => null);
         if (window.isDestroyed() || typeof turned !== "number") {
           return;
@@ -396,7 +399,7 @@ export function openStepsWindow(
       }
       await window
         .loadURL(
-          `data:text/html;charset=utf-8,${encodeURIComponent(page(next, { icon, isDraggable: !follows }))}`,
+          `data:text/html;charset=utf-8,${encodeURIComponent(page(next, { beside: besideIcon, icon, isDraggable: !follows }))}`,
         )
         .catch(() => undefined);
       if (window.isDestroyed()) {

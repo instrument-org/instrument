@@ -95,7 +95,7 @@ export function chromeWebStorePageOf(extensionId: string): string {
 export function desktopAppSteps(
   appName: string,
   platform: "linux" | "mac" | "windows",
-): null | { detail?: string; keys?: string[]; text: string }[] {
+): null | { after?: string; detail?: string; keys?: string[]; text: string }[] {
   if (platform === "linux") {
     return null;
   }
@@ -103,24 +103,17 @@ export function desktopAppSteps(
     { text: `Unlock ${appName}` },
     platform === "mac"
       ? {
-          detail:
-            "Or click your account at the top of the sidebar, then Settings.",
           // oxlint-disable-next-line studio/no-os-words -- a Mac's steps only
           keys: ["⌘", ","],
           text: "Open Settings",
         }
       : {
+          // No shortcut to show there, so the step says where Settings is.
           detail:
             "Click your account at the top of the sidebar, then Settings.",
           text: "Open Settings",
         },
-    { detail: "It’s in the sidebar of Settings.", text: "Choose Browser" },
-    {
-      detail:
-        platform === "mac"
-          ? `Then choose ${APP_NAME} in the Applications folder.`
-          : `Then choose ${APP_NAME} where it is installed.`,
-      text: "Click Add Browser",
-    },
+    { after: "in the sidebar", text: "Choose Browser" },
+    { after: `, then ${APP_NAME}`, text: "Click Add Browser" },
   ];
 }

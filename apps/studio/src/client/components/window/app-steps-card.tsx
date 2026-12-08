@@ -5,9 +5,26 @@ import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Step = NonNullable<RPCOutput["apps"]["steps"]>[number];
+
+/**
+ * Asks again as the window comes back to the front, since the person takes
+ * the steps in another app. A query's own focus check goes by the page
+ * coming back into view, which a window behind another app's never left.
+ */
+function useAskAgainOnWindowFocus(ask: () => Promise<unknown>) {
+  useEffect(() => {
+    const onFocus = () => {
+      void ask();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [ask]);
+}
 
 /**
  * What connecting an app on this computer still takes: the steps of its
@@ -36,6 +53,7 @@ export function AppStepsCard({
       refetchOnWindowFocus: "always",
     }),
   );
+  useAskAgainOnWindowFocus(steps.refetch);
   const takeStep = useMutation(
     rpcClient.apps.takeStep.mutationOptions({
       onError: (error) => {
@@ -130,6 +148,7 @@ export function AppThenSteps({ name, slug }: { name: string; slug: string }) {
       refetchOnWindowFocus: "always",
     }),
   );
+  useAskAgainOnWindowFocus(steps.refetch);
   const takeStep = useMutation(
     rpcClient.apps.takeStep.mutationOptions({
       onError: (error) => {

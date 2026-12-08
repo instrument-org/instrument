@@ -69,6 +69,27 @@ it("offers only the next step's button, and takes that step when it is pressed",
   expect(screen.getAllByRole("img", { name: "Done" })).toHaveLength(1);
 });
 
+it("checks the steps again when the window comes back to the front", async () => {
+  mocks.steps
+    .mockReturnValueOnce([
+      {
+        action: { kind: "open-app" },
+        index: 0,
+        state: "next",
+        text: "Turn on its command line.",
+      },
+    ])
+    .mockReturnValue([]);
+  renderWithProviders(
+    <AppStepsCard name="Notes" onAskInstrument={vi.fn()} slug="notes" />,
+  );
+  await screen.findByRole("button", { name: "Open Notes" });
+  fireEvent.focus(window);
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Open Notes" })).toBeNull();
+  });
+});
+
 it("asks again with a step that has nothing to check once its Done is pressed", async () => {
   mocks.steps.mockImplementation(({ taken }) => [
     {

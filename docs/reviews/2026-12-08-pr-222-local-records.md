@@ -8,7 +8,7 @@ Two outside readers went over the pull request that moves chat records, the sync
 
 ### A. Sent files in the local copy are refused by the viewer
 
-- Status: open
+- Status: fixed
 - Where: [refused-files.ts:72](/apps/studio/src/electron-main/lib/refused-files.ts#L72)
 - What: an upload resolves into the chat's `attachments/` in the local copy under userData, and the computer-file channel refuses everything under userData, so a sent file's thumbnail and its viewer answer 403 for every upload, old and new.
 

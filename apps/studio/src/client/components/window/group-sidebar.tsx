@@ -48,12 +48,14 @@ import {
   memo,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useRef,
   useState,
 } from "react";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
+import { cssZoomOf } from "@/client/lib/middle-truncate";
 
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { HelpButton } from "./help-button";
@@ -298,6 +300,7 @@ export function GroupSidebar({
   const arriving = useArrivals(listed);
   const drop = useAtomValue(sidebarDropAtom);
   const navRef = useRef<HTMLElement>(null);
+  useGroupUpInView(navRef, groupUp);
   useSidebarTarget(() => navRef.current);
   useWellTarget(() => navRef.current, landWell);
   const { holdsGroup, lifted, liftedWell } = useSidebarDrag();
@@ -922,6 +925,44 @@ function usePinGlide(pinnedKey: string, isDragging: boolean): boolean {
 
 /** How long a row arriving wears the inbox's arrival (`chat-arrive`). */
 const ARRIVAL_MS = 320;
+
+/**
+ * Scrolls the list just far enough to show the row of the group up whenever
+ * another group comes up, whatever brought it (a row, ⌘N, the command
+ * menu, a link from outside, a close, the window restored), and as the
+ * sidebar opens. Waits a frame for a new group's row to be drawn.
+ */
+function useGroupUpInView(
+  nav: RefObject<HTMLElement | null>,
+  groupUp: string | undefined,
+) {
+  useEffect(() => {
+    if (groupUp === undefined) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      const row = nav.current?.querySelector<HTMLElement>(
+        `[data-group-row="${CSS.escape(groupUp)}"]`,
+      );
+      const list = row?.closest<HTMLElement>("[data-group-list]");
+      if (!row || !list) {
+        return;
+      }
+      const shown = list.getBoundingClientRect();
+      const at = row.getBoundingClientRect();
+      // On-screen px from the rects, layout px for scrollTop.
+      const zoom = cssZoomOf(list);
+      if (at.top < shown.top) {
+        list.scrollTop -= (shown.top - at.top) / zoom;
+      } else if (at.bottom > shown.bottom) {
+        list.scrollTop += (at.bottom - shown.bottom) / zoom;
+      }
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [groupUp, nav]);
+}
 
 /**
  * The groups the window has taken on since the sidebar came up, for as long

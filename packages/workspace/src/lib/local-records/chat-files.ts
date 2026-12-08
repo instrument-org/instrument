@@ -10,7 +10,11 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { BLOBS_FOLDER_NAME } from "../records/blobs";
 import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
 import { parseRecordFileName } from "../records/file-names";
-import { type CopiedKind, type CopiedLayout } from "./records-copy";
+import {
+  type CopiedKind,
+  type CopiedLayout,
+  isTemporaryOrSystemName,
+} from "./records-copy";
 
 /**
  * How the copier keeps a chat's record folder (`chat-records.md`): what
@@ -70,7 +74,8 @@ export function chatKinds(device: DeviceId): CopiedKind[] {
       mode: "once",
     },
     {
-      covers: notHidden,
+      // What a person sent, their hidden files (`.env`) included.
+      covers: (name) => !name.split("/").some(isTemporaryOrSystemName),
       diverged: "set-aside",
       folder: CHAT_FOLDER_NAMES.attachments,
       id: "chat-attachments",
@@ -84,7 +89,7 @@ export function chatKinds(device: DeviceId): CopiedKind[] {
 const STATE_NAME = new RegExp(`^state\\.${DEVICE_ID_PATTERN}\\.json$`);
 const NOTES_NAME = new RegExp(`^[^.]+\\.${DEVICE_ID_PATTERN}\\.md$`);
 
-/** A name no temporary file or system file has. */
+/** A name no temporary file, system file or other hidden file has: a blob's never begins with a dot. */
 function notHidden(name: string): boolean {
   return !name.split("/").some((part) => part.startsWith("."));
 }

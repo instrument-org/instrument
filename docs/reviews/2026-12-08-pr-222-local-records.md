@@ -26,7 +26,7 @@ Two outside readers went over the pull request that moves chat records, the sync
 
 ### D. Hidden files a person sent never reach another computer
 
-- Status: open
+- Status: fixed
 - Where: [chat-files.ts:88](/packages/workspace/src/lib/local-records/chat-files.ts#L88), [records-copy.ts:2041](/packages/workspace/src/lib/local-records/records-copy.ts#L2041)
 - What: both filters drop every dot-name, so a sent folder's `.gitignore` or `.env` inside `attachments/` is never sent or taken in.
 

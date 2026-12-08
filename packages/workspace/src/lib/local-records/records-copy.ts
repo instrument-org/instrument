@@ -2039,11 +2039,27 @@ async function readRange(
 }
 
 /**
+ * Whether a name is one no person or device writes as a record: a file the
+ * app is still writing under a temporary name beside where it goes
+ * (`.<name>.<8 hex>.tmp`, a blob's `.~<name>.tmp`), or a file the system
+ * leaves in a folder (`.DS_Store`, AppleDouble's `._<name>`). Any other
+ * name, a person's `.env` among them, is a file like any.
+ */
+export function isTemporaryOrSystemName(name: string): boolean {
+  return (
+    /^\..+\.[0-9a-f]{8}\.tmp$/.test(name) ||
+    /^\.~.+\.tmp$/.test(name) ||
+    name === ".DS_Store" ||
+    name.startsWith("._")
+  );
+}
+
+/**
  * Every file in `dir` and the folders under it, by its path there: none
- * when it is not there, `undefined` when it could not be listed. A name
- * beginning with a dot (a temporary file) is left out, and so is every
- * folder's, but an iCloud Drive placeholder is listed as the name it
- * stands for.
+ * when it is not there, `undefined` when it could not be listed. A
+ * temporary or system file ({@link isTemporaryOrSystemName}) is left out,
+ * and so is every file in a temporary folder, but an iCloud Drive
+ * placeholder is listed as the name it stands for.
  */
 async function filesUnder(dir: string): Promise<string[] | undefined> {
   try {
@@ -2053,16 +2069,15 @@ async function filesUnder(dir: string): Promise<string[] | undefined> {
     });
     const files = new Set<string>();
     for (const entry of entries) {
-      const name = entry.name.startsWith(".")
-        ? nameBehindPlaceholder(entry.name)
-        : entry.name;
-      if (entry.isFile() && name !== undefined) {
-        files.add(
-          path
-            .relative(dir, path.join(entry.parentPath, name))
-            .split(path.sep)
-            .join("/"),
-        );
+      const name = nameBehindPlaceholder(entry.name) ?? entry.name;
+      if (!entry.isFile() || isTemporaryOrSystemName(name)) {
+        continue;
+      }
+      const relative = path
+        .relative(dir, path.join(entry.parentPath, name))
+        .split(path.sep);
+      if (!relative.some(isTemporaryOrSystemName)) {
+        files.add(relative.join("/"));
       }
     }
     return [...files];

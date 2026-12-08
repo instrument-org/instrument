@@ -2,7 +2,7 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { folderNameFromPath } from "@instrument-org/shared";
 
 import { systemNote } from "./system-note";
-import { shellPath } from "../../lib/workspace-fs-layout";
+import { shellPath } from "../../lib/shell-path";
 
 /**
  * What changed about the folders granted in the chat since the model last

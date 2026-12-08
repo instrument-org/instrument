@@ -218,8 +218,9 @@ describe("an entry first reached through an app on this computer", () => {
       .filter(
         (entry) =>
           !entry.authMethods.some(
-            // A Mac app's scripts are kept from older builds by `automation`.
-            (method) => method.type === "app" || method.type === "automation",
+            // A Mac app's scripts are kept from older builds by `automation`,
+            // a server that reads a key by `app_key`.
+            (method) => ["app", "app_key", "automation"].includes(method.type),
           ),
       )
       .map((entry) => entry.slug);

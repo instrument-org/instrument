@@ -7,7 +7,7 @@ const BUNDLE_ID = "com.example.stopwatch";
  */
 export function stopwatchEntry(server: "package" | "program") {
   return {
-    authMethods: [{ label: "Stopwatch on this computer", type: "app" }],
+    authMethods: [{ label: "Stopwatch on this computer", type: "app_key" }],
     category: "tasks",
     description: "Timers in Stopwatch on this Mac.",
     domain: "stopwatch.example",

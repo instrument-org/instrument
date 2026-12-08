@@ -214,6 +214,25 @@ it("keeps a step the person marked done, through the go-ahead to run and a look 
   ).toEqual(["done", "done"]);
 });
 
+// `app_key` is an auth method no build before the key reads, so those skip
+// the entry rather than start its server with no key.
+it("does not read an entry whose server reads a key and names no app_key auth method", () => {
+  applyServedAppCatalog({
+    entries: [
+      {
+        ...stopwatchEntry("program"),
+        authMethods: [{ label: "Stopwatch on this computer", type: "app" }],
+      },
+    ],
+    entriesHash: "",
+    revision: new Date(
+      Date.parse(builtInAppCatalogRevision()) + 1000,
+    ).toISOString(),
+  });
+  onTestFinished(resetServedAppCatalog);
+  expect(getAppCatalog().map((entry) => entry.slug)).not.toContain("stopwatch");
+});
+
 // The directory says which variable the server reads its key from, so the
 // app waits on the key, which its card asks for, before the go-ahead to run.
 it.each([

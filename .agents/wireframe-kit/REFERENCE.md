@@ -22,7 +22,7 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | `compose.js` | Around the composer: chips, the model trigger, its problem row, the note over the composer, and the + menu |
 | `picker.js` | The model picker |
 | `overlays.js` | Menus, popovers, dialogs, sheets, toasts, the command menu, a status card, Send feedback |
-| `settings.js` | The Settings sheet and its pages |
+| `settings.js` | Settings as a page in a tab, and its pages |
 | `setup.js` | Setup at a first launch's 1240x840, each step's page, and the app mark |
 | `mac.js` | Outside the window: the Mac and the web |
 | `pieces.js` | `win`, `card` and `composer` in Studio's look, for a part of frames only (below) |
@@ -119,8 +119,8 @@ Pass these as `appWindow`'s `over`, placed in the window's pixels.
 | `toast(title, { line, action, keys, icon, stack })` | A toast at the window's bottom left, over the sidebar: a round pill, or a card with `line` and its button under the words |
 | `commandMenu({ q, rows })` | ⌘K over the window: Recent chats, This chat, then New Tab Group, New Tab and Settings under a line; `rows` takes `"rule"` for a line |
 | `feedbackDialog({ comment, items, picked, preview })` | Send feedback as built |
-| `settingsSheet({ on, body, dev, search, extra })` | Settings over the window; `body` from `settingsGeneral()`, `settingsProviders({ signedIn, connected, plan, email })`, `settingsPermissions()`, `settingsMemory()`, or a proposal's own `settingsSection(label, settingsCard([settingsRow(...)]))` |
-| `settingsHead`, `settingsSection`, `settingsCard(rows, { divided })`, `settingsRow({ title, line, sub, icon, tile, end })`, `zoomStepper` | Settings' pieces |
+| `settingsSide({ on, body, dev, search, extra, toggle, panel })` | Settings as a side, passed as appWindow's `body`: the row naming the page `on`, the search and the pages in ruled groups, and `body` from `settingsGeneral({ notify })`, `settingsProviders({ signedIn, connected, plan, email })`, `settingsPermissions({ answers })`, `settingsMemory()`, or a proposal's own `settingsHead(title) + settingsSection(label, settingsCard([settingsRow(...)]))` |
+| `settingsHead(title, line)`, `settingsSection(label, inner, { right, tight })`, `settingsCard(rows, { divided, apart })`, `settingsRow({ title, line, icon, tile, end, top, divided })`, `zoomStepper` | Settings' pieces |
 | `button(label, { tone, size, icon, round })`, `iconButton(icon, { ring, on })` | Buttons: `default`, `brand`, `secondary`, `outline`, `ghost`, `destructive`, `link` |
 | `toggle(on)`, `checkbox(on)`, `radio(on)`, `segmented(options, on)`, `selectBox(value)`, `textField({ value, ph, focus })`, `textArea`, `badge`, `meter(filled)`, `spinner` | Form controls |
 

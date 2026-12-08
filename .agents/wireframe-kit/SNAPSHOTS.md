@@ -39,3 +39,5 @@ Capture a state when the library lacks it, the screen has changed since the date
 ## When something is off
 
 The room starts from `snap/seed/wf-pricing.seed.json`: the files its folder holds (`snap/seed/files/`) and the chats it runs through the model. A machine without the seed makes it on its first capture, which takes a few minutes longer. To give the app something the seed lacks (a kind of chat, a file type, a project), add it to the recipe, delete the cached seed (`~/Library/Caches/instrument-studio-drive/*/walkthrough-seeds/wf-pricing` on a Mac) and capture again.
+
+The seed's chats run on the Claude model of the Instrument account you are signed in to, so an account that can't run it (a trial ended, a limit reached) makes chats that stop on their first message. Check the `chat` state's picture after a new seed: it shows an answer with a table. The capture leaves out a chat's billing note, which belongs to that account and not to the screen.

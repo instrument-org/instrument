@@ -125,6 +125,7 @@ import { quitPrompt, runningJobNames } from "./quit-prompt";
 import { getRegistryDir } from "./registry-dir";
 import { armQuitWatchdog } from "./quit-watchdog";
 import { startRecordsCopier } from "./records-copier";
+import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { getRuntimeDir, removeFormerRuntime } from "./runtime-dir";
 import { windowsDriveNames } from "./windows-drives";
@@ -181,6 +182,13 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // are read and written in the local copy, which the copier keeps in step
   // with the workspace folder.
   const recordsCopier = startRecordsCopier({ deviceId, rootDir });
+  // What setup reads of the chats waits on the copier's first look, before
+  // which a first launch's local copy has none of them.
+  recordsCopier.onStatus((status) => {
+    if (status.lookedOnce) {
+      noteRecordsLookedOnce();
+    }
+  });
 
   // Read before the actor publishes the workspace config, which every use of
   // the chat index needs, so each one after it answers from memory.

@@ -14,12 +14,12 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | `scenario.js` | The shared, invented data: `SITES`, `FILES`, `ROWS`, `GROUPS`, `PANEL_FILES`, `PROJECTS`, `FOLDER_ROWS`, `PAGES`, `APP_ROWS`, `RELEASES`, `BAR_BOOKMARKS`, `BOOKMARK_ROWS`, `PRICING_TITLE` and `pricing()` |
 | `window.js` | The window: the ground, the sidebar with its Projects row, project wells and tab group rows, a row's picture, each side's card, the side panel (docked or floating) and its drill-ins, `appWindow`, `tooltip` |
 | `inbox.js` | A project's mark, words and corner badge, a tab group's menu (`groupMenu`) and a project's menu (`projectMenu`) |
-| `chat.js` | A chat as a side of a group: its head, transcript pieces (turns, activity rows, task and live cards), the composer, the permission and question cards, and the new tab |
+| `chat.js` | A chat as a side of a group: its head, transcript pieces (turns, queued messages, activity rows, the running line, task and live cards, tables), the composer, the cards over it, a task's own tab, and the new tab |
 | `omnibar.js` | The toolbar row over a page, file or folder: its plain 28px controls, the address field and its suggestions, the words a folder, file or app page reads as, the extensions and Chat |
 | `files.js` | Files as a side: its bar, places, the four views, sort and kind menus, and a file alone in its tab |
 | `browser.js` | Pages as a side: the tab strip, the bookmarks bar, the web's start, the Bookmarks page, the star's and ad blocking's cards, the page's menu, and what lies over a page (its question, the hang card, the agent's glow) |
 | `places.js` | Apps and the release notes as page bodies, and the command menu's rows |
-| `compose.js` | Around the composer: chips, the model trigger, its problem row, the note over the composer, and the + menu |
+| `compose.js` | Around the composer: chips, the model trigger, the note over the composer, and the + menu |
 | `picker.js` | The model picker |
 | `overlays.js` | Menus, popovers, dialogs, sheets, toasts, the command menu, a status card, Send feedback |
 | `settings.js` | Settings as a page in a tab, and its pages |
@@ -61,19 +61,23 @@ Measured 2026-12-08 off tg-three-groups, tg-pinned-group, tg-chat-alone-panel an
 
 ## A chat (`chat.js`)
 
-Measured 2026-11-29 off tg-chat-alone and tg-three-groups. A chat is one side of a tab group; draw a proposal's own transcript through `chatSide({ body })` rather than growing the pieces.
+Measured 2026-12-08 off tg-chat-alone, tg-chat-new-split, tg-new-tab and chat; the transcript pieces, tables, the task's head and the cards over the composer from components, since the snapshot's seeded chats stop on their first message. A chat is one side of a tab group; draw a proposal's own transcript through `chatSide({ body })` rather than growing the pieces.
 
 | Function | Draws |
 | --- | --- |
 | `chatSide({ title, project, body, working, foot, reply, replyEl, head, close, toggle, panel, stick })` | What fills a chat's side card: head, transcript in its 768px column (`stick: "bottom"` sits it on the composer), a live row naming `working`, `foot` (a card or note over the composer) and the composer (`reply` passes replyBox's options, `replyEl` replaces it). `panel` says the side panel shows |
-| `chatHead(title, { project, right, close, toggle, panel, crumbHover })` | The head: sidebar toggle, the crumb (the project's, or Chats with no `project`) and "/" (a caret under the pointer, `crumbHover`), the title and caret, `right`, New Tab's +, then × (`close`, a split side) or Show Side Panel (gone when `panel`) |
-| `replyBox({ ph, text, chips, model, mark, project, above, start, end, working, focus, w, cls })` | The composer: the words over +, the Project chip (`project`: true or a name), the model (`""` for none), the mic and Send, with `composer`'s options |
-| `newTabSide({ text, project, model, toggle, foot })` | A new tab: back, forward and reload, the faint mark over "How can I help?" (a picked project's mark and name instead), the composer with its Project chip |
-| `turnMeta({ when, model, mark })`, `you(text)`, `agent(text)` | Where a turn starts, the person's tinted bubble, the agent's plain 15px words |
+| `chatHead(title, { project, right, running, feedback, close, toggle, panel, crumbHover })` | The head: sidebar toggle, the crumb (the project's, or Chats with no `project`) and "/" (a caret under the pointer, `crumbHover`), the title and caret, then the running badge (`running`, its words), `right`, Feedback, New Tab's +, and × (`close`, a split side) or Show Side Panel (gone when `panel`) |
+| `taskHead(title, { chat, project, close, toggle, panel })`, `taskStatusLine({ when, done, working })` | A task in its own tab, headed like its chat (project, the chat's title, "/", the task), and the line over its messages with Done in or Stop |
+| `feedbackButton`, `runningBadge(label, { tasks })`, `runningLine(label, { clock, tasks })` | The head's Feedback; what still runs, as the head's badge and as the one line a chat ends on |
+| `replyBox({ ph, text, chips, model, mark, modelEl, project, above, start, end, working, focus, w, cls })` | The composer: the words over +, the Project chip (`project`: true or a name), the model (`""` for none, `modelEl` a modelTrigger in its place), the mic and Send, with `composer`'s options |
+| `newTabSide({ text, project, model, modelEl, toggle, foot })` | A new tab: back, forward and reload, the faint mark over "How can I help?" (a picked project's mark and name instead), the composer with its Project chip |
+| `turnMeta({ when, model, mark })`, `you(text, { queued, label, hover })`, `agent(text)` | Where a turn starts, the person's tinted bubble (`queued` faded with Queued under it, `hover` its buttons), the agent's plain 15px words |
+| `sentChip(t)`, `sentChips(tabs)` | What went with a sent message, over its bubble at the bubble's size |
+| `chatTable(head, rows, { short })`, `optionsTable(head, rows, { pick, stacked })`, `pickTag` | A reply's table as a framed grid (wrapping cells held to 60ch), and an options table with rules alone, its pick's starred chip, and one record per option when `stacked` |
 | `activityRow(label, { icon, live, clock, count, sites, explanation, open, done })`, `workedRow(label, { sites })`, `thinkingRow(clock)` | A line of work; a finished turn folded into one line; "Thinking" with its clock |
 | `taskCard({ line, title, span, working, failed, sites, card })`, `liveCard({ tab, body, title, mark, meta, current, indent })` | A task the chat started, and the live card of the page or file it works on |
 | `replyFoot({ took, sources, model, when })`, `fileLine(key)`, `fileRow(key)`, `pageRow(site)` | A reply's footer, a file named in a narrow column, the file card, a page row |
-| `permissionCard({ kind, name, path, more })`, `questionCard({ question, choices, pick, steps, step })`, `answeredCard(rows)` | The cards over the composer that ask, and a question once answered |
+| `permissionCard({ kind, name, path, reason, more })`, `pageWaitCard({ site, title, reason, away })`, `questionCard({ question, choices, pick, steps, step })`, `answeredCard(rows)` | The cards over the composer that ask, and a question once answered |
 | `workingMark`, `sidebarToggle`, `panelToggle`, `headGlyph(icon, { dim })`, `plusButton`, `replyEnds` | The breathing dot and the head's and composer's small controls |
 
 ## The toolbar row (`omnibar.js`)
@@ -137,9 +141,11 @@ Pass these as `appWindow`'s `over`, placed in the window's pixels.
 | Function | Draws |
 | --- | --- |
 | `composerChip(t, { on, x })` | A chip over the composer's words (`on` raised while its side shows it) |
-| `modelTrigger(name, { mark, warn })`, `modelProblem(text, { action })`, `replyNote(text, { action, tone, icon })` | The model control, the amber row inside a composer, and the note floating over the composer |
-| `plusMenu({ left, top, w, model })` | The composer's 288px + menu |
-| `modelPicker({ open, held, list, q, mark })`, `pickerPop`, `pickerCrop`, `pickerRow`, `pickerHead`, `pickerAutoRow`, `pickerAutoOnly`, `PICKER_W`, `PICKER_H` | The model picker at its built 680x520 |
+| `modelTrigger(name, { mark, warn, empty })` | The model control: gray, amber with a problem, Add a provider in the brand's ink with none |
+| `replyNote(text, { line, action, emphasis, buttons, tone, icon, brandIcon, dismiss })`, `replyNoteButton(label, { emphasis })`, `noProviderNote()`, `trialEndedNote()` | The note over the composer, its words over its buttons; the no-provider and trial-ended notes. Measured 2026-12-08 off tg-chat-alone |
+| `plusMenu({ left, top, w, computer })` | The composer's 288px + menu. Measured 2026-12-08 off chat-plus-menu |
+| `modelPicker({ open, held, list, q, mark })`, `pickerPop`, `pickerCrop`, `pickerRow`, `pickerHead`, `pickerAutoRow`, `pickerAutoOnly`, `PICKER_W`, `PICKER_H` | The model picker at its built 680x520, from the component |
+| `pickerNoProvider()`, `PICKER_EMPTY_W` | The picker's 380-wide panel while no AI provider is connected |
 | `setupWelcomeBack()`, `setupWelcome()`, `setupFolder({ path, line, note })`, `setupChooseAI({ waiting, signedIn, trialDays })`, `setupSubscriptions()`, `setupFreeAccount({ plan })`, `setupModel({ plan, mark, sub, models, pick })`, `setupNotifications({ state })`, `setupTheme({ pick })`, `setupAllSet({ name })` | Setup's steps in order, each a whole 1240x840 window (spread `...SETUP` into the frame); no snapshot state reaches Setup |
 | `setupWin({ body, foot, over })`, `setupPage({ hero, title, sub, body, align, cls })`, `setupFoot({ back, next, skip, tone })`, `setupTerms`, `setupButton`, `setupRow`, `setupRows`, `setupRowButton`, `brandTile`, `brandMark` | Setup's pieces for a page of a proposal's own, and the app mark |
 

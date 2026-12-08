@@ -47,8 +47,8 @@ const chatStates = [
   {
     title: "New tab",
     note: "⌘N opens a group on a new tab: the faint mark, How can I help?, and the composer with its Project chip.",
-    measure: "tg-panel-all-chats",
-    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide(), panel: panelChats() }),
+    measure: "tg-new-tab",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide(), panel: sidePanel() }),
   },
   {
     title: "New tab in a project",
@@ -100,8 +100,66 @@ const chatStates = [
   },
   {
     title: "Composer + menu",
-    note: "The composer's + opens Browser and This Mac, the attach actions, then Apps and Skills.",
-    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ body: pricing(2) }), over: plusMenu({ left: 444, top: 470, model: "" }) }),
+    note: "The composer's + opens Browser and This Mac, the attach actions, then Apps and Skills with the keys that name one without the menu.",
+    measure: "chat-plus-menu",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ body: pricing(2) }), over: plusMenu({ left: 440, top: 488 }) }),
+  },
+  {
+    title: "Queued message",
+    note: "A message sent while a task still runs waits under the work, its bubble faded and Queued under it until the agent reads it; Undo send takes it back. The chat ends on one line for what still runs.",
+    body: appWindow({
+      sidebar: sidebar({ groups: [{ ...GROUPS[0], working: true }], up: 0 }),
+      body: chatSide({
+        stick: "bottom",
+        head: chatHead(PRICING_TITLE, { running: "1 task running" }),
+        reply: { working: true },
+        body:
+          turnMeta() +
+          you("How does our pricing compare with Zendesk, Intercom and Freshdesk?") +
+          agent("I'll line up each one's list prices against our plans, per agent per month and billed annually, for a 10-agent team.") +
+          taskCard({ sites: ["zendesk"] }) +
+          you("Add Help Scout too.", { queued: true, hover: true }) +
+          runningLine("1 task running", { clock: "1:08" }),
+      }),
+    }),
+  },
+  {
+    title: "Chat tables",
+    note: "A reply's table is a grid in a hairline frame, each wrapping cell held to 60ch; an options table has rules alone and marks its pick with a starred chip, and stacks one record per option in a narrow column.",
+    body: appWindow({
+      body: chatSide({
+        stick: "bottom",
+        body:
+          agent("At 10 agents, billed annually:") +
+          chatTable(["Plan", "Per agent", "10 agents", "What sets it apart"], [["Our Team", "$49", "$490", "Shared inbox, help center and reports"], ["Zendesk Suite Team", "$55", "$550", "AI agents billed per resolution past the first 50"], ["Freshdesk Pro", "$49", "$490", "Custom roles and round robin assignment"]], { short: [0, 1, 2] }) +
+          agent("Where to set our Growth plan:") +
+          optionsTable(["Option", "Price", "Against Zendesk"], [["Hold at $79", "$790 a month", "11% under"], ["Raise to $85", "$850 a month", "4% under"], ["Raise to $89", "$890 a month", "Level"]], { pick: 1 }),
+      }),
+    }),
+  },
+  {
+    title: "Options stacked",
+    note: "In a narrow column an options table becomes one record per option: its name over each value beside its column's name.",
+    w: 560,
+    h: 520,
+    body: `<div class="h-full bg-background p-6">${optionsTable(["Option", "Price", "Against Zendesk"], [["Hold at $79", "$790 a month", "11% under"], ["Raise to $85", "$850 a month", "4% under"], ["Raise to $89", "$890 a month", "Level"]], { pick: 1, stacked: true })}</div>`,
+  },
+  {
+    title: "Task in its tab",
+    note: "A task opened in its own tab is headed like its chat: the project, the chat's title, then the task, with Feedback at the end and when it started over its messages.",
+    body: appWindow({
+      sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }),
+      body: chatSide({
+        head: taskHead(),
+        reply: { working: true },
+        body: taskStatusLine({ working: "0:42" }) + you("Read the pricing pages of Zendesk, Intercom and Freshdesk and note every tier.") + activityRow("Reading plans on zendesk.com", { live: true, sites: ["zendesk"] }),
+      }),
+    }),
+  },
+  {
+    title: "No AI provider",
+    note: "With nothing connected, a quiet note over the composer offers the first provider, and the model control says Add a provider.",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }], up: 0 }), body: newTabSide({ foot: noProviderNote(), modelEl: modelTrigger("", { empty: true }) }) }),
   },
 ];
 
@@ -344,6 +402,18 @@ const states = [
     w: PICKER_W,
     h: PICKER_H,
     body: pickerCrop(modelPicker({ open: "instrument", held: "instrument", list: pickerAutoOnly({ on: true }) })),
+  },
+  {
+    title: "Model picker, no provider",
+    note: "With no AI provider connected, the picker is a narrow panel offering the first.",
+    w: PICKER_EMPTY_W,
+    h: 250,
+    body: pickerCrop(pickerNoProvider()),
+  },
+  {
+    title: "Page wait card",
+    note: "When the agent hands the person one of the chat's pages, a card over the composer says what to do there, with Skip then Done at the right and Show Page while the page is out of sight.",
+    body: appWindow({ body: chatSide({ foot: pageWaitCard() }) }),
   },
   {
     title: "Chat in the dark theme",

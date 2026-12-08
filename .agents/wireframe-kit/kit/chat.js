@@ -1,11 +1,16 @@
 // ---- a chat ---------------------------------------------------------------------
-// A chat as one side of a tab group (chat-screen.tsx, chat-header.tsx, transcript/),
-// measured off tg-chat-alone, tg-chat-unfiled and tg-three-groups 2026-12-02: a 48px head (the sidebar
-// toggle, the project's crumb and "/", the title and its caret, then New Tab), one
-// transcript column of turns (the person's tinted bubble, the agent's plain words, a
-// line per activity, the task card and the live card), and the composer at the foot:
-// a white card with the words on top and +, the model, the mic and Send under them.
-// A new tab is a side too (newTabSide): "How can I help?" over the same composer.
+// A chat as one side of a tab group. Measured 2026-12-08 off tg-chat-alone,
+// tg-chat-new-split, tg-new-tab and chat; those states' seeded chats stopped on their
+// first message, so the transcript pieces, the queued message, the running line, chat
+// tables, the task's head and the cards over the composer are measured from components.
+// The head: chat-header.tsx, chat-crumb.tsx, chat-title.tsx, feedback-button.tsx,
+// running-work-list.tsx. The transcript: chat-screen.tsx, turn-view.tsx,
+// chat-separator.tsx, user-message.tsx, assistant-message.tsx, activity-row.tsx,
+// running-line.tsx, running-work.ts, task-card.tsx, work-card.tsx,
+// assistant-messages-footer.tsx, agent-files-block.tsx, attached-item-preview.tsx,
+// markdown-table.tsx, options-block.tsx, globals.css. A task's tab: task-page.tsx.
+// The composer: composer-frame.tsx, prompt-input.tsx. The cards over it:
+// permission-asks.tsx, tool-choose.tsx, question-dock.tsx. A new tab: new-chat-view.tsx.
 
 /** The agent at work (icons/working-mark.tsx): one green dot, 10px across, breathing in a 20px box with a faint ring. */
 const workingMark = `<span class="relative grid size-5 shrink-0 place-items-center"><span class="absolute size-4 rounded-full bg-[radial-gradient(circle,rgba(95,174,147,0.38),transparent_70%)]"></span><span class="absolute size-[18px] rounded-full border-[1.5px] border-[rgba(95,174,147,0.35)]"></span><span class="relative size-2.5 rounded-full bg-[#1f8a6a]"></span></span>`;
@@ -20,9 +25,25 @@ const turnMeta = ({
   return `<div class="flex items-center justify-center gap-1.5 pt-1.5 pb-1 text-xs text-muted-foreground opacity-50"><span><span class="font-medium">${day}</span> ${time.join(" ")}</span><span>·</span><span class="flex items-center gap-1">${brand(mark, "size-3.5")}<span>${model}</span></span></div>`;
 };
 
-/** What the person sent (user-message.tsx): a bubble at the right in the brand's pale tint, its corner nearest the reply squared off. */
-const you = (text) =>
-  `<div class="flex justify-end pb-2"><div class="max-w-[80%] rounded-2xl rounded-br-md bg-[light-dark(#b9d9cd,#1f4a41)] px-3.5 py-2 text-sm text-foreground">${text}</div></div>`;
+/**
+ * What the person sent (user-message.tsx): a bubble at the right in the brand's pale
+ * tint, its corner nearest the reply squared off. `hover` shows the row's buttons
+ * beside it (Edit message, or Undo send while queued, then Copy message). `queued` is a
+ * message sent while the agent works, waiting under the work (turn-view.tsx): the bubble
+ * faded until the agent reads it, and "Queued" under the last one waiting (`label`).
+ */
+const you = (text, { queued = false, label = queued, hover = false } = {}) => {
+  const tool = (icon) => `<span class="grid size-6 place-items-center rounded-md text-muted-foreground"><i class="ph ph-${icon} text-[14px]"></i></span>`;
+  const tools = `<span class="flex shrink-0 items-center pb-1.75 ${hover ? "" : "opacity-0"}">${queued ? tool("arrow-u-up-left") : tool("pencil-simple")}${tool("copy")}</span>`;
+  return `<div class="flex flex-col gap-1 pb-2"><div class="flex w-full items-end justify-end gap-1">${tools}<div class="max-w-[80%] rounded-2xl rounded-br-md bg-[light-dark(#b9d9cd,#1f4a41)] px-3.5 py-2 text-sm text-foreground ${queued ? "opacity-60" : ""}">${text}</div></div>${label ? `<p class="pr-1 text-right text-xs text-muted-foreground">Queued</p>` : ""}</div>`;
+};
+
+/** A page, file or folder that went with a sent message, over its bubble (attached-item-preview.tsx in turn-view's sent row): the bubble's 36px height, 14px words and 16px corners. `t` is a tab. Pass several to `sentChips`. */
+const sentChip = (t) =>
+  `<span class="inline-flex h-9 max-w-64 min-w-0 shrink-0 items-center gap-2 rounded-2xl bg-foreground/4 pr-3.5 pl-2.5 text-sm text-foreground ring-1 ring-border"><span class="grid size-4 shrink-0 place-items-center">${tabMark(t, "size-4 text-[8px]")}</span><span class="truncate">${tabTitle(t)}</span></span>`;
+/** The row of what went with a message, right-aligned over `you()`. */
+const sentChips = (tabs) => `<div class="-mb-1 flex w-full flex-wrap justify-end gap-1.5">${tabs.map(sentChip).join("")}</div>`;
+
 /** What the agent said (assistant-message.tsx): plain words the column's width, at 15px. */
 const agent = (text) => `<div class="reply w-full text-[15px] leading-[1.5]">${text}</div>`;
 
@@ -58,6 +79,15 @@ const workedRow = (label = "Worked for 2m", { sites = [] } = {}) => activityRow(
 /** "Thinking" while no call runs (turn-view.tsx ThinkingRow), with its clock. */
 const thinkingRow = (clock = "0:04") =>
   `<div class="flex h-7 items-center gap-2 text-sm">${workingMark}<span class="text-brand-600">Thinking</span><span class="text-xs text-muted-foreground tabular-nums">· ${clock}</span></div>`;
+
+/**
+ * What still runs once the chat's own turn has ended (running-line.tsx), one line at
+ * the chat's end: the working dot while a task works (a terminal window, still, for
+ * commands alone), "2 tasks and a command running" (running-work.ts) and the oldest
+ * one's clock. Pressing it lists each with its own Stop.
+ */
+const runningLine = (label = "1 task running", { clock = "2:14", tasks = true } = {}) =>
+  `<div class="flex h-7 items-center gap-2 self-start text-sm">${tasks ? workingMark : `<span class="grid size-5 place-items-center"><i class="ph ph-terminal-window text-[16px] text-muted-foreground"></i></span>`}<span class="${tasks ? "text-brand-600" : "text-muted-foreground"}">${label}</span><span class="flex items-center text-xs text-muted-foreground tabular-nums"><span class="mr-1 size-0.5 rounded-full bg-current"></span>${clock}</span></div>`;
 
 /**
  * A task the chat started (transcript/task-card.tsx), at most 460 wide: its step, a dot
@@ -112,6 +142,48 @@ const fileLine = (key) =>
 const pageRow = (site) => `
   <div class="flex max-w-[85%] items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-[12px]">${SITES[site].mark()}<span class="truncate">${SITES[site].title}</span></div>`;
 
+/**
+ * A table in a reply (markdown-table.tsx, globals.css .markdown-table-frame): a grid in
+ * a hairline frame with 6px corners, a rule between every row and column and the head
+ * on a 4% tint, at 14px, at least the prose column's width. A cell that wraps is held to a 60ch line; a short one
+ * (`short`, column indexes) stays on one line. `head` is the column names, `rows` arrays
+ * of cells.
+ */
+const chatTable = (head, rows, { short = [] } = {}) => {
+  const cell = (tag, c, i, last) =>
+    `<${tag} class="border-border px-2 ${tag === "th" ? "bg-foreground/4 pt-2 pb-1.5 text-center font-medium" : "py-1.5 align-top"} ${i < head.length - 1 ? "border-r" : ""} ${last ? "" : "border-b"} ${short.includes(i) ? "whitespace-nowrap" : "max-w-[60ch]"}">${c}</${tag}>`;
+  return `<div class="w-full overflow-hidden"><table class="min-w-full border-separate border-spacing-0 overflow-hidden rounded-md border border-border text-[14px] leading-[1.5]"><thead><tr>${head.map((c, i) => cell("th", c, i, false)).join("")}</tr></thead><tbody>${rows.map((r, ri) => `<tr>${r.map((c, i) => cell("td", c, i, ri === rows.length - 1)).join("")}</tr>`).join("")}</tbody></table></div>`;
+};
+
+/** The mark after an options table's pick (options-block.tsx PickTag, .reply-pick-tag): a filled star and "Pick" in muted words inside a hairline, no fill. */
+const pickTag = `<span class="ml-2.5 inline-flex items-center gap-1 rounded-[7px] border border-foreground/16 px-1.5 py-px align-[0.1em] text-[0.75em] leading-[1.6] font-medium whitespace-nowrap text-muted-foreground"><svg viewBox="0 0 256 256" class="size-[0.9em] fill-current"><path d="M234.29 114.85l-45 38.83L203 211.75a16.4 16.4 0 0 1-24.5 17.82L128 198.49l-50.53 31.08A16.4 16.4 0 0 1 53 211.75l13.76-58.07-45-38.83A16.46 16.46 0 0 1 31.08 86l59-4.76 22.76-55.08a16.36 16.36 0 0 1 30.27 0l22.75 55.08 59 4.76a16.46 16.46 0 0 1 9.37 28.86z"/></svg>Pick</span>`;
+
+/**
+ * An options table in a reply (options-block.tsx): the things to choose between,
+ * framed by no box: a rule under the column names in the words' ink at 24% and one
+ * between rows at 6%, and the pick (`pick`, a row
+ * index) marked by its tag alone. `stacked` draws it as a narrow column does (under
+ * 35rem): one record per option, its name over each value beside its column's name.
+ */
+const optionsTable = (head, rows, { pick = -1, stacked = false } = {}) => {
+  if (stacked)
+    return `<div class="flex w-full flex-col text-[14px] leading-[1.5]">${rows
+      .map(
+        (r, ri) =>
+          `<div class="py-[1em] ${ri ? "border-t border-foreground/6" : ""}"><div class="mb-1.5 font-medium">${r[0]}${ri === pick ? pickTag : ""}</div><div class="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-[1em] gap-y-0.5">${r
+            .slice(1)
+            .map((c, i) => `<span class="text-muted-foreground">${head[i + 1]}</span><span>${c}</span>`)
+            .join("")}</div></div>`,
+      )
+      .join("")}</div>`;
+  return `<table class="w-full border-collapse text-left text-[14px] leading-[1.5]"><thead class="border-b border-foreground/24"><tr>${head.map((c) => `<th class="px-2 pb-2.5 font-medium first:pl-0 last:pr-0">${c}</th>`).join("")}</tr></thead><tbody>${rows
+    .map(
+      (r, ri) =>
+        `<tr class="${ri < rows.length - 1 ? "border-b border-foreground/6" : ""}">${r.map((c, i) => `<td class="px-2 py-2.5 align-top first:pl-0 last:pr-0">${c}${i === 0 && ri === pick ? pickTag : ""}</td>`).join("")}</tr>`,
+    )
+    .join("")}</tbody></table>`;
+};
+
 /** The plus that opens the composer's menu ("Add to this prompt"): a 28px round on a faint ground. */
 const plusButton = `<span class="grid size-7 shrink-0 place-items-center rounded-full bg-foreground/5"><i class="ph ph-plus text-[17px] text-foreground/55"></i></span>`;
 
@@ -120,18 +192,31 @@ const replyEnds = `<span class="grid size-7 shrink-0 place-items-center text-for
 
 /**
  * A permission card over the reply box (permission-asks.tsx): "Can Instrument use this
- * folder?" (`kind` folder | app | tab) over what it asks for in a muted well (`name`,
- * `path`), then Allow, Don't allow and the Remember for every chat box. `more` draws the
- * cards waiting behind it and "1 of n".
+ * folder?" (`kind` folder | app), the agent's `reason` under it, what it asks for in a
+ * muted well (`name`, `path`), then Allow, Don't allow and the Remember for every chat
+ * box. `more` draws the cards waiting behind it, with "1 of n" and Don't allow any.
  */
-const permissionCard = ({ kind = "folder", name = "Documents", path = "mac-user › Documents", more = 0 } = {}) => `
+const permissionCard = ({ kind = "folder", name = "Documents", path = "mac-user › Documents", reason = "", more = 0 } = {}) => `
   <div class="relative mb-2 ${more ? "pb-2" : ""}">
     ${more > 1 ? `<div class="absolute inset-x-6 bottom-0 h-6 rounded-b-2xl border border-border bg-card/70"></div>` : ""}${more ? `<div class="absolute inset-x-3 bottom-1 h-6 rounded-b-2xl border border-border bg-card shadow-xs"></div>` : ""}
     <div class="relative rounded-2xl border border-border bg-card p-3 shadow-xs">
-      <div class="flex items-start justify-between gap-3"><p class="text-sm font-medium">Can Instrument use this ${kind}?</p>${more ? `<span class="text-xs text-muted-foreground">1 of ${more + 1}</span>` : ""}</div>
-      <div class="mt-2.5 flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2"><span class="grid size-8 shrink-0 place-items-center">${kind === "folder" ? fileMark("folder", "text-[22px]") : kind === "tab" ? `<i class="ph ph-globe text-[20px] text-muted-foreground"></i>` : brand("gmail", "size-5")}</span><span class="flex min-w-0 flex-1 flex-col"><span class="truncate text-sm">${name}</span>${path ? `<span class="truncate text-xs text-muted-foreground">${path}</span>` : ""}</span></div>
-      <div class="mt-3 flex items-center gap-2">${kind === "tab" ? button("Move tab here", { tone: "brand", size: "sm" }) + button("Skip", { tone: "ghost", size: "sm", cls: "ml-auto text-muted-foreground" }) : button("Allow", { tone: "brand", size: "sm" }) + button("Don’t allow", { tone: "ghost", size: "sm", cls: "text-muted-foreground" }) + `<span class="ml-auto flex items-center gap-2 text-[13px]"><span class="size-4 rounded-[4px] border border-input"></span>Remember for every chat</span>`}</div>
+      <div class="flex items-start justify-between gap-3"><p class="text-sm font-medium">Can Instrument use this ${kind}?</p>${more ? `<span class="-mt-1 -mr-1 flex items-center gap-1 text-xs text-muted-foreground">1 of ${more + 1}${button("Don’t allow any", { tone: "ghost", size: "sm", cls: "-my-1.5 text-muted-foreground" })}</span>` : ""}</div>
+      ${reason ? `<p class="mt-0.5 text-[13px] text-muted-foreground">${reason}</p>` : ""}
+      <div class="mt-2.5 flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2"><span class="grid size-8 shrink-0 place-items-center">${kind === "folder" ? fileMark("folder", "text-[22px]") : brand("gmail", "size-5")}</span><span class="flex min-w-0 flex-1 flex-col"><span class="truncate text-sm">${name}</span>${path ? `<span class="truncate text-xs text-muted-foreground">${path}</span>` : ""}</span></div>
+      <div class="mt-3 flex items-center gap-2">${button("Allow", { tone: "brand", size: "sm" }) + button("Don’t allow", { tone: "ghost", size: "sm", cls: "text-muted-foreground" }) + `<span class="ml-auto flex items-center gap-2 text-[13px]">${checkbox(false)}Remember for every chat</span>`}</div>
     </div>
+  </div>`;
+
+/**
+ * The card over the reply box while the agent waits on the person in one of the chat's
+ * pages (permission-asks.tsx PageWaitCard): the page's mark in a 36px tile, what the
+ * agent asks and why, then at the right Skip and Done, with Show Page at the left while
+ * the page is out of sight (`away`).
+ */
+const pageWaitCard = ({ site = "zendesk", title = "Sign in to Zendesk", reason = "Sign in so I can read your plan’s seat count.", away = true } = {}) => `
+  <div class="relative mb-2 rounded-2xl border border-border bg-card p-3 shadow-xs">
+    <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5"><span class="row-span-2 grid size-9 place-items-center rounded-lg border border-border bg-background">${SITES[site].mark("size-5 text-[9px]")}</span><span class="text-sm font-medium">${title}</span>${reason ? `<span class="text-[13px] text-muted-foreground">${reason}</span>` : ""}</div>
+    <div class="mt-3 flex items-center justify-end gap-2 pl-12">${away ? button("Show Page", { tone: "ghost", size: "sm", cls: "mr-auto text-muted-foreground" }) : ""}${button("Skip", { tone: "ghost", size: "sm", cls: "text-muted-foreground" })}${button("Done", { tone: "brand", size: "sm" })}</div>
   </div>`;
 
 /**
@@ -173,16 +258,24 @@ const panelToggle = `<span class="grid size-7 shrink-0 place-items-center text-f
 const headGlyph = (icon, { dim = false } = {}) =>
   `<span class="grid size-7 shrink-0 place-items-center rounded-lg ${dim ? "text-foreground/30" : "text-foreground/60"}"><i class="ph ph-${icon} text-[16px]"></i></span>`;
 
+/** Feedback at the end of a chat's or a task's head (feedback-button.tsx): the one word button there, 28px, outlined. */
+const feedbackButton = `<span class="mr-1 flex h-7 shrink-0 items-center rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset">Feedback</span>`;
+
+/** What the chat and its tasks left running, as the head's badge (running-work-list.tsx RunningWorkBadge): a task's check-square, or a terminal window for commands alone, and "2 tasks and a command running". */
+const runningBadge = (label = "1 task running", { tasks = true } = {}) =>
+  `<span class="flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border px-2 text-xs whitespace-nowrap text-muted-foreground"><i class="ph ph-${tasks ? "check-square" : "terminal-window"} text-[16px]"></i>${label}</span>`;
+
 /**
  * A chat's 40px head (chat-header.tsx, chat-crumb.tsx): the sidebar toggle (`toggle`),
  * the crumb (the project's mark and name in its ink, or with no `project` the chats mark
  * and "Chats" in muted ink; a press shows those chats in the side panel), then "/", which
  * turns into a caret under the pointer and changes the project (`crumbHover` draws that,
- * both halves lit), the title with its caret (the chat's menu), `right` (a proposal's own
- * controls), New Tab's +, and then × when `close` (a side of a split group) or else Show
- * Side Panel, which `panel` (the panel shown) hides.
+ * both halves lit), the title with its caret (the chat's menu), then at the right
+ * `running` (the badge's words while tasks or commands run), `right` (a proposal's own
+ * controls), Feedback (`feedback`), New Tab's +, and then × when `close` (a side of a
+ * split group) or else Show Side Panel, which `panel` (the panel shown) hides.
  */
-const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", close = false, toggle = true, panel = false, crumbHover = false } = {}) => {
+const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", running = "", feedback = true, close = false, toggle = true, panel = false, crumbHover = false } = {}) => {
   const t = project ? projectByName(project) : null;
   const fill = crumbHover ? "bg-foreground/5" : "";
   const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 max-w-1/2 min-w-0 shrink-0 items-center"><span class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-lg pr-1 pl-1.5 text-sm ${fill} ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 min-w-0 truncate">${t ? t.name : "Chats"}</span></span><span class="flex h-8 w-5 shrink-0 items-center justify-center rounded-r-lg ${fill}">${crumbHover ? `<i class="ph ph-caret-down text-[12px] text-muted-foreground"></i>` : `<span class="text-sm text-foreground/30">/</span>`}</span></span>`;
@@ -190,25 +283,50 @@ const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", clos
   <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-1.5">
     ${toggle ? `<span class="flex shrink-0 items-center pr-2">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
     <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 min-w-0 items-center text-sm font-medium"><span class="min-w-0 truncate pr-0.5">${title}</span><span class="grid h-8 shrink-0 place-items-center px-1"><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span></span></div>
-    <div class="flex shrink-0 items-center gap-0.5">${right}${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
+    <div class="flex shrink-0 items-center gap-1">${running ? runningBadge(running) : ""}${right}${feedback ? feedbackButton : ""}</div>
+    <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
   </div>`;
+};
+
+/**
+ * A task opened in its own tab (task-page.tsx): headed like its chat, with the chat's
+ * project crumb, the chat's title in muted ink (a press brings up the chat's tab), "/",
+ * the task's check-square and title, then Feedback, + and Show Side Panel (or × with
+ * `close`). `status` is the centered line over the task's messages (taskStatusLine).
+ */
+const taskHead = (title = "Competitor pricing pages", { chat = PRICING_TITLE, project = "Pricing", close = false, toggle = true, panel = false } = {}) => {
+  const t = project ? projectByName(project) : null;
+  const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 shrink-0 items-center"><span class="flex h-8 items-center gap-1.5 pr-1 pl-1.5 text-sm ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 truncate">${t ? t.name : "Chats"}</span></span><span class="w-5 text-center text-sm text-foreground/30">/</span></span>`;
+  return `
+  <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-1.5">
+    ${toggle ? `<span class="flex shrink-0 items-center pr-2">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
+    <div class="flex h-8 min-w-0 flex-1 items-center text-sm">${crumb}<span class="-ml-1.5 max-w-56 min-w-0 shrink truncate px-1.5 text-muted-foreground">${chat}</span><span class="w-5 shrink-0 text-center text-foreground/30">/</span><span class="flex min-w-0 items-center gap-1.5"><i class="ph ph-check-square shrink-0 text-[14px] text-muted-foreground"></i><span class="min-w-0 truncate font-medium">${title}</span></span></div>
+    <div class="flex shrink-0 items-center gap-1">${feedbackButton}</div>
+    <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
+  </div>`;
+};
+
+/** The line over a task's messages (task-page.tsx TaskStatusLine), centered and faint: when it started, "Done in" once done, or an outlined Stop with how long it has run while it works. */
+const taskStatusLine = ({ when = "Today 9:42 AM", done = "", working = "" } = {}) => {
+  const [day, ...time] = when.split(" ");
+  return `<div class="flex items-center justify-center gap-1.5 pt-1.5 pb-1 text-xs text-muted-foreground tabular-nums"><span class="flex items-center gap-1.5 opacity-50"><span><span class="font-medium">${day}</span> ${time.join(" ")}</span>${done ? `<span>·</span><span>Done in ${done}</span>` : ""}</span>${working ? `<span class="inline-flex h-6 items-center gap-1 rounded-lg border border-[light-dark(#0000000d,#ffffff1a)] px-2 font-medium"><span class="size-2.5 rounded-[2px] bg-current"></span>Stop · ${working}</span>` : ""}</div>`;
 };
 
 /**
  * The composer (composer-frame.tsx): a white card, 18px corners, the words (or `ph`) on
  * top over at least 48px, `chips` over the words, then + (and the Project chip on a new
  * tab, `project`: true for "Project", or a project's name), and at the right the model
- * (`model`, with its mark; "" for none), the mic and Send. What proposals add: `above`
+ * (`model`, with its mark; "" for none; `modelEl` replaces it, as modelTrigger), the mic and Send. What proposals add: `above`
  * inside the box over the words, `start` in place of the + and Project chip, `end` in place
  * of the mic and Send, `working` for Stop, the caret on `focus`, `w` in pixels and `cls` on
  * the box.
  */
-const replyBox = ({ ph = "Talk to Instrument", text = "", chips = "", model = "Claude", mark = "claude", project = false, above = "", start, end, working = false, focus = false, w, cls = "" } = {}) => {
+const replyBox = ({ ph = "Talk to Instrument", text = "", chips = "", model = "Claude", mark = "claude", modelEl = "", project = false, above = "", start, end, working = false, focus = false, w, cls = "" } = {}) => {
   const p = project === true ? null : project ? projectByName(project) : null;
   const projectChip = project
     ? p
       ? `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-(--project-tint-ink) ring-1 ring-black/10" style="${projectTint(p.color)}">${projectMark(p, "sm")}${p.name}<i class="ph ph-caret-down text-[11px]"></i></span>`
-      : `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-foreground/70 ring-1 ring-black/10"><i class="ph ph-stack text-[13px]"></i>Project<i class="ph ph-caret-down text-[11px]"></i></span>`
+      : `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground ring-1 ring-foreground/10"><i class="ph ph-cards-three text-[14px]"></i>Project<i class="ph ph-caret-down text-[10px]"></i></span>`
     : "";
   const caret = focus ? `<span class="inline-block h-4 w-px translate-y-0.5 bg-foreground"></span>` : "";
   const stop = `<span class="grid size-7 shrink-0 place-items-center text-foreground/60"><i class="ph ph-microphone text-[18px]"></i></span><span class="grid size-8 shrink-0 place-items-center rounded-full bg-brand-600"><span class="size-3 rounded-[2px] bg-white"></span></span>`;
@@ -222,7 +340,7 @@ const replyBox = ({ ph = "Talk to Instrument", text = "", chips = "", model = "C
     <div class="min-h-12 text-sm leading-6 ${text ? "" : "text-muted-foreground"}">${text ? `${text}${caret}` : `${caret}${ph}`}</div>
     <div class="flex items-end justify-between gap-2 pt-2">
       <div class="flex min-w-0 items-center gap-1.5">${start ?? `${plusButton}${projectChip}`}</div>
-      <div class="flex min-w-0 items-center gap-4">${modelControl}<span class="flex items-center gap-1.5">${end ?? (working ? stop : replyEnds)}</span></div>
+      <div class="flex min-w-0 items-center gap-4">${modelEl || modelControl}<span class="flex items-center gap-1.5">${end ?? (working ? stop : replyEnds)}</span></div>
     </div>
   </div>`;
 };
@@ -260,18 +378,18 @@ const chatSide = ({
  * serif, and the composer with the Project chip. With a project picked (`project` its
  * name), the project's mark and name stand in their place in its ink.
  */
-const newTabSide = ({ text = "", project = true, model = "Auto", toggle = true, foot = "" } = {}) => {
+const newTabSide = ({ text = "", project = true, model = "Auto", modelEl = "", toggle = true, foot = "" } = {}) => {
   const p = typeof project === "string" ? projectByName(project) : null;
   const headMark = p
     ? `<span class="grid size-16 place-items-center rounded-2xl bg-background text-[32px] shadow-xs ring-1 ring-border/60">${p.emoji}</span>`
-    : brand("instrumentglyph", "size-16 opacity-20 grayscale");
+    : brand("instrumentglyph", "size-18 opacity-15 grayscale");
   return `
   <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-    <div class="flex h-10 shrink-0 items-center gap-1 pr-2 pl-3">${toggle ? sidebarToggle : ""}<span class="w-2"></span>${headGlyph("arrow-left", { dim: true })}${headGlyph("arrow-right", { dim: true })}${headGlyph("arrow-clockwise", { dim: true })}<span class="flex-1"></span>${headGlyph("plus")}</div>
+    <div class="flex h-10 shrink-0 items-center gap-0.5 pr-2 pl-1.5">${toggle ? `<span class="pr-2">${sidebarToggle}</span>` : ""}${headGlyph("arrow-left", { dim: true })}${headGlyph("arrow-right", { dim: true })}${headGlyph("arrow-clockwise", { dim: true })}<span class="flex-1"></span>${headGlyph("plus")}</div>
     <div class="flex min-h-0 flex-1 flex-col items-center px-4 pt-[172px]" ${p ? `style="${projectTint(p.color)}"` : ""}>
       <span class="grid size-18 place-items-center">${headMark}</span>
       <h1 class="mt-5 font-serif text-3xl leading-none tracking-[-0.03em] ${p ? "text-(--project-tint-ink)" : ""}">${p ? p.name : "How can I help?"}</h1>
-      <div class="mt-12 w-full max-w-[650px]">${foot}${replyBox({ text, project, model, mark: "" })}</div>
+      <div class="mt-12 w-full max-w-[650px]">${foot}${replyBox({ text, project, model, modelEl, mark: "instrumentglyph" })}</div>
     </div>
   </div>`;
 };

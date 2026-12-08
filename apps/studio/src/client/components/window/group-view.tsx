@@ -627,12 +627,14 @@ function GroupSides({
         .join(" ")
     : "";
   useLayoutEffect(() => {
-    if (move === "") {
+    const row = rowRef.current;
+    if (move === "" || !row) {
       return;
     }
     return holdPageWidths(
       () => layOutSidesAtMoveEnd(),
       move.endsWith("@0") ? "left" : "right",
+      row,
     );
   }, [move]);
   const keepShare = (next: number | undefined) => {

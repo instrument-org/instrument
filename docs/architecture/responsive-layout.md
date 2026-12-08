@@ -73,7 +73,7 @@ A viewport unit written anywhere else in the renderer is the same bug wearing di
 
 A width that slides must not lay its content out on every frame. A chat, a folder or a web page laid out at twenty widths in a third of a second is what makes a slide stutter: measured on a laptop's production build at 60 Hz, a web page beside the sliding sidebar took 19 to 20 widths and 110 to 117 ms of its own main thread per slide, and five to ten of the app's frames in each slide ran 33 to 50 ms while the page's surface caught up. Held, it takes one width and 32 to 41 ms, and one or two such frames.
 
-So through a rail's slide each side's page is held at one width (`apps/studio/src/client/lib/page-width-hold.ts`):
+So through a rail's slide, and through a side opening or closing beside another, each side's page is held at one width (`apps/studio/src/client/lib/page-width-hold.ts`):
 
 - **The page takes the width the slide leaves it at on the slide's first frame** and keeps it, against the edge of its frame away from the rail. A rail closing uncovers a page already laid out; a rail opening covers one. The frame around the page still follows the slide on every frame and cuts the page to itself, a web page included (`data-guest-clip`, which `useBrowserSlot` reads).
 - **The width to come is read, not computed.** `holdPageWidths` lays the rail out at its end for a moment, reads each frame, and puts the rail back, all before the first frame is drawn. Every other slide under way is laid out at its end for the read as well, so two rails that trade places (the sidebar opening as the side panel steps out of its way) leave the pages where both put them.
@@ -82,7 +82,9 @@ So through a rail's slide each side's page is held at one width (`apps/studio/sr
 
 What decides a second slide has to decide before the first one's first frame. The side panel's room follows the sidebar's open flag in a layout effect for that reason: decided a frame later, the pages take a width neither slide leaves them at.
 
-A new sliding width does the same: mark the page beside it with `heldThroughSlides` (it stands alone in the frame it fills) and call `holdPageWidths` as the slide starts. `StudioSidebarRail` calls it for every slide it runs, and the page of each side of the tab group up is marked (`SideCard`). A CSS `transition` on `width` with content beside it, or a spring on a flex basis, is the shape to look for when a resize animation feels rough.
+A new sliding width does the same: mark the page beside it with `heldThroughSlides` (it stands alone in the frame it fills, a flex row) and call `holdPageWidths` as the slide starts, with the element the slide moves. `StudioSidebarRail` calls it for every slide it runs and a split's row for a side opening or closing (`group-view.tsx`). The page of each side of the tab group up is marked (`SideCard`), and so is the folder beside its places in Files (`computer-page.tsx`).
+
+Pages nest, a folder's inside its side's. A slide holds the outermost pages beside what it moves: a page that what moves is inside of keeps its width and is left alone, and a page inside a held one follows it, laid out once when the one around it is. A CSS `transition` on `width` with content beside it, or a spring on a flex basis, is the shape to look for when a resize animation feels rough.
 
 ## Gotchas
 

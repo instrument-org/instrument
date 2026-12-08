@@ -145,15 +145,13 @@ it("lets the page go when a drag stops the slide short", async () => {
   await toggle.click();
   await nextFrame();
   expect(page.style.width).toBe(`${600 - WIDTH}px`);
-  document
-    .querySelector("[role=separator]")
-    ?.dispatchEvent(
-      new PointerEvent("pointerdown", {
-        bubbles: true,
-        button: 0,
-        pointerId: 1,
-      }),
-    );
+  document.querySelector("[role=separator]")?.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      bubbles: true,
+      button: 0,
+      pointerId: 1,
+    }),
+  );
   await nextFrame();
   expect(page.style.width).toBe("");
 });
@@ -223,4 +221,59 @@ it("lays the page out once where two rails trading places leave it", async () =>
   await nextFrame();
   observer.disconnect();
   expect(widths).toEqual([600 - WIDTH, 600 - RIGHT_WIDTH]);
+});
+
+/** A page beside the rail with a page of its own inside it, as a folder stands in a side's page. */
+function PageInPage() {
+  const [isOpen, setOpen] = useState(true);
+  return (
+    <div className="relative flex h-80 w-150">
+      <StudioSidebarRail
+        bounds={BOUNDS}
+        isOpen={isOpen}
+        onCollapse={() => {}}
+        widthAtom={widthAtom}
+      >
+        <nav>Places</nav>
+      </StudioSidebarRail>
+      <div className="flex min-w-0 flex-1">
+        <div
+          className="flex w-full shrink-0"
+          data-testid="page"
+          ref={heldThroughSlides}
+        >
+          <div className="flex min-w-0 flex-1">
+            <div
+              className="w-full shrink-0"
+              data-testid="inner"
+              ref={heldThroughSlides}
+            />
+          </div>
+        </div>
+      </div>
+      <button
+        className="absolute right-0 bottom-0"
+        onClick={() => {
+          setOpen(false);
+        }}
+        type="button"
+      >
+        Close
+      </button>
+    </div>
+  );
+}
+
+it("leaves a page inside a held one to follow it", async () => {
+  const screen = await renderInBrowser(<PageInPage />);
+  const page = screen.getByTestId("page").element();
+  const inner = screen.getByTestId("inner").element();
+  if (!(page instanceof HTMLElement) || !(inner instanceof HTMLElement)) {
+    throw new TypeError("no page");
+  }
+  await screen.getByRole("button", { name: "Close" }).click();
+  await nextFrame();
+  expect(page.style.width).toBe("600px");
+  expect(inner.style.width).toBe("");
+  expect(inner.offsetWidth).toBe(600);
 });

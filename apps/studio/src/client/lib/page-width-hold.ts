@@ -39,7 +39,11 @@ export function holdThroughSlides(part: SlidePart) {
   };
 }
 
-/** A ref for a side's page, which stands alone in the frame it fills. */
+/**
+ * A ref for a page a slide holds: a side's, or one inside it beside a rail
+ * of its own (a folder beside its places). It stands alone in the frame it
+ * fills, which is a flex row.
+ */
 export function heldThroughSlides(page: HTMLElement | null) {
   if (!page) {
     return;
@@ -83,14 +87,23 @@ function letGo() {
  * rail of every other slide under way at its end as well: two rails that
  * trade places leave the pages where both put them. Returns what lets the
  * pages go, for the slide's landing or its end by any other way.
+ *
+ * `moved` is what the slide moves, the rail or the row of sides. A page it
+ * is inside of keeps its width through the slide and is left alone, and so
+ * is a page inside one that is held, which follows the one around it.
  */
 export function holdPageWidths(
   layOutEnd: () => () => void,
   railSide: "left" | "right",
+  moved: Element,
 ): () => void {
-  const held = [...pages].flatMap((page) => {
+  const beside = [...pages].filter((page) => !page.contains(moved));
+  const held = beside.flatMap((page) => {
     const frame = page.parentElement;
-    return frame ? [{ frame, page }] : [];
+    const isInsideAnother = beside.some(
+      (other) => other !== page && other.contains(page),
+    );
+    return frame && !isInsideAnother ? [{ frame, page }] : [];
   });
   for (const part of parts) {
     part.start();

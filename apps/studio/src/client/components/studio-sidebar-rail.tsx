@@ -49,13 +49,17 @@ function holdPagesThroughSlide({
   if (!container || layoutWidth.get() === room) {
     return () => {};
   }
-  return holdPageWidths(() => {
-    const drawn = container.style.width;
-    container.style.width = `${room}px`;
-    return () => {
-      container.style.width = drawn;
-    };
-  }, side);
+  return holdPageWidths(
+    () => {
+      const drawn = container.style.width;
+      container.style.width = `${room}px`;
+      return () => {
+        container.style.width = drawn;
+      };
+    },
+    side,
+    container,
+  );
 }
 
 /**

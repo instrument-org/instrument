@@ -24,9 +24,9 @@ const chatStates = [
   },
   {
     title: "Three groups",
-    note: "Three chats each alone in a group of their own; the one up is the white card in the sidebar.",
+    note: "Three chats each alone in a group of their own under Projects and New; the one up is the white card, with Pin and × under the pointer, and a chat filed under a project wears its mark in its corner.",
     measure: "tg-three-groups",
-    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], { ...GROUPS[0], more: [] }], up: 2 }), body: chatSide({ body: pricing(3) }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], { ...GROUPS[0], more: [] }], up: 2, hover: 2 }), body: chatSide({ body: pricing(3) }) }),
   },
   {
     title: "Chat with the side panel",
@@ -60,6 +60,43 @@ const chatStates = [
     note: "Right-clicking a group's row opens its menu: new window, duplicate, pin, name, and the four ways to close.",
     measure: "tg-group-row-menu",
     body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], GROUPS[0]], up: 2, hover: 1 }), body: chatSide({ body: pricing(3) }), over: groupMenu() }),
+  },
+  {
+    title: "Pinned group",
+    note: "A pinned group stands under the Pinned heading above the line and New, wearing its pin at rest and no ×.",
+    measure: "tg-pinned-group",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[1], GROUPS[2], { ...GROUPS[0], more: [] }], pinned: 1, up: 2, hover: 2 }), body: chatSide({ body: pricing(3) }) }),
+  },
+  {
+    title: "Project wells",
+    note: "A pinned project is a well under Projects holding its own groups, its head folding them; the project's menu opens on its head.",
+    measure: "tg-project-sidebar",
+    body: appWindow({
+      sidebar: sidebar({
+        groups: [GROUPS[2]],
+        up: -1,
+        wells: [
+          { project: "Pricing", groups: [{ ...GROUPS[0], more: [] }], up: 0 },
+          { project: "Security reviews", groups: [GROUPS[1]], folded: true },
+        ],
+      }),
+      body: chatSide({ body: pricing(3) }),
+      over: projectMenu({ left: 120, top: 150 }),
+    }),
+  },
+  {
+    title: "Side panel bookmarks",
+    note: "The panel's Bookmarks heading opens every bookmark in the panel: Back and the list's name in its head, the bar's folder open over its own.",
+    measure: "tg-panel-all-bookmarks",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide(), panel: panelBookmarks() }),
+  },
+  {
+    title: "Side panel floating",
+    note: "In a window with no room beside the group, the side panel floats over the card's far edge.",
+    measure: "tg-narrow-page-float",
+    w: 900,
+    h: 720,
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]] }), body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }), over: sidePanel({ float: true }) }),
   },
   {
     title: "Composer + menu",
@@ -178,33 +215,13 @@ const pageStates = [
   },
   {
     title: "Apps",
-    note: "Apps as a tab of the group beside the side panel: the search leads, two across, and the Ready to set up card on its own ground.",
-    measure: "apps",
-    body: appWindow({
-      sidebar: sidebar({ groups: [{ title: "Apps", line: "All", tab: { apps: true } }], up: 0 }),
-      body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { apps: true, title: "Apps" }], active: 1, toggle: true, body: appsPlace(), field: { chip: `<i class="ph ph-shapes text-[14px]"></i>Apps` } }),
-      panel: sidePanel(),
-    }),
-  },
-  {
-    title: "Help",
-    note: "Help as a tab of the group: ask about the app, reach the team, and the latest release notes as cards.",
-    measure: "help",
-    body: appWindow({
-      sidebar: sidebar({ groups: [{ title: "Help", line: "Version 3.0.4", tab: { icon: `<i class="ph ph-question text-[15px]"></i>` } }], up: 0 }),
-      body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], active: 1, toggle: true, body: helpPlace(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help` } }),
-      panel: sidePanel(),
-    }),
+    note: "Apps as a page in a tab, opened from the side panel's Apps heading or the bookmarks bar.",
+    body: appWindow({ body: pageSide({ tabs: [{ apps: true }], toggle: true, body: appsPlace(), field: { chip: `<i class="ph ph-shapes text-[14px]"></i>Apps` } }) }),
   },
   {
     title: "What's new",
-    note: "The release notes, a page inside Help's tab.",
-    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], active: 1, toggle: true, body: releaseNotes(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help › What’s new` } }) }),
-  },
-  {
-    title: "Extensions",
-    note: "Extensions as a tab: ad blocking built in, then each extension with its pin and switch.",
-    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Extensions", icon: `<i class="ph ph-puzzle-piece text-[15px]"></i>` }], active: 1, toggle: true, body: extensionsPlace(), field: { chip: `<i class="ph ph-puzzle-piece text-[14px]"></i>Extensions` } }) }),
+    note: "The release notes as a page in a tab.",
+    body: appWindow({ body: pageSide({ tabs: [{ notes: true }], toggle: true, body: releaseNotes(), field: { chip: `<i class="ph ph-file-text text-[14px]"></i>What's new` } }) }),
   },
 ];
 
@@ -247,12 +264,6 @@ const states = [
         dialog({ title: "Delete this chat?", line: "This chat and the tasks it started move to your Trash, where you can restore them. Files they saved to your own folders stay where they are.", buttons: button("Cancel", { tone: "outline" }) + button("Delete", { tone: "destructive" }) }) +
         toast("Archived", { action: "Undo", keys: "⌘Z" }),
     }),
-  },
-  {
-    title: "Command menu",
-    note: "⌘K over the chat: recent chats, what this chat offers, then the window's commands, the list cut off where it scrolls.",
-    measure: "tg-cmdk",
-    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ title: PRICING_TITLE, project: "Pricing", body: pricing(2) }), over: commandMenu() }),
   },
   {
     title: "Task working",

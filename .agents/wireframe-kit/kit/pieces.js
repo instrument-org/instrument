@@ -4,22 +4,25 @@
 // and composer. Each takes what goes inside it first and its options second; a part may
 // define a piece of the same name, and its own wins. Only a part of frames loads this
 // file: a JS part pastes the kit into one scope, where these names would collide.
+// Checked 2026-12-08 against appWindow and window.js's sidebar and side panel.
 
 /**
  * The window as appWindow draws it, with every slot open: `side` in place of the sidebar
  * (sidebar() unless given, "" for none), `top` across the card over `children`, `panel`
- * at the right (sidePanel(), "" for none) and `over` on a layer over everything.
+ * at the right (sidePanel(), "" for none), `over` on a layer over everything and `peek`
+ * for the sidebar laid over the card.
  * `win(body, opts)` or `win({ body, ...opts })`.
  */
 const win = (children, opts = {}) => {
   const o = typeof children === "object" && children !== null ? children : { ...opts, body: children };
-  const { side, top = "", panel = "", over = "", dark = false } = o;
+  const { side, top = "", panel = "", over = "", peek = false, dark = false } = o;
   const body = o.body ?? chatSide();
   return appWindow({
     sidebar: side === "" ? false : (side ?? sidebar()),
     body: `${top}<div class="relative flex min-h-0 flex-1 flex-col">${body}</div>`,
     panel,
     over,
+    peek,
     dark,
   });
 };

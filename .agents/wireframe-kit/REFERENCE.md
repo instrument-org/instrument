@@ -12,13 +12,13 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | `marks.js` | The small pieces: `brand`, `letterMark`, `fileMark`, `tabMark`, `tabTitle`, `planningDot`, `pulse`, `bars2`, `openIn`, `askButton`, `kbd`, `projectTint` |
 | `controls.js` | Buttons and form controls as `components/ui` draws them |
 | `scenario.js` | The shared, invented data: `SITES`, `FILES`, `ROWS`, `GROUPS`, `PANEL_FILES`, `PROJECTS`, `FOLDER_ROWS`, `PAGES`, `APP_ROWS`, `RELEASES`, `BAR_BOOKMARKS`, `BOOKMARK_ROWS`, `PRICING_TITLE` and `pricing()` |
-| `window.js` | The window: the ground, the sidebar and its tab group rows, a project's head in the sidebar, each side's card, the side panel, `appWindow`, `tooltip` |
-| `inbox.js` | A project's mark and words, and a tab group's menu (`groupMenu`) |
+| `window.js` | The window: the ground, the sidebar with its Projects row, project wells and tab group rows, a row's picture, each side's card, the side panel (docked or floating) and its drill-ins, `appWindow`, `tooltip` |
+| `inbox.js` | A project's mark, words and corner badge, a tab group's menu (`groupMenu`) and a project's menu (`projectMenu`) |
 | `chat.js` | A chat as a side of a group: its head, transcript pieces (turns, activity rows, task and live cards), the composer, the permission and question cards, and the new tab |
 | `omnibar.js` | The toolbar row over a page, file or folder: the address field, its suggestions, and the framed controls around it |
 | `files.js` | Files as a side: its bar, places, the four views, sort and kind menus, and a file alone in its tab |
 | `browser.js` | Pages as a side: the tab strip, the bookmarks bar, the web's start, the Bookmarks page, the star's card and the page's menu |
-| `places.js` | Apps, Help, What's new and Extensions as page bodies, Apps' rows, and the command menu's rows |
+| `places.js` | Apps and the release notes as page bodies, and the command menu's rows |
 | `compose.js` | Around the composer: chips, the model trigger, its problem row, the note over the composer, and the + menu |
 | `picker.js` | The model picker |
 | `overlays.js` | Menus, popovers, dialogs, sheets, toasts, the command menu, a status card, Send feedback |
@@ -31,17 +31,21 @@ Tabs, rows and holds are small objects. A tab is `{ chats: true, title }` (a cha
 
 ## The window (`window.js`)
 
-Measured 2026-11-29 off the snapshot library's tab-group states. No bar and no rail: the sidebar runs the window's height on the ground with the lights over its top, the group up fills one card per side, and the side panel can stand at the right.
+Measured 2026-12-08 off tg-three-groups, tg-pinned-group, tg-chat-alone-panel and tg-panel-all-bookmarks. No bar and no rail: the sidebar runs the window's height on the ground with the lights over its top, the group up fills one card per side, and the side panel stands at the right or floats over the card.
 
 | Function | Draws |
 | --- | --- |
-| `appWindow({ sidebar, body, sides, panel, over, dark })` | The whole window at 1280x800: `sidebar` (`sidebar()`, or `false` for hidden), `body` (one side's inside, in one card) or `sides` (one card each; `[html, { w }]` fixes a width), `panel` (`sidePanel()`), `over` on a layer over everything |
-| `sidebar({ projects, groups, up, hover, pinned, open, before, after, user, help, foot })` | The 320px sidebar: Search ⌘K, Projects, a line, New ⌘N, the window's tab groups (`pinned` of them first, above a line), and at its foot the person (Settings when `user` is `""`), History and Help, with no bell; `help: { dot }` puts Help's dot on (`"problem"` red). `before`/`after` put a proposal's rows around the groups |
-| `groupRow(g, { up, hover })` | One tab group's row: its first tab's mark and title, the latest line under it, the other tabs' marks at the line's end, Pin and × under the pointer (`hover`). `g` is `{ title, line, name, tab, more, working, unread, ask, pinned }`; the group up is a white card, a pinned one wears its pin. A working lead chat shimmers its line. A group name replaces that line with a chip and moves the pulse onto the lead chat icon. Secondary chat tabs in `more` accept `working`, `unread`, `ask`, and `visible`. |
-| `sidebarProject(p)`, `softKey(k)`, `avatar(name, { size, tint })` | A project's tinted row, a ⌘ key chip, a person's initial mark |
+| `appWindow({ sidebar, body, sides, panel, over, peek, dark })` | The whole window at 1280x800: `sidebar` (`sidebar()`, or `false` for hidden), `body` (one side's inside, in one card) or `sides` (one card each; `[html, { w }]` fixes a width), `panel` (`sidePanel()`), `over` on a layer over everything (a floating panel goes here), `peek` lays the sidebar over the card with a shadow |
+| `sidebar({ groups, up, hover, pinned, wells, projectsUp, before, after, user, help, foot })` | The 320px sidebar: Search ⌘K, then the Projects row with pinned `wells` under it (dashed "No pinned projects" with none), the Pinned heading over the first `pinned` groups, a line, New ⌘N, the rest of the groups; at its foot the person (Settings when `user` is `""`), History and Help, `help: { dot }` for Help's dot (`"problem"` red). `before`/`after` put a proposal's rows, or an unpinned well, around the groups under New |
+| `groupRow(g, { up, hover, well })` | One tab group's row: its first tab's mark and title, the latest line under it, the other tabs' marks at the line's end, Pin and × under the pointer (`hover`). `g` is `{ title, line, name, tab, more, working, unread, ask, pinned, project }`; the group up is a white card, a pinned one wears its pin. A chat filed under a project wears the project's badge (from `ROWS` by title unless `project` is given; `""` for none), except in a well. A working lead chat shimmers its line; a group name replaces that line with a chip |
+| `projectWell({ project, groups, up, hover, folded, pinned, head })` | A project's well: its tint behind its head (tile, name, caret, pin; the count when `folded`) and its groups. `pinned: false` is the dashed, lighter well of a project unpinned with groups open; `head` shows New Chat's + |
+| `projectsHeading({ up, empty })`, `sidebarSlot(label, { cls })` | The Projects row, and an empty place outlined in dashes ("No pinned projects", "Drop here to pin") |
+| `groupPicture({ top, inner })` | The 320px picture beside a row under the pointer, of what picking the group would put up |
+| `softKey(k)`, `avatar(name, { size, tint })` | A ⌘ key chip, a person's initials mark |
 | `sideCard(inner, { w, ring })` | One side's card, rounded 10px |
-| `sidePanel({ body, back, chats, files, bookmarks })`, `panelChats({ rows, project, search })` | The 264px side panel: Apps, Chats, Files (four places, then All files), Bookmarks (`bookmarks: false` hides it); and its Chats drill-in |
-| `panelHeading(word)`, `panelChatRow(r)`, `panelPlaceRow(mark, name, { on, end })`, `panelHead(back)` | The side panel's pieces |
+| `sidePanel({ body, back, apps, chats, files, bookmarks, rest, float })` | The 264px side panel: Apps ("Add an app", or `apps` marks as icons), Chats (four, then All chats when more), Files (Browse files, then four files opened and folders), Bookmarks (the bar's folder and the ones off it; `false` drops it). `rest` is its gray, faint look before the pointer comes onto it; `float` floats it over the card (pass as `over`) |
+| `panelChats({ rows, search, place, float })`, `panelBookmarks({ bar, rows, float })` | The Chats drill-in (Search chats and the view button, Drafts and Archived, every chat) and the Bookmarks drill-in (the bar's folder open, then the rest) |
+| `panelHeading(word)`, `panelChatRow(r)`, `panelPlaceRow(mark, name, { on, end, depth })`, `panelBarRow(count)`, `panelHead(back)` | The side panel's pieces |
 | `panelAddRow(label, { icon })` | A row that adds something, or stands in an empty section ("Add an app"): plain muted words after a plus, no outline or fill |
 | `tooltip(title, { left, top, detail, w })` | A tooltip, or a hover card with `detail` under its title |
 
@@ -51,7 +55,9 @@ Measured 2026-11-29 off the snapshot library's tab-group states. No bar and no r
 | --- | --- |
 | `projectByName(name)` | The `PROJECTS` entry, or a stand-in with the name |
 | `projectMark(project, size, { plain })`, `projectWords(project)` | A project's emoji on its tint (`sm` 14, `md` 16, `lg` 44; `plain` without the tint), and its name in its ink |
-| `groupMenu({ left, top, pinned, named, above, below })` | A tab group's menu from a right click on its sidebar row: Open in New Window, Duplicate Tab Group, Pin, Name Tab Group, then the Close rows |
+| `projectBadge(inner, project)` | A mark wearing a project's 10px mark cut into its lower right corner |
+| `groupMenu({ left, top, pinned, project, named, up, above, below })` | A tab group's menu from a right click on its row: Open in New Window, Duplicate Tab Group, Pin Tab Group (Pin Project to Sidebar for a group of a project), Name Tab Group, then the Close rows (⇧⌘W on the group `up`) |
+| `projectMenu({ left, top, pinned, folded, groups })` | A project's menu from its well's head: New Chat, Collapse or Expand, Edit Project…, Edit Instructions, Show in Files, Unpin from Sidebar, Close Tab Group(s), Delete Project… |
 
 ## A chat (`chat.js`)
 
@@ -104,9 +110,8 @@ Measured 2026-11-29 off tg-page-alone, tg-page-bar, tg-pages-strip-no-sidebar, t
 | `bookmarksBar({ items })` | The bar under the toolbar: Apps, Chats, Files, then bookmarks and All Bookmarks |
 | `webStart({ recent })`, `bookmarksPage({ rows })` | A tab with no page, and the Bookmarks page, each a `body` for pageSide |
 | `starCard({ name, folder, left, top })`, `pageMenu({ left, top, bookmarks })` | The star's card, and the toolbar's ⋮ menu (`bookmarks` opens its submenu) |
-| `appsPlace({ columns, ai, yours, ready, more, shelves, connected, focus })`, `helpPlace({ version, status, ask, cards, versions })`, `releaseNotes({ versions, yours, ready, fresh })`, `extensionsPlace({ rows, blocking })` | Apps, Help, What's new (inside Help's tab) and Extensions as page bodies. Measured 2026-12-08 off apps and help |
-| `appRow(mark, name, line, { end, last })`, `appPlate(mark)`, `appColumns(rows, columns)`, `shelfHead(label, all)`, `rowPill(label)`, `iconPile(marks)` | Apps' pieces: a row, an icon on its plate, rows down columns, a list's heading, Open or Set up, the pile for "n more" |
-| `cmdRow(icon, label, keys, { on, where, time })` | A command menu row |
+| `appsPlace({ connected, yours })`, `releaseNotes({ versions, yours, ready, fresh })` | Apps and What's new as page bodies |
+| `glyphButton(label, { small })`, `cmdRow(icon, label, keys, { on, h })` | The white button with the mark and a verb; a command menu row |
 
 ## Overlays, Settings, controls (`overlays.js`, `settings.js`, `controls.js`)
 
@@ -118,7 +123,7 @@ Pass these as `appWindow`'s `over`, placed in the window's pixels.
 | `popover(inner, { left, top, w, p })`, `statusCard(title, line)` | A popover card; the card a warning pill opens |
 | `dialog({ title, line, body, buttons, close, w })`, `sheet(inner, { w, h })`, `scrim(inner)` | A dialog over the dimmed window, a bare sheet, the dimmed ground |
 | `toast(title, { line, action, keys, icon, stack })` | A toast at the window's bottom left, over the sidebar: a round pill, or a card with `line` and its button under the words |
-| `commandMenu({ q, rows, top })` | ⌘K over the window, 512px, the list cut off at 448px: Recent chats, This chat, then New Tab Group, New Tab and Settings under a line; `rows` takes `"rule"` for a line. Measured 2026-12-08 off tg-cmdk |
+| `commandMenu({ q, rows })` | ⌘K over the window: Recent chats, This chat, then New Tab Group, New Tab and Settings under a line; `rows` takes `"rule"` for a line |
 | `feedbackDialog({ comment, items, picked, preview })` | Send feedback as built |
 | `settingsSide({ on, body, dev, search, extra, toggle, panel })` | Settings as a side, passed as appWindow's `body`: the row naming the page `on`, the search and the pages in ruled groups, and `body` from `settingsGeneral({ notify })`, `settingsProviders({ signedIn, connected, plan, email })`, `settingsPermissions({ answers })`, `settingsMemory()`, or a proposal's own `settingsHead(title) + settingsSection(label, settingsCard([settingsRow(...)]))` |
 | `settingsHead(title, line)`, `settingsSection(label, inner, { right, tight })`, `settingsCard(rows, { divided, apart })`, `settingsRow({ title, line, icon, tile, end, top, divided })`, `zoomStepper` | Settings' pieces |
@@ -155,7 +160,7 @@ A part of frames has these besides the kit, each taking what goes inside first a
 
 | Function | Draws |
 | --- | --- |
-| `win(body, { side, top, panel, over, dark })` | The window as `appWindow` draws it, every slot open: `side` in place of the sidebar (`sidebar()` unless given, `""` for none), `top` across the card over `body`, `panel` at the right, `over` on a layer over everything. `win()` alone is the pricing chat; `win({ body, ... })` works too |
+| `win(body, { side, top, panel, over, peek, dark })` | The window as `appWindow` draws it, every slot open: `side` in place of the sidebar (`sidebar()` unless given, `""` for none), `top` across the card over `body`, `panel` at the right, `over` on a layer over everything, `peek` the sidebar over the card. `win()` alone is the pricing chat; `win({ body, ... })` works too |
 | `card(children, { title, line, icon, end, foot, w, tint })` | A card as the chat draws its own (the permission and question cards): `icon` and `title` head it with `end` at the right, `line` under the title, `foot` for buttons; `tint` for a card at work |
 | `composer({ text, ph, chips, above, start, end, working, focus, w, model, mark, project })` | The composer as `replyBox` draws it (the words over +, the model, the mic and Send), with the model at Auto unless given: `text` typed (caret on `focus`) or `ph` waiting, `chips` over the words, `above` inside the box over them, `start` in place of + and the Project chip, `end` in place of the mic and Send, `working` for Stop |
 | `bar(children, { end, h, rule })` | A row of controls, `end` against the right edge |

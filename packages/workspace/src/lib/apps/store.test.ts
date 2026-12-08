@@ -6,7 +6,10 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { DeviceIdSchema, newDeviceId } from "../records/device-id";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { getWorkspaceConfig } from "../workspace-config";
-import { localDevicesDir } from "../local-records/held-copies";
+import {
+  localDevicesDir,
+  settleRecordsCopies,
+} from "../local-records/held-copies";
 import { publishAppSignIns, recordConnection } from "./connection";
 import { findAppIcon, setAppIcon } from "./icon";
 import { AppManifestSchema, AppSlugSchema, setupHash } from "./manifest";
@@ -329,6 +332,11 @@ describe("writing an app", () => {
 
   it("is seen by another device once it reads the store again", async () => {
     const { rootDir } = getWorkspaceConfig();
+    // The other device reads only what this one has sent to the workspace
+    // folder. Unsent, the delete the last test's cleanup wrote here can be
+    // stamped no earlier than the other device's write a millisecond later,
+    // and wins over it.
+    await settleRecordsCopies();
     const other = {
       device: newDeviceId(),
       rootDir,

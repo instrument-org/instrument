@@ -34,6 +34,15 @@ The first launch of a build with this, for each workspace, copies `.instrument/`
 
 A computer that loses its local copy (a new Mac, a cleared app data folder) seeds again the same way.
 
+## Fallbacks
+
+- A device's own file whose local copy and copy in `.instrument/` have both moved past the sent position (a downgrade to an older build that wrote in place, then an upgrade) starts a new log rather than merging the two, as `openLog` already does for an older copy. Before each send, a hash of the already sent part of the copy in `.instrument/` is compared with the local copy's, and a mismatch is handled the same way.
+- `workspace.json` gets a minimum app version, unused until a later change to the format needs older builds to stay out, as Joplin's `appMinVersion` does.
+
+## Prior art
+
+The apps that sync well over a file service keep the store they read and write on local disk and write something else to the synced folder in the background: Joplin (local SQLite, one file per item in the sync target), DEVONthink ("no one-to-one copy of the database in the sync location", and it refuses a database kept in a cloud folder), OmniFocus (local package, transaction files). Zotero, Final Cut Pro and Photos say not to keep their data in a synced folder at all. The two that read their data where the service keeps it, 1Password's OPVault and Scrivener, told people to work around the service, and 1Password later dropped folder sync. A separate, coarser format in the folder (OmniFocus's transactions, OPVault's 16 bands) cuts the file count but breaks older builds and the phone reading the same files; it stays an option for blobs alone, measured first.
+
 ## Drafts
 
 Drafts stay in `.instrument/drafts/` for now: their folder is the record by design, edited by a file manager, the phone app and other devices, and they are rewritten whole by more than one writer. After the stop-gaps their reads are asynchronous and bounded. Moving them follows once the chats have moved, as their own decision.
@@ -52,7 +61,9 @@ These ship first and stay worthwhile after the copy, since another device's file
 3. Chats: `ChatRecords` reads and writes the local copy, blobs and attachments included; seeding; `$INSTRUMENT_CHATS` names the local copy.
 4. Settings > Storage shows how far sending is behind and the local copy's size.
 5. Drafts, as a decision of their own.
-6. The architecture docs (`system-overview.md` on-disk layout, `chat-records.md`, `synced-stores.md`) and the "Where things are" lines in `CLAUDE.md`.
+6. The person's files the app reads on every turn, `Memory/` and `Skills/`, stay where they are and are read through a snapshot the utility process keeps up to date, or with a time limit. Today `memory/store.ts` reads them with plain `fs` and none.
+7. The 1.x migration's set-aside `.pre-chats/` moves to the machine folder. In one workspace it was 85% of the files under `.instrument/` and 756 MB, uploaded for nothing.
+8. The architecture docs (`system-overview.md` on-disk layout, `chat-records.md`, `synced-stores.md`) and the "Where things are" lines in `CLAUDE.md`.
 
 ## How it is checked
 

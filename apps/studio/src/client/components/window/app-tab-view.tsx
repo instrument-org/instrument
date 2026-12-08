@@ -97,8 +97,13 @@ export function AppTabView({
       className={cn(
         "absolute inset-0 flex",
         // Transparent as well as invisible, so a layer the compositor
-        // promoted in a tab behind cannot stay painted over the one up.
-        isActive ? "visible" : "invisible opacity-0",
+        // promoted in a tab behind cannot stay painted over the one up, and
+        // its contents skipped, so the window changing width lays out and
+        // styles only the tab up. Skipped contents keep where they were
+        // scrolled, and are laid out at the window's width as they show.
+        isActive
+          ? "visible"
+          : "invisible opacity-0 [content-visibility:hidden]",
       )}
       {...(isActive ? { "data-app-tab-active": "" } : {})}
     >

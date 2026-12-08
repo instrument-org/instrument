@@ -177,12 +177,13 @@ export function GroupView({ group }: { group: string | undefined }) {
         const isUp = each === group;
         return (
           <div
-            // Invisible and transparent, as a window tab behind the one up
-            // is, and never taken out of the layout: a screen out of sight
-            // keeps its size, and with it where it was scrolled.
+            // Invisible and transparent with its contents skipped, as a
+            // window tab behind the one up is: a screen out of sight keeps
+            // its box and where it was scrolled, and is laid out again only
+            // as it comes up, so a rail sliding lays out the group up alone.
             className={cn(
               "absolute inset-0 flex min-h-0 min-w-0",
-              !isUp && "invisible opacity-0",
+              !isUp && "invisible opacity-0 [content-visibility:hidden]",
             )}
             inert={!isUp}
             key={each}
@@ -1218,7 +1219,7 @@ function SideCard({
               // sight as a group behind the one up is (`GroupView`).
               className={cn(
                 "absolute inset-0",
-                !isTabUp && "invisible opacity-0",
+                !isTabUp && "invisible opacity-0 [content-visibility:hidden]",
               )}
               inert={!isTabUp}
               key={tab.id}

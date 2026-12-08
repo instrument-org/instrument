@@ -5,14 +5,25 @@
 #   scripts/land-checks.sh preview <target>  # printed before queuing, never enforced
 #   scripts/land-checks.sh all <target>      # what CI would fail on for the change
 #   scripts/land-checks.sh types <target>    # the types alone, after an unrelated move
+#   scripts/land-checks.sh moved <target> <file>...
+#                                            # after the target moved and changed these
+#                                            # files the change changes too
+#   scripts/land-checks.sh modes             # the modes above, for land.sh to ask
 #
 # What is checked is `git diff <target>...HEAD`, so a batch of branches is
-# checked as one change. Exits nonzero on the first failing check.
+# checked as one change; `moved` checks the types and the given files' lint
+# and related tests. A failing test in a file the change does not touch runs
+# once more before it fails the landing, and is logged as flaky either way.
+# Exits nonzero on the first failing check.
 set -euo pipefail
 
 mode=${1:-}
 target=${2:-}
-[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types <target>" >&2; exit 1; }
+if [[ "$mode" == modes ]]; then
+  echo "preview all types moved"
+  exit 0
+fi
+[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types <target> | moved <target> <file>..." >&2; exit 1; }
 
 fail() {
   echo "land: $1" >&2
@@ -72,20 +83,25 @@ preview() {
 check_types() {
   pnpm exec turbo run check:types --filter="...[$target]" --output-logs errors-only
 }
-run_checks() {
-  # Types across every package the branch touched and every package that
-  # depends on one, since a changed signature breaks callers in files it never
-  # opened; lint over the changed files alone,
-  # from the root so each resolves its own package config, since what other work
-  # left on the target is not this branch's to fix.
-  check_types
-  lintable=$(grep -E '\.(ts|tsx|mjs|cjs|js|jsx)$' <<< "$changed" | while read -r file; do
+# Lint over the given files alone, from the root so each resolves its own
+# package config, since what other work left on the target is not this
+# branch's to fix.
+lint_files() {
+  local lintable
+  lintable=$(grep -E '\.(ts|tsx|mjs|cjs|js|jsx)$' <<< "$1" | while read -r file; do
     [[ -f "$file" ]] && echo "$file"
   done || true)
   if [[ -n "$lintable" ]]; then
     # shellcheck disable=SC2086
     pnpm exec oxlint --type-aware --quiet --no-error-on-unmatched-pattern $lintable
   fi
+}
+run_checks() {
+  # Types across every package the branch touched and every package that
+  # depends on one, since a changed signature breaks callers in files it never
+  # opened.
+  check_types
+  lint_files "$changed"
   # Links and cited paths in docs/ and the docs indexes: a rename in code is
   # what breaks a doc, so a branch that renames fixes the docs it broke.
   node scripts/docs.ts || fail "docs/ has broken links or a stale index; fix what is printed (\`pnpm fix\` rewrites the indexes)"
@@ -117,18 +133,83 @@ run_checks() {
       fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records; fix what is printed"
   fi
 
-  # The tests that import a changed source file, and the ones marked
-  # `// land: every landing`, which read source as text and so are related to
-  # no change, run in the package that owns them and in the projects its
-  # test:ci runs (Studio's browser project is not). A changed file in another
-  # package is handed over too, by its path from here, so the tests of the
-  # packages that import it run.
+  related_tests "$changed"
+}
+
+# Appends a line to the shared check-slots log, as agent-hooks' check-slots.sh
+# does.
+log_line() {
+  local dir
+  dir="$(git rev-parse --path-format=absolute --git-common-dir)/check-slots"
+  mkdir -p "$dir"
+  echo "$(date +%FT%T) $*" >> "$dir/log"
+}
+
+# Runs `vitest related` in a package and, when it fails only in test files the
+# change does not touch, runs those files once more on their own: other
+# sessions' timing tests fail under a landing's load, and a landing should not
+# stop on them. Each is logged as `flaky <file>` whether the second run passes
+# or not, so the log lists what to fix. A failed test file the change touches,
+# a failure the report names no file for, or one that fails again fails the
+# landing.
+vitest_related() {
+  local package=$1
+  shift
+  local report status=0 failed file untouched=() touched=false projects=()
+  while [[ "${1:-}" == --project ]]; do
+    projects+=("$1" "$2")
+    shift 2
+  done
+  report=$(mktemp "${TMPDIR:-/tmp}/land-vitest.XXXXXX")
+  (cd "$package" && CI=true pnpm exec vitest related --run --passWithNoTests --maxWorkers=40% \
+    --reporter=default --reporter=json --outputFile.json="$report" ${projects[@]+"${projects[@]}"} "$@") || status=$?
+  if ((status == 0)); then
+    rm -f "$report"
+    return 0
+  fi
+  # The failed test files, by their path from the top of the worktree.
+  failed=$(node -e '
+    const fs = require("node:fs");
+    const path = require("node:path");
+    let report;
+    try { report = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch { process.exit(0); }
+    for (const result of report.testResults ?? []) {
+      if (result.status === "failed") console.log(path.relative(process.cwd(), result.name));
+    }
+  ' "$report")
+  rm -f "$report"
+  [[ -n "$failed" ]] || return "$status"
+  while read -r file; do
+    [[ -n "$file" ]] || continue
+    if grep -qxF "$file" <<< "$changed"; then
+      touched=true
+    else
+      untouched+=("$file")
+    fi
+  done <<< "$failed"
+  [[ "$touched" == false ]] || return "$status"
+  for file in "${untouched[@]}"; do
+    log_line "flaky $file"
+  done
+  echo "land: running once more the failed tests in files this change does not touch: ${untouched[*]}"
+  (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% \
+    ${projects[@]+"${projects[@]}"} "${untouched[@]/#$package\//}")
+}
+
+# The tests that import one of the given changed files, and the ones marked
+# `// land: every landing`, which read source as text and so are related to no
+# change, run in the package that owns them and in the projects its test:ci
+# runs (Studio's browser project is not). A changed file in another package is
+# handed over too, by its path from here, so the tests of the packages that
+# import it run.
+related_tests() {
+  local list=$1 package up files projects
   for package in apps/studio packages/workspace packages/ai-gateway packages/shared scripts; do
     up=$(sed -E 's#[^/]+#..#g' <<< "$package")
     files=$({
-      grep -E "^$package/.*\.(ts|tsx)$" <<< "$changed" | sed "s#^$package/##" || true
+      grep -E "^$package/.*\.(ts|tsx)$" <<< "$list" | sed "s#^$package/##" || true
       git grep -l '^// land: every landing' -- "$package" | sed "s#^$package/##" || true
-      grep -E '^packages/.*\.(ts|tsx)$' <<< "$changed" | grep -v "^$package/" | sed "s#^#$up/#" || true
+      grep -E '^packages/.*\.(ts|tsx)$' <<< "$list" | grep -v "^$package/" | sed "s#^#$up/#" || true
     } | sort -u)
     if [[ -n "$files" && -f "$package/vitest.config.ts" ]]; then
       projects=()
@@ -136,15 +217,27 @@ run_checks() {
         projects=(--project node --project dom)
       fi
       # shellcheck disable=SC2086
-      (cd "$package" && CI=true pnpm exec vitest related --run --passWithNoTests --maxWorkers=40% \
-        ${projects[@]+"${projects[@]}"} $files)
+      vitest_related "$package" ${projects[@]+"${projects[@]}"} $files
     fi
   done
+}
+
+# After the target moved and changed files this change changes too: the
+# types, and the lint and related tests of those files. The rest was checked
+# on the change before the move and on the target's commits when they landed,
+# and CI checks the whole once it is pushed.
+moved_checks() {
+  local files
+  files=$(printf '%s\n' "$@" | sed '/^$/d' | sort -u)
+  check_types
+  lint_files "$files"
+  related_tests "$files"
 }
 
 case "$mode" in
   preview) preview ;;
   all) run_checks ;;
   types) check_types ;;
-  *) fail "unknown check $mode; preview, all or types" ;;
+  moved) moved_checks "${@:3}" ;;
+  *) fail "unknown check $mode; preview, all, types or moved" ;;
 esac

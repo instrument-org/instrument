@@ -464,6 +464,10 @@ const config: Configuration = {
         isPreview && !process.env.WIN_GCP_KMS_KEY_VERSION
           ? undefined
           : "electron-builder/win-cloud-hsm-sign.js",
+      // electron-builder calls `sign` once per algorithm listed here, and
+      // win-cloud-hsm-sign.js signs SHA-256 whatever it is asked, so the
+      // default pair would sign every file twice.
+      signingHashAlgorithms: ["sha256"],
     },
     target: ["nsis"],
   },

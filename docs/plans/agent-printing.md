@@ -1,6 +1,6 @@
 # Plan: the agent prints for the person
 
-Status: open. Prototyping: paper tests show a page sized to the printer's printable area prints at true size; the agent building layouts, the loop without a card, and Windows are still to prove. The card is wireframed (two shapes, choice parked). What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
+Status: open. Prototyping: paper tests show a page sized to the printer's printable area prints at true size, and the agent lays out label sheets exactly from an old Word file and a product name; the loop without a card and a real Windows printer are still to prove. The card is wireframed (two shapes, choice parked). What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
 
 ## What this is for
 
@@ -98,7 +98,7 @@ The agent knows three ways to print, tries them in order, and says which one it 
 The prototype goes first, each step able to stop the work:
 
 1. Paper geometry (done on macOS): exact sizes on paper via a page sized to the printable area.
-2. The agent builds a layout: from a Word file of addresses and a label product link, graded against the label maker's template across models. If label sizes come out wrong, the app carries a small set of common label templates.
+2. The agent builds a layout (done): the `label-sheet-avery-5160` eval gives it last year's labels as a Word 97 file and the product's name. On Claude Haiku 5.5, every run so far put every address inside a true 5160 label on the 5160 pitch, so the app needs no label templates. Its layouts are built on the whole Letter page; sizing them to the printable area is the `printers` commands' job.
 3. The loop without a card: `printers` commands behind a developer flag; the agent previews, reads the page pictures, fixes its own mistakes, and prints when told to in the chat.
 4. The card and a choice between versions; a plain-paper test page before label stock.
 5. Windows: a real printer's printable area through .NET, and whether its driver fits pages the way macOS's print system does. Electron's own geometry there is checked.

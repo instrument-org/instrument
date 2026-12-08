@@ -33,15 +33,12 @@ process.on("disconnect", () => {
   process.exit(0);
 });
 
-let database: ReturnType<typeof openWorkspaceDb>["database"] | undefined;
-if (start.workspaceDbFile) {
-  try {
-    database = openWorkspaceDb(start.workspaceDbFile).database;
-  } catch (error) {
-    // The rows are kept in memory: a launch then compares each file whole.
-    onError(error);
-  }
-}
+// Opened, and tried again until it opens, by the copier: another process
+// may hold the file a while at launch.
+const { workspaceDbFile } = start;
+const database = workspaceDbFile
+  ? () => openWorkspaceDb(workspaceDbFile).database
+  : undefined;
 
 runCopier(
   start,

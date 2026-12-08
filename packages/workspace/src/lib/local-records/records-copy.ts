@@ -409,6 +409,19 @@ export class RecordsCopy implements DevicesCopy {
     noteRewriting(this.localPath(file), before);
   }
 
+  /**
+   * Sends each file of this device's the local copy has more of than was
+   * last sent, found by comparing the local copy with the positions alone,
+   * without touching the folder: what a watch on the local copy missed, and
+   * what a quit has just written.
+   */
+  sendChanged(): Promise<void> {
+    return this.#enqueue(async () => {
+      await this.#listChangedOwn((await namesIn(this.localDir)) ?? []);
+      await this.#sendWaiting();
+    });
+  }
+
   /** Takes in one group's files of every kind, as a look does; for a watch that names the group. */
   takeInGroup(group: string): Promise<TakenIn> {
     return this.#enqueue(() => this.#takeIn(this.#kinds, group));
@@ -1081,6 +1094,13 @@ export class RecordsCopy implements DevicesCopy {
       return (await this.#seedOwn(file)) ? "changed" : "later";
     }
     if (await this.#folderAsSent(file)) {
+      if (
+        cleared !== undefined ||
+        (await statIfThere(local))?.size !== this.#positions.get(file)?.size
+      ) {
+        // Written here past what was sent, with no word of it.
+        this.wrote(file);
+      }
       return "same";
     }
     this.wrote(file);
@@ -1272,6 +1292,59 @@ export class RecordsCopy implements DevicesCopy {
               ? this.#positions.get(file) === undefined &&
                 this.#takenIn.get(file) === undefined
               : kind.isOwn(base)
+          ) {
+            this.#toSend.add(file);
+          }
+        }
+      }
+    }
+  }
+
+  /** Adds to what waits to be sent each file of `groups` whose local copy is not what was last sent. */
+  async #listChangedOwn(groups: readonly string[]): Promise<void> {
+    for (const group of groups) {
+      if (
+        !this.#layout.isGroup(group) ||
+        !this.#layout.writesIn(group) ||
+        this.#layout.passesOver?.(group)
+      ) {
+        continue;
+      }
+      for (const kind of this.#kinds) {
+        const mode = kind.mode ?? "lines";
+        const dir = path.join(this.localPath(group), kind.folder);
+        for (const name of (await (kind.nested
+          ? filesUnder(dir)
+          : namesIn(dir))) ?? []) {
+          const base = name.endsWith(CLEARED_SUFFIX)
+            ? name.slice(0, -CLEARED_SUFFIX.length)
+            : name;
+          if (!kind.covers(base)) {
+            continue;
+          }
+          const file = path.posix.join(group, kind.folder, base);
+          if (mode === "once") {
+            if (
+              this.#positions.get(file) === undefined &&
+              this.#takenIn.get(file) === undefined
+            ) {
+              this.#toSend.add(file);
+            }
+            continue;
+          }
+          if (!kind.isOwn(base)) {
+            continue;
+          }
+          const position = this.#positions.get(file);
+          if (name !== base || position === undefined) {
+            this.#toSend.add(file);
+          } else if (mode === "whole") {
+            const mine = await readIfThere(this.localPath(file));
+            if (mine !== undefined && wholeHash(mine) !== position.tail) {
+              this.#toSend.add(file);
+            }
+          } else if (
+            (await statIfThere(this.localPath(file)))?.size !== position.size
           ) {
             this.#toSend.add(file);
           }

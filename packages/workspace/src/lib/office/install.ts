@@ -475,10 +475,14 @@ async function warmUp(soffice: string, profile: string, staging: string) {
       "--nologo",
       "--terminate_after_init",
     ],
+    // Null where native commands run unsandboxed: left undefined, the
+    // install would be held to the shell call it runs in, whose reach has
+    // the office folder read-only, and LibreOffice could not make its
+    // profile.
     appNativeReach([
       staging,
       ...(process.platform === "linux" ? ["/tmp"] : []),
-    ]),
+    ]) ?? null,
   );
   const env = {
     ...inheritedEnv(process.env, spawned),

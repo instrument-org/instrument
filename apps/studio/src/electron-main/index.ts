@@ -638,6 +638,7 @@ function handleDeepLink(url: string) {
       },
     },
     comeForward: launch.comeForward,
+    failed: captureServerException,
     log: (line) => {
       // Scoped here, not at the top: a launch's own link comes through
       // before the module has finished evaluating.

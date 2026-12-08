@@ -832,6 +832,40 @@ describe("openOutsideLink", () => {
     `);
   });
 
+  it("asks the window to say a link did not open when reading it fails", async () => {
+    const failures: unknown[] = [];
+    const asked: unknown[] = [];
+    const logged: string[] = [];
+    await openOutsideLink(
+      "instrument://files?path=%2Fhome%2Flinux-user%2Fa.md&cwd=%2Fhome%2Flinux-user",
+      {
+        ask: (asks) => asked.push(asks),
+        checks: {
+          hostPaths: path.posix,
+          isRefused: allowed,
+          placeOf: aFile,
+          projects: () => Promise.reject(new Error("not started")),
+        },
+        comeForward: () => undefined,
+        failed: (error) => failures.push(error),
+        gate: () => true,
+        log: (line) => logged.push(line),
+        waiting: () => 0,
+      },
+    );
+    expect(failures).toEqual([new Error("not started")]);
+    expect(asked).toEqual([
+      [
+        {
+          shape: "instrument://files?…",
+          type: "linkNotOpened",
+          unknownNoun: false,
+        },
+      ],
+    ]);
+    expect(logged[0]).toBe("A files link failed to read");
+  });
+
   it("says what each link came to, by its noun alone", async () => {
     expect(await open("instrument://new?text=private%20words"))
       .toMatchInlineSnapshot(`

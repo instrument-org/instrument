@@ -356,6 +356,50 @@ describe("the copier, through main's client", () => {
     expect(read(dataDir("chats", CHAT, "blobs", "sha256-2.png"))).toBe("later");
   });
 
+  it("forgets what it kept of a chat trashed here once it has been in the Trash a month", async () => {
+    const kept = (chat: string) =>
+      path.join(local().trashedFromFolderDir, chat);
+    write(path.join(kept(CHAT), `${sessionId(2)}.${DEVICE_B}.jsonl`), "{}\n");
+    const recent = "2026-12-01-another-chat-2abc";
+    write(path.join(kept(recent), `${sessionId(2)}.${DEVICE_B}.jsonl`), "{}\n");
+    const longAgo = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    fs.utimesSync(kept(CHAT), longAgo, longAgo);
+
+    const { client } = copierAndClient();
+    await client.settled();
+
+    expect(fs.readdirSync(local().trashedFromFolderDir)).toEqual([recent]);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "lists a chat whose removal from the folder keeps failing as one that couldn't sync",
+    async () => {
+      write(
+        dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+        logLine(0),
+      );
+      const { client, copier } = copierAndClient();
+      await client.settled();
+      client.chatTrashing(CHAT);
+      fs.rmSync(path.join(local().chatsDir, CHAT), { recursive: true });
+      // The folder refuses the removal.
+      fs.chmodSync(dataDir("chats"), 0o555);
+      try {
+        client.chatTrashed(CHAT);
+        await client.settled();
+        expect(
+          (await copier()?.status())?.failed.map((each) => each.chat),
+        ).toEqual([CHAT]);
+      } finally {
+        fs.chmodSync(dataDir("chats"), 0o755);
+      }
+
+      await client.settled();
+      expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+      expect((await copier()?.status())?.failed).toEqual([]);
+    },
+  );
+
   it("leaves a chat in the folder whose local copy would not go to the Trash", async () => {
     write(
       dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),

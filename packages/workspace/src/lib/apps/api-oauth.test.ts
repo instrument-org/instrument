@@ -19,7 +19,6 @@ import {
   cancelMcpOAuth,
   completeMcpOAuth,
   pendingAppUpdate,
-  PENDING_FLOW_TTL_MS,
 } from "./mcp/oauth-flow";
 import { type McpOAuthStore } from "./mcp/oauth-provider";
 import { type OriginBound } from "./origin-bound";
@@ -459,7 +458,6 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
   });
 
   it("lapses a sign-in nobody finishes, and tells the chat the web is next", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const heard: { name: string; slug: string }[] = [];
     const stop = publisher.subscribe("app.event", (event) => {
       heard.push(event);
@@ -469,8 +467,13 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       if (setUp.kind !== "set-up") {
         throw new Error("Expected Outlook to be set up from the directory");
       }
+      // A sign-in that lapses at once, not a fake clock moved past the
+      // lapse: a fake clock reaches the workspace's local records copy too,
+      // where moving it ends the time limit of a folder operation under way
+      // at once, and the folder reads as held up for the tests after.
       const begun = (
         await beginMcpOAuth({
+          lapseMs: 0,
           redirectUrl: LOOPBACK,
           relayRedirectUrl,
           relayTokenUrl,
@@ -481,7 +484,6 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       if (begun.alreadyConnected) {
         throw new Error("Expected a sign-in to start");
       }
-      await vi.advanceTimersByTimeAsync(PENDING_FLOW_TTL_MS);
       await vi.waitFor(async () => {
         expect(
           await getWorkspaceConfig().apps.connections.get(setUp.slug),
@@ -502,7 +504,6 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       ).toMatch(/No pending sign-in/);
     } finally {
       stop();
-      vi.useRealTimers();
     }
   });
 
@@ -531,10 +532,11 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       });
     });
 
-    async function begin() {
+    async function begin(lapseMs?: number) {
       const update = appUpdate((await loadApp(slug))._unsafeUnwrap());
       const begun = (
         await beginMcpOAuth({
+          lapseMs,
           opensIn: "external",
           redirectUrl: LOOPBACK,
           relayRedirectUrl,
@@ -619,17 +621,12 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     });
 
     it("changes nothing when nobody finishes it", async () => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      try {
-        await begin();
-        await vi.advanceTimersByTimeAsync(PENDING_FLOW_TTL_MS);
-        await vi.waitFor(() => {
-          expect(endedAppUpdate(slug)?.ended).toBe("expired");
-        });
-        expect(await standing()).toEqual(untouched);
-      } finally {
-        vi.useRealTimers();
-      }
+      // Lapsing at once, for the reason the lapse above does.
+      await begin(0);
+      await vi.waitFor(() => {
+        expect(endedAppUpdate(slug)?.ended).toBe("expired");
+      });
+      expect(await standing()).toEqual(untouched);
     });
 
     it("leaves an app alone that moved while the sign-in was open", async () => {

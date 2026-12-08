@@ -281,9 +281,13 @@ export function GroupSidebar({
         `${well.project.id}:${well.folded === true ? "folded" : "open"}`,
     ),
     ...pinned.map((entry) => entry.group),
+    // Marked apart from the pinned wells, so a well pinned again from the
+    // end of the wells changes the key, and glides up to its place.
     ...loose.flatMap((item) =>
       item.kind === "well"
-        ? [`${item.well.project.id}:${item.well.folded ? "folded" : "open"}`]
+        ? [
+            `unpinned:${item.well.project.id}:${item.well.folded ? "folded" : "open"}`,
+          ]
         : [],
     ),
   ].join("\n");

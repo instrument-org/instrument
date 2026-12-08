@@ -19,8 +19,10 @@ export const CARD_WIDTH = 320;
  */
 export const CARD_ROOM = BESIDE_GAP;
 
-/** One step: what to do, a line more about it, and the keys that do it. */
+/** One step: what to do, the keys that do it, a few quieter words on the same line, and a line more about it. */
 interface StepLine {
+  /** A few words more on the step's own line, with their own comma where they follow one. */
+  after?: string;
   detail?: string;
   /** The keys of a shortcut the app's maker documents, held key first. */
   keys?: string[];
@@ -54,8 +56,27 @@ function escapeHtml(text: string) {
     .replaceAll('"', "&quot;");
 }
 
-/** A view's own part of the card, under its head. `mark` is the app's icon as an image, or nothing. */
-function bodyOf(view: StepsView, mark: string) {
+/** A step's quieter words, a space after the step unless they open with their own comma. */
+function afterOf(after: string) {
+  return `<span class="after">${/^[,.;:]/.test(after) ? "" : " "}${escapeHtml(after)}</span>`;
+}
+
+/**
+ * The head of a card that stands beside another app, whose icon is
+ * `beside`: both apps' icons with arrows between them, which a done view
+ * turns into a check on a line joining the two, over the card's title.
+ */
+function pairHead(title: string, mark: string, beside: string) {
+  return `<header class="pair"><a href="${ACTION_SCHEME}close" draggable="false" aria-label="Close">×</a><div class="icons">${mark}<span class="between"><svg class="arrows" viewBox="0 0 16 16"><path d="M2.5 5.25h11m-2.75-2.75 2.75 2.75-2.75 2.75M13.5 10.75h-11m2.75-2.75L2.5 10.75l2.75 2.75"/></svg><span class="join"></span><span class="tick"><svg viewBox="0 0 16 16"><path d="M4.4 8.4l2.4 2.4 4.8-5.3"/></svg></span></span><img src="${beside}" alt=""></div><p class="title">${escapeHtml(title)}</p></header>`;
+}
+
+/** What a view's head says: its title, or under the two icons what is done, as a heading with no full stop. */
+function headingOf(view: StepsView, isPaired: boolean) {
+  return isPaired && "done" in view ? view.done.replace(/\.$/, "") : view.title;
+}
+
+/** A view's own part of the card, under its head. `mark` is the app's icon as an image, or nothing; under the two icons a done view is its button alone, the head saying the rest. */
+function bodyOf(view: StepsView, mark: string, isPaired: boolean) {
   if ("steps" in view) {
     return `<ol>${view.steps
       .map(
@@ -64,7 +85,7 @@ function bodyOf(view: StepsView, mark: string) {
             step.keys?.length
               ? `<kbd>${step.keys.map(escapeHtml).join(" ")}</kbd>`
               : ""
-          }</p>${step.detail ? `<p class="detail">${escapeHtml(step.detail)}</p>` : ""}</div></li>`,
+          }${step.after ? afterOf(step.after) : ""}</p>${step.detail ? `<p class="detail">${escapeHtml(step.detail)}</p>` : ""}</div></li>`,
       )
       .join("")}</ol>`;
   }
@@ -75,7 +96,7 @@ function bodyOf(view: StepsView, mark: string) {
       `<b>${mark}${escapeHtml(APP_NAME)}</b>`,
     )}</p>`;
   }
-  return `<p class="done"><span class="check"><svg viewBox="0 0 16 16"><path d="M4.4 8.4l2.4 2.4 4.8-5.3"/></svg></span>${escapeHtml(view.done)}</p>${
+  return `${isPaired ? "" : `<p class="done"><span class="check"><svg viewBox="0 0 16 16"><path d="M4.4 8.4l2.4 2.4 4.8-5.3"/></svg></span>${escapeHtml(view.done)}</p>`}${
     view.button
       ? `<a class="button" href="${ACTION_SCHEME}${encodeURIComponent(view.button.action)}" draggable="false">${escapeHtml(view.button.label)}</a>`
       : ""
@@ -90,9 +111,19 @@ function bodyOf(view: StepsView, mark: string) {
  */
 export function page(
   view: StepsView,
-  { icon, isDraggable }: { icon: string; isDraggable: boolean },
+  {
+    beside,
+    icon,
+    isDraggable,
+  }: {
+    /** The icon of the app the card stands beside, which puts both apps' icons on top. */
+    beside?: string;
+    icon: string;
+    isDraggable: boolean;
+  },
 ) {
   const mark = icon ? `<img src="${icon}" alt="">` : "";
+  const isPaired = Boolean(beside && icon);
   return `<!doctype html>
 <html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
@@ -101,12 +132,14 @@ export function page(
 /* The brand colors are the app's own brand-500, 600 and 700. */
 :root { color-scheme: dark; --bg: #2b2b2d; --edge: #48484b; --fg: #f5f5f7; --muted: #a1a1a6; --chip: rgb(255 255 255 / .12); --brand: #0b6056; --brand-over: #0e7869; --brand-pressed: #0a4a42; }
 html, body { margin: 0; background: transparent; color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-user-select: none; user-select: none; cursor: default; }
-main { position: relative; margin: ${CARD_ROOM}px; padding-bottom: 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--bg); box-shadow: 0 3px 11px rgb(0 0 0 / .3); }
+main { position: relative; margin: ${CARD_ROOM}px; padding-bottom: 12px; border: 1px solid var(--edge); border-radius: 16px; background: var(--bg); box-shadow: 0 3px 11px rgb(0 0 0 / .3); }
+/* A box of steps, and a button under the two icons, sit 8px in on every side. */
+main:has(ol), main.paired { padding-bottom: 8px; }
 body:not([data-arrive]) main { opacity: 0; }
 /* The tail is one shape with the card: the card's color over the card's edge where they meet, and the same edge on its two outer sides. */
-main::before { content: ""; position: absolute; top: 15px; width: 12px; height: 12px; background: var(--bg); transform: rotate(45deg); display: none; }
-body[data-tail="left"] main::before { display: block; left: -7px; border-left: 1px solid var(--edge); border-bottom: 1px solid var(--edge); }
-body[data-tail="right"] main::before { display: block; right: -7px; border-right: 1px solid var(--edge); border-top: 1px solid var(--edge); }
+main::before { content: ""; position: absolute; top: 24px; width: 14px; height: 14px; background: var(--bg); transform: rotate(45deg); display: none; }
+body[data-tail="left"] main::before { display: block; left: -8px; border-left: 1px solid var(--edge); border-bottom: 1px solid var(--edge); border-bottom-left-radius: 4px; }
+body[data-tail="right"] main::before { display: block; right: -8px; border-right: 1px solid var(--edge); border-top: 1px solid var(--edge); border-top-right-radius: 4px; }
 header { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 8px 6px 12px; ${isDraggable ? "-webkit-app-region: drag;" : ""} }
 header img { flex: none; width: 18px; height: 18px; }
 .title { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -114,14 +147,37 @@ header a { display: grid; place-items: center; flex: none; width: 22px; height: 
 header a:hover { background: var(--chip); color: var(--fg); }
 header a:active { background: rgb(255 255 255 / .2); }
 p { margin: 0; }
-ol { list-style: none; margin: 0; padding: 2px 12px 0; display: flex; flex-direction: column; gap: 8px; }
-li { display: flex; gap: 10px; }
-li > div { flex: 1; min-width: 0; }
-.number { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--chip); color: var(--muted); font-size: 10px; font-weight: 600; }
-.step { display: flex; align-items: baseline; gap: 8px; font-weight: 600; }
-.step span { flex: 1; min-width: 0; }
-kbd { flex: none; padding: 0 5px; border-radius: 4px; background: var(--chip); color: var(--fg); font: 500 11px/16px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+/* The steps are in a box of their own, its corners the card's less the 8px between them, joined by a line down through their numbers. */
+ol { list-style: none; margin: 6px 8px 0; padding: 12px; border-radius: 8px; background: rgb(255 255 255 / .035); display: flex; flex-direction: column; }
+.paired ol { margin-top: 16px; }
+li { position: relative; display: flex; gap: 10px; padding-bottom: 10px; }
+li:last-child { padding-bottom: 0; }
+li:not(:last-child)::before { content: ""; position: absolute; top: 20px; bottom: 0; left: 9.5px; width: 1px; background: rgb(255 255 255 / .16); }
+li > div { flex: 1; min-width: 0; padding-top: 1px; }
+.number { position: relative; display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #4a4a4d; color: #d1d1d6; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.step { font-weight: 500; }
+kbd { display: inline-block; margin-left: 6px; padding: 2px 6px; border-radius: 5px; background: var(--chip); color: var(--fg); font: 500 11px/14px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; vertical-align: 1px; }
+.after { color: var(--muted); font-weight: 400; }
 .detail { color: var(--muted); }
+/* Beside another app, both apps' icons are on top with the title under them. */
+header.pair { display: block; padding: 20px 12px 0; text-align: center; }
+header.pair a { position: absolute; top: 10px; right: 10px; }
+.icons { display: flex; align-items: center; justify-content: center; }
+header.pair .icons img { width: 40px; height: 40px; }
+/* The room between the icons, 4px clear of each: 24px for the arrows, 56px for the line that joins them once done. */
+.between { position: relative; display: grid; place-items: center; width: 24px; height: 24px; margin: 0 4px; }
+main[data-done] .between { width: 56px; }
+.arrows { position: absolute; width: 16px; height: 16px; color: var(--muted); }
+.arrows path { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.join { position: absolute; inset: 50% 0 auto; height: 2px; margin-top: -1px; border-radius: 1px; background: linear-gradient(90deg, #17796b66, #17796b 30%, #17796b 70%, #17796b66); }
+.tick { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--brand-over); color: #fff; box-shadow: 0 0 0 2px var(--bg); }
+.tick svg { width: 16px; height: 16px; }
+.tick path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+main:not([data-done]) .join { opacity: 0; transform: scaleX(0); }
+main:not([data-done]) .tick { opacity: 0; transform: scale(.4); }
+main[data-done] .arrows { opacity: 0; }
+header.pair .title { margin-top: 12px; overflow: visible; white-space: normal; font-size: 14px; }
+.paired a.button { margin: 16px 8px 0; border-radius: 8px; }
 .line { padding: 2px 12px 0; }
 .line b { font-weight: 600; white-space: nowrap; }
 .line img { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
@@ -154,14 +210,23 @@ a, img { -webkit-user-drag: none; }
   .turning .check { animation: check-pop .3s ease-out .16s both; }
   .turning .check path { animation: tick-draw .35s ease-out .32s both; }
   .turning a.button { animation: button-up .26s ease-out .76s both; }
+  /* Once done the icons ease apart with a slight overshoot, the arrows fade, the line grows from its middle and the check pops in. */
+  .between { transition: width .4s cubic-bezier(.3, 1.45, .6, 1); }
+  .arrows { transition: opacity .15s linear; }
+  .join { transition: opacity .2s ease-out .05s, transform .35s ease-out .05s; }
+  .tick { transition: opacity .15s ease-out .12s, transform .3s cubic-bezier(.3, 1.6, .6, 1) .12s; }
 }
 @media (prefers-reduced-motion: reduce) {
   .was { display: none; }
 }
 </style></head>
-<body><main>
-<header>${mark}<p class="title">${escapeHtml(view.title)}</p><a href="${ACTION_SCHEME}close" draggable="false" aria-label="Close">×</a></header>
-<div class="body">${bodyOf(view, mark)}</div>
+<body><main${isPaired ? ' class="paired"' : ""}${"done" in view ? " data-done" : ""}>
+${
+  isPaired && beside
+    ? pairHead(headingOf(view, true), mark, beside)
+    : `<header>${mark}<p class="title">${escapeHtml(view.title)}</p><a href="${ACTION_SCHEME}close" draggable="false" aria-label="Close">×</a></header>`
+}
+<div class="body">${bodyOf(view, mark, isPaired)}</div>
 </main></body></html>`;
 }
 
@@ -174,8 +239,13 @@ export const TURN_MS = 1100;
  * card changes height. It answers with the card's height once it has turned.
  * The words are drawn as text, as the page's own are.
  */
-export function turnScript(view: StepsView, { icon }: { icon: string }) {
+export function turnScript(
+  view: StepsView,
+  { beside, icon }: { beside?: string; icon: string },
+) {
   const mark = icon ? `<img src="${icon}" alt="">` : "";
+  const isPaired = Boolean(beside && icon);
+  const heading = headingOf(view, isPaired);
   return `(() => {
   const main = document.querySelector("main");
   const was = main.querySelector(".body");
@@ -183,12 +253,13 @@ export function turnScript(view: StepsView, { icon }: { icon: string }) {
   const from = was.getBoundingClientRect().height;
   // The steps came in one after another under "first", and would again on being moved.
   document.body.dataset.arrive = "again";
-  main.querySelector(".title").textContent = ${JSON.stringify(view.title)};
+  main.querySelector(".title").textContent = ${JSON.stringify(heading)};
   document.title = ${JSON.stringify(view.title)};
+  main.toggleAttribute("data-done", ${JSON.stringify("done" in view)});
   const body = document.createElement("div");
   body.className = "body turning";
   const now = document.createElement("div");
-  now.innerHTML = ${JSON.stringify(bodyOf(view, mark))};
+  now.innerHTML = ${JSON.stringify(bodyOf(view, mark, isPaired))};
   body.append(now);
   was.replaceWith(body);
   was.className = "was";

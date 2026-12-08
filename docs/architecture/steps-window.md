@@ -8,9 +8,11 @@ A frameless, transparent window of the main process, dark in either appearance, 
 
 | View | Shows | Used for |
 | --- | --- | --- |
-| `steps` | numbered lines, each with a second line of detail and its keys where it has them | several things to do in the other app |
+| `steps` | numbered lines in a box of their own, joined by a line through the numbers, each with its keys and a few quieter words beside it, or a second line of detail, where it has them | several things to do in the other app |
 | `line` | one sentence | one thing to do, a switch in a settings pane above all |
 | `done` | a check, a sentence and one button | the watch answered that the steps are done |
+
+A caller that has the other app's icon passes it (`besideIcon`), and the card then opens with both apps' icons on top, arrows between them, and its title under them. Its done view moves the icons apart, joins them with a line and a check, says what is done in place of the title, and keeps only the button below. So far only an extension's desktop app has an icon to pass, the extension's own.
 
 Its page has no script of its own: a `data:` page under `default-src 'none'`, each button a `steps:` link main reads in `will-navigate` and never follows ([`steps-window-page.ts`](../../apps/studio/src/electron-main/windows/steps-window-page.ts)). The page is loaded once, for the card's first view. Main reaches into it for four things: the card's height, which side its tail is on, marking it as it comes up, and turning it into its next view (`turnScript`).
 
@@ -34,7 +36,7 @@ The motion is the page's own CSS, started by main, and all of it is off under th
 
 - **Coming up.** The page shows nothing until main marks its body with `data-arrive`, two animation frames after it shows the window: marked any sooner, the arrival runs before the window has a frame on screen. The card comes down 12 px into place as it fades in, then its steps come in one after another, each from just above. A card that returns with its app is marked `again` and only settles: the steps are already there.
 - **Another window of the app.** When the app's front window is another of its windows than a look ago (`isAnotherWindow`: its Settings opened over its main window), the card glides across to it, its window moved every 16 ms for 340 ms (`glideAt`). A window that is dragged or resized is followed at once, with no glide.
-- **A new view.** The card turns into its next view in place, with no page load in between: the view before fades out under the new one while the card takes its new height, and in the done view the check pops, its tick is drawn, and the button comes up last. The window itself changes height once: before a taller view grows into it, and after a shorter one has shrunk (`TURN_MS`). Where the new height moves the card (inside a window's corner, at the screen's foot) it glides there.
+- **A new view.** The card turns into its next view in place, with no page load in between: the view before fades out under the new one while the card takes its new height, and in the done view the check pops, its tick is drawn, and the button comes up last (under the two icons, they ease apart as the line between them grows and its check pops in). The window itself changes height once: before a taller view grows into it, and after a shorter one has shrunk (`TURN_MS`). Where the new height moves the card (inside a window's corner, at the screen's foot) it glides there.
 
 One card is up at a time: opening one closes the one before it. It belongs to the app window it was opened from and closes with it, and it is not put up at all from a window an agent drives off screen.
 

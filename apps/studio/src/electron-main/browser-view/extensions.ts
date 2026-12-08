@@ -1133,10 +1133,18 @@ export async function openExtensionDesktopApp(
   }
   const title = `Connect ${desktopApp.name}`;
   const bundleId = desktopAppBundleIdOf(id);
+  // The extension's own icon stands for its app on the card.
+  const extension = enabled?.session.extensions.getExtension(id);
+  const words = ManifestWordsSchema.safeParse(extension?.manifest);
+  const besideIcon =
+    extension && words.success
+      ? await readExtensionIcon(extension.path, words.data.icons)
+      : null;
   const card = openStepsWindow(
     { steps, title },
     {
       ...(bundleId !== undefined && { beside: { bundleId } }),
+      ...(besideIcon && { besideIcon }),
       onAction: (action) => {
         if (action === "back") {
           card?.close();

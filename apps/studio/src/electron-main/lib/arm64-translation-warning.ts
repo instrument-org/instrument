@@ -10,11 +10,13 @@ interface RuntimeEnvironment {
 }
 
 // Mac only: Windows has no arm64 build to point people to, so Windows on Arm
-// runs the x64 build under emulation by design.
+// runs the x64 build under emulation by design. The Intel build's smoke test
+// runs on an Apple silicon runner, under Rosetta, and skips it.
 export function shouldShowARM64TranslationWarning(
   environment: RuntimeEnvironment,
 ): boolean {
   return (
+    process.env.SKIP_ARM64_TRANSLATION_WARNING !== "true" &&
     environment.isPackaged &&
     environment.platform === "darwin" &&
     environment.arch === "x64" &&

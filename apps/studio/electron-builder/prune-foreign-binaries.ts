@@ -10,7 +10,7 @@
 // separate compile step is needed.
 
 import { Arch } from "electron-builder";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
 import type { ElectronPlatform } from "./paths";
@@ -34,11 +34,18 @@ export function pruneForeignBinaries({
     return [];
   }
 
-  return prunePnpmReflink({
-    arch: resolvedArch,
-    platform: platformName,
-    unpackedDir,
-  });
+  return [
+    ...prunePnpmReflink({
+      arch: resolvedArch,
+      platform: platformName,
+      unpackedDir,
+    }),
+    ...pruneOtherTargetPackages({
+      arch: resolvedArch,
+      platform: platformName,
+      unpackedDir,
+    }),
+  ];
 }
 
 function archName(arch: Arch): string | undefined {
@@ -99,4 +106,61 @@ function prunePnpmReflink({
     removed.push(entry);
   }
   return removed;
+}
+
+// A build for another arch than the host's (the Intel Mac build on an Apple
+// silicon runner) installs both arches' platform packages, such as
+// `@vscode/ripgrep-darwin-arm64` beside `-darwin-x64`. Drop each top-level
+// unpacked package whose `os` or `cpu` field leaves out the build's target.
+function pruneOtherTargetPackages({
+  arch,
+  platform,
+  unpackedDir,
+}: {
+  arch: string;
+  platform: ElectronPlatform;
+  unpackedDir: string;
+}) {
+  const nodeModules = path.join(unpackedDir, "node_modules");
+  if (!existsSync(nodeModules)) {
+    return [];
+  }
+  const packages = readdirSync(nodeModules).flatMap((entry) =>
+    entry.startsWith("@")
+      ? readdirSync(path.join(nodeModules, entry)).map(
+          (name) => `${entry}/${name}`,
+        )
+      : [entry],
+  );
+  const removed: string[] = [];
+  for (const name of packages) {
+    const manifestPath = path.join(nodeModules, name, "package.json");
+    if (!existsSync(manifestPath)) {
+      continue;
+    }
+    // JSON.parse returns `any`; only the two fields npm defines are read.
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      cpu?: unknown;
+      os?: unknown;
+    };
+    if (allows(manifest.os, platform) && allows(manifest.cpu, arch)) {
+      continue;
+    }
+    rmSync(path.join(nodeModules, name), { force: true, recursive: true });
+    removed.push(name);
+  }
+  return removed;
+}
+
+/** npm's reading of a package's `os` or `cpu` list, `!` entries included. */
+function allows(list: unknown, value: string) {
+  if (!Array.isArray(list)) {
+    return true;
+  }
+  const entries = list.filter((entry) => typeof entry === "string");
+  if (entries.includes(`!${value}`)) {
+    return false;
+  }
+  const allowed = entries.filter((entry) => !entry.startsWith("!"));
+  return allowed.length === 0 || allowed.includes(value);
 }

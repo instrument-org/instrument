@@ -156,6 +156,8 @@ declare namespace NodeJS {
       SIGNTOOL_PATH: string | undefined;
       /** Smoke test only: read Safe Storage without the keychain guide, which an unsigned build would put up on every relaunch. */
       SKIP_KEYCHAIN_GUIDE: string | undefined;
+      /** Smoke test only: launch an x64 Mac build under Rosetta without the dialog that says so. */
+      SKIP_ARM64_TRANSLATION_WARNING: string | undefined;
       SKIP_MOVE_TO_APPLICATIONS: string | undefined;
       SKIP_ONBOARDING: string | undefined;
       /** Smoke test only: a packaged app's output folder to test instead of building one. */

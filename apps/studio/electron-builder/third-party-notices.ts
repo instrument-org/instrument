@@ -177,14 +177,33 @@ export function listAsarPackages(asarPath: string) {
       continue;
     }
     // The archive is read in the platform's own separators, as it lists them.
+    const manifest = extractUnlessPruned(asarPath, entry.replace(/^[\\/]/, ""));
+    if (manifest === undefined) {
+      continue;
+    }
     const { name, version } = JSON.parse(
-      extractFile(asarPath, entry.replace(/^[\\/]/, "")).toString("utf8"),
+      manifest.toString("utf8"),
     ) as PackageJson; // A package's own manifest.
     if (name && version) {
       packages.push({ name, version });
     }
   }
   return packages;
+}
+
+/**
+ * A file in the archive, or `undefined` for one it lists as unpacked that
+ * afterPack pruned from `app.asar.unpacked` (prune-foreign-binaries.ts).
+ */
+function extractUnlessPruned(asarPath: string, entry: string) {
+  try {
+    return extractFile(asarPath, entry);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 /**

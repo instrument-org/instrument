@@ -43,6 +43,7 @@ import { verifyRipgrepBinary } from "./verify-ripgrep";
 import { verifySeatbeltHelper } from "./verify-seatbelt-helper";
 import { expectedUutils, verifyUutilsDir } from "./verify-uutils";
 import { verifyUvBinary } from "./verify-uv";
+import { machOFilesMissingArch } from "./verify-mac-archs";
 
 export function runAfterPack(context: AfterPackContext) {
   pruneForeignPackagedBinaries(context);
@@ -54,6 +55,7 @@ export function runAfterPack(context: AfterPackContext) {
   verifyPackagedPnpm(context);
   verifyPackagedFfmpeg(context);
   verifyPackagedMacBridge(context);
+  verifyPackagedMacArchs(context);
   dropAppIconFromDocumentTypes(context);
   writePackagedLicenses(context);
 }
@@ -275,6 +277,30 @@ function verifyPackagedMacBridge(context: AfterPackContext) {
   }
   console.log(
     `afterPack: verified ${keychainCheck} (${statSync(keychainCheck).size} bytes)`,
+  );
+}
+
+/**
+ * Every Mach-O file in the app runs on the Mac it is built for, which the
+ * checks that execute a binary cannot say when the host runs both arches.
+ */
+function verifyPackagedMacArchs(context: AfterPackContext) {
+  if (context.electronPlatformName !== "darwin") {
+    return;
+  }
+  const arch = Arch[context.arch];
+  const appPath = path.join(
+    context.appOutDir,
+    `${context.packager.appInfo.productFilename}.app`,
+  );
+  const { checked, missing } = machOFilesMissingArch(appPath, arch);
+  if (missing.length > 0) {
+    throw new Error(
+      `These Mach-O files in the ${arch} app have no ${arch} slice: ${missing.join(", ")}. Something downloaded or built them for the build host; package each from a copy made for ${arch}.`,
+    );
+  }
+  console.log(
+    `afterPack: verified all ${checked} Mach-O files have a ${arch} slice`,
   );
 }
 

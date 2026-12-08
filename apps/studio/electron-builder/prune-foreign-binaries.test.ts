@@ -68,6 +68,36 @@ describe("pruneForeignBinaries", () => {
     `);
   });
 
+  it("drops top-level packages whose os or cpu leaves out the target", () => {
+    const unpackedDir = mkdtempSync(path.join(tmpdir(), "prune-unpacked-"));
+    const manifests: Record<string, object> = {
+      "@vscode/ripgrep-darwin-arm64": { cpu: ["arm64"], os: ["darwin"] },
+      "@vscode/ripgrep-darwin-x64": { cpu: ["x64"], os: ["darwin"] },
+      "@vscode/ripgrep-linux-x64": { cpu: ["x64"], os: ["linux"] },
+      "not-on-x64": { cpu: ["!x64"] },
+      plain: {},
+    };
+    for (const [name, fields] of Object.entries(manifests)) {
+      const dir = path.join(unpackedDir, "node_modules", name);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, "package.json"), JSON.stringify(fields));
+    }
+
+    const removed = pruneForeignBinaries({
+      arch: Arch.x64,
+      platformName: "darwin",
+      unpackedDir,
+    }).sort();
+
+    expect(removed).toMatchInlineSnapshot(`
+        [
+          "@vscode/ripgrep-darwin-arm64",
+          "@vscode/ripgrep-linux-x64",
+          "not-on-x64",
+        ]
+      `);
+  });
+
   it("returns the list of removed package names", () => {
     const { unpackedDir } = makeUnpackedFixture();
 

@@ -15,6 +15,7 @@ const extension = {
   name: "1Password",
   notWorking: null,
   pinned: true,
+  stepsCardUp: false,
   unsupported: [],
   update: null,
   version: "8.12.48",

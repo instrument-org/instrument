@@ -20,6 +20,7 @@ const PASSWORDS: BrowserExtension = {
   name: "Passwords",
   notWorking: null,
   pinned: false,
+  stepsCardUp: false,
   unsupported: [],
   update: null,
   version: "1.0",
@@ -38,6 +39,7 @@ vi.mock("./ad-blocking", () => ({
     offSites: [],
     on: true,
     pinned: true,
+    stepsCardUp: false,
     setPinned: setAdBlockingPinned,
   }),
 }));

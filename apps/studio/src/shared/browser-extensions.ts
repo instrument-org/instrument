@@ -24,6 +24,8 @@ export const BrowserExtensionSchema = z.object({
   withoutDesktopApp: z.boolean(),
   /** Whether its button is in the browser's row. */
   pinned: z.boolean(),
+  /** Whether the card of steps for connecting its desktop app is up. */
+  stepsCardUp: z.boolean(),
   /** Its features that will not work in the in-app browser, in a person's words. */
   unsupported: z.array(z.string()),
   /** A newer version that asks for more than the person agreed to, in lines of what is new. */

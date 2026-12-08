@@ -1,6 +1,7 @@
 import {
   acceptExtensionUpdate,
   answerExtensionInstall,
+  closeExtensionDesktopAppSteps,
   listBrowserExtensions,
   openExtensionDesktopApp,
   recheckExtensionConnections,
@@ -95,6 +96,13 @@ const closeSidePanel = base
     closeExtensionSidePanel(input.targetId);
   });
 
+/** Closes the card of steps beside an extension's desktop app, for Cancel while the window waits on it. */
+const closeDesktopAppSteps = base
+  .input(z.object({ id: z.string() }))
+  .handler(({ input }) => {
+    closeExtensionDesktopAppSteps(input.id);
+  });
+
 const openDesktopApp = base
   .input(z.object({ id: z.string() }))
   .handler(async ({ context, input }) => {
@@ -143,6 +151,7 @@ const setWithoutDesktopApp = base
 export const browserExtensions = {
   acceptUpdate,
   answerInstall,
+  closeDesktopAppSteps,
   closeSidePanel,
   events,
   live,

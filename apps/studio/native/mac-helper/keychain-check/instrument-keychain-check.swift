@@ -28,7 +28,9 @@
 // Prints one line per keychain call with its OSStatus, then a `restore:`
 // line (restored, nothing-to-restore or failed) and last an `item:` line:
 // readable, missing, asks (the item is there and reading it would ask), or
-// failed. Exits 0; bad arguments exit 2.
+// failed. After `asks` it says why: the app's signature and the apps the
+// item trusts, each with whether this app meets it. Exits 0; bad arguments
+// exit 2.
 
 import Foundation
 import Security
@@ -219,9 +221,100 @@ func probeMain() -> String {
   }
 }
 
+/// The app bundle this helper sits in (`Contents/MacOS/<helper>`).
+func appBundle() -> URL {
+  let helper = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])
+  return helper.resolvingSymlinksInPath()
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+}
+
+/// Whether `code`'s whole signature holds, resources and nested code included,
+/// or "unknown" past `seconds`, so a slow disk can't hold the launch.
+func signatureCheck(_ code: SecStaticCode, seconds: Double) -> String {
+  var status: OSStatus?
+  let done = DispatchSemaphore(value: 0)
+  DispatchQueue.global().async {
+    let flags = SecCSFlags(rawValue: kSecCSCheckNestedCode | kSecCSStrictValidate | kSecCSCheckAllArchitectures)
+    status = SecStaticCodeCheckValidity(code, flags, nil)
+    done.signal()
+  }
+  guard done.wait(timeout: .now() + seconds) == .success, let status else { return "unknown (timed out)" }
+  return status == errSecSuccess ? "valid" : "invalid, \(describe(status))"
+}
+
+/// The requirement a trusted app was recorded with. Security.framework
+/// exports it but its header is private, so it is looked up at run time.
+typealias CopyRequirement = @convention(c) (SecTrustedApplication, UnsafeMutablePointer<SecRequirement?>) -> OSStatus
+let copyRequirement = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "SecTrustedApplicationCopyRequirement")
+  .map { unsafeBitCast($0, to: CopyRequirement.self) }
+
+/// Why the item would ask: this app's signature as the keychain sees it, and
+/// each app the item lets decrypt without asking, by the requirement it was
+/// recorded with (a designated requirement holds across updates, a `cdhash`
+/// only for one build) and whether this app meets it. Reads no password.
+func describeTrust() {
+  var staticCode: SecStaticCode?
+  guard report("SecStaticCodeCreateWithPath", SecStaticCodeCreateWithPath(appBundle() as CFURL, [], &staticCode)) == errSecSuccess,
+    let code = staticCode
+  else { return }
+  var info: CFDictionary?
+  SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
+  let signing = info as? [String: Any] ?? [:]
+  let cdhash = (signing[kSecCodeInfoUnique as String] as? Data)?.map { String(format: "%02x", $0) }.joined() ?? "none"
+  print("app: identifier \(signing[kSecCodeInfoIdentifier as String] as? String ?? "none"), team \(signing[kSecCodeInfoTeamIdentifier as String] as? String ?? "none"), cdhash \(cdhash)")
+  print("app signature: \(signatureCheck(code, seconds: 2))")
+
+  var ref: SecKeychainItem?
+  guard report("SecKeychainFindGenericPassword(\(mainService), no data)", SecKeychainFindGenericPassword(
+    nil, UInt32(mainService.utf8.count), mainService, UInt32(account.utf8.count), account, nil, nil, &ref)) == errSecSuccess,
+    let ref
+  else { return }
+  var accessRef: SecAccess?
+  guard report("SecKeychainItemCopyAccess", SecKeychainItemCopyAccess(ref, &accessRef)) == errSecSuccess, let access = accessRef else { return }
+  for acl in SecAccessCopyMatchingACLList(access, kSecACLAuthorizationDecrypt) as? [SecACL] ?? [] {
+    var apps: CFArray?
+    var description: CFString?
+    var prompt = SecKeychainPromptSelector()
+    guard SecACLCopyContents(acl, &apps, &description, &prompt) == errSecSuccess else { continue }
+    guard let trusted = apps as? [SecTrustedApplication] else {
+      print("trusted: any app")
+      continue
+    }
+    for app in trusted {
+      var data: CFData?
+      SecTrustedApplicationCopyData(app, &data)
+      let path = (data as Data?).map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } ?? "(no path)"
+      var requirement: SecRequirement?
+      var text: CFString?
+      guard let copyRequirement, copyRequirement(app, &requirement) == errSecSuccess, let requirement,
+        SecRequirementCopyString(requirement, [], &text) == errSecSuccess, let text
+      else {
+        print("trusted: \(path) (requirement unreadable)")
+        continue
+      }
+      let meets = SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), requirement) == errSecSuccess
+      print("trusted: \(path), \(meets ? "matches this app" : "doesn't match"): \(text)")
+    }
+  }
+  for acl in SecAccessCopyMatchingACLList(access, kSecACLAuthorizationPartitionID) as? [SecACL] ?? [] {
+    var apps: CFArray?
+    var description: CFString?
+    var prompt = SecKeychainPromptSelector()
+    guard SecACLCopyContents(acl, &apps, &description, &prompt) == errSecSuccess, let description else { continue }
+    // The description is a property list, hex-encoded.
+    let hex = Array(String(description).utf8)
+    let bytes = stride(from: 0, to: hex.count - 1, by: 2).compactMap { UInt8(String(decoding: hex[$0...$0 + 1], as: UTF8.self), radix: 16) }
+    let plist = try? PropertyListSerialization.propertyList(from: Data(bytes), format: nil) as? [String: Any]
+    let partitions = plist?["Partitions"] as? [String]
+    print("partitions: \(partitions?.joined(separator: ", ") ?? String(description))")
+  }
+}
+
 // A stash is rare, so the usual launch checks for one by its attributes
 // alone, and only reads it when it is there.
 let restored = exists(stashService) ? restoreFromStash() : "nothing-to-restore"
 print("restore: \(restored)")
-print("item: \(probeMain())")
+let item = probeMain()
+print("item: \(item)")
+if item == "asks" { describeTrust() }
 exit(0)

@@ -64,6 +64,11 @@ if (gotTheLock) {
         console.error("Could not show the first window early", error);
       }
       await import("./index");
+      // What the helper found about why the keychain asked, for the main
+      // log a problem report sends.
+      if (keychain?.item === "asks") {
+        console.warn(`Keychain check at launch: item asks\n${keychain.output}`);
+      }
     })
     .catch(handleBootFailure);
 } else {

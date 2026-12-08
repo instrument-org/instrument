@@ -19,9 +19,9 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
  * - `asides/devices/` and `asides/chats/`, laid out as the local copy, the
  *   folder's copy of one of this device's whole files that another build
  *   changed in the workspace folder while this one changed it too;
- * - `unsent/<id>/`, this device's files of a chat another device trashed
- *   that held what this one had not sent yet, put back into the chat if it
- *   comes back to the workspace folder.
+ * - `removed/<id>/`, the local copy of a chat another device trashed, moved
+ *   here whole, put back if the chat comes back to the workspace folder and
+ *   dropped a month after it went.
  */
 export function localRecordsLayout(machineDir: string) {
   const root = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.records);
@@ -32,6 +32,6 @@ export function localRecordsLayout(machineDir: string) {
     root,
     trashedDir: path.join(root, "trashed"),
     trashedFromFolderDir: path.join(root, "trashed-from-folder"),
-    unsentDir: path.join(root, "unsent"),
+    removedDir: path.join(root, "removed"),
   };
 }

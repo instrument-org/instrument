@@ -87,8 +87,9 @@ const DOWNLOAD_WAIT_MS = ms("50 seconds");
 const DOWNLOAD_POLL_MS = ms("500 milliseconds");
 /**
  * How long what only the workspace folder had of a chat trashed here is
- * kept for its Put Back: past the time Undo or a person puts a chat back,
- * since nothing tells the app when the Trash is emptied.
+ * kept for its Put Back, and the local copy of a chat trashed on another
+ * device for its: past the time Undo or a person puts a chat back, since
+ * nothing tells the app when the Trash is emptied.
  */
 const TRASHED_KEPT_MS = ms("30 days");
 /** How many times in a row taking a trashed chat out of the folder fails before Storage lists it. */
@@ -189,7 +190,7 @@ export function runCopier(
     sendDelayMs: options.sendDelayMs,
     steadyMs: options.steadyMs,
     takenIn: rowsUnder(rows.takenIn, "chats/"),
-    unsentDir: local.unsentDir,
+    removedDir: local.removedDir,
   });
   const kindsById = new Map(DEVICES_KINDS.map((kind) => [kind.id, kind]));
   const kindOf = (id: string): CopiedKind => {
@@ -217,19 +218,23 @@ export function runCopier(
   /** Times in a row each trashed chat's removal from the folder failed. */
   const removalsFailed = new Map<string, number>();
 
-  /** Drops what was kept of each chat trashed here that has been in the Trash past `TRASHED_KEPT_MS`. */
+  /**
+   * Drops what was kept of each chat trashed here, and the local copy moved
+   * aside of each chat trashed on another device, once it has been in the
+   * Trash past `TRASHED_KEPT_MS`.
+   */
   const forgetOldKept = async () => {
-    for (const chat of await fs.promises
-      .readdir(local.trashedFromFolderDir)
-      .catch(() => [])) {
-      const kept = path.join(local.trashedFromFolderDir, chat);
-      const stats = await fs.promises.stat(kept).catch(() => undefined);
-      if (
-        stats &&
-        Date.now() - stats.mtimeMs > TRASHED_KEPT_MS &&
-        !fs.existsSync(path.join(local.chatsDir, chat))
-      ) {
-        await fs.promises.rm(kept, { force: true, recursive: true });
+    for (const keptDir of [local.trashedFromFolderDir, local.removedDir]) {
+      for (const chat of await fs.promises.readdir(keptDir).catch(() => [])) {
+        const kept = path.join(keptDir, chat);
+        const stats = await fs.promises.stat(kept).catch(() => undefined);
+        if (
+          stats &&
+          Date.now() - stats.mtimeMs > TRASHED_KEPT_MS &&
+          !fs.existsSync(path.join(local.chatsDir, chat))
+        ) {
+          await fs.promises.rm(kept, { force: true, recursive: true });
+        }
       }
     }
   };

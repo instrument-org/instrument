@@ -38,7 +38,7 @@ Two outside readers went over the pull request that moves chat records, the sync
 
 ### F. A chat trashed on another computer loses a line this one was writing
 
-- Status: open
+- Status: fixed
 - Where: [records-copy.ts:1052](/packages/workspace/src/lib/local-records/records-copy.ts#L1052)
 - What: the copier keeps the unsent lines of a removed chat and then deletes its local copy, from another process; a line main appends between the two is lost.
 

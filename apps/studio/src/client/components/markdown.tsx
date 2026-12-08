@@ -100,6 +100,7 @@ import {
   FRONT_MATTER_ID,
   remarkFrontMatterPanel,
 } from "../lib/remark-front-matter-panel";
+import { remarkObsidianEmbeds } from "../lib/remark-obsidian-embeds";
 import { numberedListsAfterText } from "../lib/numbered-lists-after-text";
 import { splitMarkdownBlocks } from "../lib/split-markdown-blocks";
 import { cn } from "../lib/utils";
@@ -191,10 +192,11 @@ type RemarkPluginList = NonNullable<Options["remarkPlugins"]>;
 const emptyRemarkPluginList: RemarkPluginList = [];
 
 // The parse extension first, so the block is a `yaml` node by the time the
-// panel pass looks for one.
+// panel pass looks for one. A file's Obsidian image embeds are its pictures.
 const fileRemarkPlugins: RemarkPluginList = [
   remarkFrontmatter,
   remarkFrontMatterPanel,
+  remarkObsidianEmbeds,
 ];
 
 type FenceNode = NonNullable<ExtraProps["node"]>;

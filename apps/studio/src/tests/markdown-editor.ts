@@ -44,6 +44,7 @@ export async function openMarkdownEditor(
     onOpenLink,
     onStatus: vi.fn(),
     onUnsaveable: vi.fn(),
+    findImageSrc: (src) => src,
     renderFence: () => null,
     resolveSrc: (src) => src,
     root,

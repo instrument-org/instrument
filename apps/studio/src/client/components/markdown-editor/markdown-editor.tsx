@@ -385,6 +385,7 @@ function LiveDocument({
         return `<div class="md-fence" data-fence-id="${id}"></div>`;
       },
       onUnsaveable,
+      findImageSrc: imageFinder(hostPath, folder),
       resolveSrc: (src) => resolveImageSrc(src, folder),
       root,
     });
@@ -583,4 +584,49 @@ function resolveImageSrc(src: string, folder: string): string {
     }
   }
   return path === undefined ? "" : getComputerFileUrl({ hostPath: path });
+}
+
+/** How long the editor keeps where it found an image, so one in a paragraph being typed in is not looked for on every key. */
+const IMAGE_FOUND_MS = 3000;
+
+/**
+ * An image's address as `resolveImageSrc` has it, except that a path is
+ * looked for by the main process, which also looks around the file's
+ * Obsidian vault the way Obsidian does (`files.findImage`).
+ */
+function imageFinder(
+  hostPath: string,
+  folder: string,
+): (src: string) => Promise<string> | string {
+  const found = new Map<string, { at: number; url: Promise<string> }>();
+  return (src) => {
+    const resolved = resolveImageSrc(src, folder);
+    const path = resolved && !/^data:/i.test(src) ? pathOfSrc(src) : "";
+    if (!path) {
+      return resolved;
+    }
+    const kept = found.get(src);
+    if (kept && Date.now() - kept.at < IMAGE_FOUND_MS) {
+      return kept.url;
+    }
+    const url = rpcClient.files.findImage
+      .call({ file: hostPath, src: path })
+      .then(
+        (image) => getComputerFileUrl({ hostPath: image.path }),
+        () => resolved,
+      );
+    found.set(src, { at: Date.now(), url });
+    return url;
+  };
+}
+
+/** The path an image's address names, decoded, without a query or a fragment. */
+function pathOfSrc(src: string): string {
+  const path = src.replace(/[?#].*$/, "");
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    // Written unescaped, as it is.
+    return path;
+  }
 }

@@ -235,6 +235,7 @@
     "lucide-react": "^1.35.0",
     "magic-string": "0.30.21",
     "marked": "^18.2.1",
+    "micromark-util-types": "^2.0.2",
     "motion": "^14.6.0",
     "node-api-headers": "^1.9.0",
     "papaparse": "^5.5.4",

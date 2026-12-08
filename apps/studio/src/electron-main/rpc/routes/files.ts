@@ -67,6 +67,7 @@ import {
 } from "@/electron-main/lib/folder-asks";
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { pictureSize } from "@/electron-main/lib/picture-size";
+import { findImage } from "@/electron-main/lib/vault-images";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
@@ -1232,6 +1233,17 @@ const probeMediaRoute = base
   });
 
 /**
+ * Where the picture a Markdown file links as `src` (a path, decoded) is on
+ * this computer, looked for as Obsidian would when the file is in a vault
+ * (`vault-images.ts`). Only the path: the window reads the picture through
+ * the computer-file channel, as any other.
+ */
+const findImageRoute = base
+  .input(z.object({ file: HostPathSchema, src: z.string().min(1) }))
+  .output(z.object({ path: z.string() }))
+  .handler(async ({ input }) => ({ path: await findImage(input) }));
+
+/**
  * A picture's size in pixels from the head of its file (`picture-size.ts`),
  * or null for a kind not read that way, which the window measures itself.
  */
@@ -1530,6 +1542,7 @@ export const files = {
   read,
   rename,
   showInTrash,
+  findImage: findImageRoute,
   folderItemCount: folderItemCountRoute,
   folderListed: folderListedRoute,
   folderSize: folderSizeRoute,

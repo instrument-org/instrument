@@ -1,5 +1,7 @@
+import { remarkObsidianEmbeds } from "@/client/lib/remark-obsidian-embeds";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
+import { imageEmbedText } from "@/shared/obsidian-embeds";
 import { type Uploader } from "@milkdown/kit/plugin/upload";
 import { imageSchema } from "@milkdown/kit/preset/commonmark";
 import {
@@ -267,12 +269,26 @@ function readImageTags(parent: MdNode) {
 /** Reads `<img>` tags that are only a picture as pictures. */
 export const imageTags = $remark("imageTags", () => () => readImageTags);
 
-/** The image node with a width: written as an `<img>` tag when it has one. */
+/** Reads Obsidian's image embeds, `![[name.png|300]]`, as pictures. */
+export const obsidianEmbeds = $remark(
+  "obsidianEmbeds",
+  () => remarkObsidianEmbeds,
+);
+
+/**
+ * The image node with a width: written as an `<img>` tag when it has one.
+ * One read from an Obsidian embed keeps the embed as `embed` and is written
+ * back as that embed, with its new width once it is resized.
+ */
 export const imageWidth = imageSchema.extendSchema((prev) => (ctx) => {
   const base = prev(ctx);
   return {
     ...base,
-    attrs: { ...base.attrs, width: { default: null } },
+    attrs: {
+      ...base.attrs,
+      embed: { default: null },
+      width: { default: null },
+    },
     parseMarkdown: {
       match: base.parseMarkdown.match,
       runner: (state, node, type) => {
@@ -281,6 +297,7 @@ export const imageWidth = imageSchema.extendSchema((prev) => (ctx) => {
           src: typeof node.url === "string" ? node.url : "",
           title: typeof node.title === "string" ? node.title : "",
           width: typeof node.width === "number" ? node.width : null,
+          embed: typeof node.embed === "string" ? node.embed : null,
         });
       },
     },
@@ -288,6 +305,21 @@ export const imageWidth = imageSchema.extendSchema((prev) => (ctx) => {
       match: base.toMarkdown.match,
       runner: (state, node) => {
         const width = node.attrs.width as null | number;
+        const embed: unknown = node.attrs.embed;
+        const embedText =
+          typeof embed !== "string"
+            ? undefined
+            : imageEmbedText(embed, {
+                alt: String(node.attrs.alt ?? ""),
+                src: String(node.attrs.src ?? ""),
+                title: String(node.attrs.title ?? ""),
+                width,
+              });
+        if (embedText !== undefined) {
+          // As HTML, which is written as it is; as text, its brackets would be escaped.
+          state.addNode("html", undefined, embedText);
+          return;
+        }
         if (width === null) {
           base.toMarkdown.runner(state, node);
           return;
@@ -316,7 +348,9 @@ const MIN_WIDTH = 32;
  * handle gives the picture back its own size. One that does not load says
  * which file it was looking for.
  */
-export function imageView(resolveSrc: (src: string) => string) {
+export function imageView(
+  resolveSrc: (src: string) => Promise<string> | string,
+) {
   const render: NodeViewConstructor = (node, view, getPos) => {
     let current = node;
     const frame = document.createElement("span");
@@ -339,9 +373,21 @@ export function imageView(resolveSrc: (src: string) => string) {
 
     const draw = (n: PMNode) => {
       const raw = String(n.attrs.src ?? "");
+      const show = (src: string) => {
+        if (img.getAttribute("src") !== src) {
+          img.src = src;
+        }
+      };
       const src = resolveSrc(raw);
-      if (img.getAttribute("src") !== src) {
-        img.src = src;
+      if (typeof src === "string") {
+        show(src);
+      } else {
+        // Shown once found, unless the image says another picture by then.
+        void src.then((found) => {
+          if (String(current.attrs.src ?? "") === raw) {
+            show(found);
+          }
+        });
       }
       img.alt = String(n.attrs.alt ?? "");
       img.title = String(n.attrs.title ?? "");

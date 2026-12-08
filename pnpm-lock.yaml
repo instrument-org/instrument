@@ -645,6 +645,9 @@ importers:
       marked:
         specifier: ^18.2.1
         version: 18.2.1
+      micromark-util-types:
+        specifier: ^2.0.2
+        version: 2.0.2
       motion:
         specifier: ^14.6.0
         version: 14.6.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)

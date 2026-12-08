@@ -507,6 +507,7 @@ export function AppFront({
               onAskInstrument={() => {
                 askAgent(`Connect ${appMentionToken({ name, slug })}`);
               }}
+              reconnect={app !== undefined && app.neverConnected !== true}
               slug={slug}
             />
           ) : (

@@ -39,7 +39,7 @@ beforeEach(() => {
   mocks.takeStep.mockReset().mockResolvedValue();
 });
 
-it("offers only the next step's button, and takes that step when it is pressed", async () => {
+it("shows the step that is up as one line and one button, and waits where it was once pressed", async () => {
   mocks.steps.mockReturnValue([
     { index: 0, state: "done", text: "Install Notes." },
     {
@@ -58,15 +58,22 @@ it("offers only the next step's button, and takes that step when it is pressed",
   renderWithProviders(
     <AppStepsCard name="Notes" onAskInstrument={vi.fn()} slug="notes" />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Open Notes" }));
+  const open = await screen.findByRole("button", { name: "Open Notes" });
+  expect(screen.getByText("Turn on its command line.")).toBeTruthy();
+  expect(screen.queryByText("Install Notes.")).toBeNull();
+  expect(screen.queryByText("Restart Notes.")).toBeNull();
+  fireEvent.click(open);
   await waitFor(() => {
     expect(mocks.takeStep).toHaveBeenCalledWith(
       { index: 1, slug: "notes" },
       expect.anything(),
     );
   });
-  expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
-  expect(screen.getAllByRole("img", { name: "Done" })).toHaveLength(1);
+  expect(screen.getByText("Finish in Notes")).toBeTruthy();
+  expect(open).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByText("Turn on its command line.")).toBeTruthy();
+  expect(open).toHaveProperty("disabled", false);
 });
 
 it("checks the steps again when the window comes back to the front", async () => {
@@ -103,7 +110,9 @@ it("asks again with a step that has nothing to check once its Done is pressed", 
     <AppStepsCard name="Notes" onAskInstrument={vi.fn()} slug="notes" />,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Done" }));
-  await screen.findByRole("img", { name: "Done" });
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+  });
   expect(mocks.takeStep).not.toHaveBeenCalled();
 });
 

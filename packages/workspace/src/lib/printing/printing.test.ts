@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   parseJobs,
+  parseJobStates,
   parseLpoptions,
   parseLpstat,
   parseOptionList,
@@ -129,6 +130,28 @@ function letterPdf(): Uint8Array {
   out += `trailer\n<</Size ${objects.length + 1}\n/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out, "latin1");
 }
+
+describe("ipptool's finished jobs", () => {
+  it("reads how each job ended, by the id lp gave it", () => {
+    expect(
+      parseJobStates(
+        [
+          "        job-id (integer) = 13",
+          "        job-state (enum) = aborted",
+          "        job-name (nameWithoutLanguage) = labels",
+          "        job-id (integer) = 12",
+          "        job-state (enum) = completed",
+        ].join("\n"),
+        "Office_Laser",
+      ),
+    ).toEqual(
+      new Map([
+        ["Office_Laser-13", "aborted"],
+        ["Office_Laser-12", "completed"],
+      ]),
+    );
+  });
+});
 
 describe("fitToPrintableArea", () => {
   const area = {

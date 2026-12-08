@@ -6,7 +6,8 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setChatModel } from "../../lib/chat-settings";
-import { recordPrint } from "../../lib/chat/asks";
+import { changeAsk, recordPrint, thisDevice } from "../../lib/chat/asks";
+import { driveAsks } from "../../lib/chat/drive-asks";
 import { openAsks } from "../../lib/chat/open-asks";
 import { sessionOfChat } from "../../lib/record-folders";
 import {
@@ -27,7 +28,7 @@ const printer = vi.hoisted(() => ({
 }));
 vi.mock(import("../../lib/printing/print-job"), async (importOriginal) => ({
   ...(await importOriginal()),
-  jobDone: () => Promise.resolve("printed" as const),
+  jobDone: () => Promise.resolve({ result: "printed" as const }),
   sendPrint: (_chatId, _askId, _file, settings) => {
     if (printer.sendFails) {
       return Promise.reject(new Error(printer.sendFails));
@@ -163,6 +164,32 @@ describe("the print card", () => {
     });
     expect(printer.sent).toEqual([]);
     expect(printAnswersSince(before)[0]?.result).toBe("declined");
+  });
+
+  it("never sends again a Print an earlier run took and may have sent", async () => {
+    const { askId, chatId } = await chatWithCard();
+    const before = sent.length;
+    // What a crash between sending the job and writing it down leaves: the
+    // Print taken and marked as on its way, with no job.
+    const given = { at: new Date(), device: thisDevice() };
+    await changeAsk(chatId, askId, ({ ask }) =>
+      ask.kind === "print"
+        ? {
+            ...ask,
+            sending: given,
+            stage: {
+              answer: { ...given, decision: "print", kind: "print" },
+              is: "taken",
+            },
+          }
+        : undefined,
+    );
+
+    await driveAsks(chatId, context().workspaceRef);
+
+    expect(printer.sent).toEqual([]);
+    expect(printAnswersSince(before)[0]?.result).toBe("interrupted");
+    expect(await openAsks(chatId)).toEqual([]);
   });
 
   it("keeps the card up, saying why, when the job can't be sent", async () => {

@@ -7,6 +7,7 @@ import {
   type Job,
   type Paper,
   parseJobs,
+  parseJobStates,
   parseLpoptions,
   parseLpstat,
   parseOptionList,
@@ -148,6 +149,21 @@ export async function printJobs(name?: string): Promise<Job[]> {
       .toSorted((a, b) => jobNumber(b.id) - jobNumber(a.id))
       .slice(0, 5),
   ];
+}
+
+/**
+ * How each finished job on a printer ended, by job id: `completed`,
+ * `canceled` or `aborted`. `lpstat` lists all three as completed alike.
+ */
+export async function finishedJobStates(
+  name: string,
+): Promise<Map<string, string>> {
+  const text = await run("/usr/bin/ipptool", [
+    "-tv",
+    `ipp://localhost/printers/${name}`,
+    "get-completed-jobs.test",
+  ]);
+  return parseJobStates(text, name);
 }
 
 /** The number CUPS ends a job id with, counting up across every queue. */

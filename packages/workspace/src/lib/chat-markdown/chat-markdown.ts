@@ -310,7 +310,9 @@ function visibleBlock(part: SessionMessagePart.Type): string | undefined {
         case "declined":
           return `You chose not to print “${name}”.`;
         case "canceled":
-          return `You canceled printing “${name}”.`;
+          return `Printing “${name}” was canceled.`;
+        case "interrupted":
+          return `Printing “${name}” was interrupted. It may have printed.`;
         case "failed":
           return `Couldn’t print “${name}”${part.data.message ? `: ${part.data.message}` : ""}.`;
       }

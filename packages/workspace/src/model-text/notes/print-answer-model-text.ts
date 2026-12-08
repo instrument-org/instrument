@@ -22,7 +22,9 @@ export function printAnswerModelNote(
     case "declined":
       return systemNote`The user chose Don't print for ${file}: nothing printed. Leave it unless they ask again.`;
     case "canceled":
-      return systemNote`The user canceled printing ${file} while it printed${data.job ? ` (job ${data.job})` : ""}; some pages may have come out.`;
+      return systemNote`Printing ${file} was canceled while it printed${data.job ? ` (job ${data.job})` : ""}; some pages may have come out.`;
+    case "interrupted":
+      return systemNote`The app quit while sending ${file} to the printer, so it may or may not have printed. Ask the user to check the printer; don't print it again unless they ask.`;
     case "failed":
       return systemNote`Printing ${file} failed: ${data.message ?? "the printer gave no reason"}.`;
   }

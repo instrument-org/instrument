@@ -177,6 +177,32 @@ export function parseJobs(text: string, state: Job["state"]): Job[] {
     }));
 }
 
+/**
+ * How each finished job on a queue ended (`completed`, `canceled` or
+ * `aborted`), by job id as `lp` names it, from `ipptool`'s
+ * get-completed-jobs: `job-id` and `job-state` lines in turn.
+ */
+export function parseJobStates(
+  text: string,
+  queue: string,
+): Map<string, string> {
+  const states = new Map<string, string>();
+  let id: string | undefined;
+  for (const line of text.split("\n")) {
+    const job = /^\s*job-id \(integer\) = (\d+)/.exec(line)?.[1];
+    if (job) {
+      id = `${queue}-${job}`;
+      continue;
+    }
+    const state = /^\s*job-state \(enum\) = (\S+)/.exec(line)?.[1];
+    if (state && id) {
+      states.set(id, state);
+      id = undefined;
+    }
+  }
+  return states;
+}
+
 /** `lp`'s answer: the job it made, as `request id is <queue>-<n> (1 file(s))`. */
 export function parseRequestId(text: string): string | undefined {
   return /request id is (\S+)/.exec(text)?.[1];

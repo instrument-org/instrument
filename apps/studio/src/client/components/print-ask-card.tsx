@@ -547,10 +547,11 @@ export function PrintAnswerNote({
 }) {
   const name = `“${printFileName(data.file)}”`;
   const line = {
-    canceled: `You canceled printing ${name}.`,
+    canceled: `Printing ${name} was canceled.`,
     declined: `You chose not to print ${name}.`,
-    failed: `Couldn’t print ${name}.`,
+    failed: `Couldn’t print ${name}${data.message ? `: ${data.message}` : ""}.`,
     "in-dialog": `You printed ${name} from the Print dialog.`,
+    interrupted: `Printing ${name} was interrupted. It may have printed.`,
     printed: `Printed ${name}`,
   }[data.result];
   return (

@@ -1605,7 +1605,18 @@ export namespace SessionMessageDataPart {
     job: z.string().optional(),
     /** Why it failed. */
     message: z.string().optional(),
-    result: z.enum(["canceled", "declined", "failed", "in-dialog", "printed"]),
+    /**
+     * How it ended. `interrupted`: the app quit while sending the job, so
+     * it may or may not have printed.
+     */
+    result: z.enum([
+      "canceled",
+      "declined",
+      "failed",
+      "in-dialog",
+      "interrupted",
+      "printed",
+    ]),
     /** The settings it printed with, as one line. */
     settings: z.string().optional(),
   });

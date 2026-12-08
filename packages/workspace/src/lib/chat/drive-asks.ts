@@ -701,8 +701,26 @@ function startPrint(
   const given = { at: answer.at, device: answer.device };
   const run = (async () => {
     let job = ask.job;
+    if (job === undefined && sameAnswer(ask.sending, answer)) {
+      // An earlier run of the app took this Print and quit before it wrote
+      // the job down: it may have printed, so it is never sent again.
+      await changeAsk(chatId, ask.id, (now) =>
+        now.ask.stage.is === "taken"
+          ? {
+              ...now.ask,
+              stage: closedStage(printOutcome(ask, "interrupted"), given),
+            }
+          : undefined,
+      );
+      return;
+    }
     if (job === undefined) {
       const settings = answer.settings ?? ask.settings;
+      await changeAsk(chatId, ask.id, (now) =>
+        now.ask.stage.is === "taken" && now.ask.kind === "print"
+          ? { ...now.ask, sending: given }
+          : undefined,
+      );
       let sent: Awaited<ReturnType<typeof sendPrint>>;
       try {
         sent = await sendPrint(chatId, ask.id, ask.file, settings);
@@ -723,15 +741,16 @@ function startPrint(
           : undefined,
       );
     }
-    const done = await jobDone(ask.id, job.id, job.settings.printer);
+    const ended = await jobDone(ask.id, job.id, job.settings.printer);
     const { changed, id, line } = job;
     await changeAsk(chatId, ask.id, (now) =>
       now.ask.stage.is === "taken"
         ? {
             ...now.ask,
             stage: closedStage(
-              printOutcome(ask, done, {
+              printOutcome(ask, ended.result, {
                 ...(changed.length > 0 && { changed }),
+                ...(ended.message !== undefined && { message: ended.message }),
                 job: id,
                 settings: line,
               }),

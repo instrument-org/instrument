@@ -356,6 +356,12 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
       })
       .optional(),
     kind: z.literal("print"),
+    /**
+     * The Print answer whose job is on its way to the printer, written just
+     * before it is sent. A launch that finds it with no `job` can't tell
+     * whether the job went, so it never sends that answer again.
+     */
+    sending: AnswerRefSchema.optional(),
     /** How many pages the file prints to, for the card's strip. */
     pageCount: z.number().int().nonnegative(),
     /** The settings as the agent asked, which the card starts from. */

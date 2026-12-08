@@ -5,7 +5,12 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type PrintSettings } from "../../schemas/print-settings";
 import { workDir } from "../work-dir";
 import { prepare, settingsLine } from "./prepare";
-import { cancelJob, printJobs, sendToPrinter } from "./printers";
+import {
+  cancelJob,
+  finishedJobStates,
+  printJobs,
+  sendToPrinter,
+} from "./printers";
 
 /**
  * What the print card's Print does on the computer that asked: sends the
@@ -74,9 +79,17 @@ export async function sendPrint(
   };
 }
 
+/** How a job the printer is done with ended. */
+export interface JobEnd {
+  message?: string;
+  result: "canceled" | "failed" | "printed";
+}
+
 /**
- * Waits until the printer is done with a job: printed, or canceled from the
- * card. `wait` is the pause between looks, which tests replace.
+ * Waits until the printer is done with a job, then reads how CUPS ended it:
+ * printed, canceled (from the card or anywhere else), or aborted, which
+ * printed nothing whole. A job whose ending CUPS no longer reports reads as
+ * printed. `wait` is the pause between looks, which tests replace.
  */
 export async function jobDone(
   askId: string,
@@ -84,15 +97,27 @@ export async function jobDone(
   printer: string,
   wait: () => Promise<void> = () =>
     new Promise((resolve) => setTimeout(resolve, JOB_LOOK_MS)),
-): Promise<"canceled" | "printed"> {
+): Promise<JobEnd> {
   for (;;) {
     const jobs = await printJobs(printer);
     const waiting = jobs.some(
       (each) => each.id === job && each.state === "waiting",
     );
     if (!waiting) {
-      const wasCanceled = canceled.delete(askId);
-      return wasCanceled ? "canceled" : "printed";
+      const fromCard = canceled.delete(askId);
+      const ended = (
+        await finishedJobStates(printer).catch(() => new Map<string, string>())
+      ).get(job);
+      if (fromCard || ended === "canceled") {
+        return { result: "canceled" };
+      }
+      if (ended === "aborted") {
+        return {
+          message: "the printer stopped the job before it finished",
+          result: "failed",
+        };
+      }
+      return { result: "printed" };
     }
     await wait();
   }

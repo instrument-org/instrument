@@ -8,6 +8,7 @@ import {
   instrumentFolderUnchosen,
   isDirectorySync,
   type LayoutMarkStore,
+  localRecordsLayout,
   rewriteStoredPaths,
 } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
@@ -279,8 +280,37 @@ function usedBefore(userDataDir: string): boolean {
   return workspaceHasChats(defaultWorkspacePath(userDataDir));
 }
 
-/** Whether a workspace holds a chat, which a person made by using it. */
-export function workspaceHasChats(workspacePath: string): boolean {
+/**
+ * How many chats a workspace this computer has opened has here: its local
+ * copy's, in its machine folder, so the count never waits on a sync engine.
+ * None for a folder this computer has not opened as a workspace.
+ */
+export function chatsOnThisComputer(
+  userDataDir: string,
+  workspacePath: string,
+): number {
+  const entry = readRegistry(userDataDir).workspaces.find((each) =>
+    samePath(each.path, workspacePath),
+  );
+  if (!entry) {
+    return 0;
+  }
+  try {
+    return fs.readdirSync(
+      localRecordsLayout(workspaceMachineDirOf(userDataDir, entry.id)).chatsDir,
+    ).length;
+  } catch {
+    // Not opened by a build that keeps a local copy, or no chat yet.
+    return 0;
+  }
+}
+
+/**
+ * Whether a workspace holds a chat, which a person made by using it. Read
+ * in the workspace folder itself: only for the one the app keeps in its own
+ * data, on this computer's disk.
+ */
+function workspaceHasChats(workspacePath: string): boolean {
   try {
     return fs.readdirSync(workspaceLayout(workspacePath).chatsDir).length > 0;
   } catch {

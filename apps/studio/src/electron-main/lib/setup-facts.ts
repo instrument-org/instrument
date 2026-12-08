@@ -12,8 +12,8 @@ import {
 import { getNetworkStatus } from "@/electron-main/lib/network-status";
 import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import {
+  chatsOnThisComputer,
   readRegistry,
-  workspaceHasChats,
 } from "@/electron-main/lib/workspaces";
 import { workspaceTestedBefore } from "@/electron-main/lib/tested-before";
 import { createSetupAccountAnswers } from "@/electron-main/lib/setup-account-answers";
@@ -135,7 +135,7 @@ function readSetupFacts(): SetupFacts {
     ...account,
     folderSettled:
       workspace.pinned || !workspaceInAppData() || hasPendingMove(workspace.id),
-    hasChats: workspaceHasChats(workspace.path),
+    hasChats: chatsOnThisComputer(getUserDataDir(), workspace.path) > 0,
     hasWorkspace: true,
     lostFolder: null,
     testedBefore: testedBefore(workspace),

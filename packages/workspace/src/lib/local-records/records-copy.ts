@@ -71,6 +71,8 @@ export interface CopiedKind {
   mode?: "lines" | "once" | "whole";
   /** Whether its files are also in folders under `folder`, each named by its path there. */
   nested?: boolean;
+  /** Whether only this device's files are copied: sent, and never taken in from another device, for files only a phone reads. */
+  ownOnly?: boolean;
 }
 
 /** How a copy's files are grouped at the top of each side: a folder per device, or per chat. */
@@ -96,7 +98,7 @@ export interface CopiedLayout {
 }
 
 /** A folder per device, this device's own the one it writes in: `.instrument/devices/`. */
-export function devicesLayout(device: DeviceId): CopiedLayout {
+function devicesLayout(device: DeviceId): CopiedLayout {
   return {
     isGroup: (name) => DEVICE_FOLDER.test(name),
     writesIn: (group) => group === device,
@@ -777,6 +779,9 @@ export class RecordsCopy implements DevicesCopy {
       return this.#takeInOnce(file);
     }
     const own = this.#isOwnFile(group, kind, name);
+    if (kind.ownOnly && !own) {
+      return Promise.resolve("same");
+    }
     if (mode === "whole") {
       return own ? this.#takeInOwnWhole(file) : this.#takeInWhole(file);
     }
@@ -1392,7 +1397,7 @@ function wholeHash(bytes: Uint8Array): string {
  * that turned off downloading on read: macOS fails it with EDEADLK, which
  * Node names by its number.
  */
-export function isKeptError(error: unknown): boolean {
+function isKeptError(error: unknown): boolean {
   return (
     error instanceof Error &&
     (("code" in error && error.code === "EDEADLK") ||

@@ -72,10 +72,11 @@ import {
   foldChatList,
   type HeldChatList,
 } from "./chat-list-events";
-import { CHAT_LIST_FILE_NAME, startChatListFile } from "./chat-list-file";
+import { CHAT_LIST_FILE_NAME } from "../local-records/device-files";
+import { runningDevicesFolder } from "../local-records/held-copies";
+import { startChatListFile } from "./chat-list-file";
 import { bumpChatGeneration } from "../chat-generation";
 import { closeWorkspaceDb } from "../workspace-db";
-import { workspaceLayout } from "../workspace-layout";
 import { createProject } from "./projects";
 
 const running = vi.hoisted(() => {
@@ -2461,10 +2462,10 @@ describe("liveChatRows", () => {
 });
 
 describe("startChatListFile", () => {
-  /** Writes a phone's `device.json`, as the iPhone app does on first use. */
+  /** Puts a phone's `device.json` in the local copy, as the copier takes it in once the iPhone app wrote it. */
   const phoneArrives = () => {
     const phoneDir = path.join(
-      workspaceLayout(getWorkspaceConfig().rootDir).devicesDir,
+      runningDevicesFolder().devicesDir,
       "dev_P40NE111",
     );
     fs.mkdirSync(phoneDir, { recursive: true });
@@ -2480,7 +2481,7 @@ describe("startChatListFile", () => {
     await userSays(chatId, groceries, "make me a grocery list", 1);
     const config = getWorkspaceConfig();
     const file = path.join(
-      workspaceLayout(config.rootDir).devicesDir,
+      runningDevicesFolder().devicesDir,
       config.deviceId,
       CHAT_LIST_FILE_NAME,
     );
@@ -2516,7 +2517,7 @@ describe("startChatListFile", () => {
     await userSays(chatId, groceries, "make me a grocery list", 1);
     const config = getWorkspaceConfig();
     const file = path.join(
-      workspaceLayout(config.rootDir).devicesDir,
+      runningDevicesFolder().devicesDir,
       config.deviceId,
       CHAT_LIST_FILE_NAME,
     );
@@ -2560,7 +2561,7 @@ describe("startChatListFile", () => {
     await userSays(chatId, groceries, "make me a grocery list", 1);
     const config = getWorkspaceConfig();
     const file = path.join(
-      workspaceLayout(config.rootDir).devicesDir,
+      runningDevicesFolder().devicesDir,
       config.deviceId,
       CHAT_LIST_FILE_NAME,
     );

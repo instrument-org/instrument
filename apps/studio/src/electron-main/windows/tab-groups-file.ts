@@ -3,7 +3,6 @@ import {
   getWindowKeptState,
   onTabGroupsKept,
 } from "@/electron-main/stores/workspace/kept-state";
-import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
 import { openAppWindowIds } from "@/electron-main/windows/app-window-ids";
 import {
   keptTabGroupsOf,
@@ -25,8 +24,8 @@ import {
   type DeviceId,
   DeviceIdSchema,
   readDeviceName,
+  runningDevicesFolder,
 } from "@instrument-org/workspace/electron";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import path from "node:path";
 import { isEqual } from "radashi";
@@ -137,7 +136,7 @@ let thisDevice: DeviceId | undefined;
 
 /**
  * Keeps this computer's `tab-groups.json` current for as long as the app
- * runs: written at launch, then at most every `WRITE_AFTER_MS` while the tab
+ * runs, written in the local copy, which the copier sends: written at launch, then at most every `WRITE_AFTER_MS` while the tab
  * groups change, and not at all for a change that leaves every group the
  * file lists as it was (a page's scroll, which side has the keyboard). A
  * quit writes what is waiting at once (`writeTabGroupsFileNow`).
@@ -145,11 +144,9 @@ let thisDevice: DeviceId | undefined;
 export function startTabGroupsFile(device: DeviceId): void {
   stop?.();
   thisDevice = device;
-  const file = path.join(
-    workspaceLayout(getWorkspaceFolder()).devicesDir,
-    device,
-    TAB_GROUPS_FILE_NAME,
-  );
+  const { copy, devicesDir } = runningDevicesFolder();
+  const ownFile = path.posix.join(device, TAB_GROUPS_FILE_NAME);
+  const file = path.join(devicesDir, ownFile);
   let written: FileGroup[] | undefined;
   let timer: NodeJS.Timeout | undefined;
   const contentsNow = (): TabGroupsFile | undefined => {
@@ -180,6 +177,7 @@ export function startTabGroupsFile(device: DeviceId): void {
       await fs.promises.mkdir(path.dirname(file), { recursive: true });
       await fs.promises.writeFile(temporary, `${JSON.stringify(contents)}\n`);
       await fs.promises.rename(temporary, file);
+      copy?.wrote(ownFile);
     } catch (error) {
       written = undefined;
       log.warn(`Could not write ${file}`, error);
@@ -201,6 +199,8 @@ export function startTabGroupsFile(device: DeviceId): void {
       // oxlint-disable-next-line studio/no-sync-write -- the quit's last write, which app.exit would cut short
       fs.writeFileSync(temporary, `${JSON.stringify(contents)}\n`);
       fs.renameSync(temporary, file);
+      // The copier may be gone by now; the next launch sends the file.
+      copy?.wrote(ownFile);
     } catch (error) {
       log.warn(`Could not write ${file}`, error);
     }
@@ -238,7 +238,7 @@ export function writeTabGroupsFileNow(): void {
 export async function readTabGroupsOnOtherComputers(
   now = Date.now(),
 ): Promise<ComputerTabGroups[]> {
-  const devicesDir = workspaceLayout(getWorkspaceFolder()).devicesDir;
+  const { devicesDir } = runningDevicesFolder();
   let folders: string[];
   try {
     folders = await fs.promises.readdir(devicesDir);

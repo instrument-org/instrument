@@ -30,7 +30,7 @@ import { sessionOfChat } from "../record-folders";
 import { readDeviceName } from "../records/device-file";
 import { writingChatRecords } from "../records/installed-records";
 import { getWorkspaceConfig } from "../workspace-config";
-import { workspaceLayout } from "../workspace-layout";
+import { localRecordsLayout } from "../local-records/local-layout";
 import { TOOL_NAMES } from "../../tools/name";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
 
@@ -522,7 +522,9 @@ export async function computerName(device: DeviceId): Promise<string> {
   }
   const name = await readDeviceName({
     device,
-    devicesDir: workspaceLayout(getWorkspaceConfig().rootDir).devicesDir,
+    // The local copy, which the copier takes each device's file into.
+    devicesDir: localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
+      .devicesDir,
   });
   if (name === undefined) {
     return device === thisDevice() ? "this computer" : "another computer";

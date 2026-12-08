@@ -16,7 +16,7 @@ import {
   openSyncedStore,
   type SyncedStore,
 } from "../synced-store/synced-store";
-import { ACTIVITY_KIND, syncedKind } from "./device-files";
+import { ACTIVITY_KIND, DEVICES_KINDS, syncedKind } from "./device-files";
 import { RecordsCopy, type RecordsCopyOptions } from "./records-copy";
 import {
   rowsInMemory,
@@ -326,6 +326,19 @@ describe("sending", () => {
 });
 
 describe("taking in", () => {
+  it("takes in another device's file that names its computer, and never one only a phone reads", async () => {
+    write(folder(`${DEVICE_B}/device.json`), '{"name":"B"}');
+    write(folder(`${DEVICE_B}/chat-list.json`), '{"chats":[]}');
+    write(local(`${DEVICE_A}/status.json`), '{"state":"awake"}');
+    const { copy } = computer({ kinds: DEVICES_KINDS });
+
+    await copy.start();
+
+    expect(read(local(`${DEVICE_B}/device.json`))).toBe('{"name":"B"}');
+    expect(fs.existsSync(local(`${DEVICE_B}/chat-list.json`))).toBe(false);
+    expect(read(folder(`${DEVICE_A}/status.json`))).toBe('{"state":"awake"}');
+  });
+
   it("downloads nothing at a launch that the last one took in, whatever the service evicted since", async () => {
     const theirs = folder(`${DEVICE_B}/bookmarks.jsonl`);
     write(theirs, line(DEVICE_B, 0, "b"));

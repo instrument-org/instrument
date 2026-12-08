@@ -46,9 +46,9 @@ import {
   listMemories,
   memoryDir,
   readActions,
+  runningDevicesFolder,
 } from "@instrument-org/workspace/electron";
 import { parseRecordFileName } from "@instrument-org/workspace/record-file-names";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { outlineSessionLog } from "@instrument-org/workspace/report-outline";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -57,7 +57,6 @@ import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
-import { getWorkspaceFolder } from "./get-workspace-folder";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeFreeze, type Freeze } from "./main-thread-freezes";
@@ -439,7 +438,8 @@ function workspaceCloudField(): { workspace?: { syncedBy: string } } {
  */
 function workspaceComputerNames(): string[] {
   try {
-    const { devicesDir } = workspaceLayout(getWorkspaceFolder());
+    // The local copy, on this computer's disk.
+    const { devicesDir } = runningDevicesFolder();
     return fs.readdirSync(devicesDir).flatMap((device) => {
       try {
         const file: unknown = JSON.parse(

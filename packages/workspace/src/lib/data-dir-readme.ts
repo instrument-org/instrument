@@ -12,6 +12,7 @@ import {
 } from "../constants";
 import { BLOBS_FOLDER_NAME } from "./records/blobs";
 import { RECORD_FILE_EXAMPLES } from "./records/records-guide";
+import { keptByNameOnly } from "./workspace-files";
 import { WORKSPACE_DATA_ENTRIES, workspaceLayout } from "./workspace-layout";
 
 /** The guide's name in the workspace's `.instrument/`. */
@@ -53,15 +54,24 @@ export function dataDirReadme(): string {
 
 /**
  * Writes the guide into the workspace's `.instrument/` when the file there
- * is not already it, byte for byte, replacing it whole. Answers whether it
+ * is not already it, byte for byte, replacing it whole; one the sync service
+ * evicted is never read. Answers whether it
  * wrote. The app is the file's one writer.
  */
 export async function writeDataDirReadme(rootDir: string): Promise<boolean> {
   const { dataDir } = workspaceLayout(rootDir);
   const file = path.join(dataDir, DATA_DIR_README_FILE_NAME);
   const text = dataDirReadme();
-  const was = await fs.readFile(file, "utf8").catch(() => undefined);
-  if (was === text) {
+  const stats = await fs.stat(file).catch(() => undefined);
+  if (stats && keptByNameOnly(stats)) {
+    // Read only by its size, since a read would wait on the download: one
+    // of the guide's size is taken as the guide.
+    if (stats.size === Buffer.byteLength(text)) {
+      return false;
+    }
+  } else if (
+    (await fs.readFile(file, "utf8").catch(() => undefined)) === text
+  ) {
     return false;
   }
   await fs.mkdir(dataDir, { recursive: true });

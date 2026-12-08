@@ -26,6 +26,7 @@ import {
 import { SIDE_MOTION } from "@/client/lib/motion";
 import {
   heldThroughSlides,
+  holdPageWidths,
   holdThroughSlides,
 } from "@/client/lib/page-width-hold";
 import { cn, isMacOS } from "@/client/lib/utils";
@@ -557,6 +558,83 @@ function GroupSides({
       }),
     [],
   );
+  /** Where the place of the side drawn at `index` is going, and what it carries there. */
+  const placeOf = (index: number) => {
+    const each = drawnSides[index];
+    const isEntering = each !== undefined && motionSides.entering.has(each.key);
+    const isMovingSide = each?.leaving === true || isEntering;
+    const neighbor = drawnSides[index === 0 ? 1 : index - 1];
+    const isNeighborMoving =
+      neighbor !== undefined &&
+      (neighbor.leaving || motionSides.entering.has(neighbor.key));
+    // The gap between two sides goes with the one moving, so it opens
+    // and closes with it; otherwise it leads the later side.
+    let gap: "end" | "start" | undefined;
+    if (drawnSides.length > 1) {
+      if (isMovingSide) {
+        gap = index === 0 ? "end" : "start";
+      } else if (!isNeighborMoving && index > 0) {
+        gap = "start";
+      }
+    }
+    const basis = gap === undefined ? "0px" : `${WINDOW_CARD_GAP}px`;
+    // Where its place is going. A side opening starts growing on the
+    // click's own frame, as an empty card: what it shows is put up once
+    // it has landed, so nothing heavy holds the motion back or takes its
+    // frames.
+    let to: SidePlace;
+    if (each === undefined || each.leaving) {
+      to = { flexBasis: "0px", flexGrow: 0 };
+    } else if (isEntering) {
+      to = { flexBasis: basis, flexGrow: growOf(each.at) };
+    } else {
+      to = { flexBasis: basis, flexGrow: isTwo ? growOf(each.at) : 1 };
+    }
+    return { basis, gap, isEntering, isMovingSide, isNeighborMoving, to };
+  };
+  // A side opening or closing takes the page of the side that stays
+  // through at one width, as a rail's slide does (`holdPageWidths`): read
+  // with every place laid out where it is going, and kept against the edge
+  // away from the side that moves.
+  const layOutSidesAtMoveEnd = useEffectEvent(() => {
+    const places = [...(rowRef.current?.children ?? [])].flatMap((each) =>
+      each instanceof HTMLElement ? [each] : [],
+    );
+    const drawn = places.map((place) => ({
+      flexBasis: place.style.flexBasis,
+      flexGrow: place.style.flexGrow,
+    }));
+    for (const [index, place] of places.entries()) {
+      const { to } = placeOf(index);
+      place.style.flexBasis = to.flexBasis;
+      place.style.flexGrow = String(to.flexGrow);
+    }
+    return () => {
+      for (const [index, place] of places.entries()) {
+        place.style.flexBasis = drawn[index]?.flexBasis ?? "";
+        place.style.flexGrow = drawn[index]?.flexGrow ?? "";
+      }
+    };
+  });
+  /** The sides moving, and which: a second move that starts before the first lands is held anew. */
+  const move = isUp
+    ? drawnSides
+        .flatMap((each, index) =>
+          placeOf(index).isMovingSide
+            ? [`${each.leaving ? "leaving" : "entering"}:${each.key}@${index}`]
+            : [],
+        )
+        .join(" ")
+    : "";
+  useLayoutEffect(() => {
+    if (move === "") {
+      return;
+    }
+    return holdPageWidths(
+      () => layOutSidesAtMoveEnd(),
+      move.endsWith("@0") ? "left" : "right",
+    );
+  }, [move]);
   const keepShare = (next: number | undefined) => {
     windowTabs.setGroupOwn(group, { share: next });
   };
@@ -583,36 +661,8 @@ function GroupSides({
       >
         {drawnSides.map((each, index) => {
           const width = widthAt(each.at);
-          const isMovingSide =
-            each.leaving || motionSides.entering.has(each.key);
-          const neighbor = drawnSides[index === 0 ? 1 : index - 1];
-          const isNeighborMoving =
-            neighbor !== undefined &&
-            (neighbor.leaving || motionSides.entering.has(neighbor.key));
-          // The gap between two sides goes with the one moving, so it opens
-          // and closes with it; otherwise it leads the later side.
-          let gap: "end" | "start" | undefined;
-          if (drawnSides.length > 1) {
-            if (isMovingSide) {
-              gap = index === 0 ? "end" : "start";
-            } else if (!isNeighborMoving && index > 0) {
-              gap = "start";
-            }
-          }
-          const isEntering = motionSides.entering.has(each.key);
-          const basis = gap === undefined ? "0px" : `${WINDOW_CARD_GAP}px`;
-          // Where its place is going. A side opening starts growing on the
-          // click's own frame, as an empty card: what it shows is put up once
-          // it has landed (below), so nothing heavy holds the motion back or
-          // takes its frames.
-          let to: SidePlace;
-          if (each.leaving) {
-            to = { flexBasis: "0px", flexGrow: 0 };
-          } else if (isEntering) {
-            to = { flexBasis: basis, flexGrow: growOf(each.at) };
-          } else {
-            to = { flexBasis: basis, flexGrow: isTwo ? growOf(each.at) : 1 };
-          }
+          const { basis, gap, isEntering, isMovingSide, isNeighborMoving, to } =
+            placeOf(index);
           const moving = (
             <SideMotion
               from={

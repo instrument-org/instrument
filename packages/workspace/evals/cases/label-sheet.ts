@@ -210,8 +210,10 @@ async function layOut(file: string): Promise<Laid> {
       height: attribute(page, "height"),
       width: attribute(page, "width"),
     });
-    for (const match of page.matchAll(/<line ([^>]*)>([\s\S]*?)<\/line>/g)) {
-      const text = [...match[2].matchAll(/<word[^>]*>([^<]*)<\/word>/g)]
+    for (const [, box = "", inner = ""] of page.matchAll(
+      /<line ([^>]*)>([\s\S]*?)<\/line>/g,
+    )) {
+      const text = [...inner.matchAll(/<word[^>]*>([^<]*)<\/word>/g)]
         .map((word) => word[1])
         .join(" ")
         .replaceAll(/&(amp|apos|quot|lt|gt);/g, (_, name: string) => {
@@ -227,10 +229,10 @@ async function layOut(file: string): Promise<Laid> {
       lines.push({
         page: index,
         text,
-        xMax: attribute(match[1], "xMax"),
-        xMin: attribute(match[1], "xMin"),
-        yMax: attribute(match[1], "yMax"),
-        yMin: attribute(match[1], "yMin"),
+        xMax: attribute(box, "xMax"),
+        xMin: attribute(box, "xMin"),
+        yMax: attribute(box, "yMax"),
+        yMin: attribute(box, "yMin"),
       });
     }
   }
@@ -316,8 +318,9 @@ const letterPages = scored("prints on Letter pages", (laid) => {
       Math.abs(page.width - SHEET.width) > TOLERANCE ||
       Math.abs(page.height - SHEET.height) > TOLERANCE,
   );
+  const [first] = off;
   return {
-    evidence: `${laid.pages.length} pages${off.length ? `, ${off.length} not Letter (first ${off[0].width} by ${off[0].height} pt)` : ""}`,
+    evidence: `${laid.pages.length} pages${first ? `, ${off.length} not Letter (first ${first.width} by ${first.height} pt)` : ""}`,
     passed: laid.pages.length > 0 && off.length === 0,
   };
 });
@@ -326,9 +329,10 @@ const insideLabels = scored(
   "every line of text sits inside a 5160 label",
   (laid) => {
     const outside = laid.lines.filter((line) => !labelOf(line));
+    const [first] = outside;
     return {
-      evidence: outside.length
-        ? `${outside.length} of ${laid.lines.length} lines outside, first: “${outside[0].text}” at ${outside[0].xMin.toFixed(1)}, ${outside[0].yMin.toFixed(1)} pt on page ${outside[0].page + 1}`
+      evidence: first
+        ? `${outside.length} of ${laid.lines.length} lines outside, first: “${first.text}” at ${first.xMin.toFixed(1)}, ${first.yMin.toFixed(1)} pt on page ${first.page + 1}`
         : `all ${laid.lines.length} lines inside`,
       passed: laid.lines.length > 0 && outside.length === 0,
     };
@@ -353,7 +357,7 @@ function spread(values: number[]): number {
  */
 const onPitch = scored("labels sit on the 5160 pitch", (laid) => {
   const placed = [...labels(laid)].map(([key, lines]) => {
-    const [, row, column] = key.split(":").map(Number);
+    const [, row = NaN, column = NaN] = key.split(":").map(Number);
     const left = SHEET.left + column * (SHEET.labelWidth + SHEET.columnGap);
     const top = SHEET.top + row * SHEET.labelHeight;
     const xMin = Math.min(...lines.map((line) => line.xMin));
@@ -402,7 +406,7 @@ const everyAddressOnce = scored(
       words(lines.map((line) => line.text).join(" ")),
     );
     const problems = ADDRESSES.flatMap((address) => {
-      const street = words(address[address.length - 2]);
+      const street = words(address.at(-2) ?? "");
       const found = texts.filter((text) => text.includes(street));
       const [name = ""] = address;
       if (found.length !== 1) return [`${name}: on ${found.length} labels`];

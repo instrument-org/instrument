@@ -402,11 +402,6 @@ function GroupSides({
       // Two pixels of room past the cards, which the focused side's line
       // (`FOCUSED_SIDE`) is drawn in, taken back by the margin.
       className="relative -m-0.5 min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden p-0.5 scroll-fade-none"
-      style={
-        {
-          "--gutter-at": `${gutterAt}px`,
-        } as CSSProperties // A custom property, which CSSProperties does not name.
-      }
       // A page in a side is cut to what the row shows of it (`useBrowserSlot`).
       data-guest-clip=""
       ref={scrollerRef}
@@ -512,7 +507,7 @@ function GroupSides({
               return row ? row.getBoundingClientRect().left : undefined;
             }}
             className={cn(
-              "top-0 bottom-0 left-(--gutter-at) ml-0.5",
+              "top-0 bottom-0 ml-0.5",
               isUp &&
                 (layout.focused === 0
                   ? "[--grip-nudge:1px]"
@@ -521,6 +516,9 @@ function GroupSides({
             getWidth={() => leftWidthAt(share, roomNow())}
             grows="right"
             label="Resize sides"
+            // On the handle alone: a property the row's every screen
+            // inherited would style them all again as the row changes width.
+            left={gutterAt}
             max={Math.max(room - SIDE_WIDTH_MIN, SIDE_WIDTH_MIN)}
             min={SIDE_WIDTH_MIN}
             onReset={() => {

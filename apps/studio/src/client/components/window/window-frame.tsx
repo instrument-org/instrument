@@ -12,6 +12,7 @@ import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
 import { type CSSProperties, type ReactNode, type Ref } from "react";
 
 import { cn, isMacOS } from "@/client/lib/utils";
+import { ChatsDownloadingToast } from "./chats-downloading-toast";
 import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
@@ -140,6 +141,8 @@ export function WindowFrame({
           <>
             {/* Feedback put down, at the right end of the window's own foot. */}
             <FeedbackBar />
+            {/* Chats on their way to this computer, said in the corner. */}
+            <ChatsDownloadingToast />
             {/* Settings, the report and the other dialogs belong to no
               chat, so a page they link to opens in the default browser
               rather than beside whatever chat is on screen behind them. */}

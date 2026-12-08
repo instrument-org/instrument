@@ -15,7 +15,10 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
  * - `trashed-from-folder/<id>/`, the files of a chat trashed here that only
  *   the workspace folder had as it was taken out (another device's lines
  *   never taken in), put back into the chat if it comes back from the
- *   Trash.
+ *   Trash;
+ * - `unsent/<id>/`, this device's files of a chat another device trashed
+ *   that held what this one had not sent yet, put back into the chat if it
+ *   comes back to the workspace folder.
  */
 export function localRecordsLayout(machineDir: string) {
   const root = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.records);
@@ -26,5 +29,6 @@ export function localRecordsLayout(machineDir: string) {
     root,
     trashedDir: path.join(root, "trashed"),
     trashedFromFolderDir: path.join(root, "trashed-from-folder"),
+    unsentDir: path.join(root, "unsent"),
   };
 }

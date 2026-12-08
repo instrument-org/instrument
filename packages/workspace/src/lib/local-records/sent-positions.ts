@@ -6,6 +6,7 @@ import {
   versionMatches,
   workspaceTables,
 } from "../workspace-db";
+import { realSetTimeout } from "./real-timers";
 
 /**
  * What the local copy (`records-copy.ts`) keeps about the workspace folder,
@@ -316,7 +317,7 @@ export function rowsInDatabase(
         }
       }
       await new Promise((resolve) => {
-        setTimeout(
+        realSetTimeout(
           resolve,
           retryMs[Math.min(attempt, retryMs.length - 1)] ?? 1000,
         );

@@ -1,3 +1,5 @@
+import { realClearTimeout, realSetTimeout } from "./real-timers";
+
 /**
  * Every operation the local copy makes on the workspace folder goes through
  * one gate, which gives each a time limit. One that outlives it throws
@@ -57,7 +59,7 @@ export class FolderGate {
     const running = operation();
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<typeof LATE>((resolve) => {
-      timer = setTimeout(() => resolve(LATE), waitMs);
+      timer = realSetTimeout(() => resolve(LATE), waitMs);
     });
     try {
       const first = await Promise.race([running, late]);
@@ -75,7 +77,7 @@ export class FolderGate {
       }
       return first;
     } finally {
-      clearTimeout(timer);
+      realClearTimeout(timer);
     }
   }
 }

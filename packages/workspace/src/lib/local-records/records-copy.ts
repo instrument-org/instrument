@@ -18,6 +18,7 @@ import {
   type SentPositions,
   type TakenInFiles,
 } from "./sent-positions";
+import { realClearTimeout, realSetTimeout } from "./real-timers";
 
 /**
  * A local copy of a folder of a workspace's records, and the two jobs that
@@ -440,7 +441,7 @@ export class RecordsCopy implements DevicesCopy {
     }
     this.#toSend.add(file);
     if (this.#sendTimer === undefined) {
-      this.#sendTimer = setTimeout(() => {
+      this.#sendTimer = realSetTimeout(() => {
         this.#sendTimer = undefined;
         void this.#enqueue(() => this.#sendWaiting());
       }, this.#sendDelayMs);
@@ -796,7 +797,7 @@ export class RecordsCopy implements DevicesCopy {
    */
   async flush(waitMs: number): Promise<void> {
     if (this.#sendTimer !== undefined) {
-      clearTimeout(this.#sendTimer);
+      realClearTimeout(this.#sendTimer);
       this.#sendTimer = undefined;
       void this.#enqueue(() => this.#sendWaiting());
     }
@@ -811,7 +812,7 @@ export class RecordsCopy implements DevicesCopy {
     await this.sendChanged();
     for (;;) {
       if (this.#sendTimer !== undefined) {
-        clearTimeout(this.#sendTimer);
+        realClearTimeout(this.#sendTimer);
         this.#sendTimer = undefined;
         void this.#enqueue(() => this.#sendWaiting());
       }
@@ -833,10 +834,10 @@ export class RecordsCopy implements DevicesCopy {
   close(): void {
     this.#closed = true;
     this.#stopGate();
-    clearTimeout(this.#sendTimer);
+    realClearTimeout(this.#sendTimer);
     this.#sendTimer = undefined;
     for (const timer of this.#steadyTimers.values()) {
-      clearTimeout(timer);
+      realClearTimeout(timer);
     }
     this.#steadyTimers.clear();
     this.#toSend.clear();
@@ -2027,7 +2028,7 @@ export class RecordsCopy implements DevicesCopy {
       // Still being written, as far as this side can tell: sent once it
       // has gone unchanged that long.
       if (!this.#steadyTimers.has(file)) {
-        const timer = setTimeout(() => {
+        const timer = realSetTimeout(() => {
           this.#steadyTimers.delete(file);
           this.wrote(file);
         }, this.#steadyMs);
@@ -2109,12 +2110,12 @@ async function within<T>(
 ): Promise<T | undefined> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), Math.max(0, waitMs));
+    timer = realSetTimeout(() => resolve(undefined), Math.max(0, waitMs));
   });
   try {
     return await Promise.race([promise, late]);
   } finally {
-    clearTimeout(timer);
+    realClearTimeout(timer);
   }
 }
 

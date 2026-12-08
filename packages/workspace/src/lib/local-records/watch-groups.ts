@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import ms from "ms";
+import { realClearTimeout, realSetTimeout } from "./real-timers";
 
 const WATCH_SETTLE_MS = ms("1 second");
 
@@ -24,7 +25,7 @@ export function watchGroups(
         return;
       }
       waiting.add(group);
-      timer ??= setTimeout(() => {
+      timer ??= realSetTimeout(() => {
         timer = undefined;
         const groups = waiting;
         waiting = new Set();
@@ -40,7 +41,7 @@ export function watchGroups(
     // Left to the timer.
   }
   return () => {
-    clearTimeout(timer);
+    realClearTimeout(timer);
     watcher?.close();
   };
 }

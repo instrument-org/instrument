@@ -1,4 +1,8 @@
-import { APP_EXECUTABLE, APP_NAME } from "@instrument-org/shared";
+import {
+  APP_EXECUTABLE,
+  APP_NAME,
+  APP_PRODUCT_NAME,
+} from "@instrument-org/shared";
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
@@ -106,7 +110,7 @@ async function resolveExecutablePath(distPath: string): Promise<string> {
   for (const dir of ["mac-arm64", "mac-x64", "mac"]) {
     executablePath = path.join(
       distPath,
-      `${dir}/${APP_NAME}.app/Contents/MacOS/${APP_NAME}`,
+      `${dir}/${APP_PRODUCT_NAME}.app/Contents/MacOS/${APP_PRODUCT_NAME}`,
     );
     try {
       await fs.access(executablePath);

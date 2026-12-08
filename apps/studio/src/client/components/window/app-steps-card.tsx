@@ -34,9 +34,11 @@ const STEP_ASK_MS = 2000;
  * What connecting an app on this computer takes next: the one step that is
  * up as the card's line, with its button at the card's end. A step that
  * opens another app or a page is then waited on where the button was, off,
- * with Cancel before it, as a sign-in waits. The steps are asked for again
- * while one is waited on, when the window comes back to the front, and
- * the app connects by itself once the last one is done.
+ * with Cancel before it, as a sign-in waits. A step taken in another app is
+ * waited on while its card of steps is up beside that app, whoever opened
+ * it, and Cancel closes that card. The steps are asked for again while one
+ * is waited on, when the window comes back to the front, and the app
+ * connects by itself once the last one is done.
  */
 export function AppStepsCard({
   name,
@@ -55,12 +57,31 @@ export function AppStepsCard({
   const [taken, setTaken] = useState<number[]>([]);
   // The step whose button was pressed and is finished somewhere else.
   const [waitingOn, setWaitingOn] = useState<number>();
+  const card = useQuery(
+    rpcClient.apps.live.stepsCard.experimental_liveOptions(),
+  );
+  // The step of this app whose card of steps is up beside the other app.
+  const cardStep = card.data?.slug === slug ? card.data.index : undefined;
+  // The card has been up for the pressed step. One never goes up where the
+  // other app's window can't be found, so a press waits without it too.
+  const [isCardSeen, setCardSeen] = useState(false);
+  if (waitingOn !== undefined && cardStep === waitingOn && !isCardSeen) {
+    setCardSeen(true);
+  }
+  if (isCardSeen && cardStep !== waitingOn) {
+    setCardSeen(false);
+    setWaitingOn(undefined);
+  }
+  const { mutate: closeCard } = useMutation(
+    rpcClient.apps.closeStepsCard.mutationOptions(),
+  );
   const steps = useQuery(
     rpcClient.apps.steps.queryOptions({
       input: { slug, taken },
       // The card stays up while a pressed step is asked about.
       placeholderData: keepPreviousData,
-      refetchInterval: waitingOn === undefined ? false : STEP_ASK_MS,
+      refetchInterval:
+        waitingOn === undefined && cardStep === undefined ? false : STEP_ASK_MS,
       refetchOnWindowFocus: "always",
     }),
   );
@@ -90,7 +111,9 @@ export function AppStepsCard({
     return null;
   }
   const { action } = step;
-  const isWaiting = waitingOn === step.index && action !== undefined;
+  const isWaiting =
+    action !== undefined &&
+    (waitingOn === step.index || cardStep === step.index);
   return (
     <AskCard
       end={
@@ -101,6 +124,10 @@ export function AppStepsCard({
                 className="text-foreground"
                 onClick={() => {
                   setWaitingOn(undefined);
+                  setCardSeen(false);
+                  if (cardStep === step.index) {
+                    closeCard();
+                  }
                 }}
                 size="sm"
                 variant="outline"

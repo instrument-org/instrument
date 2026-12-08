@@ -1,10 +1,11 @@
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { AppStepsCard, AppThenSteps } from "./app-steps-card";
 
 const mocks = vi.hoisted(() => ({
+  closeStepsCard: vi.fn<() => Promise<void>>(),
   steps: vi.fn<(input: { slug: string; taken?: number[] }) => unknown>(),
   takeStep: vi.fn<(input: { index: number; slug: string }) => Promise<void>>(),
 }));
@@ -12,6 +13,19 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
     apps: {
+      closeStepsCard: {
+        mutationOptions: () => ({ mutationFn: mocks.closeStepsCard }),
+      },
+      live: {
+        stepsCard: {
+          // The test sets which card is up.
+          experimental_liveOptions: () => ({
+            queryFn: () => null,
+            queryKey: ["stepsCard"],
+            staleTime: Infinity,
+          }),
+        },
+      },
       steps: {
         queryOptions: ({
           input,
@@ -35,6 +49,7 @@ vi.mock("@/client/rpc/client", () => ({
 }));
 
 beforeEach(() => {
+  mocks.closeStepsCard.mockReset().mockResolvedValue();
   mocks.steps.mockReset();
   mocks.takeStep.mockReset().mockResolvedValue();
 });
@@ -74,6 +89,57 @@ it("shows the step that is up as one line and one button, and waits where it was
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.getByText("Turn on its command line.")).toBeTruthy();
   expect(open).toHaveProperty("disabled", false);
+});
+
+it("waits on a pressed step until its card of steps beside the other app closes", async () => {
+  mocks.steps.mockReturnValue([
+    {
+      action: { kind: "open-app" },
+      index: 1,
+      state: "next",
+      text: "Turn on its command line.",
+    },
+  ]);
+  const { queryClient } = renderWithProviders(
+    <AppStepsCard name="Notes" onAskInstrument={vi.fn()} slug="notes" />,
+  );
+  const open = await screen.findByRole("button", { name: "Open Notes" });
+  fireEvent.click(open);
+  await act(async () => {
+    queryClient.setQueryData(["stepsCard"], { index: 1, slug: "notes" });
+    await vi.waitFor(() => {
+      expect(mocks.takeStep).toHaveBeenCalled();
+    });
+  });
+  expect(open).toHaveProperty("disabled", true);
+  queryClient.setQueryData(["stepsCard"], null);
+  await waitFor(() => {
+    expect(open).toHaveProperty("disabled", false);
+  });
+  expect(screen.getByText("Turn on its command line.")).toBeTruthy();
+});
+
+it("waits on a step whose card of steps is up without a press here, and Cancel closes that card", async () => {
+  mocks.steps.mockReturnValue([
+    {
+      action: { kind: "open-app" },
+      index: 1,
+      state: "next",
+      text: "Turn on its command line.",
+    },
+  ]);
+  const { queryClient } = renderWithProviders(
+    <AppStepsCard name="Notes" onAskInstrument={vi.fn()} slug="notes" />,
+  );
+  const open = await screen.findByRole("button", { name: "Open Notes" });
+  queryClient.setQueryData(["stepsCard"], { index: 1, slug: "notes" });
+  expect(await screen.findByText("Finish in Notes")).toBeTruthy();
+  expect(open).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => {
+    expect(mocks.closeStepsCard).toHaveBeenCalled();
+  });
+  expect(mocks.takeStep).not.toHaveBeenCalled();
 });
 
 it("checks the steps again when the window comes back to the front", async () => {

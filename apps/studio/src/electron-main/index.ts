@@ -195,7 +195,12 @@ const launch = startLaunch(
   { refused: getWorkspaceRefusal() !== undefined },
 );
 
-app.setAsDefaultProtocolClient(APP_PROTOCOL);
+// An unpackaged build runs as the stock Electron bundle, so its claim would
+// send every link of its scheme to bare Electron. Dev's own scheme is safe to
+// claim; a production build run unpackaged must leave the release one alone.
+if (app.isPackaged || APP_FLAVOR.kind === "development") {
+  app.setAsDefaultProtocolClient(APP_PROTOCOL);
+}
 
 // What a launch that starts the app is handed on Windows and Linux.
 launch.receive({

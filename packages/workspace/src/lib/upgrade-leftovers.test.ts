@@ -134,3 +134,34 @@ it("carries on at the next launch after an operation the folder held up, losing 
   expect(files(to())).toEqual(["a.json", "b.json"]);
   expect(fs.existsSync(from())).toBe(false);
 });
+
+// The 1.x and records migrations set aside here directly on a launch the
+// copier never moved for, and a move cut short copies a file again.
+it("keeps both where the leftovers already hold a different file of the name, and one where it is the same", async () => {
+  write(
+    path.join(from(), "task-records", "chat_a", "task.db"),
+    "from the folder",
+  );
+  write(path.join(from(), "task-records", "chat_b", "task.db"), "same");
+  write(path.join(to(), "task-records", "chat_a", "task.db"), "already here");
+  write(path.join(to(), "task-records", "chat_b", "task.db"), "same");
+
+  await moveUpgradeLeftovers({
+    from: from(),
+    inFolder: run,
+    isKeptByNameOnly: () => false,
+    to: to(),
+  });
+
+  const chatA = path.join(to(), "task-records", "chat_a");
+  expect(
+    fs
+      .readdirSync(chatA)
+      .map((name) => fs.readFileSync(path.join(chatA, name), "utf8"))
+      .toSorted(),
+  ).toEqual(["already here", "from the folder"]);
+  expect(fs.readdirSync(path.join(to(), "task-records", "chat_b"))).toEqual([
+    "task.db",
+  ]);
+  expect(files(from())).toEqual([]);
+});

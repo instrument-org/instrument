@@ -24,7 +24,9 @@ export const LEFT_IN_WORKSPACE_FILE_NAME = "left-in-workspace-folder.txt";
  * Moves what an earlier build set aside in the workspace's
  * `.instrument/.pre-chats/` (`from`) into the machine folder's leftovers
  * (`to`), a file at a time: each copied, cloned where the volume can, then
- * removed from the folder, and each folder removed once empty. A file the
+ * removed from the folder, and each folder removed once empty. A file of a
+ * name the leftovers already hold is kept beside it under a numbered name,
+ * unless the two are the same. A file the
  * sync service keeps by name only (or as an iCloud Drive placeholder) is
  * never read: it stays where it is and is
  * listed in {@link LEFT_IN_WORKSPACE_FILE_NAME}. Every operation on the
@@ -83,7 +85,7 @@ export async function moveUpgradeLeftovers({
             fs.constants.COPYFILE_FICLONE,
           ),
         );
-        await fs.promises.rename(temporary, target);
+        await placeBeside(temporary, target);
       } finally {
         await fs.promises.rm(temporary, { force: true });
       }
@@ -108,6 +110,36 @@ export async function moveUpgradeLeftovers({
     await fs.promises.rm(list, { force: true });
   }
   return done;
+}
+
+/**
+ * Puts `temporary` at `target`, never over a file there: one with the same
+ * bytes (a move cut short, copying again) is kept, and a different one is
+ * kept beside the new under `<name> 2`, `<name> 3`, ….
+ */
+async function placeBeside(temporary: string, target: string): Promise<void> {
+  const { dir, ext, name } = path.parse(target);
+  for (let n = 1; ; n++) {
+    const at =
+      n === 1 ? target : path.join(dir, `${name} ${n.toString()}${ext}`);
+    try {
+      await fs.promises.link(temporary, at);
+      return;
+    } catch (error) {
+      if (
+        !(error instanceof Error && "code" in error && error.code === "EEXIST")
+      ) {
+        throw error;
+      }
+    }
+    const [mine, there] = await Promise.all([
+      fs.promises.readFile(temporary),
+      fs.promises.readFile(at),
+    ]);
+    if (mine.equals(there)) {
+      return;
+    }
+  }
 }
 
 function isNotEmpty(error: unknown): boolean {

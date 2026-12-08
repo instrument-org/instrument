@@ -19,11 +19,20 @@ import {
   type Sides,
   sidesOfDuplex,
 } from "./cups";
+import {
+  cancelWindowsJob,
+  describeWindowsPrinter,
+  listWindowsPrinters,
+  windowsPrintJobs,
+} from "./windows";
 
 /**
- * This computer's printers as CUPS knows them, through the tools macOS
- * ships with it. Each runs outside the agent's sandbox, as the app does.
+ * This computer's printers: as CUPS knows them on macOS, through the tools
+ * macOS ships with it, and as Windows knows them, through PowerShell
+ * (`windows.ts`). Each runs outside the agent's sandbox, as the app does.
  */
+
+const onWindows = () => process.platform === "win32";
 
 const TIMEOUT_MS = 15_000;
 
@@ -46,10 +55,15 @@ export interface PrinterSummary extends QueueState {
   isDefault: boolean;
   label: string;
   location?: string;
+  /** What the printer says about itself, where its list says it (Windows). */
+  reasons?: string[];
 }
 
 /** Every printer, the default first. */
 export async function listPrinters(): Promise<PrinterSummary[]> {
+  if (onWindows()) {
+    return listWindowsPrinters();
+  }
   const listed = parseLpstat(
     await run("/usr/bin/lpstat", ["-p", "-d"]).catch(() => ""),
   );
@@ -98,6 +112,14 @@ export async function describePrinter(name?: string): Promise<PrinterDetail> {
         : `no default printer. ${PRINTERS_COMMAND.name} list names them; pass --printer.`,
     );
   }
+  if (onWindows()) {
+    return {
+      ...printer,
+      ...(await describeWindowsPrinter(printer.name)),
+      options: {},
+      reasons: printer.reasons ?? [],
+    };
+  }
   const [attributesText, optionsText, ppdText] = await Promise.all([
     run("/usr/bin/lpoptions", ["-p", printer.name]).catch(() => ""),
     run("/usr/bin/lpoptions", ["-p", printer.name, "-l"]).catch(() => ""),
@@ -136,6 +158,16 @@ export async function describePrinter(name?: string): Promise<PrinterDetail> {
 
 /** Jobs still to print, then the last few that finished, for one printer or all. */
 export async function printJobs(name?: string): Promise<Job[]> {
+  if (onWindows()) {
+    const jobs = await windowsPrintJobs(name);
+    return [
+      ...jobs.filter((job) => job.state === "waiting"),
+      ...jobs
+        .filter((job) => job.state === "completed")
+        .toSorted((a, b) => jobNumber(b.id) - jobNumber(a.id))
+        .slice(0, 5),
+    ];
+  }
   const scope = name ? [name] : [];
   const [waiting, done] = await Promise.all([
     run("/usr/bin/lpstat", ["-W", "not-completed", "-o", ...scope]).catch(
@@ -158,6 +190,13 @@ export async function printJobs(name?: string): Promise<Job[]> {
 export async function finishedJobStates(
   name: string,
 ): Promise<Map<string, string>> {
+  if (onWindows()) {
+    return new Map(
+      (await windowsPrintJobs(name)).flatMap((job) =>
+        job.ended ? [[job.id, job.ended]] : [],
+      ),
+    );
+  }
   const text = await run("/usr/bin/ipptool", [
     "-tv",
     `ipp://localhost/printers/${name}`,
@@ -203,7 +242,11 @@ export async function sendToPrinter(
   return id;
 }
 
-/** Cancels a job with `cancel`, by the id `lp` answered. */
+/** Cancels a job by the id `lp` or Windows answered. */
 export async function cancelJob(job: string): Promise<void> {
+  if (onWindows()) {
+    await cancelWindowsJob(job);
+    return;
+  }
   await run("/usr/bin/cancel", [job]);
 }

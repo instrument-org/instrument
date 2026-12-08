@@ -4,13 +4,14 @@ import path from "node:path";
 import { type ChatId } from "../../schemas/chat-id";
 import { type PrintSettings } from "../../schemas/print-settings";
 import { workDir } from "../work-dir";
-import { prepare, settingsLine } from "./prepare";
+import { type PreparedJob, prepare, printing, settingsLine } from "./prepare";
 import {
   cancelJob,
   finishedJobStates,
   printJobs,
   sendToPrinter,
 } from "./printers";
+import { newestWindowsJob, windowsJobId } from "./windows";
 
 /**
  * What the print card's Print does on the computer that asked: sends the
@@ -65,6 +66,17 @@ export async function sendPrint(
   const pdf = cardPdfPath(chatId, askId);
   await fs.mkdir(path.dirname(pdf), { recursive: true });
   await fs.writeFile(pdf, prepared.pdf);
+  if (process.platform === "win32") {
+    return {
+      id: await sendOnWindows(
+        /\.html?$/i.test(file) ? file : pdf,
+        prepared,
+        settings,
+      ),
+      line: settingsLine(prepared, settings),
+      printerLabel: prepared.printer.label,
+    };
+  }
   const id = await sendToPrinter(pdf, {
     copies: settings.copies,
     ...(settings.pages ? { pages: settings.pages } : {}),
@@ -78,6 +90,44 @@ export async function sendPrint(
     printerLabel: prepared.printer.label,
   };
 }
+
+/**
+ * Prints on Windows through Electron's own print, which lays each page on
+ * the paper at its size, answering the job Windows lists for it. A page is
+ * printed from its HTML file and a PDF from the PDF, each as Chromium draws
+ * it. A job Windows no longer lists by the time it is looked for has gone to
+ * the printer whole, so it is named by when it went, and reads as printed.
+ */
+async function sendOnWindows(
+  source: string,
+  prepared: PreparedJob,
+  settings: PrintSettings,
+): Promise<string> {
+  const since = Date.now() - JOB_CLOCK_SLACK_MS;
+  await printing().printSilently({
+    copies: settings.copies,
+    file: source,
+    ...(settings.pages ? { pages: settings.pages } : {}),
+    ...(prepared.paper
+      ? {
+          paper: {
+            height: prepared.paper.height,
+            width: prepared.paper.width,
+          },
+        }
+      : {}),
+    printer: prepared.printer.name,
+    ...(settings.sides ? { sides: settings.sides } : {}),
+  });
+  return (
+    (await newestWindowsJob(prepared.printer.name, since).catch(
+      () => undefined,
+    )) ?? windowsJobId(prepared.printer.name, since)
+  );
+}
+
+/** How far a job's time on Windows' clock may sit before the app's, read through PowerShell. */
+const JOB_CLOCK_SLACK_MS = 2000;
 
 /** How a job the printer is done with ended. */
 export interface JobEnd {

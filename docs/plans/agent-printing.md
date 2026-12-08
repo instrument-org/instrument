@@ -1,6 +1,6 @@
 # Plan: the agent prints for the person
 
-Status: open. Steps 1 to 4 are built on macOS: `printers print` puts up a print card (page strip, printer, pages, copies and sides set in place, Print, Don’t print, Options…) and the agent hears what printed. A choice between versions on the card and Windows (step 5) are still to build. What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
+Status: open. Steps 1 to 5 are built on macOS and Windows: `printers print` puts up a print card (page strip, printer, pages, copies and sides set in place, Print, Don’t print, Options…) and the agent hears what printed. A choice between versions on the card is still to build. What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
 
 ## What this is for
 
@@ -65,7 +65,7 @@ Nothing is bundled: Electron and what each system already has cover it.
 
 - **Every system, Electron:** the printer list (`webContents.getPrintersAsync()`: name, display name, status; Electron 45 leaves out which printer is the default, so that comes from the system, `lpstat -d` on macOS) and the print itself (`webContents.print` with `silent`, `deviceName`, `copies`, `pageRanges`, `duplexMode`, `color`, `landscape`, `pageSize`, `margins`, `scaleFactor`). On macOS `pageRanges` honors one range. The preview is `printToPDF` with the same settings in the same hidden window, then a picture of each page.
 - **macOS and Linux, CUPS:** what a printer can do and how a job ended. CUPS answers IPP, whose fields read cleaner than `lpoptions` text: `sides-supported`, `color-supported`, `media-supported`, `printer-state`, `printer-state-reasons`; jobs from `lpstat` or IPP Get-Jobs. Electron's print callback says only that the job was handed to the system, so CUPS is the only way to know it printed or stuck. `lpoptions`, `lpstat` and `ipptool` ship with macOS; on Linux the CUPS client tools are common but not guaranteed, and without them the agent gets Electron's list and printing alone.
-- **Windows, PowerShell:** `Get-Printer`, `Get-PrintConfiguration`, `Get-PrintJob`. Ship macOS first; Windows may say less rather than nothing.
+- **Windows, PowerShell:** `Get-Printer` for the list and each printer's state, .NET's `PrinterSettings` for the default, paper sizes, printable areas and two-sided printing, `Get-PrintConfiguration` for the default sides, `Get-PrintJob` and `Remove-PrintJob` for jobs (`packages/workspace/src/lib/printing/windows.ts`). The print itself is Electron's silent print in main with no margins (`apps/studio/src/electron-main/lib/print-silently.ts`), so the page is never cut to the printable area; a PDF is drawn to page pictures first. A job Windows has already dropped from its queue reads as printed.
 
 The real design work is one small vocabulary the agent sees (`--sides one|long|short`, `--paper letter|a4|…`, `--color gray|color`), which each system's answers are mapped into: CUPS says `two-sided-long-edge` and `na_letter_8.5x11in`, Windows `TwoSidedLongEdge` and `Letter`.
 
@@ -103,7 +103,7 @@ The prototype goes first, each step able to stop the work:
 2. The agent builds a layout (done): the `label-sheet-avery-5160` eval gives it last year's labels as a Word 97 file and the product's name. On Claude Haiku 5.5, every run so far put every address inside a true 5160 label on the 5160 pitch, so the app needs no label templates. Its layouts are built on the whole Letter page; sizing them to the printable area is the `printers` commands' job.
 3. The loop without a card: `printers` commands behind a developer flag; the agent previews, reads the page pictures, fixes its own mistakes, and prints when told to in the chat.
 4. The card and a choice between versions; a plain-paper test page before label stock. The card is built (no choice between versions yet): it shows every page, dims those left out, sets printer, pages, copies and sides in place, follows the job until it prints, and tells the agent what changed on it.
-5. Windows (geometry checked on a real printer): .NET reports the printable area, and Electron's own silent print lands at true size with no cut. Left to build: the `printers` commands and the card on Windows, printing through Electron rather than `lp`.
+5. Windows (done): .NET reports the printable area, used for the preview's notes only, and Electron's own silent print lands at true size with no cut. The `printers` commands and the card work on Windows as on macOS, printing through Electron rather than `lp`.
 
 Then the build:
 
@@ -112,7 +112,7 @@ Then the build:
 2. Main process: the printer list and capabilities (Electron plus CUPS on macOS), the preview, and printing with settings, reusing `print-file.ts`'s hidden window.
 3. The capability commands in `packages/workspace/src/lib/capabilities/` and a print ask kind for the card, built as the existing permission cards are (`docs/architecture/chat-records.md` for asks).
 4. Job status from CUPS, read by `printers jobs`.
-5. Windows through PowerShell.
+5. Windows through PowerShell (done).
 
 ## Open questions
 

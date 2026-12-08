@@ -105,6 +105,7 @@ import { flushKeptState } from "../stores/workspace/kept-state";
 import { writeSessionCookiesNow } from "../browser-view/session-cookies";
 import { searchWeb } from "../platform-api/web-search";
 import { pagePictures, pdfOfPage } from "./print-preview";
+import { printSilently } from "./print-silently";
 import { recordInstalledUpdate } from "./actions";
 import { createAppsConfig, rememberAppsReady } from "./apps";
 import { timeBootStep } from "./boot-timing";
@@ -291,7 +292,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         getWorkspacePreferences().get("suggestNextMessage"),
       readBrowserSites: browserSites,
       readPersonHistory: personHistory,
-      printing: { pagePictures, pdfOfPage },
+      printing: { pagePictures, pdfOfPage, printSilently },
       pnpmBinPath: getPNPMBinPath(),
       reportPlatformRefusal: recordPlatformRefusal,
       refreshExpiredCredentials: async (providerConfigId) => {

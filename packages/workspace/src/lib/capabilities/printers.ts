@@ -12,6 +12,7 @@ import {
   printing,
   printingBridge,
   settingsLine,
+  shrinksWholePages,
   sizeName,
   SLACK,
 } from "../printing/prepare";
@@ -22,10 +23,10 @@ import { type CapabilityContext, defineCapability, type Where } from "./define";
 
 const NAME = PRINTERS_COMMAND.name;
 
-/** Where the commands are: macOS, with the app behind the workspace. */
+/** Where the commands are: macOS and Windows, with the app behind the workspace. */
 const WHERE: Where = {
   available: () => printingBridge() !== undefined,
-  platforms: ["darwin"],
+  platforms: ["darwin", "win32"],
 };
 
 /** Pictures of the pages, at a size a model reads a label's text at. */
@@ -246,7 +247,9 @@ export const printersPreview = defineCapability({
       );
       if (clipped >= 0) {
         notes.push(
-          `page ${clipped + 1} has something in the margins ${prepared.printer.label} can't print in; scaled to fit, it still prints, smaller.`,
+          shrinksWholePages()
+            ? `page ${clipped + 1} has something in the margins ${prepared.printer.label} can't print in; scaled to fit, it still prints, smaller.`
+            : `page ${clipped + 1} has something in the margins ${prepared.printer.label} can't print in (${inches(Math.min(margins.left, margins.top))} from the edge); what is there won't print.`,
         );
       }
     }

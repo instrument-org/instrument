@@ -532,6 +532,20 @@ export interface WorkspaceConfig {
         width: number;
       }[]
     >;
+    /**
+     * Prints an HTML page or a PDF on Windows with no dialog, through
+     * Chromium, each page laid on the paper at its size (`paper` in points),
+     * resolving once Windows has the job.
+     */
+    printSilently: (job: {
+      copies: number;
+      file: string;
+      /** Which pages, as 1, 1-3 or 1,3-4; all when absent. */
+      pages?: string;
+      paper?: { height: number; width: number };
+      printer: string;
+      sides?: "long" | "one" | "short";
+    }) => Promise<void>;
   };
   /**
    * Who is signed in, for the agents to know whose work it is: the account's

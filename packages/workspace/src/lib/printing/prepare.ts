@@ -11,7 +11,8 @@ import { describePrinter, type PrinterDetail } from "./printers";
  * The PDF a print sends, made the same way for `instrument printers
  * preview`, the print card's pictures and the job Print sends: the file as
  * Chromium prints it, cut to what the printer prints on when its pages are
- * the paper's size, so it prints at true size.
+ * the paper's size and the system would shrink them, so it prints at true
+ * size.
  */
 
 const NAME = PRINTERS_COMMAND.name;
@@ -35,6 +36,8 @@ export interface JobSettings {
 /** The PDF a job sends, built the same way for a preview and a print. */
 export interface PreparedJob {
   fitted: boolean;
+  /** Whether its pages print at their size: cut to fit on macOS, as they are on Windows. */
+  trueSize: boolean;
   margins?: Box;
   notes: string[];
   paper?: Paper;
@@ -63,6 +66,16 @@ export function printing() {
     throw new Error(`${NAME} needs the app.`);
   }
   return bridge;
+}
+
+/**
+ * Whether the system shrinks a whole page into the part of the paper the
+ * printer prints on, which cutting the page to that part undoes: CUPS on
+ * macOS does. Electron's own print on Windows lays a page on the paper at
+ * its size and loses only what falls in the margins, so nothing is cut.
+ */
+export function shrinksWholePages(): boolean {
+  return process.platform !== "win32";
 }
 
 export function inches(points: number): string {
@@ -125,8 +138,9 @@ export async function prepare(
     }
   }
   const area = paper?.printable;
-  const wantsFit =
-    options.fit ?? (allPaperSized && area ? "printable-area" : "none");
+  const wantsFit = shrinksWholePages()
+    ? (options.fit ?? (allPaperSized && area ? "printable-area" : "none"))
+    : "none";
   let pdf = source;
   let fitted = false;
   if (wantsFit === "printable-area") {
@@ -158,7 +172,7 @@ export async function prepare(
     notes.push(
       `pages cut to what ${printer.label} prints on (${inches(margins.left)} left, ${inches(margins.top)} top, ${inches(margins.right)} right, ${inches(margins.bottom)} bottom), so they print at true size; anything in those margins doesn't print.`,
     );
-  } else if (paper?.printable && wantsFit === "none") {
+  } else if (paper?.printable && wantsFit === "none" && shrinksWholePages()) {
     const scale = Math.min(
       (paper.printable.right - paper.printable.left) / paper.width,
       (paper.printable.top - paper.printable.bottom) / paper.height,
@@ -193,6 +207,7 @@ export async function prepare(
   }
   return {
     fitted,
+    trueSize: fitted || (allPaperSized && !shrinksWholePages()),
     ...(margins ? { margins } : {}),
     notes,
     ...(paper ? { paper } : {}),
@@ -229,6 +244,6 @@ export function settingsLine(
     prepared.paper?.name ?? "paper unknown",
     `${options.copies} ${options.copies === 1 ? "copy" : "copies"}`,
     sides === "one" ? "one-sided" : `two-sided (${sides} edge)`,
-    prepared.fitted ? "true size" : "scaled to fit",
+    prepared.trueSize ? "true size" : "scaled to fit",
   ].join(" · ");
 }

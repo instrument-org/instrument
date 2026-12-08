@@ -7,9 +7,11 @@ const { DENIED_ALERT, guideKeychainPrompt } = await import("./keychain-guide");
 /** Runs the guide with the given answers, recording each step in order. */
 async function run({
   answers,
+  asksAgain = false,
   readable,
 }: {
   answers: number[];
+  asksAgain?: boolean;
   readable: boolean;
 }) {
   const steps: string[] = [];
@@ -23,6 +25,10 @@ async function run({
       steps.push(options.message);
       return answers.shift() ?? 0;
     },
+    stillAsks: async () => {
+      steps.push("check");
+      return asksAgain;
+    },
   });
   return steps;
 }
@@ -32,6 +38,19 @@ describe("guideKeychainPrompt", () => {
     expect(await run({ answers: [0], readable: true })).toEqual([
       "Let Instrument use your saved sign-ins",
       "read",
+      "check",
+    ]);
+  });
+
+  it("offers Ask again after an Allow that covers this launch only", async () => {
+    expect(
+      await run({ answers: [0, 0], asksAgain: true, readable: true }),
+    ).toEqual([
+      "Let Instrument use your saved sign-ins",
+      "read",
+      "check",
+      "Instrument will ask again next time",
+      "relaunch",
     ]);
   });
 
@@ -57,6 +76,7 @@ describe("guideKeychainPrompt", () => {
     await guideKeychainPrompt({
       readKeychain,
       show: () => Promise.reject(new Error("no alert")),
+      stillAsks: async () => false,
     });
     expect(readKeychain).not.toHaveBeenCalled();
   });

@@ -53,6 +53,12 @@ if (gotTheLock) {
           await import("./windows/keychain-guide");
         await guideKeychainPrompt({
           readKeychain: () => safeStorage.isEncryptionAvailable(),
+          stillAsks: async () =>
+            (
+              await import("./lib/keychain-check").then(
+                ({ checkKeychainAtLaunch }) => checkKeychainAtLaunch(),
+              )
+            )?.item === "asks",
         });
       } else if (process.platform === "darwin" && app.isPackaged) {
         safeStorage.isEncryptionAvailable();

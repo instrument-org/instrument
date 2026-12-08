@@ -75,7 +75,7 @@ jobs:
           # EXPERIMENT: the Intel app on the Apple silicon runner, with the
           # Intel runner beside it as a control, both running the release
           # job's Mac steps. Not for main.
-          mac='{"os":"mac","arch":"x64","runner":"macos-26","cpu":"x64"},{"os":"mac","arch":"x64","runner":"macos-26-intel","cpu":""}'
+          mac='{"os":"mac","arch":"x64","runner":"macos-26","cpu":"x64"}'
           windows='{"os":"windows","arch":"x64","runner":"windows-latest"}'
           linux='{"os":"linux","arch":"x64","runner":"ubuntu-latest"},{"os":"linux","arch":"arm64","runner":"ubuntu-24.04-arm"}'
           case "$PREVIEW_OS" in

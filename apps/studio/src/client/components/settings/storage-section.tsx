@@ -2,6 +2,7 @@ import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { copyFolderPath, FolderRow } from "@/client/components/folder-row";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import { StorageSync } from "@/client/components/settings/storage-sync";
 import { StorageWorkspaces } from "@/client/components/settings/storage-workspaces";
 import {
   AlertDialog,
@@ -36,7 +37,10 @@ import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "@/client/lib/toast";
-import { folderRefusalSentence } from "@/shared/workspace-folder-refusal";
+import {
+  cloudWorkspaceSentence,
+  folderRefusalSentence,
+} from "@/shared/workspace-folder-refusal";
 import {
   DestinationRow,
   showRefusal,
@@ -56,6 +60,7 @@ export function StorageSection() {
     <div className="space-y-8">
       <h3 className="text-base font-semibold">Storage</h3>
       <InstrumentFolder />
+      <StorageSync />
       <StorageWorkspaces />
       <OfficeDownload />
       <UnrecognizedFolders />
@@ -421,7 +426,6 @@ function InstrumentFolder() {
   const choose = () => {
     void pick.choose(to ? folderOf(to.path) : folder.suggested);
   };
-
   return (
     <section className="space-y-2" {...settingAnchor("instrument-folder")}>
       <h4 className="text-sm font-medium text-muted-foreground">
@@ -455,6 +459,11 @@ function InstrumentFolder() {
           path={folder.path}
         />
       </div>
+      {folder.cloud !== undefined && !folder.pinned && (
+        <p className="text-sm text-warning-700 dark:text-warning-300">
+          {cloudWorkspaceSentence(folder.cloud)}
+        </p>
+      )}
       {!folder.pinned && (
         <Button
           className="h-auto px-0 text-muted-foreground"

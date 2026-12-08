@@ -73,6 +73,7 @@ import {
   imageView,
   imageWidth,
   insertFiles,
+  obsidianEmbeds,
 } from "./images";
 import { type LinkPlace, linksPlugin } from "./links";
 import { fitSelectionToolbar, fitSlashMenu } from "./toolbar-fit";
@@ -93,6 +94,9 @@ export interface EditorSessionOptions {
   onUnsaveable: () => void;
   /** Draws a fence Studio shows as something other than code; the element is filled in by the caller. */
   renderFence: (language: string, content: string) => null | string;
+  /** Where an image's picture is read from, which can take a look around the file's Obsidian vault. */
+  findImageSrc: (src: string) => Promise<string> | string;
+  /** Where a picture in the file's HTML is read from. */
   resolveSrc: (src: string) => string;
   root: HTMLElement;
 }
@@ -390,7 +394,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
       }),
   );
 
-  const images = imageView(options.resolveSrc);
+  const images = imageView(options.findImageSrc);
 
   /** The folder a file given to the file is put in and linked from: the file's own. */
   const folder = options.hostPath.replace(/[^/\\]*$/, "");
@@ -621,6 +625,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
     .use(codeBlockInfo)
     .use(sessionPlugin)
     .use(imageTags)
+    .use(obsidianEmbeds)
     .use(imageWidth)
     .use(images)
     .use(htmlView)

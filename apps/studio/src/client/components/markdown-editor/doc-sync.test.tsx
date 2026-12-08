@@ -12,6 +12,7 @@ import { type EditorView } from "@milkdown/kit/prose/view";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { createDocSync } from "./doc-sync";
+import { imageWidth, obsidianEmbeds } from "./images";
 
 let parse: (markdown: string) => PMNode;
 let serialize: (doc: PMNode) => string;
@@ -29,7 +30,9 @@ beforeAll(async () => {
       }));
     })
     .use(commonmark)
-    .use(gfm);
+    .use(gfm)
+    .use(obsidianEmbeds)
+    .use(imageWidth);
   await editor.create();
   editor.action((ctx) => {
     parse = ctx.get(parserCtx);
@@ -181,5 +184,36 @@ describe("an empty list item", () => {
       * two
       "
     `);
+  });
+});
+
+describe("an Obsidian image embed", () => {
+  const disk =
+    "# Trip\n\nThe view ![[Pasted image 20261208144500.png|300]] from here.\n\n| a |\n| - |\n| ![[sub/map.png\\|200]] |\n\nAfter.\n";
+
+  it("is written as it was when a word beside it changes", () => {
+    expect(
+      save(
+        disk,
+        disk.replace("from here", "from there").replace("After", "Later"),
+      ),
+    ).toBe(disk.replace("from here", "from there").replace("After", "Later"));
+  });
+
+  it("is written as the same embed with its new width when it is resized", () => {
+    const sync = createDocSync({ parse, serialize, view: () => view });
+    const doc = parse(disk.replace("from here", "from there"));
+    const tr = view.state.apply(
+      view.state.tr.replaceWith(0, view.state.doc.content.size, doc),
+    ).tr;
+    doc.descendants((node, at) => {
+      // The one in the paragraph: a table that changed is written whole.
+      if (node.type.name === "image" && node.attrs.width === 300) {
+        tr.setNodeMarkup(at, undefined, { ...node.attrs, width: 240 });
+      }
+    });
+    expect(sync.splicedBody(tr.doc, sync.loadDisk(disk, "1"))).toBe(
+      disk.replace("from here", "from there").replace("|300]]", "|240]]"),
+    );
   });
 });

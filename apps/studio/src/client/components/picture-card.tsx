@@ -280,30 +280,31 @@ export function PictureCard({
   onOpen: () => void;
 }) {
   const { filename, hostPath, url } = file;
-  const { isMissing, ref, size } = useFilePresence<HTMLSpanElement>(url);
+  const { isMissing, pictureSize, ref, size } =
+    useFilePresence<HTMLSpanElement>(url);
   const [failedSrc, setFailedSrc] = useState<string>();
   const isBroken = failedSrc === url;
   const picture = usePictureShape(url);
+  // The origin's reading of the file's head comes before its first bytes do.
+  const shape = picture.shape ?? pictureSize;
   const arrival = useImageArrival(url);
   const key = layoutKey ?? hostPath;
   const { inRows, slot } = usePictureSlot(
     key,
-    isMissing ? MISSING_SHAPE : isBroken ? undefined : picture.shape,
+    isMissing ? MISSING_SHAPE : isBroken ? undefined : shape,
   );
   const version = useContext(CardVersionContext);
   const dragProps = useFileDrag(file);
   // The open target is asked for once the controls are about to be wanted.
   const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
 
-  const ratio = picture.shape
-    ? picture.shape.width / picture.shape.height
-    : PLACEHOLDER_RATIO;
+  const ratio = shape ? shape.width / shape.height : PLACEHOLDER_RATIO;
   const outer: React.CSSProperties = slot
     ? { marginInlineEnd: slot.end, width: slot.width }
     : inRows
       ? { width: 0 }
       : {
-          maxWidth: isMissing ? MISSING_SHAPE.width : picture.shape?.width,
+          maxWidth: isMissing ? MISSING_SHAPE.width : shape?.width,
           width: "100%",
         };
   const box: React.CSSProperties = slot

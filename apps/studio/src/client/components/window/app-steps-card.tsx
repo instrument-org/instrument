@@ -1,117 +1,185 @@
 import { Button } from "@/client/components/ui/button";
 import { AskCard } from "@/client/components/window/app-page-parts";
+import { WaitingLine } from "@/client/components/window/sign-in-button";
 import { toast } from "@/client/lib/toast";
-import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { CheckIcon } from "@phosphor-icons/react/Check";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Step = NonNullable<RPCOutput["apps"]["steps"]>[number];
 
 /**
- * What connecting an app on this computer still takes: the steps of its
- * way, each ticked once its check passes, with the next one's button. The
- * steps are asked for again when the window comes back to the front, since
- * the person takes them in another app, and on Check again; the app
+ * Asks again as the window comes back to the front, since the person takes
+ * the steps in another app. A query's own focus check goes by the page
+ * coming back into view, which a window behind another app's never left.
+ */
+function useAskAgainOnWindowFocus(ask: () => Promise<unknown>) {
+  useEffect(() => {
+    const onFocus = () => {
+      void ask();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [ask]);
+}
+
+/** How long a pressed step is waited on before its button comes back. */
+const STEP_WAIT_MS = 10 * 60_000;
+/** How often a step taken in another app is asked about while it is waited on. */
+const STEP_ASK_MS = 2000;
+
+/**
+ * What connecting an app on this computer takes next: the one step that is
+ * up as the card's line, with its button at the card's end. A step that
+ * opens another app or a page is then waited on where the button was, off,
+ * with Cancel before it, as a sign-in waits. A step taken in another app is
+ * waited on while its card of steps is up beside that app, whoever opened
+ * it, and Cancel closes that card. The steps are asked for again while one
+ * is waited on, when the window comes back to the front, and the app
  * connects by itself once the last one is done.
  */
 export function AppStepsCard({
   name,
   onAskInstrument,
+  reconnect = false,
   slug,
 }: {
   name: string;
   /** Hands the setup to a chat. */
   onAskInstrument: () => void;
+  /** An app that was connected and has a step undone again. */
+  reconnect?: boolean;
   slug: string;
 }) {
   // Steps with nothing to check, once their button was pressed here.
   const [taken, setTaken] = useState<number[]>([]);
+  // The step whose button was pressed and is finished somewhere else.
+  const [waitingOn, setWaitingOn] = useState<number>();
+  const card = useQuery(
+    rpcClient.apps.live.stepsCard.experimental_liveOptions(),
+  );
+  // The step of this app whose card of steps is up beside the other app.
+  const cardStep = card.data?.slug === slug ? card.data.index : undefined;
+  // The card has been up for the pressed step. One never goes up where the
+  // other app's window can't be found, so a press waits without it too.
+  const [isCardSeen, setCardSeen] = useState(false);
+  if (waitingOn !== undefined && cardStep === waitingOn && !isCardSeen) {
+    setCardSeen(true);
+  }
+  if (isCardSeen && cardStep !== waitingOn) {
+    setCardSeen(false);
+    setWaitingOn(undefined);
+  }
+  const { mutate: closeCard } = useMutation(
+    rpcClient.apps.closeStepsCard.mutationOptions(),
+  );
   const steps = useQuery(
     rpcClient.apps.steps.queryOptions({
       input: { slug, taken },
       // The card stays up while a pressed step is asked about.
       placeholderData: keepPreviousData,
+      refetchInterval:
+        waitingOn === undefined && cardStep === undefined ? false : STEP_ASK_MS,
       refetchOnWindowFocus: "always",
     }),
   );
+  useAskAgainOnWindowFocus(steps.refetch);
   const takeStep = useMutation(
     rpcClient.apps.takeStep.mutationOptions({
       onError: (error) => {
+        setWaitingOn(undefined);
         toast.error("Couldn’t open that", { cause: error });
       },
     }),
   );
-  // None are left to show once the last one connected the app.
-  if (steps.data === undefined || steps.data.length === 0) {
+  useEffect(() => {
+    if (waitingOn === undefined) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setWaitingOn(undefined);
+    }, STEP_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [waitingOn]);
+  // None is up once the last one connected the app.
+  const step = steps.data?.find((each) => each.state === "next");
+  if (step === undefined) {
     return null;
   }
+  const { action } = step;
+  const isWaiting =
+    action !== undefined &&
+    (waitingOn === step.index || cardStep === step.index);
   return (
     <AskCard
       end={
-        <Button
-          disabled={steps.isFetching}
-          onClick={() => {
-            void steps.refetch();
-          }}
-          size="sm"
-          variant="brand"
-        >
-          {steps.isFetching ? "Checking…" : "Check again"}
-        </Button>
-      }
-      title={`Connect ${name}`}
-    >
-      <ol className="flex flex-col gap-4">
-        {steps.data.map((step, place) => (
-          <li className="flex gap-3" key={step.index}>
-            <StepMark number={place + 1} state={step.state} />
-            <div className="min-w-0 flex-1">
-              <p
-                className={cn(
-                  "text-[15px] leading-6",
-                  step.state !== "next" && "text-muted-foreground",
-                )}
+        action ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {isWaiting ? (
+              <Button
+                className="text-foreground"
+                onClick={() => {
+                  setWaitingOn(undefined);
+                  setCardSeen(false);
+                  if (cardStep === step.index) {
+                    closeCard();
+                  }
+                }}
+                size="sm"
+                variant="outline"
               >
-                {step.text}
-              </p>
-              {step.state === "next" && step.action ? (
-                <div className="mt-2 flex items-center gap-2.5">
-                  <Button
-                    className="text-foreground"
-                    onClick={() => {
-                      setTaken((current) => [...current, step.index]);
-                      if (step.action?.kind !== "confirm") {
-                        takeStep.mutate({ index: step.index, slug });
-                      }
-                    }}
-                    size="sm"
-                    variant="outline"
-                  >
-                    {step.label ?? actionLabel(step.action, name)}
-                  </Button>
-                  {step.action.kind === "open" ? (
-                    <span className="text-[13px] text-muted-foreground">
-                      {step.action.host}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
+                Cancel
+              </Button>
+            ) : action.kind === "open" ? (
+              <span className="mr-1 text-[13px] text-muted-foreground">
+                {action.host}
+              </span>
+            ) : null}
+            <Button
+              disabled={isWaiting}
+              onClick={() => {
+                setTaken((current) => [...current, step.index]);
+                if (action.kind !== "confirm") {
+                  setWaitingOn(step.index);
+                  takeStep.mutate({ index: step.index, slug });
+                }
+              }}
+              size="sm"
+              variant="brand"
+            >
+              {step.label ?? actionLabel(action, name)}
+            </Button>
+          </div>
+        ) : undefined
+      }
+      line={
+        isWaiting ? (
+          <WaitingLine>
+            {action.kind === "open"
+              ? `Finish on ${action.host}`
+              : `Finish in ${name}`}
+          </WaitingLine>
+        ) : (
+          <>
+            {step.text}
+            <div>
+              <button
+                className="text-[13px] leading-6 text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
+                onClick={onAskInstrument}
+                type="button"
+              >
+                Set up with Instrument
+              </button>
             </div>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-5">
-        <button
-          className="text-[13px] leading-6 text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
-          onClick={onAskInstrument}
-          type="button"
-        >
-          Set up with Instrument
-        </button>
-      </div>
-    </AskCard>
+          </>
+        )
+      }
+      title={`${reconnect ? "Reconnect" : "Connect"} ${name}`}
+    />
   );
 }
 
@@ -130,6 +198,7 @@ export function AppThenSteps({ name, slug }: { name: string; slug: string }) {
       refetchOnWindowFocus: "always",
     }),
   );
+  useAskAgainOnWindowFocus(steps.refetch);
   const takeStep = useMutation(
     rpcClient.apps.takeStep.mutationOptions({
       onError: (error) => {
@@ -172,30 +241,4 @@ function actionLabel(action: NonNullable<Step["action"]>, name: string) {
       return `Open ${name}`;
     }
   }
-}
-
-function StepMark({ number, state }: { number: number; state: Step["state"] }) {
-  if (state === "done") {
-    return (
-      <span
-        aria-label="Done"
-        className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-600 text-brand-foreground"
-        role="img"
-      >
-        <CheckIcon className="size-3.5" weight="bold" />
-      </span>
-    );
-  }
-  return (
-    <span
-      className={cn(
-        "grid size-6 shrink-0 place-items-center rounded-full text-[13px] tabular-nums",
-        state === "next"
-          ? "border-[1.5px] border-foreground font-medium"
-          : "border border-border text-muted-foreground",
-      )}
-    >
-      {number}
-    </span>
-  );
 }

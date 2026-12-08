@@ -19,7 +19,12 @@ import { WindowContext } from "@/client/components/window/context";
 import { linesLabel } from "@/client/components/window/staged-asks";
 import { useAskCard } from "@/client/components/window/use-ask-card";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
+import {
+  fetchedImageSrc,
+  useFileImageKinds,
+} from "@/client/hooks/use-file-image-kinds";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { type ImageSourceKind } from "@/client/lib/image-policy";
 import { registerFileFlush } from "@/client/lib/file-flush";
 import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
 import { type SaveStatus, usePullOnDiskChange } from "@/client/lib/live-file";
@@ -106,10 +111,11 @@ export function MarkdownEditor({
   });
   // Set once the file on disk changes to an encoding the app only reads.
   const [unsaveable, setUnsaveable] = useState(false);
+  const imageKinds = useFileImageKinds(hostPath, { relative: true });
 
   // Another view of the file may have just left its own read in the cache,
   // from before it saved; the document starts from a read of this mount's.
-  if (initial.isLoading || !initial.isFetchedAfterMount) {
+  if (initial.isLoading || !initial.isFetchedAfterMount || !imageKinds) {
     return <FileLoading />;
   }
   if (initial.error || !initial.data) {
@@ -130,6 +136,7 @@ export function MarkdownEditor({
   return (
     <LiveDocument
       hostPath={hostPath}
+      imageKinds={imageKinds}
       initial={initial.data}
       onUnsaveable={() => {
         setUnsaveable(true);
@@ -255,10 +262,13 @@ function FenceView({
 
 function LiveDocument({
   hostPath,
+  imageKinds,
   initial,
   onUnsaveable,
 }: {
   hostPath: string;
+  /** Where the file's images may point, by its download mark (`fileImageKinds`). */
+  imageKinds: readonly ImageSourceKind[];
   initial: { content: string; version: string };
   /** The file on disk turned out to be in an encoding the app only reads. */
   onUnsaveable: () => void;
@@ -329,6 +339,7 @@ function LiveDocument({
     let unregister: (() => void) | undefined;
     let fenceId = 0;
     const folder = hostPath.replace(/[^/\\]*$/, "");
+    const findImage = imageFinder(hostPath, folder);
     const created = createEditorSession({
       hostPath,
       initial,
@@ -385,7 +396,12 @@ function LiveDocument({
         return `<div class="md-fence" data-fence-id="${id}"></div>`;
       },
       onUnsaveable,
-      resolveSrc: (src) => resolveImageSrc(src, folder),
+      // A web image the file's kinds take is fetched by main.
+      findImageSrc: (src) =>
+        fetchedImageSrc(src, { hostPath, kinds: imageKinds }) ?? findImage(src),
+      resolveSrc: (src) =>
+        fetchedImageSrc(src, { hostPath, kinds: imageKinds }) ??
+        resolveImageSrc(src, folder),
       root,
     });
     void created.then(
@@ -561,8 +577,9 @@ function LiveDocument({
 /**
  * An image's address as the editor loads it: a path in the file is relative
  * to the file's folder and read from this computer; a `data:` image is its
- * own bytes. A remote address is not fetched, as in the static preview of a
- * file someone else may have written: the image shows its alt text.
+ * own bytes. Any other address draws nothing here: a web image the file may
+ * show is resolved before this (`fetchedImageSrc`), and one it may not stands
+ * as a chip (`blocked-image.ts`).
  */
 function resolveImageSrc(src: string, folder: string): string {
   if (!src) {
@@ -583,4 +600,49 @@ function resolveImageSrc(src: string, folder: string): string {
     }
   }
   return path === undefined ? "" : getComputerFileUrl({ hostPath: path });
+}
+
+/** How long the editor keeps where it found an image, so one in a paragraph being typed in is not looked for on every key. */
+const IMAGE_FOUND_MS = 3000;
+
+/**
+ * An image's address as `resolveImageSrc` has it, except that a path is
+ * looked for by the main process, which also looks around the file's
+ * Obsidian vault the way Obsidian does (`files.findImage`).
+ */
+function imageFinder(
+  hostPath: string,
+  folder: string,
+): (src: string) => Promise<string> | string {
+  const found = new Map<string, { at: number; url: Promise<string> }>();
+  return (src) => {
+    const resolved = resolveImageSrc(src, folder);
+    const path = resolved && !/^data:/i.test(src) ? pathOfSrc(src) : "";
+    if (!path) {
+      return resolved;
+    }
+    const kept = found.get(src);
+    if (kept && Date.now() - kept.at < IMAGE_FOUND_MS) {
+      return kept.url;
+    }
+    const url = rpcClient.files.findImage
+      .call({ file: hostPath, src: path })
+      .then(
+        (image) => getComputerFileUrl({ hostPath: image.path }),
+        () => resolved,
+      );
+    found.set(src, { at: Date.now(), url });
+    return url;
+  };
+}
+
+/** The path an image's address names, decoded, without a query or a fragment. */
+function pathOfSrc(src: string): string {
+  const path = src.replace(/[?#].*$/, "");
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    // Written unescaped, as it is.
+    return path;
+  }
 }

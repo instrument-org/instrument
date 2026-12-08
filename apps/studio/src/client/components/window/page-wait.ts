@@ -19,7 +19,10 @@ type ChatAsk = NonNullable<ReturnType<typeof useChatAsks>>[number];
  * A chat's permission ask, which a page waiting on the person in it
  * (`instrument window wait`) is one of, with `kind` "page".
  */
-type PageWait = Exclude<ChatAsk, { kind: "pick" | "question" | "sign-in" }>;
+type PageWait = Exclude<
+  ChatAsk,
+  { kind: "pick" | "print" | "question" | "sign-in" }
+>;
 
 /** The page ask open on a tab, by the id agents name the tab by. */
 function openPageWait(

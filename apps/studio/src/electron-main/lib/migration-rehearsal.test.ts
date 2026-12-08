@@ -12,6 +12,8 @@ import {
   settleDrafts,
   settleWorkspaceDb,
   moveAppFoldersToStore,
+  makeHeldLegacyProjects,
+  recordHeldChatFolderMoves,
 } from "@instrument-org/workspace/electron";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -320,7 +322,6 @@ async function runLaunchMigrations(): Promise<void> {
   renameChatDatabases(clone);
   const deviceId = newDeviceId();
   await migrateWorkspaceLayout({
-    device: deviceId,
     filesDir: path.join(machineDir, "Files"),
     machineDir,
     marks: workspaceLayoutMarks(clone),
@@ -350,11 +351,15 @@ async function runLaunchMigrations(): Promise<void> {
     trash: (dir) => fsp.rm(dir, { force: true, recursive: true }),
   });
   await moveChatFoldersToFiles({
-    device: deviceId,
     filesDir: path.join(clone, "Files"),
     machineDir,
     rootDir: clone,
   });
+  // What those held for the synced stores, written as the launch's steps
+  // over them do.
+  const place = { device: deviceId, rootDir: clone };
+  await makeHeldLegacyProjects({ machineDir, place });
+  await recordHeldChatFolderMoves({ machineDir, place });
   // A rehearsal moves nothing out of the clone: what a draft left stays.
   await settleDrafts(
     { deviceId, machineDir, rootDir: clone },

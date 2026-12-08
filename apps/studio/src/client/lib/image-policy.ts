@@ -3,11 +3,18 @@
  *
  * One module because the answer is a question about the network rather than
  * about layout, and it is asked from more than one surface: markdown from the
- * agent, a `.md` file that arrived in a download, and the HTML a notebook cell
- * printed. Those surfaces do not want the same answer -- a notebook is a file
- * someone else wrote and gets the narrowest one -- but they must not disagree
- * by accident, which is what three separate allow-lists were doing. Each one
- * names the kinds it takes; the reading of a source belongs here.
+ * agent, a `.md` file opened from this computer, the HTML a notebook cell
+ * printed, a web-search card. Those surfaces do not want the same answer, but
+ * they must not disagree by accident, which is what three separate
+ * allow-lists were doing. Each one names the kinds it takes; the reading of a
+ * source belongs here.
+ *
+ * A file on this computer is judged by its download mark (`fileImageKinds`):
+ * one the person keeps as their own draws web images, and one that arrived
+ * from the internet draws only what it carries. A file never has a web image
+ * drawn by the renderer: main fetches it (`electron-main/lib/remote-images.ts`)
+ * and serves it on the file's own channel URL, so the renderer's `img-src`
+ * does not name the web.
  *
  * The renderer's own `img-src` (`content-security-policy.ts`) is the outer
  * bound on all of this. It is deliberately wider, because it also covers
@@ -19,12 +26,14 @@
 export type ImageSourceKind =
   /** Bytes in the document. Reaching one sends nothing anywhere. */
   | "embedded"
-  /** Anything else, including every source that names a host we do not know. */
+  /** Anything else: plain http, a protocol-relative host, bytes that are not a picture. */
   | "rejected"
-  /** A host on the network. Drawing one is a request that leaves the machine. */
+  /** A host on the allow-list below. Drawing one is a request that leaves the machine. */
   | "remote"
   /** A path, which the caller resolves to a file on this computer. */
-  | "task-relative";
+  | "task-relative"
+  /** Any other host over https, which only main ever fetches, and only for a file. */
+  | "web";
 
 // Hosts an image may be fetched from over the network.
 //
@@ -87,8 +96,8 @@ export function classifyImageSource(src: string | undefined): ImageSourceKind {
   if (!url) {
     return "rejected";
   }
-  if (url.protocol === "https:" && isRemoteHost(url.hostname)) {
-    return "remote";
+  if (url.protocol === "https:" && url.hostname) {
+    return isRemoteHost(url.hostname) ? "remote" : "web";
   }
   return "rejected";
 }
@@ -123,9 +132,11 @@ export function isImageSourceAllowed(
 /**
  * Markdown the agent wrote, or the user did.
  *
- * Every kind, because such a document is written for this reader: a host it
- * names is one the allow-list already knows, and a path it names is a file the
- * task can reach.
+ * Every kind but `web`, because such a document is written for this reader: a
+ * path it names is a file the task can reach, and a host it names is one the
+ * allow-list already knows. Any other host stays out, since an agent steered
+ * by what it read could carry data off in an image's URL, and the reply would
+ * send it the moment it drew.
  */
 export const MARKDOWN_IMAGE_KINDS = [
   "embedded",
@@ -134,30 +145,28 @@ export const MARKDOWN_IMAGE_KINDS = [
 ] as const satisfies readonly ImageSourceKind[];
 
 /**
- * What a file someone else wrote carries, whether as output or as prose.
+ * What a file that arrived from the internet carries, whether as output or as
+ * prose, and what a web-search card's scraped page carries.
  *
  * Embedded bytes and nothing else. A remote `<img src>` needs no script to
  * phone home -- opening the file is the request, which discloses an IP and
  * confirms the read, and inside a desktop app it can also probe hosts only this
- * machine can reach. Nothing is lost by it: a notebook's own pictures arrive
- * base64-encoded in the mime bundle, and its attachments are rewritten into the
- * same shape before they are rendered.
+ * machine can reach. A notebook's own pictures arrive base64-encoded in the
+ * mime bundle, and its attachments are rewritten into the same shape before
+ * they are rendered.
  */
 export const UNTRUSTED_FILE_IMAGE_KINDS = [
   "embedded",
 ] as const satisfies readonly ImageSourceKind[];
 
 /**
- * The same file, when it sits in the chat's own folder and its reader resolves
- * a relative source against it.
+ * The same file, when its reader resolves a relative source against it.
  *
- * Prose no more trusted than the above -- a `.md` in a task is as likely to
- * have arrived in a clone as to have been written by the agent -- with the
- * task's own pictures added, which is what a report referencing the chart
- * beside it is made of. A relative source is safe on a different ground than
- * the allow-list's: it names no origin, so resolving it against the document's
- * own URL can only ever land on the origin the reader already opened the file
- * from.
+ * Prose no more trusted than the above, with the pictures in its own folder
+ * added, which is what a report referencing the chart beside it is made of. A
+ * relative source is safe on a different ground than the allow-list's: it
+ * names no origin, so resolving it against the document's own URL can only
+ * ever land on the origin the reader already opened the file from.
  *
  * That holds for the source as authored and not for what it resolves to, so a
  * surface passing this list must read the kind before it resolves anything.
@@ -168,6 +177,57 @@ export const UNTRUSTED_FILE_IMAGE_KINDS = [
 export const UNTRUSTED_TASK_FILE_IMAGE_KINDS = [
   "embedded",
   "task-relative",
+] as const satisfies readonly ImageSourceKind[];
+
+/**
+ * The kinds a file surface has main fetch rather than drawing them itself:
+ * every host over https, the allow-list's included, since a file reaches
+ * every host the same way.
+ */
+const FETCHED_IMAGE_KINDS = [
+  "remote",
+  "web",
+] as const satisfies readonly ImageSourceKind[];
+
+/** Whether a file surface draws this kind through main's fetch. */
+export function isFetchedImageKind(kind: ImageSourceKind): boolean {
+  return FETCHED_IMAGE_KINDS.some((fetched) => fetched === kind);
+}
+
+/**
+ * Where an image in a file on this computer may point, by the file's download
+ * mark (`files.downloadMark`, read in main), for every surface that draws one:
+ * the Markdown editor, a `.md` preview, a notebook's cells and outputs.
+ *
+ * A file without the mark is the person's own notes, or a clone or an
+ * unzipped folder: it draws web images over https, as other Markdown apps do,
+ * fetched by main (`FETCHED_IMAGE_KINDS`), which reads the mark again itself.
+ * One with the mark, or one whose mark is not known, gets the untrusted answer
+ * above. `relative` is a surface that resolves a path against the file.
+ */
+export function fileImageKinds(
+  mark: "marked" | "missing" | "unmarked" | undefined,
+  { relative }: { relative: boolean },
+): readonly ImageSourceKind[] {
+  if (mark === "unmarked") {
+    return relative
+      ? UNMARKED_TASK_FILE_IMAGE_KINDS
+      : UNMARKED_FILE_IMAGE_KINDS;
+  }
+  return relative
+    ? UNTRUSTED_TASK_FILE_IMAGE_KINDS
+    : UNTRUSTED_FILE_IMAGE_KINDS;
+}
+
+// One list per answer rather than one made per call, so a surface that
+// memoizes on the list it was handed keeps what it drew.
+const UNMARKED_FILE_IMAGE_KINDS = [
+  ...UNTRUSTED_FILE_IMAGE_KINDS,
+  ...FETCHED_IMAGE_KINDS,
+] as const satisfies readonly ImageSourceKind[];
+const UNMARKED_TASK_FILE_IMAGE_KINDS = [
+  ...UNTRUSTED_TASK_FILE_IMAGE_KINDS,
+  ...FETCHED_IMAGE_KINDS,
 ] as const satisfies readonly ImageSourceKind[];
 
 function isRemoteHost(hostname: string): boolean {

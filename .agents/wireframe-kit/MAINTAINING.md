@@ -24,4 +24,4 @@ Capture the state again first when the app has moved (`node .agents/wireframe-ki
 - **A new file** goes in `kit/` and in `KIT_FILES` in [`kit.mjs`](kit.mjs), after the files whose top-level values it uses. [`kit/pieces.js`](kit/pieces.js) is not in `KIT_FILES`: only a part of frames loads it, after the skill's pieces.
 - **Names in a JS part are global.** A JS part (`META` and `states`) shares one scope with the kit, so a part that defines a name the kit has fails the build with that name, and the template's own top-level names (`layout`, `stage`, `step`, `views`, `more`, `rack`, `shortcut`) are caught by the build's compile check. A part of frames may shadow any of them.
 
-Not in the kit yet, so drawn by hand when a round needs it: an app's own page, a task opened on its own, and the sidebar stepped into a project beyond `projectHead`.
+Not in the kit yet, so drawn by hand when a round needs it: an app's own page.

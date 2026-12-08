@@ -1,10 +1,16 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { wrapNativeCommand } from "./native-sandbox";
-import { ensureManagedPython, runUvCommand } from "./run-uv";
+import {
+  ensureManagedPython,
+  managedPythonInterpreter,
+  runUvCommand,
+} from "./run-uv";
+import { runtimeLayout } from "./runtime-dir";
 import { workDir } from "./work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
@@ -110,5 +116,59 @@ describe("ensureManagedPython", () => {
         "python",
       ),
     });
+  });
+});
+
+describe("foundManagedPython", () => {
+  /** `run-uv` as a thread that has asked uv nothing reads it, with this thread's config. */
+  const onAnotherThread = async () => {
+    const config = getWorkspaceConfig();
+    vi.resetModules();
+    const fresh = await import("./workspace-config");
+    fresh.setWorkspaceConfig(config);
+    return import("./run-uv");
+  };
+  const layout = () => runtimeLayout(getWorkspaceConfig().runtimeDir);
+  const keptFile = () => path.join(layout().preload, "managed-python-3.12");
+  const installed = () => {
+    const python = path.join(layout().python, "cpython-3.12-test", "python3");
+    mkdirSync(path.dirname(python), { recursive: true });
+    writeFileSync(python, "");
+    return python;
+  };
+
+  it("is where uv said the interpreter is, on a thread that has not asked", async () => {
+    createMockChatConfig(ChatIdSchema.parse("kept-python"));
+    rmSync(keptFile(), { force: true });
+    const python = installed();
+    const { execa } = await import("execa");
+    vi.mocked(execa).mockImplementation(((
+      _file: string,
+      args: readonly string[],
+    ) =>
+      Promise.resolve({
+        all: "",
+        exitCode: 0,
+        stdout: args.includes("find") ? `${python}\n` : "",
+      })) as never);
+
+    expect((await onAnotherThread()).foundManagedPython()).toBeUndefined();
+    await expect(managedPythonInterpreter()).resolves.toEqual({ path: python });
+
+    expect((await onAnotherThread()).foundManagedPython()).toBe(python);
+  });
+
+  it.each([
+    ["outside the folder the managed Pythons are in", () => process.execPath],
+    [
+      "that is gone",
+      () => path.join(layout().python, "cpython-3.12-gone", "python3"),
+    ],
+  ])("is nothing for a kept path %s", async (_name, kept) => {
+    createMockChatConfig(ChatIdSchema.parse("kept-python-refused"));
+    mkdirSync(layout().preload, { recursive: true });
+    writeFileSync(keptFile(), `${kept()}\n`);
+
+    expect((await onAnotherThread()).foundManagedPython()).toBeUndefined();
   });
 });

@@ -1,0 +1,47 @@
+import fs from "node:fs";
+import ms from "ms";
+import { realClearTimeout, realSetTimeout } from "./real-timers";
+
+const WATCH_SETTLE_MS = ms("1 second");
+
+/**
+ * Watches a folder and everything under it, telling which groups (the
+ * folders at its top: a device's, a chat's) changed, a burst at a time. A
+ * folder that cannot be watched is left to the copy's pass over the local
+ * copy and its looks at the workspace folder. Answers the stop.
+ */
+export function watchGroups(
+  dir: string,
+  onGroups: (groups: ReadonlySet<string>) => void,
+): () => void {
+  let waiting = new Set<string>();
+  let timer: NodeJS.Timeout | undefined;
+  let watcher: fs.FSWatcher | undefined;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    watcher = fs.watch(dir, { recursive: true }, (_event, filename) => {
+      const group = filename?.toString().split(/[\\/]/)[0];
+      if (!group) {
+        return;
+      }
+      waiting.add(group);
+      timer ??= realSetTimeout(() => {
+        timer = undefined;
+        const groups = waiting;
+        waiting = new Set();
+        onGroups(groups);
+      }, WATCH_SETTLE_MS);
+      timer.unref();
+    });
+    watcher.on("error", () => undefined);
+    // The process lives as long as what it runs: the copier's channel, a
+    // script's own work.
+    watcher.unref();
+  } catch {
+    // Left to the timer.
+  }
+  return () => {
+    realClearTimeout(timer);
+    watcher?.close();
+  };
+}

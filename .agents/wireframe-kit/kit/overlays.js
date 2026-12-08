@@ -1,12 +1,14 @@
 // ---- overlays ---------------------------------------------------------------------
 // What draws over the window: menus, popovers, tooltips, dialogs and sheets, toasts, the
 // command menu and a status pill's card. Pass them as appWindow's `over`, placed in the
-// window's pixels (`left`, `top`). Measured 2026-10-31; the command menu's rows checked
-// against the tg-cmdk snapshot 2026-12-02.
+// window's pixels (`left`, `top`). The command menu (command-menu.tsx), the toast
+// (sonner.tsx, undo-toast.tsx, update-check-toast.tsx) and the dialog's dimmed ground
+// (dialog.tsx) measured 2026-12-08 off tg-cmdk and tg-toast-archived; menus, popovers
+// and Send feedback (feedback-dialog) last measured 2026-10-31.
 
 /**
  * A menu (ui/dropdown-menu.tsx and ui/context-menu.tsx): 12px corners, 4px in, rows of
- * 14px words. `items` are "rule" for a divider, `[icon, label, keys]` as before, or
+ * 14px words 12px in from each side, a shortcut in 12px gray at the end. `items` are "rule" for a divider, `[icon, label, keys]` as before, or
  * `{ label, icon, keys, head, dot, check, sub, danger, on, muted }`: `head` a small label
  * over a group, `dot` the radio's dot (sort orders), `check` a check, `sub` a caret for
  * a submenu, `danger` the destructive red, `on` the row under the pointer. `icon` is
@@ -19,7 +21,7 @@ const menu = (items, { left, top, w = 240 } = {}) => {
     const o = Array.isArray(it) ? { icon: it[0], label: it[1], keys: it[2] } : it;
     if (o.head) return `<div class="px-3 pt-1.5 pb-1 text-[12px] text-muted-foreground">${o.head}</div>`;
     const lead = o.dot !== undefined ? `<span class="grid w-3 place-items-center">${o.dot ? `<span class="size-1.5 rounded-full bg-foreground"></span>` : ""}</span>` : o.check !== undefined ? `<span class="grid w-4 place-items-center">${o.check ? `<i class="ph ph-check text-[14px]"></i>` : ""}</span>` : ico(o.icon);
-    return `<div class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${o.on ? "bg-accent" : ""} ${o.danger ? "text-destructive" : o.muted ? "text-muted-foreground" : "text-foreground"}">${lead}<span class="min-w-0 flex-1 truncate">${o.label}</span>${o.keys ? `<span class="text-[12px] tracking-widest text-muted-foreground">${o.keys}</span>` : ""}${o.sub ? `<i class="ph ph-caret-right text-[12px] text-muted-foreground"></i>` : ""}</div>`;
+    return `<div class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${o.on ? "bg-accent" : ""} ${o.danger ? "text-destructive" : o.muted ? "text-muted-foreground" : "text-foreground"}">${lead}<span class="min-w-0 flex-1 truncate">${o.label}</span>${o.keys ? `<span class="ml-auto text-xs text-muted-foreground">${o.keys}</span>` : ""}${o.sub ? `<i class="ph ph-caret-right ml-auto text-[16px] text-foreground/60"></i>` : ""}</div>`;
   };
   return `<div class="absolute z-50 rounded-xl bg-popover p-1 text-popover-foreground shadow-xl ring-1 ring-black/8" style="left:${left}px;top:${top}px;width:${w}px">${items.map(rowHtml).join("")}</div>`;
 };
@@ -28,9 +30,9 @@ const menu = (items, { left, top, w = 240 } = {}) => {
 const popover = (inner, { left, top, w = 320, p = 4 } = {}) =>
   `<div class="absolute z-50 rounded-xl bg-popover text-popover-foreground shadow-xl ring-1 ring-black/8 ${p === 0 ? "" : p === 3 ? "p-3" : "p-4"}" style="left:${left}px;top:${top}px;width:${w}px">${inner}</div>`;
 
-/** The ground dimmed under a dialog, a sheet or the command menu. */
+/** The ground dimmed under a dialog, a sheet or the command menu (DialogOverlay). */
 const scrim = (inner, { center = true } = {}) =>
-  `<div class="absolute inset-0 z-40 bg-black/30 ${center ? "grid place-items-center" : ""}">${inner}</div>`;
+  `<div class="absolute inset-0 z-40 bg-black/20 ${center ? "grid place-items-center" : ""}">${inner}</div>`;
 
 /** A sheet over the dimmed window: a white card of `w` by `h` holding `inner`, for a proposal's own modal. */
 const sheet = (inner, { w = 760, h = 620 } = {}) =>
@@ -59,7 +61,10 @@ const FLOAT_MD = "shadow-[0_4px_8px_-1px_rgb(10_13_18/0.05),0_2px_4px_-2px_rgb(1
  * is open: a round pill of 13px words as wide as them, its `action` button (with `keys`
  * after the word, as Undo shows ⌘Z) and × at the end; or, with `line` under the title, a
  * card 356px wide whose button sits on a row under the words, where the words start.
- * `icon` is HTML or a Phosphor name, muted (a check for done, an "i" for a note).
+ * `icon` is HTML or a Phosphor name, muted (a check for done, an "i" for a note,
+ * `spinner()` while it works). An update check run with the sidebar hidden is one toast
+ * that changes in place: "Checking for updates…", "Downloading version 3.0.5…", then
+ * "Version 3.0.5 is ready" with Restart, or "Instrument is up to date".
  * `bottom`/`left` move it; `stack` draws two quiet cards behind it.
  */
 const toast = (title, { line = "", action = "", keys = "", icon = "", left = 12, bottom = 12, close = true, stack = false } = {}) => {
@@ -75,43 +80,45 @@ const toast = (title, { line = "", action = "", keys = "", icon = "", left = 12,
 };
 
 /**
- * The command menu (command-menu.tsx), ⌘K from anywhere: 510px over the dimmed window,
- * held 12% from the top, its field over Recent chats (then All chats), what the tab up
- * offers ("This chat"), and under a line New Tab Group, New Tab and Settings, the first
- * row lit. `q` types into it; `rows` replaces the list with [icon, label, keys] rows,
- * `{ head }` labels and "rule" for a line, the way the New tab page shows the same list
- * in place.
+ * The command menu (command-menu.tsx), ⌘K from anywhere: 512px over the dimmed window,
+ * held 12% from the top (`top`), its 40px field over a list cut off at 448px: Recent
+ * chats (each with its project, muted, and the time at the right), All chats, what the
+ * tab up offers ("This chat"), and under a line New Tab Group, New Tab and the rest, the
+ * first row lit. `q` types into it; `rows` replaces the list with [icon, label, keys,
+ * { where, time }] rows, `{ head }` labels and "rule" for a line, the way the New tab
+ * page shows the same list in place.
  */
 const commandMenu = ({ q = "", rows, top = 96 } = {}) => {
   const list =
     rows ??
     [
       { head: "Recent chats" },
-      ["chat-circle", ROWS[1].title, ROWS[1].day ?? "Nov 17"],
-      ["chat-circle", ROWS[2].title, ROWS[2].day ?? "Nov 17"],
+      ["chat-circle", ROWS[2].title, "1:25 PM", { time: true }],
+      ["chat-circle", ROWS[3].title, "1:25 PM", { time: true }],
+      ["chat-circle", ROWS[1].title, "1:25 PM", { time: true, where: ROWS[1].project }],
       ["chats", "All chats", ""],
       { head: "This chat" },
       ["square-split-horizontal", "New Tab in Split", "⌥⌘N"],
       ["pencil-simple", "Rename", ""],
-      ["star", "Bookmark", ""],
-      ["folder-simple", "Move to Project…", ""],
+      ["star", "Add to Bookmarks", ""],
+      ["stack", "Move to Project…", ""],
       ["archive", "Archive", ""],
       "rule",
-      ["stack", "New Tab Group", "⌘N"],
+      ["browser", "New Tab Group", "⌘N"],
       ["plus", "New Tab", "⌘T"],
       ["gear", "Settings", "⌘,"],
     ];
   let first = true;
   const body = list
     .map((r) => {
-      if (r === "rule") return `<div class="-mx-1 my-1 h-px bg-border"></div>`;
-      if (r.head) return `<div class="px-3 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">${r.head}</div>`;
+      if (r === "rule") return `<div class="px-2 py-1"><div class="h-px bg-border"></div></div>`;
+      if (r.head) return `<div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">${r.head}</div>`;
       const on = first;
       first = false;
-      return cmdRow(r[0], r[1], r[2] || "", { on, h: 9 });
+      return cmdRow(r[0], r[1], r[2] || "", { on, ...r[3] });
     })
     .join("");
-  return `<div class="absolute inset-0 z-40 bg-black/20"><div class="absolute left-1/2 w-[510px] -translate-x-1/2 overflow-hidden rounded-2xl bg-popover shadow-2xl ring-1 ring-black/8" style="top:${top}px"><div class="flex h-10 items-center gap-2.5 border-b border-border px-3.5 text-sm"><i class="ph ph-magnifying-glass text-[16px] text-muted-foreground"></i>${q ? `<span>${q}</span><span class="-ml-2 h-4 w-px bg-foreground"></span>` : `<span class="text-muted-foreground">Search or type an address</span>`}</div><div class="p-1">${body}</div></div></div>`;
+  return `<div class="absolute inset-0 z-40 bg-black/20"><div class="absolute left-1/2 w-[512px] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl" style="top:${top}px"><div class="flex h-10 items-center gap-2 px-3 text-sm"><i class="ph ph-magnifying-glass text-[16px] opacity-50"></i>${q ? `<span>${q}</span><span class="-ml-2 h-4 w-px bg-foreground"></span>` : `<span class="text-muted-foreground">Search or type an address</span>`}</div><div class="max-h-[448px] overflow-hidden p-1">${body}</div></div></div>`;
 };
 
 /** The card a warning pill opens (network-status-pill.tsx): what is out and what still works. */

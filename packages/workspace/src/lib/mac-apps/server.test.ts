@@ -3,7 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { callMcpTool } from "../apps/mcp/client";
-import { macAppNamed } from "./apps";
+import { macAppNamed } from "./bundled-apps";
 import { type MacAppBackend, type RunResult } from "./backend";
 import * as messagesHistory from "./messages-history";
 import { noteHtml } from "./records";

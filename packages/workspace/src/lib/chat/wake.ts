@@ -624,6 +624,9 @@ export function cardNamed(card: Ask): string {
   if (card.kind === "pick") {
     return `${card.of} to choose: ${card.what}`;
   }
+  if (card.kind === "print") {
+    return `print: ${shellPath(card.file)}`;
+  }
   const what = card.kind === "folder" ? shellPath(card.target) : card.target;
   return `${card.kind}: ${what}`;
 }

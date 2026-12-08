@@ -13,7 +13,8 @@ vi.mock("@/client/hooks/use-active-tab", () => ({
   useIsActiveTab: () => isActive.current,
 }));
 vi.mock("@/client/hooks/use-watched-file-url", () => ({
-  useWatchedFileUrl: () => undefined,
+  useWatchedFileUrl: (hostPath: string | undefined) =>
+    hostPath === undefined ? undefined : `file-channel://${hostPath}`,
 }));
 vi.mock("@/client/hooks/use-file-open-control", () => ({
   useFileOpenControl: () => ({
@@ -45,7 +46,18 @@ vi.mock("@/client/rpc/client", () => {
   };
   return {
     rpcClient: {
-      files: { folderSize: procedure, probeMedia: procedure },
+      files: {
+        folderSize: procedure,
+        // The head of every picture here says 1600 by 900.
+        pictureSize: {
+          queryOptions: ({ input }: { input: unknown }) => ({
+            enabled: typeof input === "object",
+            queryFn: () => ({ height: 900, width: 1600 }),
+            queryKey: ["pictureSize", input],
+          }),
+        },
+        probeMedia: procedure,
+      },
       workspace: { computer: { list: procedure, titles: procedure } },
     },
   };
@@ -280,5 +292,33 @@ describe("the info card", () => {
         .getAllByRole("complementary", { name: "Info" })
         .map((each) => each.textContent?.includes("sheet.csv") ?? false),
     ).toEqual([true]);
+  });
+
+  it("gives a picture's size from its file's head, without loading it", async () => {
+    const decoded = vi.fn();
+    vi.stubGlobal(
+      "Image",
+      class {
+        set src(value: string) {
+          decoded(value);
+        }
+      },
+    );
+    renderWithProviders(
+      <Screen
+        selection={[
+          {
+            ...note,
+            hostPath: "/work/view.png",
+            kindLabel: "PNG image",
+            name: "view.png",
+          },
+        ]}
+      />,
+    );
+    press();
+    expect(await screen.findByText("1600 × 900")).toBeTruthy();
+    expect(decoded).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });

@@ -393,6 +393,70 @@ describe("an agent showing a tab already open", () => {
   });
 });
 
+// `window show` and `window wait` ask `show`; an agent's first click or
+// typing in a page asks `bringAcross`. The chat's tab is the one up on the
+// left, with LEFT_PAGE behind it there.
+describe("a tab behind the chat on its own side", () => {
+  it.each<[string, "bringAcross" | "show", boolean, unknown[] | undefined]>([
+    [
+      "shown, chat alone: across",
+      "show",
+      false,
+      [[LEFT_PAGE], GROUP, { side: 1 }],
+    ],
+    ["shown, split: across", "show", true, [[LEFT_PAGE], GROUP, { side: 1 }]],
+    [
+      "acted in, chat alone: across",
+      "bringAcross",
+      false,
+      [[LEFT_PAGE], GROUP, { side: 1 }],
+    ],
+    ["acted in, split: where it is", "bringAcross", true, undefined],
+  ])("%s", async (_label, kind, isSplit, moved) => {
+    spies.moveTabs.mockClear();
+    windowOnTwoSides({ isSplit });
+    agent.ask({
+      action: { kind, tabId: LEFT_PAGE },
+      chatTab: CHAT_TAB,
+      requestId: `across-${kind}-${String(isSplit)}`,
+    });
+    await waitFor(() => {
+      expect(tabDone).toHaveBeenCalledWith({
+        requestId: `across-${kind}-${String(isSplit)}`,
+        tabId: LEFT_PAGE,
+      });
+    });
+    expect(spies.moveTabs.mock.calls[0]).toEqual(moved);
+  });
+});
+
+describe("a popup an agent's page opens", () => {
+  const URL = "https://accounts.example/sign-in";
+
+  it.each([
+    ["behind a chat alone, across from it", true, { side: 1 }],
+    ["by the person, right after the page", false, { after: LEFT_PAGE }],
+  ] as const)("%s", async (_label, byAgent, placed) => {
+    const open = vi.fn<BrowserTabsHandle["open"]>(() => StoreId.newTabId());
+    windowOnTwoSides({
+      browser: { open } as Partial<BrowserTabsHandle> as BrowserTabsHandle,
+      isSplit: false,
+      up: { href: chatHref(ELSEWHERE_CHAT), id: CHAT_TAB, kind: "screen" },
+    });
+    newTabAsks.send({
+      background: false,
+      byAgent,
+      targetId: LEFT_PAGE,
+      url: URL,
+    });
+    await waitFor(() => {
+      expect(open).toHaveBeenCalled();
+    });
+    expect(open.mock.calls[0]?.[1]).toMatchObject({ group: GROUP, ...placed });
+    expect(open.mock.calls[0]?.[1]?.after === undefined).toBe(byAgent);
+  });
+});
+
 describe("a page's own asks", () => {
   it("closes a popup's tab when the popup closes itself", async () => {
     const { store } = windowOnTwoSides();
@@ -1952,6 +2016,70 @@ describe("an agent naming a tab on an HTML file", () => {
     const pages = (listed: typeof before) =>
       listed.pages?.map(({ id, targetId }) => ({ id, targetId }));
     expect(pages(after)).toEqual(pages(before));
+  });
+});
+
+describe("what a chat shows on the side the person is working on", () => {
+  const CHAT = ChatIdSchema.parse("2026-12-08-trip");
+  const ITINERARY = "/Users/mac-user/trip/itinerary.pdf";
+  const open = {
+    kind: "open",
+    show: true,
+    target: { kind: "path", path: ITINERARY },
+  } as const;
+
+  /** The person's keyboard on the right side, across from the chat's tab. */
+  function windowWorkedInOnTheRight() {
+    const window = windowOnTwoSides();
+    act(() => {
+      window.result.current.change("selectTab", RIGHT_UP);
+    });
+    const tabs = () =>
+      window.store
+        .get(windowTabsAtom)
+        .tabs.filter((tab) => tab.group === GROUP)
+        .map((tab) => tab.id);
+    return { before: tabs(), tabs };
+  }
+
+  const answerFrom = async (
+    action: WindowTabRequest["action"],
+    requestId: string,
+  ) => {
+    agent.ask({ action, chatId: CHAT, chatTab: CHAT_TAB, requestId });
+    await waitFor(() => {
+      expect(tabDone).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId }),
+      );
+    });
+    return tabDone.mock.calls
+      .map(([answer]: unknown[]) => answer)
+      .find(
+        (answer) =>
+          typeof answer === "object" &&
+          answer !== null &&
+          "requestId" in answer &&
+          answer.requestId === requestId,
+      );
+  };
+
+  it.each<[string, WindowTabRequest["action"]]>([
+    ["a file it shows", open],
+    ["a file its reply hands over", { kind: "handOver", path: ITINERARY }],
+  ])("opens no tab for %s", async (_label, action) => {
+    const { before, tabs } = windowWorkedInOnTheRight();
+    expect(await answerFrom(action, "w1")).toEqual({
+      requestId: "w1",
+      unopened: true,
+    });
+    expect(tabs()).toEqual(before);
+  });
+
+  it("opens the file behind their tab when asked to", async () => {
+    const { before, tabs } = windowWorkedInOnTheRight();
+    const answer = await answerFrom({ ...open, behind: true }, "w2");
+    expect(answer).toMatchObject({ behind: true });
+    expect(tabs()).toHaveLength(before.length + 1);
   });
 });
 

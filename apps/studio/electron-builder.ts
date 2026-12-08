@@ -200,10 +200,11 @@ const config: Configuration = {
       from: "../../packages/workspace/system-skills",
       to: PACKAGED_RESOURCES.systemSkills,
     },
-    // The directory's icons; the manifest beside them is for the refresh
-    // script and stays behind.
+    // The directory's icons, with how each sits on its plate and the cutouts
+    // for a dark one (`icon-looks.ts`); the manifest beside them is for the
+    // refresh script and stays behind.
     {
-      filter: ["*.png", "*.svg"],
+      filter: ["*.png", "*.svg", "looks.json", "dark/*.png"],
       from: "../../packages/workspace/directory-icons",
       to: PACKAGED_RESOURCES.directoryIcons,
     },
@@ -353,6 +354,11 @@ const config: Configuration = {
         from: `native/mac-helper/.build/bridge/${MAC_BRIDGE_FILES.seatbelt}`,
         to: `${PACKAGED_RESOURCES.bin}/${MAC_BRIDGE_FILES.seatbelt}`,
       },
+      // The launcher of the process that copies the workspace's records.
+      {
+        from: `native/mac-helper/.build/bridge/${MAC_BRIDGE_FILES.recordsCopier}`,
+        to: `${PACKAGED_RESOURCES.bin}/${MAC_BRIDGE_FILES.recordsCopier}`,
+      },
       // The notification sounds, at the top of the resources folder, where
       // macOS finds one by its file name.
       ...Object.values(NOTIFICATION_SOUNDS).map((file) => ({
@@ -464,6 +470,10 @@ const config: Configuration = {
         isPreview && !process.env.WIN_GCP_KMS_KEY_VERSION
           ? undefined
           : "electron-builder/win-cloud-hsm-sign.js",
+      // electron-builder calls `sign` once per algorithm listed here, and
+      // win-cloud-hsm-sign.js signs SHA-256 whatever it is asked, so the
+      // default pair would sign every file twice.
+      signingHashAlgorithms: ["sha256"],
     },
     target: ["nsis"],
   },

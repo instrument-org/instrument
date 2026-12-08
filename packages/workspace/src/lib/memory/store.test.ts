@@ -435,6 +435,29 @@ describe("moveMemoryFrontMatterToStore", () => {
     `);
   });
 
+  it("finds a first beta's thread in the workspace folder before the local copy has its chat", async () => {
+    const chat = path.join(root, ".instrument", "chats", "2026-09-19-import");
+    await fs.mkdir(chat, { recursive: true });
+    await fs.writeFile(
+      path.join(chat, "ses_01M2XW1SK8HN5PW5TA1M3JDQKP.dev_A1B2C3D4.jsonl"),
+      "",
+    );
+    await fs.writeFile(
+      path.join(dir, "two-macs.md"),
+      '---\nthread: "ses_01M2XW1SK8HN5PW5TA1M3JDQKP"\nat: 2026-09-19T22:28:58.837Z\n---\nYou work across two Macs.\n',
+    );
+
+    await moveMemoryFrontMatterToStore(
+      root,
+      device(),
+      path.join(root, "local-copy-not-yet-seeded"),
+    );
+
+    expect((await readMemoryRecords(dir)).get("two-macs.md")?.chat).toBe(
+      "2026-09-19-import",
+    );
+  });
+
   it("deletes a file left with no text only when no one else's front matter is in it", async () => {
     await fs.writeFile(
       path.join(dir, "empty.md"),

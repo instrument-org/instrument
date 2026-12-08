@@ -35,6 +35,14 @@ const LIVE_READ_MS = 500;
  */
 const LONGEST_LIMIT_WAIT_MS = 60 * 60 * 1000;
 
+/**
+ * The longest a read of rows waits on any one chat before going out without
+ * it. A file kept by name only in a synced folder reads once it has come
+ * down, which can be never while the sync engine is stuck, so a chat still
+ * being read past this shows up (or moves) when its read ends.
+ */
+const ROW_READ_MS = 2000;
+
 /** The chat each change is to. */
 function chatsMoved(changes: RecordChanged[]): ChatId[] {
   return unique(
@@ -74,7 +82,9 @@ function sameSlugs(a: Set<string>, b: Set<string>): boolean {
  * window's `chats.live.rows`, and the phone's `chat-list.json`), so a moved
  * row is read once however many follow it. Each reading has an `epoch` of
  * its own and counts its patches in `rev`. A follower is sent a snapshot of
- * the rows as they stand first, once the first read is in, and then each
+ * the rows as they stand first, once the first read is in (or
+ * `ROW_READ_MS` has passed, the chats still being read coming as patches
+ * when their reads end), and then each
  * patch; one still busy with a patch when the next comes is sent a snapshot
  * of where the list stands once it is ready, rather than a queue of patches.
  * The reading starts with its first follower and stops with its last, so
@@ -255,42 +265,108 @@ async function readChatList(
   const held = heldReads(signal);
   const rereads = chatListRereads();
   const limitEnds = usageLimitEnds(current);
+  const landed = landedReads(signal);
   /** Chats read at least once, whether or not they had a row to show. */
   const read = new Set<ChatId>();
+  /**
+   * Chats whose read went past `ROW_READ_MS` and has not ended, and whether
+   * a change moved them meanwhile, which reads them again once it does.
+   */
+  const overdue = new Map<ChatId, { again: boolean }>();
   /** The apps the workspace has, as last read; filled in before the first read. */
   let knownApps = new Set<string>();
   /** When each chat's row was last read, by `performance.now()`. */
   const readAt = new Map<ChatId, number>();
   /**
-   * Reads `ids` again and takes `gone` out, and says which rows that
-   * changed.
+   * Reads the rows of `ids`, waiting at most `ROW_READ_MS`: the chats read
+   * by then, each with its row or none. The rest come through `landed` when
+   * their reads end. A chat already overdue is not read again alongside.
    */
-  const readAgain = async (ids: ChatId[], gone: ChatId[] = []) => {
+  const readRows = async (
+    ids: ChatId[],
+  ): Promise<Map<ChatId, Chat | undefined>> => {
+    const asked = ids.filter((id) => {
+      const out = overdue.get(id);
+      if (out) {
+        out.again = true;
+      }
+      return !out;
+    });
+    const done = new Map<ChatId, Chat | undefined>();
+    if (asked.length === 0) {
+      return done;
+    }
+    const listing = listedChats(asked, knownApps, (id, row) => {
+      done.set(id, row);
+    });
+    let timer: NodeJS.Timeout | undefined;
+    const ended = await new Promise<boolean>((resolve, reject) => {
+      timer = setTimeout(() => resolve(false), ROW_READ_MS);
+      listing.then(() => resolve(true), reject);
+    }).finally(() => clearTimeout(timer));
+    if (ended) {
+      const fresh = await listing;
+      return new Map(asked.map((id) => [id, fresh.get(id)]));
+    }
+    const pending = asked.filter((id) => !done.has(id));
+    for (const id of pending) {
+      overdue.set(id, { again: false });
+    }
+    void listing.then(
+      (fresh) =>
+        landed.add(
+          pending.map((id) => {
+            const again = overdue.get(id)?.again ?? false;
+            overdue.delete(id);
+            return { again, id, row: fresh.get(id) };
+          }),
+        ),
+      (error: unknown) => landed.fail(error),
+    );
+    return done;
+  };
+  /** Takes a chat's row as read, into what changed. */
+  const take = (
+    id: ChatId,
+    row: Chat | undefined,
+    changed: { removed: ChatId[]; upserts: Chat[] },
+  ) => {
+    read.add(id);
+    const was = rows.get(id);
+    if (row) {
+      rows.set(id, row);
+      if (!was || !isEqual(was, row)) {
+        changed.upserts.push(row);
+      }
+    } else if (rows.delete(id)) {
+      changed.removed.push(id);
+    }
+  };
+  /**
+   * Reads `ids` again and takes `gone` out, and says which rows that
+   * changed: those of chats read within `ROW_READ_MS`, the rest coming
+   * when their reads end.
+   */
+  const readAgain = async (
+    ids: ChatId[],
+    gone: ChatId[] = [],
+  ): Promise<{ removed: ChatId[]; upserts: Chat[] }> => {
     const now = performance.now();
     for (const id of ids) {
       readAt.set(id, now);
       held.drop(id);
     }
-    const fresh = await listedChats(ids, knownApps);
-    const upserts: Chat[] = [];
+    const done = await readRows(ids);
     const removed: ChatId[] = [];
+    const upserts: Chat[] = [];
+    const changed = { removed, upserts };
     for (const id of gone) {
       if (rows.delete(id)) {
         removed.push(id);
       }
     }
-    for (const id of ids) {
-      read.add(id);
-      const row = fresh.get(id);
-      const was = rows.get(id);
-      if (row) {
-        rows.set(id, row);
-        if (!was || !isEqual(was, row)) {
-          upserts.push(row);
-        }
-      } else if (rows.delete(id)) {
-        removed.push(id);
-      }
+    for (const [id, row] of done) {
+      take(id, row, changed);
     }
     // A reply that just finished may show a usage limit gone in chats
     // stopped at it, which nothing of theirs moved.
@@ -348,6 +424,7 @@ async function readChatList(
       apps,
       refreshes,
       held.due,
+      landed.due,
     ])) {
       const started = awakeNow();
       let appsMoved = false;
@@ -367,7 +444,20 @@ async function readChatList(
           gone.push(id);
         }
       }
-      const fresh = listed.filter((id) => !read.has(id));
+      const fresh = listed.filter((id) => !read.has(id) && !overdue.has(id));
+      // Rows whose reads ran past `ROW_READ_MS`, now in, taken before the
+      // reads this burst makes so a change since reads them again over it.
+      const late: { removed: ChatId[]; upserts: Chat[] } = {
+        removed: [],
+        upserts: [],
+      };
+      if (moved instanceof Landed) {
+        for (const { id, row } of moved.rows) {
+          if (known.has(id)) {
+            take(id, row, late);
+          }
+        }
+      }
       const ids = unique([
         ...(moved === null
           ? appsMoved
@@ -375,13 +465,17 @@ async function readChatList(
             : []
           : moved instanceof Held
             ? moved.ids
-            : Array.isArray(moved)
-              ? movedNow(moved)
-              : moved.refreshes.map((refresh) => refresh.id)
+            : moved instanceof Landed
+              ? moved.rows.flatMap(({ again, id }) => (again ? [id] : []))
+              : Array.isArray(moved)
+                ? movedNow(moved)
+                : moved.refreshes.map((refresh) => refresh.id)
         ).filter((id) => known.has(id)),
         ...fresh,
       ]);
-      const { removed, upserts } = await readAgain(ids, gone);
+      const again = await readAgain(ids, gone);
+      const removed = [...late.removed, ...again.removed];
+      const upserts = [...late.upserts, ...again.upserts];
       rereads.burst({
         cause: causeOf(moved),
         fresh: fresh.length,
@@ -417,20 +511,23 @@ async function readChatList(
     void apps.return(undefined);
     void refreshes.return(undefined);
     held.stop();
+    landed.stop();
   }
 }
 
 /** What a burst came from, for `chatListRereads`. */
 function causeOf(
-  moved: RecordChanged[] | Held | Refreshes | null,
+  moved: RecordChanged[] | Held | Landed | Refreshes | null,
 ): RereadCause {
   return moved === null
     ? "apps"
     : moved instanceof Held
       ? "held"
-      : moved instanceof Refreshes
-        ? "refresh"
-        : "records";
+      : moved instanceof Landed
+        ? "late"
+        : moved instanceof Refreshes
+          ? "refresh"
+          : "records";
 }
 
 /** Requests for rows read again, taken together. */
@@ -622,6 +719,63 @@ function heldReads(signal: AbortSignal | undefined) {
       }, wait);
       timer.unref();
       timers.set(id, timer);
+    },
+    stop,
+  };
+}
+
+/** Rows whose reads ran past `ROW_READ_MS`, now in, each saying whether a change moved it meanwhile. */
+class Landed {
+  constructor(
+    readonly rows: { again: boolean; id: ChatId; row: Chat | undefined }[],
+  ) {}
+}
+
+/**
+ * Rows whose reads ended late: `add` hands them in, `fail` a read that
+ * failed, which ends the reading as a failed read always has, and `due`
+ * yields what came in since the last pull.
+ */
+function landedReads(signal: AbortSignal | undefined) {
+  let rows: Landed["rows"] = [];
+  let failed: { error: unknown } | undefined;
+  let wake: (() => void) | undefined;
+  let stopped = false;
+  const notify = () => {
+    const resume = wake;
+    wake = undefined;
+    resume?.();
+  };
+  const stop = () => {
+    stopped = true;
+    notify();
+  };
+  signal?.addEventListener("abort", stop, { once: true });
+  return {
+    add: (more: Landed["rows"]) => {
+      rows.push(...more);
+      notify();
+    },
+    due: (async function* () {
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by stop() while the loop waits
+      while (!stopped && !signal?.aborted) {
+        if (failed) {
+          throw failed.error;
+        }
+        if (rows.length === 0) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+          continue;
+        }
+        const taken = rows;
+        rows = [];
+        yield new Landed(taken);
+      }
+    })(),
+    fail: (error: unknown) => {
+      failed ??= { error };
+      notify();
     },
     stop,
   };

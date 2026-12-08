@@ -44,6 +44,13 @@ import {
 } from "./chats";
 import { type Capability } from "./define";
 import { memoryForget, memoryList, memorySave, memoryShow } from "./memory";
+import {
+  printersJobs,
+  printersList,
+  printersPreview,
+  printersPrint,
+  printersShow,
+} from "./printers";
 import { messageSent } from "./message";
 import {
   projectsAddFolder,
@@ -131,6 +138,11 @@ export const CAPABILITIES: readonly Capability[] = [
   memorySave,
   memoryShow,
   memoryForget,
+  printersList,
+  printersShow,
+  printersPreview,
+  printersPrint,
+  printersJobs,
   messageSent,
   projectsList,
   projectsCreate,

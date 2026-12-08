@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { WorkspaceDirSchema } from "../schemas/paths";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { projectRecords, projectsStore } from "./chat/project-records";
 import { readProjects, writeProject } from "./chat/legacy-projects";
 import {
@@ -64,7 +64,11 @@ function projectFile(name: string): Promise<string> {
 
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "projects-move-test-"));
-  setWorkspaceConfig({ ...previous, rootDir: WorkspaceDirSchema.parse(root) });
+  setWorkspaceConfig({
+    ...previous,
+    rootDir: WorkspaceDirSchema.parse(root),
+    workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
+  });
 });
 
 afterEach(async () => {

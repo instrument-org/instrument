@@ -1,4 +1,3 @@
-import { BrandMark } from "@/client/components/brand-mark";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
 import {
@@ -27,7 +26,7 @@ import {
 import { SCREENS } from "@/shared/instrument-screens";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowsLeftRightIcon } from "@phosphor-icons/react/ArrowsLeftRight";
+import { InfoIcon } from "@phosphor-icons/react/Info";
 import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useContext, useEffect, useState } from "react";
@@ -140,7 +139,11 @@ export function useExtensionActions() {
   };
 }
 
-/** An extension's icon, served by the browser session's `crx:` handler while it runs. */
+/**
+ * An extension's own icon, as the store shows it. One whose manifest names
+ * none gets the icon of its button, which the browser session's `crx:`
+ * handler serves while it runs.
+ */
 export function ExtensionIcon({
   className,
   extension,
@@ -199,11 +202,39 @@ export function isRefused(extension: BrowserExtension): boolean {
 }
 
 /**
+ * Connecting an extension to its desktop app, for whatever offers it:
+ * `connect` opens the app with the card of steps beside it, `isWaiting` is
+ * true from that press until the card closes, and `cancel` closes the card.
+ */
+export function useConnectDesktopApp(extension: BrowserExtension) {
+  const actions = useExtensionActions();
+  const { mutate: closeSteps } = useMutation(
+    rpcClient.browserExtensions.closeDesktopAppSteps.mutationOptions(),
+  );
+  // Connect was pressed and the list has yet to say the card is up.
+  const [isOpening, setOpening] = useState(false);
+  if (isOpening && extension.stepsCardUp) {
+    setOpening(false);
+  }
+  return {
+    cancel: () => {
+      setOpening(false);
+      closeSteps({ id: extension.id });
+    },
+    connect: () => {
+      setOpening(true);
+      actions.openDesktopApp(extension);
+    },
+    isWaiting: isOpening || extension.stepsCardUp,
+  };
+}
+
+/**
  * The way to connect an extension to its desktop app, for its button's
  * popover: what connecting gets, and Connect, which opens the app with the
  * steps on a card beside it and waits here until the app takes this
  * browser. On a system where the app has no screen for that, the way to use
- * the extension on its own. Use without the app lets the button open the
+ * the extension on its own. Sign in instead lets the button open the
  * extension as it is from then on, and `onUseWithoutApp` opens it now.
  */
 export function ConnectDesktopApp({
@@ -217,7 +248,7 @@ export function ConnectDesktopApp({
 }) {
   const actions = useExtensionActions();
   const openExternalLink = useOpenExternalLink();
-  const [isWaiting, setWaiting] = useState(false);
+  const { cancel, connect, isWaiting } = useConnectDesktopApp(extension);
   const appName = extension.desktopApp?.name ?? extension.name;
   const help = extension.desktopApp?.help;
   const hasSteps =
@@ -225,105 +256,112 @@ export function ConnectDesktopApp({
       appName,
       isMacOS() ? "mac" : isLinux() ? "linux" : "windows",
     ) !== null;
-  const useWithoutApp = (
-    <button
-      className="ml-auto text-xs text-muted-foreground hover:text-foreground"
-      onClick={() => {
-        actions.setWithoutDesktopApp(extension, true);
-        onUseWithoutApp();
-      }}
-      type="button"
-    >
-      Use without the app
-    </button>
-  );
-  return (
-    <div className="text-[13px]">
-      <div className="flex items-center gap-1.5">
-        <ExtensionIcon className="size-7" extension={extension} />
-        <ArrowsLeftRightIcon className="size-3.5 text-muted-foreground" />
-        <BrandMark className="size-7" />
-      </div>
-      {!hasSteps ? (
-        <>
-          <p className="mt-3 text-sm font-medium">Sign in to {appName}</p>
-          <p className="mt-1 text-muted-foreground">
-            {appName} can’t connect to {APP_NAME} on this computer, so sign in
-            from the extension instead.
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <Button
-              onClick={() => {
-                actions.setWithoutDesktopApp(extension, true);
-                onUseWithoutApp();
-              }}
-              size="xs"
-              variant="brand"
-            >
-              Sign in
-            </Button>
+  const useWithoutApp = () => {
+    actions.setWithoutDesktopApp(extension, true);
+    onUseWithoutApp();
+  };
+  // Inside the app only the other app's icon shows; the two together are for
+  // the card that stands beside that app. The buttons are at the right, the
+  // main one last.
+  const { left, line, right, title } = !hasSteps
+    ? {
+        title: `Sign in to ${appName}`,
+        line: `${appName} can’t connect to ${APP_NAME} on this computer, so sign in from the extension instead.`,
+        left: null,
+        right: (
+          <>
             {help && (
               <Button
                 onClick={() => {
                   openExternalLink(help, { addReferral: false });
                 }}
                 size="xs"
-                variant="ghost"
+                className="text-foreground"
+                variant="outline"
               >
                 Read more
               </Button>
             )}
-          </div>
-        </>
-      ) : isWaiting ? (
-        <>
-          <p className="mt-3 text-sm font-medium">Finish in {appName}</p>
-          <p className="mt-1 text-muted-foreground">
-            The steps are beside the {appName} window.
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <Button
-              onClick={() => {
-                actions.openDesktopApp(extension);
-              }}
-              size="xs"
-              variant="secondary"
-            >
-              Open {appName}
+            <Button onClick={useWithoutApp} size="xs" variant="brand">
+              Sign in
             </Button>
-            <Button onClick={onDismiss} size="xs" variant="ghost">
-              Cancel
-            </Button>
-            <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+          </>
+        ),
+      }
+    : isWaiting
+      ? {
+          title: `Finish in ${appName}`,
+          line: `The steps are beside the ${appName} window.`,
+          left: (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Spinner className="size-3" delay={0} />
               Waiting
             </span>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="mt-3 text-sm font-medium">Connect {appName}</p>
-          <p className="mt-1 text-muted-foreground">
-            Fill passwords from the {appName} app without signing in again.
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <Button
-              onClick={() => {
-                setWaiting(true);
-                actions.openDesktopApp(extension);
-              }}
-              size="xs"
-              variant="brand"
+          ),
+          right: (
+            <>
+              <Button
+                onClick={() => {
+                  cancel();
+                  onDismiss();
+                }}
+                size="xs"
+                className="text-foreground"
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={connect}
+                className="text-foreground"
+                size="xs"
+                variant="outline"
+              >
+                Open {appName}
+              </Button>
+            </>
+          ),
+        }
+      : {
+          title: `Connect ${appName}`,
+          line: `Fill passwords from the ${appName} app without signing in again.`,
+          left: (
+            <button
+              className="text-xs text-muted-foreground hover:text-foreground"
+              onClick={useWithoutApp}
+              type="button"
             >
-              Connect
-            </Button>
-            <Button onClick={onDismiss} size="xs" variant="ghost">
-              Not now
-            </Button>
-            {useWithoutApp}
-          </div>
-        </>
-      )}
+              Sign in instead
+            </button>
+          ),
+          right: (
+            <>
+              <Button
+                onClick={onDismiss}
+                className="text-foreground"
+                size="xs"
+                variant="outline"
+              >
+                Not now
+              </Button>
+              <Button onClick={connect} size="xs" variant="brand">
+                Connect
+              </Button>
+            </>
+          ),
+        };
+  return (
+    <div className="flex gap-3 text-[13px] leading-5">
+      <ExtensionIcon className="mt-0.5 size-8 shrink-0" extension={extension} />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{title}</p>
+        <p className="text-muted-foreground">{line}</p>
+        <div className="mt-3.5 flex items-center gap-1.5">
+          {left}
+          <span className="flex-1" />
+          {right}
+        </div>
+      </div>
     </div>
   );
 }
@@ -331,15 +369,16 @@ export function ConnectDesktopApp({
 /**
  * The Extensions page's line for an extension whose desktop app refuses
  * this browser: one line and Connect, which opens the app with the steps
- * beside it, then waits until the app takes this browser.
+ * beside it, then waits until the app takes this browser. Connecting is
+ * something more the person can set up and nothing is broken without it,
+ * so it is a quiet note and not a warning.
  */
 export function ConnectDesktopAppLine({
   extension,
 }: {
   extension: BrowserExtension;
 }) {
-  const actions = useExtensionActions();
-  const [isWaiting, setWaiting] = useState(false);
+  const { connect, isWaiting } = useConnectDesktopApp(extension);
   const appName = extension.desktopApp?.name ?? extension.name;
   const hasSteps =
     desktopAppSteps(
@@ -347,8 +386,8 @@ export function ConnectDesktopAppLine({
       isMacOS() ? "mac" : isLinux() ? "linux" : "windows",
     ) !== null;
   return (
-    <div className="flex items-center gap-3 rounded-lg bg-warning-500/10 px-3 py-2.5 text-[13px] ring-1 ring-warning-500/30">
-      <WarningCircleIcon className="size-4 shrink-0 text-warning-700 dark:text-warning-300" />
+    <div className="flex items-center gap-3 rounded-lg bg-muted/50 px-3 py-2.5 text-[13px] ring-1 ring-border">
+      <InfoIcon className="size-4 shrink-0 text-muted-foreground" />
       <p className="min-w-0 flex-1">
         {!hasSteps
           ? `${appName} can’t connect to ${APP_NAME} on this computer, so sign in from the extension instead.`
@@ -364,12 +403,10 @@ export function ConnectDesktopAppLine({
           </span>
         ) : (
           <Button
-            onClick={() => {
-              setWaiting(true);
-              actions.openDesktopApp(extension);
-            }}
+            onClick={connect}
+            className="text-foreground"
             size="xs"
-            variant="brand"
+            variant="outline"
           >
             Connect
           </Button>

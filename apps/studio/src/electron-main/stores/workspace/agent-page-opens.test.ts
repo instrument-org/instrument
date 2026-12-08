@@ -30,7 +30,7 @@ describe("an agent's page as main places it", () => {
       command: {
         args: [
           {
-            ask: { chatTab: "chat-tab", isShown: false },
+            ask: { chatTab: "chat-tab", isOnScreen: true, isShown: false },
             id: ID,
             openedAt: 5,
             openedBy: CHAT,
@@ -42,6 +42,34 @@ describe("an agent's page as main places it", () => {
       },
       group: "group:a",
       id: ID,
+    });
+  });
+
+  it("says whether a window has the chat's group up, and that the page may open behind", () => {
+    expect(
+      agentPageOpen(
+        tabs,
+        () => true,
+        {
+          action: { behind: true, kind: "open", show: true, target: page },
+          chatId: CHAT,
+        },
+        made,
+        () => false,
+      ),
+    ).toMatchObject({
+      command: {
+        args: [
+          {
+            ask: {
+              behind: true,
+              chatTab: "chat-tab",
+              isOnScreen: false,
+              isShown: true,
+            },
+          },
+        ],
+      },
     });
   });
 

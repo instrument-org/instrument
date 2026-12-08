@@ -12,7 +12,8 @@ import { expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { transcriptFeedOptions } from "@/client/components/transcript/use-transcript-feed";
-import { WORDS_SETTLE_MS } from "@/client/drafts/settle-words";
+import { chatBoxWordsKey } from "@/client/drafts/chat-box";
+import { flushWords, hasWaitingWords } from "@/client/drafts/settle-words";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import {
   buildFrames,
@@ -217,8 +218,13 @@ async function bringUp(id: ChatId, turns: number) {
   expectShown(id, turns);
 }
 
-/** The chat up, its reply's updates and keys typed into its box, each run apart. */
-async function measure(updates: (() => void)[]) {
+/**
+ * The chat up: its reply's updates, then keys typed into its box. Each key's
+ * words are written into the chat's draft within its own count, as the
+ * settle timer would write them, so whether a write lands in a count never
+ * turns on how long the window took.
+ */
+async function measure(id: ChatId, updates: (() => void)[]) {
   const streamed: Renders[] = [];
   for (const update of updates) {
     streamed.push(await rendersOf(update));
@@ -230,24 +236,20 @@ async function measure(updates: (() => void)[]) {
     throw new Error("the chat has no reply box");
   }
   box.focus();
-  // The first key into the empty box, then keys before the words settle.
+  const words = chatBoxWordsKey(id);
+  // The first key into the empty box makes the chat's draft; the next one
+  // changes it.
   const typed: Renders[] = [];
-  for (const key of "abc") {
-    typed.push(await rendersOf(() => userEvent.keyboard(key)));
-  }
-  // Each key alone, until its words settle into the chat's draft, after
-  // the last one's words have settled.
-  const quiet = WORDS_SETTLE_MS + 150;
-  const settledKeys: Renders[] = [];
-  for (const key of "d") {
-    settledKeys.push(
-      await rendersOf(() => userEvent.keyboard(key), {
-        quietBeforeMs: quiet,
-        quietMs: quiet,
+  for (const key of "ab") {
+    typed.push(
+      await rendersOf(async () => {
+        await userEvent.keyboard(key);
+        await expect.poll(() => hasWaitingWords(words)).toBe(true);
+        flushWords(words);
       }),
     );
   }
-  return { settledKey: settledKeys, streamed, typed };
+  return { streamed, typed };
 }
 
 it("costs a streamed update and a keystroke the same however many turns are above", async () => {
@@ -264,10 +266,10 @@ it("costs a streamed update and a keystroke the same however many turns are abov
   await open(longId, LONG);
   await bringUp(shortId, SHORT);
   const shortDrawn = turnsShown().drawn;
-  const short = await measure(shortUpdates);
+  const short = await measure(shortId, shortUpdates);
   await bringUp(longId, LONG);
   const longDrawn = turnsShown().drawn;
-  const long = await measure(longUpdates);
+  const long = await measure(longId, longUpdates);
   // A turn far from view stands as an empty box, so the turns the long chat
   // has drawn beyond the short one's are what a turn rendering again would
   // show in; its boxes rendering at all count against those as well.
@@ -277,27 +279,25 @@ it("costs a streamed update and a keystroke the same however many turns are abov
     "the long chat draws no more turns than the short one, so nothing here measures a turn above",
   ).toBeGreaterThan(shortDrawn);
 
-  const failures = (["streamed", "typed", "settledKey"] as const).flatMap(
-    (action) => {
-      const runs = short[action].map((before, index) => {
-        const after = long[action][index] ?? before;
-        return {
-          after,
-          before,
-          each: (after.fibers - before.fibers) / drawnAbove,
-          index,
-        };
-      });
-      const worst = runs.reduce((most, run) =>
-        run.each > most.each ? run : most,
-      );
-      return worst.each <= PER_TURN
-        ? []
-        : [
-            `${action}, run ${(worst.index + 1).toString()} of ${runs.length.toString()}: ${worst.before.fibers.toString()} components rendered in a chat of ${SHORT.toString()} turns (${shortDrawn.toString()} drawn), ${worst.after.fibers.toString()} in one of ${LONG.toString()} (${longDrawn.toString()} drawn): ${worst.each.toFixed(1)} more for each drawn turn above, past the ${PER_TURN.toString()} allowed. What rendered more in the long chat: ${grown(worst.before, worst.after)}.`,
-          ];
-    },
-  );
+  const failures = (["streamed", "typed"] as const).flatMap((action) => {
+    const runs = short[action].map((before, index) => {
+      const after = long[action][index] ?? before;
+      return {
+        after,
+        before,
+        each: (after.fibers - before.fibers) / drawnAbove,
+        index,
+      };
+    });
+    const worst = runs.reduce((most, run) =>
+      run.each > most.each ? run : most,
+    );
+    return worst.each <= PER_TURN
+      ? []
+      : [
+          `${action}, run ${(worst.index + 1).toString()} of ${runs.length.toString()}: ${worst.before.fibers.toString()} components rendered in a chat of ${SHORT.toString()} turns (${shortDrawn.toString()} drawn), ${worst.after.fibers.toString()} in one of ${LONG.toString()} (${longDrawn.toString()} drawn): ${worst.each.toFixed(1)} more for each drawn turn above, past the ${PER_TURN.toString()} allowed. What rendered more in the long chat: ${grown(worst.before, worst.after)}.`,
+        ];
+  });
   expect(
     failures,
     `Turns already in a chat render again (${FILE}). Find the prop or context a turn reads that changes on each update and keep it steady; see the notes atop the file.`,

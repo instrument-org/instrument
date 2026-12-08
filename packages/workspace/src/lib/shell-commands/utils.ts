@@ -9,6 +9,7 @@ import { ffmpegSubprocessEnv } from "../ffmpeg";
 import { gitSubprocessEnv } from "../git";
 import { RG_DISK_PATH } from "../ripgrep";
 import { foundManagedPython } from "../run-uv";
+import { runtimeLayout } from "../runtime-dir";
 import { uvSubprocessEnv } from "../uv";
 import { getWorkspaceConfig } from "../workspace-config";
 import { hostPathOf } from "../workspace-fs-layout";
@@ -111,10 +112,18 @@ export function resolveCommandContext(
   // that starts `python` or `python3` gets the one the shell's `python` runs.
   const managedPython =
     uvEnv.VIRTUAL_ENV === undefined ? foundManagedPython() : undefined;
+  // The app's bin folder goes ahead of it: the managed Python has a `pip`
+  // of its own, which refuses every install, where the one in `bin/`
+  // installs as the shell's `pip` does (`bin-programs.ts`).
   // And the bundled rg's, which no command of its own puts there.
   const basePath = [
     path.dirname(RG_DISK_PATH),
-    ...(managedPython ? [path.dirname(managedPython)] : []),
+    ...(managedPython
+      ? [
+          runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+          path.dirname(managedPython),
+        ]
+      : []),
     uvEnv.PATH,
   ].join(path.delimiter);
   const shellEnv: Record<string, string> = {

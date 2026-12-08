@@ -426,6 +426,7 @@ export async function openOutsideLink(
     ask,
     checks,
     comeForward,
+    failed = () => undefined,
     gate = processGate,
     inOrder = inArrivalOrder,
     log,
@@ -435,6 +436,8 @@ export async function openOutsideLink(
     checks?: PathChecks;
     /** Brings the app forward, for a link that names nothing (`isBareLink`). */
     comeForward: () => void;
+    /** Reports what failed while the link was read. */
+    failed?: (error: unknown) => void;
     gate?: (url: string) => boolean;
     /** Holds what the link asks for until every earlier hand-over is up (`createArrivalOrder`). */
     inOrder?: ReturnType<typeof createArrivalOrder>;
@@ -459,7 +462,18 @@ export async function openOutsideLink(
     comeForward();
     return;
   }
-  await inOrder(asksOfOutsideLink(url, checks), (asked) => {
+  // A link that fails to read still asks the window to say it did not open,
+  // so a person who followed it sees something.
+  const reading = asksOfOutsideLink(url, checks).catch(
+    (error: unknown): AppWindowAsk[] => {
+      log(`A ${noun} link failed to read`);
+      failed(error);
+      return [
+        { shape: linkShapeOf(url), type: "linkNotOpened", unknownNoun: false },
+      ];
+    },
+  );
+  await inOrder(reading, (asked) => {
     if (asked.length === 0) {
       log(
         `A ${noun} link opens nothing: it names a path that is not plainly this computer's or that the app refuses`,

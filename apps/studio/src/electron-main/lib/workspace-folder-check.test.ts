@@ -12,6 +12,7 @@ import {
   folderWarningSentence,
 } from "../../shared/workspace-folder-refusal";
 import {
+  cloudServiceHere,
   folderConcern,
   folderConcernHere,
   type FolderFacts,
@@ -226,6 +227,30 @@ describe("folderConcern", () => {
       reason: "system",
     });
     expect(folderConcern("C:\\Windows", facts)).toBeUndefined();
+  });
+});
+
+describe("cloudServiceHere", () => {
+  it("follows a link into iCloud Drive", () => {
+    const home = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "home-")),
+    );
+    try {
+      const inCloud = path.join(
+        home,
+        "Library",
+        "Mobile Documents",
+        "com~apple~CloudDocs",
+        "Pages",
+      );
+      fs.mkdirSync(inCloud, { recursive: true });
+      fs.symlinkSync(inCloud, path.join(home, "Pages"));
+      expect(cloudServiceHere(path.join(home, "Pages"), home)).toBe(
+        process.platform === "darwin" ? "icloud-drive" : undefined,
+      );
+    } finally {
+      fs.rmSync(home, { force: true, recursive: true });
+    }
   });
 });
 

@@ -46,6 +46,7 @@ import {
   requestWorkspaceMove,
 } from "@/electron-main/lib/workspace-move";
 import {
+  chatsOnThisComputer,
   DEFAULT_WORKSPACE_ID,
   hasWorkspaceIdentity,
   machineDirOwnedBy,
@@ -58,8 +59,10 @@ import {
   workspaceMachineDirOf,
   workspacePlaceConcern,
 } from "@/electron-main/lib/workspaces";
+import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import { LostReasonSchema } from "@/shared/setup";
 import { FolderRefusalSchema } from "@/shared/workspace-folder-refusal";
+import { cloudServiceHere } from "@/electron-main/lib/workspace-folder-check";
 import { samePath } from "@/electron-main/lib/path-identity";
 import { base, devOnly } from "@/electron-main/rpc/base";
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
@@ -377,6 +380,8 @@ const offered = base
 const folder = base
   .output(
     z.object({
+      /** The cloud service that syncs the folder (`cloudServiceOf`). */
+      cloud: CloudServiceSchema.optional(),
       inAppData: z.boolean(),
       path: z.string(),
       /** Set by `INSTRUMENT_WORKSPACE`, which keeps it where it is. */
@@ -387,6 +392,7 @@ const folder = base
   .handler(() => {
     const workspace = getResolvedWorkspace();
     return {
+      cloud: cloudServiceHere(workspace.path),
       inAppData: workspaceInAppData(),
       path: workspace.path,
       pinned: workspace.pinned,
@@ -413,14 +419,9 @@ const summary = base
     } catch {
       return null;
     }
-    let chats = 0;
-    try {
-      chats = fs.readdirSync(workspaceLayout(input.path).chatsDir).length;
-    } catch {
-      // Not an Instrument folder, or one with no chats yet.
-    }
     return {
-      chats,
+      // Never listed in the folder itself, which a sync engine may hold up.
+      chats: chatsOnThisComputer(getUserDataDir(), input.path),
       items: names.filter(
         (name) => ![".DS_Store", "desktop.ini", "Thumbs.db"].includes(name),
       ).length,

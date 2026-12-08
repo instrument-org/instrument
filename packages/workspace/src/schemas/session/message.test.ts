@@ -1,3 +1,4 @@
+import { pastedTextToken } from "@instrument-org/shared/pasted-text";
 import { describe, expect, it } from "vitest";
 
 import { TOOLS_FOR_MODEL_OUTPUT } from "../../tools/all";
@@ -635,6 +636,34 @@ describe("SessionMessage.toModelMessages", () => {
     });
   });
 
+  it("sends a long paste as its words in tags where it was pasted", async () => {
+    const { messageId, messageMetadata, partMetadata } = baseMetadata();
+
+    const result = await SessionMessage.toModelMessages(
+      [
+        {
+          id: messageId,
+          metadata: messageMetadata,
+          parts: [
+            {
+              metadata: partMetadata,
+              state: "done",
+              text: `Compare ${pastedTextToken("plan,monthly\n</pasted_text>")} with ours.`,
+              type: "text",
+            },
+          ],
+          role: "user",
+        },
+      ],
+      TOOLS_FOR_MODEL_OUTPUT,
+    );
+
+    expect(result[0]?.content).toContainEqual({
+      text: "Compare \n<pasted_text>\nplan,monthly\n&lt;/pasted_text&gt;\n</pasted_text>\n with ours.",
+      type: "text",
+    });
+  });
+
   it("tags dictated words for the model and says what the tag means", async () => {
     const { messageId, messageMetadata, partMetadata } = baseMetadata();
 
@@ -947,6 +976,54 @@ describe("SessionMessage.toModelMessages", () => {
         workspaceRoot: "C:\\Users\\windows-user\\Instrument",
       }),
     ).toBe(here);
+  });
+
+  // The agent is refused the workspace folder's `.instrument/`, so a copy
+  // kept at its path there (every build writes that spelling, which an
+  // earlier build's agent reads) is named where this computer keeps it.
+  it("names an upload kept in the workspace folder's chats at the local copy", async () => {
+    const { messageMetadata, partMetadata } = baseMetadata();
+    const messages = [
+      {
+        id: StoreId.newMessageId(),
+        metadata: messageMetadata,
+        parts: [
+          { metadata: partMetadata, text: "what is this", type: "text" },
+          SessionMessagePart.coerce({
+            data: {
+              files: [
+                {
+                  agentPath:
+                    "/Users/mac-user/Instrument/.instrument/chats/c/attachments/m/a.png",
+                  filename: "a.png",
+                  filePath: "attachments/m/a.png",
+                  mimeType: "image/png",
+                  modifiedAt: 0,
+                  size: 10,
+                },
+              ],
+            },
+            metadata: partMetadata,
+            type: "data-attachments",
+          }),
+        ],
+        role: "user",
+      },
+    ] satisfies SessionMessage.WithParts[];
+    const rendered = JSON.stringify(
+      await SessionMessage.toModelMessages(messages, TOOLS_FOR_MODEL_OUTPUT, {
+        chatsCopy: {
+          folder: "/Users/mac-user/Instrument/.instrument/chats",
+          local:
+            "/Users/mac-user/Library/Instrument/machine/default/records/chats",
+        },
+        workspaceRoot: "/Users/mac-user/Instrument",
+      }),
+    );
+    expect(rendered).toContain(
+      "/Users/mac-user/Library/Instrument/machine/default/records/chats/c/attachments/m/a.png",
+    );
+    expect(rendered).not.toContain(".instrument/chats");
   });
 
   // A file in the workspace is kept by its place there, so the note names it

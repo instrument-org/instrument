@@ -10,8 +10,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
+import { PICTURE_SIZE_HEADER } from "@/shared/picture-size-header";
 
 import { resolveAlias } from "./mac-native";
+import { pictureSize } from "./picture-size";
+import { remoteImageResponse } from "./remote-images";
 import {
   isRecordByName,
   isRefusedByName,
@@ -156,12 +159,22 @@ app.all("/*", async (c) => {
   c.header("Access-Control-Allow-Origin", "*");
   c.header(
     "Access-Control-Expose-Headers",
-    `Accept-Ranges, Content-Range, ${COMPUTER_FILE_REFUSAL_HEADER}`,
+    `Accept-Ranges, Content-Range, ${COMPUTER_FILE_REFUSAL_HEADER}, ${PICTURE_SIZE_HEADER}`,
   );
   // Forbidden rather than not found, and readable by the renderer, so the
   // file tab that asked can say the file is kept closed rather than gone.
   if (isRefusedByName(asked) || (await isRefusedFile(hostPath))) {
     return c.body(null, 403);
+  }
+  // `?remote-image=<url>`: a web image the file names, fetched here for a
+  // file without the download mark and refused for one with it
+  // (`remote-images.ts`).
+  const remoteImage = c.req.query("remote-image");
+  if (remoteImage !== undefined) {
+    if (c.req.method !== "GET") {
+      return c.notFound();
+    }
+    return remoteImageResponse(hostPath, remoteImage);
   }
   // `?storyboard`: a video's storyboard sheet, once the player has had one
   // made (`video-storyboard.ts`); a 404 where none has been. Kept for good
@@ -236,6 +249,14 @@ app.all("/*", async (c) => {
   if (refused !== undefined) {
     c.header(COMPUTER_FILE_REFUSAL_HEADER, refused);
     return c.body(null, 403);
+  }
+  // A HEAD asks whether the file is there before its card draws it, which
+  // is when a picture's size lets the card take its shape at once.
+  if (c.req.method === "HEAD") {
+    const size = await pictureSize(hostPath);
+    if (size) {
+      c.header(PICTURE_SIZE_HEADER, `${size.width}x${size.height}`);
+    }
   }
   const result = await serveStaticFile(c, {
     filePath: hostPath,

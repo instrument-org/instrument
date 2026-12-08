@@ -2,7 +2,7 @@
 // binaries, verify the packaged ones, then write their licenses. Each hook is a
 // pure function; this module is the only place that touches `AfterPackContext`.
 
-import { MAC_KEYCHAIN_CHECK } from "@instrument-org/shared";
+import { MAC_BRIDGE_FILES, MAC_KEYCHAIN_CHECK } from "@instrument-org/shared";
 import { type AfterPackContext, Arch } from "electron-builder";
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
@@ -244,6 +244,15 @@ function verifyPackagedMacBridge(context: AfterPackContext) {
       `afterPack: verified ${name} at ${file} (${statSync(file).size} bytes)`,
     );
   }
+  const recordsCopier = path.join(binDir, MAC_BRIDGE_FILES.recordsCopier);
+  if (!existsSync(recordsCopier)) {
+    throw new Error(
+      `Could not locate ${recordsCopier}. Run \`pnpm build:mac-helper\` before packaging; without it the copier of a workspace's records reads a file iCloud evicted by downloading it, and waits as long as iCloud does.`,
+    );
+  }
+  console.log(
+    `afterPack: verified ${recordsCopier} (${statSync(recordsCopier).size} bytes)`,
+  );
   const seatbelt = path.join(binDir, "instrument-seatbelt");
   const { size } = verifySeatbeltHelper(seatbelt, {
     execute: canExecuteForTarget({

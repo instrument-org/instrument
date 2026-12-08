@@ -5,6 +5,7 @@ import {
   releaseCardStarted,
   type RunJob,
   runFinished,
+  runTimings,
 } from "./release-progress";
 
 const runUrl = "https://github.com/o/r/actions/runs/1";
@@ -29,8 +30,12 @@ const built = {
 };
 
 /** The card's headline, its line, and its platform rows, as text. */
-function cardText(jobs: RunJob[], tag = "v3.0.4") {
-  return buildProgress({ jobs, runUrl, tag })
+function cardText(
+  jobs: RunJob[],
+  tag = "v3.0.4",
+  estimate: Pick<Parameters<typeof buildProgress>[0], "now" | "timings"> = {},
+) {
+  return buildProgress({ jobs, runUrl, tag, ...estimate })
     .blocks.flatMap((block) =>
       block.text
         ? [block.text.text]
@@ -151,6 +156,83 @@ describe("buildProgress", () => {
       expect(text.split("\n")[0]).toBe(expected);
     },
   );
+});
+
+describe("estimating from the last release", () => {
+  const at = (minute: number) =>
+    new Date(Date.parse("2026-12-07T22:00:00Z") + minute * 60_000)
+      .toISOString()
+      .replace(".000", "");
+  const step = (name: string, from: number, to?: number) => ({
+    completed_at: to === undefined ? null : at(to),
+    conclusion: to === undefined ? null : "success",
+    name,
+    started_at: at(from),
+    status: to === undefined ? "in_progress" : "completed",
+  });
+  // Last release: the Mac build prepared for 2 min and packaged for 16, and
+  // publishing took 4 min up to the release card.
+  const timings = runTimings([
+    job("macos arm64", {
+      ...built,
+      completed_at: at(20),
+      started_at: at(0),
+      steps: [step("Prepare", 0, 2), step("Package Mac", 2, 18)],
+    }),
+    job("Publish GitHub Release", {
+      ...built,
+      completed_at: at(5),
+      started_at: at(0),
+      steps: [step("Upload", 0, 4), step("Post to Slack", 4, 5)],
+    }),
+  ]);
+  const packaging = (now: number) =>
+    cardText(
+      [
+        job("macos arm64", {
+          started_at: at(0),
+          status: "in_progress",
+          steps: [step("Prepare", 0, 2), step("Package Mac", 2)],
+        }),
+      ],
+      "v3.0.6",
+      { now: Date.parse(at(now)), timings },
+    );
+
+  it("gives a running build a bar against its usual time and says how long is left", () => {
+    expect(packaging(10)).toMatchInlineSnapshot(`
+      "*Instrument 3.0.6 is building* · about 14 min left
+      :hourglass_flowing_sand: *Mac (Apple silicon)*  \`▰▰▰▰▰▱▱▱▱▱\`  Package Mac · 10 of ~20 min"
+    `);
+  });
+
+  it("holds the bar at a slow step's usual end rather than running it out", () => {
+    expect(packaging(30)).toMatchInlineSnapshot(`
+      "*Instrument 3.0.6 is building* · running longer than usual
+      :hourglass_flowing_sand: *Mac (Apple silicon)*  \`▰▰▰▰▰▰▰▰▰▱\`  Package Mac · 30 min, usually 20"
+    `);
+  });
+
+  it("shows publishing as a row of its own once the builds are done", () => {
+    expect(
+      cardText(
+        [
+          job("macos arm64", built),
+          job("Publish GitHub Release", {
+            started_at: at(0),
+            status: "in_progress",
+            steps: [step("Upload", 0)],
+          }),
+        ],
+        "v3.0.6",
+        { now: Date.parse(at(1)), timings },
+      ),
+    ).toMatchInlineSnapshot(`
+      "*Instrument 3.0.6 is publishing* · about 3 min left
+      :white_check_mark: *Mac (Apple silicon)*  Built in 18 min
+      :hourglass_flowing_sand: *Publishing*  \`▰▰▱▱▱▱▱▱▱▱\`  Upload · 1 of ~4 min"
+    `);
+  });
 });
 
 describe("watching the run", () => {

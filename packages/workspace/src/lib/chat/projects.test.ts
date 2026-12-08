@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { utcStamp } from "../utc-stamp";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
+import { settleRecordsCopies } from "../local-records/held-copies";
+import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { PROJECT_ID_FILE_NAME } from "./project-file";
@@ -51,12 +53,27 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  // The workspace's local copy sends this device's files into the folder in
+  // the background; done first, or one lands while the folder is removed,
+  // which Windows then refuses as not empty.
+  await settleRecordsCopies();
+  await closeHeldStores();
+  vi.restoreAllMocks();
   await Promise.all(
     roots
       .splice(0)
       .map((root) => fs.rm(root, { force: true, recursive: true })),
   );
 });
+
+/**
+ * Puts the home folder apart from the machine's temporary folder, which on
+ * Windows is in it (`AppData\Local\Temp`), so a folder made there is one
+ * outside the home folder on every platform.
+ */
+function homeApartFromTemp() {
+  vi.spyOn(os, "homedir").mockReturnValue(path.join(roots[0] ?? "", "home"));
+}
 
 describe("filedAs", () => {
   const base = { created: new Date(0), name: "Kitchen remodel" };
@@ -570,6 +587,7 @@ describe("updateProject", () => {
   });
 
   it("locates a project's folder: outside the workspace in this computer's list, inside it in the record", async () => {
+    homeApartFromTemp();
     const made = await createProject({ name: "Trips" });
     const others = await fs.mkdtemp(path.join(os.tmpdir(), "projects-other-"));
     const moved = await fs.mkdtemp(path.join(os.tmpdir(), "projects-moved-"));
@@ -822,6 +840,7 @@ describe("project folders", () => {
   });
 
   it("makes a project of a folder of the user's anywhere, writing nothing into it", async () => {
+    homeApartFromTemp();
     const elsewhere = await fs.mkdtemp(
       path.join(os.tmpdir(), "projects-site-"),
     );

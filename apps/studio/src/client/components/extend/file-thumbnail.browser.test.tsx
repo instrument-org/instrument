@@ -32,11 +32,21 @@ const PICTURE =
 
 /**
  * A tile, below the fold when `far`: the grid's pictures load lazily, so one
- * out of sight waits for its picture until it is scrolled to.
+ * out of sight waits for its picture until it is scrolled to. When `held`, its
+ * animations stand still at their start until a test moves them, so how long
+ * the render took does not decide what the first read sees.
  */
-function Tile({ far }: { far: boolean }) {
+function Tile({ far, held = false }: { far: boolean; held?: boolean }) {
   return (
-    <div style={{ paddingTop: far ? 20_000 : 0, width: 120 }}>
+    <div
+      data-held={held || undefined}
+      style={{ paddingTop: far ? 20_000 : 0, width: 120 }}
+    >
+      {held ? (
+        <style>
+          {"[data-held] * { animation-play-state: paused !important; }"}
+        </style>
+      ) : null}
       <FileThumbnail
         file={{ name: "digest.docx", type: "" }}
         previewImageUrl={PICTURE}
@@ -61,10 +71,23 @@ function typeOpacity() {
 }
 
 test("shows the file's type once its picture has been a moment coming, and lets it go when the picture comes", async () => {
-  await renderInBrowser(<Tile far />);
+  await renderInBrowser(<Tile far held />);
 
-  // Nothing yet: a picture on hand would have arrived by now.
+  // Nothing yet a moment after mount: a picture on hand would have arrived by
+  // now.
+  const fadeIn =
+    document
+      .querySelector("[data-testid=type]")
+      ?.parentElement?.getAnimations() ?? [];
+  expect(fadeIn).not.toHaveLength(0);
+  for (const animation of fadeIn) {
+    animation.currentTime = 250;
+  }
   expect(typeOpacity()).toBe(0);
+
+  for (const animation of fadeIn) {
+    animation.play();
+  }
   await expect.poll(typeOpacity, { timeout: 2000 }).toBe(1);
 
   document.querySelector("[data-testid=type]")?.scrollIntoView();

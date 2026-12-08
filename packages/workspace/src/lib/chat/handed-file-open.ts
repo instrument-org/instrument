@@ -114,9 +114,11 @@ async function isFileHere(chatId: ChatId, path: string): Promise<boolean> {
 /**
  * Opens beside the chat the first file its finished turn handed over that
  * opens there (`OPENS_BESIDE_CHAT`), as its own tab under the chat's agent,
- * or brings forward the chat's tab already showing it. Only a chat's own
- * turn, one that ended without a stop, and once per reply. Answers the path
- * it asked the window for, or undefined.
+ * or brings forward the chat's tab already showing it; the window opens no
+ * tab where it would wait behind the one the user is working in, and the
+ * reply's card is the way in. Only a chat's own turn, one that ended
+ * without a stop, and once per reply. Answers the path it asked the window
+ * for, or undefined.
  */
 export async function openHandedFile({
   chatId,

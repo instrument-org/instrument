@@ -338,6 +338,130 @@ describe("a service not yet connected", () => {
   });
 });
 
+describe("a service reached by a server on this computer, not yet connected", () => {
+  const stopwatch = {
+    authMethods: [],
+    category: "tasks",
+    description: "",
+    domain: "stopwatch.example",
+    examples: [],
+    interfaces: [],
+    name: "Stopwatch",
+    slug: "stopwatch",
+    tagline: "",
+    tier: "listed",
+  };
+  const setUps = () => served.calls.filter(([path]) => path === "apps.setUp");
+
+  function render(entry: object) {
+    const { onToApps, wrap } = setUp([]);
+    served.catalog = [entry];
+    return renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="stopwatch" />,
+      ),
+    );
+  }
+
+  it.each([
+    [
+      "the server inside its app",
+      { inApp: true, runs: "the server that comes with Stopwatch" },
+      /^Instrument will run the server that comes with Stopwatch on this /,
+    ],
+    [
+      "a package to install",
+      { inApp: false, runs: "the npm package stopwatch-mcp" },
+      /^Instrument will install and run the npm package stopwatch-mcp on this /,
+    ],
+  ])(
+    "says its Connect runs %s, and sends what it said as the go-ahead",
+    async (_server, localServer, line) => {
+      render({ ...stopwatch, localServer });
+
+      expect(await screen.findByText(line)).toBeTruthy();
+      expect(screen.getByText("Connect Stopwatch")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+      await waitFor(() => {
+        expect(setUps()).toEqual([
+          ["apps.setUp", { allowedToRun: localServer.runs, slug: "stopwatch" }],
+        ]);
+      });
+    },
+  );
+
+  it("sends no go-ahead from a Connect pressed elsewhere, which said nothing of what runs", async () => {
+    const { store } = render({
+      ...stopwatch,
+      localServer: {
+        inApp: true,
+        runs: "the server that comes with Stopwatch",
+      },
+    });
+    await screen.findByText("Connect Stopwatch");
+    act(() => {
+      store.set(connectsDueAtom, new Map([["stopwatch", { another: false }]]));
+    });
+    await waitFor(() => {
+      expect(setUps()).toEqual([["apps.setUp", { slug: "stopwatch" }]]);
+    });
+  });
+
+  it("offers its site before it is set up, unless it is reached only through an app on this computer", async () => {
+    const first = render(stopwatch);
+    expect(
+      await screen.findByRole("button", { name: "Open Stopwatch" }),
+    ).toBeTruthy();
+    first.unmount();
+
+    render({ ...stopwatch, desktopAppOnly: true });
+    await screen.findByText("Connect Stopwatch");
+    expect(screen.queryByRole("button", { name: "Open Stopwatch" })).toBeNull();
+  });
+
+  it("sends no go-ahead for a service with nothing to run here", async () => {
+    render(stopwatch);
+
+    expect(
+      await screen.findByText("Instrument can then work in Stopwatch for you."),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(setUps()).toEqual([["apps.setUp", { slug: "stopwatch" }]]);
+    });
+  });
+});
+
+describe("a Mac app waiting on macOS", () => {
+  it("is still to connect, with nothing to sign in to", async () => {
+    const { onToApps, wrap } = setUp([
+      {
+        authKind: "none",
+        bundled: true,
+        connection: {
+          error: "Connecting tally needs the user's go-ahead.",
+          status: "needs-approval",
+          updatedAt: 1,
+        },
+        endpoint: "tally",
+        hasCredential: false,
+        keys: [],
+        name: "Tally",
+        neverConnected: true,
+        service: "tally",
+        slug: "tally",
+        status: "needs-approval",
+        type: "mcp-local",
+      },
+    ]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="tally" />),
+    );
+
+    expect(await screen.findByText("Connect Tally")).toBeTruthy();
+  });
+});
+
 describe("a service added as a Chrome extension", () => {
   const STORE_ID = "aeblfdkhhhdcdjpifhhbdiojplfjncoa";
   const extension = {
@@ -353,6 +477,7 @@ describe("a service added as a Chrome extension", () => {
     name: "1Password – Password Manager",
     notWorking: null,
     pinned: true,
+    stepsCardUp: false,
     unsupported: [],
     update: null,
     version: "8.12.48",
@@ -465,10 +590,10 @@ describe("a service added as a Chrome extension", () => {
           "1Password",
           "Browser extension · 1password.com",
           "Passwords, passkeys and cards, filled on any site.",
-          "Connect the 1Password appFill passwords from the 1Password app without signing in again.Use without the appConnect",
+          "Connect the 1Password appFill passwords from the 1Password app without signing in again.Sign in insteadConnect",
           "Connect the 1Password app",
           "Fill passwords from the 1Password app without signing in again.",
-          "[Use without the app]",
+          "[Sign in instead]",
           "[Connect]",
           "Chats can’t open your vault.",
         ],
@@ -538,6 +663,46 @@ describe("a service added as a Chrome extension", () => {
       ["browserExtensions.openDesktopApp", { id: STORE_ID }],
     ]);
   });
+
+  it("offers Connect again once the card of steps has closed", async () => {
+    const refused = { ...extension, connection: "refused" };
+    const { onToApps, wrap } = setUpPasswords([refused]);
+    const { queryClient } = renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="1password" />,
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    act(() => {
+      queryClient.setQueryData(
+        ["browserExtensions.live.list"],
+        [{ ...refused, stepsCardUp: true }],
+      );
+    });
+    expect(await screen.findByText("Finish in 1Password")).toBeTruthy();
+    act(() => {
+      queryClient.setQueryData(["browserExtensions.live.list"], [refused]);
+    });
+    expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
+    expect(screen.queryByText("Finish in 1Password")).toBeNull();
+  });
+
+  it("closes the card of steps on Cancel", async () => {
+    const { onToApps, wrap } = setUpPasswords([
+      { ...extension, connection: "refused", stepsCardUp: true },
+    ]);
+    renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="1password" />,
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(served.mutations).toEqual([
+        ["browserExtensions.closeDesktopAppSteps", { id: STORE_ID }],
+      ]);
+    });
+  });
 });
 
 describe("a service offering its Chrome extension beside its way in", () => {
@@ -552,6 +717,7 @@ describe("a service offering its Chrome extension beside its way in", () => {
     name: "Grammarly: AI Writing Assistant",
     notWorking: null,
     pinned: true,
+    stepsCardUp: false,
     unsupported: [],
     update: null,
     version: "14.1353.0",

@@ -234,6 +234,7 @@ async function boxFor(words: string) {
   }
   const screen = await renderInBrowser(
     <NewTabPageList
+      isCommandHeld={false}
       isSwitchKeyed={false}
       lit={0}
       onRow={() => undefined}

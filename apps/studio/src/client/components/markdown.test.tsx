@@ -1780,6 +1780,21 @@ describe("Markdown images in a chat's own file", () => {
     ).toEqual([`${FILE_BASE}/etc/passwd.png`]);
   });
 
+  it("draws an Obsidian image embed beside the file at its width, and leaves a note embed as text", () => {
+    const { container } = renderWithProviders(
+      <Markdown
+        documentUrl={NESTED_DOCUMENT_URL}
+        imageKinds={UNTRUSTED_TASK_FILE_IMAGE_KINDS}
+        markdown={"![[Pasted image 1.png|300]]\n\n![[Some Note]]\n"}
+      />,
+    );
+    const images = [...container.querySelectorAll("img")];
+    expect(
+      images.map((image) => [image.getAttribute("src"), image.width]),
+    ).toEqual([[`${TASK_ROOT}/output/Pasted%20image%201.png`, 300]]);
+    expect(container.textContent).toContain("![[Some Note]]");
+  });
+
   // A source spelled with backslashes is the one that does not resolve to the
   // path it looks like: the URL parser reads a leading backslash as the start
   // of an authority, so `\evil.test/p.png` against an http base is that host.

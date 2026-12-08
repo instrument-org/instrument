@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { type MacAppBackend } from "./backend";
+import { type MacAppBackend, type ScriptLanguage } from "./backend";
 
 /** A call the tool turns down, in words the agent can act on. */
 export class ToolRefusal extends Error {}
@@ -75,6 +75,18 @@ export interface MacAppTool {
   reachesApp: boolean;
 }
 
+/** The refusal for arguments a tool's input schema turns down, each problem under the argument it is in. */
+export function inputRefusal(error: z.ZodError): ToolRefusal {
+  return new ToolRefusal(
+    error.issues
+      .map(
+        (issue) =>
+          `${issue.path.length > 0 ? `${issue.path.join(".")}: ` : ""}${issue.message}`,
+      )
+      .join("; "),
+  );
+}
+
 /** A tool from its schemas and what it runs, its input parsed strictly so a misspelled key is named. */
 export function defineTool<
   In extends z.ZodRawShape,
@@ -105,14 +117,7 @@ export function defineTool<
     call: async (args, context) => {
       const parsed = input.safeParse(args);
       if (!parsed.success) {
-        throw new ToolRefusal(
-          parsed.error.issues
-            .map(
-              (issue) =>
-                `${issue.path.length > 0 ? `${issue.path.join(".")}: ` : ""}${issue.message}`,
-            )
-            .join("; "),
-        );
+        throw inputRefusal(parsed.error);
       }
       const answer = await spec.run(parsed.data, context);
       return {
@@ -202,18 +207,23 @@ const EXECUTION_ERROR =
 /** The words an app puts ahead of its own error, which say nothing the tool doesn't. */
 const APP_GOT_AN_ERROR = /^.+? got an error: /;
 
+/** The words `osascript` puts ahead of what a JavaScript script threw. */
+const THROWN = /^(?:Error: )+/;
+
 /**
  * Runs one of the app's own scripts and answers what it printed, its last
  * line break dropped. A failure is said in words: `errors` for the numbers
  * the script raises itself, and for the system's own, what to do about them.
+ * `language` is what the script is written in, where that is not AppleScript.
  */
 export async function runScript(
   { app, backend, signal }: ToolContext,
   script: string,
   values: string[],
   errors: Record<number, string> = {},
+  language?: ScriptLanguage,
 ): Promise<string> {
-  const result = await backend.script(script, values, signal);
+  const result = await backend.script(script, values, signal, language);
   if (result.exitCode === 0) {
     return result.stdout.replace(/\n$/, "");
   }
@@ -254,7 +264,10 @@ export async function runScript(
     }
     default: {
       throw new ToolRefusal(
-        (reported.message ?? "").replace(APP_GOT_AN_ERROR, "").trim(),
+        (reported.message ?? "")
+          .replace(THROWN, "")
+          .replace(APP_GOT_AN_ERROR, "")
+          .trim(),
       );
     }
   }

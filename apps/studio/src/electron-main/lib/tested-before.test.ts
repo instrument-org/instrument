@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isTestBuild, workspaceTestedBefore } from "./tested-before";
 
@@ -67,6 +67,13 @@ function write(relative: string, content = ""): void {
   fs.writeFileSync(file, content);
 }
 
+/** A file in the local copy's chats folder, where the logs are read. */
+function writeLocal(relative: string, content: string): void {
+  const file = path.join(machineDir, "records", "chats", relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+}
+
 /** A chat's log whose header names the build that started its session. */
 function log(
   chat: string,
@@ -86,8 +93,8 @@ function log(
     app,
     ...(parent === undefined ? {} : { parent }),
   };
-  write(
-    `.instrument/chats/${chat}/${session}.dev_AAAAAAAA.jsonl`,
+  writeLocal(
+    `${chat}/${session}.dev_AAAAAAAA.jsonl`,
     `${JSON.stringify(header)}\n{"t":"message"}\n`,
   );
 }
@@ -129,14 +136,49 @@ describe("workspaceTestedBefore", () => {
     expect(testedBefore()).toBe(true);
   });
 
-  it("is true for a chat still on a chat.db", () => {
+  it("lists nothing in the workspace folder's chats, which a sync service can hold up", () => {
     write(".instrument/chats/chat_a/chat.db");
+    const chats = path.join(workspacePath, ".instrument", "chats");
+    const listed = vi.spyOn(fs, "readdirSync");
+    try {
+      testedBefore();
+      expect(
+        listed.mock.calls.filter(([dir]) => String(dir).startsWith(chats)),
+      ).toEqual([]);
+    } finally {
+      listed.mockRestore();
+    }
+  });
+
+  it("is true for a chat a beta started that is still arriving", () => {
+    const header = { app: "2.0.0-beta.40", t: "session" };
+    const file = path.join(
+      machineDir,
+      "records",
+      "arriving",
+      "chat_a",
+      `${SESSION}.dev_AAAAAAAA.jsonl`,
+    );
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify(header)}\n`);
     expect(testedBefore()).toBe(true);
   });
 
   it("is true for a 1.x task the migration made into a chat", () => {
     log("chat_a", SESSION, "2.0.0");
-    write(".instrument/.pre-chats/task-records/chat_a/task.db");
+    fs.mkdirSync(
+      path.join(machineDir, "1.x-upgrade-leftovers", "task-records", "chat_a"),
+      { recursive: true },
+    );
+    expect(testedBefore()).toBe(true);
+  });
+
+  it("is true for a 1.x task the migration made into a chat this launch, before the copier moves its records", () => {
+    log("chat_a", SESSION, "2.0.0");
+    fs.mkdirSync(
+      path.join(workspacePath, ".instrument", ".pre-chats", "task-records"),
+      { recursive: true },
+    );
     expect(testedBefore()).toBe(true);
   });
 
@@ -159,10 +201,7 @@ describe("workspaceTestedBefore", () => {
   });
 
   it("skips a log it cannot read as a header", () => {
-    write(
-      `.instrument/chats/chat_a/${SESSION}.dev_AAAAAAAA.jsonl`,
-      "not json\n",
-    );
+    writeLocal(`chat_a/${SESSION}.dev_AAAAAAAA.jsonl`, "not json\n");
     expect(testedBefore()).toBe(false);
   });
 });

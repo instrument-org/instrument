@@ -1,4 +1,9 @@
-import { type FileTab } from "@/client/atoms/window";
+import {
+  FILES_LIST_WIDTH_INITIAL,
+  type FileTab,
+  filesListWidthAtom,
+} from "@/client/atoms/window";
+import { atom } from "jotai";
 import { fileUrlOf } from "@/client/lib/file-url";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import {
@@ -34,11 +39,25 @@ export const PREVIEW_FOLDER_MIN_PX = PREVIEW_LIST_MIN_PX + PREVIEW_MIN_PX;
 
 /** How wide the preview may be dragged, for a folder `width` wide. */
 export function previewBounds(width: number) {
+  const max = Math.max(PREVIEW_MIN_PX, width - PREVIEW_LIST_MIN_PX);
   return {
-    initial: 440,
-    max: Math.max(PREVIEW_MIN_PX, width - PREVIEW_LIST_MIN_PX),
+    initial: Math.min(
+      max,
+      Math.max(PREVIEW_MIN_PX, width - FILES_LIST_WIDTH_INITIAL),
+    ),
+    max,
     min: PREVIEW_MIN_PX,
   };
+}
+
+/** The preview's width in a folder `width` wide: what the rows' kept width leaves, so room the folder gains goes to the preview. */
+export function previewWidthAtomOf(width: number) {
+  return atom(
+    (get) => width - get(filesListWidthAtom),
+    (_get, set, previewWidth: number) => {
+      set(filesListWidthAtom, width - previewWidth);
+    },
+  );
 }
 
 /** Whether a folder `width` wide, shown as `view`, has the preview beside its rows. */

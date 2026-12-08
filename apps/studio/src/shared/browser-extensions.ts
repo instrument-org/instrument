@@ -14,7 +14,7 @@ export const BrowserExtensionSchema = z.object({
   desktopApp: z.object({ help: z.string(), name: z.string() }).nullable(),
   /** Whether it runs; one a person turned off stays installed. */
   enabled: z.boolean(),
-  /** Its icon as a data URL, for one that does not run, whose `crx:` icon nothing serves. */
+  /** Its own icon as a data URL, the one its manifest names; null for a manifest that names none. */
   icon: z.string().nullable(),
   id: z.string(),
   name: z.string(),
@@ -24,6 +24,8 @@ export const BrowserExtensionSchema = z.object({
   withoutDesktopApp: z.boolean(),
   /** Whether its button is in the browser's row. */
   pinned: z.boolean(),
+  /** Whether the card of steps for connecting its desktop app is up. */
+  stepsCardUp: z.boolean(),
   /** Its features that will not work in the in-app browser, in a person's words. */
   unsupported: z.array(z.string()),
   /** A newer version that asks for more than the person agreed to, in lines of what is new. */
@@ -93,16 +95,31 @@ export function chromeWebStorePageOf(extensionId: string): string {
 export function desktopAppSteps(
   appName: string,
   platform: "linux" | "mac" | "windows",
-): null | string[] {
+): null | { after?: string; detail?: string; keys?: string[]; text: string }[] {
   if (platform === "linux") {
     return null;
   }
   return [
-    `Open ${appName} and unlock it.`,
-    "Choose Settings, then Browser.",
-    "Press Add Browser.",
+    { text: `Unlock ${appName}` },
     platform === "mac"
-      ? `Pick ${APP_NAME} in your Applications folder.`
-      : `Pick ${APP_NAME} where it is installed.`,
+      ? {
+          // oxlint-disable-next-line studio/no-os-words -- a Mac's steps only
+          keys: ["⌘", ","],
+          text: "Open Settings",
+        }
+      : {
+          // No shortcut to show there, so the step says where Settings is.
+          detail:
+            "Click your account at the top of the sidebar, then Settings.",
+          text: "Open Settings",
+        },
+    { after: "in the sidebar", text: "Choose Browser" },
+    {
+      after:
+        platform === "mac"
+          ? `, then choose ${APP_NAME} in Applications`
+          : `, then choose ${APP_NAME} where it is installed`,
+      text: "Click Add Browser",
+    },
   ];
 }

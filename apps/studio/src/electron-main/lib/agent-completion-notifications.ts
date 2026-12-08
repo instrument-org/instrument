@@ -79,10 +79,19 @@ const FOLDER_BUTTONS = [
  * computer to answer, the one answer a notification is the place for, and
  * not one for a folder of sign-ins, whose warning only the card shows. None
  * for a card this computer can't answer or one waiting on the system.
+ * A print card is named, without buttons: what prints is on the card.
  */
 export function cardNotice(
   ask: Ask,
 ): { buttons: boolean; line: string } | undefined {
+  if (ask.kind === "print") {
+    return ask.here && ask.printing === undefined
+      ? {
+          buttons: false,
+          line: `Print “${ask.file.split(/[\\/]/).pop() ?? ask.file}”?`,
+        }
+      : undefined;
+  }
   if (
     ask.kind === "question" ||
     ask.kind === "sign-in" ||
@@ -117,7 +126,9 @@ export function cardNotice(
 
 /** The first card this computer can answer, which the chat waits on. */
 export function cardToAnswer(asks: readonly Ask[]): Ask | undefined {
-  return asks.find((one) => (one.kind === "pick" ? one.here : one.answerable));
+  return asks.find((one) =>
+    one.kind === "pick" || one.kind === "print" ? one.here : one.answerable,
+  );
 }
 
 /**

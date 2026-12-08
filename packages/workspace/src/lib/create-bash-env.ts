@@ -48,7 +48,9 @@ import {
 } from "./shell-commands/projects";
 import { browserThrough } from "./capabilities/browser";
 import { answerChannel, type ChannelAnswer } from "./capabilities/channel";
+import { unavailableReason } from "./capabilities/admit";
 import { commandRefusal } from "./capabilities/cli";
+import { printersList } from "./capabilities/printers";
 import { type CapabilityScope } from "./capabilities/context";
 import { scriptSurfaceOpen } from "./capabilities/script-surface";
 import { MAX_RUNNING_AGE_MS } from "./shell-commands/background-job-commands";
@@ -83,6 +85,10 @@ import {
 } from "./shell-commands/ffprobe";
 import { createGitCommand, GIT_COMMAND } from "./shell-commands/git";
 import { createMemoryCommand, MEMORY_COMMAND } from "./shell-commands/memory";
+import {
+  createPrintersCommand,
+  PRINTERS_COMMAND,
+} from "./shell-commands/printers";
 import { createNodeCommand, NODE_COMMAND } from "./shell-commands/node";
 import {
   bundledTextRouteNames,
@@ -226,7 +232,7 @@ const BROKEN_COMMANDS: ReadonlySet<string> = new Set<CommandName>([
  * Apps, reached through the server the app ships for each.
  */
 function osascriptRefusal(): string {
-  return `AppleScript you write doesn't run here. ${MAC_APPS.map((app) => app.name).join(", ")} are apps (\`${APP_COMMAND.name} catalog ${MAC_APPS[0]?.server ?? ""}\` has one's set-up line), reached with \`${APP_COMMAND.name} call\` once connected. Any other app has no way in from here, so tell the person what you couldn't do in it.`;
+  return `AppleScript you write doesn't run here. ${MAC_APPS.map((app) => app.name).join(", ")} are apps (\`${APP_COMMAND.name} catalog ${MAC_APPS[0]?.server ?? ""}\` has one's set-up line), reached with \`${APP_COMMAND.name} call\` once connected, and so is any other app the directory lists (\`${APP_COMMAND.name} catalog <its name>\`). An app it doesn't list has no way in from here, so tell the person what you couldn't do in it.`;
 }
 
 /**
@@ -774,8 +780,9 @@ function describedCommandNames(): string[] {
 /**
  * What this computer's shell has beyond the bash tool's description: the
  * commands only its platform, or a program of its own, answers (`ps`, `top`,
- * `tasklist`). Told in the session's system information and in a note when
- * it changes, so the tool definition stays the same on every computer.
+ * `tasklist`), and `instrument printers` where this computer prints. Told
+ * in the session's system information and in a note when it changes, so
+ * the tool definition stays the same on every computer.
  * Empty when there are none.
  */
 export function computerCommandsText(): string {
@@ -787,9 +794,16 @@ export function computerCommandsText(): string {
         .filter((name) => !listed.has(name)),
     ),
   ].sort();
-  return added.length > 0
-    ? `Your shell on this computer also has ${added.map((name) => `\`${name}\``).join(", ")}.`
-    : "";
+  return [
+    added.length > 0
+      ? `Your shell on this computer also has ${added.map((name) => `\`${name}\``).join(", ")}.`
+      : "",
+    unavailableReason(printersList, "chat") === undefined
+      ? PRINTERS_COMMAND.computerLine
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function createBashDescription() {
@@ -1032,6 +1046,7 @@ export async function createLocalBashEnv({
         ...WINDOW_COMMAND,
         command: createWindowCommand(scope),
       },
+      { ...PRINTERS_COMMAND, command: createPrintersCommand(scope) },
       { ...TASK_COMMAND, command: createTaskCommand(scope) },
     ]
       // A command with nothing this role may run (a task's `task`) is left

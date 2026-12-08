@@ -8,6 +8,7 @@
  *   pnpm --filter @instrument-org/workspace script:stamp-app-catalog
  */
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -34,5 +35,10 @@ if (entriesHash === parsed.entriesHash) {
     // Spread from the file as read, so its other fields and their order stay.
     `${JSON.stringify({ ...z.record(z.string(), z.unknown()).parse(document), entriesHash, revision }, null, 2)}\n`,
   );
+  // In the formatter's layout, which the format hook and `pnpm fix` hold the
+  // file to.
+  execFileSync("oxfmt", ["--disable-nested-config", SEED], {
+    stdio: ["ignore", "ignore", "inherit"],
+  });
   console.log(`Stamped ${revision}.`);
 }

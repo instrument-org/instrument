@@ -1,10 +1,12 @@
 import { execa } from "execa";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import { type AbsolutePath } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
 import { filterShellOutput } from "./filter-shell-output";
 import { inheritedEnv } from "./native-env";
+import { writeRuntimeFile } from "./capabilities/runtime-file";
 import { chatNativeReach } from "./chat-native-reach";
 import {
   launchNative,
@@ -12,6 +14,7 @@ import {
   withInstallerClosed,
   wrapNativeCommand,
 } from "./native-sandbox";
+import { pathIsWithin } from "./path-is-within";
 import { runtimeLayout } from "./runtime-dir";
 import { uvBuildEnvFor } from "./tool-isolation-env";
 import {
@@ -145,18 +148,60 @@ export function ensureManagedPython(): Promise<
 
 let managedInterpreter: string | undefined;
 
+/** The interpreter the kept file named when this thread last read it. */
+let keptInterpreter: string | undefined;
+
+/**
+ * Where uv's answer is kept, in the runtime folder's `preload/`, which the
+ * app writes and no chat can: what it names goes on the PATH of every
+ * chat's commands. Named for the version, so a build on another one never
+ * reads it.
+ */
+function keptInterpreterFile(): string {
+  return path.join(
+    runtimeLayout(getWorkspaceConfig().runtimeDir).preload,
+    `managed-python-${MANAGED_PYTHON_VERSION}`,
+  );
+}
+
+/**
+ * The interpreter the kept file names, for a thread or a run of the app
+ * that has not asked uv yet: only one that is there, in the folder the
+ * managed Pythons are installed in.
+ */
+function keptManagedPython(): string | undefined {
+  if (keptInterpreter !== undefined && existsSync(keptInterpreter)) {
+    return keptInterpreter;
+  }
+  let kept: string;
+  try {
+    // oxlint-disable-next-line studio/no-sync-content-read -- in the runtime folder, on local disk alone, and read where a command's PATH is built, which is synchronous
+    kept = readFileSync(keptInterpreterFile(), "utf8").trim();
+  } catch {
+    return undefined;
+  }
+  const pythons = runtimeLayout(getWorkspaceConfig().runtimeDir).python;
+  keptInterpreter =
+    kept !== "" && pathIsWithin(kept, pythons) && existsSync(kept)
+      ? kept
+      : undefined;
+  return keptInterpreter;
+}
+
 /**
  * The managed Python's interpreter, where `managedPythonInterpreter` has
- * found it.
+ * found it: on this thread, or on any thread of any run of the app, which
+ * keeps the answer on disk.
  */
 export function foundManagedPython(): string | undefined {
-  return managedInterpreter;
+  return managedInterpreter ?? keptManagedPython();
 }
 
 /**
  * The managed Python's own interpreter, which `python` runs where no
  * virtualenv is near: installed first when it is not, and asked of uv,
- * which knows where it keeps it. Remembered once found.
+ * which knows where it keeps it. Remembered once found, and kept on disk
+ * for `foundManagedPython`.
  */
 export async function managedPythonInterpreter(): Promise<
   ManagedPythonFailure | { path: string }
@@ -203,6 +248,13 @@ export async function managedPythonInterpreter(): Promise<
     };
   }
   managedInterpreter = result.stdout.trim();
+  // Kept for the threads and runs that have not asked: a command that finds
+  // `python` on the PATH before the shell's own `python` has run gets this
+  // interpreter there.
+  await writeRuntimeFile(
+    keptInterpreterFile(),
+    `${managedInterpreter}\n`,
+  ).catch(() => undefined);
   return { path: managedInterpreter };
 }
 

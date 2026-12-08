@@ -166,7 +166,7 @@ describe("checkMoveTarget", () => {
   });
 
   const home = (...names: string[]) => path.join(os.homedir(), ...names);
-  it.each<{ name: string; target: string; warning: string }>([
+  it.each<{ cloud?: string; name: string; target: string; warning: string }>([
     {
       name: "Documents itself",
       target: home("Documents"),
@@ -196,6 +196,7 @@ describe("checkMoveTarget", () => {
     ...(process.platform === "darwin"
       ? [
           {
+            cloud: "icloud-drive",
             name: "iCloud Drive itself",
             target: home("Library", "Mobile Documents", "com~apple~CloudDocs"),
             warning: "personal",
@@ -212,8 +213,13 @@ describe("checkMoveTarget", () => {
           },
         ]
       : []),
-  ])("warns of $name and lets it through", ({ target, warning }) => {
-    expect(placeOf(target, { temporaryDirs: [] })).toEqual({ warning });
+  ])("warns of $name and lets it through", ({ cloud, target, warning }) => {
+    // Whether Desktop and Documents are in iCloud is this computer's own
+    // setting, so only the folder in iCloud Drive itself says a service.
+    expect(placeOf(target, { temporaryDirs: [] })).toMatchObject({
+      warning,
+      ...(cloud === undefined ? {} : { cloud }),
+    });
   });
 
   it("refuses the home folder", () => {

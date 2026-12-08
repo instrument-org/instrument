@@ -467,6 +467,11 @@ export default defineConfig(({ command }) => {
             "mac-apps-server": createRequire(import.meta.url).resolve(
               "@instrument-org/workspace/mac-apps-server",
             ),
+            // The copier of the workspace's records, which the app runs as
+            // Node by its own executable (`records-copier.ts`).
+            "records-copier": createRequire(import.meta.url).resolve(
+              "@instrument-org/workspace/records-copier",
+            ),
           },
         },
         rollupOptions: {

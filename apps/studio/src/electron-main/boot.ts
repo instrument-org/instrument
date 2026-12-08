@@ -53,6 +53,12 @@ if (gotTheLock) {
           await import("./windows/keychain-guide");
         await guideKeychainPrompt({
           readKeychain: () => safeStorage.isEncryptionAvailable(),
+          stillAsks: async () =>
+            (
+              await import("./lib/keychain-check").then(
+                ({ checkKeychainAtLaunch }) => checkKeychainAtLaunch(),
+              )
+            )?.item === "asks",
         });
       } else if (process.platform === "darwin" && app.isPackaged) {
         safeStorage.isEncryptionAvailable();
@@ -64,6 +70,11 @@ if (gotTheLock) {
         console.error("Could not show the first window early", error);
       }
       await import("./index");
+      // What the helper found about why the keychain asked, for the main
+      // log a problem report sends.
+      if (keychain?.item === "asks") {
+        console.warn(`Keychain check at launch: item asks\n${keychain.output}`);
+      }
     })
     .catch(handleBootFailure);
 } else {

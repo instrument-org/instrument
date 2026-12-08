@@ -76,7 +76,8 @@ export function keptAs(
   };
   switch (held.kind) {
     case "folder":
-    case "rows": {
+    case "rows":
+    case "well": {
       return [];
     }
     case "tab": {
@@ -553,7 +554,7 @@ export function useOutlineTarget({
             );
           },
           landingAt: (point, { held }) => landingAt(point, held),
-          takesRows: true,
+          takes: "rows",
         },
   );
 }

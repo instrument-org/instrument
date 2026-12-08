@@ -82,9 +82,12 @@ export async function askWindow({
 /**
  * Asks the window for a page tab and returns its id, why the window opened
  * none (a chat with no tab gets none, never a group of its own), or
- * undefined when no window answered. The tab lands beside the chat as a
- * click in it would; without `show`, as every tab an agent opens for its own
- * work arrives, it stays behind on the chat's own side.
+ * undefined when no window answered. The tab lands where the window puts
+ * what the chat's agent opens (`agentPlacementOf`): with `show`, across from
+ * the chat, on a side made for it where the chat is alone; without, as every
+ * tab an agent opens for its own work arrives, behind the chat on its own
+ * side where the chat is alone, until the agent first clicks or types in it,
+ * and across from the chat otherwise.
  */
 export async function requestWindowTab({
   askedBy,

@@ -4,6 +4,7 @@ import { BrowserTargetIdSchema } from "../types";
 import { AskerSchema, PermissionDecisionSchema, SystemWaitSchema } from "./ask";
 import { ChooseQuestionSchema } from "./choose-question";
 import { DeviceIdSchema } from "./device-id";
+import { PrintSettingsSchema } from "./print-settings";
 import { SessionMessageDataPart } from "./session/message-data-part";
 import { StoreId } from "./store-id";
 
@@ -239,12 +240,44 @@ const PickAskSchema = z.object({
 
 export type PickAsk = z.output<typeof PickAskSchema>;
 
+/**
+ * A print card the chat's agent put up with `instrument printers print`:
+ * the file, the settings it asked for, Print and Don’t print. Only the
+ * computer that asked prints, so only its card can be answered.
+ */
+const PrintAskSchema = z.object({
+  askedAt: z.coerce.date(),
+  askers: z.array(AskerSchema),
+  /** The name of the computer that asked, the one that prints. */
+  computer: z.string(),
+  device: DeviceIdSchema,
+  /** The last Print that could not be sent, and why. */
+  failed: z.object({ message: z.string() }).optional(),
+  /** The file to print, as an absolute path on the computer that asked. */
+  file: z.string(),
+  /** Whether this computer asked it, and alone prints. */
+  here: z.boolean(),
+  id: z.string(),
+  kind: z.literal("print"),
+  /** How many pages the file prints to. */
+  pageCount: z.number(),
+  /** Print was pressed: the job once it is sent, with what it was sent with. */
+  printing: z
+    .object({ job: z.string().optional(), settings: PrintSettingsSchema })
+    .optional(),
+  /** The settings as the agent asked. */
+  settings: PrintSettingsSchema,
+});
+
+export type PrintAsk = z.output<typeof PrintAskSchema>;
+
 /** Anything a chat is waiting on the person to answer on a card. */
 export const AskSchema = z.discriminatedUnion("kind", [
   PermissionAskSchema,
   QuestionAskSchema,
   SignInAskSchema,
   PickAskSchema,
+  PrintAskSchema,
 ]);
 
 export type Ask = z.output<typeof AskSchema>;

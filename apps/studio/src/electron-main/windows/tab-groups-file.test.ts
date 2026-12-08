@@ -14,8 +14,13 @@ const kept = vi.hoisted(() => ({
 }));
 
 vi.mock("electron", () => ({}));
-vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
-  getWorkspaceFolder: () => kept.dir,
+vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@instrument-org/workspace/electron")
+  >()),
+  runningDevicesFolder: () => ({
+    devicesDir: path.join(kept.dir, ".instrument", "devices"),
+  }),
 }));
 vi.mock("@/electron-main/windows/app-window-ids", () => ({
   openAppWindowIds: () => kept.openWindows,

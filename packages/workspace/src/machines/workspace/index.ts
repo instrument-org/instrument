@@ -25,6 +25,8 @@ import {
   installChatRecords,
 } from "../../lib/records/chat-records";
 import { setWorkspaceConfig } from "../../lib/workspace-config";
+import { installedRecordsCopier } from "../../lib/local-records/held-copies";
+import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { workspaceLayout } from "../../lib/workspace-layout";
 import { workspaceServerLogic } from "../../logic/server";
 import { type WorkspaceServerParentEvent } from "../../logic/server/types";
@@ -291,7 +293,11 @@ export const workspaceMachine = setup({
     const layout = workspaceLayout(rootDir);
     const workspaceConfig: WorkspaceConfig = {
       ...omit(input, ["aiGatewayApp", "legacyTasks"]),
-      chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
+      chatsDir: AbsolutePathSchema.parse(
+        installedRecordsCopier()
+          ? localRecordsLayout(input.workspaceMachineDir).chatsDir
+          : layout.chatsDir,
+      ),
       ...(input.legacyTasks && {
         legacyTasksDir: absolutePathJoin(rootDir, TASKS_DIR_NAME),
       }),

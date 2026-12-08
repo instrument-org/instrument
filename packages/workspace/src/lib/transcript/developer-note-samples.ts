@@ -97,6 +97,12 @@ export const DATA_PART_SAMPLES = {
     tab: "tab_01M0000000000000000000000T",
   },
   permissionAnswer: { answer: "allowed", kind: "folder", target: "/work" },
+  printAnswer: {
+    ask: "ask-1",
+    file: "/work/labels.pdf",
+    result: "printed",
+    settings: "Office Laser · Letter · 1 copy · one-sided · true size",
+  },
   project: { project: { instructions: "Sample words.", name: "Pricing" } },
   questionAnswer: {
     answer: { replies: [{ picked: ["Friday"] }] },

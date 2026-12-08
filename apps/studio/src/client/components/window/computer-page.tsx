@@ -6,7 +6,6 @@ import {
   computerOpenFoldersAtom,
   computerViewAtom,
   type FileTab,
-  filesPreviewWidthAtom,
   finderPlacesWidthAtom,
 } from "@/client/atoms/window";
 import { FileSystem } from "@/client/components/extend/file-system";
@@ -57,6 +56,7 @@ import { toast } from "@/client/lib/toast";
 import { drivePage } from "@/client/lib/browser-pool";
 
 import { useWindow } from "./context";
+import { heldThroughSlides } from "@/client/lib/page-width-hold";
 import { DROP_LOOK } from "./drag/tone";
 import { useGroupTab } from "./group-tab";
 import { type GoFiles } from "./use-files-step";
@@ -66,7 +66,11 @@ import { macosAsksFirst, prefixesOf } from "./computer-folder-paths";
 import { type FileInfoItem, TITLED_NAME } from "./file-info";
 import { renderFileStage } from "./file-stage";
 import { type LookTarget } from "./look-at";
-import { FilesPreviewBody, previewBounds } from "./files-preview";
+import {
+  FilesPreviewBody,
+  previewBounds,
+  previewWidthAtomOf,
+} from "./files-preview";
 import { isInside, joinHostPath, segmentsOf } from "./host-path";
 import { ICloudAccessBanner } from "./icloud-access-banner";
 import { FinderPlaces, placeMenuOf } from "./finder-places";
@@ -801,458 +805,483 @@ export function ComputerPage({
           {placeLists}
         </nav>
       </StudioSidebarRail>
-      {isComputer ? (
-        <ComputerOverview
-          {...(rowTail
-            ? {}
-            : {
-                header: (
-                  <div className="flex h-12 shrink-0 items-center gap-0.5 border-b bg-muted/40 px-2">
-                    <span className="ml-1.5 truncate text-sm font-semibold">
-                      {rootName}
-                    </span>
-                  </div>
-                ),
-              })}
-          clouds={places.data.volumes.filter(
-            (volume) => volume.kind === "cloud",
-          )}
-          // The system's own folders as it lists them, not the sidebar as
-          // the person has added it.
-          folders={places.data.favorites.filter(
-            (place) => place.kind === "home" || place.kind === "folder",
-          )}
-          home={homePath}
-          menu={(place) => placeMenu(place)}
-          onOpen={(place) => {
-            rootTo(place === homePath ? "~" : place);
-          }}
-          onOpenIn={placeActions.openPlace}
-          refreshInterval={refreshInterval}
-        />
-      ) : (
-        <div className="flex min-w-0 flex-1 flex-col">
-          <ContextMenu onOpenChange={setIsMenuOpen}>
-            <ContextMenuTrigger asChild>
-              <div
-                className="relative min-h-0 flex-1"
-                // Files let go here go into the folder, not into tabs
-                // (`useSidePagesTarget`).
-                {...(isDropOpen
-                  ? { "data-file-drop-region": "", "data-folder-drop": "" }
-                  : {})}
-                // A middle click on a row opens it in a tab of its own, waiting
-                // behind, as a browser's does: a double-click is what opens
-                // one here, since a single click selects.
-                onAuxClick={(event) => {
-                  if (
-                    event.button !== 1 ||
-                    !(event.target instanceof Element)
-                  ) {
-                    return;
-                  }
-                  const itemPath = event.target
-                    .closest("[data-file-system-item]")
-                    ?.getAttribute("data-file-system-item");
-                  const item = items.find((entry) => entry.path === itemPath);
-                  if (item) {
-                    event.preventDefault();
-                    openInTabs([item], { behind: true });
-                  }
-                }}
-                // The middle button's own answer is to scroll; here it opens.
-                onMouseDown={(event) => {
-                  if (event.button === 1) {
-                    event.preventDefault();
-                  }
-                }}
-                ref={(node) => {
-                  browserRef.current = node;
-                  setBrowserBox(node);
-                }}
-              >
-                {dropInto?.folder === current && !areColumnsDrawn ? (
+      {/* The folder beside its places, held at one width through their
+          slide (`heldThroughSlides`). */}
+      <div className="flex min-w-0 flex-1">
+        <div className="flex w-full min-w-0 shrink-0" ref={heldThroughSlides}>
+          {isComputer ? (
+            <ComputerOverview
+              {...(rowTail
+                ? {}
+                : {
+                    header: (
+                      <div className="flex h-12 shrink-0 items-center gap-0.5 border-b bg-muted/40 px-2">
+                        <span className="ml-1.5 truncate text-sm font-semibold">
+                          {rootName}
+                        </span>
+                      </div>
+                    ),
+                  })}
+              clouds={places.data.volumes.filter(
+                (volume) => volume.kind === "cloud",
+              )}
+              // The system's own folders as it lists them, not the sidebar as
+              // the person has added it.
+              folders={places.data.favorites.filter(
+                (place) => place.kind === "home" || place.kind === "folder",
+              )}
+              home={homePath}
+              menu={(place) => placeMenu(place)}
+              onOpen={(place) => {
+                rootTo(place === homePath ? "~" : place);
+              }}
+              onOpenIn={placeActions.openPlace}
+              refreshInterval={refreshInterval}
+            />
+          ) : (
+            <div className="flex min-w-0 flex-1 flex-col">
+              <ContextMenu onOpenChange={setIsMenuOpen}>
+                <ContextMenuTrigger asChild>
                   <div
-                    className={cn(
-                      "pointer-events-none absolute inset-1 z-10 rounded-lg",
-                      DROP_LOOK.open,
-                    )}
-                  />
-                ) : null}
-                {isAnythingCut ? (
-                  // Faded where each view draws its rows, whichever that is.
-                  <style>
-                    {cutRowsStyle(
-                      items.filter((item) =>
-                        cutPaths.includes(hostPathOfItem(item)),
-                      ),
-                    )}
-                  </style>
-                ) : null}
-                <FileSystem
-                  className="h-full rounded-none border-0"
-                  keyboardHome
-                  columnWidth={columnWidth}
-                  contextMenuPath={
-                    dropInto !== null &&
-                    (areColumnsDrawn
-                      ? dropInto.isOnItsRow
-                      : dropInto.folder !== current)
-                      ? dropInto.folder
-                      : isMenuOpen
-                        ? (menuItem?.path ?? null)
-                        : null
-                  }
-                  dropColumnPath={
-                    dropInto !== null && areColumnsDrawn && !dropInto.isOnItsRow
-                      ? dropInto.folder
-                      : null
-                  }
-                  {...(currentListing?.truncated
-                    ? {
-                        partialFolder: {
-                          action: {
-                            label: `Open in ${osConventions().fileManager}`,
-                            onPress: () => {
-                              handOff.mutate({ filepath: currentListing.path });
+                    className="relative min-h-0 flex-1"
+                    // Files let go here go into the folder, not into tabs
+                    // (`useSidePagesTarget`).
+                    {...(isDropOpen
+                      ? { "data-file-drop-region": "", "data-folder-drop": "" }
+                      : {})}
+                    // A middle click on a row opens it in a tab of its own, waiting
+                    // behind, as a browser's does: a double-click is what opens
+                    // one here, since a single click selects.
+                    onAuxClick={(event) => {
+                      if (
+                        event.button !== 1 ||
+                        !(event.target instanceof Element)
+                      ) {
+                        return;
+                      }
+                      const itemPath = event.target
+                        .closest("[data-file-system-item]")
+                        ?.getAttribute("data-file-system-item");
+                      const item = items.find(
+                        (entry) => entry.path === itemPath,
+                      );
+                      if (item) {
+                        event.preventDefault();
+                        openInTabs([item], { behind: true });
+                      }
+                    }}
+                    // The middle button's own answer is to scroll; here it opens.
+                    onMouseDown={(event) => {
+                      if (event.button === 1) {
+                        event.preventDefault();
+                      }
+                    }}
+                    ref={(node) => {
+                      browserRef.current = node;
+                      setBrowserBox(node);
+                    }}
+                  >
+                    {dropInto?.folder === current && !areColumnsDrawn ? (
+                      <div
+                        className={cn(
+                          "pointer-events-none absolute inset-1 z-10 rounded-lg",
+                          DROP_LOOK.open,
+                        )}
+                      />
+                    ) : null}
+                    {isAnythingCut ? (
+                      // Faded where each view draws its rows, whichever that is.
+                      <style>
+                        {cutRowsStyle(
+                          items.filter((item) =>
+                            cutPaths.includes(hostPathOfItem(item)),
+                          ),
+                        )}
+                      </style>
+                    ) : null}
+                    <FileSystem
+                      className="h-full rounded-none border-0"
+                      keyboardHome
+                      columnWidth={columnWidth}
+                      contextMenuPath={
+                        dropInto !== null &&
+                        (areColumnsDrawn
+                          ? dropInto.isOnItsRow
+                          : dropInto.folder !== current)
+                          ? dropInto.folder
+                          : isMenuOpen
+                            ? (menuItem?.path ?? null)
+                            : null
+                      }
+                      dropColumnPath={
+                        dropInto !== null &&
+                        areColumnsDrawn &&
+                        !dropInto.isOnItsRow
+                          ? dropInto.folder
+                          : null
+                      }
+                      {...(currentListing?.truncated
+                        ? {
+                            partialFolder: {
+                              action: {
+                                label: `Open in ${osConventions().fileManager}`,
+                                onPress: () => {
+                                  handOff.mutate({
+                                    filepath: currentListing.path,
+                                  });
+                                },
+                              },
+                              total: currentListing.total,
                             },
-                          },
-                          total: currentListing.total,
-                        },
+                          }
+                        : {})}
+                      // Every row here is a thing on this computer, and drags out of
+                      // the window as one: to the desktop, a Finder window, another
+                      // app. What lands there is the OS's copy; nothing here moves.
+                      emptyState={
+                        isRecents
+                          ? {
+                              description:
+                                "Files you open in Instrument show up here, so you can get back to them quickly.",
+                              title: "No recent files yet",
+                            }
+                          : undefined
                       }
-                    : {})}
-                  // Every row here is a thing on this computer, and drags out of
-                  // the window as one: to the desktop, a Finder window, another
-                  // app. What lands there is the OS's copy; nothing here moves.
-                  emptyState={
-                    isRecents
-                      ? {
-                          description:
-                            "Files you open in Instrument show up here, so you can get back to them quickly.",
-                          title: "No recent files yet",
-                        }
-                      : undefined
-                  }
-                  {...(freeSpace.data === undefined || freeSpace.data === null
-                    ? {}
-                    : { freeSpace: freeSpace.data })}
-                  getHostPath={(item) => hostPathOfItem(item) || undefined}
-                  {...(keptPaths.size === 0
-                    ? {}
-                    : {
-                        isBookmarked: (item: FileSystemItem) =>
-                          keptPaths.has(hostPathOfItem(item)),
-                      })}
-                  items={titledItems}
-                  // A new root is a new browser; a step under the same root
-                  // is handed to the one on screen.
-                  key={root}
-                  listColumns={listColumns}
-                  listColumnWidths={listColumnWidths}
-                  loadChildren={async ({ path: prefix }) => {
-                    // The recents are one flat list of files; nothing on it opens.
-                    if (isRecents) {
-                      return { items: [] };
-                    }
-                    setLoaded((previous) =>
-                      previous.root === root &&
-                      previous.prefixes.includes(prefix)
-                        ? previous
+                      {...(freeSpace.data === undefined ||
+                      freeSpace.data === null
+                        ? {}
+                        : { freeSpace: freeSpace.data })}
+                      getHostPath={(item) => hostPathOfItem(item) || undefined}
+                      {...(keptPaths.size === 0
+                        ? {}
                         : {
-                            prefixes:
-                              previous.root === root
-                                ? [...previous.prefixes, prefix]
-                                : [...prefixesOf(path), prefix],
-                            root,
-                          },
-                    );
-                    // A listing read ahead on hover, and still fresh, shows
-                    // at once; the folder's own reader then follows it.
-                    await queryClient.fetchQuery(
-                      computerFolderOptions(
-                        { id: WINDOW_ID, path: hostPathOf(prefix) },
-                        { staleMs: REFRESH_MS },
-                      ),
-                    );
-                    // The entries arrive through `items`, kept current above,
-                    // so the browser is handed none of its own to hold.
-                    return { items: [] };
-                  }}
-                  // The selection walks the folder under Quick Look, which holds
-                  // the keyboard itself: a row taking it back would be taking it
-                  // out of the panel the user is looking at.
-                  moveFocusWithSelection={!quickLookOpen}
-                  onColumnWidthChange={setColumnWidth}
-                  onFileOpen={openFile}
-                  onOpenSeveral={(several) => {
-                    openSeveral(several);
-                  }}
-                  onItemContextMenu={(item) => {
-                    setMenuItem(item ?? undefined);
-                  }}
-                  onListColumnsChange={setListColumns}
-                  onListColumnWidthsChange={setListColumnWidths}
-                  path={path}
-                  onPathChange={(listed) => {
-                    setListedFrom((previous) =>
-                      previous.path === listed && previous.root === root
-                        ? previous
-                        : { path: listed, root },
-                    );
-                  }}
-                  onWalk={(to, selected) => {
-                    setSelectedPaths([]);
-                    go({
-                      path: to,
-                      select: selected ?? undefined,
-                      type: "walk",
-                    });
-                  }}
-                  onOpenFolderChange={isRecents ? undefined : changeOpenFolder}
-                  onRenameCommit={rename}
-                  canRenameItem={(item) => keptInPlace(item) === undefined}
-                  search={query ?? ""}
-                  {...(folderSearch.data
-                    ? {
-                        searchResults: {
-                          items: searchItems,
-                          places: searchPlaces,
-                          // A folder Spotlight found something in is one the
-                          // system already lets the app read.
-                          asks: folderSearch.data.asks
-                            .filter(
-                              (ask) =>
-                                !(spotlight.data ?? []).some((entry) =>
-                                  entry.path.startsWith(`${ask.path}/`),
-                                ),
-                            )
-                            .map((ask) => ({
-                              hostPath: ask.path,
-                              name: ask.name,
-                              path: `${current}${ask.path
-                                .slice(
-                                  walkedFrom.replace(/[\\/]+$/, "").length + 1,
-                                )
-                                .replaceAll("\\", "/")}/`,
-                              ...(ask.refused ? { refused: true } : {}),
-                              ...(ask.searchIn ? { searchIn: true } : {}),
-                            })),
-                        },
-                      }
-                    : {})}
-                  searchResultsPending={
-                    isSearching &&
-                    !isFolderless &&
-                    (folderSearch.isPending ||
-                      folderSearch.isPlaceholderData ||
-                      (spotlightAsked && spotlight.isFetching))
-                  }
-                  onSearchKindsChange={setSearchKinds}
-                  onAllowFolder={async (folder) => {
-                    const answer = await askFolder.mutateAsync({
-                      path: folder,
-                    });
-                    // Let in, the folder is walked: the search starts over.
-                    if (answer === "allowed") {
-                      setWalkRound((round) => round + 1);
-                    }
-                    await Promise.all([
-                      queryClient.invalidateQueries({
-                        queryKey: rpcClient.files.searchFolder.key(),
-                      }),
-                      queryClient.invalidateQueries({
-                        queryKey: rpcClient.files.spotlightMatches.key(),
-                      }),
-                    ]);
-                  }}
-                  onOpenPrivacySettings={() => {
-                    openPrivacySettings.mutate({ pane: "FilesAndFolders" });
-                  }}
-                  onSearchInFolder={(folder) => {
-                    setSelectedPaths([]);
-                    go({ path: folder, query: query ?? "", type: "walk" });
-                  }}
-                  onSearchChange={(next) => {
-                    go({ query: next, type: "search" });
-                  }}
-                  onSelectionChange={(item, all) => {
-                    setSelectedPaths(all.map((each) => each.path));
-                    go({
-                      path: item?.path ?? null,
-                      several: all.length > 1,
-                      type: "select",
-                    });
-                  }}
-                  onGroupChange={groupBy}
-                  onShowHiddenFilesChange={setShowHiddenFiles}
-                  onSortChange={sortBy}
-                  onLeaveRoot={isRecents ? undefined : leaveRoot}
-                  {...(previewPage === undefined
-                    ? {}
-                    : {
-                        // ← and → on the file go to its page as its own
-                        // keys: a wireframe walks its frames.
-                        onArrowBesideFile: (direction: "left" | "right") => {
-                          drivePage(previewPage, {
-                            key:
-                              direction === "left" ? "ArrowLeft" : "ArrowRight",
-                            type: "key",
-                          });
-                          return true;
-                        },
-                      })}
-                  {...(hasPreviewSpace
-                    ? {
-                        listBeside: (
-                          <StudioSidebarRail
-                            bounds={previewBounds(folderWidth ?? 0)}
-                            handleOn="border"
-                            isOpen
-                            label="Resize the preview"
-                            // With no collapse bound, a drag stops at the
-                            // preview's minimum and nothing puts it away.
-                            onCollapse={noop}
-                            panelClassName="bg-background select-text"
-                            side="right"
-                            unmountsWhenClosed
-                            widthAtom={filesPreviewWidthAtom}
-                          >
-                            <div
-                              className="flex min-h-0 flex-1 flex-col"
-                              ref={setPreviewBody}
-                            >
-                              <FilesPreviewBody
-                                onOpen={onOpenFile}
-                                page={preview.page}
-                                shown={preview.shown}
-                              />
-                            </div>
-                          </StudioSidebarRail>
-                        ),
-                      }
-                    : {})}
-                  onNewFolder={
-                    folderOnScreenPath === undefined
-                      ? undefined
-                      : () => {
-                          void newFolderIn({
-                            hostPath: folderOnScreenPath,
-                            prefix: onScreen,
-                          });
+                            isBookmarked: (item: FileSystemItem) =>
+                              keptPaths.has(hostPathOfItem(item)),
+                          })}
+                      items={titledItems}
+                      // A new root is a new browser; a step under the same root
+                      // is handed to the one on screen.
+                      key={root}
+                      listColumns={listColumns}
+                      listColumnWidths={listColumnWidths}
+                      loadChildren={async ({ path: prefix }) => {
+                        // The recents are one flat list of files; nothing on it opens.
+                        if (isRecents) {
+                          return { items: [] };
                         }
-                  }
-                  onCopy={(picked) => void copyFiles(picked)}
-                  onCopyPath={(picked) => void copyPaths(picked)}
-                  onCut={(picked) => void cutFiles(picked)}
-                  onMoveHere={() => {
-                    moveClipboardInto(pasteDestination(document.activeElement));
-                  }}
-                  onDuplicate={(picked) => void duplicate(picked)}
-                  onTrash={(picked) => void trash(picked)}
-                  openFolders={isRecents ? undefined : openFolders}
-                  onViewChange={(next) => {
-                    if (next !== "list") setDefaultView(next);
-                    keepLook({
-                      group: shown.group,
-                      sort: shown.sort,
-                      view: next,
-                    });
-                    // The step on screen takes the new layout rather than a
-                    // new step being made for it, the way the Finder's does.
-                    go({ type: "setLayout", view: next });
-                  }}
-                  pendingFolders={pendingFolders}
-                  // Resting on a folder reads it ahead, so opening it in place
-                  // is the listing already in hand.
-                  prefetchChildren={readAhead}
-                  ref={fileSystemRef}
-                  renderFileStage={renderFileStage}
-                  renderHeaderActions={(folded) => (
-                    <FolderOverflowMenu
-                      {...menuActionsFor(selectedItem)}
-                      folded={folded}
-                      item={selectedItem}
-                      onClosed={afterMenuClosed}
-                      openIn={
+                        setLoaded((previous) =>
+                          previous.root === root &&
+                          previous.prefixes.includes(prefix)
+                            ? previous
+                            : {
+                                prefixes:
+                                  previous.root === root
+                                    ? [...previous.prefixes, prefix]
+                                    : [...prefixesOf(path), prefix],
+                                root,
+                              },
+                        );
+                        // A listing read ahead on hover, and still fresh, shows
+                        // at once; the folder's own reader then follows it.
+                        await queryClient.fetchQuery(
+                          computerFolderOptions(
+                            { id: WINDOW_ID, path: hostPathOf(prefix) },
+                            { staleMs: REFRESH_MS },
+                          ),
+                        );
+                        // The entries arrive through `items`, kept current above,
+                        // so the browser is handed none of its own to hold.
+                        return { items: [] };
+                      }}
+                      // The selection walks the folder under Quick Look, which holds
+                      // the keyboard itself: a row taking it back would be taking it
+                      // out of the panel the user is looking at.
+                      moveFocusWithSelection={!quickLookOpen}
+                      onColumnWidthChange={setColumnWidth}
+                      onFileOpen={openFile}
+                      onOpenSeveral={(several) => {
+                        openSeveral(several);
+                      }}
+                      onItemContextMenu={(item) => {
+                        setMenuItem(item ?? undefined);
+                      }}
+                      onListColumnsChange={setListColumns}
+                      onListColumnWidthsChange={setListColumnWidths}
+                      path={path}
+                      onPathChange={(listed) => {
+                        setListedFrom((previous) =>
+                          previous.path === listed && previous.root === root
+                            ? previous
+                            : { path: listed, root },
+                        );
+                      }}
+                      onWalk={(to, selected) => {
+                        setSelectedPaths([]);
+                        go({
+                          path: to,
+                          select: selected ?? undefined,
+                          type: "walk",
+                        });
+                      }}
+                      onOpenFolderChange={
+                        isRecents ? undefined : changeOpenFolder
+                      }
+                      onRenameCommit={rename}
+                      canRenameItem={(item) => keptInPlace(item) === undefined}
+                      search={query ?? ""}
+                      {...(folderSearch.data
+                        ? {
+                            searchResults: {
+                              items: searchItems,
+                              places: searchPlaces,
+                              // A folder Spotlight found something in is one the
+                              // system already lets the app read.
+                              asks: folderSearch.data.asks
+                                .filter(
+                                  (ask) =>
+                                    !(spotlight.data ?? []).some((entry) =>
+                                      entry.path.startsWith(`${ask.path}/`),
+                                    ),
+                                )
+                                .map((ask) => ({
+                                  hostPath: ask.path,
+                                  name: ask.name,
+                                  path: `${current}${ask.path
+                                    .slice(
+                                      walkedFrom.replace(/[\\/]+$/, "").length +
+                                        1,
+                                    )
+                                    .replaceAll("\\", "/")}/`,
+                                  ...(ask.refused ? { refused: true } : {}),
+                                  ...(ask.searchIn ? { searchIn: true } : {}),
+                                })),
+                            },
+                          }
+                        : {})}
+                      searchResultsPending={
+                        isSearching &&
+                        !isFolderless &&
+                        (folderSearch.isPending ||
+                          folderSearch.isPlaceholderData ||
+                          (spotlightAsked && spotlight.isFetching))
+                      }
+                      onSearchKindsChange={setSearchKinds}
+                      onAllowFolder={async (folder) => {
+                        const answer = await askFolder.mutateAsync({
+                          path: folder,
+                        });
+                        // Let in, the folder is walked: the search starts over.
+                        if (answer === "allowed") {
+                          setWalkRound((round) => round + 1);
+                        }
+                        await Promise.all([
+                          queryClient.invalidateQueries({
+                            queryKey: rpcClient.files.searchFolder.key(),
+                          }),
+                          queryClient.invalidateQueries({
+                            queryKey: rpcClient.files.spotlightMatches.key(),
+                          }),
+                        ]);
+                      }}
+                      onOpenPrivacySettings={() => {
+                        openPrivacySettings.mutate({ pane: "FilesAndFolders" });
+                      }}
+                      onSearchInFolder={(folder) => {
+                        setSelectedPaths([]);
+                        go({ path: folder, query: query ?? "", type: "walk" });
+                      }}
+                      onSearchChange={(next) => {
+                        go({ query: next, type: "search" });
+                      }}
+                      onSelectionChange={(item, all) => {
+                        setSelectedPaths(all.map((each) => each.path));
+                        go({
+                          path: item?.path ?? null,
+                          several: all.length > 1,
+                          type: "select",
+                        });
+                      }}
+                      onGroupChange={groupBy}
+                      onShowHiddenFilesChange={setShowHiddenFiles}
+                      onSortChange={sortBy}
+                      onLeaveRoot={isRecents ? undefined : leaveRoot}
+                      {...(previewPage === undefined
+                        ? {}
+                        : {
+                            // ← and → on the file go to its page as its own
+                            // keys: a wireframe walks its frames.
+                            onArrowBesideFile: (
+                              direction: "left" | "right",
+                            ) => {
+                              drivePage(previewPage, {
+                                key:
+                                  direction === "left"
+                                    ? "ArrowLeft"
+                                    : "ArrowRight",
+                                type: "key",
+                              });
+                              return true;
+                            },
+                          })}
+                      {...(hasPreviewSpace
+                        ? {
+                            listBeside: (
+                              <StudioSidebarRail
+                                bounds={previewBounds(folderWidth ?? 0)}
+                                handleOn="border"
+                                isOpen
+                                label="Resize the preview"
+                                // With no collapse bound, a drag stops at the
+                                // preview's minimum and nothing puts it away.
+                                onCollapse={noop}
+                                panelClassName="bg-background select-text"
+                                side="right"
+                                unmountsWhenClosed
+                                widthAtom={previewWidthAtomOf(folderWidth ?? 0)}
+                              >
+                                <div
+                                  className="flex min-h-0 flex-1 flex-col"
+                                  ref={setPreviewBody}
+                                >
+                                  <FilesPreviewBody
+                                    onOpen={onOpenFile}
+                                    page={preview.page}
+                                    shown={preview.shown}
+                                  />
+                                </div>
+                              </StudioSidebarRail>
+                            ),
+                          }
+                        : {})}
+                      onNewFolder={
                         folderOnScreenPath === undefined
                           ? undefined
-                          : { hostPath: folderOnScreenPath }
+                          : () => {
+                              void newFolderIn({
+                                hostPath: folderOnScreenPath,
+                                prefix: onScreen,
+                              });
+                            }
                       }
-                      sidebar={sidebar}
-                    />
-                  )}
-                  // Where the folder's contents would be: the whole browser for
-                  // the folder on screen, its column's place beside the folder
-                  // above it in the columns, a line under it in the list.
-                  renderUnreadable={(prefix, place) => {
-                    if (prefix === "" && place === "pane" && rootNotFound) {
-                      return rootNotFound;
-                    }
-                    const refusal = refusalOf(prefix);
-                    if (!refusal) {
-                      return null;
-                    }
-                    if (place === "inline") {
-                      return refusalLine(refusal.reason);
-                    }
-                    return (
-                      <NotPermitted
-                        key={refusal.path}
-                        onGranted={(granted) => {
-                          reread();
-                          // A folder above this one, the guarded one that
-                          // refused it, opens this one with it.
-                          if (!isInside(refusal.path, granted)) {
-                            rootTo(granted);
+                      onCopy={(picked) => void copyFiles(picked)}
+                      onCopyPath={(picked) => void copyPaths(picked)}
+                      onCut={(picked) => void cutFiles(picked)}
+                      onMoveHere={() => {
+                        moveClipboardInto(
+                          pasteDestination(document.activeElement),
+                        );
+                      }}
+                      onDuplicate={(picked) => void duplicate(picked)}
+                      onTrash={(picked) => void trash(picked)}
+                      openFolders={isRecents ? undefined : openFolders}
+                      onViewChange={(next) => {
+                        if (next !== "list") setDefaultView(next);
+                        keepLook({
+                          group: shown.group,
+                          sort: shown.sort,
+                          view: next,
+                        });
+                        // The step on screen takes the new layout rather than a
+                        // new step being made for it, the way the Finder's does.
+                        go({ type: "setLayout", view: next });
+                      }}
+                      pendingFolders={pendingFolders}
+                      // Resting on a folder reads it ahead, so opening it in place
+                      // is the listing already in hand.
+                      prefetchChildren={readAhead}
+                      ref={fileSystemRef}
+                      renderFileStage={renderFileStage}
+                      renderHeaderActions={(folded) => (
+                        <FolderOverflowMenu
+                          {...menuActionsFor(selectedItem)}
+                          folded={folded}
+                          item={selectedItem}
+                          onClosed={afterMenuClosed}
+                          openIn={
+                            folderOnScreenPath === undefined
+                              ? undefined
+                              : { hostPath: folderOnScreenPath }
                           }
-                        }}
-                        refusal={refusal}
-                      />
+                          sidebar={sidebar}
+                        />
+                      )}
+                      // Where the folder's contents would be: the whole browser for
+                      // the folder on screen, its column's place beside the folder
+                      // above it in the columns, a line under it in the list.
+                      renderUnreadable={(prefix, place) => {
+                        if (prefix === "" && place === "pane" && rootNotFound) {
+                          return rootNotFound;
+                        }
+                        const refusal = refusalOf(prefix);
+                        if (!refusal) {
+                          return null;
+                        }
+                        if (place === "inline") {
+                          return refusalLine(refusal.reason);
+                        }
+                        return (
+                          <NotPermitted
+                            key={refusal.path}
+                            onGranted={(granted) => {
+                              reread();
+                              // A folder above this one, the guarded one that
+                              // refused it, opens this one with it.
+                              if (!isInside(refusal.path, granted)) {
+                                rootTo(granted);
+                              }
+                            }}
+                            refusal={refusal}
+                          />
+                        );
+                      }}
+                      selectedPath={selectedPath}
+                      showHiddenFiles={showHiddenFiles}
+                      group={shown.group}
+                      sort={shown.sort}
+                      title={rootName}
+                      {...(toolsInRow
+                        ? {
+                            toolbarInto: {
+                              controls: rowTools,
+                              menu: rowMenu ?? null,
+                              tail: rowTail ?? null,
+                            },
+                          }
+                        : {})}
+                      view={view}
+                    />
+                  </div>
+                </ContextMenuTrigger>
+                {placing.dialog}
+                <FolderMenu
+                  {...menuActionsFor(menuItem)}
+                  isRecents={isRecents}
+                  item={menuItem}
+                  onClosed={afterMenuClosed}
+                  onSortKey={(key) => {
+                    sortBy(
+                      key === shown.sort.key
+                        ? {
+                            direction:
+                              shown.sort.direction === "asc" ? "desc" : "asc",
+                            key,
+                          }
+                        : {
+                            direction:
+                              SORT_BY.find((option) => option.key === key)
+                                ?.direction ?? "asc",
+                            key,
+                          },
                     );
                   }}
-                  selectedPath={selectedPath}
-                  showHiddenFiles={showHiddenFiles}
-                  group={shown.group}
                   sort={shown.sort}
-                  title={rootName}
-                  {...(toolsInRow
-                    ? {
-                        toolbarInto: {
-                          controls: rowTools,
-                          menu: rowMenu ?? null,
-                          tail: rowTail ?? null,
-                        },
-                      }
-                    : {})}
-                  view={view}
                 />
-              </div>
-            </ContextMenuTrigger>
-            {placing.dialog}
-            <FolderMenu
-              {...menuActionsFor(menuItem)}
-              isRecents={isRecents}
-              item={menuItem}
-              onClosed={afterMenuClosed}
-              onSortKey={(key) => {
-                sortBy(
-                  key === shown.sort.key
-                    ? shown.sort
-                    : {
-                        direction:
-                          SORT_BY.find((option) => option.key === key)
-                            ?.direction ?? "asc",
-                        key,
-                      },
-                );
-              }}
-              // Grouped, the groups are the order, as in the toolbar's menu.
-              {...(shown.group === null ? { sort: shown.sort } : {})}
-            />
-          </ContextMenu>
-          {currentListing?.appFoldersLocked && <ICloudAccessBanner />}
+              </ContextMenu>
+              {currentListing?.appFoldersLocked && <ICloudAccessBanner />}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

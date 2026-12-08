@@ -60,12 +60,18 @@ const PointSchema = z.object({ x: z.number(), y: z.number() });
 
 const AskSchema = z.discriminatedUnion("type", [
   z.object({
+    fromOutside: z.literal(true).optional(),
     hostPath: z.string(),
     place: z.string().optional(),
     type: z.literal("openFile"),
   }),
-  z.object({ href: z.string(), type: z.literal("openScreen") }),
   z.object({
+    fromOutside: z.literal(true).optional(),
+    href: z.string(),
+    type: z.literal("openScreen"),
+  }),
+  z.object({
+    fromOutside: z.literal(true).optional(),
     group: z.string().optional(),
     hrefs: z.array(z.string()),
     left: z.array(z.string()).optional(),
@@ -85,6 +91,7 @@ const AskSchema = z.discriminatedUnion("type", [
     unknownNoun: z.boolean(),
   }),
   z.object({
+    fromOutside: z.literal(true).optional(),
     project: z.string().optional(),
     type: z.literal("newChat"),
     words: z.string(),

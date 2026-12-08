@@ -1,7 +1,11 @@
 import { call, os } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { describeLocalLaunch } from "@instrument-org/workspace/electron";
+
 import { type InitialRPCContext } from "../context";
+import { wayOfApp } from "@instrument-org/workspace/electron";
+
 import { apps } from "./apps";
 
 const mocks = vi.hoisted(() => ({
@@ -11,6 +15,12 @@ const mocks = vi.hoisted(() => ({
   apps: new Map<string, { manifest: Record<string, unknown>; name: string }>(),
   beginMcpOAuth: vi.fn(),
   loadApp: vi.fn(),
+  openStepsWindow: vi.fn(
+    (
+      _view: unknown,
+      _options: { onClosed?: () => void },
+    ): null | { close: () => void } => null,
+  ),
   cancelMcpOAuth: vi.fn(() => Promise.resolve()),
   finishSignInCookies: vi.fn(() => Promise.resolve<object[]>([])),
   oauthState: undefined as string | undefined,
@@ -23,6 +33,10 @@ const mocks = vi.hoisted(() => ({
   startSignInCookies: vi.fn(),
   getAppCredentials: vi.fn((): object[] => []),
   setAppCredentials: vi.fn(),
+  setUpFromDirectory: vi.fn(),
+  /** How an app stands on this computer, by slug, where a test says. */
+  standing: new Map<string, "needs-approval" | "needs-steps">(),
+  stepUndoneAfterFailedCall: vi.fn(() => Promise.resolve(undefined)),
   withAppMcpClient: vi.fn(),
 }));
 
@@ -68,6 +82,27 @@ vi.mock("../../lib/apps", () => ({
 vi.mock("@/electron-main/browser-view/browser-sites", () => ({
   usedInBrowser: vi.fn(),
 }));
+// The app's windows, which a step taken in another app is shown from.
+vi.mock("@/electron-main/windows/calling-window", () => ({
+  getCallingWindow: vi.fn(() => null),
+}));
+vi.mock("@/electron-main/windows/foreground", () => ({
+  focusAppWindow: vi.fn(),
+}));
+vi.mock("@/electron-main/windows/steps-window", () => ({
+  openStepsWindow: mocks.openStepsWindow,
+}));
+// Opening the other app, which a test never does.
+vi.mock(import("node:child_process"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  execFile: ((
+    _file: string,
+    _args: string[],
+    done: (error: null, output: { stderr: string; stdout: string }) => void,
+  ) => {
+    done(null, { stderr: "", stdout: "" });
+  }) as unknown as typeof import("node:child_process").execFile,
+}));
 vi.mock(
   import("@instrument-org/workspace/electron"),
   async (importOriginal) => ({
@@ -81,6 +116,12 @@ vi.mock(
     cancelMcpOAuth: mocks.cancelMcpOAuth,
     isPendingAppUpdate: (state: string) => mocks.updates.has(state),
     pendingMcpOAuthSlug: (state: string) => mocks.pending.get(state),
+    readConnection: (slug: string) => {
+      const status = mocks.standing.get(slug);
+      return Promise.resolve(
+        status === undefined ? undefined : { status, updatedAt: 1 },
+      );
+    },
     recordConnection: mocks.recordConnection,
     recordSiteSeen: mocks.recordSiteSeen,
     requireAppKeys: mocks.requireAppKeys,
@@ -88,6 +129,10 @@ vi.mock(
     // Its own tests are the workspace's; no app here was set up from an
     // older directory.
     setUpAgainIfUnreachable: () => Promise.resolve(false),
+    // The directory's set-up, whose own tests are the workspace's.
+    setUpFromDirectory: mocks.setUpFromDirectory,
+    // The look at an app's steps, whose own tests are the workspace's.
+    stepUndoneAfterFailedCall: mocks.stepUndoneAfterFailedCall,
     withAppMcpClient: mocks.withAppMcpClient,
   }),
 );
@@ -102,11 +147,13 @@ beforeEach(() => {
       app
         ? {
             isErr: () => false,
+            isOk: () => true,
             value: { ...app, manifestHash: `hash-of-${slug}`, slug },
           }
         : {
             error: { message: `No app is "${slug}".`, reason: "not-found" },
             isErr: () => true,
+            isOk: () => false,
           },
     );
   });
@@ -123,6 +170,7 @@ afterEach(() => {
   mocks.pending.clear();
   mocks.updates.clear();
   mocks.apps.clear();
+  mocks.standing.clear();
 });
 
 /** An app in the apps store, as `instrument app new` leaves one. */
@@ -399,7 +447,7 @@ describe("inspect", () => {
     expect(mocks.recordConnection).not.toHaveBeenCalled();
   });
 
-  it("leaves a server that cannot be reached connected", async () => {
+  it("leaves a server that cannot be reached connected, and has its steps looked at", async () => {
     mocks.withAppMcpClient.mockResolvedValue({
       error: { message: "down", reason: "connect" },
       isErr: () => true,
@@ -409,6 +457,29 @@ describe("inspect", () => {
       call(apps.inspect, { slug: "signed-in" }, options),
     ).rejects.toMatchObject({ code: "API_ERROR" });
     expect(mocks.recordConnection).not.toHaveBeenCalled();
+    expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith(
+      "signed-in",
+      undefined,
+    );
+  });
+
+  it("has an app's steps looked at when a read's tool refuses, and not when it answers", async () => {
+    mocks.withAppMcpClient.mockResolvedValueOnce({
+      isErr: () => false,
+      value: { images: [], isError: false, ms: 1, text: "[]" },
+    });
+    await call(apps.read, { slug: "signed-in", tool: "list" }, options);
+    expect(mocks.stepUndoneAfterFailedCall).not.toHaveBeenCalled();
+
+    mocks.withAppMcpClient.mockResolvedValueOnce({
+      isErr: () => false,
+      value: { images: [], isError: true, ms: 1, text: "Not running" },
+    });
+    await call(apps.read, { slug: "signed-in", tool: "list" }, options);
+    expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith(
+      "signed-in",
+      undefined,
+    );
   });
 });
 
@@ -446,6 +517,34 @@ describe("cancelOAuth", () => {
     expect(mocks.recordConnection).not.toHaveBeenCalled();
     expect(mocks.appChanged).not.toHaveBeenCalled();
   });
+});
+
+describe("takeStep", () => {
+  it.runIf(process.platform === "darwin")(
+    "says which step's card of steps is up until the card closes, and closes it when asked",
+    async () => {
+      const manifest = { command: "obsidian", type: "cli" as const };
+      await writeApp("Obsidian", "obsidian", manifest);
+      const index =
+        wayOfApp("obsidian", manifest, "Obsidian")?.steps.findIndex(
+          (step) => step.action !== undefined && "openApp" in step.action,
+        ) ?? -1;
+      const close = vi.fn();
+      mocks.openStepsWindow.mockReturnValueOnce({ close });
+      const cards = await call(apps.live.stepsCard, undefined, options);
+      expect((await cards.next()).value).toBeNull();
+
+      await call(apps.takeStep, { index, slug: "obsidian" }, options);
+      expect((await cards.next()).value).toEqual({ index, slug: "obsidian" });
+
+      await call(apps.closeStepsCard, undefined, options);
+      expect(close).toHaveBeenCalledOnce();
+      // The card says it closed, as it does however it went.
+      mocks.openStepsWindow.mock.calls[0]?.[1].onClosed?.();
+      expect((await cards.next()).value).toBeNull();
+      await cards.return(undefined);
+    },
+  );
 });
 
 describe("markWebSignedIn", () => {
@@ -526,4 +625,81 @@ describe("markWebSignedIn", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(mocks.recordSiteSeen).not.toHaveBeenCalled();
   });
+});
+
+describe("setUp", () => {
+  const RUNS = "the server that comes with Stopwatch";
+
+  const STOPWATCH = {
+    auth: { kind: "none" },
+    macApp: "com.example.stopwatch",
+    package: "Contents/MacOS/stopwatch-mcp",
+    runtime: "app",
+    type: "mcp-local",
+  } as const;
+
+  /** Stopwatch as Connect has just set it up, standing where the test says. */
+  async function setUpStopwatch(
+    standing: "needs-approval" | "needs-steps",
+    runtime: "app" | "bundled" = "app",
+  ) {
+    await writeApp("Stopwatch", "stopwatch", { ...STOPWATCH, runtime });
+    mocks.standing.set("stopwatch", standing);
+    mocks.setUpFromDirectory.mockResolvedValue({
+      kind: "set-up",
+      slug: "stopwatch",
+    });
+  }
+
+  it("keeps the go-ahead a card's Connect gave for a server while its app waits on steps, running nothing", async () => {
+    await setUpStopwatch("needs-steps");
+
+    await call(apps.setUp, { allowedToRun: RUNS, slug: "stopwatch" }, options);
+
+    expect(mocks.recordConnection.mock.calls).toEqual([
+      [
+        "stopwatch",
+        { approvedManifestHash: "hash-of-stopwatch", status: "needs-steps" },
+      ],
+    ]);
+    expect(mocks.runAppTest).not.toHaveBeenCalled();
+  });
+
+  it("runs the server at once on that go-ahead when no step is left", async () => {
+    await setUpStopwatch("needs-approval");
+
+    await call(apps.setUp, { allowedToRun: RUNS, slug: "stopwatch" }, options);
+
+    expect(mocks.recordConnection.mock.calls).toEqual([
+      [
+        "stopwatch",
+        { approvedManifestHash: "hash-of-stopwatch", status: "needs-approval" },
+      ],
+    ]);
+    expect(mocks.runAppTest).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a Connect that said nothing of what runs", undefined, "app"],
+    ["words for another server", "the npm package stopwatch-mcp", "app"],
+    [
+      "words for one of the Mac's own apps, which macOS is asked about",
+      describeLocalLaunch({ ...STOPWATCH, runtime: "bundled" }),
+      "bundled",
+    ],
+  ] as const)(
+    "takes no go-ahead from %s",
+    async (_from, allowedToRun, runtime) => {
+      await setUpStopwatch("needs-steps", runtime);
+
+      await call(
+        apps.setUp,
+        { ...(allowedToRun && { allowedToRun }), slug: "stopwatch" },
+        options,
+      );
+
+      expect(mocks.recordConnection).not.toHaveBeenCalled();
+      expect(mocks.runAppTest).not.toHaveBeenCalled();
+    },
+  );
 });

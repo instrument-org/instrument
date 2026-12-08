@@ -17,7 +17,8 @@ import {
   workspaceMachineDir,
 } from "./get-workspace-folder";
 import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
-import { upgradeWorkspace } from "./upgrade-workspace";
+import { runLaunchUpgrades } from "@/tests/launch-upgrades";
+
 import { beginWorkspaceRun } from "./workspace-run";
 import { readWorkspaceIdentity, writeWorkspaceIdentity } from "./workspaces";
 
@@ -97,7 +98,7 @@ beforeAll(async () => {
 });
 
 const upgrade = () =>
-  upgradeWorkspace({
+  runLaunchUpgrades({
     deviceId: DEVICE,
     inAppData: workspaceInAppData(),
     rootDir,

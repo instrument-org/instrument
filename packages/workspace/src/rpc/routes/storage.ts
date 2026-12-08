@@ -1,6 +1,11 @@
+import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
 import { absolutePathJoin } from "../../lib/absolute-path-join";
+import { chatTitle } from "../../lib/chat-info";
+import { type CopierClient } from "../../lib/local-records/copier-client";
+import { installedRecordsCopier } from "../../lib/local-records/held-copies";
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { outputFolderPath } from "../../lib/chat/output-folder";
 import {
   listInvalidChatFolders,
@@ -9,6 +14,7 @@ import {
 import { officeStorage, removeOffice } from "../../lib/office/install";
 import { chatsDir } from "../../lib/record-folders";
 import { base, toORPCError } from "../base";
+import { distinct, liveRead } from "../live-read";
 
 const InvalidFolderSchema = z.object({
   name: z.string(),
@@ -70,10 +76,113 @@ const removeOfficeInstall = base
   .output(z.object({ removed: z.boolean() }))
   .handler(async () => ({ removed: (await removeOffice()) === undefined }));
 
+const RecordsSyncSchema = z
+  .object({
+    /** Chats in the workspace folder whose records are still coming to this computer. */
+    arriving: z.array(z.string()),
+    /** Files the sync service keeps in the cloud that are downloading or waiting to. */
+    downloads: z.number(),
+    /** Chats a file of which could not be copied, with the chat's title where it has one. */
+    failed: z.array(
+      z.object({
+        chat: z.string(),
+        error: z.string(),
+        title: z.string().optional(),
+      }),
+    ),
+    /** Whether the workspace folder is not answering, so copying waits on it. */
+    heldUp: z.boolean(),
+    /** Whether the whole workspace folder has been looked through since the app started. */
+    lookedOnce: z.boolean(),
+    /** This computer's files waiting to be copied to the workspace folder. */
+    toSend: z.number(),
+  })
+  .nullable();
+
+/** Fires on each status the copier says, until `signal`. */
+async function* statusChanges(
+  copier: CopierClient,
+  signal: AbortSignal | undefined,
+): AsyncGenerator<void> {
+  // In an object, so the loop reads what the listener set since.
+  const heard = { said: false };
+  let wake: (() => void) | undefined;
+  const stop = copier.onStatus(() => {
+    heard.said = true;
+    wake?.();
+  });
+  const aborted = () => wake?.();
+  signal?.addEventListener("abort", aborted);
+  try {
+    while (!signal?.aborted) {
+      if (heard.said) {
+        heard.said = false;
+        yield;
+        continue;
+      }
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+      });
+      wake = undefined;
+    }
+  } finally {
+    stop();
+    signal?.removeEventListener("abort", aborted);
+  }
+}
+
+async function recordsSync(
+  copier: CopierClient,
+): Promise<z.output<typeof RecordsSyncSchema>> {
+  const status = copier.status ?? {
+    arriving: [],
+    downloads: 0,
+    failed: [],
+    heldUp: false,
+    lookedOnce: false,
+    toSend: 0,
+  };
+  return {
+    ...status,
+    failed: await Promise.all(
+      status.failed.map(async (each) => {
+        const id = ChatIdSchema.safeParse(each.chat);
+        const title = id.success
+          ? await chatTitle(id.data).catch(() => undefined)
+          : undefined;
+        return { ...each, ...(title !== undefined && { title }) };
+      }),
+    ),
+  };
+}
+
+/**
+ * How far the copy of the workspace's records on this computer is from the
+ * workspace folder, as the copier last said; null where no copier runs.
+ */
+const liveRecordsSync = base
+  .output(eventIterator(RecordsSyncSchema))
+  .handler(async function* ({ signal }) {
+    const copier = installedRecordsCopier();
+    if (!copier) {
+      yield null;
+      return;
+    }
+    yield* distinct(
+      liveRead({
+        changes: [statusChanges(copier, signal)],
+        read: () => recordsSync(copier),
+      }),
+    );
+  });
+
 export const storage = {
   invalidFolders: {
     list: listInvalidFolders,
     trash: trashInvalidFolder,
+  },
+  live: {
+    recordsSync: liveRecordsSync,
   },
   location,
   office: {

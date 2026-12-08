@@ -13,7 +13,6 @@ import { recordChatFolderMoves } from "./chats-folder/folder-moves";
 import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
-import { workspaceLayout } from "./workspace-layout";
 
 /**
  * Earlier builds kept each chat's work in `Chats/<title>/`, which a launch
@@ -81,9 +80,8 @@ async function movedToFiles(name: string, chat: ChatId | undefined) {
   await fs.mkdir(path.join(rootDir, "Files", name), { recursive: true });
   await fs.writeFile(path.join(rootDir, "Files", name, "test.md"), "made");
   await recordChatFolderMoves({
-    device: getWorkspaceConfig().deviceId,
-    devicesDir: workspaceLayout(rootDir).devicesDir,
     moves: [{ ...(chat !== undefined && { chat }), from: name, to: name }],
+    place: { device: getWorkspaceConfig().deviceId, rootDir },
   });
 }
 

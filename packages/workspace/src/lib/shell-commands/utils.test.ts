@@ -5,6 +5,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { FFMPEG_PATH } from "../ffmpeg";
 import { foundManagedPython } from "../run-uv";
+import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   hostPathArgs,
@@ -56,6 +57,26 @@ describe("resolveCommandContext", () => {
     expect(python).toBeGreaterThan(-1);
     expect(ffmpeg).toBeLessThan(host);
     expect(python).toBeLessThan(host);
+  });
+
+  // The managed Python has a `pip` of its own, which refuses every install.
+  it("puts the app's bin folder, with its pip, ahead of the managed Python's", () => {
+    vi.mocked(foundManagedPython).mockReturnValue(
+      "/runtime/python/cpython-3.12/bin/python3.12",
+    );
+    const { env } = resolveCommandContext(chatId, {
+      cwd: "/",
+      env: new Map(),
+      fs: { resolvePath: () => "/" },
+    });
+    const entries = env.PATH?.split(path.delimiter) ?? [];
+    const bin = entries.indexOf(
+      runtimeLayout(getWorkspaceConfig().runtimeDir).bin,
+    );
+    expect(bin).toBeGreaterThan(-1);
+    expect(bin).toBeLessThan(
+      entries.indexOf("/runtime/python/cpython-3.12/bin"),
+    );
   });
 
   // Windows' C runtime reads TZ only as `CST6CDT`, so the shell's IANA name

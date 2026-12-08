@@ -11,7 +11,7 @@ import { MEMORY_FOLDER_NAME } from "../../constants";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
 import { rewriteFileSync } from "../rewrite-file";
-import { readText } from "../workspace-files";
+import { readText, readWithin } from "../workspace-files";
 import { utcStamp } from "../utc-stamp";
 import { chatIdNamedBy, splitFrontMatter } from "@instrument-org/shared";
 
@@ -424,26 +424,30 @@ function isOwnKey(front: Record<string, unknown> | undefined, key: string) {
 }
 
 /** What the first betas' front matter says, its session turned into the chat it was in where that chat is still here. */
-function recordInBetaFront(
+async function recordInBetaFront(
   front: Record<string, unknown> | undefined,
-  chatOfSession: (session: string) => string | undefined,
-): MemoryRecord | undefined {
+  chatOfSession: (session: string) => Promise<string | undefined>,
+): Promise<MemoryRecord | undefined> {
   if (!isBetaFront(front)) {
     return undefined;
   }
+  const chat =
+    typeof front?.thread === "string"
+      ? await chatOfSession(front.thread)
+      : undefined;
   return recordInFront({
-    ...(typeof front?.thread === "string" && chatOfSession(front.thread)
-      ? { chat: chatOfSession(front.thread) }
-      : {}),
+    ...(chat ? { chat } : {}),
     updated: front?.at,
   });
 }
 
+/** How long the workspace folder's chats may take to list for a first beta's thread. */
+const FOLDER_CHATS_MS = 5000;
+
 /** Each session's chat, read from the names of the chats' log files. */
 async function sessionChats(
-  rootDir: string,
+  chatsDir: string,
 ): Promise<(session: string) => string | undefined> {
-  const chatsDir = workspaceLayout(rootDir).chatsDir;
   const map = new Map<string, string>();
   for (const chat of await fs.readdir(chatsDir).catch(() => [])) {
     for (const name of await fs
@@ -492,6 +496,8 @@ export interface MemoryFrontMatterMoved {
 export async function moveMemoryFrontMatterToStore(
   rootDir: string,
   device: DeviceId,
+  /** Where the chats are read: the local copy in the app. */
+  chatsDir: string = workspaceLayout(rootDir).chatsDir,
 ): Promise<MemoryFrontMatterMoved> {
   const settled: MemoryFrontMatterMoved = { done: [], left: [] };
   const dir = path.join(rootDir, MEMORY_FOLDER_NAME);
@@ -501,7 +507,23 @@ export async function moveMemoryFrontMatterToStore(
   } catch {
     return settled;
   }
-  let chatOfSession: ((session: string) => string | undefined) | undefined;
+  // A thread is looked for in the local copy, then, where the copier has
+  // not yet brought its chat in, by name in the workspace folder.
+  const folderChatsDir = workspaceLayout(rootDir).chatsDir;
+  let local: Promise<(session: string) => string | undefined> | undefined;
+  let inFolder: Promise<(session: string) => string | undefined> | undefined;
+  const chatOfSession = async (session: string) => {
+    const found = (await (local ??= sessionChats(chatsDir)))(session);
+    if (found !== undefined || chatsDir === folderChatsDir) {
+      return found;
+    }
+    inFolder ??= readWithin(
+      sessionChats(folderChatsDir),
+      FOLDER_CHATS_MS,
+      () => new Error("The workspace folder's chats took too long to list"),
+    );
+    return (await inFolder)(session);
+  };
   for (const fileName of names.filter(isMemoryFileName).toSorted()) {
     const filePath = path.join(dir, fileName);
     try {
@@ -515,10 +537,7 @@ export async function moveMemoryFrontMatterToStore(
         continue;
       }
       const record = recordInFront(front) ??
-        recordInBetaFront(
-          front,
-          (chatOfSession ??= await sessionChats(rootDir)),
-        ) ?? {
+        (await recordInBetaFront(front, chatOfSession)) ?? {
           updated: utcStamp(stat.mtime),
         };
       await writeMemoryRecords(

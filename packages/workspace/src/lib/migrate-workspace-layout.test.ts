@@ -24,7 +24,6 @@ const NOTHING_ADOPTED = {
   adoptedCount: 0,
   emptyCount: 0,
   leftOver: 0,
-  projectCount: 0,
   unreadable: [],
 };
 
@@ -148,7 +147,6 @@ describe("migrateWorkspaceLayout", () => {
         adoptedCount: 0,
         emptyCount: 0,
         leftOver: 0,
-        projectCount: 0,
         unreadable: [],
       },
       movedTaskCount: 0,

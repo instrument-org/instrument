@@ -570,18 +570,12 @@ function ConnectRow({
   );
 }
 
-/** How far along an app's steps on this computer are, under its name. */
+/** The step an app's setup on this computer is waiting on, under its name. */
 function StepsLine({ slug }: { slug: string }) {
-  const steps = useAppSteps(slug);
-  if (steps === undefined) {
-    return null;
-  }
-  const done = steps.filter((step) => step.state === "done").length;
-  return (
-    <span className="text-xs leading-4 text-muted-foreground">
-      {done} of {steps.length} steps done
-    </span>
-  );
+  const step = useAppSteps(slug)?.find((each) => each.state === "next");
+  return step ? (
+    <span className="text-xs leading-4 text-muted-foreground">{step.text}</span>
+  ) : null;
 }
 
 /**

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MEMORY_FOLDER_NAME } from "../../constants";
 import { WorkspaceDirSchema } from "../../schemas/paths";
+import { settleRecordsCopies } from "../local-records/held-copies";
+import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
 import { moveMemoriesToFolder } from "./move";
@@ -25,6 +27,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  // The workspace's local copy sends this device's files into the folder in
+  // the background; done first, or one lands while the folder is removed,
+  // which Windows then refuses as not empty.
+  await settleRecordsCopies();
+  await closeHeldStores();
   setWorkspaceConfig(previous);
   await fs.rm(root, { force: true, recursive: true });
 });

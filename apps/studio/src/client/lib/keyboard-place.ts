@@ -407,3 +407,16 @@ function watchTabsUp() {
     subtree: true,
   });
 }
+
+/**
+ * Whether a menu, dialog or list is up, which takes a press ahead of what
+ * is under it. Read as the press begins, before that layer's own listener
+ * closes it.
+ */
+export function isLayerUp() {
+  return (
+    document.querySelector(
+      ':is([role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"])[data-state="open"], [data-radix-focus-guard]',
+    ) !== null
+  );
+}

@@ -1,8 +1,14 @@
 // cspell:ignore dataframe
+import { fileImageKinds } from "@/client/lib/image-policy";
 import { renderWithProviders } from "@/tests/render";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { NotebookHtml } from "./notebook-html";
+
+vi.mock("@/client/lib/computer-file-url", () => ({
+  getRemoteImageUrl: ({ hostPath, src }: { hostPath: string; src: string }) =>
+    `instrument://computer-test${hostPath}?remote-image=${encodeURIComponent(src)}`,
+}));
 
 /**
  * This is the notebook viewer's containment boundary: it decides what markup
@@ -77,6 +83,27 @@ describe("NotebookHtml", () => {
       ["a non-image data URI", "data:text/html,<script>alert(1)</script>"],
     ])("drops an image pointing at %s", (_label, src) => {
       expect(sanitize(`<img src="${src}">`).querySelector("img")).toBeNull();
+    });
+
+    // A notebook without the download mark is the person's own: its web
+    // images are fetched by main for the notebook's file, never by the
+    // renderer, and plain http still is not drawn.
+    it("draws a web image in the person's own notebook through main", () => {
+      const images = {
+        hostPath: "/notes/plots.ipynb",
+        kinds: fileImageKinds("unmarked", { relative: false }),
+      };
+      const draw = (src: string) =>
+        renderWithProviders(
+          <NotebookHtml html={`<img src="${src}">`} images={images} />,
+        )
+          .container.querySelector("img")
+          ?.getAttribute("src");
+
+      expect(draw("https://example.test/p.png")).toBe(
+        `instrument://computer-test/notes/plots.ipynb?remote-image=${encodeURIComponent("https://example.test/p.png")}`,
+      );
+      expect(draw("http://example.test/p.png")).toBeUndefined();
     });
   });
 

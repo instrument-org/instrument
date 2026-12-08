@@ -26,7 +26,7 @@ const UNPACK_TIMEOUT_MS = 10 * 60 * 1000;
  * notice saying so. The signature does not cover the folder's name.
  */
 export async function unpackDmg(dmg: string, dest: string): Promise<void> {
-  const mount = await fs.mkdtemp(path.join(os.tmpdir(), "office-dmg-"));
+  const mount = await fs.mkdtemp(path.join(await userTempDir(), "office-dmg-"));
   try {
     await execa(
       "/usr/bin/hdiutil",
@@ -68,6 +68,19 @@ export async function unpackDmg(dmg: string, dest: string): Promise<void> {
   } finally {
     await fs.rm(mount, { force: true, recursive: true }).catch(() => undefined);
   }
+}
+
+/**
+ * The system's own temp folder for this user, on the boot disk, whatever
+ * `TMPDIR` says: `hdiutil` refuses a mount point on an external drive
+ * ("Permission denied"), where a `TMPDIR` pointed elsewhere can put it.
+ */
+async function userTempDir(): Promise<string> {
+  const { stdout } = await execa("/usr/bin/getconf", ["DARWIN_USER_TEMP_DIR"], {
+    reject: false,
+    stdin: "ignore",
+  });
+  return stdout.trim() || os.tmpdir();
 }
 
 /** The signature requirement TDF's Mac builds meet: their Developer ID. */

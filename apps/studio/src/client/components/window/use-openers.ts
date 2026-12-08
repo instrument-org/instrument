@@ -47,6 +47,7 @@ import {
   clickPlaceOf,
   isAcross,
   pageTypeOf,
+  sideAcrossFromChat,
 } from "./beside-chat";
 import { bringForwardShowing } from "./built-in-pages";
 import { isInVersionsFolder, versionHref } from "./file-versions";
@@ -943,21 +944,27 @@ export function useOpeners({
     return {};
   };
   /**
+   * The tab in a group that shows what an agent names by its id: the tab
+   * itself, or for a file's page, the file tab it is drawn in.
+   */
+  const groupTabOf = (tabId: string): undefined | WindowTab => {
+    // A file tab's page names the file tab.
+    const named =
+      agentNamedTab(windowTabs.allTabs, tabId) ??
+      windowTabs.allTabs.find((entry) => isTabNamed(entry, tabId));
+    const owner = ownerOfHostGroup(named?.group);
+    return owner === undefined
+      ? named
+      : windowTabs.allTabs.find((entry) => entry.id === owner);
+  };
+  /**
    * Brings a tab up on its side of its group and nothing more: the window
    * stays on the group it shows.
    */
   const raiseTabWhereItIs = (
     tabId: string,
   ): { error?: string; shown?: WindowTab } => {
-    // A file tab's page names the file tab.
-    const named =
-      agentNamedTab(windowTabs.allTabs, tabId) ??
-      windowTabs.allTabs.find((entry) => isTabNamed(entry, tabId));
-    const owner = ownerOfHostGroup(named?.group);
-    const tab =
-      owner === undefined
-        ? named
-        : windowTabs.allTabs.find((entry) => entry.id === owner);
+    const tab = groupTabOf(tabId);
     if (tab?.group === undefined) {
       return { error: `no tab ${tabId} is open.` };
     }
@@ -1331,6 +1338,33 @@ export function useOpeners({
   };
 
   /**
+   * Moves a tab behind the chat's tab main names (`askedChatTab`), on the
+   * chat's own side, across from it (`sideAcrossFromChat`), where it comes up
+   * without covering the chat; with `onlyAlone`, only in a group of one side.
+   * Any other tab, or one in a group another window shows, stays where it is.
+   */
+  const moveAcrossFromChat = (
+    request: Pick<WindowTabRequest, "chatTab">,
+    tab: WindowTab,
+    { onlyAlone }: { onlyAlone: boolean },
+  ) => {
+    const chatTab = askedChatTab(request);
+    if (
+      chatTab === undefined ||
+      tab.group !== chatTab.group ||
+      tabOfOtherWindow([tab]) !== undefined
+    ) {
+      return;
+    }
+    const layout = windowTabs.layoutOf(chatTab.group);
+    const side = sideAcrossFromChat(layout, chatTab.id, tab.id);
+    if (side === undefined || (onlyAlone && layout.sides.length !== 1)) {
+      return;
+    }
+    moveTabs([tab.id], chatTab.group, { side });
+  };
+
+  /**
    * What an answer names a tab by, from the tab's own id as the window has
    * it now: the id agents know it by, and the page an agent drives in it,
    * by the page's id, where it has one.
@@ -1472,23 +1506,29 @@ export function useOpeners({
               : `nothing this window can show is at ${target.path}.`,
         };
       }
-      const opened = windowTabs.openScreenBeside(href, {
+      const opened = windowTabs.openAgentScreenBeside(href, {
+        ...(action.behind === true ? { behind: true } : {}),
         chatTab: place.after,
+        isOnScreen: place.group === windowTabs.groupOnScreen,
         isShown: action.show,
         openedBy: chat,
       });
+      if (opened === undefined) {
+        return { error: "the window did not open a tab." };
+      }
+      if ("unopened" in opened) {
+        return opened;
+      }
       // A page's file has its page opened at once, for an agent to drive
       // as it drives any page tab.
-      return opened
-        ? {
-            behind: !opened.front,
-            made: opened.id,
-            ...agentAnswerOf(
-              opened.id,
-              agentPageOf({ href, id: opened.id, kind: "screen" }),
-            ),
-          }
-        : { error: "the window did not open a tab." };
+      return {
+        behind: !opened.front,
+        made: opened.id,
+        ...agentAnswerOf(
+          opened.id,
+          agentPageOf({ href, id: opened.id, kind: "screen" }),
+        ),
+      };
     }
     if (action.kind === "handOver") {
       // Only beside a chat's tab in this window; a chat open nowhere here
@@ -1503,11 +1543,15 @@ export function useOpeners({
           ? undefined
           : windowTabs.handOverBeside(href, {
               chatTab: place.after,
+              isOnScreen: place.group === windowTabs.groupOnScreen,
               openedBy: chat,
             });
-      return opened
-        ? { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) }
-        : { error: "the window did not open a tab." };
+      if (opened === undefined) {
+        return { error: "the window did not open a tab." };
+      }
+      return "unopened" in opened
+        ? opened
+        : { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) };
     }
     if (action.kind === "groupTabs" || action.kind === "moveTabs") {
       const missing = action.tabIds.filter(
@@ -1711,9 +1755,21 @@ export function useOpeners({
           ? { tabId: agentIdOf(tab), targetId: pageId }
           : { error: `tab ${action.tabId} is not a page.` };
       }
+      case "bringAcross": {
+        const shown = groupTabOf(tab.id);
+        if (shown !== undefined) {
+          moveAcrossFromChat(request, shown, { onlyAlone: true });
+        }
+        return { tabId: agentIdOf(tab) };
+      }
       case "show": {
         // Up on its side of its group, never switching the window to that
         // group: a background chat would take the screen from the person.
+        // A tab behind the chat comes up across from it, never over it.
+        const behind = groupTabOf(tab.id);
+        if (behind !== undefined) {
+          moveAcrossFromChat(request, behind, { onlyAlone: false });
+        }
         const shown = raiseTabWhereItIs(tab.id);
         return shown.error === undefined ? { tabId: agentIdOf(tab) } : shown;
       }
@@ -1864,13 +1920,37 @@ export function useOpeners({
           : { openedBy: asking.openedBy }),
       });
     } else {
+      // An agent's page waiting behind its chat opens its popup across
+      // from the chat, so a sign-in it starts never covers the chat.
+      const across = isAgent ? popupSideAcross(place) : undefined;
       browser?.open(url, {
-        after: place.after,
+        ...(across === undefined ? { after: place.after } : { side: across }),
         ...from,
         group: place.group,
         ...popup,
       });
     }
+  };
+
+  /**
+   * The side across from the chat up on an agent's page's side
+   * (`sideAcrossFromChat`), for a popup of that page while it waits behind
+   * the chat; undefined while the page is anywhere else.
+   */
+  const popupSideAcross = ({
+    after,
+    group,
+  }: {
+    after: string;
+    group: string;
+  }): 0 | 1 | undefined => {
+    const layout = windowTabs.layoutOf(group);
+    const side = sideIndexOf(layout, after);
+    const up = side === undefined ? undefined : layout.sides[side]?.up;
+    const upTab = windowTabs.allTabs.find((tab) => tab.id === up);
+    return upTab !== undefined && pageTypeOf(upTab) === "chat"
+      ? sideAcrossFromChat(layout, upTab.id, after)
+      : undefined;
   };
 
   /** A page main is about to ask whether to leave for, up in its window so the person sees the question. */

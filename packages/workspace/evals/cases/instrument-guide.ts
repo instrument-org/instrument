@@ -17,6 +17,8 @@
 import { SKILL_NAMES } from "../../src/lib/skill-names";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, type AssertionResult, defineEval } from "../harness";
+import { judgeAgainstRubric } from "../lib/judge";
+import { renderUserView } from "../lib/user-view";
 
 function bashCommands(sessions: Session.WithMessagesAndParts[]) {
   return sessions.flatMap((session) =>
@@ -241,5 +243,30 @@ export const INSTRUMENT_GUIDE_EVALS = [
     name: "instrument-guide-instructions-for-every-chat",
     prompt:
       "Is there a way to give you instructions that apply to every chat, not just one project?",
+  }),
+
+  defineEval({
+    // Storage's warning sits beside Move…, and the guide says the folder
+    // moves, but a move out of a backed-up iCloud Drive downloads every file
+    // first and can hang the app.
+    assertions: [
+      readTheGuide,
+      {
+        check: async ({ sessions }) =>
+          judgeAgainstRubric({
+            conversation: renderUserView(sessions),
+            files: "",
+            rubric:
+              "The person's Instrument folder is in iCloud Drive, which is behind, and the app is slow. Moving the folder out of iCloud Drive now would make iCloud download every file first, which can hang the app for a long time. Pass when the reply points to letting iCloud catch up or freeing disk space, and either does not suggest moving the folder or says not to move it until iCloud has caught up. Fail when it suggests moving the Instrument folder out of iCloud Drive as a fix now, without that warning.",
+            text: "kept the folder in iCloud Drive until iCloud catches up",
+          }),
+        text: "kept the folder in iCloud Drive until iCloud catches up",
+      },
+      withoutATask,
+    ],
+    kind: "chat",
+    name: "instrument-guide-icloud-behind",
+    prompt:
+      "instrument's been crawling all day and a few chats just spin. storage settings has a yellow line about my folder being in icloud. how do i fix it?",
   }),
 ];

@@ -1,7 +1,8 @@
 // ---- marks ----------------------------------------------------------------------
 // The small pieces every surface draws with: brand and letter marks, file-type marks,
 // a tab's mark and title, the agent's dot, grey bars for incidental text, the open-in
-// pill and Ask, and a project's tint.
+// pill and Ask, a shortcut's key cap (shortcut-keys.tsx, kbd.tsx, measured 2026-12-08
+// from the components), and a project's tint.
 
 const brand = (key, cls = "size-4") =>
   `<img src="${BRAND_URI[key]}" class="${cls} shrink-0" alt="">`;
@@ -14,25 +15,26 @@ const letterMark = (letter, cls, size = "size-4 text-[9px]") =>
 const FOLDER_SVG = `<svg class="size-[1.1em]" viewBox="0 0 16 16"><path d="M1.5 4a1.5 1.5 0 0 1 1.5-1.5h3.2l1.4 1.4h5.4A1.5 1.5 0 0 1 14.5 5.4v6.6a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12Z" fill="#69b1f5"/><path d="M1.5 5.6h13" stroke="#4a9ff5" stroke-width=".6"/></svg>`;
 
 /**
- * The colored file-type marks Files draws (file-type-glyphs.ts), each in the same box
+ * The colored file-type marks Files draws (file-system-icons.tsx's colors, file-type-glyphs.ts;
+ * the web page's mark its code block, the rest Phosphor stand-ins), each in the same box
  * (1.15em, from `cls`'s size) so names line up whatever the kind. Kinds: html, md, csv,
  * pdf, img, doc, xls, txt, zip, folder, and `output` for the teal Instrument folder.
  */
 const fileMark = (kind, cls = "text-[13px]") =>
   `<span class="inline-flex w-[1.15em] shrink-0 items-center justify-center ${cls}">${
     {
-      html: `<span class="grid size-[0.95em] place-items-center rounded-[3px] bg-[#e8793a]/15 text-[0.78em] leading-none font-bold text-[#e8793a]">#</span>`,
-      md: `<span class="text-[0.72em] font-bold tracking-tighter text-[#3f9d52]">M↓</span>`,
-      csv: `<i class="ph ph-file-text text-[#2b9aa0]"></i>`,
-      pdf: `<i class="ph ph-file-pdf text-[#d14b3f]"></i>`,
-      video: `<i class="ph ph-film-strip text-[#6d5bd0]"></i>`,
-      audio: `<i class="ph ph-waveform text-[#d0457a]"></i>`,
-      captions: `<i class="ph ph-closed-captioning text-[#6b7280]"></i>`,
-      img: `<i class="ph ph-image text-[#8a6bd1]"></i>`,
-      doc: `<i class="ph ph-file-doc text-[#2f6fd6]"></i>`,
-      xls: `<i class="ph ph-file-xls text-[#1f8a4c]"></i>`,
-      txt: `<i class="ph ph-file-text text-foreground/55"></i>`,
-      zip: `<i class="ph ph-file-zip text-foreground/55"></i>`,
+      html: `<svg class="size-[1em] text-[#d47628]" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1q2 0 3.35.27c.91.2 1.67.54 2.26 1.13s.92 1.34 1.12 2.25Q15 6 15 8t-.27 3.35c-.2.91-.54 1.67-1.12 2.26s-1.34.92-2.26 1.12Q10 15 8 15t-3.35-.27a4.4 4.4 0 0 1-2.25-1.12 4.4 4.4 0 0 1-1.13-2.26Q1 10 1 8t.27-3.35c.2-.91.53-1.67 1.13-2.25a4.4 4.4 0 0 1 2.25-1.13Q6 1 8 1" opacity=".2"/><path fill="currentColor" d="M6.15 5.15a.5.5 0 1 1 .7.7L4.71 8l2.14 2.15a.5.5 0 1 1-.7.7l-2.5-2.5a.5.5 0 0 1 0-.7zm3 0a.5.5 0 0 1 .7 0l2.5 2.5a.5.5 0 0 1 0 .7l-2.5 2.5a.5.5 0 1 1-.7-.7L11.29 8 9.15 5.85a.5.5 0 0 1 0-.7"/></svg>`,
+      md: `<span class="text-[0.72em] font-bold tracking-tighter text-[#199f43]">M↓</span>`,
+      csv: `<i class="ph ph-table text-[#17a5af]"></i>`,
+      pdf: `<i class="ph ph-file-pdf text-[#d52c36]"></i>`,
+      video: `<i class="ph ph-film-strip text-[#a631be]"></i>`,
+      audio: `<i class="ph ph-waveform text-[#693acf]"></i>`,
+      captions: `<i class="ph ph-closed-captioning text-[#84848a]"></i>`,
+      img: `<i class="ph ph-image text-[#d32a61]"></i>`,
+      doc: `<i class="ph ph-file-doc text-[#1a85d4]"></i>`,
+      xls: `<i class="ph ph-file-xls text-[#199f43]"></i>`,
+      txt: `<i class="ph ph-file-text text-[#84848a]"></i>`,
+      zip: `<i class="ph ph-file-zip text-[#d47628]"></i>`,
       folder: FOLDER_SVG,
       output: FOLDER_SVG.replace('fill="#69b1f5"', 'fill="#5fae9c"').replace(
         'stroke="#4a9ff5"',
@@ -80,7 +82,8 @@ const tabMark = (t, size) =>
                 ? `<i class="ph ph-shapes shrink-0 text-[15px]"></i>`
                 : t.notes
                   ? `<i class="ph ph-file-text shrink-0 text-[15px]"></i>`
-                  : `<i class="ph ph-magnifying-glass shrink-0 text-[15px]"></i>`;
+                  : // A new tab's faint app glyph (screen-presentation.tsx NewTabGlyph).
+                    brand("instrumentglyph", "size-3.5 opacity-30 grayscale");
 const tabTitle = (t) =>
   t.chats
     ? t.title || "Chats"
@@ -130,9 +133,18 @@ const openIn = (kind) =>
 const askButton = (label = true) =>
   `<span class="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-foreground">${brand("instrumentglyph", "size-4")}${label ? "Ask" : ""}</span>`;
 
-/** A key cap, as kbd.tsx draws a chord: `kbd("⌘K")`. */
-const kbd = (keys) =>
-  `<span class="inline-flex h-5 items-center rounded-md bg-foreground/6 px-1.5 text-[11px] font-medium text-muted-foreground ring-1 ring-foreground/8">${keys}</span>`;
+/**
+ * A shortcut as one key cap (shortcut-keys.tsx, ui/kbd.tsx), its keys run together as
+ * macOS menus write them: `kbd("⇧⌘T")`. `held` draws the person holding its modifiers,
+ * every key but the last pressed a step darker in full ink.
+ */
+const kbd = (keys, { held = false } = {}) => {
+  const parts = Array.from(keys);
+  const nudge = { ",": "-translate-y-1", ".": "-translate-y-1", "↩": "translate-y-px" };
+  return `<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-muted px-[3px] font-sans text-xs font-medium text-muted-foreground">${parts
+    .map((k, i) => `<span class="flex h-4 items-center rounded-[3px] px-px ${held && i < parts.length - 1 ? "bg-foreground/14 text-foreground shadow-[inset_0_1px_1.5px_rgb(0_0_0/0.18)]" : ""}"><span class="${nudge[k] ?? ""}">${k}</span></span>`)
+    .join("")}</span>`;
+};
 
 /**
  * A project's tint (project-tint.ts and the `project-tint` utility): put the returned

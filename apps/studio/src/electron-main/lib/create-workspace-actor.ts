@@ -42,6 +42,7 @@ import {
   unavailableProviderConfigIds,
 } from "@/electron-main/lib/get-ai-provider-configs";
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
+import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
 import { getSignedInUser } from "@/electron-main/lib/get-signed-in-user";
 import {
   finderEntries,
@@ -79,6 +80,7 @@ import {
   killAllBackgroundProcesses,
   linkOfficeIfInstalled,
   loadChatIndex,
+  localRecordsLayout,
   lookAgainAtBundledMacApps,
   prepareBundledSkills,
   setBashWorkerFactory,
@@ -91,7 +93,6 @@ import {
   workspaceRouter,
   registerInstalledApps,
 } from "@instrument-org/workspace/electron";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { call } from "@orpc/server";
 import { app, BrowserWindow, dialog, shell } from "electron";
 import ms from "ms";
@@ -103,6 +104,8 @@ import { getBrowserViewManager } from "../browser-view/manager";
 import { flushKeptState } from "../stores/workspace/kept-state";
 import { writeSessionCookiesNow } from "../browser-view/session-cookies";
 import { searchWeb } from "../platform-api/web-search";
+import { pagePictures, pdfOfPage } from "./print-preview";
+import { printSilently } from "./print-silently";
 import { recordInstalledUpdate } from "./actions";
 import { createAppsConfig, rememberAppsReady } from "./apps";
 import { timeBootStep } from "./boot-timing";
@@ -117,13 +120,15 @@ import {
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
 import { appDataOutputFolder, workspaceDbFileOf } from "./workspaces";
-import { upgradeWorkspace } from "./upgrade-workspace";
+import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { ensureOutputFolderIcon } from "./output-folder-icon";
 import { isRefusedFile } from "./refused-files";
 import { BROWSER_SESSIONS_CLOSE_MS, quitMachine } from "./quit-machine";
 import { quitPrompt, runningJobNames } from "./quit-prompt";
 import { getRegistryDir } from "./registry-dir";
 import { armQuitWatchdog } from "./quit-watchdog";
+import { startRecordsCopier } from "./records-copier";
+import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { getRuntimeDir, removeFormerRuntime } from "./runtime-dir";
 import { windowsDriveNames } from "./windows-drives";
@@ -140,6 +145,8 @@ import {
  * does not spend the watcher's budget as well.
  */
 const QUIT_TEARDOWN_SLACK_MS = ms("2 seconds");
+/** How long the records copier gets at the quit to send what was just written. */
+const QUIT_FLUSH_MS = ms("1 second");
 // Killing background processes is the slowest step, and its bound is derived
 // rather than restated here: a hand-picked number would go quietly wrong the
 // next time the termination grace moves. A logout or shutdown waits on it too,
@@ -149,7 +156,8 @@ const QUIT_TEARDOWN_MS =
   FINISH_BEFORE_LEAVING_MS +
   BROWSER_SESSIONS_CLOSE_MS +
   BACKGROUND_PROCESS_TEARDOWN_MS +
-  QUIT_TEARDOWN_SLACK_MS;
+  QUIT_TEARDOWN_SLACK_MS +
+  QUIT_FLUSH_MS;
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
 const UNPACKAGED_SYSTEM_SKILLS_DIR = path.resolve(
@@ -173,10 +181,18 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   warmBashWorker();
   registerInstalledApps(findInstalledMacApps);
 
+  // Before anything opens a chat or a synced store: the workspace's records
+  // are read and written in the local copy, which the copier keeps in step
+  // with the workspace folder.
+  const recordsCopier = startRecordsCopier({ deviceId, rootDir });
+  // What setup reads of the chats waits on the copier's first look, before
+  // which a first launch's local copy has none of them.
+  void recordsCopier.lookedOnce().then(noteRecordsLookedOnce);
+
   // Read before the actor publishes the workspace config, which every use of
   // the chat index needs, so each one after it answers from memory.
   await timeBootStep("loadChatIndex", () =>
-    loadChatIndex(workspaceLayout(rootDir).chatsDir),
+    loadChatIndex(localRecordsLayout(workspaceMachineDir()).chatsDir),
   );
 
   const browserViewManager = getBrowserViewManager();
@@ -276,6 +292,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         getWorkspacePreferences().get("suggestNextMessage"),
       readBrowserSites: browserSites,
       readPersonHistory: personHistory,
+      printing: { pagePictures, pdfOfPage, printSilently },
       pnpmBinPath: getPNPMBinPath(),
       reportPlatformRefusal: recordPlatformRefusal,
       refreshExpiredCredentials: async (providerConfigId) => {
@@ -312,6 +329,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   }
 
   const workspaceConfig = snapshot.context.config;
+  // In the background, once the copier has looked: the upgrades that write
+  // the synced stores, against the local copy.
+  void upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir });
   rememberAppsReady();
   recordInstalledUpdate();
   startAppSignInChecks();
@@ -320,6 +340,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   setWorkspaceInFront(BrowserWindow.getFocusedWindow() !== null);
   app.on("browser-window-focus", () => {
     setWorkspaceInFront(true);
+    recordsCopier.look();
     // The person may have come back from System Settings.
     void lookAgainAtBundledMacApps();
   });
@@ -452,7 +473,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         exit: () => {
           actor.stop();
           // app.exit skips everything after it, so what the windows wrote in
-          // the last moments goes to disk here.
+          // the last moments goes to disk here: the tab groups and status
+          // too, where the teardown ran out before the copier's last send.
           flushKeptState();
           writeTabGroupsFileNow();
           writeSessionCookiesNow();
@@ -523,6 +545,16 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
             .catch((error: unknown) => {
               captureServerException(error);
             });
+          // The workspace's records are on this computer already, and the
+          // next launch's copier sends what this one had not, so the copier
+          // gets a moment to send what was just written, this device's last
+          // tab groups and closed status among it, and is then ended: a
+          // write the sync service holds up never holds up the quit.
+          await sendRecordsAndStop(
+            recordsCopier,
+            [writeTabGroupsFileNow, writeDeviceStatusClosed],
+            QUIT_FLUSH_MS,
+          );
         }),
       },
       delays: {

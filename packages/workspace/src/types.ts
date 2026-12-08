@@ -508,6 +508,46 @@ export interface WorkspaceConfig {
    */
   readBrowserSites?: () => Promise<BrowserSite[]>;
   /**
+   * What the `printers` commands need of the app: Chromium to turn a page
+   * into the PDF it prints, and PDFium to show each page as a picture.
+   * Absent where no app is behind the workspace.
+   */
+  printing?: {
+    /** A page as the PDF Chromium prints from it: its CSS page size, no margins of Chromium's own. */
+    pdfOfPage: (hostPath: string) => Promise<Uint8Array>;
+    /**
+     * Each page of a PDF as a PNG at `dpi`, with its size in points, whether
+     * anything on it is in color, and the box around everything drawn on it
+     * (points from its top left corner; absent on a blank page).
+     */
+    pagePictures: (
+      pdf: Uint8Array,
+      dpi: number,
+    ) => Promise<
+      {
+        color: boolean;
+        height: number;
+        ink?: { bottom: number; left: number; right: number; top: number };
+        png: Uint8Array;
+        width: number;
+      }[]
+    >;
+    /**
+     * Prints an HTML page or a PDF on Windows with no dialog, through
+     * Chromium, each page laid on the paper at its size (`paper` in points),
+     * resolving once Windows has the job.
+     */
+    printSilently: (job: {
+      copies: number;
+      file: string;
+      /** Which pages, as 1, 1-3 or 1,3-4; all when absent. */
+      pages?: string;
+      paper?: { height: number; width: number };
+      printer: string;
+      sides?: "long" | "one" | "short";
+    }) => Promise<void>;
+  };
+  /**
    * Who is signed in, for the agents to know whose work it is: the account's
    * email and, when the account gives one, name, or undefined while nobody is. Read when a session's
    * context is built rather than at boot, since a sign-in comes and goes;
@@ -624,7 +664,12 @@ export interface WorkspaceConfig {
    * its folders.
    */
   runtimeDir: AbsolutePath;
-  // Where every chat's folder is, `chats/` under the root.
+  /**
+   * Where every chat's folder is read and written: the local copy in the
+   * workspace's machine folder (`records/chats/`) where the app's copier
+   * runs, which copies it to and from `.instrument/chats/`; that folder
+   * itself where there is no copier (tests, scripts).
+   */
   chatsDir: AbsolutePath;
   systemSkillsDir: AbsolutePath;
   /**

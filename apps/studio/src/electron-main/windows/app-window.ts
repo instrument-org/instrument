@@ -81,6 +81,7 @@ import {
 import {
   type AppWindowAsk,
   createAppWindowAsks,
+  markedFromOutside,
   outsideOpensOf,
   tabHrefOfAsk,
 } from "@/electron-main/windows/app-window-asks";
@@ -92,6 +93,10 @@ import {
 } from "@/electron-main/windows/app-window-ids";
 import { askBeforeClosing } from "@/electron-main/windows/ask-before-closing";
 import { createPhoneChatGroups } from "@/electron-main/windows/phone-chat-groups";
+import {
+  askToReload,
+  createRendererLossRecovery,
+} from "@/electron-main/windows/renderer-loss";
 import { showWhenReady } from "@/electron-main/windows/show-when-ready";
 import { isStepsWindow } from "@/electron-main/windows/steps-window";
 import {
@@ -554,7 +559,7 @@ export function showFromOutside(
   asked: readonly AppWindowAsk[],
   comeForward: () => void,
 ) {
-  const [first, ...rest] = outsideOpensOf(asked);
+  const [first, ...rest] = outsideOpensOf(asked).map(markedFromOutside);
   if (first === undefined) {
     return;
   }
@@ -581,12 +586,20 @@ export function showFromOutside(
  * in its strip, or in a tab group it lists (`windowWithGroupTabShowing`).
  * For a group a link names, the window listing the group with that name
  * (`windowWithGroupNamed`).
+ *
+ * With no window up, none holds anything, and the kept state is left
+ * unread: on a launch from outside, this runs before the workspace's
+ * upgrade, which can rewrite those files (`peekWindowKeptState`).
  */
 function windowHolding(ask: AppWindowAsk) {
+  const among = getAppWindows();
+  if (among.length === 0) {
+    return null;
+  }
   if (ask.type === "openGroup" && ask.group !== undefined) {
     return windowWithGroupNamed(
       ask.group,
-      groupListsOf(getAppWindows()),
+      groupListsOf(among),
       keptGroupNames(),
     );
   }
@@ -594,7 +607,6 @@ function windowHolding(ask: AppWindowAsk) {
   if (href === undefined) {
     return null;
   }
-  const among = getAppWindows();
   return (
     appWindowShowing(href, among) ??
     windowWithGroupTabShowing(
@@ -1377,10 +1389,15 @@ function createAppWindow(
       }
     },
   );
-  window.webContents.on("render-process-gone", () => {
+  const recoverRenderer = createRendererLossRecovery({ ask: askToReload });
+  window.webContents.on("render-process-gone", (_event, { reason }) => {
     stopListening(webContentsId);
     if (spareOf(webContentsId) && !window.isDestroyed()) {
       window.destroy();
+      return;
+    }
+    if (!isQuitApproved()) {
+      void recoverRenderer(window, reason);
     }
   });
 

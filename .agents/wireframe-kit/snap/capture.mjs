@@ -167,6 +167,19 @@ const closeChatTabs = async (/** @type {any} */ h, /** @type {string[]} */ ids) 
   }
 };
 
+/**
+ * Right-clicks a chat's row in the side panel's list of chats. The model titles the
+ * seed's chats when the seed is made, so the row is found by the chat's own title, and
+ * since a row's text runs on past it (its project, its time), the shown row holding it
+ * is marked and clicked.
+ */
+const panelChatMenu = async (/** @type {any} */ h, /** @type {string} */ id) => {
+  const { title } = await h.app.rpc("workspace.chats.byId", { id });
+  await h.app.eval(`(() => { document.querySelectorAll('[data-snap-row]').forEach((e) => e.removeAttribute('data-snap-row')); [...document.querySelectorAll('aside[aria-label="Side Panel"] [role=button]')].find((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && b.textContent.includes(${JSON.stringify(title)}))?.setAttribute('data-snap-row', ''); })()`);
+  await h.app.click({ selector: "[data-snap-row]" }, "chat row", { button: "right" });
+  await wait(400);
+};
+
 /** The SOC 2 quotes, the board update and the pricing chat, each alone in a group of its own, with `up`'s group up. */
 const threeGroups = async (/** @type {any} */ h, /** @type {string} */ up) => {
   await h.bookmarksBar(false);
@@ -210,7 +223,7 @@ const narrowWindow = async (/** @type {any} */ h) => {
  * screen from it. Move it forward in the commit that drops a surface from the sidebar,
  * the side panel or the window's frame, with `what` saying what went.
  */
-export const APP_SINCE = { commit: "fc2efb3f7", what: "Help replaced the bell at the sidebar's foot and the side panel's add rows lost their dashed outline" };
+export const APP_SINCE = { commit: "a20d226b4", what: "the sidebar's tinted project rows gave way to pinned project wells right under search" };
 
 export const STATES = {
   help: {
@@ -227,7 +240,9 @@ export const STATES = {
     themes: ["light"],
     run: async (h) => {
       await h.go("/help", 2500);
-      await h.app.eval(`[...document.querySelectorAll('section button')].filter((b) => b.querySelector('svg') && /beta|Version/.test(b.textContent))[1]?.click()`);
+      // A real click on the card: the release cards are the buttons that open on a version.
+      await h.app.eval(`(() => { document.querySelectorAll('[data-snap-card]').forEach((e) => e.removeAttribute('data-snap-card')); [...document.querySelectorAll('section button')].filter((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && /\\b(?:beta|version)\\b/i.test(b.textContent) && /\\d+\\.\\d+/.test(b.textContent))[1]?.setAttribute('data-snap-card', ''); })()`);
+      await h.app.click({ selector: "[data-snap-card]" });
       await wait(2500);
     },
   },
@@ -245,47 +260,32 @@ export const STATES = {
     },
   },
   "chat-view-options": {
-    about: "The chat list's View options open: Three lines, Two lines, One line, and Group by day.",
+    about: "tg-panel-all-chats with the chat list's View options open: Three lines, Two lines and One line, each with its line on what a row shows, One line checked.",
     themes: ["light"],
     run: async (h) => {
-      await h.go(`/chats/${h.chats.pricing}`, 1200);
-      await h.app.click({ selector: 'button[aria-label="View options"]' });
-      await wait(400);
-    },
-  },
-  "chat-search": {
-    about: "The chat list filtered by \"pricing\" typed into Search.",
-    themes: ["light"],
-    run: async (h) => {
-      await h.go(`/chats/${h.chats.pricing}`, 1200);
-      await h.app.click({ selector: '[role=combobox][aria-label="Search chats"]' });
-      await h.app.type("pricing");
+      await h.bookmarksBar(false);
+      await h.chatAlone(h.chats.pricing);
+      await h.app.words.press("Meta+n");
+      await h.sidePanel();
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button', text: "Chats" });
       await wait(700);
-      h.after(async () => {
-        await h.app.click({ selector: '[role=combobox][aria-label="Search chats"]' });
-        await h.app.eval(`(() => { const e = document.querySelector('[role=combobox][aria-label="Search chats"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(e, ''); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-      });
-    },
-  },
-  "chat-drafts": {
-    about: "The chat list on its Drafts tab, empty.",
-    themes: ["light"],
-    run: async (h) => {
-      await h.go(`/chats/${h.chats.pricing}`, 1200);
-      await h.app.click({ selector: '[role=tablist][aria-label="Places"] [role=tab]', text: "Drafts" });
-      await wait(500);
-      h.after(() => h.app.click({ selector: '[role=tablist][aria-label="Places"] [role=tab]', text: "Inbox" }));
+      h.after(() => h.oneGroup());
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] button[aria-label="View options"]' });
+      await wait(400);
     },
   },
   "chat-row-menu": {
-    about: "The chat list with a chat's context menu open, right-clicked on the SOC 2 chat: Open, Open in New Tab, Open in New Window, Pop Out, Mark as read, Star, Rename, Project, Open in Files, Copy, Send feedback, Archive, Delete chat.",
+    about: "tg-panel-all-chats with the SOC 2 chat's row right-clicked: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, Mark as Read, Add to Bookmarks, Rename, Project, Export as Markdown…, Copy, Send Feedback…, Archive, Delete Chat.",
     themes: ["light", "dark"],
     run: async (h) => {
-      await h.go(`/chats/${h.chats.pricing}`, 1200);
-      // The model titles the seed's chats when the seed is made, so the row is found by the chat's own title.
-      const { title } = await h.app.rpc("workspace.chats.byId", { id: h.chats.soc2 });
-      await h.app.click({ text: title }, "chat row", { button: "right" });
-      await wait(400);
+      await h.bookmarksBar(false);
+      await h.chatAlone(h.chats.pricing);
+      await h.app.words.press("Meta+n");
+      await h.sidePanel();
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button', text: "Chats" });
+      await wait(700);
+      h.after(() => h.oneGroup());
+      await panelChatMenu(h, h.chats.soc2);
     },
   },
   apps: {
@@ -293,32 +293,13 @@ export const STATES = {
     themes: ["light"],
     run: async (h) => h.go("/apps", 1400),
   },
-  draft: {
-    about: "New pressed in Chat: a new chat fills the chat pane (New chat, + Project, No model chosen).",
-    themes: ["light"],
-    run: async (h) => {
-      await h.go(`/chats/${h.chats.pricing}`, 1200);
-      await h.app.click({ selector: 'nav button[aria-label="New"]' });
-      await wait(500);
-    },
-  },
-  "draft-over-files": {
-    about: "New pressed in Files: the draft docked over the Instrument folder.",
-    themes: ["light"],
-    run: async (h) => {
-      await h.files("Table view");
-      await h.app.click({ selector: 'nav button[aria-label="New"]' });
-      await wait(500);
-    },
-  },
   feedback: {
-    about: "Send feedback open over the chat: topic chips, the note, Add images, what's sent with it.",
+    about: "Send feedback open over the pricing chat, from the chat head's Feedback: topic chips, the note, Add images, what's sent with it.",
     themes: ["light", "dark"],
     run: async (h) => {
-      await h.go(`/chats/${h.chats.pricing}`, 1200);
-      await h.app.click({ selector: 'nav[aria-label="Places"] button', text: "Help" });
-      await wait(300);
-      await h.app.click({ text: "Send feedback…" });
+      await h.bookmarksBar(false);
+      await h.chatAlone(h.chats.pricing);
+      await h.app.words.button("Feedback").click();
       await wait(500);
     },
   },
@@ -332,6 +313,18 @@ export const STATES = {
     themes: ["light"],
     run: async (h) => h.files("List view", "pricing-comparison.html"),
   },
+  "files-list-preview": {
+    about: "files-list with the side panel closed, so the folder is 640px or wider and List view shows pricing-comparison.html in its preview pane beside the rows.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await h.files("List view", "pricing-comparison.html");
+      await h.app.words.button("Close Side Panel").click();
+      h.after(async () => {
+        if (await h.app.eval(`!!document.querySelector('[aria-label="Show Side Panel"]')`)) await h.app.words.button("Show Side Panel").click();
+      });
+      await wait(1200);
+    },
+  },
   "files-grid": {
     about: "Files in Grid view, the same selection.",
     themes: ["light", "dark"],
@@ -342,7 +335,7 @@ export const STATES = {
     themes: ["light"],
     run: async (h) => {
       await h.files("Table view", "pricing-comparison.html");
-      await h.app.click({ text: "pricing-comparison.html" }, "row", { button: "right" });
+      await h.app.words.files.item("pricing-comparison.html").nth(-1).rightClick();
       await wait(400);
     },
   },
@@ -351,7 +344,7 @@ export const STATES = {
     themes: ["light", "dark"],
     run: async (h) => {
       await h.files("Table view", "pricing-comparison.html");
-      await h.app.click({ text: "pricing-comparison.html" }, "row", { button: "right" });
+      await h.app.words.files.item("pricing-comparison.html").nth(-1).rightClick();
       await wait(400);
       await h.app.click({ text: "Info ⌘I" });
       await wait(700);
@@ -372,7 +365,7 @@ export const STATES = {
     themes: ["light", "dark"],
     run: async (h) => {
       await h.go(`/files?file=${encodeURIComponent(`${h.folder}/Screenshots/harbor-desk-pricing.png`)}&path=Screenshots&root=${encodeURIComponent(h.folder)}`, 1800);
-      await h.app.click({ selector: 'button[aria-label^="Zoom"]' });
+      await h.app.click({ selector: 'button[aria-label^="Zoom:"]' });
       await wait(400);
     },
   },
@@ -380,24 +373,11 @@ export const STATES = {
     about: "Quick Look over Files on an image, Space pressed.",
     themes: ["light", "dark"],
     run: async (h) => {
-      await h.app.goto(`/files?path=Screenshots&root=${encodeURIComponent(h.folder)}&select=${encodeURIComponent("harbor-desk-pricing.png")}`);
+      await h.app.goto(`/files?path=Screenshots&root=${encodeURIComponent(h.folder)}&view=table`);
       await wait(1000);
-      await h.app.click({ text: "Table view" });
-      await wait(400);
-      await h.app.click({ text: "harbor-desk-pricing.png" });
+      await h.app.words.files.item("harbor-desk-pricing.png").nth(-1).click();
       await h.app.press(" ");
       await wait(900);
-    },
-  },
-  "browser-page": {
-    about: "The in-app browser on example.com. The page itself is a picture: it runs outside the app's DOM.",
-    themes: ["light"],
-    run: async (h) => {
-      await h.go("/browser");
-      await h.app.eval(`document.querySelector('[role=combobox]').focus()`);
-      await h.app.type("https://example.com");
-      await h.app.press("Enter");
-      await wait(2500);
     },
   },
   "browser-find": {
@@ -418,10 +398,31 @@ export const STATES = {
       await wait(800);
     },
   },
-  "new-tab": {
-    about: "The New tab page.",
-    themes: ["light"],
-    run: async (h) => h.go("/new-tab"),
+  "app-page-linear": {
+    about: "Linear's own page in the Apps directory, not set up: its name and site, Connect Linear with Sign in, and a box to ask about it with suggestions under it. A new group from ⌘N, the side panel beside it.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await h.bookmarksBar(false);
+      await h.chatAlone(h.chats.pricing);
+      await h.app.words.press("Meta+n");
+      await h.go("/apps/linear", 1500);
+      await h.app.words.see("Connect Linear", { timeout: 15_000 });
+      h.after(() => h.oneGroup());
+    },
+  },
+  "app-page-connected": {
+    about: "Costco's own page once it is set up and signed in (a website app): its name over www.costco.com · Connected, Open Costco and ⋯, its line, the box to ask it with suggestions under it. The side panel's Apps shows its icon.",
+    themes: ["light", "dark"],
+    run: async (h) => {
+      await h.bookmarksBar(false);
+      await h.chatAlone(h.chats.pricing);
+      await h.app.rpc("apps.setUp", { add: true, slug: "costco" });
+      await h.app.rpc("apps.markWebSignedIn", { slug: "costco" });
+      h.after(() => h.app.rpc("apps.remove", { slug: "costco" }));
+      await h.app.words.press("Meta+n");
+      await h.go("/apps/costco", 1500);
+      h.after(() => h.oneGroup());
+    },
   },
   settings: {
     about: "Settings open on General.",
@@ -433,7 +434,7 @@ export const STATES = {
     },
   },
   "tg-new-tab": {
-    about: "Tab groups: a new group just made with ⌘N, up above the pricing chat's group in the sidebar. The new tab as it ships: back, forward and reload off, + at the toolbar's end, the Instrument mark, \"How can I help?\" and the composer (+, Project, Auto), nothing typed, and the side panel at the window's right with the folders (Instrument first) over Bookmarks and its line on bookmarking (no bookmarks).",
+    about: "Tab groups: a new group just made with ⌘N, up above the pricing chat's group in the sidebar. The new tab as it ships: back, forward and reload off, + at the toolbar's end, the Instrument mark, \"How can I help?\" and the composer (+, Project, Auto), nothing typed, and the side panel at the window's right: Apps with Add an app, Chats, and Files (Browse files, the files opened lately, Downloads, Documents), with no Bookmarks section while there are none.",
     themes: ["light", "dark"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -546,15 +547,23 @@ export const STATES = {
     },
   },
   "tg-chat-tabs": {
-    about: "Tab groups: the pricing chat's group with two more chats opened from it, each a tab beside it (the SOC 2 quotes and the board update), the pricing chat's tab up. Bookmarks kept, the bookmarks bar off.",
+    about: "Tab groups: the pricing chat's group with two more chats opened from the side panel's rows (Open in New Tab), each a tab beside it (the SOC 2 quotes and the board update), the pricing chat's tab up and the panel closed again. Bookmarks kept, the bookmarks bar off.",
     themes: ["light", "dark"],
     run: async (h) => {
       await h.bookmarksBar(false);
       await h.bookmarks();
-      await h.chatAlone(h.chats.soc2);
-      await h.chatAlone(h.chats.board);
       await h.chatAlone(h.chats.pricing);
+      await h.sidePanel();
+      for (const id of [h.chats.soc2, h.chats.board]) {
+        await panelChatMenu(h, id);
+        await h.app.words.menu("Open in New Tab");
+        await wait(400);
+      }
       h.after(() => closeChatTabs(h, [h.chats.soc2, h.chats.board]));
+      const { title } = await h.app.rpc("workspace.chats.byId", { id: h.chats.pricing });
+      await h.app.words.tab(title).click();
+      await h.app.words.button("Close Side Panel").click();
+      await wait(400);
     },
   },
   "tg-three-groups": {
@@ -579,7 +588,7 @@ export const STATES = {
     },
   },
   "tg-files-beside-chat": {
-    about: "Tab groups: the pricing chat with Files open beside it, at the Instrument folder from the side panel.",
+    about: "Tab groups: the pricing chat with Files open beside it, at the Instrument folder (the side panel's Browse files, then Instrument in Files' sidebar).",
     themes: ["light", "dark"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -598,13 +607,13 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await h.filesFromSidePanel();
       await wait(800);
-      await h.app.words.files.item("pricing-comparison.html").dblclick();
+      await h.app.words.files.item("pricing-comparison.html").nth(-1).dblclick();
       await wait(1800);
       h.after(() => h.oneGroup());
     },
   },
   "tg-files-tab-in-chat": {
-    about: "Tab groups: the pricing chat alone in its group, then ⌘T and the Instrument folder in the new tab's side panel, so Files is a second tab beside the chat's in one strip.",
+    about: "Tab groups: the pricing chat alone in its group, then ⌘T and the Instrument folder from the new tab's side panel, so Files is a second tab beside the chat's in one strip.",
     themes: ["light", "dark"],
     run: async (h) => {
       const { press } = h.app.words;
@@ -628,7 +637,7 @@ export const STATES = {
     },
   },
   "tg-files-in-place": {
-    about: "Tab groups: a new group from ⌘N whose new tab's side panel opened the Instrument folder in that same tab, so the group has one tab and Back goes to the new tab.",
+    about: "Tab groups: a new group from ⌘N whose new tab's side panel opened Files in that same tab (Browse files, then Instrument in Files' sidebar), so the group has one tab, at the Instrument folder.",
     themes: ["light", "dark"],
     run: async (h) => {
       const { press } = h.app.words;
@@ -689,7 +698,7 @@ export const STATES = {
     },
   },
   "tg-image-alone": {
-    about: "Tab groups: a new group from ⌘N whose new tab's side panel went to the workspace folder, then Screenshots, and opened harbor-desk-pricing.png at Fit, alone in its tab.",
+    about: "Tab groups: a new group from ⌘N whose new tab's side panel went to the Instrument folder, then Screenshots, and harbor-desk-pricing.png double-clicked: Files on the left with the image selected, the image at Fit in its own tab on a new right side.",
     themes: ["light", "dark"],
     run: async (h) => {
       const { files, press } = h.app.words;
@@ -698,15 +707,15 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await press("Meta+n");
       await h.filesFromSidePanel();
-      await files.item("Screenshots").dblclick();
+      await files.item("Screenshots").nth(-1).dblclick();
       await wait(1000);
-      await files.item("harbor-desk-pricing.png").dblclick();
+      await files.item("harbor-desk-pricing.png").nth(-1).dblclick();
       await wait(10_000);
       h.after(() => h.oneGroup());
     },
   },
   "tg-image-zoomed": {
-    about: "tg-image-alone, then a click on the picture and ⌘= twice, so it is zoomed in with the keyboard on it.",
+    about: "tg-image-alone, then a click on the picture and ⌘= twice, so the right side's image is zoomed in with the keyboard on it.",
     themes: ["light"],
     run: async (h) => {
       const { files, press } = h.app.words;
@@ -715,9 +724,9 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await press("Meta+n");
       await h.filesFromSidePanel();
-      await files.item("Screenshots").dblclick();
+      await files.item("Screenshots").nth(-1).dblclick();
       await wait(1000);
-      await files.item("harbor-desk-pricing.png").dblclick();
+      await files.item("harbor-desk-pricing.png").nth(-1).dblclick();
       await wait(10_000);
       await h.app.click({ selector: "[data-picture-keys][tabindex]" });
       await press("Meta+=");
@@ -727,7 +736,7 @@ export const STATES = {
     },
   },
   "tg-file-alone": {
-    about: "Tab groups: a new group from ⌘N whose new tab's side panel went to the workspace folder and opened q3-board-update.md, a file alone in its tab.",
+    about: "Tab groups: a new group from ⌘N whose new tab's side panel went to the Instrument folder (Browse files, then Instrument in Files' sidebar), and q3-board-update.md double-clicked there: Files on the left with the file selected and its preview, the file in its own tab on a new right side.",
     themes: ["light", "dark"],
     run: async (h) => {
       const { files, press } = h.app.words;
@@ -736,7 +745,7 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await press("Meta+n");
       await h.filesFromSidePanel();
-      await files.item("q3-board-update.md").dblclick();
+      await files.item("q3-board-update.md").nth(-1).dblclick();
       // The side panel is still moving two seconds after the file opens, and settled by ten.
       await wait(10_000);
       h.after(() => h.oneGroup());
@@ -816,7 +825,7 @@ export const STATES = {
     run: async (h) => {
       h.deepFolders();
       await h.files("Table view");
-      await h.app.words.files.item("pricing-comparison.html").dblclick();
+      await h.app.words.files.item("pricing-comparison.html").nth(-1).dblclick();
       await wait(1800);
     },
   },
@@ -888,7 +897,7 @@ export const STATES = {
     },
   },
   "tg-new-tab-bar": {
-    about: "tg-new-tab with bookmarks: the side panel's Bookmarks shows the Bookmarks bar folder with its three (the Competitors folder, Notion pricing and Hacker News).",
+    about: "tg-new-tab with bookmarks: the side panel ends in Bookmarks, its one row the Bookmarks bar folder with its count, 3.",
     themes: ["light", "dark"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -928,7 +937,7 @@ export const STATES = {
     },
   },
   "tg-web-start": {
-    about: "Tab groups: a new group on the web's start (Browser with no page): the address row, the bookmarks bar under it, Frequently visited and Recent pages.",
+    about: "Tab groups: a new group on the web's start (Browser with no page): the address row, the bookmarks bar under it, and Recent pages.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(true);
@@ -978,7 +987,7 @@ export const STATES = {
     },
   },
   "tg-split-panel": {
-    about: "tg-page-beside-chat with the side panel shown by its shortcut: the chat, the pages and the panel side by side in a window with the sidebar open.",
+    about: "tg-page-beside-chat with the side panel shown by its shortcut (⇧⌘B) in a window with the sidebar open: no room beside the chat and the pages, so the panel floats over the pages' far edge.",
     themes: ["light"],
     run: async (h) => {
       const { omnibar, press } = h.app.words;
@@ -989,7 +998,7 @@ export const STATES = {
       await press("Meta+t");
       await omnibar.go("https://www.intercom.com/pricing");
       await wait(800);
-      await press("Control+Meta+s");
+      await press("Shift+Meta+b");
       await wait(700);
       h.after(async () => {
         if (await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`)) await h.app.words.button("Close Side Panel").click();
@@ -1010,7 +1019,7 @@ export const STATES = {
       await wait(800);
       await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
       await wait(600);
-      if (!(await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`))) await press("Control+Meta+s");
+      if (!(await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`))) await press("Shift+Meta+b");
       await wait(700);
       h.after(async () => {
         if (await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`)) await h.app.words.button("Close Side Panel").click();
@@ -1230,19 +1239,26 @@ export const STATES = {
     },
   },
   "tg-project-sidebar": {
-    about: "tg-three-groups with the Pricing project pressed in the sidebar: the sidebar steps into the project, tinted, with Back, its instructions, Edit and Show in Files, and the project's own groups.",
+    about: "tg-three-groups with the Pricing project pinned to the sidebar from ⌘K (Pin “Pricing” to Sidebar): its well under Projects, folded, with the pin at its end, the groups below it.",
     themes: ["light"],
     run: async (h) => {
+      const { commandMenu } = h.app.words;
       await threeGroups(h, h.chats.pricing);
-      await h.app.click({ selector: 'nav[aria-label="Tab groups"] section[aria-label="Projects"] button', text: "Pricing" });
+      await commandMenu.open();
+      await commandMenu.search("Pin “Pricing”");
+      await commandMenu.pick("Pin “Pricing” to Sidebar");
       await wait(700);
       h.after(async () => {
-        await h.app.click({ selector: 'nav[aria-label="Tab groups"] button', text: "Back" });
+        const { title } = await h.app.rpc("workspace.chats.byId", { id: h.chats.pricing });
+        await h.app.words.chat(title).open();
+        await commandMenu.open();
+        await commandMenu.search("Unpin “Pricing”");
+        await commandMenu.pick("Unpin “Pricing” from Sidebar");
       });
     },
   },
   "tg-panel-all-chats": {
-    about: "tg-new-tab-bar with the panel's Chats heading pressed: every chat in the panel, its search, Drafts and Archived, and the project selector.",
+    about: "tg-new-tab-bar with the panel's Chats heading pressed: every chat in the panel, Back and Chats in its head, its search with View options beside it, and Drafts and Archived.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -1281,7 +1297,7 @@ export const STATES = {
       await h.app.words.press("Meta+n");
       await h.app.words.omnibar.go("https://www.intercom.com/pricing");
       await wait(800);
-      if (!(await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`))) await h.app.words.press("Control+Meta+s");
+      if (!(await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`))) await h.app.words.press("Shift+Meta+b");
       await wait(700);
       h.after(async () => {
         await h.app.press("Escape");
@@ -1290,7 +1306,7 @@ export const STATES = {
     },
   },
   "tg-narrow-files": {
-    about: "tg-files-in-place in a window 900 by 720: Files with its sidebar and no side panel.",
+    about: "tg-files-in-place in a window 900 by 720: Files with no side panel.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -1376,15 +1392,32 @@ export default async (app, args) => {
     chats: args.chats,
     folder: args.folder,
     after: (fn) => afters.push(fn),
+    // An address opened from the new tab a state starts on goes to a tab of its own
+    // beside it, so the new tab left behind it is closed, as a person would have typed
+    // the address into it.
     go: async (href, ms = 900) => {
       await app.goto(href);
       await wait(ms);
+      const behind = `[role=tab]:not([aria-selected=true]) button[aria-label="Close New Tab"]`;
+      if ((await app.eval(`!!document.querySelector('${behind}')`)) && (await app.words.tab("New Tab").exists())) {
+        await app.words.tab("New Tab").close();
+        await wait(500);
+      }
     },
-    // The view goes in the address: a narrow toolbar folds the view buttons into one menu.
+    // Files at the Instrument folder as a person reaches it, from the new tab's side panel,
+    // then its View menu and a click on the file. Files opened by its address keeps the
+    // new tab it replaced in the strip.
+    // A file's row is the last of its name (`.nth(-1)` here and in the states): the side
+    // panel lists a file an earlier state opened as well.
     files: async (view, select) => {
-      const key = { "Grid view": "icons", "Table view": "table", "Columns view": "columns", "List view": "list" }[view];
-      await app.goto(`/files?path=&root=${encodeURIComponent(h.folder)}${select ? `&select=${encodeURIComponent(select)}` : ""}&view=${key}`);
-      await wait(1400);
+      await h.filesFromSidePanel();
+      const label = { "Grid view": "Grid", "Table view": "Table", "Columns view": "Columns", "List view": "List" }[view];
+      await app.click({ selector: '[role=combobox][aria-label="View"]' });
+      await wait(300);
+      await app.words.find("option", label).click();
+      await wait(600);
+      if (select) await app.words.files.item(select).nth(-1).click();
+      await wait(400);
     },
     // The group up's side panel shown, where it is closed (a new tab opens with it, but a
     // window that once lacked room for it can leave it closed), and closed again after.
@@ -1397,9 +1430,11 @@ export default async (app, args) => {
       await wait(400);
     },
     // Files at the Instrument folder from the side panel: in place in a tab of its own,
-    // beside a chat the group shows alone (side-panel.tsx).
+    // beside a chat the group shows alone (side-panel.tsx). The panel's Browse files
+    // opens the home folder, so Files' own sidebar goes on to the Instrument folder.
     filesFromSidePanel: async () => {
       await h.sidePanel();
+      await app.words.button("Browse files").click();
       await app.words.button("Instrument").click();
       await wait(800);
     },
@@ -1571,9 +1606,12 @@ export default async (app, args) => {
       for (const host of document.querySelectorAll('[data-snap-guest-host]')) host.removeAttribute('data-snap-guest-host');
       for (const el of document.querySelectorAll('[data-snap-guest-hidden]')) { el.style.opacity = el.getAttribute('data-snap-guest-hidden'); el.removeAttribute('data-snap-guest-hidden'); }
     })()`);
+  // The developer strip goes, and so does a chat's billing note: the room runs on the
+  // developer's own account, whose plan is no part of the screen a wireframe draws.
   const hideDevChrome = () =>
     app.eval(`(() => {
       for (const strip of document.querySelectorAll('[data-developer-strip]')) strip.setAttribute('data-snap-drop', '');
+      for (const note of document.querySelectorAll('[data-billing-notice]')) note.setAttribute('data-walkthrough-gone', '');
     })()`);
   // What a reader never sees goes, so a page's text holds only what its frames show.
   // Inside an <svg> nothing is dropped: a sprite's symbols draw only where they are used.
@@ -1608,6 +1646,16 @@ export default async (app, args) => {
   const before = await app.rpc("preferences.get");
   await app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await wait(800);
+  // The first time the sidebar is put away, a card under its toggle says how to bring it
+  // back (sidebar-hidden-hint.tsx), so it is put away and back once here, before any
+  // state, and no state that hides it shows the card.
+  if (await app.eval(`!!document.querySelector('button[aria-label="Hide the sidebar"]')`)) {
+    await app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+    await wait(600);
+    await app.press("Escape");
+    await app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+    await wait(600);
+  }
   for (const [name, state] of Object.entries(STATES)) {
     if (args.only && !args.only.includes(name)) continue;
     for (const theme of state.themes) {

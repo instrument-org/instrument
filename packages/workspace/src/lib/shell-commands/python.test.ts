@@ -24,7 +24,10 @@ import { chatLayout } from "../../test/helpers/chat-layout";
 
 vi.mock("execa");
 vi.mock(import("../venv"), () => ({ pythonToRun: vi.fn() }));
-vi.mock(import("../python-base"), () => ({ pythonBaseDir: vi.fn() }));
+vi.mock(import("../python-base"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  pythonBaseDir: vi.fn(),
+}));
 vi.mock(import("../skill-environments"), () => ({
   environmentBinDir: (venv: string) => path.join(venv, "bin"),
   pythonLayerEnv: (layer: string, pythonPath: string | undefined) => ({

@@ -24,6 +24,7 @@ const work = (...segments: string[]) =>
 describe("isRefusedByName", () => {
   const rule = userDataViewRule({
     home: HOME,
+    machineDir: at("machine", "x"),
     userDataDir: USER_DATA,
     workspaceDir: path.join(path.parse(process.cwd()).root, "elsewhere"),
   });
@@ -76,6 +77,26 @@ describe("isRefusedByName", () => {
       "what a chat in the default workspace was sent",
       at("workspace", ".instrument", "chats", "c", "attachments", "a.png"),
       false,
+    ],
+    [
+      "what a chat was sent, in the open workspace's local copy",
+      at("machine", "x", "records", "chats", "c", "attachments", "m", "a.png"),
+      false,
+    ],
+    [
+      "a chat's log in the open workspace's local copy",
+      at("machine", "x", "records", "chats", "c", "s.d.jsonl"),
+      true,
+    ],
+    [
+      "a chat's state beside its attachments in the local copy",
+      at("machine", "x", "records", "chats", "c", "attachments-state.json"),
+      true,
+    ],
+    [
+      "what was sent to a chat in another workspace's local copy",
+      at("machine", "y", "records", "chats", "c", "attachments", "a.png"),
+      true,
     ],
     [
       "a chat's database in the default workspace",

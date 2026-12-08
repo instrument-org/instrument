@@ -32,6 +32,8 @@ const DESKTOP_APPS: Record<
     /** The program files that are the app, beside its helper, on the systems where the helper is not inside the app's bundle. */
     appBeside: string[];
     ask: unknown;
+    /** The app's bundle id on a Mac, which names the window its steps stand beside. */
+    bundleId: string;
     /** The app's own page on taking a browser it does not know. */
     help: string;
     host: string;
@@ -51,6 +53,7 @@ const DESKTOP_APPS: Record<
         type: "NmRequestAccounts",
       },
     },
+    bundleId: "com.1password.1password",
     help: "https://support.1password.com/additional-browsers/",
     host: "com.1password.1password",
     name: "1Password",
@@ -64,6 +67,11 @@ export function desktopAppOf(
 ): null | { help: string; name: string } {
   const entry = DESKTOP_APPS[extensionId];
   return entry ? { help: entry.help, name: entry.name } : null;
+}
+
+/** The bundle id, on a Mac, of the app an extension talks to. */
+export function desktopAppBundleIdOf(extensionId: string): string | undefined {
+  return DESKTOP_APPS[extensionId]?.bundleId;
 }
 
 /**
@@ -134,8 +142,9 @@ type HostManifest = { allowed_origins: string[]; path: string };
 
 /**
  * The native messaging host's manifest, from where Chrome keeps them on
- * this system (the extension layer reads the same places), or null when the
- * app that writes it is not installed.
+ * this system and, on a Mac and on Windows, where other Chromium browsers
+ * do (the extension layer reads the same places), or null when the app that
+ * writes it is not installed.
  */
 async function readHostManifest(host: string): Promise<HostManifest | null> {
   for (const file of await manifestPaths(host)) {
@@ -153,7 +162,7 @@ async function readHostManifest(host: string): Promise<HostManifest | null> {
           allowed_origins: parsed.allowed_origins.filter(
             (origin): origin is string => typeof origin === "string",
           ),
-          path: parsed.path,
+          path: helperPathIn(file, parsed.path),
         };
       }
     } catch {
@@ -162,6 +171,29 @@ async function readHostManifest(host: string): Promise<HostManifest | null> {
   }
   return null;
 }
+
+/**
+ * The helper a manifest names. On Windows a manifest may name it by a path
+ * from its own folder, which is how Chrome reads one there and what
+ * 1Password writes; on the other systems the path is whole.
+ */
+function helperPathIn(manifestFile: string, helper: string): string {
+  return process.platform === "win32" && !path.isAbsolute(helper)
+    ? path.join(path.dirname(manifestFile), helper)
+    : helper;
+}
+
+/** The other Chromium browsers' data folders on a Mac, under Application Support, in the order they are read. */
+const MAC_CHROMIUM_FOLDERS = [
+  "Google/Chrome Beta",
+  "Google/Chrome Dev",
+  "Google/Chrome Canary",
+  "Chromium",
+  "Microsoft Edge",
+  "BraveSoftware/Brave-Browser",
+  "Arc/User Data",
+  "Vivaldi",
+];
 
 async function manifestPaths(host: string): Promise<string[]> {
   const file = `${host}.json`;
@@ -175,6 +207,20 @@ async function manifestPaths(host: string): Promise<string[]> {
           "Library/Application Support/Google/Chrome/NativeMessagingHosts",
           file,
         ),
+        // An app writes its manifest for the other Chromium browsers too,
+        // and on a Mac that never had Chrome those are all there is:
+        // 1Password leaves none in Chrome's own folder there. The same
+        // list is in the extension library's patch.
+        ...MAC_CHROMIUM_FOLDERS.map((browser) =>
+          path.join(
+            os.homedir(),
+            // oxlint-disable-next-line studio/no-os-words -- a path on macOS, read on macOS alone
+            "Library/Application Support",
+            browser,
+            "NativeMessagingHosts",
+            file,
+          ),
+        ),
       ];
     case "linux":
       return [
@@ -186,9 +232,14 @@ async function manifestPaths(host: string): Promise<string[]> {
         ),
       ];
     case "win32": {
-      const keys = ["HKCU", "HKLM"].map(
-        (root) =>
-          `${root}\\Software\\Google\\Chrome\\NativeMessagingHosts\\${host}`,
+      // Chrome's keys, then Edge's: an app writes its manifest's place for
+      // both, and every Windows computer has Edge. The same list is in the
+      // extension library's patch.
+      const keys = ["Google\\Chrome", "Microsoft\\Edge"].flatMap((browser) =>
+        ["HKCU", "HKLM"].map(
+          (root) =>
+            `${root}\\Software\\${browser}\\NativeMessagingHosts\\${host}`,
+        ),
       );
       const found = await Promise.all(keys.map(readRegistryDefault));
       return found.filter((value): value is string => value !== null);

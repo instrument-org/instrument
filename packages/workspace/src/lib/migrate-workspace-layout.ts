@@ -12,7 +12,6 @@ import {
   TASK_STATE_FILE_NAME,
   TASKS_DIR_NAME,
 } from "../constants";
-import { type DeviceId } from "../schemas/device-id";
 import { ProjectIdSchema } from "../schemas/project-id";
 import { foldTaskStateFile } from "./fold-task-state-file";
 import { foldTaskWorkDir } from "./fold-task-work-dir";
@@ -121,15 +120,12 @@ export interface WorkspaceLayoutMigration {
 // Renames rather than copies except for the browser-profile
 // clones it deletes outright; no db handle open.
 export async function migrateWorkspaceLayout({
-  device,
   filesDir,
   machineDir,
   marks,
   rootDir,
   workFoldersDir,
 }: {
-  /** The device the projects made from 1.x projects are written as; the running workspace's when left out. */
-  device?: DeviceId;
   /** The Files folder, where what 1.x tasks handed over goes. */
   filesDir: string;
   /** This computer's folder for the workspace. */
@@ -168,7 +164,6 @@ export async function migrateWorkspaceLayout({
         adoptedCount: 0,
         emptyCount: 0,
         leftOver: 0,
-        projectCount: 0,
         unreadable: [],
       },
       swept: false,
@@ -181,7 +176,7 @@ export async function migrateWorkspaceLayout({
   const removedBrowserProfileCloneCount = normalizeTasks(rootDir, normalized);
   // After the task sweep, so each task an earlier version ran is in its
   // current shape when it is made into a chat.
-  const legacyTasks = await migrateLegacyTasks(rootDir, machineDir, device);
+  const legacyTasks = await migrateLegacyTasks(rootDir, machineDir);
   // After the 1.x migration, which turns the projects in `projects/` into
   // projects first.
   const projectsLeft = setAsideLegacyProjectsDir({ machineDir, rootDir });

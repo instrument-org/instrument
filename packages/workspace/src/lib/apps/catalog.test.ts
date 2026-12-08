@@ -8,6 +8,7 @@ import {
   builtInAppCatalogRevision,
   catalogEntryAt,
   catalogEntryForApp,
+  catalogEntryIconApp,
   catalogInterfaceLacksClient,
   catalogRelayedSignIn,
   getAppCatalog,
@@ -754,5 +755,29 @@ describe("a service offering its Chrome extension beside its way in", () => {
       description: "Get suggestions as you type.",
       storeId: "abcdefghijklmnopabcdefghijklmnop",
     });
+  });
+});
+
+describe("the Mac app an entry is drawn as", () => {
+  const entry = (slug: string) => {
+    const found = getAppCatalog().find((each) => each.slug === slug);
+    if (!found) {
+      throw new Error(`no entry ${slug}`);
+    }
+    return found;
+  };
+
+  it.each([
+    // The Mac's own app.
+    ["apple-notes", "com.apple.Notes"],
+    // Reached only through the server inside its app.
+    ["proxyman", "com.proxyman.NSProxy"],
+    // Reached only through its command, which names no app of its own.
+    ["obsidian", "md.obsidian"],
+    // A service with a site, whatever Mac apps read it or serve it besides.
+    ["gmail", undefined],
+    ["figma", undefined],
+  ])("draws %s as %s", (slug, bundleId) => {
+    expect(catalogEntryIconApp(entry(slug))).toBe(bundleId);
   });
 });

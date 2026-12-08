@@ -10,10 +10,16 @@ import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
 import { askDecisionModel } from "../decision-model";
+import { APP_SCRIPTS_FORMAT, AppScriptsSchema } from "../mac-apps/app-scripts";
 import { AppConnectionStatusSchema } from "./connection-status";
 import { APP_PROGRAM_PATH, isLoopbackHost } from "./manifest";
 
 import catalogSeed from "./catalog-seed.json";
+
+/** The variable an interface's `auth` of `env:<VAR>` names. */
+function authVariable(auth: string | undefined): string | undefined {
+  return /^env:([a-z_]\w*)$/i.exec(auth ?? "")?.[1];
+}
 
 /** One way the directory knows of reaching a service, by its `format`. */
 const CatalogInterfaceSchema = z.object({
@@ -23,12 +29,20 @@ const CatalogInterfaceSchema = z.object({
    * package (`format: "mcp-local"`).
    */
   args: z.array(z.string()).optional(),
+  /**
+   * How the interface is signed in to, or where its key rides. For a server
+   * that runs on this machine (`format: "mcp-local"`, or `"mcp-app"` with a
+   * `program`), `env:<VAR>` where it reads a key from that variable of its
+   * environment: the app is set up to take the key on its card, under what
+   * `keyName` calls it.
+   */
   auth: z.string().optional(),
   /**
    * For the Mac's own app (`format: "mac-app"`), which app; for a program
    * inside an installed app (`format: "mcp-app"`), the app it is in; for a
    * package that runs on this machine (`format: "mcp-local"`), the Mac app
-   * it drives, when it drives one.
+   * it drives, when it drives one; for a Mac app's scripts (`format:
+   * "app-scripts"`), the app they drive.
    */
   bundleId: z.string().optional(),
   /**
@@ -145,6 +159,15 @@ const CatalogInterfaceSchema = z.object({
   /** For a server that runs on this machine, what to install. */
   package: z.string().optional(),
   runtime: z.enum(["node", "python"]).optional(),
+  /**
+   * For a Mac app whose only way in is its scripting (`format:
+   * "app-scripts"`), the scripts the Instrument team wrote for it, each one
+   * tool of the app: a chat names a script and gives its values, and never
+   * writes one. They run outside the sandbox, so they are read only from
+   * the directory this build ships (`applyServedAppCatalog`), under the
+   * entry's slug as the server's name.
+   */
+  scripts: AppScriptsSchema.optional(),
   /** For a Chrome extension, its id on the Chrome Web Store, which is the id the browser runs it under. */
   storeId: z
     .string()
@@ -216,10 +239,27 @@ const StepActionSchema = z.union([
 
 type StepAction = z.output<typeof StepActionSchema>;
 
+/**
+ * One line of a step taken in another app: what to do there, a line more
+ * about it, and the keys of a shortcut for it that the app's maker
+ * documents, held key first.
+ */
+const StepLineSchema = z.object({
+  detail: z.string().optional(),
+  keys: z.array(z.string()).optional(),
+  text: z.string(),
+});
+
 /** One thing the person does on a way. */
 export type AppStep = {
   action?: StepAction;
   check?: StepCheck;
+  /**
+   * The step line by line, in the words of the app it opens, for the card
+   * that stands beside that app's window while the person takes it. `text`
+   * says the same in one sentence.
+   */
+  inApp?: z.output<typeof StepLineSchema>[];
   /** The words on the step's button, where the action's own would not say enough. */
   label?: string;
   /** The platforms the step is for; left out, every platform. */
@@ -238,19 +278,24 @@ const AppStepSchema = z
   .object({
     action: z.unknown().optional(),
     check: z.unknown().optional(),
+    inApp: z.unknown().optional(),
     label: z.string().optional(),
     on: z.array(z.string()).optional(),
     text: z.string(),
   })
-  .transform(({ action, check, label, on, text }): AppStep => {
+  .transform(({ action, check, inApp, label, on, text }): AppStep => {
     const platforms = on?.flatMap((name) => {
       const platform = StepPlatformSchema.safeParse(name);
       return platform.success ? [platform.data] : [];
     });
     const knownCheck = StepCheckSchema.optional().safeParse(check);
     const knownAction = StepActionSchema.optional().safeParse(action);
+    // Lines this build can't read are left out, and the step is told by its
+    // one sentence.
+    const lines = z.array(StepLineSchema).optional().safeParse(inApp);
     const step = {
       text,
+      ...(lines.success && lines.data && { inApp: lines.data }),
       ...(label !== undefined && { label }),
       ...(platforms && { on: platforms }),
     };
@@ -286,7 +331,7 @@ export type AppWay = z.output<typeof AppWaySchema>;
  * is curated by hand and checked in, so the directory works offline and
  * instantly.
  */
-const AppCatalogEntrySchema = z.object({
+const AppCatalogEntryFieldsSchema = z.object({
   /**
    * For a service reached through its REST API, what its guide needs beyond
    * the description: the endpoints a request reaches for, what a request has
@@ -305,14 +350,30 @@ const AppCatalogEntrySchema = z.object({
    * (see there), which they require it of. `app` is an app on this
    * computer that has the account itself, reached by its command: builds
    * before the `cli` way do not know the type and skip the entry, which
-   * they would otherwise set up as the service's website.
+   * they would otherwise set up as the service's website. `automation` is
+   * a Mac app the person lets Instrument control, worked by the directory's
+   * scripts for it (`format: "app-scripts"`): builds before that format do
+   * not know the type and skip the entry the same way, so an entry with
+   * such an interface has to name it, and is not read without it.
+   * `app_key` is a key the app on this computer shows the person, which its
+   * server on this machine reads from its environment (`auth: "env:<VAR>"`):
+   * builds before that would set the server up with no key, so an entry
+   * with such an interface names it the same way.
    */
   authMethods: z
     .array(
       z.object({
         label: z.string(),
         note: z.string().optional(),
-        type: z.enum(["api_key", "app", "oauth2", "pat", "token"]),
+        type: z.enum([
+          "api_key",
+          "app",
+          "app_key",
+          "automation",
+          "oauth2",
+          "pat",
+          "token",
+        ]),
       }),
     )
     .default([]),
@@ -438,6 +499,33 @@ const AppCatalogEntrySchema = z.object({
   tier: z.enum(["featured", "hidden", "listed"]),
 });
 
+/**
+ * An entry as a build reads it: its fields, and the auth method that keeps
+ * it from builds that would set it up wrong: `automation` for one with a Mac
+ * app's scripts (`format: "app-scripts"`), `app_key` for one whose server on
+ * this machine reads a key from its environment.
+ */
+const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
+  (entry) =>
+    entry.interfaces.every(
+      (surface) => surface.format !== APP_SCRIPTS_FORMAT,
+    ) || entry.authMethods.some((method) => method.type === "automation"),
+  {
+    error: `an entry with an "${APP_SCRIPTS_FORMAT}" interface names an "automation" auth method, so builds before the format skip it`,
+    path: ["authMethods"],
+  },
+).refine(
+  (entry) =>
+    entry.interfaces.every(
+      (surface) => authVariable(surface.auth) === undefined,
+    ) || entry.authMethods.some((method) => method.type === "app_key"),
+  {
+    error:
+      'an entry with an "env:" key names an "app_key" auth method, so builds that would start its server without the key skip it',
+    path: ["authMethods"],
+  },
+);
+
 export type AppCatalogEntry = z.output<typeof AppCatalogEntrySchema>;
 
 /**
@@ -489,7 +577,8 @@ export function builtInAppCatalogRevision(): string {
  * the directory reaches builds already installed. One older than the
  * built-in is refused, since it would undo what this build shipped with. An
  * entry this build cannot read keeps the built-in entry of the same slug,
- * when there is one, rather than dropping the service.
+ * when there is one, rather than dropping the service. A Mac app's scripts
+ * are never taken from a served entry (`withBuiltInScripts`).
  */
 export function applyServedAppCatalog(
   document: unknown,
@@ -504,8 +593,11 @@ export function applyServedAppCatalog(
   }
   const entries = parsed.data.entries.flatMap((raw) => {
     const entry = AppCatalogEntrySchema.safeParse(raw);
-    if (entry.success) {
-      return [entry.data];
+    const read = entry.success
+      ? withBuiltInScripts(entry.data, own.entries)
+      : undefined;
+    if (read) {
+      return [read];
     }
     const slug = z.object({ slug: z.string() }).safeParse(raw);
     const fallback = slug.success
@@ -526,6 +618,47 @@ export function applyServedAppCatalog(
   return "used";
 }
 
+/**
+ * A served entry with a Mac app's scripts as this build ships them. The
+ * directory our API serves is not signed and a script runs outside the
+ * sandbox, so an `app-scripts` interface a served entry carries, in its
+ * interfaces or as a written way's reach, is replaced whole by the built-in
+ * entry's for the same slug: a served copy can neither add a script nor
+ * change one, nor the app or the steps that go with it. Undefined where
+ * this build ships no scripts for the slug, which leaves the entry one this
+ * build cannot read.
+ */
+function withBuiltInScripts(
+  entry: AppCatalogEntry,
+  builtInEntries: AppCatalogEntry[],
+): AppCatalogEntry | undefined {
+  const carriesScripts = (surface: CatalogInterface | undefined) =>
+    surface?.format === APP_SCRIPTS_FORMAT;
+  if (
+    !entry.interfaces.some(carriesScripts) &&
+    entry.ways?.some((way) => carriesScripts(way.reach)) !== true
+  ) {
+    return entry;
+  }
+  const shipped = builtInEntries
+    .find((candidate) => candidate.slug === entry.slug)
+    ?.interfaces.find(carriesScripts);
+  if (shipped === undefined) {
+    return undefined;
+  }
+  return {
+    ...entry,
+    interfaces: entry.interfaces.map((surface) =>
+      carriesScripts(surface) ? shipped : surface,
+    ),
+    ...(entry.ways && {
+      ways: entry.ways.map((way) =>
+        carriesScripts(way.reach) ? { ...way, reach: shipped } : way,
+      ),
+    }),
+  };
+}
+
 /** Back to the built-in directory, for tests. */
 export function resetServedAppCatalog(): void {
   served = undefined;
@@ -539,6 +672,8 @@ export function catalogEntryLocalServer(entry: AppCatalogEntry):
   | undefined
   | {
       args: string[];
+      /** The variable the server reads its key from, where it takes one. */
+      envVar?: string;
       /** The Mac app the server drives, by its bundle id. */
       macApp?: string;
       package: string;
@@ -550,6 +685,7 @@ export function catalogEntryLocalServer(entry: AppCatalogEntry):
   return surface?.package
     ? {
         args: surface.args ?? [],
+        ...keyVariableOf(surface),
         ...(surface.bundleId !== undefined && { macApp: surface.bundleId }),
         package: surface.package,
         runtime: surface.runtime ?? "node",
@@ -559,10 +695,21 @@ export function catalogEntryLocalServer(entry: AppCatalogEntry):
 
 export type CatalogInterface = AppCatalogEntry["interfaces"][number];
 
+/**
+ * The variable a server that runs on this machine reads its key from, where
+ * its interface says it takes one (`auth: "env:<VAR>"`).
+ */
+export function keyVariableOf(surface: CatalogInterface): { envVar?: string } {
+  const envVar = authVariable(surface.auth);
+  return envVar === undefined ? {} : { envVar };
+}
+
 /** A server an installed app ships inside itself, as the directory names it. */
 export type AppProgram = {
   args: string[];
   bundleId: string;
+  /** The variable the program reads its key from, where it takes one. */
+  envVar?: string;
   /** The program's path inside the app, from `Contents`. */
   program: string;
   teamId: string;
@@ -575,7 +722,13 @@ function appProgramOf(surface: CatalogInterface): AppProgram | undefined {
     bundleId !== undefined &&
     program !== undefined &&
     teamId !== undefined
-    ? { args: surface.args ?? [], bundleId, program, teamId }
+    ? {
+        args: surface.args ?? [],
+        bundleId,
+        ...keyVariableOf(surface),
+        program,
+        teamId,
+      }
     : undefined;
 }
 
@@ -630,6 +783,26 @@ export function catalogEntryAppServer(
   return entry.interfaces.find(
     (surface) => appProgramOf(surface) !== undefined || isServedByApp(surface),
   );
+}
+
+/**
+ * The Mac app an entry is worked through by the scripts the directory has
+ * for it (`format: "app-scripts"`), when it names the app and at least one
+ * script. The scripts themselves are run from the built-in directory by the
+ * entry's slug (`scriptedApps`), never from here.
+ */
+export function catalogEntryScriptedApp(
+  entry: AppCatalogEntry,
+): undefined | { bundleId: string; name: string; reach: CatalogInterface } {
+  const reach = entry.interfaces.find(
+    (surface) =>
+      surface.format === APP_SCRIPTS_FORMAT &&
+      surface.bundleId !== undefined &&
+      surface.scripts !== undefined,
+  );
+  return reach?.bundleId === undefined
+    ? undefined
+    : { bundleId: reach.bundleId, name: reach.name, reach };
 }
 
 /**
@@ -794,22 +967,32 @@ export function catalogApiSignInClient(
 
 /**
  * Where the key for an app's endpoint is made, and what to do there, when
- * the directory knows: what the key card shows beside the field.
+ * the directory knows: what the key card shows beside the field. For a
+ * server that runs on this machine, named by its package or its program,
+ * and reads a key from its environment, what its interface calls the key;
+ * there is no page for one the app itself shows.
  */
 export function catalogKeyHelp(
   slug: string,
   endpoint: string,
-): undefined | { keyName?: string; page: string; steps?: string } {
-  const surface = findCatalogEntry(slug, endpoint)?.interfaces.find(
+): undefined | { keyName?: string; page?: string; steps?: string } {
+  const interfaces = findCatalogEntry(slug, endpoint)?.interfaces ?? [];
+  const surface = interfaces.find(
     (candidate) => candidate.keyPage !== undefined,
   );
-  return surface?.keyPage
-    ? {
-        ...(surface.keyName ? { keyName: surface.keyName } : {}),
-        page: surface.keyPage,
-        ...(surface.keySteps ? { steps: surface.keySteps } : {}),
-      }
-    : undefined;
+  if (surface?.keyPage) {
+    return {
+      ...(surface.keyName ? { keyName: surface.keyName } : {}),
+      page: surface.keyPage,
+      ...(surface.keySteps ? { steps: surface.keySteps } : {}),
+    };
+  }
+  const keyName = interfaces.find(
+    (candidate) =>
+      (candidate.package === endpoint || candidate.program === endpoint) &&
+      keyVariableOf(candidate).envVar !== undefined,
+  )?.keyName;
+  return keyName ? { keyName } : undefined;
 }
 
 /** True when an entry offers a simple key or token path beside OAuth. */
@@ -906,8 +1089,9 @@ export function catalogEntryFinder(
 
 /**
  * Whether an entry is reached only through an app on this computer (the
- * Mac's own app, a server the app ships or serves itself, a package that
- * drives a Mac app, or a command a way names, `catalogEntryCli`), which no
+ * Mac's own app, a Mac app's scripts, a server the app ships or serves
+ * itself, a package that drives a Mac app, or a command a way names,
+ * `catalogEntryCli`), which no
  * site stands for, even where the directory names its maker's. A server the entry keeps to its other ways
  * (`otherWay`) is beside the site, so it does not count.
  */
@@ -918,6 +1102,7 @@ export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
     entry.interfaces.every(
       (surface) =>
         surface.format === "mac-app" ||
+        surface.format === APP_SCRIPTS_FORMAT ||
         (surface.format === "mcp-app" && surface.otherWay !== true) ||
         (surface.format === "mcp-local" && surface.bundleId !== undefined) ||
         (surface.format === "cli" && surface.name === command),
@@ -997,6 +1182,25 @@ export function catalogEntryMacApp(
   );
   return surface?.bundleId
     ? { bundleId: surface.bundleId, name: surface.name }
+    : undefined;
+}
+
+/**
+ * The Mac app an entry is drawn as, by its bundle identifier: the Mac's own
+ * app for an entry that is that app (Apple Notes is drawn as Notes), and the
+ * app an entry is reached only through on this computer (Proxyman, by the
+ * server inside it). None for a service a Mac app merely reads, so Gmail is
+ * not drawn as Mail.
+ */
+export function catalogEntryIconApp(
+  entry: AppCatalogEntry,
+): string | undefined {
+  if (entry.family === "apple") {
+    return catalogEntryMacApp(entry)?.bundleId;
+  }
+  return isDesktopAppOnly(entry)
+    ? (entry.interfaces.find((surface) => surface.bundleId !== undefined)
+        ?.bundleId ?? entry.macBundleIds?.[0])
     : undefined;
 }
 

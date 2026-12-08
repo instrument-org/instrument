@@ -41,6 +41,7 @@ import { noteServerGuidance, notedServerGuidance } from "../apps/mcp/guidance";
 import { withAppMcpClient } from "../apps/mcp/run";
 import { SignInAgainError } from "../apps/mcp/tool-auth";
 import { performSignedInRequest, SignInNeededError } from "../apps/api-oauth";
+import { stepUndoneAfterFailedCall } from "../apps/app-steps";
 import { noteIfSignInLost, noteSignInLost } from "../apps/sign-in-lost";
 import { bearerKey, type PlacedKey } from "../apps/keys";
 import { performAppRequest, redactKeys } from "../apps/request";
@@ -253,6 +254,11 @@ function refusalHint({
   return argumentProblem
     ? `The arguments do not fit what ${tool} takes (${redact(argumentProblem.problem)}). It takes:\n${redact(JSON.stringify(argumentProblem.schema, null, 2))}`
     : `The tool refused the call. If the arguments were the problem, \`${APP_COMMAND.name} tool ${slug} ${tool}\` shows the JSON it takes.`;
+}
+
+/** What follows a failed call to an app that is back on a setup step: the step, and how the person is asked for it. */
+function stepUndoneHint(step: string): string {
+  return `The app is no longer set up on this computer. The step undone: "${step}" Ask the user for it with ${TOOL_NAMES.connectApp}.`;
 }
 
 /** How much of a server's instructions an app's guide carries before they are cut. */
@@ -721,14 +727,17 @@ export const appsCall = defineCapability({
             ? ` The sign-in is gone. Ask for it again with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: ${web}.`
             : ` Run \`${APP_COMMAND.name} test ${app.slug}\`; if the sign-in is gone, ask for it again with ${TOOL_NAMES.connectApp}.`,
       };
+      const undone = await stepUndoneAfterFailedCall(app.slug, ctx.signal);
       // A sign-in the server will never take from this client, or one whose
       // message already says what to do, needs nothing more said.
       const hint =
-        result.error.cause instanceof SignInAgainError
-          ? ""
-          : clientRefused(result.error.cause)
-            ? ` The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal. Sign in on the web instead: ${web}.`
-            : (next[result.error.reason] ?? "");
+        undone !== undefined
+          ? ` ${stepUndoneHint(undone)}`
+          : result.error.cause instanceof SignInAgainError
+            ? ""
+            : clientRefused(result.error.cause)
+              ? ` The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal. Sign in on the web instead: ${web}.`
+              : (next[result.error.reason] ?? "");
       throw new CapabilityFailure(`${redact(result.error.message)}${hint}`);
     }
     const { argumentProblem, isError, meta, structured, text } = result.value;
@@ -745,8 +754,11 @@ export const appsCall = defineCapability({
       console.warn(
         `App call refused: ${app.slug} ${tool}${argumentProblem ? " (arguments do not fit its schema)" : ""}`,
       );
+      const undone = argumentProblem
+        ? undefined
+        : await stepUndoneAfterFailedCall(app.slug, ctx.signal);
       throw new CapabilityFailure(
-        `${redact(text)}\n${refusalHint({ argumentProblem, redact, slug: app.slug, tool })}`,
+        `${redact(text)}\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool }) : stepUndoneHint(undone)}`,
       );
     }
     return structured

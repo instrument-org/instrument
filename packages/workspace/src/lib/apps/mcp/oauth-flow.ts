@@ -93,7 +93,7 @@ interface PendingMcpFlow {
 // A sign-in the user never finishes (closed the tab, walked away) would
 // otherwise leak a transport forever and leave the chat waiting on it. A
 // parked flow lapses after this long, and the chat hears that it did.
-export const PENDING_FLOW_TTL_MS = 10 * 60 * 1000;
+const PENDING_FLOW_TTL_MS = 10 * 60 * 1000;
 
 // How long an API app's sign-in waits on the request that says whether the
 // sign-in it already has still works.
@@ -107,6 +107,7 @@ const pendingFlows = new Map<string, PendingFlow>();
  * there is one, the system browser otherwise.
  */
 export async function beginMcpOAuth({
+  lapseMs = PENDING_FLOW_TTL_MS,
   opensIn = "app",
   redirectUrl,
   relayRedirectUrl,
@@ -115,6 +116,8 @@ export async function beginMcpOAuth({
   store,
   updatesTo,
 }: {
+  /** How long the sign-in waits for its callback before it lapses. */
+  lapseMs?: number;
   opensIn?: SignInOpensIn;
   redirectUrl: string;
   relayRedirectUrl: (service: string) => string;
@@ -131,6 +134,7 @@ export async function beginMcpOAuth({
   >
 > {
   const now = Date.now();
+  const expiresAt = now + lapseMs;
   evictExpiredFlows(now);
 
   const loaded = await loadApp(slug);
@@ -162,6 +166,7 @@ export async function beginMcpOAuth({
 
   if (manifest.type === "api") {
     return beginApiOAuth({
+      expiresAt,
       manifest,
       manifestHash,
       now,
@@ -296,7 +301,7 @@ export async function beginMcpOAuth({
     });
   }
   park(state, {
-    expiresAt: now + PENDING_FLOW_TTL_MS,
+    expiresAt,
     kind: "mcp",
     opensIn,
     provider,
@@ -315,6 +320,7 @@ export async function beginMcpOAuth({
  * back and the redemption parked for the callback.
  */
 async function beginApiOAuth({
+  expiresAt,
   manifest,
   manifestHash,
   now,
@@ -326,6 +332,7 @@ async function beginApiOAuth({
   store,
   updatesTo,
 }: {
+  expiresAt: number;
   manifest: ApiAppManifest;
   manifestHash: string;
   now: number;
@@ -389,7 +396,7 @@ async function beginApiOAuth({
     });
   }
   park(started.state, {
-    expiresAt: now + PENDING_FLOW_TTL_MS,
+    expiresAt,
     kind: "api",
     opensIn,
     redeem: (code) =>

@@ -4,15 +4,14 @@ import {
   type DeviceStatus,
   isSameDeviceStatus,
   readDarkWake,
+  runningDevicesFolder,
   whenWorkspaceHasPhone,
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
 } from "@instrument-org/workspace/electron";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app, powerMonitor } from "electron";
 
 import { createScopedLogger } from "./electron-logger";
-import { getWorkspaceFolder } from "./get-workspace-folder";
 
 const log = createScopedLogger("deviceStatus");
 
@@ -20,7 +19,8 @@ let closeStatus: (() => void) | undefined;
 
 /**
  * Keeps this computer's `status.json` in the workspace current
- * (`records/device-status-file.ts`) for as long as the app runs: written
+ * (`records/device-status-file.ts`), written in the local copy, which the
+ * copier sends, for as long as the app runs: written
  * awake at launch and on every heartbeat, and again whenever the system
  * sleeps or wakes, the screen locks or unlocks, or the power source changes.
  * A write that would change nothing but `writtenAt` is skipped, except on the
@@ -43,7 +43,7 @@ export function startDeviceStatus({
   countBusy: () => Promise<number>;
   deviceId: DeviceId;
 }): void {
-  const devicesDir = workspaceLayout(getWorkspaceFolder()).devicesDir;
+  const { devicesDir } = runningDevicesFolder();
   let status: DeviceStatus = {
     app: app.getVersion(),
     busy: 0,
@@ -165,6 +165,7 @@ export function startDeviceStatus({
         status: closed,
         written: writtenFile,
       });
+      // The copier may be gone by now; the next launch sends the file.
     } catch (error) {
       log.warn("Could not write the device status (quit)", error);
     }

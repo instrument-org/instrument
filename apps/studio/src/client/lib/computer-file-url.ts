@@ -68,6 +68,24 @@ export function getComputerThumbnailUrl({
 }
 
 /**
+ * A web image a file names, fetched by main on the file's own channel URL
+ * (`electron-main/lib/remote-images.ts`), which draws it only while the file
+ * carries no download mark. `src` is the image's https URL as the file wrote
+ * it.
+ */
+export function getRemoteImageUrl({
+  hostPath,
+  src,
+}: {
+  /** The file that names the image. */
+  hostPath: string;
+  src: string;
+}): string {
+  const url = getComputerFileUrl({ hostPath });
+  return url ? `${url}?remote-image=${encodeURIComponent(src)}` : "";
+}
+
+/**
  * A thumbnail URL from {@link getComputerThumbnailUrl} at another size, for
  * a place that draws the same picture smaller than it was asked for; any
  * other URL as it is.

@@ -15,6 +15,8 @@
   "exports": {
     "./bash-worker": "./src/lib/bash-worker/entry.ts",
     "./client": "./src/client.ts",
+    "./cloud-service": "./src/lib/cloud-service.ts",
+    "./cloud-service-names": "./src/schemas/cloud-service.ts",
     "./disk-space": "./src/lib/disk-space.ts",
     "./drafts": "./src/lib/drafts/index.ts",
     "./electron": "./src/electron.ts",
@@ -24,6 +26,7 @@
     "./layout": "./src/lib/workspace-layout.ts",
     "./mac-apps-server": "./src/lib/mac-apps/main.ts",
     "./page-title": "./src/lib/page-title.ts",
+    "./records-copier": "./src/lib/local-records/copier-main.ts",
     "./browser-target-id": "./src/schemas/browser-target-id.ts",
     "./record-file-names": "./src/lib/records/file-names.ts",
     "./report-outline": "./src/lib/report-outline.ts",

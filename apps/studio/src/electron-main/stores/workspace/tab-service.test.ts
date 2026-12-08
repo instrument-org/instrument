@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { changesOfAsk, tabMembersIn } from "./tab-service";
+import { changesOfAsk, outcomeOfAsk, tabMembersIn } from "./tab-service";
 
 const GROUP = "group:a";
 const OTHER = "group:b";
@@ -135,6 +135,43 @@ describe("the one owner of every tab", () => {
     });
 
     expect(late).toEqual([]);
+  });
+
+  it("keeps no tab for a page an agent shows on the side the person is working on, which leaves its guest unmade", () => {
+    const working: WindowTabs = {
+      activeByGroup: { [GROUP]: "theirs" },
+      besideByGroup: { [GROUP]: "t1" },
+      groups: {},
+      tabs: [
+        ...start.tabs,
+        {
+          group: GROUP,
+          id: "theirs",
+          kind: "page",
+          openedAt: 0,
+          side: 1,
+          url: "https://example.com/",
+        },
+      ],
+    };
+
+    expect(
+      outcomeOfAsk(new Map(splitTabGroups(working)), {
+        command: {
+          args: [
+            {
+              ask: { chatTab: "t1", isShown: true },
+              id: "shown",
+              openedAt: 1,
+              url: "https://example.org/",
+            },
+          ],
+          op: "openPageBesideChat",
+        },
+        guest: { id: "shown", url: "https://example.org/" },
+        id: "main-1",
+      }),
+    ).toEqual({ changes: [], value: { unopened: true } });
   });
 
   it("changes nothing for a name that is no change to the tabs", () => {

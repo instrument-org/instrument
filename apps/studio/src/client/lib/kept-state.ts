@@ -4,8 +4,8 @@ import {
   type TabsChanged,
   WINDOW_KEPT_FILE,
 } from "@/shared/kept-state";
-import { atom } from "jotai";
-import { atomWithStorage } from "jotai/utils";
+import { atom, getDefaultStore } from "jotai";
+import { atomWithStorage, RESET } from "jotai/utils";
 import { windowApi } from "@/client/lib/window-api";
 
 /**
@@ -15,6 +15,9 @@ import { windowApi } from "@/client/lib/window-api";
  * windows write. Outside Electron (tests) it is memory alone.
  */
 let values: Map<string, unknown> | null = null;
+
+/** Each kept atom set back to its default in the default store, which `clearKeptState` runs. */
+const keptAtomResets = new Set<() => void>();
 
 const listeners = new Set<
   (file: KeptFile, key: string, value: unknown) => void
@@ -163,7 +166,7 @@ export function keptAtom<T>(
     }
     return isLike(value, initial) ? value : initial;
   };
-  return atomWithStorage<T>(
+  const valueAtom = atomWithStorage<T>(
     key,
     initial,
     {
@@ -192,6 +195,10 @@ export function keptAtom<T>(
     },
     { getOnInit: true },
   );
+  keptAtomResets.add(() => {
+    getDefaultStore().set(valueAtom, RESET);
+  });
+  return valueAtom;
 }
 
 /**
@@ -278,9 +285,17 @@ function isChange<T extends object | null>(
   return typeof seed === "function";
 }
 
-/** Forgets everything kept, for tests, which share one module between them. */
+/**
+ * Forgets everything kept, for tests, which share one module between them,
+ * and one default store: a kept atom there holds the last test's value until
+ * a component mounts it and it reads again, which is after the next window's
+ * first render.
+ */
 export function clearKeptState() {
   values = new Map();
+  for (const reset of keptAtomResets) {
+    reset();
+  }
 }
 
 /** A value as it is kept, for what an earlier build kept under a key no atom reads. */
@@ -332,7 +347,7 @@ export function keptMembersAtom<T>(
         ]),
       ),
     );
-  return atomWithStorage<T>(
+  const membersAtom = atomWithStorage<T>(
     key,
     join(new Map()),
     {
@@ -371,4 +386,8 @@ export function keptMembersAtom<T>(
     },
     { getOnInit: true },
   );
+  keptAtomResets.add(() => {
+    getDefaultStore().set(membersAtom, RESET);
+  });
+  return membersAtom;
 }

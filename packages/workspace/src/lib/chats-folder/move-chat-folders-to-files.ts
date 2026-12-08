@@ -5,7 +5,6 @@ import path from "node:path";
 
 import { CHAT_FOLDER_NAMES, HANDOFF_NOTES_FILE_NAME } from "../../constants";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
-import { type DeviceId } from "../records/device-id";
 import { readJsonRecordSync } from "../json-record-file";
 import { isFileManagerRecord, removeFolderLeftEmpty } from "../system-clutter";
 import { workspaceLayout } from "../workspace-layout";
@@ -17,7 +16,7 @@ import {
 } from "./conflict-copies";
 import {
   type ChatFolderMovesWriter,
-  openChatFolderMoves,
+  holdChatFolderMoves,
 } from "./folder-moves";
 
 /**
@@ -46,7 +45,8 @@ import {
  * Each move is a rename, so a file a cloud service keeps by name only moves
  * without downloading, and nothing's contents are read but the head of a
  * `CHAT.md` here on disk, which names the chat it was for. Where each folder
- * went is recorded before it moves, in a synced record (`folder-moves.ts`),
+ * went is held in the machine folder before it moves, and the launch's steps
+ * over the synced stores write it into a synced record (`folder-moves.ts`),
  * so a path in an older chat's messages opens where its file is now.
  * Idempotent: a launch after the one that emptied `Chats/` finds nothing to
  * do, and one interrupted partway carries on.
@@ -67,13 +67,10 @@ export interface ChatFoldersMoved {
 }
 
 export async function moveChatFoldersToFiles({
-  device,
   filesDir,
   machineDir,
   rootDir,
 }: {
-  /** This computer, which writes its own file of the moves record. */
-  device: DeviceId;
   /** Where kept work goes: the output folder's `Files/`. */
   filesDir: string;
   machineDir: string;
@@ -135,33 +132,27 @@ export async function moveChatFoldersToFiles({
     return done;
   }
   const layout = workspaceLayout(rootDir);
-  let store: Promise<ChatFolderMovesWriter> | undefined;
-  const openStore = () =>
-    (store ??= openChatFolderMoves({ device, devicesDir: layout.devicesDir }));
-  try {
-    for (const name of loose) {
-      await moveInto(path.join(chats, name), filesDir, done);
+  const moves = holdChatFolderMoves(machineDir);
+  for (const name of loose) {
+    await moveInto(path.join(chats, name), filesDir, done);
+  }
+  for (const folder of folders) {
+    try {
+      await moveChatFolder({
+        chats,
+        done,
+        filesDir,
+        folder,
+        moves,
+        recordsDir: path.join(layout.chatsDir, folder.chat),
+      });
+    } catch (error) {
+      // One folder another program holds leaves the rest to go on.
+      done.left.push({
+        reason: String(error),
+        where: path.join(chats, folder.name),
+      });
     }
-    for (const folder of folders) {
-      try {
-        await moveChatFolder({
-          chats,
-          done,
-          filesDir,
-          folder,
-          openStore,
-          recordsDir: path.join(layout.chatsDir, folder.chat),
-        });
-      } catch (error) {
-        // One folder another program holds leaves the rest to go on.
-        done.left.push({
-          reason: String(error),
-          where: path.join(chats, folder.name),
-        });
-      }
-    }
-  } finally {
-    (await store?.catch(() => undefined))?.close();
   }
   if (removeFolderLeftEmpty(chats)) {
     await fs.rm(namesFile, { force: true });
@@ -179,14 +170,14 @@ async function moveChatFolder({
   done,
   filesDir,
   folder: { chat, link, name },
-  openStore,
+  moves,
   recordsDir,
 }: {
   chats: string;
   done: ChatFoldersMoved;
   filesDir: string;
   folder: { chat: ChatId; link: ChatLink; name: string };
-  openStore: () => Promise<ChatFolderMovesWriter>;
+  moves: ChatFolderMovesWriter;
   recordsDir: string;
 }): Promise<void> {
   const from = path.join(chats, name);
@@ -209,15 +200,14 @@ async function moveChatFolder({
   }
   const taken = path.join(filesDir, name);
   const to = (await exists(taken)) ? await freeName(taken, true) : taken;
-  const store = await openStore();
-  // Recorded first, so a launch cut short after the rename still maps old
-  // paths to where the folder went.
-  await store.record([{ chat, from: name, to: path.basename(to) }]);
+  // Held first, so a launch cut short after the rename still maps old paths
+  // to where the folder went.
+  await moves.record([{ chat, from: name, to: path.basename(to) }]);
   await fs.mkdir(filesDir, { recursive: true });
   try {
     await fs.rename(from, to);
   } catch (error) {
-    await store.forget(name);
+    await moves.forget(name);
     done.left.push({ reason: String(error), where: from });
     return;
   }

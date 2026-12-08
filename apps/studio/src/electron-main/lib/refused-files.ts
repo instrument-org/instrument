@@ -9,6 +9,10 @@ import {
   homeDataLayout,
   PERSON_FOLDERS_IN_DATA_DIR,
 } from "@instrument-org/workspace/layout";
+import {
+  CHAT_FOLDER_NAMES,
+  localRecordsLayout,
+} from "@instrument-org/workspace/launch";
 import { dataHome } from "@instrument-org/workspace/work-folders";
 import fs from "node:fs";
 import path from "node:path";
@@ -28,7 +32,8 @@ import { createdWorkspacesDir, defaultWorkspacePath } from "./workspaces";
  * names nothing else marks as private, and the flavor's data folder in the
  * home folder (`~/.instrument` for the app people install); only the
  * folders in them that are the person's to view are shown, every chat's
- * work folder among them, which {@link userDataViewRule} names.
+ * work folder and the files sent to the open workspace's chats among them,
+ * which {@link userDataViewRule} names.
  */
 
 /**
@@ -36,6 +41,12 @@ import { createdWorkspacesDir, defaultWorkspacePath } from "./workspaces";
  * shown again. The deepest folder holding a file decides, and a tie refuses.
  */
 export interface ViewRule {
+  /**
+   * Local copies of a workspace's chats (`records/chats/` in its machine
+   * folder), where each chat's `attachments/`, what was sent to it, is
+   * viewable as it is in the workspace's `.instrument/chats/`.
+   */
+  chatCopies: readonly string[];
   refused: readonly string[];
   viewable: readonly string[];
   /**
@@ -56,19 +67,25 @@ const FOLD_CASE = process.platform === "darwin" || process.platform === "win32";
  * This computer's folders' rule: all of the app's data is refused, in its
  * own folder and in its home data folder, but the workspaces it keeps, the
  * default one and those made from developer settings, the workspace this process
- * has open wherever it is, and every chat's work folder.
+ * has open wherever it is, every chat's work folder, and what was sent to
+ * each chat of the open workspace in its machine folder's local copy.
  */
 export function userDataViewRule({
   home = dataHome(),
+  machineDir,
   userDataDir,
   workspaceDir,
 }: {
   home?: string;
+  /** The open workspace's machine folder, once it has one. */
+  machineDir?: string;
   userDataDir: string;
   workspaceDir: string | undefined;
 }): ViewRule {
   const homeData = homeDataLayout(home);
   return {
+    chatCopies:
+      machineDir === undefined ? [] : [localRecordsLayout(machineDir).chatsDir],
     refused: [userDataDir, homeData.dataDir],
     viewable: [
       defaultWorkspacePath(userDataDir),
@@ -148,7 +165,7 @@ export function isRefusedByName(
   let deepest: undefined | { length: number; refused: boolean };
   for (const [roots, refused] of [
     [rule.refused, true],
-    [rule.viewable, false],
+    [[...rule.viewable, ...attachmentsFolders(hostPath, rule)], false],
   ] as const) {
     for (const root of roots) {
       if (
@@ -187,23 +204,44 @@ export async function isRefusedFile(
   return real === null || isRefusedByName(real, rule);
 }
 
+/**
+ * The `attachments/` folder of a chat in a local copy of chats that a path
+ * is at or under: one name below the copy, then `attachments`.
+ */
+function attachmentsFolders(hostPath: string, rule: ViewRule): string[] {
+  return rule.chatCopies.flatMap((copy) => {
+    const root = opened(copy);
+    if (!isAtOrUnder(hostPath, root)) {
+      return [];
+    }
+    const [chat, folder] = hostPath.slice(root.length + 1).split(path.sep);
+    return chat &&
+      folder !== undefined &&
+      foldCase(folder) === foldCase(CHAT_FOLDER_NAMES.attachments)
+      ? [path.join(root, chat, folder)]
+      : [];
+  });
+}
+
 let cached: undefined | { key: string; rule: ViewRule };
 
 /** The rule for this process's own folder and open workspace. */
 function appViewRule(): ViewRule {
   const userData = getUserDataDir();
   let workspaceDir: string | undefined;
+  let machineDir: string | undefined;
   try {
-    workspaceDir = getResolvedWorkspace().path;
+    ({ machineDir, path: workspaceDir } = getResolvedWorkspace());
   } catch {
     // Not resolved yet: only the workspaces this computer's folder keeps are shown.
   }
-  const key = `${userData}\0${workspaceDir ?? ""}`;
+  const key = `${userData}\0${workspaceDir ?? ""}\0${machineDir ?? ""}`;
   if (cached?.key !== key) {
     cached = {
       key,
       rule: withRealPaths(
         userDataViewRule({
+          machineDir,
           userDataDir: userData,
           workspaceDir,
         }),
@@ -250,6 +288,7 @@ function withRealPaths(rule: ViewRule, machine: string): ViewRule {
     return [...new Set([root, realpathOr(root, fallback)])];
   };
   return {
+    chatCopies: rule.chatCopies.flatMap(real),
     refused: rule.refused.flatMap(real),
     viewable: rule.viewable.flatMap(real),
     work: rule.work.flatMap(real),

@@ -4,6 +4,7 @@ import {
   type SyntheticModelId,
 } from "@instrument-org/shared";
 import { renderDictatedForModel } from "@instrument-org/shared/dictated-text";
+import { splitPastedText } from "@instrument-org/shared/pasted-text";
 import {
   renderSkillMentionsAsText,
   skillMentionLabel,
@@ -22,6 +23,7 @@ import { appEventModelNote } from "../../model-text/notes/app-event-model-text";
 import { tabGroupModelNote } from "../../model-text/notes/group-layout-model-text";
 import { permissionAnswerModelNote } from "../../model-text/notes/permission-answer-model-text";
 import { projectMentionsModelNote } from "../../model-text/notes/project-model-text";
+import { printAnswerModelNote } from "../../model-text/notes/print-answer-model-text";
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
 import { signedInModelNote } from "../../model-text/notes/signed-in-model-text";
@@ -417,6 +419,14 @@ export namespace SessionMessage {
   export interface ModelNoteOptions {
     attachmentsDir?: string;
     /**
+     * Where this computer keeps the chats apart from the workspace folder,
+     * as the agent spells each: `folder` is the workspace's `.instrument/chats/`,
+     * which the agent is refused, and `local` the local copy it reads. A
+     * kept path under `folder` (every upload's, so an earlier build's agent
+     * reads it there) is named under `local`.
+     */
+    chatsCopy?: { folder: string; local: string };
+    /**
      * Told each note as it goes onto a user turn, for a reader that shows what
      * the model read of a part. Changes nothing about the messages.
      */
@@ -503,7 +513,13 @@ export namespace SessionMessage {
    */
   export function toUIMessages(
     messages: WithParts[],
-    { attachmentsDir, onNote, shellPath, workspaceRoot }: ModelNoteOptions = {},
+    {
+      attachmentsDir,
+      chatsCopy,
+      onNote,
+      shellPath,
+      workspaceRoot,
+    }: ModelNoteOptions = {},
   ): UIMessage[] {
     const stateNote = stateNotes({ shellPath });
     // A max-steps stop is recorded on the assistant message where the run
@@ -663,6 +679,9 @@ export namespace SessionMessage {
         // them in `<dictated>` tags, with a note below saying what that means.
         // A note's tag or `<user_message>` typed or pasted is shown as
         // `&lt;...&gt;`, so it reads as quoted rather than as the app's.
+        // A long paste, stored as `<pasted_text chars="N">`, is read in
+        // `<pasted_text>` tags where it was pasted, its words otherwise as
+        // they were.
         const hasDictation = parts.some(
           (part) =>
             part.type === "text" &&
@@ -672,11 +691,20 @@ export namespace SessionMessage {
           part.type === "text"
             ? {
                 ...part,
-                text: renderDictatedForModel(
-                  renderSkillMentionsAsText(
-                    neutralizeTags(part.text, ["user_message"]),
-                  ),
-                ),
+                text: splitPastedText(part.text)
+                  .map((segment) =>
+                    segment.type === "pasted"
+                      ? `\n<pasted_text>\n${neutralizeTags(segment.text, ["pasted_text", "user_message"])}\n</pasted_text>\n`
+                      : renderDictatedForModel(
+                          renderSkillMentionsAsText(
+                            neutralizeTags(segment.text, [
+                              "pasted_text",
+                              "user_message",
+                            ]),
+                          ),
+                        ),
+                  )
+                  .join(""),
               }
             : part,
         );
@@ -718,6 +746,7 @@ export namespace SessionMessage {
         for (const note of USER_TURN_NOTES) {
           const said = note(message.parts, {
             attachmentsDir,
+            chatsCopy,
             shellPath,
             stateNote,
             workspaceRoot,
@@ -889,7 +918,7 @@ const USER_TURN_NOTES = [
     const attachmentDescriptions = data.files
       .map(
         (file) =>
-          `- \`${neutralizeTags(file.agentPath ?? attachmentPathForModel(file.filePath, options), ["uploaded_files"])}\` (${formatBytes(file.size)})`,
+          `- \`${neutralizeTags(file.agentPath === undefined ? attachmentPathForModel(file.filePath, options) : inLocalCopy(file.agentPath, options), ["uploaded_files"])}\` (${formatBytes(file.size)})`,
       )
       .join("\n");
     const intro = data.picked
@@ -931,6 +960,7 @@ const USER_TURN_NOTES = [
   noted("appEvent", ({ data }) => appEventModelNote(data)),
   noted("permissionAnswer", ({ data }) => permissionAnswerModelNote(data)),
   noted("pageTakeover", ({ data }) => pageTakeoverModelNote(data)),
+  noted("printAnswer", ({ data }) => printAnswerModelNote(data)),
   noted("questionAnswer", ({ data }) => questionAnswerModelNote(data)),
   noted("messageSend", ({ data }) => messageSendModelNote(data)),
   noted("signedIn", ({ data }) => signedInModelNote(data)),
@@ -950,10 +980,20 @@ const USER_TURN_NOTES = [
   ),
 ];
 
+/** A kept path in the workspace folder's chats, named where this computer keeps them (`chatsCopy`). */
+function inLocalCopy(
+  agentPath: string,
+  { chatsCopy }: SessionMessage.ModelNoteOptions,
+): string {
+  return chatsCopy !== undefined && agentPath.startsWith(`${chatsCopy.folder}/`)
+    ? chatsCopy.local + agentPath.slice(chatsCopy.folder.length)
+    : agentPath;
+}
+
 /**
  * A stored attachment path as the model reads it, for a message written
  * before the path was kept as the shell spelled it (`agentPath`): an upload, stored relative
- * to the chat as `attachments/<name>`, at its full path in the record folder
+ * to the chat as `attachments/<message>/<name>` (`attachments/<name>` before), at its full path in the record folder
  * when that folder is given; a file kept by its place in the workspace, under
  * the workspace's root on this computer; a file attached where it lay in the
  * work folder as stored, relative to where the shell starts.

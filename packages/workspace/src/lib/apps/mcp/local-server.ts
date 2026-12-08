@@ -13,7 +13,7 @@ import { commandLineToolsEnv } from "../../command-line-tools-env";
 import { nodeBuildEnvFor, uvBuildEnvFor } from "../../tool-isolation-env";
 import { shellPathReady } from "../../login-shell-path";
 import { getWorkspaceConfig } from "../../workspace-config";
-import { macAppNamed } from "../../mac-apps/apps";
+import { macAppNamed } from "../../mac-apps/bundled-apps";
 import { appProgramPath } from "../app-program";
 import { appProgramLaunch } from "../catalog";
 import { type LocalMcpAppManifest } from "../manifest";

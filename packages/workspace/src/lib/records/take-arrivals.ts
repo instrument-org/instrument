@@ -1,5 +1,6 @@
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { chatGone } from "../chat-gone";
+import { installedRecordsCopier } from "../local-records/held-copies";
 import { recordChanged, recordMessageChanged } from "../record-changes";
 import { resolveChat } from "../record-folders";
 import { type Arrival, RecordArrivals } from "./arrivals";
@@ -41,6 +42,8 @@ async function takeGone(name: string): Promise<void> {
 }
 
 let running: RecordArrivals | undefined;
+/** Stops hearing the copier say it took in this device's files. */
+let stopHearingCopier: (() => void) | undefined;
 
 /**
  * Starts noticing another device's files in the workspace's chats folder
@@ -56,6 +59,7 @@ export async function startRecordArrivals({
   onError?: (error: unknown) => void;
 }): Promise<RecordArrivals> {
   running?.stop();
+  stopHearingCopier?.();
   const arrivals = new RecordArrivals({
     chatsDir,
     device,
@@ -65,6 +69,9 @@ export async function startRecordArrivals({
   });
   running = arrivals;
   await arrivals.start();
+  stopHearingCopier = installedRecordsCopier()?.onOwnChatFiles((files) => {
+    arrivals.ownArrived(files);
+  });
   return arrivals;
 }
 
@@ -72,6 +79,8 @@ export async function startRecordArrivals({
 export function stopRecordArrivals(): void {
   running?.stop();
   running = undefined;
+  stopHearingCopier?.();
+  stopHearingCopier = undefined;
 }
 
 /**

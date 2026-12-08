@@ -11,6 +11,10 @@ import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
  * each rebuilt from what the workspace keeps (the chats' records, every
  * device's activity log) whenever its tables' version changes.
  *
+ * The copier's process opens it too, for its own tables
+ * (`local-records/sent-positions.ts`); a write waits up to two seconds for
+ * the other process's to end.
+ *
  * Each module that keeps tables here makes them on first use
  * (`workspaceTables`), and keeps the version they were made under in `meta`
  * by its own name (`versionMatches`), so a change to one module's tables
@@ -30,11 +34,15 @@ let reported = false;
  * Opens the database at `file`, making it and its folder where they are
  * missing. A file SQLite says is no database it can read is moved aside
  * beside itself and the database made again, which loses nothing the
- * workspace does not hold: every table is rebuilt. Throws for any other failure
- * (another process holding a lock, a full disk), which leaves the file as it
- * is.
+ * workspace does not hold: every table is rebuilt; with `moveAside` false
+ * (another process than main's) it throws instead. Throws for any other
+ * failure (another process holding a lock, a full disk), which leaves the
+ * file as it is.
  */
-export function openWorkspaceDb(file: string): {
+export function openWorkspaceDb(
+  file: string,
+  { moveAside = true }: { moveAside?: boolean } = {},
+): {
   database: DatabaseSync;
   /** Where an unreadable file went, when one was moved aside. */
   movedAside?: string;
@@ -43,7 +51,7 @@ export function openWorkspaceDb(file: string): {
   try {
     return { database: open(file) };
   } catch (error) {
-    if (!isUnreadableFile(error)) {
+    if (!moveAside || !isUnreadableFile(error)) {
       throw error;
     }
   }
@@ -167,6 +175,7 @@ function open(file: string): DatabaseSync {
     database.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
+      PRAGMA busy_timeout = 2000;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
     `);
   } catch (error) {

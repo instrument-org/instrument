@@ -4,6 +4,7 @@ import {
   catalogEndpointNeedsClient,
   catalogEntryAppProgram,
   catalogEntryForApp,
+  catalogEntryScriptedApp,
   getAppCatalog,
   serviceManifestFields,
 } from "./catalog";
@@ -25,9 +26,11 @@ import {
 } from "./store";
 import { runAppTest } from "./test-app";
 import { bundledMacAppHere } from "./mac-app";
+import { describeLocalLaunch } from "./mcp/local-server";
 import { catalogWays } from "./ways";
 import { wayOfApp } from "./app-way";
 import {
+  appProgramWayIn,
   catalogKeyPlacement,
   catalogKeyWayIn,
   catalogSignInKind,
@@ -50,7 +53,8 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * next free slug (gmail, then gmail-2), for a second account; nothing that
  * is already there is written over. One of the Mac's own apps is set up on
  * the server the app ships for it, under the Mac app's own name, and waits
- * on the person's go-ahead like any server that runs here; on a computer
+ * on the person's go-ahead like any server that runs here, as a Mac app the
+ * directory has scripts for is once its steps are done; on a computer
  * that can't run it, as for a way in the directory cannot finish alone (an
  * API whose guide still has to be written), the answer is `agent`, which the
  * caller hands to the agent.
@@ -99,7 +103,8 @@ export async function setUpFromDirectory({
             }
           : directWay;
   const macApp =
-    way.kind === "mac-app" && entry.family === "apple"
+    (way.kind === "mac-app" && entry.family === "apple") ||
+    way.kind === "app-scripts"
       ? bundledMacAppHere(way.bundleId)
       : undefined;
   const name = macApp?.name ?? entry.name;
@@ -196,6 +201,34 @@ export async function setUpFromDirectory({
   }
   await appChanged(slug);
   return { kind: "set-up", slug };
+}
+
+/**
+ * The server on this computer that Connect on a service's own way in sets up
+ * and, once allowed, runs: what runs in the words the go-ahead is asked with
+ * (`describeLocalLaunch`), and whether it is a program inside the service's
+ * app, which nothing installs. Undefined for a service reached any other way,
+ * one of the Mac's own apps among them.
+ */
+export function catalogEntryLocalServer(
+  entry: AppCatalogEntry,
+): { inApp: boolean; runs: string } | undefined {
+  // The setup Connect writes, but for one of the Mac's own apps, which is
+  // written only with the app this computer runs. Nothing is said for a
+  // setup this build cannot read, which Connect cannot write either.
+  const { data: manifest } = AppManifestSchema.safeParse(
+    manifestFor(
+      entry,
+      catalogWayIn(entry),
+      serviceManifestFields(entry, { anotherAccount: false, web: false }),
+    ),
+  );
+  return manifest?.type === "mcp-local"
+    ? {
+        inApp: manifest.runtime === "app",
+        runs: describeLocalLaunch(manifest, entry.name),
+      }
+    : undefined;
 }
 
 /**
@@ -337,19 +370,22 @@ export async function switchWayIn(
 
 /**
  * The app on this computer as a way in to its service, where the directory
- * lists a server the app ships inside itself or serves while it runs.
+ * lists a server the app ships inside itself or serves while it runs, or
+ * has scripts for it.
  */
 function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
   const reach = catalogWays(entry).find((way) => way.id === "app")?.reach;
+  const scripted = catalogEntryScriptedApp(entry);
+  if (scripted !== undefined && reach === scripted.reach) {
+    return {
+      bundleId: scripted.bundleId,
+      kind: "app-scripts",
+      name: scripted.name,
+    };
+  }
   if (reach?.program !== undefined) {
     const inApp = catalogEntryAppProgram(entry);
-    return (
-      inApp && {
-        bundleId: inApp.bundleId,
-        kind: "app-program",
-        program: inApp.program,
-      }
-    );
+    return inApp && appProgramWayIn(inApp);
   }
   return reach?.endpoint === undefined
     ? undefined
@@ -381,7 +417,7 @@ function manifestFor(
     : way.kind === "local"
       ? {
           ...(way.args.length > 0 && { args: way.args }),
-          auth: { kind: "none" },
+          auth: serverAuth(way),
           ...(way.macApp !== undefined && { macApp: way.macApp }),
           package: way.package,
           runtime: way.runtime,
@@ -390,7 +426,7 @@ function manifestFor(
         }
       : way.kind === "app-program"
         ? {
-            auth: { kind: "none" },
+            auth: serverAuth(way),
             macApp: way.bundleId,
             package: way.program,
             runtime: "app",
@@ -430,6 +466,11 @@ function manifestFor(
                     type: "mcp-local",
                   }
                 : undefined;
+}
+
+/** What a server that runs on this machine takes: a key in the variable its way in names, or nothing. */
+function serverAuth({ envVar }: { envVar?: string }) {
+  return envVar === undefined ? { kind: "none" } : { envVar, kind: "env" };
 }
 
 /** Whether two setups reach a service the same way: kind, address, server package and sign-in. */

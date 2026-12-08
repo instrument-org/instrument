@@ -28,7 +28,7 @@ import {
 } from "../../lib/records/chat-records";
 import { writeDeviceFile } from "../../lib/records/device-file";
 import { newDeviceId } from "../../lib/records/device-id";
-import { workspaceLayout } from "../../lib/workspace-layout";
+import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type PermissionDecision } from "../../schemas/ask";
 import { chatDenials } from "../../lib/permissions/denials";
@@ -932,7 +932,8 @@ describe("permissions.answer", () => {
     ) {
       await writeDeviceFile({
         device,
-        devicesDir: workspaceLayout(getWorkspaceConfig().rootDir).devicesDir,
+        devicesDir: localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
+          .devicesDir,
         file: { name, platform: "darwin" },
       });
       if (device === owner().device) {
@@ -1316,7 +1317,9 @@ describe("permissions.answer", () => {
       await owner().catchUp(chatId);
       const [given] = await openAsks(chatId);
       const taken =
-        given?.kind === "question" || given?.kind === "pick"
+        given?.kind === "question" ||
+        given?.kind === "pick" ||
+        given?.kind === "print"
           ? undefined
           : given?.answered?.taken;
       expect(taken).toBe(false);

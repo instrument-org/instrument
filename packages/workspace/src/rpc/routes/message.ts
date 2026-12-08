@@ -72,6 +72,7 @@ const listWithParts = base
     const messages = await ChatReads.transcript({
       bytes: true,
       chatId,
+      promptly: true,
       sessionId,
     });
 
@@ -393,6 +394,7 @@ const liveFeed = base
       const read = (only?: Set<StoreId.Message>) =>
         ChatReads.transcript({
           chatId: input.id,
+          promptly: true,
           sessionId: input.sessionId,
           ...(only ? { only } : {}),
         })
@@ -456,6 +458,7 @@ const older = base
   .handler(async ({ errors, input }) => {
     const messages = await ChatReads.transcript({
       chatId: input.id,
+      promptly: true,
       sessionId: input.sessionId,
     })
       .map(withCopiesHere)
@@ -550,6 +553,7 @@ const liveWhole = base
         chatId: input.id,
         earlierVersions: true,
         only,
+        promptly: true,
         sessionId: input.sessionId,
       });
       if (messages.isErr()) {

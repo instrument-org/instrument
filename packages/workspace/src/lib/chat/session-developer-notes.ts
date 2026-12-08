@@ -2,7 +2,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import { chatAttachmentsDir } from "../chat-dir-utils";
 import { ChatReads } from "../chat-reads";
-import { chatDir } from "../record-folders";
+import { chatDir, shellChatsCopy } from "../record-folders";
 import { developerNotesWithBodies } from "../transcript/developer-notes";
 import { getWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
@@ -22,6 +22,7 @@ export function sessionDeveloperNotes({
   return ChatReads.developerHistory({ chatId, sessionId }).map((messages) =>
     developerNotesWithBodies(messages, {
       attachmentsDir: shellPath(chatAttachmentsDir(chatDir(chatId))),
+      chatsCopy: shellChatsCopy(),
       sessionId,
       shellPath,
       workspaceRoot: getWorkspaceConfig().rootDir,

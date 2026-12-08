@@ -37,6 +37,7 @@ export function ResizeHandle({
   getWidth,
   grows,
   label,
+  left,
   max,
   min,
   onReset,
@@ -60,6 +61,8 @@ export function ResizeHandle({
   grows: "left" | "right";
   /** Names the splitter; without one it is pointer-only and hidden from assistive tech. */
   label?: string;
+  /** Where it sits from its box's left, in layout px, for a place that is measured rather than a class. */
+  left?: number;
   max?: number;
   min?: number;
   onReset?: () => void;
@@ -235,6 +238,7 @@ export function ResizeHandle({
       )}
       onDoubleClick={onReset}
       onPointerDown={handlePointerDown}
+      style={left === undefined ? undefined : { left }}
       {...(isGrip
         ? {
             onPointerEnter: handleGripRest,

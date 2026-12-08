@@ -15,7 +15,6 @@ export function AttachedFilePreview({
   isSelected,
   mimeType,
   onClick,
-  onPutInMessage,
   onRemove,
   size,
   url,
@@ -27,8 +26,6 @@ export function AttachedFilePreview({
   isSelected?: boolean;
   mimeType?: string;
   onClick?: () => void;
-  /** For words pasted in as a file: takes the file away and puts the words in the message. */
-  onPutInMessage?: () => void;
   onRemove?: () => void;
   size?: number;
   url?: string;
@@ -57,7 +54,6 @@ export function AttachedFilePreview({
       isSelected={isSelected}
       label={filename}
       onClick={onClick}
-      onPutInMessage={onPutInMessage}
       onRemove={onRemove}
       tooltip={
         <div className="flex items-center gap-2">

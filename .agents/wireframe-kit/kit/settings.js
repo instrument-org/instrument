@@ -1,120 +1,175 @@
 // ---- Settings ---------------------------------------------------------------------
-// The Settings modal (studio-modals/settings-modal.tsx, components/settings/), measured
-// 2026-10-31 at 1280x800, its sections re-measured 2026-11-07: a 1200x720 sheet inset 40px over the dimmed window, "Settings"
-// centered over it and its × ringed in the corner; a 176px column of the search and the
-// tabs, then the open tab across the rest, its sections labeled over white cards of rows.
+// Settings as a page in a tab (settings-page.tsx, use-settings-tabs.ts, settings-tab-icons.ts,
+// field-keys.tsx, tab-location-row.tsx), filling a group's side card: the 40px row (the
+// sidebar toggle, bare back and forward, the gear and "Settings / <page>", the star, then
+// + and Show Side Panel), a 176px column of the search and the pages in ruled groups, and
+// the page in a 720px column, its title over sections of white cards.
+// Measured 2026-12-08 off settings (General). The other pages are measured from their
+// components, which no state reaches: general-section.tsx, providers-section.tsx,
+// instrument-account-card.tsx, plan-accounts-card.tsx, chatgpt-account-card.tsx,
+// claude-account-card.tsx, grok-account-card.tsx, permissions-section.tsx, folder-row.tsx,
+// memory-section.tsx.
 
-/** The tabs in the sidebar's order (use-settings-tabs.ts): [name, icon]. Developer shows in developer mode. */
-const SETTINGS_TABS = [
-  ["General", "faders-horizontal"],
-  ["Account", "user-circle"],
-  ["Providers", "cpu"],
-  ["Memory", "fingerprint"],
-  ["Permissions", "lock-key"],
-  ["Skills", "cube"],
-  ["Storage", "hard-drives"],
-  ["Activity", "pulse"],
+/** The pages in the column's groups (use-settings-tabs.ts), each [name, icon]; Developer joins the last group in developer mode. */
+const SETTINGS_GROUPS = [
+  [
+    ["General", "faders-horizontal"],
+    ["Dictation", "microphone"],
+  ],
+  [
+    ["Account", "user-circle"],
+    ["AI providers", "cpu"],
+    ["Apps", "shapes"],
+    ["Memory", "fingerprint"],
+    ["Skills", "cube"],
+  ],
+  [
+    ["Permissions", "shield-check"],
+    ["History", "clock-counter-clockwise"],
+    ["Storage", "hard-drives"],
+  ],
+  [
+    ["Support", "question"],
+    ["About", "info"],
+  ],
 ];
 
 /**
- * Settings open over the window (pass it as appWindow's `over`): `on` is the tab shown,
- * `body` what it shows (settingsGeneral() and the others below, or sections of your
- * own), `dev` adds Developer in its blue, `search` types into the search, `extra` adds
- * tabs a proposal brings as [name, icon].
+ * Settings as a side (pass it as appWindow's `body`): `on` is the page shown and named
+ * in the row, `body` what it shows (settingsGeneral() and the others below, or a
+ * proposal's own), `dev` adds Developer in its blue, `search` types into the search,
+ * `extra` adds pages a proposal brings as [name, icon] to the last group. `toggle`
+ * false leaves the sidebar toggle out; `panel` takes Show Side Panel away while the
+ * panel shows.
  */
-const settingsSheet = ({ on = "General", body, dev = false, search = "", extra = [] } = {}) =>
-  `<div class="absolute inset-0 z-40 bg-black/25">
-    <div class="absolute inset-10 flex flex-col overflow-hidden rounded-3xl bg-[light-dark(#fafaf9,#1c1a18)] shadow-2xl ring-1 ring-black/5">
-      <div class="relative flex h-11 shrink-0 items-center justify-center text-[15px] font-medium">Settings<span class="absolute top-3 right-4 grid size-10 place-items-center rounded-xl bg-card text-foreground/70 shadow-xs ring-1 ring-border"><i class="ph ph-x text-[16px]"></i></span></div>
-      <div class="flex min-h-0 flex-1">
-        <div class="flex w-[200px] shrink-0 flex-col gap-1 px-3">
-          <div class="mb-1 flex h-8 items-center gap-2 rounded-lg bg-card px-2.5 text-sm ${search ? "text-foreground ring-2 ring-foreground/15" : "text-muted-foreground"}"><i class="ph ph-magnifying-glass text-[15px] text-muted-foreground"></i>${search || "Search"}</div>
-          ${[...SETTINGS_TABS, ...extra, ...(dev ? [["Developer", "wrench"]] : [])]
-            .map(
-              ([name, icon]) =>
-                `<div class="flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-sm ${name === on ? "bg-foreground/8 font-medium" : ""} ${name === "Developer" ? "text-blue-600" : ""}"><i class="ph ph-${icon} text-[16px] ${name === "Developer" ? "" : "text-foreground/75"}"></i>${name}</div>`,
-            )
-            .join("")}
-        </div>
-        <div class="min-w-0 flex-1 overflow-hidden pt-5 pr-9 pb-6 pl-3">${body ?? settingsGeneral()}</div>
-      </div>
+const settingsSide = ({ on = "General", body, dev = false, search = "", extra = [], toggle = true, panel = false } = {}) => {
+  const groups = SETTINGS_GROUPS.map((g, i) => (i === SETTINGS_GROUPS.length - 1 ? [...g, ...extra, ...(dev ? [["Developer", "wrench"]] : [])] : g));
+  const row = `
+    <div class="flex h-10 shrink-0 items-center gap-1.5 bg-background pr-1.5">
+      ${toggle ? `<span class="flex shrink-0 items-center pr-1 pl-1.5">${sidebarToggle}</span>` : `<span class="w-1.5"></span>`}
+      <span class="flex shrink-0 items-center gap-0.5">${headGlyph("arrow-left")}${headGlyph("arrow-right", { dim: true })}</span>
+      <span class="flex h-8 shrink-0 items-center gap-1.5 px-1 text-sm"><i class="ph ph-gear text-[16px] text-muted-foreground"></i><span class="-mx-1 flex items-center"><span class="px-1 py-0.5 text-muted-foreground">Settings</span><span class="mx-0.5 text-foreground/30">/</span><span class="px-1 font-medium">${on}</span></span></span>
+      ${headGlyph("star")}
+      <span class="flex-1"></span>
+      <span class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${panel ? "" : panelToggle}</span>
+    </div>`;
+  const field = `<div class="relative flex h-8 shrink-0 items-center gap-2 rounded-lg bg-linear-to-b from-white to-[#fafaf9] pr-2 pl-2.5 text-sm shadow-sm"><i class="ph ph-magnifying-glass text-[16px] text-muted-foreground"></i><span class="min-w-0 flex-1 truncate ${search ? "text-foreground" : "text-muted-foreground"}">${search || "Search"}</span>${search ? "" : `<span class="inline-flex h-4.5 items-center rounded-[4px] bg-foreground/[0.04] px-1 text-[11px] font-medium text-muted-foreground ring-1 ring-foreground/[0.06]">⌘F</span>`}</div>`;
+  const nav = groups
+    .map((g) =>
+      g
+        .map(
+          ([name, icon]) =>
+            `<div class="flex h-8 items-center gap-2 rounded-lg px-2 text-sm ${name === on ? "bg-foreground/8 font-medium" : ""} ${name === "Developer" ? "text-blue-600" : ""}"><i class="ph ph-${icon} text-[16px]"></i>${name}</div>`,
+        )
+        .join(""),
+    )
+    .join(`<div class="mx-2 my-1.5 h-px bg-border"></div>`);
+  return `
+  <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    ${row}
+    <div class="flex min-h-0 flex-1 bg-background">
+      <div class="flex w-44 shrink-0 flex-col gap-2 border-r border-border/60 px-3 py-3">${field}<div class="flex flex-col gap-0.5">${nav}</div></div>
+      <div class="min-w-0 flex-1 overflow-hidden"><div class="mx-auto flex max-w-4xl flex-col gap-4 p-6">${body ?? settingsGeneral()}</div></div>
     </div>
   </div>`;
+};
 
-/** A tab's head where it has one (Memory, Permissions): its name over what it is for. */
+/** A page's head (the h3 every section draws first): its name, and under it what it is for where the page has a line. */
 const settingsHead = (title, line = "") =>
-  `<div class="mb-6"><div class="text-base font-semibold">${title}</div>${line ? `<p class="mt-1 text-sm text-muted-foreground">${line}</p>` : ""}</div>`;
+  `<div class="space-y-1.5"><div class="text-base font-semibold">${title}</div>${line ? `<p class="text-sm text-muted-foreground">${line}</p>` : ""}</div>`;
 
-/** A section (SettingsSection): its label (14px medium, muted) with `right` (buttons) at its end, over `inner` (settingsCard). */
-const settingsSection = (label, inner, { right = "" } = {}) =>
-  `<div class="mb-4"><div class="mb-3 flex min-h-8 items-center gap-2"><span class="flex-1 text-sm font-medium text-muted-foreground">${label}</span>${right}</div>${inner}</div>`;
+/** A section (SettingsSection): its label, 14px medium and muted, with `right` (buttons) at its end, over `inner` (settingsCard). `tight` sets them 8px apart, as Permissions does. */
+const settingsSection = (label, inner, { right = "", tight = false } = {}) =>
+  `<div class="${tight ? "space-y-2" : "space-y-3"}"><div class="flex min-h-5 items-center justify-between gap-2"><span class="text-sm font-medium text-muted-foreground">${label}</span>${right ? `<span class="flex shrink-0 gap-2">${right}</span>` : ""}</div>${inner}</div>`;
 
-/** A white card of rows, divided by hairlines when `divided`. */
-const settingsCard = (rows, { divided = false } = {}) =>
-  `<div class="overflow-hidden rounded-xl border border-border bg-card ${divided ? "divide-y divide-border" : "py-1"}">${rows.join("")}</div>`;
+/** A white card (ui/card.tsx with p-4) of rows 20px apart (`apart` for 40px, as the cards of switch rows are), or a list of hairline-divided rows on a bordered ground with `divided`, as Permissions draws its places. */
+const settingsCard = (rows, { divided = false, apart = false } = {}) =>
+  divided
+    ? `<div class="divide-y divide-border overflow-hidden rounded-lg border border-border">${rows.join("")}</div>`
+    : `<div class="flex flex-col ${apart ? "gap-10" : "gap-5"} rounded-xl bg-card p-4 text-card-foreground shadow-sm">${rows.join("")}</div>`;
 
 /**
  * A row in a card: an optional `icon` (a Phosphor name drawn in a 36px brand tile with
- * `tile`, else on a 28px muted tile as Permissions' places are, or finished HTML), its `title` over its `line` (and `sub`,
- * a third quiet line), and `end` at the right (a button, a toggle, a selectBox).
+ * `tile`, else on a 28px muted tile as Permissions' places are, or finished HTML), its
+ * `title` over its `line`, and `end` at the right (a button, a toggle, a selectBox).
+ * `top` sets the end against the title, as a switch row does. `divided` rows pad
+ * themselves 12px, as the rows of a divided card do.
  */
-const settingsRow = ({ title, line = "", sub = "", icon = "", tile = false, end = "", dim = false } = {}) => {
+const settingsRow = ({ title, line = "", icon = "", tile = false, end = "", top = false, divided = false, dim = false } = {}) => {
   const ico = !icon
     ? ""
     : icon.startsWith("<")
-      ? icon
+      ? `<span class="flex w-7 shrink-0 justify-center">${icon}</span>`
       : tile
         ? `<span class="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-600 text-white"><i class="ph ph-${icon} text-[20px]"></i></span>`
         : `<span class="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><i class="ph ph-${icon} text-[16px]"></i></span>`;
-  return `<div class="flex items-center gap-3.5 px-4 py-3 ${dim ? "opacity-50" : ""}">${ico}<div class="min-w-0 flex-1 space-y-0.5"><div class="text-sm font-medium">${title}</div>${line ? `<div class="text-xs text-muted-foreground">${line}</div>` : ""}${sub ? `<div class="mt-1.5 text-xs">${sub}</div>` : ""}</div>${end}</div>`;
+  return `<div class="flex ${top ? "items-start" : "items-center"} ${divided ? "gap-3 p-3" : tile ? "gap-3.5" : "justify-between gap-4"} ${dim ? "opacity-50" : ""}">${ico}<div class="min-w-0 flex-1 ${top ? "space-y-1" : "space-y-0.5"}"><div class="text-sm ${divided ? "" : top ? "font-medium" : "leading-none font-medium"}">${title}</div>${line ? `<div class="truncate text-xs text-muted-foreground">${line}</div>` : ""}</div>${end}</div>`;
 };
 
-/** The zoom stepper General draws: −, the percent, +. */
+/** The zoom stepper General draws: −, the percent, +, on a raised white ground. */
 const zoomStepper = (pct = 100) =>
-  `<span class="inline-flex h-9 shrink-0 items-center overflow-hidden rounded-lg border border-border bg-card text-sm shadow-xs"><span class="grid h-full w-9 place-items-center border-r border-border"><i class="ph ph-minus text-[14px]"></i></span><span class="px-2.5 tabular-nums">${pct}%</span><span class="grid h-full w-9 place-items-center border-l border-border"><i class="ph ph-plus text-[14px]"></i></span></span>`;
+  `<span class="inline-flex h-9 shrink-0 items-stretch divide-x divide-border overflow-hidden rounded-lg bg-card text-sm shadow-sm"><span class="grid w-9 place-items-center text-muted-foreground"><i class="ph ph-minus text-[14px]"></i></span><span class="grid min-w-12 place-items-center px-2 font-medium tabular-nums">${pct}%</span><span class="grid w-9 place-items-center text-muted-foreground"><i class="ph ph-plus text-[14px]"></i></span></span>`;
 
-/** General as built: Interface, Notifications, Dictation, About. `version` names the build. */
-const settingsGeneral = ({ version = "2.0.0-beta.134", notify = false, mic = false } = {}) =>
+/** General as built: Interface, Browser, Notifications, Chats. `notify` draws notifications once allowed (no Allow button). */
+const settingsGeneral = ({ notify = false } = {}) =>
+  settingsHead("General") +
   settingsSection(
     "Interface",
     settingsCard([
       settingsRow({ title: "Theme", line: "Choose your preferred color scheme.", end: selectBox("Light", { icon: "sun" }) }),
-      settingsRow({ title: "Zoom", line: "Scale the interface. Independent of web view zoom.", end: zoomStepper() }),
+      settingsRow({ title: "Zoom", line: "Scale the app. Websites have their own zoom.", end: zoomStepper() }),
     ]),
   ) +
-  settingsSection("Notifications", settingsCard([settingsRow({ icon: "bell", tile: true, title: "Know when it's done", line: "Get a notification when a task finishes or needs you.", end: notify ? toggle(true) : button("Allow", { tone: "brand", size: "sm", round: true, cls: "px-5" }) })])) +
-  settingsSection("Dictation", settingsCard([settingsRow({ icon: "microphone", tile: true, title: "Microphone access", line: "Needed for dictation.", end: mic ? toggle(true) : button("Allow", { tone: "brand", size: "sm", round: true, cls: "px-5" }) })])) +
   settingsSection(
-    "About",
-    settingsCard([settingsRow({ title: `Version ${version}`, line: "Instrument is up to date.", sub: "Release notes", end: button("Check for updates", { tone: "outline" }) })]) +
-      `<div class="mt-3 space-y-3 rounded-xl border border-border bg-muted/30 p-4"><div class="space-y-1"><div class="text-sm font-medium">Open source</div><p class="text-xs text-muted-foreground">Instrument is open source and free to use. View the source on GitHub, or tell us about something that isn't working. It also comes with programs from other projects, and you can read their licenses here.</p></div><div class="flex flex-wrap gap-2">${button("View source on GitHub", { tone: "outline", size: "sm" })}${button("Send feedback", { tone: "outline", size: "sm" })}${button("Third-party licenses", { tone: "outline", size: "sm" })}</div></div>`,
-  );
+    "Browser",
+    settingsCard([
+      settingsRow({ title: "Search engine", line: "Words you type in the address field are searched here.", end: selectBox("Google") }),
+      settingsRow({ title: "Suggest searches", line: "What you type in the address field goes to Google as you type, so it can suggest searches.", end: toggle(true) }),
+    ]),
+  ) +
+  settingsSection(
+    "Notifications",
+    (notify ? "" : settingsCard([settingsRow({ icon: "bell-simple", tile: true, title: "Notify when tasks finish", line: "Get a notification when a task finishes or needs you.", end: button("Allow", { tone: "brand", size: "sm", round: true, cls: "px-5" }) })])) +
+      `<div class="${notify ? "" : "mt-3"}">${settingsCard([
+        settingsRow({ top: true, title: "Alert when a chat needs you", line: "The Dock icon bounces when a chat asks you something while you’re in another app.", end: toggle(true) }),
+        settingsRow({ top: true, title: "Badge the app icon", line: "The Dock icon shows how many chats are waiting for your answer.", end: toggle(true) }),
+      ], { apart: true })}</div>`,
+  ) +
+  settingsSection("Chats", settingsRow({ top: true, title: "Suggest a next message", line: "After each reply, Instrument suggests what you might say next. It adds a little to your AI usage.", end: toggle(true) }));
 
 /**
- * Providers as built: Instrument first, then the AI subscriptions. Signed out, Instrument
- * offers what the server's offer says (a trial here, on the brand's tint); `signedIn`
- * names the account, its plan and email, with Account. `connected` names the
- * subscriptions already in use.
+ * AI providers as built (providers-section.tsx): Instrument first, then ChatGPT, Claude
+ * and Grok, each a white card. Signed out, Instrument offers what the server's offer
+ * says (a trial here, on the brand's tint); `signedIn` names the account, its plan and
+ * email, with Account. `connected` names the subscriptions already signed in.
  */
-const settingsProviders = ({ signedIn = false, connected = [], plan = "Pro", email = "mac-user@example.com" } = {}) =>
-  settingsSection(
-    "AI providers",
-    `<div class="flex flex-col gap-3">${[
-      [brand("instrumentglyph", "size-5"), signedIn ? `Instrument account ${badge(plan)}` : "Try Instrument free", signedIn ? email : "Sign in with Google for 7 days free. No card needed.", signedIn ? button("Account", { tone: "outline" }) : button("Start free trial", { tone: "brand" }), true],
-      [brand("openai", "size-5"), "ChatGPT account", "Pay for ChatGPT Plus or Pro? Use it here.", connected.includes("ChatGPT") ? badge("Connected", { tone: "brand" }) : button("Continue with ChatGPT")],
-      [brand("claude", "size-5 grayscale brightness-0"), "Claude account", "Pay for a Claude plan? Use it here.", connected.includes("Claude") ? badge("Connected", { tone: "brand" }) : button("Continue with Claude")],
-      [brand("grok", "size-5"), "Grok account", "Use your eligible Grok or X subscription here.", connected.includes("Grok") ? badge("Connected", { tone: "brand" }) : button("Continue with Grok")],
-    ]
-      .map(
-        ([m, title, line, end, lead]) =>
-          `<div class="flex items-start gap-4 rounded-xl p-4 shadow-sm ${lead && !signedIn ? "border border-brand-200 bg-brand-50" : "bg-card"}"><span class="flex min-w-0 flex-1 items-start gap-3"><span class="grid size-8 shrink-0 place-items-center">${m}</span><span class="min-w-0 flex-1 space-y-1"><span class="flex items-center gap-2 font-medium">${title}</span><span class="block truncate text-sm text-muted-foreground">${line}</span></span></span>${end}</div>`,
-      )
-      .join("")}</div>`,
-    { right: button("Add provider", { icon: "plus" }) },
+const settingsProviders = ({ signedIn = false, connected = [], plan = "Pro", email = "mac-user@example.com" } = {}) => {
+  const card = (mark, title, line, end, lead = false) =>
+    `<div class="flex items-start gap-4 rounded-xl p-4 shadow-sm ${lead ? "border border-brand-200 bg-brand-50" : "bg-card"}"><span class="flex min-w-0 flex-1 items-start gap-3"><span class="flex h-6 w-8 shrink-0 items-center justify-center">${mark}</span><span class="min-w-0 flex-1 space-y-1"><span class="flex items-center gap-2 font-medium">${title}</span><span class="block truncate text-sm text-muted-foreground">${line}</span></span></span>${end}</div>`;
+  const plan_ = (mark, name, empty) =>
+    connected.includes(name)
+      ? card(mark, `${name} account`, `mac-user@example.com`, button("Manage usage", { tone: "outline" }))
+      : card(mark, `${name} account`, empty, button("Sign in"));
+  return (
+    settingsHead("AI providers") +
+    settingsSection(
+      "AI providers",
+      `<div class="flex flex-col gap-3">${[
+        signedIn
+          ? card(brand("instrumentglyph", "size-5"), `Instrument account ${badge(plan)}`, email, button("Account", { tone: "outline" }))
+          : card(brand("instrumentglyph", "size-5"), "Try Instrument free", "Sign in with Google for 7 days free. No card needed.", button("Start free trial", { tone: "brand" }), true),
+        plan_(brand("openai", "size-5"), "ChatGPT", "Pay for ChatGPT Plus or Pro? Use it here."),
+        plan_(brand("claude", "size-5 grayscale brightness-0"), "Claude", "Pay for a Claude plan? Use it here."),
+        plan_(brand("grok", "size-5"), "Grok", "Use your eligible Grok or X subscription here."),
+      ].join("")}</div>`,
+      { right: button("Add provider", { icon: "plus" }) },
+    )
   );
+};
 
-/** Permissions as built: the head, then Folders, each with its path and how it is answered. `answers` sets a folder's answer by name. */
+/** Permissions as built: the head, then Folders, each place with its path and how it is answered, Apps, and Folders every chat can use folded. `answers` sets a place's answer by name. */
 const settingsPermissions = ({ answers = {} } = {}) =>
+  `<div class="flex flex-col gap-6">` +
   settingsHead("Permissions", "Instrument asks you in a chat the first time it needs a folder or an app. You can change your answer here anytime.") +
   settingsSection(
     "Folders",
@@ -125,13 +180,14 @@ const settingsPermissions = ({ answers = {} } = {}) =>
         ["Downloads", "folder", "mac-user › Downloads"],
         ["iCloud Drive", "cloud", ""],
         ["Drives you plug in", "hard-drive", "/Volumes"],
-        ["Other apps’ files", "folders", "mac-user/Library"],
+        ["Other apps’ files", "folder", "mac-user/Library"],
         ["Photos library", "images", "mac-user/Pictures/Photos Library.photoslibrary"],
         ["Music and TV libraries", "music-notes", "mac-user/Music/Music, mac-user/Music/iTunes, mac-user/Movies/TV"],
         ["Passwords and keys", "key", "Folders like .ssh ask first. Your browsers and Keychain stay closed."],
       ].map(([name, icon, path]) =>
         settingsRow({
-          icon: icon === "folder" ? `<span class="grid size-7 place-items-center">${fileMark("folder", "text-[22px]")}</span>` : icon === "folders" ? `<span class="grid size-7 place-items-center">${fileMark("folder", "text-[22px]")}</span>` : icon,
+          divided: true,
+          icon: icon === "folder" ? fileMark("folder", "text-[22px]") : icon,
           title: name,
           line: path,
           end: selectBox(answers[name] || "Ask first", { w: 112 }),
@@ -139,13 +195,15 @@ const settingsPermissions = ({ answers = {} } = {}) =>
       ),
       { divided: true },
     ),
-    { right: button("Add folder…", { icon: "plus", size: "sm", tone: "outline" }) + `<span class="grid size-8 shrink-0 place-items-center rounded-lg border border-[light-dark(#0000000d,#ffffff1a)] text-muted-foreground"><i class="ph ph-dots-three text-[16px]"></i></span>` },
-  );
+    { right: button("Add folder…", { icon: "plus", size: "sm", tone: "outline" }) + `<span class="grid size-8 shrink-0 place-items-center rounded-lg border border-[light-dark(#0000000d,#ffffff1a)] text-muted-foreground"><i class="ph ph-dots-three text-[16px]"></i></span>`, tight: true },
+  ) +
+  `<div class="space-y-2"><div class="text-sm font-medium text-muted-foreground">Apps</div><p class="text-sm text-muted-foreground">Instrument hasn’t asked to control any apps yet.</p></div>` +
+  `<div class="flex items-center gap-1 text-sm font-medium text-muted-foreground"><i class="ph ph-caret-right text-[14px]"></i>Folders every chat can use</div>` +
+  `</div>`;
 
-/** Memory with nothing in it, as built. */
+/** Memory with nothing in it, as built: the head, then the dashed offer to import. */
 const settingsMemory = () =>
-  settingsHead("Memory", "What Instrument knows about you. Each memory is a file in your Memory folder, so you can open one to read or change it.") +
-  settingsSection(
-    `<span class="text-foreground">Memories</span>`,
-    `<div class="flex flex-col items-center gap-1 rounded-xl border border-border px-6 py-10 text-center"><span class="mb-2 flex gap-1.5">${["openai", "claude", "googlegemini", "grok"].map((k) => brand(k, "size-4")).join("")}</span><span class="text-sm font-medium">Instrument hasn’t remembered anything yet</span><span class="max-w-sm text-[13px] text-muted-foreground">It remembers things as you chat. You can also bring in what ChatGPT, Claude, Gemini, or another AI already knows about you.</span><span class="mt-3">${button("Import from another AI", { tone: "outline", size: "sm" })}</span></div>`,
-  );
+  `<div class="space-y-4">` +
+  `<div class="flex min-h-8 items-center gap-3"><div class="min-w-0 flex-1"><div class="text-base font-semibold">Memory</div><p class="mt-0.5 text-sm text-muted-foreground">What Instrument remembers about you, one file each in your Memory folder.</p></div></div>` +
+  `<div class="flex flex-col items-center rounded-lg border border-dashed border-border px-6 py-10 text-center"><p class="text-sm font-medium">No memories yet</p><p class="mt-1 max-w-sm text-sm text-muted-foreground">Instrument remembers things as you chat.</p><span class="mt-4">${button("Import from another AI", { tone: "outline", size: "sm" })}</span></div>` +
+  `</div>`;

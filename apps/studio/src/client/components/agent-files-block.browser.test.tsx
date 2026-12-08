@@ -1,3 +1,4 @@
+import type * as RPCClient from "@/client/rpc/client";
 import { ariaSnapshot } from "@/tests/aria-snapshot";
 import { renderInBrowser } from "@/tests/render-browser";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
@@ -33,6 +34,25 @@ vi.mock("@/client/hooks/use-computers-holding", () => ({
         .map((filePath) => [filePath, "Other Mac"]),
     ),
 }));
+// The main process keeps no drawing's picture, so a drawing is exported here.
+vi.mock("@/client/rpc/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof RPCClient>();
+  const drawingRoutes: Record<PropertyKey, unknown> = {
+    drawingPicture: { call: () => Promise.resolve(null) },
+    keepDrawingPicture: { call: () => Promise.resolve() },
+  };
+  const files = new Proxy(actual.rpcClient.files, {
+    get: (target, key, receiver) =>
+      drawingRoutes[key] ?? Reflect.get(target, key, receiver),
+  });
+  return {
+    ...actual,
+    rpcClient: new Proxy(actual.rpcClient, {
+      get: (target, key, receiver) =>
+        key === "files" ? files : Reflect.get(target, key, receiver),
+    }),
+  };
+});
 vi.mock("@/client/lib/computer-file-url", () => ({
   getComputerFileUrl: ({ hostPath }: { hostPath: string }) =>
     `http://files.example.test${hostPath}`,

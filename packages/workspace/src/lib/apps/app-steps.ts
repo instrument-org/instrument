@@ -62,3 +62,32 @@ export async function appSteps(
     ? all.filter((each) => each.index >= way.before)
     : before;
 }
+
+/** How long a look at an app's steps after a failed call may take. */
+const AFTER_FAILED_CALL_MS = 30_000;
+
+/**
+ * Looks at a connected app's steps again after a call to it failed, for the
+ * call's failure path to run before it reports the failure. A step undone
+ * again (the app quit, its setting turned off) puts the app back on its
+ * steps, where its card asks for them, and that step's words are returned.
+ * Undefined for an app that stays connected, was not connected, or has no
+ * steps; a look that fails changes nothing.
+ */
+export async function stepUndoneAfterFailedCall(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  if ((await readConnection(slug))?.status !== "connected") {
+    return undefined;
+  }
+  const deadline = AbortSignal.timeout(AFTER_FAILED_CALL_MS);
+  const states = await appSteps(
+    slug,
+    signal ? AbortSignal.any([signal, deadline]) : deadline,
+  ).catch(() => undefined);
+  if ((await readConnection(slug))?.status === "connected") {
+    return undefined;
+  }
+  return states?.find((each) => each.state === "next")?.step.text;
+}

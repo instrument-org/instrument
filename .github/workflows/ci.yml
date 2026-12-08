@@ -130,13 +130,14 @@ jobs:
 
   # Its own job so the Chromium download never sits in front of everything else,
   # and so a flake here reads as a browser failure rather than as the whole
-  # check being red.
+  # check being red. Sharded like the unit suites: one runner takes about ten
+  # minutes for the whole browser project.
   browser:
     env:
       # Workspace-local rather than the default `~/.cache/ms-playwright`, so the
       # cache step below can restore it by path.
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
-    name: Browser Tests
+    name: Browser Tests (${{ matrix.shard }}/${{ matrix.shards }})
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -145,29 +146,58 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+      # Keyed on the Playwright version, which decides the Chromium build.
+      - id: browser-version
+        name: Read the Playwright version
+        run: echo "playwright=$(node -p "require('./apps/studio/node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      # Restored here and saved below even when a test fails, since
+      # actions/cache saves only after a job that passed.
       - id: browser-cache
-        name: Cache Chromium
-        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        name: Restore Chromium
+        uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
         with:
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser-version.outputs.playwright }}
           path: ${{ github.workspace }}/.playwright-browsers
-      # The shared libraries Chromium links against are installed into the
-      # runner, not into the cached directory, so this runs on a cache hit too.
-      - name: Install Chromium system dependencies
-        run: pnpm --filter @instrument-org/studio exec playwright install-deps chromium
       - if: steps.browser-cache.outputs.cache-hit != 'true'
         name: Install Chromium
         run: pnpm --filter @instrument-org/studio exec playwright install chromium
-      - run: pnpm --filter @instrument-org/studio run test:browser
+      - if: steps.browser-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && matrix.shard == 1
+        name: Save Chromium
+        uses: actions/cache/save@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
+          path: ${{ github.workspace }}/.playwright-browsers
+      # The shared libraries Chromium links against live on the runner, not in
+      # the cached directory. The runner image has them all, so apt (minutes
+      # when the Ubuntu mirrors are slow) runs only when ldd finds one missing.
+      # That leaves out the extra fonts install-deps adds (CJK, Thai, Unifont),
+      # which no browser test renders.
+      - name: Install Chromium system dependencies
+        run: |
+          binaries=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f \( -name chrome -o -name chrome-headless-shell \) 2>/dev/null || true)
+          missing=$(echo "$binaries" | xargs -r ldd | grep 'not found' | sort -u || true)
+          if [ -n "$binaries" ] && [ -z "$missing" ]; then
+            echo "Every library Chromium links against is installed:"
+            echo "$binaries"
+            exit 0
+          fi
+          echo "Missing libraries:${missing:- no Chromium binary to check}"
+          pnpm --filter @instrument-org/studio exec playwright install-deps chromium
+      - run: pnpm --filter @instrument-org/studio run test:browser --shard=${{ matrix.shard }}/${{ matrix.shards }}
       - if: ${{ !cancelled() }}
         name: Upload failure screenshots
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           if-no-files-found: ignore
-          name: browser-test-failures-${{ github.run_attempt }}
+          name: browser-test-failures-${{ matrix.shard }}-${{ github.run_attempt }}
           path: |
             apps/studio/.vitest/attachments
           retention-days: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+        shards: [3]
 
   # What this push to main changed against the run before it: tests newly
   # failing, with the commits between the two, and jobs green again. Silent
@@ -208,6 +238,8 @@ name: CI
 
 on:
   pull_request: ~
+  # Runs a branch's checks without a pull request: `gh workflow run ci.yml --ref <branch>`.
+  workflow_dispatch: ~
   push:
     branches:
       - main

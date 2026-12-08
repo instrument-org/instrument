@@ -126,6 +126,9 @@
           // The side panel's rows are context-menu triggers too, and the one for the
           // workspace's folder has the crumb's name, with the panel's sections before it.
           if (trigger.closest('aside[aria-label="Side Panel"]')) continue;
+          // So are a strip's tabs and the sidebar's group rows, where a tab or a group
+          // named after the workspace's folder has other tabs and groups before it.
+          if (trigger.closest('[role=tablist], nav[aria-label="Tab groups"]')) continue;
           const row = trigger.parentElement;
           const own = [...(row?.children ?? [])].find((child) => squash(child.textContent) === rootCrumb);
           let node = own;

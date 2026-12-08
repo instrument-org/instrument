@@ -3,10 +3,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { icloudPlaceholder } from "../test/helpers/icloud-placeholder";
 import { withTempDir } from "../test/helpers/temp-dir";
 import {
   CachedReads,
   keptByNameOnly,
+  placeholderFileSize,
   readBytes,
   readHead,
   readLinesFrom,
@@ -55,6 +57,21 @@ describe("keptByNameOnly", () => {
       size: 64,
     });
     expect(keptByNameOnly(stats, "darwin")).toBe(false);
+  });
+});
+
+describe("placeholderFileSize", () => {
+  it("reads the size of the file a placeholder stands for", () => {
+    // `plutil -convert binary1` of a placeholder's keys, as macOS writes them.
+    const fromPlutil = Buffer.from(
+      "YnBsaXN0MDDTAQIDBAUGXxAQTlNVUkxGaWxlU2l6ZUtleVxOU1VSTE5hbWVLZXlfEBhOU1VSTEZpbGVSZXNvdXJjZVR5cGVLZXkSB1vNFV8QL3NldHRpbmdzLjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmLmpzb25sXxAcTlNVUkxGaWxlUmVzb3VyY2VUeXBlUmVndWxhcggPIi9KT4EAAAAAAAABAQAAAAAAAAAHAAAAAAAAAAAAAAAAAAAAoA==",
+      "base64",
+    );
+
+    expect(placeholderFileSize(fromPlutil)).toBe(123_456_789);
+    expect(placeholderFileSize(icloudPlaceholder("a.jsonl", 42))).toBe(42);
+    expect(placeholderFileSize(Buffer.from("a line\n"))).toBeUndefined();
+    expect(placeholderFileSize(fromPlutil.subarray(0, 40))).toBeUndefined();
   });
 });
 

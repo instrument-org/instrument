@@ -20,6 +20,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): open, measured 2026-11-28 on the arm64 zips of 2.1.0-beta.6, 7, 8 and 10.
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
 - [A reply that arrives twice](a-reply-that-arrives-twice.md): fixed in f35744340, checked 2026-10-02.
+- [A script's python at a first launch is not the shell's](a-scripts-python-at-a-first-launch-is-not-the-shells.md): open.
 - [A sleeping Mac answers in dark wakes, late and with no promise](a-sleeping-mac-answers-in-dark-wakes.md): working as the platform designs it, researched and observed 2026-11-12.
 - [A stalled disk parks whatever reads it, the app and a test run alike](a-stalled-disk-parks-the-whole-test-run.md): the app path is bounded;
 - [A task cannot look at what it drew](a-task-cannot-look-at-what-it-drew.md): harness gap fixed in 95af4cfc3 (`hasNoWindow`;
@@ -52,6 +53,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A chat's pane tabs drift from the window's tabs](chat-pane-tabs-drift-from-window-tabs.md): resolved in 6271b8163 and e77442cdb, checked 2026-11-07: the pane draws the window's strip in its squeezing mode.
 - [A ChatGPT account cannot generate images, so a plan-only user has no image tool](chatgpt-account-cannot-generate-images.md): known, by design upstream.
 - [OpenAI models cite our search results in ChatGPT's private-use encoding, and the fix costs more than the bug](chatgpt-citation-markers-in-model-output.md): known, deliberately not fixed.
+- [The tab groups introduction shows over setup's notifications step](coach-marks-show-over-setup.md): resolved: the window counts a page setup holds on screen as setup being up, and the introduction waits under setup.
 - [Command-drag never drops in Electron on the Mac](command-drag-never-drops-in-electron-on-mac.md)
 - [Connector authentication: technical notes](connector-authentication-technical-notes.md): reference, partly overtaken.
 - [Context rollover leads the audit found](context-rollover-open-leads.md): resolved, checked 2026-12-02.
@@ -70,6 +72,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [GNU text commands on bundled uutils](gnu-text-commands-on-bundled-uutils.md): resolved, measured 2026-10-15: the GNU text commands answer from bundled uutils by a fixed table (native-and-builtin-commands.md has the table as it runs), n...
 - [Haiku narrates between tool calls, and prompt wording does not move it](haiku-narrates-between-calls.md)
 - [HTML file artifacts: in-iframe link navigation can't be tracked or driven](html-artifact-iframe-navigation.md): moot: the sandboxed iframe was removed in 15dae28cb (checked 2026-10-02).
+- [A workspace in a backed-up iCloud Drive makes the whole app stop loading](icloud-backlog-freezes-the-app.md): open, cause found in macOS's hang reports.
 - [In-app browser: device/viewport emulation isn't safe for agent-browser](in-app-browser-device-emulation.md): superseded: the request is honored again, by a different mechanism.
 - [In-app browser: full-page screenshots tile unless taken a viewport at a time](in-app-browser-full-page-screenshots.md): resolved 2026-11-24: `agent-browser screenshot --full` is taken a viewport's worth at a time and joined.
 - [What the in-app browser reports about itself](in-app-browser-self-report.md): current, except that the identity the guest presents has changed since.

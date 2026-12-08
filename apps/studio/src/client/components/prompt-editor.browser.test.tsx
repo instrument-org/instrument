@@ -1,5 +1,6 @@
 // The scroll fade is a real stylesheet rule driven by a real scroll timeline,
 // so this file needs the app's CSS rather than bare markup.
+import { pastedTextToken } from "@instrument-org/shared/pasted-text";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 import {
   type ComponentProps,
@@ -7,10 +8,11 @@ import {
   type RefObject,
   useState,
 } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
+import { TooltipProvider } from "@/client/components/ui/tooltip";
 import { renderInBrowser } from "@/tests/render-browser";
 
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
@@ -112,13 +114,15 @@ function renderEditor(
   const ref = createRef<PromptEditorRef>();
   // `render` reports a thenable so it can be awaited; nothing here needs to.
   void render(
-    <EditorHost
-      commands={commands}
-      defaultValue={defaultValue}
-      editorRef={ref}
-      onChange={onChange}
-      skills={skills}
-    />,
+    <TooltipProvider>
+      <EditorHost
+        commands={commands}
+        defaultValue={defaultValue}
+        editorRef={ref}
+        onChange={onChange}
+        skills={skills}
+      />
+    </TooltipProvider>,
   );
   return { onChange, ref };
 }
@@ -137,6 +141,18 @@ async function pasteText(text: string) {
     new ClipboardEvent("paste", { bubbles: true, clipboardData }),
   );
 }
+
+// Undo takes back one step at a time, and ProseMirror's history starts a new
+// step after a 500 ms pause by `Date.now()`. A busy runner can hold one key
+// back that long, splitting a typed word in two, so a test that undoes typing
+// stops the clock: its keys land as a quick typist's do.
+function typeWithoutPauses() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("PromptEditor in a browser", () => {
   it("reports what was typed", async () => {
@@ -492,15 +508,63 @@ describe("PromptEditor in a browser", () => {
     });
   });
 
-  it("puts words in through the handle the way a paste would", async () => {
-    const { ref } = renderEditor("", [ffmpegSkill]);
+  describe("a long paste", () => {
+    const log = Array.from(
+      { length: 30 },
+      (_, index) => `row ${index},échoué`,
+    ).join("\n");
 
-    await userEvent.click(editor());
-    ref.current?.pasteText("/ffmpeg is cool");
+    it("folds into one token at the caret, its words never drawn", async () => {
+      typeWithoutPauses();
+      const { ref } = renderEditor();
 
-    expect(ref.current?.getValue()).toBe(
-      "[$instrument:ffmpeg](skill:instrument:ffmpeg) is cool",
-    );
+      await userEvent.click(editor());
+      await userEvent.keyboard("Why ");
+      await pasteText(log);
+      await userEvent.keyboard(" again?");
+
+      expect(ref.current?.getValue()).toBe(
+        `Why ${pastedTextToken(log)} again?`,
+      );
+      await expect
+        .element(editor())
+        .toMatchTextContent("Pasted text · 30 lines");
+      await expect.element(editor()).not.toMatchTextContent("row 12");
+      expect(ref.current?.pastedBytes()).toBe(log.length + 60);
+    });
+
+    it("goes whole on one Backspace", async () => {
+      const { ref } = renderEditor();
+
+      await pasteText(log);
+      await userEvent.keyboard("{Backspace}");
+
+      expect(ref.current?.getValue()).toBe("");
+    });
+
+    it("comes back from a draft as its token", async () => {
+      const { ref } = renderEditor(`Why ${pastedTextToken(log)}`);
+
+      await expect
+        .element(page.getByRole("button", { name: "Pasted text · 30 lines" }))
+        .toBeInTheDocument();
+      expect(ref.current?.getValue()).toBe(`Why ${pastedTextToken(log)}`);
+    });
+
+    it("goes in as words on Insert, and folds back on undo", async () => {
+      const { ref } = renderEditor(`Why ${pastedTextToken(log)} again?`);
+
+      await userEvent.click(
+        page.getByRole("button", { name: "Pasted text · 30 lines" }),
+      );
+      await userEvent.click(page.getByRole("button", { name: "Insert" }));
+
+      expect(ref.current?.getValue()).toBe(`Why ${log} again?`);
+      await userEvent.keyboard("{Meta>}z{/Meta}");
+      expect(ref.current?.getValue()).toBe(
+        `Why ${pastedTextToken(log)} again?`,
+      );
+    });
   });
 
   // An address finished ahead of the caret, as an address field finishes
@@ -535,6 +599,7 @@ describe("PromptEditor in a browser", () => {
   // The letters written in are no one's typing, so an undo neither puts them
   // back nor leaves them behind once the typing before them is undone.
   it("undoes and redoes only the letters typed around what it wrote in", async () => {
+    typeWithoutPauses();
     const { ref } = renderEditor();
     const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
 
@@ -552,6 +617,7 @@ describe("PromptEditor in a browser", () => {
   });
 
   it("keeps what it wrote in once the caret moves past it, as an edit that undoes", async () => {
+    typeWithoutPauses();
     const { ref } = renderEditor();
     const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
 
@@ -566,6 +632,7 @@ describe("PromptEditor in a browser", () => {
   });
 
   it("pastes in place of what it wrote in, and an undo leaves none of it behind", async () => {
+    typeWithoutPauses();
     const { ref } = renderEditor();
     const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
 
@@ -589,6 +656,7 @@ describe("PromptEditor in a browser", () => {
   // Words loaded in (another draft, another window's typing) are where undo
   // starts again: it never goes back to words typed for something else.
   it("undoes nothing past words loaded in, and takes back a clear", async () => {
+    typeWithoutPauses();
     const { ref } = renderEditor();
     const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
 

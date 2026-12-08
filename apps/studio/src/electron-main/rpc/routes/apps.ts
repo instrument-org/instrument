@@ -14,6 +14,8 @@ import {
   getMacAppIconUrl,
 } from "@/electron-main/lib/file-open-target";
 import { directoryIconFor } from "@/electron-main/lib/directory-icons";
+import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
+import { IconLooksSchema } from "@/shared/icon-look";
 import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
 import { base } from "@/electron-main/rpc/base";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
@@ -51,7 +53,8 @@ import {
   endedAppUpdate,
   isPendingAppUpdate,
   pendingAppUpdate,
-  catalogEntryMacApp,
+  catalogEntryIconApp,
+  isDesktopAppOnly,
   catalogEntriesFromBrowser,
   catalogEntriesOnThisMac,
   catalogEntryForApp,
@@ -77,6 +80,7 @@ import {
   catalogSignInKind,
   catalogWayIn,
   connectedElsewhere,
+  catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
   setUpAgainIfUnreachable,
@@ -84,6 +88,7 @@ import {
   setUpSite,
   switchWayIn,
   appSteps,
+  stepUndoneAfterFailedCall,
   wayOfApp,
   askMacosForBundledApp,
   bundledMacApp,
@@ -108,9 +113,17 @@ import {
   waitInChat,
 } from "@instrument-org/workspace/electron";
 import { call, eventIterator, ORPCError } from "@orpc/server";
+import { getCallingWindow } from "@/electron-main/windows/calling-window";
+import { focusAppWindow } from "@/electron-main/windows/foreground";
+import {
+  openStepsWindow,
+  type StepsWindow,
+} from "@/electron-main/windows/steps-window";
+import { type BrowserWindow } from "electron";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
+import { publisher } from "../publisher";
 import { recordPersonAction } from "../../lib/actions";
 import {
   announceConnected,
@@ -217,11 +230,14 @@ const AppListItemBaseSchema = z.object({
   status: AppStatusSchema,
 });
 
-/** For an app opened with a key, where the directory says the user makes one, and what to do there. */
+/**
+ * For an app opened with a key, what the directory calls the key, and where
+ * the user makes one and what to do there when it is made on a page.
+ */
 const KeyHelpSchema = z
   .object({
     keyName: z.string().optional(),
-    page: z.string(),
+    page: z.string().optional(),
     steps: z.string().optional(),
   })
   .optional();
@@ -354,26 +370,21 @@ function storedOwnIcon(
   return pending;
 }
 
-/**
- * The Mac's own app's icon for an entry that is that app (Apple Notes is
- * drawn as Notes), never for a service a Mac app merely reads, so Gmail is
- * not drawn as Mail.
- */
+/** The icon of the Mac app an entry is drawn as (`catalogEntryIconApp`), where it is installed. */
 async function macAppIconFor(
   entry: ReturnType<typeof getAppCatalog>[number],
 ): Promise<string | undefined> {
-  const macApp =
-    entry.family === "apple" ? catalogEntryMacApp(entry) : undefined;
-  return macApp
-    ? ((await getMacAppIconUrl(macApp.bundleId).catch(() => null)) ?? undefined)
+  const bundleId = catalogEntryIconApp(entry);
+  return bundleId
+    ? ((await getMacAppIconUrl(bundleId).catch(() => null)) ?? undefined)
     : undefined;
 }
 
-/** Where the key for an app opened with one is made, when the directory knows. */
+/** What the key for an app opened with one is called and where it is made, when the directory knows. */
 function keyHelpFor(
   slug: string,
   manifest: AppManifest,
-): { keyHelp?: { keyName?: string; page: string; steps?: string } } {
+): { keyHelp?: ReturnType<typeof catalogKeyHelp> } {
   if (
     manifest.type === "web" ||
     manifest.type === "cli" ||
@@ -542,6 +553,23 @@ const live = {
         ),
     });
   }),
+  /**
+   * The app step whose card of steps is up beside the other app, for the
+   * card in the window that waits on it; null when none is.
+   */
+  stepsCard: base
+    .output(
+      eventIterator(
+        z.object({ index: z.number(), slug: z.string() }).nullable(),
+      ),
+    )
+    .handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: [publisher.subscribe("apps.steps-card-changed", { signal })],
+        read: () =>
+          stepsCard ? { index: stepsCard.index, slug: stepsCard.slug } : null,
+      });
+    }),
 };
 
 /** The directory, each entry with the icon it is drawn with. */
@@ -573,6 +601,15 @@ const catalogByMeaning = base
 const fromBrowser = base
   .output(z.array(z.object({ host: z.string(), slug: z.string() })))
   .handler(() => catalogEntriesFromBrowser(usedInBrowser()));
+
+/** How each app icon known before any is drawn sits on its plate (`icon-looks.ts`). */
+const iconLooks = base.output(IconLooksSchema).handler(() => allIconLooks());
+
+/** How the icons at these addresses sit on their plates, measured where none is known (`icon-looks.ts`). */
+const measureIcons = base
+  .input(z.object({ keys: z.array(z.string()).max(500) }))
+  .output(IconLooksSchema)
+  .handler(({ input }) => measureIconLooks(input.keys));
 
 /**
  * The directory's services whose app for macOS is installed here, most used
@@ -731,6 +768,7 @@ const connectBannerFailed = base
 async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
   const way = catalogWayIn(entry);
   const keyWay = directoryKeyWay(entry);
+  const localServer = catalogEntryLocalServer(entry);
   return {
     ...entry,
     // The Chrome extension its page adds, for a service reached only
@@ -738,6 +776,9 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     ...(way.kind === "extension" && {
       extension: { desktopApp: way.desktopApp, storeId: way.storeId },
     }),
+    // Reached only through an app on this computer, so its maker's site is
+    // not its to open.
+    ...(isDesktopAppOnly(entry) && { desktopAppOnly: true }),
     icon: await catalogIconFor(entry),
     // How Connect on the service's page will sign in, so its card names
     // the step it starts before anything is set up.
@@ -746,6 +787,9 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     ...(keyWay && { keyWay }),
     // What its page lists under that sign-in before anything is set up.
     otherWays: catalogOtherWays(entry),
+    // The server on this computer its Connect would run, which its card
+    // says before anything is set up.
+    ...(localServer && { localServer }),
   };
 }
 
@@ -858,8 +902,8 @@ const read = base
       text: z.string(),
     }),
   )
-  .handler(async ({ errors, input, signal }) =>
-    withInspectorClient({
+  .handler(async ({ errors, input, signal }) => {
+    const answer = await withInspectorClient({
       errors,
       run: async (client) => {
         const listed = await listMcpTools(client);
@@ -898,8 +942,14 @@ const read = base
       },
       signal,
       slug: input.slug,
-    }),
-  );
+    });
+    if (answer.isError) {
+      // A tool that refuses may be an app no longer serving: a step undone
+      // again puts the app back on its steps, and its page asks for them.
+      await stepUndoneAfterFailedCall(input.slug, signal);
+    }
+    return answer;
+  });
 
 async function withInspectorClient<T>({
   errors,
@@ -971,6 +1021,10 @@ async function withInspectorClient<T>({
         message: result.error.message,
       });
     }
+    // A server that is not there may be an app whose step is undone again
+    // (the app quit, its setting turned off): the app goes back on its
+    // steps, and its page asks for them.
+    await stepUndoneAfterFailedCall(slug, signal);
     // Carried as the cause so a server that is not there (a desktop app's
     // local server while the app is closed, a service that is down) is
     // known as a network failure: the page offers a retry, and nothing is
@@ -1464,12 +1518,21 @@ const markWebSignedIn = base
  * it up on the key the directory lists beside its sign-in. `add`,
  * from Add on that page, puts the app in the workspace's apps at once,
  * waiting on nothing: a chat that uses it looks at the site and asks for a
- * sign-in only if it loads signed out.
+ * sign-in only if it loads signed out. `allowedToRun`, from Connect on a
+ * card that said what the service's server would run on this computer, is
+ * the go-ahead to run it: the app connects once whatever else it waits on
+ * is done, with no card asking to allow it.
  */
 const setUp = base
   .input(
     z.object({
       add: z.boolean().optional(),
+      /**
+       * The person's go-ahead to run the service's server on this computer:
+       * what the card they pressed Connect on said would run (the entry's
+       * `localServer.runs`).
+       */
+      allowedToRun: z.string().optional(),
       slug: z.string(),
       way: z.string().optional(),
     }),
@@ -1498,15 +1561,33 @@ const setUp = base
       await dropServiceToSetUp(input.slug);
       await appChanged(result.slug);
     }
-    // One of the Mac's own apps has nothing to give but the go-ahead, and
-    // pressing Connect is that: macOS is asked and the app connected now.
     const loaded = await loadApp(result.slug);
-    if (
-      loaded.isOk() &&
-      bundledMacApp(loaded.value.manifest) !== undefined &&
-      (await readConnection(result.slug))?.status !== "connected"
-    ) {
-      await allowApp(result.slug, loaded.value, signal);
+    const standing = (await readConnection(result.slug))?.status;
+    if (loaded.isOk() && standing !== "connected") {
+      const { manifest, manifestHash, name } = loaded.value;
+      // A server that runs here is allowed by a Connect pressed on a card
+      // that said what runs, and only for the setup those words describe:
+      // any other press leaves the go-ahead to the app's own card.
+      const isAllowedToRun =
+        manifest.type === "mcp-local" &&
+        manifest.runtime !== "bundled" &&
+        input.allowedToRun === describeLocalLaunch(manifest, name);
+      if (standing === "needs-steps") {
+        // Nothing runs until the steps are done, when the test that follows
+        // the last one finds the go-ahead on record.
+        if (isAllowedToRun) {
+          await settleConnection(result.slug, {
+            approvedManifestHash: manifestHash,
+            status: "needs-steps",
+          });
+        }
+      } else if (isAllowedToRun || bundledMacApp(manifest) !== undefined) {
+        // One of the Mac's own apps has nothing to give but the go-ahead,
+        // and pressing Connect is that: macOS is asked and the app connected
+        // now. One that waits on steps (a Mac app to install first) is asked
+        // for on its card once they are done.
+        await allowApp(result.slug, loaded.value, signal);
+      }
     }
     const status = (await readConnection(result.slug))?.status;
     return { ...result, signsIn: status === "needs-sign-in" };
@@ -1725,22 +1806,103 @@ const steps = base
  */
 const takeStep = base
   .input(z.object({ index: z.number(), slug: AppSlugSchema }))
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     const loaded = await loadApp(input.slug);
     if (loaded.isErr()) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
     const { manifest, name, slug } = loaded.value;
-    const action = wayOfApp(slug, manifest, name)?.steps[input.index]?.action;
-    if (action === undefined) {
+    const step = wayOfApp(slug, manifest, name)?.steps[input.index];
+    const action = step?.action;
+    if (step === undefined || action === undefined) {
       return;
     }
     if ("open" in action) {
       await openExternal(action.open);
     } else if ("openApp" in action && process.platform === "darwin") {
       await execFileAsync("/usr/bin/open", ["-b", action.openApp]);
+      showStepBeside(action.openApp, step, {
+        index: input.index,
+        name,
+        opener: getCallingWindow(context.webContentsId),
+        slug,
+      });
     }
   });
+
+/** The card of steps that is up for a step taken in another app, with the app and the step. */
+let stepsCard: undefined | { card: StepsWindow; index: number; slug: string };
+
+/** Closes the card of steps beside the other app, for Cancel on the card in the window that waits on it. */
+const closeStepsCard = base.handler(() => {
+  stepsCard?.card.close();
+});
+
+/**
+ * Puts the step's words beside the window of the app it was just opened in,
+ * where the person takes it, until its check passes. Reading the steps is
+ * what connects an app whose last step is done (`appSteps`), so the card
+ * asking is what finishes the setup while the person is still in that app.
+ */
+function showStepBeside(
+  bundleId: string,
+  step: NonNullable<ReturnType<typeof wayOfApp>>["steps"][number],
+  {
+    index,
+    name,
+    opener,
+    slug,
+  }: {
+    index: number;
+    name: string;
+    opener: BrowserWindow | null;
+    slug: string;
+  },
+) {
+  const title = `Connect ${name}`;
+  const card = openStepsWindow(
+    step.inApp ? { steps: step.inApp, title } : { line: step.text, title },
+    {
+      beside: { bundleId },
+      onAction: (pressed) => {
+        if (pressed === "back") {
+          card?.close();
+          focusAppWindow();
+        }
+      },
+      onClosed: () => {
+        if (stepsCard?.card === card) {
+          stepsCard = undefined;
+          publisher.publish("apps.steps-card-changed", null);
+        }
+      },
+      opener,
+      ...(step.check && {
+        watch: async () => {
+          const states = await appSteps(slug, AbortSignal.timeout(60_000));
+          const state = states?.find((each) => each.index === index);
+          if (!states || (state && state.state !== "done")) {
+            return undefined;
+          }
+          return {
+            button: { action: "back", label: `Back to ${APP_NAME}` },
+            // A connected app's list leaves out the steps that came before
+            // it connected.
+            done: state
+              ? `Done. The next step is in ${APP_NAME}.`
+              : `${name} is connected.`,
+            ...(state && { isPartway: true }),
+            title,
+          };
+        },
+      }),
+    },
+  );
+  if (card) {
+    stepsCard = { card, index, slug };
+    publisher.publish("apps.steps-card-changed", null);
+  }
+}
 
 export const apps = {
   addSite,
@@ -1755,11 +1917,14 @@ export const apps = {
   disconnect,
   dismiss,
   closeReadyToSetUp,
+  closeStepsCard,
   fromBrowser,
+  iconLooks,
   inspect,
   list,
   live,
   markWebSignedIn,
+  measureIcons,
   onThisMac,
   readyToSetUpClosed,
   read,

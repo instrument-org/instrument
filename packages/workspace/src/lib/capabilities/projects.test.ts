@@ -51,6 +51,7 @@ beforeEach(async () => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
     rootDir: WorkspaceDirSchema.parse(root),
+    workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
   });
   const sessionId = StoreId.newSessionId();
   own = {
@@ -512,9 +513,12 @@ describe("instrument projects list", () => {
   it("says where each project's folder is, and which are not on this computer", async () => {
     const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "projects-gone-"));
     roots.push(elsewhere);
+    // Both made in one second, so they list by name.
+    vi.useFakeTimers({ now: Date.UTC(2026, 10, 16), toFake: ["Date"] });
     const site = await createProject({ name: "Site" });
     await updateProject(site.id, { folders: [{ path: elsewhere }] });
     const gone = await createProject({ name: "Gone" });
+    vi.useRealTimers();
     fs.rmSync(path.join(getWorkspaceConfig().rootDir, "Projects", "Gone"), {
       recursive: true,
     });

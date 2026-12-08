@@ -265,6 +265,7 @@ export {
   parseBrowserTargetId,
 } from "./types";
 export type { ChildTask } from "./rpc/routes/chats";
-export type { SignInAsk } from "./schemas/chat-state";
+export type { PrintAsk, SignInAsk } from "./schemas/chat-state";
+export type { PrintSettings } from "./schemas/print-settings";
 export type { ChatState } from "./lib/chat/chat-state";
 export type { ListFacts } from "./model-text/notes/window-list-model-text";

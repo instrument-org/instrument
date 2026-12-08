@@ -19,6 +19,8 @@ const served = vi.hoisted(() => ({
   connect: vi.fn(),
   fromBrowser: [] as { host: string; slug: string }[],
   onThisMac: [] as { icon?: string; slug: string }[],
+  /** What the apps installed here wait on before they answer. */
+  onThisMacHeld: Promise.resolve(),
   /** What the rows' gestures opened, page or site. */
   opened: [] as unknown[],
   plans: undefined as Record<string, boolean> | undefined,
@@ -43,16 +45,17 @@ vi.mock("@/client/rpc/client", () => {
           mutationOptions: () => ({ mutationFn: served.closeReady }),
         },
         fromBrowser: {
-          queryOptions: ({ enabled }: { enabled: boolean }) => ({
-            enabled,
+          queryOptions: () => ({
             queryFn: () => served.fromBrowser,
             queryKey: ["fromBrowser"],
           }),
         },
         onThisMac: {
-          queryOptions: ({ enabled }: { enabled: boolean }) => ({
-            enabled,
-            queryFn: () => served.onThisMac,
+          queryOptions: () => ({
+            queryFn: async () => {
+              await served.onThisMacHeld;
+              return served.onThisMac;
+            },
             queryKey: ["onThisMac"],
           }),
         },
@@ -194,6 +197,7 @@ beforeEach(() => {
   served.connect.mockClear();
   served.fromBrowser = [];
   served.onThisMac = [];
+  served.onThisMacHeld = Promise.resolve();
   served.opened = [];
   served.plans = { chatgpt: true, claude: false, grok: false };
   served.toSetUp = [];
@@ -489,6 +493,24 @@ describe("AppsHome ready to set up", () => {
     });
     expect(document.querySelector('img[src="icon://slack-app"]')).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^All \d/ })).toBeNull();
+  });
+
+  it("lists nothing until every place found has answered, then all at once", async () => {
+    let resolve = () => {};
+    served.onThisMacHeld = new Promise<void>((done) => {
+      resolve = done;
+    });
+    page();
+    await screen.findAllByText("Figma");
+    expect(screen.queryByText("Ready to set up")).toBeNull();
+    resolve();
+    await waitFor(async () => {
+      expect(await rows()).toEqual([
+        `Slack: ${onThisComputer}`,
+        "Figma: In this browser",
+        "Costco: In this browser",
+      ]);
+    });
   });
 
   it("stops at five with a pile for the rest, which opens them all", async () => {

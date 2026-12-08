@@ -7,6 +7,7 @@ import { TOOL_NAMES } from "../../tools/name";
 import { isDeveloperNotePart } from "../data-part-visibility";
 import { isToolPart } from "../is-tool-part";
 import { type ChatRead } from "./chat-records";
+import { BlobNotAtHand } from "./blobs";
 import { historyOf } from "./fold";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
@@ -110,13 +111,19 @@ export function conversationView(
  * the session's context and the data parts only developer mode shows. A
  * call's returned bytes are read back from their blob, unless the reader
  * says it is not showing them (`bytes: false`), which spends no read on one.
+ * A reader the person is waiting on (`promptly`) has a blob not at hand
+ * (`readBlobPromptly`) left out as one that could not be read.
  */
 export async function stepsView(
   read: ChatRead,
   sessionId: StoreId.Session,
-  { bytes = true, ...options }: HistoryOptions & { bytes?: boolean } = {},
+  {
+    bytes = true,
+    promptly = false,
+    ...options
+  }: HistoryOptions & { bytes?: boolean; promptly?: boolean } = {},
 ): Promise<SessionMessage.WithParts[]> {
-  const load = cachedLoad(read.load);
+  const load = cachedLoad(promptly ? read.loadPromptly : read.load);
   const steps: SessionMessage.WithParts[] = [];
   for (const message of messagesOf(read, sessionId, options)) {
     const parts = message.parts.filter(
@@ -382,7 +389,7 @@ async function inflated(
     if (!isToolPart(part)) {
       throw error;
     }
-    if (!isMissing(error)) {
+    if (!isMissing(error) && !(error instanceof BlobNotAtHand)) {
       getWorkspaceConfig().captureException(error, { area: "chat-blobs" });
     }
     return (
@@ -398,8 +405,13 @@ async function inflated(
   }
 }
 
-/** Reads blobs through a cache shared by every chat's steps, under a byte budget. */
+/**
+ * Reads blobs through a cache shared by every chat's steps, under a byte
+ * budget. A blob not at hand is refused again at once for the rest of the
+ * view, rather than waited on a second time.
+ */
 function cachedLoad(load: LoadBlob): LoadBlob {
+  const notAtHand = new Map<string, BlobNotAtHand>();
   return async (name) => {
     const cached = inflatedBlobs.get(name);
     if (cached) {
@@ -407,7 +419,16 @@ function cachedLoad(load: LoadBlob): LoadBlob {
       inflatedBlobs.set(name, cached);
       return cached;
     }
-    const bytes = await load(name);
+    const refused = notAtHand.get(name);
+    if (refused) {
+      throw refused;
+    }
+    const bytes = await load(name).catch((error: unknown) => {
+      if (error instanceof BlobNotAtHand) {
+        notAtHand.set(name, error);
+      }
+      throw error;
+    });
     inflatedBlobs.set(name, bytes);
     let total = 0;
     for (const kept of inflatedBlobs.values()) {

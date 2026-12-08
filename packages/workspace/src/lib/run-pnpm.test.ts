@@ -1,9 +1,13 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { execaNodeForChat } from "./execa-node-for-chat";
 import { runPnpmCommand } from "./run-pnpm";
+import { runtimeLayout } from "./runtime-dir";
 import { workDir } from "./work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
@@ -36,6 +40,20 @@ describe("runPnpmCommand", () => {
     expect(vi.mocked(execaNodeForChat).mock.lastCall?.[3].env).toMatchObject({
       pnpm_config_loglevel: "error",
     });
+  });
+
+  // A package script that calls `npx` finds it by name, in the app's bin folder.
+  it("writes the app's npx into bin/ before pnpm starts", async () => {
+    const chatId = createMockChatConfig(ChatIdSchema.parse("test"));
+    const { bin } = runtimeLayout(getWorkspaceConfig().runtimeDir);
+    fs.rmSync(bin, { force: true, recursive: true });
+    await runPnpmCommand({ args: ["run", "build"], chatId });
+
+    expect(
+      fs.existsSync(
+        path.join(bin, process.platform === "win32" ? "npx.cmd" : "npx"),
+      ),
+    ).toBe(true);
   });
 
   it("holds pnpm outside a shell call to the chat's reach", async () => {

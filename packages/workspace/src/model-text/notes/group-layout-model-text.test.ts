@@ -5,6 +5,7 @@ import {
   groupLayoutModelNote,
   layoutChangesModelNote,
   layoutTabName,
+  notOpenedBehind,
   tabGroupModelNote,
   tabPlace,
 } from "./group-layout-model-text";
@@ -190,6 +191,33 @@ describe("groupLayoutModelNote", () => {
   });
 });
 
+describe("notOpenedBehind", () => {
+  const ask = {
+    again: "instrument window show notes.html --behind",
+    shows: "file",
+  } as const;
+
+  it("names the side across from the chat and the tab up there, or neither where the window did not say", () => {
+    // The exact words the model reads, so review shows a change to them.
+    expect({
+      chatOnTheRight: notOpenedBehind(
+        {
+          focused: 0,
+          group: GROUP,
+          sides: [{ tabs: [ZENDESK] }, { tabs: [CHAT] }],
+        },
+        ask,
+      ),
+      unread: notOpenedBehind(undefined, ask),
+    }).toMatchInlineSnapshot(`
+      {
+        "chatOnTheRight": "Not opened: the user is working on the left side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show notes.html --behind",
+        "unread": "Not opened: the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen. Put the file in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show notes.html --behind",
+      }
+    `);
+  });
+});
+
 describe("tabPlace", () => {
   it("says the side, whether it shows, and how it stands against this chat", () => {
     const PAGE: LayoutTab = { ...G2, id: "tab_new", isUp: true };
@@ -226,6 +254,23 @@ describe("tabPlace", () => {
         "covering": "showing on your side, the right, covering this chat, which is hidden until the user switches back to it",
         "hiddenWhereTheyWork": "hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side",
         "notOnScreen": "showing on the right side, beside you; the window shows another tab group now, so it is not on screen",
+      }
+    `);
+  });
+
+  it("says a page behind a chat alone comes up on input, until it has", () => {
+    const layout = {
+      focused: 0,
+      group: GROUP,
+      sides: [{ tabs: [CHAT, { ...G2, id: "tab_new", isUp: false }] }],
+    };
+    expect({
+      broughtAcrossOnce: tabPlace(layout, "tab_new"),
+      waiting: tabPlace(layout, "tab_new", { comesAcross: true }),
+    }).toMatchInlineSnapshot(`
+      {
+        "broughtAcrossOnce": "hidden in the group's one side, behind you",
+        "waiting": "hidden in the group's one side, behind you; it comes up beside you when you click or type in it",
       }
     `);
   });

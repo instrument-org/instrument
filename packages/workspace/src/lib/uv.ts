@@ -13,7 +13,7 @@ import {
 import { getWorkspaceConfig } from "./workspace-config";
 import { workDir } from "./work-dir";
 
-const VENV_DIR_NAME = ".venv";
+export const VENV_DIR_NAME = ".venv";
 
 // Pin the managed interpreter to a stable version. Without this, uv
 // (`only-managed` + `automatic` downloads) provisions the newest CPython it can
@@ -61,6 +61,18 @@ export function venvSitePackages(venvDir: AbsolutePath): AbsolutePath {
         `python${MANAGED_PYTHON_VERSION}`,
         "site-packages",
       );
+}
+
+/**
+ * The managed Python's own site-packages, from its interpreter's path. The
+ * install is laid out as a virtualenv is, around the folder above `bin/` on
+ * macOS and Linux and around the interpreter's own folder on Windows.
+ */
+export function managedPythonSitePackages(python: string): AbsolutePath {
+  const folder = path.dirname(python);
+  return venvSitePackages(
+    AbsolutePathSchema.parse(isWindows ? folder : path.dirname(folder)),
+  );
 }
 
 /**

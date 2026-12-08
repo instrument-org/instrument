@@ -93,10 +93,12 @@ export function useConnectFromDirectory() {
   // can go as soon as the app it set up is there, before the answer comes.
   const setUp = useMutation({
     mutationFn: async ({
+      allowedToRun,
       another,
       entry,
       opensPage,
     }: {
+      allowedToRun: string | undefined;
       another: boolean;
       entry: { name: string; slug: string };
       opensPage: boolean;
@@ -104,7 +106,10 @@ export function useConnectFromDirectory() {
       another,
       entry,
       opensPage,
-      result: await rpcClient.apps.setUp.call({ slug: entry.slug }),
+      result: await rpcClient.apps.setUp.call({
+        ...(allowedToRun !== undefined && { allowedToRun }),
+        slug: entry.slug,
+      }),
     }),
     onError: (error) => {
       toast.error("Couldn’t set up the app", { cause: error });
@@ -134,15 +139,21 @@ export function useConnectFromDirectory() {
     connect: (
       entry: { name: string; slug: string },
       {
+        allowedToRun,
         another = false,
         opensPage = true,
       }: {
+        /**
+         * The go-ahead to run the service's server on this computer: what
+         * the pressed card said would run. Only a card that said it gives it.
+         */
+        allowedToRun?: string;
         another?: boolean;
         /** Off for a press on the service's own page, which shows the new account where it stands. */
         opensPage?: boolean;
       } = {},
     ) => {
-      setUp.mutate({ another, entry, opensPage });
+      setUp.mutate({ allowedToRun, another, entry, opensPage });
     },
     isConnecting: setUp.isPending,
   };

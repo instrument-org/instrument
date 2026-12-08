@@ -12,7 +12,9 @@ export function runtimeLayout(runtimeDir: string) {
   return {
     /**
      * Links to the programs the app ships, first on the PATH of everything
-     * it starts. Made again at each launch.
+     * it starts. Made again at each launch. `npx`, `pnpx`, `pnx`, `pip` and
+     * `pip3` are programs written beside them before each native command
+     * (`bin-programs.ts`).
      */
     bin: path.join(runtimeDir, "bin"),
     /**
@@ -66,9 +68,10 @@ export function runtimeLayout(runtimeDir: string) {
     office: path.join(runtimeDir, "office"),
     /**
      * What the app loads into the programs a chat runs, which native
-     * commands only read: the preload every `node` imports and the
-     * `instrument` module every `python` finds. The app writes it, so no
-     * chat can change what another chat's programs load.
+     * commands only read: the preload every `node` imports, the
+     * `instrument` module every `python` finds, and where the managed
+     * Python's interpreter is (`foundManagedPython`). The app writes it, so
+     * no chat can change what another chat's programs load.
      */
     preload: path.join(runtimeDir, "preload"),
     /**

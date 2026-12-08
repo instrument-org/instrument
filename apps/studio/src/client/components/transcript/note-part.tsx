@@ -14,6 +14,7 @@ import { BookmarkChangesNote } from "../bookmark-changes-note";
 import { SettingChangesNote } from "../setting-changes-note";
 import { FolderChangesNote } from "../folder-changes-note";
 import { PermissionAnswerNote } from "../permission-asks";
+import { PrintAnswerNote } from "../print-ask-card";
 import { SetupChangesNote } from "../setup-changes-note";
 import { TaskEventNote } from "../task-event-note";
 import { SentAsksNote } from "../window/ask-pills";
@@ -38,6 +39,9 @@ export function renderDataPart(
   switch (part.type) {
     case "data-permissionAnswer": {
       return <PermissionAnswerNote data={part.data} key={part.metadata.id} />;
+    }
+    case "data-printAnswer": {
+      return <PrintAnswerNote data={part.data} key={part.metadata.id} />;
     }
     case "data-asks": {
       return <SentAsksNote data={part.data} key={part.metadata.id} />;

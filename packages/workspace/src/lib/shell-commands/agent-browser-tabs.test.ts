@@ -542,3 +542,42 @@ describe("a task's tab", () => {
     );
   });
 });
+
+describe("a page behind the chat", () => {
+  /** The tabs the window is asked to bring across, answering each. */
+  function bringsAcross() {
+    const asked: string[] = [];
+    const stop = publisher.subscribe("window.tab", (ask) => {
+      if (ask.action.kind === "bringAcross") {
+        asked.push(ask.action.tabId);
+        publisher.publish("window.tabDone", {
+          id: ask.id,
+          requestId: ask.requestId,
+        });
+      }
+    });
+    return { asked, stop };
+  }
+
+  it("is asked across on the first click or typing in it, never on a read, and only once", async () => {
+    const tabId = StoreId.newTabId();
+    const page = browserTargetOf(tabId);
+    live.add(page);
+    // Later than the acts earlier tests left for the same session.
+    noteTabCommand(
+      { tabId, targetId: page },
+      { chatId: CHAT_ID, sessionId: CHAT_SESSION },
+      Date.now() + 600_000,
+    );
+    const { asked, stop } = bringsAcross();
+
+    await run(["screenshot"], CHAT_SESSION);
+    await run(["get", "text", "body"], CHAT_SESSION);
+    expect(asked).toEqual([]);
+    await run(["click", "@e1"], CHAT_SESSION);
+    await run(["fill", "@e2", "hello"], CHAT_SESSION);
+    stop();
+
+    expect(asked).toEqual([tabId]);
+  });
+});

@@ -9,6 +9,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { BAR_MOTION } from "@/client/lib/motion";
+import { usePageHeldThroughFold } from "@/client/lib/page-height-hold";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type WindowTab } from "@/client/atoms/window";
@@ -339,16 +340,19 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
         </Button>
       </div>
     );
+  const { barRef, onFoldLanded } = usePageHeldThroughFold(bar !== null);
   // The bar as last drawn stays through the fold, since the sign-in has
   // already let go of the tab by the time it goes.
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence initial={false} onExitComplete={onFoldLanded}>
       {bar !== null && (
         <motion.div
           animate={{ height: "auto", opacity: 1 }}
           className="shrink-0 overflow-hidden"
           exit={{ height: 0, opacity: 0 }}
           initial={{ height: 0, opacity: 0 }}
+          onAnimationComplete={onFoldLanded}
+          ref={barRef}
           transition={isReduced ? { duration: 0 } : BAR_MOTION}
         >
           {bar}

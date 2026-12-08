@@ -24,7 +24,7 @@
             "src/lib/drafts/send-from-folder.ts": 1,
             "src/lib/folder-watch.ts": 1,
             "src/lib/key-folder-case.ts": 1,
-            "src/lib/legacy-outputs.ts": 2,
+            "src/lib/legacy-outputs.ts": 1,
             "src/lib/move-app-folders.ts": 2,
             "src/lib/move-entry.ts": 5,
             "src/lib/native-sandbox/disk.ts": 2,

@@ -7,6 +7,7 @@ import {
   type AskRecord,
   type AskRecordAsker,
   type PermissionAskRecord,
+  type PrintAskRecord,
   type SystemWait,
 } from "../../schemas/ask";
 import { type ChatId } from "../../schemas/chat-id";
@@ -14,10 +15,12 @@ import {
   type Ask,
   type PermissionAsk,
   type PickAsk,
+  type PrintAsk,
   type QuestionAsk,
   type SignInAsk,
 } from "../../schemas/chat-state";
 import { type DeviceId } from "../../schemas/device-id";
+import { type PrintSettings } from "../../schemas/print-settings";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { publisher } from "../../rpc/publisher";
@@ -30,7 +33,7 @@ import { sessionOfChat } from "../record-folders";
 import { readDeviceName } from "../records/device-file";
 import { writingChatRecords } from "../records/installed-records";
 import { getWorkspaceConfig } from "../workspace-config";
-import { workspaceLayout } from "../workspace-layout";
+import { localRecordsLayout } from "../local-records/local-layout";
 import { TOOL_NAMES } from "../../tools/name";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
 
@@ -368,6 +371,49 @@ export async function recordPick(
 }
 
 /**
+ * Records the print card the chat's agent put up with `instrument printers
+ * print`: the file and the settings it asked for, on this computer, the
+ * one that prints. Print, Don’t print or the system Print dialog answer it
+ * (`drive-asks.ts`), and the answer wakes the agent.
+ */
+export async function recordPrint(
+  asker: Asker,
+  print: { file: string; pageCount: number; settings: PrintSettings },
+): Promise<string> {
+  const sessionId = sessionOfChat(asker.chatId);
+  const id = ulid();
+  if (sessionId === undefined) {
+    return id;
+  }
+  await askWrites(asker.chatId, async () => {
+    const at = getCurrentDate();
+    await askWriter(asker.chatId).ask(asker.chatId, sessionId, {
+      askedAt: at,
+      askers: [
+        {
+          at,
+          ...(asker.partId && { partId: asker.partId }),
+          sessionId: asker.sessionId,
+        },
+      ],
+      device: thisDevice(),
+      file: print.file,
+      id,
+      kind: "print",
+      pageCount: print.pageCount,
+      settings: print.settings,
+      stage: { is: "open" },
+    });
+    publisher.publish("ask.opened", {
+      askId: id,
+      byTask: asker.sessionId !== sessionId,
+      id: asker.chatId,
+    });
+  });
+  return id;
+}
+
+/**
  * Lets the person see and answer the questions a session asked during its
  * turn, now the turn is over: this computer's held questions of that
  * session, written again without `held`.
@@ -522,7 +568,9 @@ export async function computerName(device: DeviceId): Promise<string> {
   }
   const name = await readDeviceName({
     device,
-    devicesDir: workspaceLayout(getWorkspaceConfig().rootDir).devicesDir,
+    // The local copy, which the copier takes each device's file into.
+    devicesDir: localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
+      .devicesDir,
   });
   if (name === undefined) {
     return device === thisDevice() ? "this computer" : "another computer";
@@ -535,8 +583,9 @@ export async function computerName(device: DeviceId): Promise<string> {
  * Whether a device other than the ask's computer may answer it: while it
  * is open with no answer pending, and not about a tab or a page, which is
  * moved or finished on the screen it is on, as the system's own prompts and
- * blocks are answered there, nor files to pick, which are that computer's,
- * nor a question held while the turn that asked it runs.
+ * blocks are answered there, nor files to pick or a page to print, which
+ * are that computer's, nor a question held while the turn that asked it
+ * runs.
  */
 export function answerableElsewhere(state: AskState): boolean {
   return (
@@ -545,6 +594,7 @@ export function answerableElsewhere(state: AskState): boolean {
     state.ask.stage.is === "open" &&
     !(state.ask.kind === "permission" && state.ask.on === "page") &&
     state.ask.kind !== "pick" &&
+    state.ask.kind !== "print" &&
     !(state.ask.kind === "question" && state.ask.held)
   );
 }
@@ -716,6 +766,41 @@ async function pickAskOf(
   };
 }
 
+/** A live print card as this device's readers draw it. */
+async function printAskOf(
+  state: AskState & { ask: PrintAskRecord },
+): Promise<PrintAsk> {
+  const { ask, askers, pending } = state;
+  const { stage } = ask;
+  const pressed =
+    stage.is === "taken" &&
+    stage.answer.kind === "print" &&
+    stage.answer.decision === "print"
+      ? stage.answer.settings
+      : pending?.kind === "print" && pending.decision === "print"
+        ? pending.settings
+        : undefined;
+  const printing = ask.job
+    ? { job: ask.job.id, settings: ask.job.settings }
+    : pressed
+      ? { settings: pressed }
+      : undefined;
+  return {
+    askedAt: ask.askedAt,
+    askers,
+    computer: await computerName(ask.device),
+    device: ask.device,
+    ...(ask.failed && { failed: { message: ask.failed.message } }),
+    file: ask.file,
+    here: ask.device === thisDevice(),
+    id: ask.id,
+    kind: "print",
+    pageCount: ask.pageCount,
+    ...(printing && { printing }),
+    settings: ask.settings,
+  };
+}
+
 /**
  * The sign-in a `connect_app` call put up, as this device's readers draw
  * it, whether or not it still waits: the one of the call's asks still up,
@@ -764,6 +849,8 @@ export function asksOf(
           return [signInAskOf({ ...state, ask: state.ask })];
         case "pick":
           return [pickAskOf({ ...state, ask: state.ask })];
+        case "print":
+          return [printAskOf({ ...state, ask: state.ask })];
       }
     }),
   );
@@ -775,7 +862,10 @@ export async function openPermissionAsks(
 ): Promise<PermissionAsk[]> {
   return (await asksOf(chatId, await chatAskStates(chatId))).filter(
     (ask): ask is PermissionAsk =>
-      ask.kind !== "question" && ask.kind !== "sign-in" && ask.kind !== "pick",
+      ask.kind !== "question" &&
+      ask.kind !== "sign-in" &&
+      ask.kind !== "pick" &&
+      ask.kind !== "print",
   );
 }
 
@@ -801,6 +891,9 @@ export function cardLine(
   }
   if (card.kind === "pick") {
     return `Waiting for you to choose ${card.what.trim() || card.of}`;
+  }
+  if (card.kind === "print") {
+    return `Print “${card.file.split(/[\\/]/).pop() ?? card.file}”?`;
   }
   if (card.kind === "sign-in") {
     const waiting = card.apps.filter((app) => app.standing === "waiting");

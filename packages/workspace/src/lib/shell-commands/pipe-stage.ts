@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:os";
 import { PassThrough, type Readable } from "node:stream";
 
+import { ensureBinPrograms } from "../bin-programs";
 import { inheritedEnv } from "../native-env";
 import { SCRIPT_CHANNEL_FD, type ScriptChannel } from "../capabilities/channel";
 import {
@@ -498,6 +499,8 @@ export async function runNative(
     StageStdin & { maxBuffer?: { stdout: number } },
   report: (result: StageResult) => ExecResult | Promise<ExecResult>,
 ): Promise<ExecResult> {
+  // What the program starts by name finds the app's `npx` and `pip` there.
+  await ensureBinPrograms();
   const piped = ctx.offerPipeHandoff === true || ctx.stdinHandoff !== undefined;
   // An open file for fd 0 is a spawn's own stdio, which execa does not take;
   // a stage takes it the same way, piped or not.

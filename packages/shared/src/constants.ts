@@ -231,11 +231,16 @@ export const NOTIFICATION_SOUNDS = {
   done: "notification-done.aiff",
 } as const;
 
+/** The tab groups a computer has open, in its own `.instrument/devices/<device>/`. */
+export const TAB_GROUPS_FILE_NAME = "tab-groups.json";
+
 /** The files the Mac helper build produces, by the names the app loads them under. */
 export const MAC_BRIDGE_FILES = {
   helper: "instrument-mac",
   module: "instrument-mac.node",
   seatbelt: "instrument-seatbelt",
+  /** Starts the records copier with downloading on read off (`native/mac-helper/records-copier`). */
+  recordsCopier: "instrument-records-copier",
 } as const;
 /**
  * The helper a Mac build runs at launch, before anything reads the
@@ -280,6 +285,18 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   chatFolders: "chat-folders.json",
   /**
+   * Where each folder the launch moved out of `Chats/` went, by its name
+   * there, held until the launch's steps over the synced stores write it
+   * into the `chatfoldermoves` store, which only they open.
+   */
+  chatFolderMoves: "chat-folder-moves.json",
+  /**
+   * The 1.x projects the 1.x upgrade filed its chats under, held until the
+   * launch's steps over the synced stores make each a project, which only
+   * they open.
+   */
+  legacyProjects: "1.x-projects.json",
+  /**
    * The config folder our copy of Claude Code runs with, holding the Claude
    * subscription it is signed in to. Beside `keys` because it is one, and
    * per workspace for the same reason every other sign-in is.
@@ -308,6 +325,23 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   ratingCards: "rating-cards.json",
   /** Provider keys, the account sign-in, ChatGPT accounts, app credentials and connections. */
   keys: "keys",
+  /**
+   * The local copy of the workspace's records, laid out like its
+   * `.instrument/` (`records/chats/<id>/…`, `records/devices/<device>/…`):
+   * what the app reads and writes, sent to the workspace folder and taken
+   * in from it by the copier (`local-records/copier.ts`), with the chats it
+   * is still bringing in (`arriving/`) and the ones trashed here it has yet
+   * to take out of the folder (`trashed/`).
+   */
+  records: "records",
+  /**
+   * What the 1.x upgrade set aside rather than delete (1.x projects and
+   * empty tasks, the records of the tasks it made into chats, the empty
+   * databases chats held): this computer's alone, since only the upgrade
+   * that set it aside reads it. Earlier builds kept it in the workspace's
+   * `.instrument/.pre-chats/`, which the copier moves here.
+   */
+  upgradeLeftovers: "1.x-upgrade-leftovers",
   /**
    * The launch making the workspace's pending move, held until it has the
    * workspace open, so a second launch at once waits for it rather than

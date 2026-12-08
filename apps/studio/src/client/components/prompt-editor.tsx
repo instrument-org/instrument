@@ -39,6 +39,11 @@ import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { baseKeymap, splitBlock } from "prosemirror-commands";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import {
+  foldsIntoToken,
+  renderPastedAsText,
+} from "@instrument-org/shared/pasted-text";
+import { PastedTextChip } from "@/client/components/pasted-text-chip";
+import {
   closeHistory,
   history,
   redo,
@@ -108,6 +113,9 @@ import {
   deleteQuoteBackward,
   deleteTokenBackward,
   deleteTokenForward,
+  pastedBytesOf,
+  pastedNode,
+  pastedOfNode,
   promptDocFromPastedText,
   promptDocFromText,
   promptDocFromWords,
@@ -252,8 +260,8 @@ export interface PromptEditorRef {
   /** Insert at the caret, spaced off from whatever it lands between. */
   insertText: (text: string) => void;
   moveCaretToEnd: () => void;
-  /** Put words in at the caret exactly as a paste of them would, however long. */
-  pasteText: (text: string) => void;
+  /** The UTF-8 bytes the words carry as paste tokens, all of them together. */
+  pastedBytes: () => number;
   /**
    * Replace the whole document with words loaded from elsewhere (a draft, a
    * reply, another window): undo starts again from them.
@@ -281,8 +289,13 @@ interface TokenChip {
     | { app: AppMentionRef; type: "app" }
     | { project: ProjectMentionRef; type: "project" }
     | { name: string; type: "skill" }
+    | { insert: () => void; text: string; type: "pasted" }
     | { remove: () => void; type: "quote"; words: string };
 }
+
+// Paste tokens a paste has just made, which grow open as they land. Taken out
+// as their view is drawn, so a token a draft or an undo brings back stays put.
+const landingPastes = new WeakSet<ProseMirrorNode>();
 
 // Generous rather than tight: the list scrolls, so a long query that still
 // matches broadly should let the user keep looking instead of silently cutting
@@ -618,10 +631,15 @@ export function PromptEditor({
       attributes: editorAttributes(initialProps.placeholder),
       clipboardTextParser: (text) =>
         Slice.maxOpen(promptDocFromPastedText(text, currentSkills()).content),
-      // Copied words leave as they read: dictated ones without their mark.
+      // Copied words leave as they read: dictated ones without their mark,
+      // and a paste's token as the words it stands for.
       clipboardTextSerializer: (slice) =>
         stripDictatedMarks(
-          promptTextFromDoc(promptSchema.nodes.doc.create(null, slice.content)),
+          renderPastedAsText(
+            promptTextFromDoc(
+              promptSchema.nodes.doc.create(null, slice.content),
+            ),
+          ),
         ),
       dispatchTransaction: (transaction) => {
         const nextState = applyAroundAhead(view.state, transaction);
@@ -657,8 +675,8 @@ export function PromptEditor({
       },
       handleKeyDown: (_view, event) => {
         // Paste as text: the clipboard's words go in as they are, never
-        // through the composer's paste handler, which makes a long paste
-        // an attachment.
+        // through the paste handlers, which fold a long paste into a token
+        // or an attachment.
         if (
           commandKeyHeld(event) &&
           event.shiftKey &&
@@ -773,6 +791,19 @@ export function PromptEditor({
           editorView.dispatch(linked.setMeta("paste", true));
           return true;
         }
+        // A long paste folds into one token where the caret is.
+        if (foldsIntoToken(text)) {
+          const node = pastedNode(text);
+          landingPastes.add(node);
+          editorView.dispatch(
+            editorView.state.tr
+              .replaceSelectionWith(node, false)
+              .scrollIntoView()
+              .setMeta("paste", true)
+              .setMeta("uiEvent", "paste"),
+          );
+          return true;
+        }
         // Words copied from a page or a document keep the links they had.
         const html = joined ? "" : clipboardData?.getData("text/html");
         pasteInto(
@@ -818,6 +849,50 @@ export function PromptEditor({
               { id, target, token: { project, type: "project" } },
             ]);
           }
+          return {
+            destroy: () => {
+              setChips((current) => current.filter((chip) => chip.id !== id));
+            },
+            dom: target,
+            ignoreMutation: () => true,
+            stopEvent: () => true,
+          };
+        },
+        pasted: (node, editorView, getPos) => {
+          const text = pastedOfNode(node) ?? "";
+          const target = tokenTarget();
+          target.dataset.pasted = "";
+          if (landingPastes.delete(node)) {
+            target.dataset.landing = "";
+          }
+          const id = (chipIdRef.current += 1);
+          // Insert puts the words in the token's place as a paste of them
+          // would, with the caret after them; undo folds them back.
+          const insert = () => {
+            const pos = getPos();
+            if (pos === undefined) {
+              return;
+            }
+            const slice = Slice.maxOpen(
+              promptDocFromPastedText(text, currentSkills()).content,
+            );
+            const tr = editorView.state.tr.replace(
+              pos,
+              pos + node.nodeSize,
+              slice,
+            );
+            const end = tr.mapping.map(pos + node.nodeSize);
+            editorView.dispatch(
+              tr
+                .setSelection(TextSelection.near(tr.doc.resolve(end), -1))
+                .scrollIntoView(),
+            );
+            editorView.focus();
+          };
+          setChips((current) => [
+            ...current,
+            { id, target, token: { insert, text, type: "pasted" } },
+          ]);
           return {
             destroy: () => {
               setChips((current) => current.filter((chip) => chip.id !== id));
@@ -1078,12 +1153,8 @@ export function PromptEditor({
       const last = view.coordsAtPos(TextSelection.atEnd(doc).to, -1);
       return last.top < first.bottom;
     },
-    pasteText: (text) => {
-      const view = viewRef.current;
-      if (view) {
-        pasteInto(view, text, skills);
-      }
-    },
+    pastedBytes: () =>
+      viewRef.current ? pastedBytesOf(viewRef.current.state.doc) : 0,
     moveCaretToEnd: () => {
       const view = viewRef.current;
       if (!view) {
@@ -1179,6 +1250,12 @@ export function PromptEditor({
                   <AppMention app={chip.token.app} />
                 ) : chip.token.type === "project" ? (
                   <ProjectMention project={chip.token.project} />
+                ) : chip.token.type === "pasted" ? (
+                  <PastedTextChip
+                    onClose={() => viewRef.current?.focus()}
+                    onInsert={chip.token.insert}
+                    text={chip.token.text}
+                  />
                 ) : chip.token.type === "quote" ? (
                   <PromptQuote
                     onRemove={chip.token.remove}

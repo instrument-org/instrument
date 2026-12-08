@@ -4,10 +4,16 @@ import {
   useFaviconUrl,
   useScreenTheme,
 } from "@/client/lib/favicon-url";
-import { readsOnDark, useIconFit } from "@/client/lib/icon-fit";
+import { useIconLook } from "@/client/lib/icon-looks";
 import { cn } from "@/client/lib/utils";
-import { useWhiteTileCutout } from "@/client/lib/white-tile-cutout";
-import { useState } from "react";
+import {
+  type IconInk,
+  iconFit,
+  iconShapeOf,
+  plateFit,
+  readsOnDark,
+} from "@/shared/icon-fit";
+import { type CSSProperties, useState } from "react";
 
 /**
  * An app's icon: the site's own favicon through the proxy, so the directory,
@@ -16,7 +22,8 @@ import { useState } from "react";
  * site's favicon, and an app with an icon of its own, or whose server drives
  * an app installed here, with that icon. Every one stands bare on whatever
  * holds it, inset a little inside its box at the larger sizes, softened at the
- * corners, and fitted to its ink (`useIconFit`), so a Mac app's squircle, a
+ * corners, and fitted to its ink as the main process measured it
+ * (`useIconLook`), so a Mac app's squircle, a
  * full-bleed square and a site's glyph read the same size side by side. A
  * site with no icon anywhere has the initial every surface draws for it; with
  * no site to ask, the app's own initial on a quiet tile fills the box, so a
@@ -30,8 +37,8 @@ import { useState } from "react";
  * dark too when its ink is too dark to read there. On a dark plate a site's
  * icon is its mark where the icon service could cut one out of its tile, so
  * a logo the site draws on white sits on the dark plate as well, and an
- * icon of its own drawn on a white tile is cut from it the same way in the
- * app (`useWhiteTileCutout`); a full-bleed square is the plate, rounded as iOS
+ * icon of its own drawn on a white tile is cut from it the same way by the
+ * main process (`whiteTileCutout`); a full-bleed square is the plate, rounded as iOS
  * rounds it, with the hairline over its edge; and a square with corners of
  * its own (a Mac app's squircle) fills the box unclipped, since rounding
  * those corners again leaves a sliver of them and its shadow cut off.
@@ -82,45 +89,40 @@ export function AppIcon({
   const markUrl =
     !icon && site && theme === "dark" ? siteMarkUrl(site, "dark") : undefined;
   const mark = markUrl === markMissing ? undefined : markUrl;
-  const fit = useIconFit(icon ?? mark ?? (site ? faviconUrl : undefined), {
-    onPlate: plate,
-    scheme: theme,
-  });
+  const look = useIconLook(icon ?? mark ?? (site ? faviconUrl : undefined));
+  // An SVG drawn in the dark scheme can carry another half for it.
+  const ink =
+    look === undefined
+      ? undefined
+      : screenTheme === "dark" && look.darkInk !== undefined
+        ? look.darkInk
+        : look.ink;
+  const shape = ink ? iconShapeOf(ink) : ink;
   // On a dark plate an icon of its own that is a tile (App Store art) is
-  // asked for its logo cut from the tile, which is white only some of the
-  // time; the icon stays hidden until the answer is in.
-  const isTile = fit.shape === "square" || fit.shape === "rounded";
-  const cutout = useWhiteTileCutout(
-    icon && theme === "dark" && isTile ? icon : undefined,
-  );
-  const cutoutFit = useIconFit(cutout ?? undefined, { onPlate: true });
-  const awaitingCutout =
-    icon && theme === "dark" && isTile && cutout === undefined;
-  // Which plate the icon gets, once its shape is known; none before, while
-  // the image is hidden.
+  // drawn as its logo cut from the tile, where the tile is white.
+  const cutout =
+    icon && theme === "dark" && (shape === "square" || shape === "rounded")
+      ? look?.cutout
+      : undefined;
+  // Hidden until its look is in, so it never shows unfitted first.
+  const hidden = look === undefined ? "opacity-0" : undefined;
+  // Which plate the icon gets, once its look is in; none before, while the
+  // image is hidden.
   const plateKind = !plate
     ? undefined
     : !icon && !site
       ? "white"
-      : awaitingCutout
+      : shape === undefined
         ? undefined
-        : cutout
-          ? cutoutFit.shape === undefined
-            ? undefined
-            : "dark"
-          : mark !== undefined
-            ? fit.shape === undefined
-              ? undefined
-              : "dark"
-            : fit.shape === "square"
-              ? "clip"
-              : fit.shape === "rounded"
-                ? "own"
-                : fit.shape === undefined
-                  ? undefined
-                  : theme === "dark" && (!fit.ink || readsOnDark(fit.ink))
-                    ? "dark"
-                    : "white";
+        : cutout || mark !== undefined
+          ? "dark"
+          : shape === "square"
+            ? "clip"
+            : shape === "rounded"
+              ? "own"
+              : theme === "dark" && (!ink || readsOnDark(ink))
+                ? "dark"
+                : "white";
   const initial = name ? (
     <span
       aria-label={name}
@@ -170,12 +172,10 @@ export function AppIcon({
       {cutout ? (
         <img
           alt={name ?? ""}
-          className={cn("size-full object-contain", cutoutFit.className)}
-          crossOrigin={cutoutFit.crossOrigin}
+          className="size-full object-contain"
           draggable={false}
-          onLoad={cutoutFit.onLoad}
-          src={cutout}
-          style={cutoutFit.style}
+          src={cutout.url}
+          style={fitStyle(cutout.ink, true)}
         />
       ) : icon ? (
         <img
@@ -186,39 +186,33 @@ export function AppIcon({
             // An SVG mark carrying a half for each theme draws the plate's.
             theme === "light" && "scheme-light",
             theme === "dark" && "scheme-dark",
-            fit.className,
-            awaitingCutout && "opacity-0",
+            hidden,
           )}
-          crossOrigin={fit.crossOrigin}
           draggable={false}
           // The directory draws one per service, each a request the main
           // process answers, so the ones below the fold wait until the
           // scroll nears them rather than all arriving on open.
           loading="lazy"
-          onLoad={fit.onLoad}
           src={icon}
-          style={fit.style}
+          style={fitStyle(ink, plate)}
         />
       ) : mark !== undefined ? (
         <img
           alt={name ?? ""}
-          className={cn("size-full object-contain", fit.className)}
-          crossOrigin={fit.crossOrigin}
+          className={cn("size-full object-contain", hidden)}
           draggable={false}
           loading="lazy"
           onError={() => {
             setMarkMissing(mark);
           }}
-          onLoad={fit.onLoad}
           src={mark}
-          style={fit.style}
+          style={fitStyle(ink, plate)}
         />
       ) : site ? (
         <Favicon
           // A mark that brought a square background of its own is softened
           // at the corners.
           className={cn("size-full border-0", corners, plate && "ring-0")}
-          crossOrigin={fit.crossOrigin}
           fallback={
             <FaviconFallback
               className={cn("size-full", corners)}
@@ -227,8 +221,7 @@ export function AppIcon({
           }
           // An app goes by its name, never its site's host.
           hasTooltip={false}
-          onLoad={fit.onLoad}
-          style={fit.style}
+          style={fitStyle(ink, plate)}
           theme={theme}
           url={site}
         />
@@ -240,6 +233,22 @@ export function AppIcon({
       ) : null}
     </span>
   );
+}
+
+/**
+ * Moves and scales an icon to its ink: `plateFit` where it sits on a plate,
+ * `iconFit` where it stands bare. None for an icon whose ink is not known.
+ */
+function fitStyle(
+  ink: IconInk | null | undefined,
+  onPlate: boolean,
+): CSSProperties | undefined {
+  const fit = ink ? (onPlate ? plateFit(ink) : iconFit(ink)) : undefined;
+  return fit
+    ? {
+        transform: `translate(${fit.x * 100}%, ${fit.y * 100}%) scale(${fit.scale})`,
+      }
+    : undefined;
 }
 
 /** A white plate's edge: a hairline and a soft shadow under it, as the plate sits on the page. */

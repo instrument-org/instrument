@@ -1,4 +1,4 @@
-import { createStore } from "jotai";
+import { createStore, getDefaultStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -47,6 +47,26 @@ it("hands what was kept to `read`", () => {
   );
 
   expect(createStore().get(zoom)).toBe(2);
+});
+
+// A test's window opens on the default store, where an atom no component
+// mounts keeps the value the last test left until one does.
+it("forgets what the default store holds of a kept value once cleared", () => {
+  const zoom = keptAtom("view", "cleared-zoom.v1", 1);
+  const tabs = keptMembersAtom<Record<string, unknown>>(
+    () => "groups",
+    "cleared-tabs.v1",
+    {
+      join: (members) => Object.fromEntries(members),
+      split: (value) => new Map(Object.entries(value)),
+    },
+  );
+  getDefaultStore().set(zoom, 2);
+  getDefaultStore().set(tabs, { a: 1 });
+  clearKeptState();
+
+  expect(getDefaultStore().get(zoom)).toBe(1);
+  expect(getDefaultStore().get(tabs)).toEqual({});
 });
 
 describe("a value kept member by member", () => {

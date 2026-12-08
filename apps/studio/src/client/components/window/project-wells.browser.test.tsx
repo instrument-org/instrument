@@ -596,3 +596,127 @@ it("keeps the Projects page in one group of its own, the Projects row lit while 
   await settled();
   expect(up()).toBe(fresh);
 });
+
+const pointer = (type: string, { x, y }: { x: number; y: number }) => {
+  window.dispatchEvent(
+    new PointerEvent(type, {
+      buttons: type === "pointermove" ? 1 : 0,
+      clientX: x,
+      clientY: y,
+      isPrimary: true,
+    }),
+  );
+};
+
+/**
+ * Presses `from` 6px down from its top, lifts it, and lets it go at the
+ * point `to` names once it is lifted (`whileHeld` reading the list as it
+ * stands then), as a person's pointer would.
+ */
+async function carry(
+  from: Element,
+  to: () => { x: number; y: number },
+  whileHeld?: () => void,
+) {
+  const box = from.getBoundingClientRect();
+  const start = { x: box.left + 20, y: box.top + 6 };
+  from.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      bubbles: true,
+      button: 0,
+      buttons: 1,
+      clientX: start.x,
+      clientY: start.y,
+      isPrimary: true,
+    }),
+  );
+  pointer("pointermove", { x: start.x, y: start.y + 20 });
+  await settled();
+  const point = to();
+  pointer("pointermove", point);
+  await settled();
+  whileHeld?.();
+  pointer("pointerup", point);
+  await settled();
+}
+
+function itemOf(key: string): HTMLElement {
+  const item = document.querySelector<HTMLElement>(
+    `[data-group-list] [data-drop-item="${key}"]`,
+  );
+  if (!item) {
+    throw new Error(`the list has no ${key}`);
+  }
+  return item;
+}
+
+it("unpins a well dragged by its head under New, its groups kept together where it is let go", async () => {
+  await withProjects([{ id: "garden" }, { id: "travel" }]);
+  const trip = await newIn(TRAVEL);
+  runWindowCommand("newChat");
+  await settled();
+  const loose = up();
+
+  await carry(travelHead().element(), () => {
+    const list = itemOf(":new").closest("[data-group-list]");
+    const bottom = list?.getBoundingClientRect().bottom ?? 0;
+    return { x: 40, y: bottom - 2 };
+  });
+
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([{ id: "garden" }]);
+  expect(getDefaultStore().get(unpinnedWellsAtom)).toEqual([{ id: "travel" }]);
+  expect(underNew().at(0)).toBe(loose);
+  expect(underNew().at(-1)).toBe("travel");
+  expect(rowsInUnpinned("travel")).toEqual([trip]);
+});
+
+it("pins an unpinned well dragged by its head up among the wells, in front of the one it is let go on", async () => {
+  await withProjects([{ id: "garden" }, { id: "travel" }]);
+  const trip = await newIn(TRAVEL);
+  await unpinTravel();
+
+  await carry(travelHead().element(), () => {
+    const { left, top } = itemOf("well:garden").getBoundingClientRect();
+    return { x: left + 20, y: top + 6 };
+  });
+
+  expect(getDefaultStore().get(projectWellsAtom)).toEqual([
+    { id: "travel" },
+    { id: "garden" },
+  ]);
+  expect(rowsIn("travel")).toEqual([trip]);
+  expect(document.querySelector("[data-unpinned-well]")).toBeNull();
+});
+
+it("shows where a group held would be pinned while none is, and pins one let go there", async () => {
+  await withProjects([]);
+  runWindowCommand("newChat");
+  await settled();
+  const loose = up();
+  const row = document.querySelector(`[data-group-row="${loose}"]`);
+  if (!row) {
+    throw new Error("the new group has no row");
+  }
+  expect(document.querySelector('[data-drop-item=":pinned"]')).toBeNull();
+
+  await carry(
+    row,
+    () => {
+      const { left, top } = itemOf(":pinned-slot").getBoundingClientRect();
+      return { x: left + 20, y: top + 10 };
+    },
+    () => {
+      expect(itemOf(":pinned").textContent).toBe("Pinned");
+      expect(
+        itemOf(":pinned-slot").querySelector("[data-drop-into]"),
+      ).not.toBeNull();
+    },
+  );
+
+  expect(
+    document.querySelector(
+      `[data-drop-section="pinned"][data-drop-group="${loose}"]`,
+    ),
+  ).not.toBeNull();
+  expect(document.querySelector('[data-drop-item=":pinned-slot"]')).toBeNull();
+});

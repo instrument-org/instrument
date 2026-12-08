@@ -1,4 +1,5 @@
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
+import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import {
   type AIGatewayModel,
   CLIENT_SESSION_ID_HEADER,
@@ -303,9 +304,11 @@ export function withoutUnaskedYears(title: string, opening: string): string {
 
 function titleSourceText(message: SessionMessage.UserWithParts): string {
   // Same as the message the agent reads: the model names what the user typed,
-  // not the `[$name](skill:name)` wire form the mention is stored in.
+  // not the `[$name](skill:name)` wire form the mention is stored in. A long
+  // paste is what the request is about rather than the request, so the title
+  // comes from the words around it.
   const text = stripDictatedMarks(
-    renderSkillMentionsAsText(textForMessage(message)),
+    renderSkillMentionsAsText(stripPastedText(textForMessage(message))),
   );
 
   // What the user marked in their files is the request when they typed

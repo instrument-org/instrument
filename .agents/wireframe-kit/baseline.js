@@ -24,9 +24,9 @@ const chatStates = [
   },
   {
     title: "Three groups",
-    note: "Three chats each alone in a group of their own; the one up is the white card in the sidebar.",
+    note: "Three chats each alone in a group of their own under Projects and New; the one up is the white card, with Pin and × under the pointer, and a chat filed under a project wears its mark in its corner.",
     measure: "tg-three-groups",
-    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], { ...GROUPS[0], more: [] }], up: 2 }), body: chatSide({ body: pricing(3) }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], { ...GROUPS[0], more: [] }], up: 2, hover: 2 }), body: chatSide({ body: pricing(3) }) }),
   },
   {
     title: "Chat with the side panel",
@@ -47,13 +47,18 @@ const chatStates = [
   {
     title: "New tab",
     note: "⌘N opens a group on a new tab: the faint mark, How can I help?, and the composer with its Project chip.",
-    measure: "tg-panel-all-chats",
-    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide(), panel: panelChats() }),
+    measure: "tg-new-tab",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide(), panel: sidePanel() }),
   },
   {
     title: "New tab in a project",
     note: "With a project picked, its mark and name stand over the composer in its ink.",
     body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide({ project: "Pricing" }) }),
+  },
+  {
+    title: "New tab, typing",
+    note: "Typing in a group's new tab lists Start a chat, then pages and apps, over the line that searches the web; holding ⌘ lights that line with its ⌘ pressed.",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide({ text: "zendesk pricing", list: newTabList({ held: true }) }) }),
   },
   {
     title: "Tab group menu",
@@ -62,9 +67,104 @@ const chatStates = [
     body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], GROUPS[0]], up: 2, hover: 1 }), body: chatSide({ body: pricing(3) }), over: groupMenu() }),
   },
   {
+    title: "Pinned group",
+    note: "A pinned group stands under the Pinned heading above the line and New, wearing its pin at rest and no ×.",
+    measure: "tg-pinned-group",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[1], GROUPS[2], { ...GROUPS[0], more: [] }], pinned: 1, up: 2, hover: 2 }), body: chatSide({ body: pricing(3) }) }),
+  },
+  {
+    title: "Project wells",
+    note: "A pinned project is a well under Projects holding its own groups, its head folding them; the project's menu opens on its head.",
+    measure: "tg-project-sidebar",
+    body: appWindow({
+      sidebar: sidebar({
+        groups: [GROUPS[2]],
+        up: -1,
+        wells: [
+          { project: "Pricing", groups: [{ ...GROUPS[0], more: [] }], up: 0 },
+          { project: "Security reviews", groups: [GROUPS[1]], folded: true },
+        ],
+      }),
+      body: chatSide({ body: pricing(3) }),
+      over: projectMenu({ left: 120, top: 150 }),
+    }),
+  },
+  {
+    title: "Side panel bookmarks",
+    note: "The panel's Bookmarks heading opens every bookmark in the panel: Back and the list's name in its head, the bar's folder open over its own.",
+    measure: "tg-panel-all-bookmarks",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide(), panel: panelBookmarks() }),
+  },
+  {
+    title: "Side panel floating",
+    note: "In a window with no room beside the group, the side panel floats over the card's far edge.",
+    measure: "tg-narrow-page-float",
+    w: 900,
+    h: 720,
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]] }), body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }), over: sidePanel({ float: true }) }),
+  },
+  {
     title: "Composer + menu",
-    note: "The composer's + opens Browser and This Mac, the attach actions, then Apps and Skills.",
-    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ body: pricing(2) }), over: plusMenu({ left: 444, top: 470, model: "" }) }),
+    note: "The composer's + opens Browser and This Mac, the attach actions, then Apps and Skills with the keys that name one without the menu.",
+    measure: "chat-plus-menu",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ body: pricing(2) }), over: plusMenu({ left: 440, top: 488 }) }),
+  },
+  {
+    title: "Queued message",
+    note: "A message sent while a task still runs waits under the work, its bubble faded and Queued under it until the agent reads it; Undo send takes it back. The chat ends on one line for what still runs.",
+    body: appWindow({
+      sidebar: sidebar({ groups: [{ ...GROUPS[0], working: true }], up: 0 }),
+      body: chatSide({
+        stick: "bottom",
+        head: chatHead(PRICING_TITLE, { running: "1 task running" }),
+        reply: { working: true },
+        body:
+          turnMeta() +
+          you("How does our pricing compare with Zendesk, Intercom and Freshdesk?") +
+          agent("I'll line up each one's list prices against our plans, per agent per month and billed annually, for a 10-agent team.") +
+          taskCard({ sites: ["zendesk"] }) +
+          you("Add Help Scout too.", { queued: true, hover: true }) +
+          runningLine("1 task running", { clock: "1:08" }),
+      }),
+    }),
+  },
+  {
+    title: "Chat tables",
+    note: "A reply's table is a grid in a hairline frame, each wrapping cell held to 60ch; an options table has rules alone and marks its pick with a starred chip, and stacks one record per option in a narrow column.",
+    body: appWindow({
+      body: chatSide({
+        stick: "bottom",
+        body:
+          agent("At 10 agents, billed annually:") +
+          chatTable(["Plan", "Per agent", "10 agents", "What sets it apart"], [["Our Team", "$49", "$490", "Shared inbox, help center and reports"], ["Zendesk Suite Team", "$55", "$550", "AI agents billed per resolution past the first 50"], ["Freshdesk Pro", "$49", "$490", "Custom roles and round robin assignment"]], { short: [0, 1, 2] }) +
+          agent("Where to set our Growth plan:") +
+          optionsTable(["Option", "Price", "Against Zendesk"], [["Hold at $79", "$790 a month", "11% under"], ["Raise to $85", "$850 a month", "4% under"], ["Raise to $89", "$890 a month", "Level"]], { pick: 1 }),
+      }),
+    }),
+  },
+  {
+    title: "Options stacked",
+    note: "In a narrow column an options table becomes one record per option: its name over each value beside its column's name.",
+    w: 560,
+    h: 520,
+    body: `<div class="h-full bg-background p-6">${optionsTable(["Option", "Price", "Against Zendesk"], [["Hold at $79", "$790 a month", "11% under"], ["Raise to $85", "$850 a month", "4% under"], ["Raise to $89", "$890 a month", "Level"]], { pick: 1, stacked: true })}</div>`,
+  },
+  {
+    title: "Task in its tab",
+    note: "A task opened in its own tab is headed like its chat: the project, the chat's title, then the task, with Feedback at the end and when it started over its messages.",
+    body: appWindow({
+      sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }),
+      body: chatSide({
+        head: taskHead(),
+        reply: { working: true },
+        body: taskStatusLine({ working: "0:42" }) + you("Read the pricing pages of Zendesk, Intercom and Freshdesk and note every tier.") + activityRow("Reading plans on zendesk.com", { live: true, sites: ["zendesk"] }),
+      }),
+    }),
+  },
+  {
+    title: "No AI provider",
+    note: "With nothing connected, a quiet note over the composer offers the first provider, and the model control says Add a provider.",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }], up: 0 }), body: newTabSide({ foot: noProviderNote(), modelEl: modelTrigger("", { empty: true }) }) }),
   },
 ];
 
@@ -89,16 +189,16 @@ const pageStates = [
   },
   {
     title: "Page alone",
-    note: "One page alone has no strip: its toolbar is the card's top, with the sidebar toggle before it and New Tab and the side panel toggle after.",
+    note: "One page alone has no strip: its toolbar is the card's top, the sidebar toggle before it, then plain 28px controls, the field with the app's chip, the tab's sound and the star, ad blocking, extensions, ⋮, Chat and New Tab.",
     measure: "tg-page-alone",
-    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]] }), body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]] }), body: pageSide({ tabs: [{ site: "intercom", sound: true }], toggle: true, end: "none", field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } }), panel: sidePanel() }),
   },
   {
     title: "Pages beside the chat",
-    note: "Pages open beside the chat as a second side with its own strip, × closing the side, and the bookmarks bar under the toolbar when it is on.",
+    note: "Pages open beside the chat as a second side with its own strip, × closing the side and no Chat on the row, the shield folded at this width, and the bookmarks bar under the toolbar when it is on.",
     measure: "tg-page-bar",
     body: appWindow({
-      sides: [[chatSide(), { w: 352 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom" }], active: 1, bookmarks: true, end: "close", field: { star: true } })],
+      sides: [[chatSide(), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", sound: true }], active: 1, bookmarks: { items: BAR_BOOKMARKS.slice(0, 1), more: true }, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } })],
     }),
   },
   {
@@ -106,7 +206,7 @@ const pageStates = [
     note: "The toolbar's ⋮ with Bookmarks out: bookmark this tab or all of them, the bar, the manager, then the bar's own bookmarks.",
     measure: "tg-page-more-menu",
     body: appWindow({
-      sides: [[chatSide(), { w: 352 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom" }], active: 1, end: "close", field: { star: true } })],
+      sides: [[chatSide(), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", sound: true }], active: 1, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } })],
       over: pageMenu({ bookmarks: true }),
     }),
   },
@@ -114,7 +214,38 @@ const pageStates = [
     title: "Bookmark card",
     note: "The star opens the bookmark's card under it: its name, its folder, Remove and Done.",
     measure: "tg-page-star-card",
-    body: appWindow({ body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }), over: starCard() }),
+    body: appWindow({ body: pageSide({ tabs: [{ site: "intercom", sound: true }], toggle: true, end: "none", field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } }), panel: sidePanel(), over: starCard() }),
+  },
+  {
+    title: "Ad blocking card",
+    note: "Ad blocking's shield opens its card: the site's switch, what it blocked on the page, and its settings.",
+    body: appWindow({ body: pageSide({ tabs: [{ site: "intercom", sound: true }], toggle: true, end: "none", field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } }), panel: sidePanel(), over: adBlockCard() }),
+  },
+  {
+    title: "Two pages split",
+    note: "Two pages side by side, each its own toolbar with no strip; the narrow right one folds forward and the extensions.",
+    measure: "tg-two-pages",
+    body: appWindow({
+      sides: [
+        [pageSide({ tabs: [{ site: "zendesk" }], toggle: true, end: "close", chat: false, shield: false, field: { star: true } }), { w: 584 }],
+        pageSide({ tabs: [{ site: "intercom", sound: true }], end: "close", plus: false, chat: false, extensions: null, forward: false, field: { star: null, app: SITES.intercom.mark("size-3.5 text-[7px]") } }),
+      ],
+    }),
+  },
+  {
+    title: "Page asks before leaving",
+    note: "A page that asks before it goes puts its question over itself; Leave Page names the close keys that leave on a second press.",
+    body: appWindow({ body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") }, over: pageQuestion({ leave: true }) }) }),
+  },
+  {
+    title: "Page not responding",
+    note: "A page that stops answering is parked under a card: Wait or Reload.",
+    body: appWindow({ body: pageSide({ tabs: [{ site: "zendesk" }], toggle: true, field: { star: true }, over: pageHang() }) }),
+  },
+  {
+    title: "Agent using a page",
+    note: "While a chat's turn uses the page, the page glows at its edges and a pill at its foot says so, its × handing the page back.",
+    body: appWindow({ sides: [[chatSide({ working: "Reading plans on intercom.com" }), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", agent: true }], active: 1, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") }, over: pageGlow() })] }),
   },
   {
     title: "Typing an address",
@@ -137,9 +268,9 @@ const pageStates = [
   },
   {
     title: "Web start",
-    note: "A tab with no page: an empty field, the bookmarks bar, and Recent pages.",
+    note: "A tab with no page: no reload, the empty field taking the caret, the bookmarks bar on the page's ground, and Recent pages.",
     measure: "tg-web-start",
-    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { browser: true }], active: 1, toggle: true, bookmarks: true, body: webStart() }) }),
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { browser: true, title: "Browser" }], active: 1, toggle: true, end: "none", bookmarks: { more: true }, field: { focus: true }, body: webStart() }), panel: sidePanel() }),
   },
   {
     title: "Bookmarks page",
@@ -149,42 +280,133 @@ const pageStates = [
   },
   {
     title: "Files in a tab",
-    note: "Files alone in its group: the address field walks the folder's path after the Files chip, then Files' bar, its places and Columns.",
+    note: "Files alone in its group, in Columns: its path in words on the tab's row, then view, sort, the search field and Chat at the row's end, the places, and the count with the disk's free space at the foot.",
     measure: "tg-files-in-place",
-    body: appWindow({ body: filesSide({ toggle: true }), panel: sidePanel() }),
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", view: "columns" }), panel: sidePanel() }),
+  },
+  {
+    title: "Files in Table",
+    note: "Table drops the columns the folder is too narrow for, here Kind. The picked row is the brand's green.",
+    measure: "files-table",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", pick: 6 }), panel: sidePanel() }),
+  },
+  {
+    title: "Files in List",
+    note: "List: a file's picture and title over its name, the time at the right.",
+    measure: "files-list",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", view: "list", pick: 6 }), panel: sidePanel() }),
+  },
+  {
+    title: "Files in List with the preview",
+    note: "With the places hidden the folder is wide enough for the List's preview: the rows keep 340px and the picked file fills the rest under its name and Open.",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", view: "list", pick: 6, places: false, preview: "comparison", w: 944 }) }),
+  },
+  {
+    title: "Files in Grid",
+    note: "Grid: tiles of pictures and folders, the picked name on the brand's green.",
+    measure: "files-grid",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", view: "icons", pick: 6 }), panel: sidePanel() }),
+  },
+  {
+    title: "Files search",
+    note: "The search field with the caret and nothing typed lists Show only, the kinds to narrow to.",
+    measure: "tg-files-wide-search-open",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", search: true }), panel: sidePanel(), over: kindMenu({ left: 763, top: 84 }) }),
+  },
+  {
+    title: "Files search results",
+    note: "Search results list every match under the folder with the folder each is in, and the foot counts them alone.",
+    measure: "tg-files-wide-search",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", search: "pricing" }), panel: sidePanel() }),
+  },
+  {
+    title: "Files ⋯ menu",
+    note: "Files' ⋯ with nothing picked: New Folder, Open in Finder and Open With, then Hide Sidebar.",
+    measure: "tg-files-more-menu",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none" }), panel: sidePanel(), over: folderMenu({ left: 553, top: 86 }) }),
+  },
+  {
+    title: "Files context menu",
+    note: "A file's right-click menu: the ways to open it, Move to Trash, the edits, then Add to Bookmarks, Copy Path and Share.",
+    measure: "files-context-menu",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", pick: 6 }), panel: sidePanel(), over: fileMenu({ left: 758, top: 224 }) }),
+  },
+  {
+    title: "Files Info",
+    note: "Info (⌘I) opens a card over the folder: the file's title, size, where it is, its dates and the app it opens with.",
+    measure: "files-info",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", pick: 6 }), panel: sidePanel(), over: fileInfoCard({ left: 700, top: 136 }) }),
   },
   {
     title: "Files beside the chat",
-    note: "Beside a chat, Files folds its bar to more and search, drops its places and folds its path to marks.",
+    note: "Beside a chat, Files has no Chat, and its row folds the search to its icon.",
     measure: "tg-files-beside-chat",
-    body: appWindow({ sides: [[chatSide(), { w: 336 }], [filesSide({ narrow: true, end: "close", view: "columns" }), { w: 336 }]], panel: sidePanel() }),
+    body: appWindow({ sides: [[chatSide(), { w: 362 }], [filesSide({ view: "columns", end: "close", chat: false, w: 578 }), { w: 578 }]] }),
   },
   {
-    title: "File opened from Files beside the chat",
-    note: "A double-click in Files on the right opens the file as a tab after Files on that side, so the chat stays in view.",
-    measure: "tg-files-beside-chat-opened",
+    title: "Files narrow, searched",
+    note: "A search the caret left, in a row too narrow for the field, folds to a button that names it while its results stay.",
+    measure: "tg-files-narrow-searched",
+    body: appWindow({ sides: [[filesSide({ toggle: true, searched: "pricing", end: "close", chat: false, w: 577 }), { w: 577 }], [newTabSide({ toggle: false }), { w: 362 }]] }),
+  },
+  {
+    title: "File opened from Files",
+    note: "A double-click opens the file on a new side, and Files keeps the left. Below 512px of row Files' view and sort are in its ⋯.",
+    measure: "tg-files-opened",
     body: appWindow({
       sides: [
-        [chatSide(), { w: 336 }],
-        [pageSide({ tabs: [{ folder: "Instrument", title: "Instrument" }, { file: "comparison", title: "Our plans against three competitors" }], active: 1, end: "close", body: page({ file: "comparison" }), field: { crumbs: ["Instrument", "pricing-comparison.html"], chat: false } }), { w: 560 }],
+        [filesSide({ toggle: true, pick: 6, end: "close", chat: false, w: 470 }), { w: 470 }],
+        [fileSide({ file: "comparison", crumbs: ["Instrument", "pricing-comparison.html"], end: "close", chat: false, field: { fold: 2 }, row: { forward: false, reload: true } }), { w: 470 }],
       ],
     }),
   },
   {
+    title: "This Mac",
+    note: "This Mac, where Browse files lands: Folders, Drives with the space each has free, and Cloud storage.",
+    measure: "tg-files-this-mac",
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", crumbs: ["This Mac"], controls: false, body: thisMacView(), foot: "" }), panel: sidePanel() }),
+  },
+  {
     title: "File in a tab",
-    note: "A file in its own tab: its path in the field, then the file, with no bar between.",
+    note: "A file on its own address: its path in words, the star and its ⋮, then the file, with no bar between.",
     measure: "file-in-tab",
-    body: appWindow({ body: fileSide({ file: "comparison", toggle: true }) }),
+    body: appWindow({ body: fileSide({ file: "comparison", crumbs: ["Instrument", "pricing-comparison.html"], end: "none", field: { inFiles: false }, row: { arrows: false } }), panel: sidePanel() }),
+  },
+  {
+    title: "Picture in a tab",
+    note: "A picture fits its side on a faint ground, over a foot with its size and zoom.",
+    measure: "image-fit",
+    body: appWindow({ body: fileSide({ file: "screenshot", tabs: [{ newtab: true, title: "New Tab" }, { file: "screenshot", title: "harbor-desk-pricing.png" }], active: 1, toggle: true, end: "none", crumbs: ["mac-user", "Screenshots", "harbor-desk-pricing.png"], field: { fold: 1 }, body: imageView() }), panel: sidePanel() }),
   },
   {
     title: "Apps",
-    note: "Apps as a page in a tab, opened from the side panel's Apps heading or the bookmarks bar.",
-    body: appWindow({ body: pageSide({ tabs: [{ apps: true }], toggle: true, body: appsPlace(), field: { chip: `<i class="ph ph-shapes text-[14px]"></i>Apps` } }) }),
+    note: "Apps as a tab of the group beside the side panel: the search leads, two across, and the Ready to set up card on its own ground.",
+    measure: "apps",
+    body: appWindow({
+      sidebar: sidebar({ groups: [{ title: "Apps", line: "All", tab: { apps: true } }], up: 0 }),
+      body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { apps: true, title: "Apps" }], active: 1, toggle: true, body: appsPlace(), field: { chip: `<i class="ph ph-shapes text-[14px]"></i>Apps` } }),
+      panel: sidePanel(),
+    }),
+  },
+  {
+    title: "Help",
+    note: "Help as a tab of the group: ask about the app, reach the team, and the latest release notes as cards.",
+    measure: "help",
+    body: appWindow({
+      sidebar: sidebar({ groups: [{ title: "Help", line: "Version 3.0.4", tab: { icon: `<i class="ph ph-question text-[15px]"></i>` } }], up: 0 }),
+      body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], active: 1, toggle: true, body: helpPlace(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help` } }),
+      panel: sidePanel(),
+    }),
   },
   {
     title: "What's new",
-    note: "The release notes as a page in a tab.",
-    body: appWindow({ body: pageSide({ tabs: [{ notes: true }], toggle: true, body: releaseNotes(), field: { chip: `<i class="ph ph-file-text text-[14px]"></i>What's new` } }) }),
+    note: "The release notes, a page inside Help's tab.",
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], active: 1, toggle: true, body: releaseNotes(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help`, crumbs: ["What’s new"] } }) }),
+  },
+  {
+    title: "Extensions",
+    note: "Extensions as a tab: ad blocking built in, then each extension with its pin and switch.",
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Extensions", icon: `<i class="ph ph-puzzle-piece text-[15px]"></i>` }], active: 1, toggle: true, body: extensionsPlace(), field: { chip: `<i class="ph ph-puzzle-piece text-[14px]"></i>Extensions` } }) }),
   },
 ];
 
@@ -193,27 +415,24 @@ const states = [
   ...pageStates,
   {
     title: "Settings",
-    note: "Settings opens as a large sheet with the search and tabs down its left, and each tab's sections over white cards of rows.",
-    measure: "settings-general",
-    body: appWindow({ body: chatSide({ working: "Reading plans on zendesk.com" }), over: settingsSheet() }),
+    note: "Settings opens as a page in a tab: the search and its pages in ruled groups down its left, and each page's sections over white cards of rows.",
+    measure: "settings",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Settings", line: "General", tab: { title: "Settings", icon: `<i class="ph ph-gear text-[15px]"></i>` } }, GROUPS[0]], up: 0 }), body: settingsSide() }),
   },
   {
     title: "Settings providers",
-    note: "Providers leads with Instrument, then the AI subscriptions someone may already pay for.",
-    measure: "settings-providers",
-    body: appWindow({ body: chatSide({ working: "Reading plans on zendesk.com" }), over: settingsSheet({ on: "Providers", body: settingsProviders() }) }),
+    note: "AI providers leads with Instrument, then the AI subscriptions someone may already pay for. Drawn from providers-section.tsx; no snapshot state reaches it.",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Settings", line: "AI providers", tab: { title: "Settings", icon: `<i class="ph ph-gear text-[15px]"></i>` } }, GROUPS[0]], up: 0 }), body: settingsSide({ on: "AI providers", body: settingsProviders() }) }),
   },
   {
     title: "Settings permissions",
     note: "Permissions lists each folder with how Instrument answers when a chat asks for it.",
-    measure: "settings-permissions",
-    body: appWindow({ body: chatSide({ working: "Reading plans on zendesk.com" }), over: settingsSheet({ on: "Permissions", body: settingsPermissions() }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Settings", line: "Permissions", tab: { title: "Settings", icon: `<i class="ph ph-gear text-[15px]"></i>` } }, GROUPS[0]], up: 0 }), body: settingsSide({ on: "Permissions", body: settingsPermissions() }) }),
   },
   {
     title: "Settings memory",
     note: "Memory with nothing in it offers to bring in what another AI already knows.",
-    measure: "settings-memory",
-    body: appWindow({ body: chatSide({ working: "Reading plans on zendesk.com" }), over: settingsSheet({ on: "Memory", body: settingsMemory() }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Settings", line: "Memory", tab: { title: "Settings", icon: `<i class="ph ph-gear text-[15px]"></i>` } }, GROUPS[0]], up: 0 }), body: settingsSide({ on: "Memory", body: settingsMemory() }) }),
   },
   {
     title: "Send feedback",
@@ -230,6 +449,12 @@ const states = [
         dialog({ title: "Delete this chat?", line: "This chat and the tasks it started move to your Trash, where you can restore them. Files they saved to your own folders stay where they are.", buttons: button("Cancel", { tone: "outline" }) + button("Delete", { tone: "destructive" }) }) +
         toast("Archived", { action: "Undo", keys: "⌘Z" }),
     }),
+  },
+  {
+    title: "Command menu",
+    note: "⌘K over the chat: recent chats, what this chat offers, then the window's commands, the list cut off where it scrolls.",
+    measure: "tg-cmdk",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ title: PRICING_TITLE, project: "Pricing", body: pricing(2) }), over: commandMenu() }),
   },
   {
     title: "Task working",
@@ -281,15 +506,75 @@ const states = [
     body: pickerCrop(modelPicker({ open: "instrument", held: "instrument", list: pickerAutoOnly({ on: true }) })),
   },
   {
+    title: "Model picker, no provider",
+    note: "With no AI provider connected, the picker is a narrow panel offering the first.",
+    w: PICKER_EMPTY_W,
+    h: 250,
+    body: pickerCrop(pickerNoProvider()),
+  },
+  {
+    title: "Page wait card",
+    note: "When the agent hands the person one of the chat's pages, a card over the composer says what to do there, with Skip then Done at the right and Show Page while the page is out of sight.",
+    body: appWindow({ body: chatSide({ foot: pageWaitCard() }) }),
+  },
+  {
     title: "Chat in the dark theme",
     note: "The window takes the dark theme from `dark`, which flips every token the kit draws with.",
     body: appWindow({ dark: true, body: chatSide({ working: "Reading plans on zendesk.com" }) }),
   },
   {
+    title: "Setup welcome",
+    note: "Setup fills the app window at a first launch's 1240x840 and opens on what the app is, with Get started. Drawn from the components: no snapshot state reaches Setup.",
+    ...SETUP,
+    body: setupWelcome(),
+  },
+  {
+    title: "Setup folder",
+    note: "Then where the Instrument folder goes, Documents suggested.",
+    ...SETUP,
+    body: setupFolder(),
+  },
+  {
     title: "Setup sign-in",
-    note: "Setup fills the app window at a first launch's 1240x840, and this is the step a new person signs in on.",
+    note: "Which AI: Google for an Instrument plan with the server's trial, a subscription someone already pays for, or a key.",
     ...SETUP,
     body: setupChooseAI(),
+  },
+  {
+    title: "Setup subscriptions",
+    note: "Use an existing subscription lists ChatGPT, Claude and Grok, each signed in on its own site.",
+    ...SETUP,
+    body: setupSubscriptions(),
+  },
+  {
+    title: "Setup free account",
+    note: "After a subscription, a free Instrument account is offered for its extras, with Not now.",
+    ...SETUP,
+    body: setupFreeAccount(),
+  },
+  {
+    title: "Setup main model",
+    note: "The main model from the connection just made, Recommended picked.",
+    ...SETUP,
+    body: setupModel(),
+  },
+  {
+    title: "Setup notifications",
+    note: "On the Mac, notifications are asked for with an example of one; Continue reads Skip until they are allowed.",
+    ...SETUP,
+    body: setupNotifications(),
+  },
+  {
+    title: "Setup theme",
+    note: "The theme shows at once as it is picked.",
+    ...SETUP,
+    body: setupTheme(),
+  },
+  {
+    title: "Setup all set",
+    note: "The last page finishes setup with Open Instrument.",
+    ...SETUP,
+    body: setupAllSet(),
   },
   {
     title: "Desktop",

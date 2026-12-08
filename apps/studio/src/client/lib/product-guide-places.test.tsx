@@ -64,6 +64,7 @@ import {
   TabMenuAtPoint,
   TabMenuItems,
 } from "@/client/components/window/tab-menu-items";
+import { type TabGroup } from "@/client/components/window/tab-groups";
 import { type WindowTabs } from "@/client/components/window/tab-model";
 import { WindowSpaceMenu } from "@/client/components/window/window-space-menu";
 import { HeldTabsContext } from "@/client/components/window/window-tabs";
@@ -296,6 +297,13 @@ rpc.answers["browser.live.downloads"] = [
   },
 ];
 rpc.answers["files.clipboardHasFiles"] = { hasFiles: true };
+// The project's folder is on this computer, so its menu offers it.
+rpc.answers["workspace.projects.get"] = {
+  ...PROJECT,
+  folder: "/Users/mac-user/Instrument/Projects/<project>",
+  instructions: "",
+  missing: false,
+};
 rpc.answers["workspace.computer.places"] = {
   favorites: [
     { kind: "folder", name: "<folder>", path: "/Users/mac-user/<folder>" },
@@ -666,8 +674,8 @@ function panel() {
   });
 }
 
-/** The sidebar, with the project pinned to it as a well. */
-function sidebar() {
+/** The sidebar, with the project pinned to it as a well, and the `open` groups. */
+function sidebar(open: TabGroup[] = []) {
   const { store } = show(
     <GroupSidebar
       chatTitles={new Map()}
@@ -680,7 +688,7 @@ function sidebar() {
       onPin={none}
       onReopenLast={none}
       onShow={none}
-      open={[]}
+      open={open}
       projects={[PROJECT]}
     />,
   );
@@ -828,7 +836,16 @@ const SECTIONS: {
       [
         "Right-click a pinned project",
         () => {
-          sidebar();
+          // A group in its well, which its menu folds and closes.
+          sidebar([
+            {
+              group: "group",
+              kind: "tabs",
+              pinned: false,
+              project: PROJECT.id,
+              title: "<group>",
+            },
+          ]);
           return rightClick(screen.getByRole("button", { name: PROJECT.name }));
         },
       ],

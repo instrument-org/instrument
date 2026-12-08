@@ -9,7 +9,9 @@ import { app, dialog, type MessageBoxOptions } from "electron";
  * to. It says to click Always Allow, and Continue reads safeStorage, which
  * puts up the Mac's prompt. A Deny leaves safeStorage unavailable for the
  * rest of the launch, so a second alert says so, and Ask again starts the
- * app over to ask again.
+ * app over to ask again. Allow, which Return picks once the password is
+ * typed, lets in this launch only, so the check runs again after a read and
+ * a third alert offers Ask again when the keychain would still ask.
  *
  * Native alerts, since any window of the app's own reads the keychain for
  * the browser's encrypted cookies as it opens, which would put up the Mac's
@@ -22,6 +24,8 @@ const BEFORE_LINE =
   "Your Mac will ask for your password next. Type it, then click Always Allow.";
 const DENIED_LINE =
   "You’ll stay signed out until you allow it. Click Ask again, then Always Allow.";
+const ALLOWED_ONCE_LINE =
+  "Allow covers only this launch. Click Ask again, type your password, then click Always Allow.";
 
 /** Shows an alert and resolves with the index of the button pressed. */
 export type Ask = (options: MessageBoxOptions) => Promise<number>;
@@ -53,6 +57,16 @@ export const DENIED_ALERT = {
   noLink: true,
 } satisfies MessageBoxOptions;
 
+/** The alert after an Allow, which lets in this launch only. */
+const ALLOWED_ONCE_ALERT = {
+  buttons: ["Ask again", "Not now"],
+  cancelId: 1,
+  defaultId: 0,
+  detail: ALLOWED_ONCE_LINE,
+  message: `${APP_NAME} will ask again next time`,
+  noLink: true,
+} satisfies MessageBoxOptions;
+
 /**
  * Shows the guide and returns once the launch can go on: safeStorage was
  * read, or the person chose to start without it. Ask again relaunches, so
@@ -65,9 +79,12 @@ export async function guideKeychainPrompt({
     app.exit(0);
   },
   show = ask,
+  stillAsks,
 }: {
   /** Reads safeStorage, which puts up the Mac's prompt; whether it can be used. */
   readKeychain: () => boolean;
+  /** Whether a later launch's read would ask again, as after an Allow. */
+  stillAsks: () => Promise<boolean>;
   relaunch?: () => void;
   show?: Ask;
 }): Promise<void> {
@@ -78,10 +95,15 @@ export async function guideKeychainPrompt({
     // it would without one.
     return;
   }
-  if (readKeychain()) {
+  let alert: typeof DENIED_ALERT | typeof ALLOWED_ONCE_ALERT;
+  if (!readKeychain()) {
+    alert = DENIED_ALERT;
+  } else if (await stillAsks()) {
+    alert = ALLOWED_ONCE_ALERT;
+  } else {
     return;
   }
-  const choice = await show(DENIED_ALERT).catch(() => DENIED_ALERT.cancelId);
+  const choice = await show(alert).catch(() => alert.cancelId);
   if (choice === 0) {
     relaunch();
   }

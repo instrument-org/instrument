@@ -6,6 +6,7 @@ import { type AbsolutePath } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
 import { nodeToolsEnv } from "./tool-isolation";
 import { nodeBuildEnvFor, nodeInstallEnvFor } from "./tool-isolation-env";
+import { ensureBinPrograms } from "./bin-programs";
 import { chatNativeReach } from "./chat-native-reach";
 import { runtimeLayout } from "./runtime-dir";
 import { execaNodeForChat } from "./execa-node-for-chat";
@@ -58,6 +59,8 @@ export async function runPnpmCommand({
   writable?: AbsolutePath[];
 }) {
   const sink = currentShellOutputSink();
+  // A package script that calls `npx` finds the app's in `bin/`.
+  await ensureBinPrograms();
   // A skill's install runs outside any shell call, and is held to the
   // chat's reach all the same.
   const chatReach = await chatNativeReach(chatId);

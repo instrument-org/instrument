@@ -15,6 +15,7 @@ import {
   isRefused,
   NotWorkingNote,
   useBrowserExtensions,
+  useConnectDesktopApp,
   useExtensionActions,
 } from "@/client/components/window/browser-extensions";
 import { PageSection } from "@/client/components/window/page-section";
@@ -26,7 +27,6 @@ import {
   desktopAppSteps,
 } from "@/shared/browser-extensions";
 import { APP_NAME } from "@instrument-org/shared";
-import { useState } from "react";
 
 /**
  * Where a service added as a Chrome extension stands in this browser: not
@@ -272,14 +272,14 @@ function WaitingMark() {
 /**
  * The card for an extension whose desktop app refuses this browser, in the
  * words of its button's popover (`ConnectDesktopApp`): Connect opens the app
- * with the steps beside it and waits until it takes this browser, and Use
- * without the app leaves the extension to be signed in to on its own. Where
+ * with the steps beside it and waits until it takes this browser, and Sign in
+ * instead leaves the extension to be signed in to on its own. Where
  * the app has no screen for adding a browser (Linux), the way to sign in
  * from the extension.
  */
 function ConnectDesktopAppCard({ extension }: { extension: BrowserExtension }) {
   const actions = useExtensionActions();
-  const [isWaiting, setWaiting] = useState(false);
+  const { cancel, connect, isWaiting } = useConnectDesktopApp(extension);
   const appName = extension.desktopApp?.name ?? extension.name;
   const hasSteps =
     desktopAppSteps(
@@ -312,20 +312,12 @@ function ConnectDesktopAppCard({ extension }: { extension: BrowserExtension }) {
         end={
           <div className="flex items-center gap-3">
             <WaitingMark />
-            <Button
-              onClick={() => {
-                setWaiting(false);
-              }}
-              size="sm"
-              variant="ghost"
-            >
+            <Button onClick={cancel} size="sm" variant="ghost">
               Cancel
             </Button>
             <Button
               className="text-foreground"
-              onClick={() => {
-                actions.openDesktopApp(extension);
-              }}
+              onClick={connect}
               size="sm"
               variant="outline"
             >
@@ -349,16 +341,9 @@ function ConnectDesktopAppCard({ extension }: { extension: BrowserExtension }) {
             }}
             type="button"
           >
-            Use without the app
+            Sign in instead
           </button>
-          <Button
-            onClick={() => {
-              setWaiting(true);
-              actions.openDesktopApp(extension);
-            }}
-            size="sm"
-            variant="brand"
-          >
+          <Button onClick={connect} size="sm" variant="brand">
             Connect
           </Button>
         </div>

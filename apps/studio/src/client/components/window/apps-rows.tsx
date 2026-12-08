@@ -37,6 +37,7 @@ import {
   type ComponentType,
   type ReactNode,
   type RefObject,
+  useEffectEvent,
   useLayoutEffect,
   useState,
 } from "react";
@@ -54,30 +55,36 @@ const THREE_ACROSS_WIDTH = 900;
 const TWO_ACROSS_WIDTH = 600;
 
 /**
- * The width of the element `ref` holds, in layout pixels (`offsetWidth`, so
- * the app's zoom leaves it alone), followed as it changes. Zero until it is
- * measured, and where nothing lays it out.
+ * What `read` makes of the width of the element `ref` holds, in layout pixels
+ * (`offsetWidth`, so the app's zoom leaves it alone), followed as the width
+ * changes. A width that reads the same draws nothing again, so a count of
+ * columns holds still while a rail slides. `read` gets zero until the element
+ * is measured, and where nothing lays it out.
  */
-export function useLayoutWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
+export function useFromLayoutWidth<Value extends number>(
+  ref: RefObject<HTMLElement | null>,
+  read: (width: number) => Value,
+): Value {
+  const [value, setValue] = useState(() => read(0));
+  const readNow = useEffectEvent(read);
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) {
       return;
     }
-    setWidth(element.offsetWidth);
+    setValue(readNow(element.offsetWidth));
     if (typeof ResizeObserver === "undefined") {
       return;
     }
     const observer = new ResizeObserver(() => {
-      setWidth(element.offsetWidth);
+      setValue(readNow(element.offsetWidth));
     });
     observer.observe(element);
     return () => {
       observer.disconnect();
     };
   }, [ref]);
-  return width;
+  return value;
 }
 
 /** How many columns of rows a page this wide draws: three, two, or one beside a chat. Three while it is unmeasured. */

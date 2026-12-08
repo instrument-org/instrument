@@ -1,6 +1,8 @@
 // ---- controls -------------------------------------------------------------------
 // Studio's buttons and form controls (components/ui), for dialogs, Settings and cards,
-// so a frame never hand-rolls a switch or a checkbox again.
+// so a frame never hand-rolls a switch or a checkbox again. Field and select corners
+// measured 2026-12-08 from button.tsx, input.tsx, select.tsx, switch.tsx, checkbox.tsx,
+// radio-group.tsx, textarea.tsx, badge.tsx and spinner.tsx.
 
 /**
  * A button as ui/button.tsx draws it. `tone`: default (white, raised), brand (the green
@@ -53,13 +55,13 @@ const segmented = (options, on = 0) =>
     })
     .join("")}</span>`;
 
-/** A select's trigger (the `input-select` button): the value and a caret, `icon` leading it. */
+/** A select's trigger (select.tsx SelectTrigger): 36px with 12px corners, the value and a caret, `icon` leading it. */
 const selectBox = (value, { icon = "", w = "" } = {}) =>
-  `<span class="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-gradient-to-b from-white to-[#fafaf9] px-3 text-sm text-foreground shadow-sm" ${w ? `style="width:${w}px"` : ""}>${icon ? `<i class="ph ph-${icon} text-[16px]"></i>` : ""}<span class="min-w-0 flex-1 truncate">${value}</span><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span>`;
+  `<span class="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl bg-gradient-to-b from-white to-[#fafaf9] px-3 text-sm text-foreground shadow-sm" ${w ? `style="width:${w}px"` : ""}>${icon ? `<i class="ph ph-${icon} text-[16px]"></i>` : ""}<span class="min-w-0 flex-1 truncate">${value}</span><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span>`;
 
-/** A text field (ui/input.tsx). `value` in ink, else `ph` as its placeholder; `focus` rings it. */
+/** A text field (ui/input.tsx): 36px with 12px corners, or `h: 8` for 32px with 8px. `value` in ink, else `ph` as its placeholder; `focus` rings it. */
 const textField = ({ value = "", ph = "", icon = "", focus = false, h = 9, cls = "" } = {}) =>
-  `<span class="flex ${h === 8 ? "h-8" : "h-9"} min-w-0 items-center gap-2 rounded-lg border bg-card px-3 text-sm shadow-xs ${focus ? "border-ring ring-3 ring-ring/30" : "border-input"} ${cls}">${icon ? `<i class="ph ph-${icon} text-[15px] text-muted-foreground"></i>` : ""}<span class="min-w-0 flex-1 truncate ${value ? "text-foreground" : "text-muted-foreground"}">${value || ph}</span>${focus ? `<span class="-ml-2 h-4 w-px bg-foreground"></span>` : ""}</span>`;
+  `<span class="flex ${h === 8 ? "h-8 rounded-lg" : "h-9 rounded-xl"} min-w-0 items-center gap-2 border bg-card px-3 text-sm shadow-xs ${focus ? "border-ring ring-3 ring-ring/30" : "border-input"} ${cls}">${icon ? `<i class="ph ph-${icon} text-[15px] text-muted-foreground"></i>` : ""}<span class="min-w-0 flex-1 truncate ${value ? "text-foreground" : "text-muted-foreground"}">${value || ph}</span>${focus ? `<span class="-ml-2 h-4 w-px bg-foreground"></span>` : ""}</span>`;
 
 /** A many-line field (ui/textarea.tsx). */
 const textArea = ({ value = "", ph = "", rows = 3, focus = false } = {}) =>

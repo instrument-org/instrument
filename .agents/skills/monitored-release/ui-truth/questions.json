@@ -497,7 +497,7 @@
   {
     "id": 34,
     "question": "How do I see only one project's chats?",
-    "answer": "Open the project's page, which lists its chats newest first (Show all for the rest): press the project's name at the top of one of its chats, the + on its well in the sidebar, its row on the Projects page (press Projects in the sidebar), right-click › Open Project Page, or find the project with ⌘K. The chat list in the side panel has no project filter.",
+    "answer": "Open the project's page, which lists its chats newest first (Show all for the rest): press the project's name at the top of one of its chats, the + on its well in the sidebar, its row on the Projects page (press Projects in the sidebar), right-click › New Chat, or find the project with ⌘K. The chat list in the side panel has no project filter.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/chat-crumb.tsx",
@@ -509,7 +509,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
-        "text": "Open Project Page"
+        "text": "/** Opens its page, a new chat filed under it. */"
       },
       {
         "file": "apps/studio/src/client/components/window/project-well-head.tsx",
@@ -786,6 +786,44 @@
       {
         "file": "apps/studio/src/client/components/settings/claude-account-card.tsx",
         "text": "<PlanAccountsCard"
+      }
+    ]
+  },
+  {
+    "id": 51,
+    "question": "How do I know if this Mac has caught up with my chats from my other computer?",
+    "answer": "Settings › Storage, the Sync section under Instrument folder. Its line says whether chats and settings on this computer are up to date with the workspace folder, or that it's downloading chats, syncing, or paused because the workspace folder isn't responding; under it are how many files are downloading or waiting to sync, the chats Not downloaded yet, and any that Couldn't sync, each with its error.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
+        "text": "Chats and settings on this computer are up to date with the workspace folder."
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
+        "text": "heading=\"Couldn’t sync\""
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/storage-section.tsx",
+        "text": "<StorageSync />"
+      }
+    ]
+  },
+  {
+    "id": 52,
+    "question": "I set up Instrument on my new laptop and some of my older chats aren't showing. Where can I see which ones are still coming?",
+    "answer": "Settings › Storage › Sync lists them under Not downloaded yet (the first 20, then how many more), and each shows in the chat list once it's downloaded. While chats download, a toast in the corner says Downloading N chats… with Details, which opens Settings › Storage, then Chats downloaded when they're all here.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
+        "text": "heading=\"Not downloaded yet\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/chats-downloading-toast.tsx",
+        "text": "label: \"Details\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/chats-downloading-toast.tsx",
+        "text": "toast.success(\"Chats downloaded\""
       }
     ]
   }

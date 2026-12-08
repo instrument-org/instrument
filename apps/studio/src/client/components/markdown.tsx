@@ -81,9 +81,21 @@ import { bracketPathLinkDestinations } from "../lib/bracket-path-link-destinatio
 import {
   classifyImageSource,
   type ImageSourceKind,
+  isFetchedImageKind,
   isImageKindAllowed,
   MARKDOWN_IMAGE_KINDS,
 } from "../lib/image-policy";
+import {
+  BLOCKED_IMAGE_CHIP_CLASS,
+  fileImageNotLoadedReason,
+  IMAGE_NOT_LOADED,
+  IMAGE_NOT_SHOWN,
+  imageSourceHint,
+  isWebImageSource,
+  OPEN_IMAGE_IN_BROWSER,
+  WEB_IMAGE_NOT_LOADED,
+} from "../lib/blocked-image";
+import { fetchedImageSrc } from "../hooks/use-file-image-kinds";
 import {
   containsMermaidFence,
   isMermaidLanguage,
@@ -100,6 +112,7 @@ import {
   FRONT_MATTER_ID,
   remarkFrontMatterPanel,
 } from "../lib/remark-front-matter-panel";
+import { remarkObsidianEmbeds } from "../lib/remark-obsidian-embeds";
 import { numberedListsAfterText } from "../lib/numbered-lists-after-text";
 import { splitMarkdownBlocks } from "../lib/split-markdown-blocks";
 import { cn } from "../lib/utils";
@@ -162,17 +175,22 @@ interface MarkdownProps {
   // source link.
   hideImages?: boolean;
   /**
+   * The file on this computer this markdown is, or is part of (a notebook's
+   * cell), when it is one. A web image its `imageKinds` take is then fetched
+   * by main on the file's own channel URL rather than drawn by the renderer,
+   * and a web image they refuse says why in the file's terms.
+   */
+  fileHostPath?: string;
+  /**
    * Where an image in this markdown may point; see `lib/image-policy`.
    *
    * Defaults to everything markdown the agent wrote or the user did may reach,
-   * remote hosts and the chat's own files included. Markdown that
-   * arrived inside a file someone else authored passes
-   * `UNTRUSTED_FILE_IMAGE_KINDS` instead: an image is fetched the moment the
-   * file is opened, with no click in between, which discloses an IP, confirms
-   * the file was read, and over a loopback host reaches whatever else is
-   * listening on this machine. The notebook viewer passes it
-   * for that reason, and loses nothing by it -- a notebook's own images are
-   * embedded.
+   * allow-listed hosts and the chat's own files included. A file on this
+   * computer passes `fileImageKinds` for its download mark, with
+   * `fileHostPath`: a downloaded file draws only what it carries, since an
+   * image is fetched the moment the file is opened, with no click in between,
+   * which discloses an IP, confirms the file was read, and over a loopback
+   * host reaches whatever else is listening on this machine.
    */
   imageKinds?: readonly ImageSourceKind[];
   // Fades each word in as it arrives, and is passed through to the constructs
@@ -191,10 +209,11 @@ type RemarkPluginList = NonNullable<Options["remarkPlugins"]>;
 const emptyRemarkPluginList: RemarkPluginList = [];
 
 // The parse extension first, so the block is a `yaml` node by the time the
-// panel pass looks for one.
+// panel pass looks for one. A file's Obsidian image embeds are its pictures.
 const fileRemarkPlugins: RemarkPluginList = [
   remarkFrontmatter,
   remarkFrontMatterPanel,
+  remarkObsidianEmbeds,
 ];
 
 type FenceNode = NonNullable<ExtraProps["node"]>;
@@ -1059,20 +1078,6 @@ const shellSpelledDrive = (path: string) =>
     (_, drive: string) => `/${drive.toLowerCase()}`,
   );
 
-// What a chip prints beside its label: the host for a URL, the path itself for
-// a path. A source too long to read inline (a rejected `data:` URI, mostly)
-// prints nothing, and the label stands alone.
-const imageSourceHint = (src: string): string | undefined => {
-  try {
-    return new URL(src).hostname || undefined;
-  } catch {
-    return src.length <= 96 ? src : undefined;
-  }
-};
-
-const blockedImageChipClass =
-  "inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 py-1 align-middle text-xs text-muted-foreground";
-
 /**
  * The stand-in for an image this surface does not fetch, and for one that
  * failed to arrive: an inline chip sized to what it says, so it flows with the
@@ -1088,15 +1093,18 @@ const blockedImageChipClass =
 const BlockedImage = ({
   alt,
   failed,
+  reason = WEB_IMAGE_NOT_LOADED,
   src,
 }: {
   alt?: string;
   failed?: boolean;
+  /** Why a web image is not drawn, in the reader's terms. */
+  reason?: string;
   src?: string;
 }) => {
   const openExternalLink = useOpenExternalLink();
   const hint = src ? imageSourceHint(src) : undefined;
-  const isWebSource = src !== undefined && /^https?:\/\//i.test(src);
+  const isWebSource = isWebImageSource(src);
   const body = (
     <>
       <ImageIcon className="size-3.5 shrink-0" />
@@ -1111,12 +1119,10 @@ const BlockedImage = ({
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <span className={blockedImageChipClass}>{body}</span>
+          <span className={BLOCKED_IMAGE_CHIP_CLASS}>{body}</span>
         </TooltipTrigger>
         <TooltipContent>
-          {failed
-            ? "This image couldn’t be loaded."
-            : "This image can’t be shown here."}
+          {failed ? IMAGE_NOT_LOADED : IMAGE_NOT_SHOWN}
         </TooltipContent>
       </Tooltip>
     );
@@ -1126,7 +1132,7 @@ const BlockedImage = ({
       <TooltipTrigger asChild>
         <button
           className={cn(
-            blockedImageChipClass,
+            BLOCKED_IMAGE_CHIP_CLASS,
             "cursor-pointer text-left hover:bg-muted hover:text-foreground",
           )}
           onClick={() => {
@@ -1139,11 +1145,8 @@ const BlockedImage = ({
         </button>
       </TooltipTrigger>
       <TooltipContent maxWidth="20rem">
-        <p>
-          Images from the web don’t load automatically, to keep your files
-          private.
-        </p>
-        <p>Click to view the image in your browser.</p>
+        <p>{reason}</p>
+        <p>{OPEN_IMAGE_IN_BROWSER}</p>
         {src.length <= 300 && <p className="break-all opacity-70">{src}</p>}
       </TooltipContent>
     </Tooltip>
@@ -1262,7 +1265,11 @@ const MarkdownImage = ({
     // wrote where there is one: the channel's own address says nothing a
     // person would recognize.
     return isStreaming ? null : (
-      <BlockedImage alt={alt} failed src={filePath ?? resolvedSrc} />
+      <BlockedImage
+        alt={alt}
+        failed
+        src={filePath ?? layoutKey ?? resolvedSrc}
+      />
     );
   }
 
@@ -1501,6 +1508,7 @@ export const Markdown = memo(
   ({
     assetVersion,
     documentUrl,
+    fileHostPath,
     hideImages,
     imageKinds = MARKDOWN_IMAGE_KINDS,
     isStreaming,
@@ -1688,9 +1696,30 @@ export const Markdown = memo(
         details: markdownDetails,
         img: ({ alt, className, node: _node, ref: _ref, src, ...props }) => {
           const image = resolveImageSource(src, { documentUrl });
-          if (!isImageKindAllowed(image.kind, imageKinds)) {
+          // A file's web image is fetched by main, never by the renderer.
+          const fetched =
+            fileHostPath === undefined
+              ? undefined
+              : fetchedImageSrc(image.src, {
+                  hostPath: fileHostPath,
+                  kinds: imageKinds,
+                });
+          if (
+            !isImageKindAllowed(image.kind, imageKinds) ||
+            (fileHostPath !== undefined &&
+              isFetchedImageKind(image.kind) &&
+              fetched === undefined)
+          ) {
             return hideImages ? null : (
-              <BlockedImage alt={alt} src={image.src} />
+              <BlockedImage
+                alt={alt}
+                reason={
+                  fileHostPath !== undefined && image.src !== undefined
+                    ? fileImageNotLoadedReason(image.src)
+                    : undefined
+                }
+                src={image.src}
+              />
             );
           }
           // A document's source is written against the directory the
@@ -1707,7 +1736,7 @@ export const Markdown = memo(
               filePath={filePath}
               layoutKey={src}
               onClick={handleImageClick}
-              src={image.src}
+              src={fetched ?? image.src}
             />
           );
         },
@@ -1716,7 +1745,7 @@ export const Markdown = memo(
         pre: MarkdownPre,
         table: MarkdownShapedTable,
       }),
-      [documentUrl, handleImageClick, hideImages, imageKinds],
+      [documentUrl, fileHostPath, handleImageClick, hideImages, imageKinds],
     );
 
     // Front matter is a thing files have and messages do not: a model's reply

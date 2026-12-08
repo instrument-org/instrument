@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { DeviceIdSchema } from "../records/device-id";
 import { workspaceLayout } from "../workspace-layout";
-import { readChatFolderMoves } from "./folder-moves";
+import { readChatFolderMoves, recordHeldChatFolderMoves } from "./folder-moves";
 import { moveChatFoldersToFiles } from "./move-chat-folders-to-files";
 
 const CHAT = ChatIdSchema.parse("2026-10-16-dishwashers");
@@ -58,7 +58,7 @@ function hasNames() {
 
 async function moves() {
   return Object.fromEntries(
-    await readChatFolderMoves(workspaceLayout(rootDir).devicesDir),
+    await readChatFolderMoves({ device: DEVICE, rootDir }),
   );
 }
 
@@ -89,13 +89,14 @@ function records(id: string) {
   });
 }
 
-function moveChatFolders() {
-  return moveChatFoldersToFiles({
-    device: DEVICE,
-    filesDir,
+/** The sweep, then the launch's step that writes the moves it held into the store. */
+async function moveChatFolders() {
+  const moved = await moveChatFoldersToFiles({ filesDir, machineDir, rootDir });
+  await recordHeldChatFolderMoves({
     machineDir,
-    rootDir,
+    place: { device: DEVICE, rootDir },
   });
+  return moved;
 }
 
 describe("moveChatFoldersToFiles", () => {
@@ -152,9 +153,7 @@ describe("moveChatFoldersToFiles", () => {
         "Files/Quiet dishwashers/shortlist.csv",
       ]
     `);
-    expect(
-      await readChatFolderMoves(workspaceLayout(rootDir).devicesDir),
-    ).toEqual(
+    expect(await readChatFolderMoves({ device: DEVICE, rootDir })).toEqual(
       new Map([
         [
           "Quiet dishwashers",

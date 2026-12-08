@@ -18,10 +18,10 @@ import {
   writeAppGuide,
 } from "./apps/store";
 import { type DeviceId, newDeviceId } from "./records/device-id";
-import { WorkspaceDirSchema } from "../schemas/paths";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { closeHeldStores } from "./synced-store/held-stores";
-import { workspaceLayout } from "./workspace-layout";
+import { localDevicesDir } from "./local-records/held-copies";
 
 /** The manifest an earlier build wrote: a name of its own, and `baseUrl`. */
 const notion = {
@@ -48,6 +48,7 @@ beforeEach(async () => {
     ...previous,
     deviceId: device,
     rootDir: WorkspaceDirSchema.parse(root),
+    workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
   });
 });
 
@@ -101,7 +102,7 @@ async function writeAppFolder(
 /** The lines this device's file of the apps store has. */
 async function storeLines() {
   const file = path.join(
-    workspaceLayout(root).devicesDir,
+    localDevicesDir(path.join(root, ".machine")),
     device,
     "apps.jsonl",
   );

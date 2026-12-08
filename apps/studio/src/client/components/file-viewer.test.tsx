@@ -51,6 +51,8 @@ vi.mock("@/client/lib/computer-file-url", () => ({
   getComputerThumbnailUrl: vi.fn(
     () => "instrument://computer-test/artwork.psd?thumbnail=1024&version=123",
   ),
+  getRemoteImageUrl: ({ hostPath, src }: { hostPath: string; src: string }) =>
+    `instrument://computer-test${hostPath}?remote-image=${encodeURIComponent(src)}`,
 }));
 // The card for a file with no preview asks the system for its picture in the
 // app's theme.
@@ -60,13 +62,21 @@ vi.mock("./theme-provider", async (importOriginal) => ({
 }));
 // The chip a blocked image stands behind hands its URL to the system browser;
 // the spy is that seam.
-const { openExternalLinkSpy } = vi.hoisted(() => ({
+// The file's download mark is main's to read; each test says what it found.
+const { downloadMark, openExternalLinkSpy } = vi.hoisted(() => ({
+  downloadMark: { mark: "marked" as "marked" | "unmarked" },
   openExternalLinkSpy: vi.fn(),
 }));
 
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
     files: {
+      downloadMark: {
+        queryOptions: ({ input }: { input: { path: string } }) => ({
+          queryFn: () => Promise.resolve({ mark: downloadMark.mark }),
+          queryKey: ["downloadMark", input.path, downloadMark.mark],
+        }),
+      },
       probeMedia: {
         queryOptions: () => ({ enabled: false, queryKey: ["probeMedia"] }),
       },
@@ -133,11 +143,11 @@ beforeAll(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  downloadMark.mark = "marked";
 });
 
-// A `.md` in the chat's folder is a file someone else may have written -- a
-// cloned repo, an attachment, agent output -- and an `<img>` naming a host is
-// fetched the moment the preview renders, with no click in between.
+// A downloaded `.md` is a file someone else wrote, and an `<img>` naming a
+// host is fetched the moment the preview renders, with no click in between.
 describe("FileViewer markdown preview", () => {
   // The file's own chart is the one thing here that is not a request of the
   // author's choosing: the path names no origin, so resolved against the
@@ -195,6 +205,27 @@ describe("FileViewer markdown preview", () => {
       "data:image/png;base64,QUJD",
       "instrument://computer-test/Users/casey/tasks/a-task/output/chart.png",
     ]);
+  });
+});
+
+// A file without the download mark is the person's own: its web images are
+// drawn, fetched by main on the file's own channel URL rather than by the
+// renderer, and plain http still is not.
+describe("FileViewer markdown preview of the person's own file", () => {
+  it("draws its web image through main and refuses plain http", async () => {
+    downloadMark.mark = "unmarked";
+    const { container } = renderMarkdownFile();
+    await screen.findByText("Notes");
+
+    const sources = [...container.querySelectorAll("img")].map((image) =>
+      image.getAttribute("src"),
+    );
+    expect(sources).toEqual([
+      "data:image/png;base64,QUJD",
+      `instrument://computer-test/Users/casey/tasks/a-task/output/notes.md?remote-image=${encodeURIComponent("https://raw.githubusercontent.com/o/r/main/p.png")}`,
+      "instrument://computer-test/Users/casey/tasks/a-task/output/chart.png",
+    ]);
+    expect(screen.getByRole("button", { name: /x\.localhost/ })).toBeTruthy();
   });
 });
 

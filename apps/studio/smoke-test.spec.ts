@@ -695,6 +695,13 @@ describe("Studio Smoke Test", () => {
           }
           await endApp(app, "SIGTERM");
           app = undefined;
+        } catch (error) {
+          // The app logs to its file alone here, and its userData goes with
+          // the test: the end of the log says what it was busy with.
+          if (app) {
+            console.error(`The end of the app's log:\n${await logEnd(app)}`);
+          }
+          throw error;
         } finally {
           pageServer.close();
           if (app) {
@@ -710,7 +717,8 @@ describe("Studio Smoke Test", () => {
             .catch(noop);
         }
       },
-      120_000,
+      // Two launches and two quits, each quit allowed QUIT_LIMIT_MS.
+      180_000,
     );
   }
 });
@@ -842,6 +850,7 @@ interface LaunchedApp {
   browser: Browser;
   child: ReturnType<typeof spawn>;
   exited: Promise<void>;
+  userData: string;
 }
 
 /** The packaged app on a userData of the test's, attached over CDP. */
@@ -885,12 +894,33 @@ async function launchApp(
   child.stderr.on("data", (data: Buffer) => {
     console.error(data.toString("utf8"));
   });
-  return { browser: await connectWhenListening(port, 60_000), child, exited };
+  return {
+    browser: await connectWhenListening(port, 60_000),
+    child,
+    exited,
+    userData,
+  };
+}
+
+/**
+ * How long a quit may take before it is forced. GitHub's 4-core Intel Mac
+ * runner, with no GPU, has taken more than ten seconds to tear down after the
+ * restore cases; a quit over `SLOW_QUIT_MS` passes with a warning.
+ */
+const QUIT_LIMIT_MS = 30_000;
+const SLOW_QUIT_MS = 10_000;
+
+/** The last lines of the app's log, which it writes to its file alone here. */
+async function logEnd(app: LaunchedApp) {
+  const log = await fs
+    .readFile(path.join(app.userData, "logs", "main.log"), "utf8")
+    .catch(() => "");
+  return log.split("\n").slice(-60).join("\n");
 }
 
 /**
  * Ends the app with a signal and waits for it to go. Fails when it died of a
- * crash of its own, or when a quit had to be forced after ten seconds.
+ * crash of its own, or when a quit had to be forced after `QUIT_LIMIT_MS`.
  */
 async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
   await app.browser.close().catch(noop);
@@ -899,12 +929,14 @@ async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
     child.kill(signal);
   }
   let isForced = false;
+  const startedAt = performance.now();
   const timer = setTimeout(() => {
     isForced = true;
     child.kill("SIGKILL");
-  }, 10_000);
+  }, QUIT_LIMIT_MS);
   await app.exited;
   clearTimeout(timer);
+  const quitMs = Math.round(performance.now() - startedAt);
   if (
     ["SIGABRT", "SIGBUS", "SIGILL", "SIGSEGV"].includes(
       child.signalCode ?? "",
@@ -917,7 +949,14 @@ async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
   }
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the timer while the exit was awaited
   if (isForced) {
-    throw new Error(`The app was still running ten seconds after ${signal}`);
+    // The app logs to its file alone here, and its userData goes with the
+    // test, so the end of the log is what says where the quit stood.
+    throw new Error(
+      `The app was still running ${QUIT_LIMIT_MS / 1000} seconds after ${signal}. The end of its log:\n${await logEnd(app)}`,
+    );
+  }
+  if (quitMs > SLOW_QUIT_MS) {
+    console.warn(`The app took ${quitMs} ms to quit after ${signal}`);
   }
 }
 

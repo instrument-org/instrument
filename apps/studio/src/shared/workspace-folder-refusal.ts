@@ -1,4 +1,8 @@
 import { APP_NAME } from "@instrument-org/shared";
+import {
+  CLOUD_SERVICE_NAMES,
+  type CloudService,
+} from "@instrument-org/workspace/cloud-service-names";
 import { z } from "zod";
 
 /**
@@ -85,4 +89,14 @@ export function folderWarningSentence(
   warning: FolderWarning,
 ): string | undefined {
   return FOLDER_WARNING_COPY[warning];
+}
+
+/** The warning for a picked folder a cloud service syncs. */
+export function cloudFolderSentence(service: CloudService): string {
+  return `This is in ${CLOUD_SERVICE_NAMES[service]}. Syncing can slow ${APP_NAME} down or keep your chats from opening.`;
+}
+
+/** What Settings says of an Instrument folder a cloud service syncs. */
+export function cloudWorkspaceSentence(service: CloudService): string {
+  return `Your Instrument folder is in ${CLOUD_SERVICE_NAMES[service]}. Syncing can slow ${APP_NAME} down or keep your chats from opening.`;
 }

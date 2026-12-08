@@ -16,6 +16,12 @@
 //   that structure from the plugin's node decorations.
 // - A source popover: clicking a rendered node (or its "HTML" tab) edits that
 //   node's source, and only that node's.
+import {
+  BLOCKED_IMAGE_CHIP_CLASS,
+  fileImageNotLoadedReason,
+  imageSourceHint,
+  isWebImageSource,
+} from "@/client/lib/blocked-image";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { logger } from "@/client/lib/logger";
 import { commandKeyHeld } from "@/client/lib/utils";
@@ -81,6 +87,7 @@ const VISIBLE_LEAVES = new Set(["br", "hr", "img", "input"]);
 
 type HastChild = HastRoot["children"][number];
 type HastRoot = ReturnType<typeof fromHtml>;
+type HastElement = Extract<HastChild, { type: "element" }>;
 
 const visible = (n: HastChild): boolean =>
   n.type === "text"
@@ -105,7 +112,11 @@ function sanitizedTree(
         n.tagName === "img" &&
         typeof n.properties.src === "string"
       ) {
-        n.properties.src = resolveSrc(n.properties.src);
+        const written = n.properties.src;
+        n.properties.src = resolveSrc(written);
+        if (n.properties.src === "" && isWebImageSource(written)) {
+          blockedImageInPlace(n, written);
+        }
       }
       if ("children" in n) {
         for (const child of n.children) {
@@ -119,6 +130,34 @@ function sanitizedTree(
     logger.debug("HTML did not render:", error);
     return null;
   }
+}
+
+/**
+ * A web `<img>` the file does not draw, turned into the chip an image in
+ * Markdown shows (`blocked-image.ts`): its alt text and host, with the reason
+ * in its tooltip. Not a button here, since a click on rendered HTML edits it.
+ */
+function blockedImageInPlace(n: HastElement, src: string) {
+  const alt = typeof n.properties.alt === "string" ? n.properties.alt : "";
+  const host = imageSourceHint(src);
+  n.tagName = "span";
+  n.properties = {
+    className: BLOCKED_IMAGE_CHIP_CLASS.split(" "),
+    title: `${fileImageNotLoadedReason(src)}\n${src}`,
+  };
+  n.children = [
+    { type: "text", value: alt.trim() || "Image" },
+    ...(host
+      ? [
+          {
+            children: [{ type: "text" as const, value: host }],
+            properties: { className: ["opacity-60"] },
+            tagName: "span",
+            type: "element" as const,
+          },
+        ]
+      : []),
+  ];
 }
 
 const domOf = (children: HastChild[]) =>

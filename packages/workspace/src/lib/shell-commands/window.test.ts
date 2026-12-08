@@ -284,6 +284,8 @@ const ELSEWHERE = {
 let asked: { action: WindowTabAction; chatId?: ChatId }[];
 /** Tabs the window refuses to show. */
 const refusedShows = new Set<string>();
+/** Whether the window opens no tab for what is shown, the user working on the side it would open on. */
+let isSideWorkedOn = false;
 let stopAnswering: () => void;
 
 /** Whether the turn is the person's (`isPersonsTurn`). */
@@ -412,7 +414,9 @@ function answeringWindow() {
     };
     const answer =
       action.kind === "open"
-        ? { tabId: `made-${made.push(`made-${made.length + 1}`)}` }
+        ? isSideWorkedOn && action.behind !== true
+          ? { unopened: true }
+          : { tabId: `made-${made.push(`made-${made.length + 1}`)}` }
         : action.kind === "list"
           ? {
               pages: [
@@ -546,6 +550,7 @@ beforeEach(() => {
   personsTurn = true;
   raised.length = 0;
   refusedShows.clear();
+  isSideWorkedOn = false;
   holders.clear();
   pageUrls = [];
   const config = getWorkspaceConfig();
@@ -723,6 +728,63 @@ describe("window show, for something new", () => {
     await run({}, "show", "https://example.com/");
 
     expect(asked[0]?.chatId).toBe(chatId);
+  });
+
+  it("opens nothing while the user works on that side, and says the way in for what it was", async () => {
+    isSideWorkedOn = true;
+    const refusals: Record<string, unknown> = {};
+    for (const [what, target] of [
+      ["file", "/Users/me/Instrument/report.md"],
+      ["folder", "/Users/me/Instrument"],
+      ["page", "https://example.com/trip?day=2"],
+      ["appAddress", "instrument://app/notion"],
+    ] as const) {
+      const { exitCode, stderr, stdout } = await run({}, "show", target);
+      refusals[what] = { exitCode, stderr, stdout };
+    }
+
+    // The exact words the model reads at the refusal, so review shows a change to them.
+    expect(refusals).toMatchInlineSnapshot(`
+      {
+        "appAddress": {
+          "exitCode": 1,
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Link it in your reply and they open it from there. To open it behind their tab anyway: instrument window show instrument://app/notion --behind
+      ",
+          "stdout": "",
+        },
+        "file": {
+          "exitCode": 1,
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show /Users/me/Instrument/report.md --behind
+      ",
+          "stdout": "",
+        },
+        "folder": {
+          "exitCode": 1,
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the folder in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show /Users/me/Instrument --behind
+      ",
+          "stdout": "",
+        },
+        "page": {
+          "exitCode": 1,
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Link it in your reply and they open it from there. To open it behind their tab anyway: instrument window show 'https://example.com/trip?day=2' --behind
+      ",
+          "stdout": "",
+        },
+      }
+    `);
+  });
+
+  it("opens it behind their tab with --behind", async () => {
+    isSideWorkedOn = true;
+    const result = await run({}, "show", "https://example.com/", "--behind");
+
+    expect(result.exitCode).toBe(0);
+    expect(asked[0]?.action).toEqual({
+      behind: true,
+      kind: "open",
+      show: true,
+      target: { kind: "page", url: "https://example.com/" },
+    });
   });
 
   it("still opens the page when no window answers", async () => {

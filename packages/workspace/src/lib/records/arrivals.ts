@@ -4,6 +4,7 @@ import { unique } from "radashi";
 
 import { type StoreId } from "../../schemas/store-id";
 import { lookWhileInFront } from "../in-front";
+import { keptByNameOnly } from "../workspace-files";
 import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
 import { readLog, readSettings } from "./read-records";
@@ -28,8 +29,10 @@ import { readLog, readSettings } from "./read-records";
  * - Each look stats a chat's files against what the last one saw and reads
  *   only the bytes a file gained, for which messages they name.
  *
- * This device's own files are never looked at: its writes keep its fold
- * current and say what they changed. An arrival only says what moved; it
+ * This device's own files are left to its writes, which keep its fold
+ * current and say what they changed, but for one the copier took into a
+ * chat already here (`ownArrived`): a log the local copy lacked, as after a
+ * restore, or a copy of one set aside. An arrival only says what moved; it
  * never starts a turn. A chat's folder found gone, whoever took it, is said
  * apart from an arrival (`onGone`).
  */
@@ -104,6 +107,8 @@ export class RecordArrivals {
   readonly #onArrival: RecordArrivalsOptions["onArrival"];
   readonly #onGone: NonNullable<RecordArrivalsOptions["onGone"]>;
   readonly #onError: (error: unknown) => void;
+  /** This device's files the copier took in, by chat, which the next look at the chat reads. */
+  readonly #ownArrived = new Map<string, Set<string>>();
   readonly #platform: NodeJS.Platform;
   readonly #settleMs: number;
   #settleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -146,7 +151,11 @@ export class RecordArrivals {
       for (const name of await namesIn(path.join(this.#chatsDir, chat))) {
         const stat = await this.#stat(chat, name);
         if (stat && this.#looksAt(name)) {
-          files.set(name, { ...stat, offset: stat.size });
+          files.set(name, {
+            mtimeMs: stat.mtimeMs,
+            offset: stat.size,
+            size: stat.size,
+          });
         }
       }
       this.#files.set(chat, files);
@@ -212,6 +221,34 @@ export class RecordArrivals {
   }
 
   /**
+   * Looks at this device's files the copier took into chats a look already
+   * knows (`chat/name`), which a look otherwise leaves to this device's
+   * writes. A chat no look has seen is folded whole when first read.
+   */
+  ownArrived(files: Iterable<string>): void {
+    const chats = new Set<string>();
+    for (const file of files) {
+      const [chat, name, ...deeper] = file.split("/");
+      if (
+        chat === undefined ||
+        name === undefined ||
+        deeper.length > 0 ||
+        !this.#files.has(chat) ||
+        parseRecordFileName(name)?.device !== this.#device
+      ) {
+        continue;
+      }
+      const names = this.#ownArrived.get(chat) ?? new Set<string>();
+      names.add(name);
+      this.#ownArrived.set(chat, names);
+      chats.add(chat);
+    }
+    if (chats.size > 0) {
+      void this.look([...chats]);
+    }
+  }
+
+  /**
    * Looks at the chats named, or at every chat, behind any look under way,
    * and tells of each one whose folder changed or went. Every chat is the
    * folders there now and the ones the last look saw, so a folder that went
@@ -258,28 +295,38 @@ export class RecordArrivals {
     const files = known ?? new Map<string, Seen>();
     this.#files.set(chat, files);
     let changed = arrival.new;
+    const ownArrived = this.#ownArrived.get(chat);
+    this.#ownArrived.delete(chat);
     for (const name of names) {
-      if (!this.#looksAt(name)) {
+      if (!this.#looksAt(name) && !ownArrived?.has(name)) {
         continue;
       }
       const stat = await this.#stat(chat, name);
       const seen = files.get(name);
       if (
         !stat ||
-        (seen && seen.size === stat.size && seen.mtimeMs === stat.mtimeMs)
+        (seen && seen.size === stat.size && seen.mtimeMs === stat.mtimeMs) ||
+        // A file whose new bytes are only in the cloud would hold the look
+        // until it came down, which can be never; a look once it has reads it.
+        (!arrival.new && stat.inCloud)
       ) {
         continue;
       }
       changed = true;
       if (arrival.new) {
         // Folded whole when first read, so there is nothing to name.
-        files.set(name, { ...stat, offset: stat.size });
+        files.set(name, {
+          mtimeMs: stat.mtimeMs,
+          offset: stat.size,
+          size: stat.size,
+        });
         continue;
       }
       const from = seen && stat.size >= seen.offset ? seen.offset : 0;
       files.set(name, {
-        ...stat,
+        mtimeMs: stat.mtimeMs,
         offset: await this.#read(dir, name, from, arrival),
+        size: stat.size,
       });
     }
     for (const name of files.keys()) {
@@ -363,15 +410,20 @@ export class RecordArrivals {
     return parsed !== undefined && parsed.device !== this.#device;
   }
 
+  /** A file's size and time, and whether its contents are only in the cloud (`keptByNameOnly`). */
   async #stat(
     chat: string,
     name: string,
-  ): Promise<{ mtimeMs: number; size: number } | undefined> {
+  ): Promise<{ inCloud: boolean; mtimeMs: number; size: number } | undefined> {
     try {
-      const { mtimeMs, size } = await fs.promises.stat(
+      const stats = await fs.promises.stat(
         path.join(this.#chatsDir, chat, name),
       );
-      return { mtimeMs, size };
+      return {
+        inCloud: keptByNameOnly(stats),
+        mtimeMs: stats.mtimeMs,
+        size: stats.size,
+      };
     } catch {
       return undefined;
     }

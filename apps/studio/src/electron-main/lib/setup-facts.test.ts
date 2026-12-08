@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   })),
   lost: undefined as string | undefined,
   placed: false,
+  testedBefore: true,
   read: undefined as (() => SetupFacts) | undefined,
 }));
 
@@ -45,10 +46,10 @@ vi.mock("@/electron-main/lib/workspace-run", () => ({
 }));
 vi.mock("@/electron-main/lib/workspaces", () => ({
   readRegistry: () => ({ workspaces: [] }),
-  workspaceHasChats: () => true,
+  chatsOnThisComputer: () => 1,
 }));
 vi.mock("@/electron-main/lib/tested-before", () => ({
-  workspaceTestedBefore: () => true,
+  workspaceTestedBefore: () => mocks.testedBefore,
 }));
 vi.mock("@/electron-main/lib/setup-state", () => ({
   provideSetupFacts: (source: { read: () => SetupFacts }) => {
@@ -77,7 +78,8 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
   },
 }));
 
-const { refreshSetupFacts, startSetupFacts } = await import("./setup-facts");
+const { noteRecordsLookedOnce, refreshSetupFacts, startSetupFacts } =
+  await import("./setup-facts");
 
 function read() {
   if (!mocks.read) {
@@ -126,6 +128,28 @@ describe("setup's facts", () => {
       lostFolder: null,
       testedBefore: true,
     });
+  });
+
+  it("ask whether a tester used the workspace again until the copier has brought its chats in", () => {
+    mocks.placed = true;
+    mocks.getResolvedWorkspace.mockReturnValue({
+      id: "other",
+      machineDir: "/data/machine/other",
+      path: "/home/casey/Documents/Other",
+      pinned: false,
+    });
+    mocks.testedBefore = false;
+    refreshSetupFacts();
+    expect(read().testedBefore).toBe(false);
+
+    // The first look brings in a chat a beta started.
+    mocks.testedBefore = true;
+    noteRecordsLookedOnce();
+    expect(read().testedBefore).toBe(true);
+
+    mocks.testedBefore = false;
+    refreshSetupFacts();
+    expect(read().testedBefore).toBe(true);
   });
 
   it.each([

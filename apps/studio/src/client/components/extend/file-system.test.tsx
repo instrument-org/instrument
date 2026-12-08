@@ -252,29 +252,41 @@ describe("FileSystem", () => {
   });
 
   describe("grouped, as the Finder groups a folder", () => {
-    it("offers no sort in the menu, since the groups are the order", () => {
+    it("sorts within the groups from the menu, the order in force reversing when chosen again", () => {
       renderWithProviders(
         <FileSystem
           defaultView="icons"
           group="kind"
-          items={[{ kind: "file", path: "notes.md" }]}
+          items={[
+            { kind: "file", path: "alpha.png" },
+            { kind: "file", path: "zeta.png" },
+            { kind: "file", path: "notes.md" },
+          ]}
         />,
       );
-      fireEvent.pointerDown(screen.getByRole("button", { name: "Group by" }), {
-        button: 0,
-        pointerType: "mouse",
-      });
+      const openMenu = () => {
+        fireEvent.pointerDown(
+          screen.getByRole("button", { name: "Group by" }),
+          { button: 0, pointerType: "mouse" },
+        );
+      };
+      openMenu();
       expect(
-        screen.getAllByRole("menuitemradio").map((item) => item.textContent),
-      ).toMatchInlineSnapshot(`
-        [
-          "None",
-          "Kind",
-          "Date Modified",
-          "Date Created",
-          "Size",
-        ]
-      `);
+        screen.getByRole("menuitemradio", { name: /^Name ?Ascending$/ }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole("menuitemradio", { name: /^Name ?Ascending$/ }),
+      );
+
+      expect(
+        [...document.querySelectorAll("[data-file-system-name]")].map(
+          (name) => name.textContent,
+        ),
+      ).toEqual(["notes.md", "zeta.png", "alpha.png"]);
+      openMenu();
+      expect(
+        screen.getByRole("menuitemradio", { name: /^Name ?Descending$/ }),
+      ).toBeTruthy();
     });
 
     // Headings and names in the order the grid draws them, which has no
@@ -1844,13 +1856,9 @@ describe("FileSystemRowGlyph", () => {
     ["artwork.psd", "image/vnd.adobe.photoshop"],
     ["artwork.psd", undefined],
   ])(
-    "shows the artwork thumbnail for %s (%s) once on screen a moment",
+    "shows the artwork thumbnail for %s (%s) once on screen",
     (name, contentType) => {
       seeEverything();
-      vi.useFakeTimers();
-      onTestFinished(() => {
-        vi.useRealTimers();
-      });
       const { container } = renderWithProviders(
         <FileSystemRowGlyph
           entry={{
@@ -1862,10 +1870,6 @@ describe("FileSystemRowGlyph", () => {
         />,
       );
 
-      expect(container.querySelector("img")).toBeNull();
-      act(() => {
-        vi.advanceTimersByTime(200);
-      });
       expect(container.querySelector("img")?.getAttribute("src")).toBe(
         `data:image/png;base64,QUJD#${name}-${String(contentType)}`,
       );

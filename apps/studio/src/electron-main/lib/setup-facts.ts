@@ -12,8 +12,8 @@ import {
 import { getNetworkStatus } from "@/electron-main/lib/network-status";
 import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import {
+  chatsOnThisComputer,
   readRegistry,
-  workspaceHasChats,
 } from "@/electron-main/lib/workspaces";
 import { workspaceTestedBefore } from "@/electron-main/lib/tested-before";
 import { createSetupAccountAnswers } from "@/electron-main/lib/setup-account-answers";
@@ -135,7 +135,7 @@ function readSetupFacts(): SetupFacts {
     ...account,
     folderSettled:
       workspace.pinned || !workspaceInAppData() || hasPendingMove(workspace.id),
-    hasChats: workspaceHasChats(workspace.path),
+    hasChats: chatsOnThisComputer(getUserDataDir(), workspace.path) > 0,
     hasWorkspace: true,
     lostFolder: null,
     testedBefore: testedBefore(workspace),
@@ -143,11 +143,24 @@ function readSetupFacts(): SetupFacts {
 }
 
 /**
- * Whether a tester used the workspace, read once per workspace: no chat a
- * process starts changes the answer, and the facts are read again on every
- * sign-in change.
+ * Whether a tester used the workspace, kept once read per workspace: no
+ * chat a process starts changes the answer, and the facts are read again on
+ * every sign-in change. A no is kept only once the records copier has
+ * looked at the workspace folder, before which the local copy can lack
+ * every chat.
  */
 const testedBeforeByPath = new Map<string, boolean>();
+let recordsLookedOnce = false;
+
+/** Says the records copier has looked at the workspace folder once, and reads the facts again. */
+export function noteRecordsLookedOnce(): void {
+  if (recordsLookedOnce) {
+    return;
+  }
+  recordsLookedOnce = true;
+  testedBeforeByPath.clear();
+  refreshSetupFacts();
+}
 
 function testedBefore(workspace: {
   machineDir: string;
@@ -159,7 +172,9 @@ function testedBefore(workspace: {
       machineDir: workspace.machineDir,
       workspacePath: workspace.path,
     });
-    testedBeforeByPath.set(workspace.path, answer);
+    if (answer || recordsLookedOnce) {
+      testedBeforeByPath.set(workspace.path, answer);
+    }
   }
   return answer;
 }

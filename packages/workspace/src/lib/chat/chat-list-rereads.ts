@@ -13,11 +13,12 @@ const BUCKETS = 6;
 const BUCKET_MS = 10_000;
 
 /** What made a burst read rows again. */
-export type RereadCause = "apps" | "held" | "records" | "refresh";
+export type RereadCause = "apps" | "held" | "late" | "records" | "refresh";
 
 const CAUSE: Record<RereadCause, string> = {
   apps: "a change to the apps",
   held: "held memory-only changes",
+  late: "reads that ended late",
   records: "record changes",
   refresh: "a refresh",
 };

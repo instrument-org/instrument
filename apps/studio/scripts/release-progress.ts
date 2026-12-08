@@ -10,8 +10,9 @@
  *   node release-progress.ts watch --tag <tag> --channel <id> --ts <ts> [--settle]
  *   node release-progress.ts preview --tag <tag> --run <id>   (prints the card for a past run)
  *
- * `announce` posts the card and appends its `channel` and `ts` to `--output`
- * (a job's `$GITHUB_OUTPUT`). `watch` reads the run's jobs every 20 seconds
+ * Each card estimates from the timings of the last release that went through
+ * (`runTimings`). `announce` posts the card and appends its `channel` and
+ * `ts` to `--output` (a job's `$GITHUB_OUTPUT`). `watch` reads the run's jobs every 20 seconds
  * and redraws the card when they change, and returns once every other job is
  * done or the publish job starts posting the release card. `--settle` waits
  * at most a minute for the jobs to finish, for the step that runs when the
@@ -35,8 +36,26 @@ export type RunJob = {
   name: string;
   started_at: string | null;
   status: string;
-  steps?: { conclusion: string | null; name: string; status: string }[];
+  steps?: {
+    completed_at?: string | null;
+    conclusion: string | null;
+    name: string;
+    started_at?: string | null;
+    status: string;
+  }[];
 };
+
+/**
+ * How long a job took in the last release that went through: its length and
+ * each step's start and end, in ms from the job's start, by step name.
+ */
+type JobTiming = {
+  steps: Record<string, { end: number; start: number }>;
+  total: number;
+};
+
+/** Each job's usual timing, by job name. */
+export type RunTimings = Record<string, JobTiming>;
 
 /** Release jobs in `release.yml` that are not a platform's build, by their `name:`. */
 const NEWER_JOB = "Check for a Newer Release";
@@ -52,6 +71,7 @@ const PLATFORMS: Record<string, string> = {
   "windows-latest x64": "Windows",
   "ubuntu-latest x64": "Linux x64",
   "ubuntu-latest arm64": "Linux arm64",
+  [PUBLISH_JOB]: "Publishing",
 };
 
 /** Step names that read poorly on the card, as a person would say them. */
@@ -80,6 +100,119 @@ function stepName(name: string) {
   );
 }
 
+/** The usual timing of each job in a finished run, for estimating the next one. */
+export function runTimings(jobs: RunJob[]): RunTimings {
+  const timings: RunTimings = {};
+  for (const job of jobs) {
+    if (job.conclusion !== "success" || !job.started_at || !job.completed_at) {
+      continue;
+    }
+    const start = Date.parse(job.started_at);
+    const steps: JobTiming["steps"] = {};
+    for (const step of job.steps ?? []) {
+      if (step.started_at && step.completed_at) {
+        steps[step.name] = {
+          end: Date.parse(step.completed_at) - start,
+          start: Date.parse(step.started_at) - start,
+        };
+      }
+    }
+    // The card is the publish job's until it starts posting the release card.
+    const handOver =
+      job.name === PUBLISH_JOB ? steps[PUBLISH_SLACK_STEP]?.start : undefined;
+    timings[job.name] = {
+      steps,
+      total: handOver ?? Date.parse(job.completed_at) - start,
+    };
+  }
+  return timings;
+}
+
+/**
+ * How far a running job is through its usual timing: the usual time of the
+ * steps it has finished plus the time in its current step, up to that step's
+ * usual length, so a slow step holds the bar rather than running it out.
+ */
+function jobProgress(job: RunJob, timing: JobTiming, now: number) {
+  if (!job.started_at) {
+    return { done: 0, elapsed: 0, overdue: false, total: timing.total };
+  }
+  let done = 0;
+  let overdue = false;
+  for (const step of job.steps ?? []) {
+    const usual = timing.steps[step.name];
+    if (!usual) {
+      continue;
+    }
+    if (step.status === "completed") {
+      done = Math.max(done, usual.end);
+    } else if (step.status === "in_progress" && step.started_at) {
+      const inStep = Math.max(0, now - Date.parse(step.started_at));
+      overdue = inStep > usual.end - usual.start;
+      done = Math.max(
+        done,
+        usual.start + Math.min(inStep, usual.end - usual.start),
+      );
+    }
+  }
+  return {
+    done: Math.min(done, timing.total),
+    elapsed: Math.max(0, now - Date.parse(job.started_at)),
+    overdue,
+    total: timing.total,
+  };
+}
+
+const BAR_CELLS = 10;
+
+/** A bar of filled cells for the share done, never full while the job runs. */
+function progressBar(done: number, total: number) {
+  const filled = Math.min(
+    BAR_CELLS - 1,
+    Math.floor((total > 0 ? done / total : 0) * BAR_CELLS),
+  );
+  return "▰".repeat(filled) + "▱".repeat(BAR_CELLS - filled);
+}
+
+/**
+ * About how long the run has left by the usual timings, "running longer than
+ * usual" while a step is past its usual length, or undefined without them.
+ */
+function timeLeft(jobs: RunJob[], timings: RunTimings, now: number) {
+  const overdue = jobs.some((job) => {
+    const timing = timings[job.name];
+    return (
+      timing !== undefined &&
+      job.status === "in_progress" &&
+      jobProgress(job, timing, now).overdue
+    );
+  });
+  if (overdue) {
+    return "running longer than usual";
+  }
+  const left = (job: RunJob) => {
+    const timing = timings[job.name];
+    if (!timing) {
+      return undefined;
+    }
+    if (job.status === "completed") {
+      return 0;
+    }
+    const { done, total } = jobProgress(job, timing, now);
+    return total - done;
+  };
+  const publish = jobs.find(({ name }) => name === PUBLISH_JOB);
+  const publishLeft = publish ? left(publish) : timings[PUBLISH_JOB]?.total;
+  const buildsLeft = jobs.filter(isBuild).map(left);
+  if (publishLeft === undefined || buildsLeft.includes(undefined)) {
+    return undefined;
+  }
+  const whole = Math.ceil(
+    (Math.max(0, ...buildsLeft.map((ms) => ms ?? 0)) + publishLeft) / 60_000,
+  );
+  return whole <= 1 ? "about a minute left" : `about ${whole} min left`;
+}
+
 function minutes(job: RunJob) {
   if (!job.started_at || !job.completed_at) {
     return "";
@@ -90,14 +223,30 @@ function minutes(job: RunJob) {
   return elapsed < 1 ? " in under a minute" : ` in ${elapsed} min`;
 }
 
-/** One line per platform: what its build is doing, or how it ended. */
-function buildLine(job: RunJob) {
+/**
+ * One line per platform: what its build is doing and, with the last
+ * release's timings, a bar and its minutes so far against the usual; or how
+ * it ended.
+ */
+function buildLine(job: RunJob, timing: JobTiming | undefined, now: number) {
   const name = `*${PLATFORMS[job.name] ?? job.name}*`;
   if (job.status !== "completed") {
+    if (job.status !== "in_progress") {
+      return `:white_circle: ${name}  Waiting for a runner`;
+    }
     const step = job.steps?.find(({ status }) => status === "in_progress");
-    return job.status === "in_progress"
-      ? `:hourglass_flowing_sand: ${name}  ${step ? stepName(step.name) : "Building"}`
-      : `:white_circle: ${name}  Waiting for a runner`;
+    const doing = step ? stepName(step.name) : "Building";
+    if (!timing) {
+      return `:hourglass_flowing_sand: ${name}  ${doing}`;
+    }
+    const { done, elapsed, total } = jobProgress(job, timing, now);
+    const sofar = Math.floor(elapsed / 60_000);
+    const usual = Math.round(total / 60_000);
+    const time =
+      sofar > usual
+        ? `${sofar} min, usually ${usual}`
+        : `${sofar} of ~${usual} min`;
+    return `:hourglass_flowing_sand: ${name}  \`${progressBar(done, total)}\`  ${doing} · ${time}`;
   }
   if (job.conclusion === "success") {
     return `:white_check_mark: ${name}  Built${minutes(job)}`;
@@ -144,35 +293,57 @@ function runStatus(jobs: RunJob[], tag: string) {
     builds.length > 0 &&
     builds.every(({ conclusion }) => conclusion === "success")
   ) {
-    return { headline: `${version} is publishing` };
+    return { headline: `${version} is publishing`, running: true };
   }
-  return { headline: `${version} is building` };
+  return { headline: `${version} is building`, running: true };
 }
 
-/** The card for the run's jobs, as a `chat.postMessage` body minus the channel. */
+/**
+ * The card for the run's jobs, as a `chat.postMessage` body minus the
+ * channel. With `timings` from the last release, a running card says about
+ * how long is left and gives each running job a bar.
+ */
 export function buildProgress({
   jobs,
+  now = Date.now(),
   runUrl,
   tag,
+  timings = {},
 }: {
   jobs: RunJob[];
+  now?: number;
   runUrl: string;
   tag: string;
+  timings?: RunTimings;
 }) {
-  const { headline, line } = runStatus(jobs, tag);
-  const builds = jobs
-    .filter(isBuild)
-    .sort((a, b) => platformOrder(a) - platformOrder(b));
+  const { headline, line, running } = runStatus(jobs, tag);
+  const left = running ? timeLeft(jobs, timings, now) : undefined;
+  const publish = jobs.find(({ name }) => name === PUBLISH_JOB);
+  const builds = [
+    ...jobs.filter(isBuild).sort((a, b) => platformOrder(a) - platformOrder(b)),
+    ...(running && publish?.status === "in_progress" ? [publish] : []),
+  ];
   return {
     blocks: [
-      { text: { text: `*${headline}*`, type: "mrkdwn" }, type: "section" },
+      {
+        text: {
+          text: `*${headline}*${left === undefined ? "" : ` · ${left}`}`,
+          type: "mrkdwn",
+        },
+        type: "section",
+      },
       ...(line
         ? [{ elements: [{ text: line, type: "mrkdwn" }], type: "context" }]
         : []),
       ...(builds.length > 0
         ? [
             {
-              text: { text: builds.map(buildLine).join("\n"), type: "mrkdwn" },
+              text: {
+                text: builds
+                  .map((job) => buildLine(job, timings[job.name], now))
+                  .join("\n"),
+                type: "mrkdwn",
+              },
               type: "section",
             },
           ]
@@ -222,13 +393,19 @@ function actionsRun(env: Record<string, string | undefined>) {
   if (!GITHUB_REPOSITORY || !GITHUB_RUN_ID) {
     throw new Error("Set GITHUB_REPOSITORY and GITHUB_RUN_ID");
   }
+  const repoApi = `${GITHUB_API_URL ?? "https://api.github.com"}/repos/${GITHUB_REPOSITORY}`;
   return {
-    jobsUrl: `${GITHUB_API_URL ?? "https://api.github.com"}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?filter=latest&per_page=100`,
+    jobsUrl: `${repoApi}/actions/runs/${GITHUB_RUN_ID}/jobs?filter=latest&per_page=100`,
+    repoApi,
+    runId: Number(GITHUB_RUN_ID),
     runUrl: `${GITHUB_SERVER_URL ?? "https://github.com"}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`,
   };
 }
 
-async function fetchJobs(url: string, token: string | undefined) {
+async function githubGet(
+  url: string,
+  token: string | undefined,
+): Promise<unknown> {
   const response = await fetch(url, {
     headers: {
       Accept: "application/vnd.github+json",
@@ -236,11 +413,53 @@ async function fetchJobs(url: string, token: string | undefined) {
     },
   });
   if (!response.ok) {
-    throw new Error(`Listing the run's jobs answered ${response.status}`);
+    throw new Error(`${url} answered ${response.status}`);
   }
+  return response.json();
+}
+
+async function fetchJobs(url: string, token: string | undefined) {
   // `as`: GitHub's REST answer, of which the card reads these fields.
-  const body = (await response.json()) as { jobs: RunJob[] };
+  const body = (await githubGet(url, token)) as { jobs: RunJob[] };
   return body.jobs;
+}
+
+/**
+ * The timings of the last release before this run that went through, read
+ * once per run. Without one the card shows steps alone.
+ */
+async function usualTimings(
+  { repoApi, runId }: { repoApi: string; runId: number },
+  token: string | undefined,
+) {
+  try {
+    // `as`: GitHub's REST answers, of which these fields are read.
+    const run = (await githubGet(
+      `${repoApi}/actions/runs/${runId}`,
+      token,
+    )) as {
+      workflow_id: number;
+    };
+    const { workflow_runs } = (await githubGet(
+      `${repoApi}/actions/workflows/${run.workflow_id}/runs?event=push&status=success&per_page=10`,
+      token,
+    )) as { workflow_runs: { id: number }[] };
+    const last = workflow_runs.find(({ id }) => id !== runId);
+    if (!last) {
+      return {};
+    }
+    return runTimings(
+      await fetchJobs(
+        `${repoApi}/actions/runs/${last.id}/jobs?filter=latest&per_page=100`,
+        token,
+      ),
+    );
+  } catch (error) {
+    console.log(
+      `::warning::Couldn't read the last release's timings: ${String(error)}`,
+    );
+    return {};
+  }
 }
 
 /** Posts the card for the run as it is now and returns where it is. */
@@ -250,10 +469,11 @@ async function announce(tag: string, env: Record<string, string | undefined>) {
   if (!token || !channel) {
     throw new Error("Set SLACK_BOT_TOKEN and SLACK_RELEASE_CHANNEL");
   }
-  const { jobsUrl, runUrl } = actionsRun(env);
-  const jobs = await fetchJobs(jobsUrl, env.GH_TOKEN);
+  const run = actionsRun(env);
+  const jobs = await fetchJobs(run.jobsUrl, env.GH_TOKEN);
+  const timings = await usualTimings(run, env.GH_TOKEN);
   const posted = await slackApi(token, "chat.postMessage", {
-    ...buildProgress({ jobs, runUrl, tag }),
+    ...buildProgress({ jobs, runUrl: run.runUrl, tag, timings }),
     channel,
   });
   if (!posted.ts) {
@@ -282,7 +502,9 @@ async function watch(
   if (!token) {
     throw new Error("Set SLACK_BOT_TOKEN");
   }
-  const { jobsUrl, runUrl } = actionsRun(env);
+  const run = actionsRun(env);
+  const { jobsUrl, runUrl } = run;
+  const timings = settle ? {} : await usualTimings(run, env.GH_TOKEN);
   const deadline = Date.now() + (settle ? 60_000 : WATCH_LIMIT_MS);
   let drawn = "";
   let failures = 0;
@@ -293,7 +515,7 @@ async function watch(
       if (releaseCardStarted(jobs)) {
         return;
       }
-      const card = buildProgress({ jobs, runUrl, tag });
+      const card = buildProgress({ jobs, runUrl, tag, timings });
       const json = JSON.stringify(card.blocks);
       if (json !== drawn) {
         await slackApi(token, "chat.update", {
@@ -352,13 +574,18 @@ if (
         env,
       );
     } else if (command === "preview") {
-      const { jobsUrl, runUrl } = actionsRun({
+      const run = actionsRun({
         ...env,
         GITHUB_RUN_ID: readFlag(args, "--run"),
       });
-      const jobs = await fetchJobs(jobsUrl, env.GH_TOKEN);
+      const jobs = await fetchJobs(run.jobsUrl, env.GH_TOKEN);
+      const timings = await usualTimings(run, env.GH_TOKEN);
       console.log(
-        JSON.stringify(buildProgress({ jobs, runUrl, tag }), null, 2),
+        JSON.stringify(
+          buildProgress({ jobs, runUrl: run.runUrl, tag, timings }),
+          null,
+          2,
+        ),
       );
     } else {
       console.error(

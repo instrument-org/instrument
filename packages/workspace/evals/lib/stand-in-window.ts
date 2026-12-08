@@ -459,6 +459,10 @@ export function createStandInWindow(chrome?: SharedChrome) {
         tabs.delete(tab.id);
         return { tabId: add(target).id };
       }
+      case "bringAcross": {
+        // No chat side to be behind: every tab stays where it is.
+        return { tabId: tab.id };
+      }
       case "read": {
         return { error: "the stand-in window has no page to read." };
       }

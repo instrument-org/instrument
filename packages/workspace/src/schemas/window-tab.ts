@@ -28,6 +28,8 @@ export type WindowTabTarget = z.output<typeof WindowTabTargetSchema>;
  */
 const WindowTabActionSchema = z.discriminatedUnion("kind", [
   z.object({
+    /** Opens what is shown behind the tab up on the side the user is working on, where it otherwise does not open. */
+    behind: z.boolean().optional(),
     /** A tab group to open it in, by its id, in place of beside the chat; the window stays on the group it shows. */
     group: z.string().optional(),
     kind: z.literal("open"),
@@ -37,7 +39,8 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
   /**
    * A file a chat's reply handed over, opened beside the chat as the turn
    * ends: in a tab of the agent's own, or the chat's group's tab already
-   * showing it brought up. By its path as the reply wrote it.
+   * showing it brought up. By its path as the reply wrote it. None opens
+   * where it would wait behind the tab the user is working in.
    */
   z.object({ kind: z.literal("handOver"), path: z.string() }),
   z.object({
@@ -47,6 +50,12 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("close"), tabId: z.string() }),
   z.object({ kind: z.literal("show"), tabId: z.string() }),
+  /**
+   * Moves a tab behind its chat, on the chat's own side of a group of one
+   * side, across to a side made for it and up there, as an agent first
+   * clicks or types in it; any other tab stays where it is.
+   */
+  z.object({ kind: z.literal("bringAcross"), tabId: z.string() }),
   /**
    * Steps a tab back or forward as its Back and Forward buttons do: through
    * its page's own history first, then its screen's, then between the pages
@@ -244,6 +253,8 @@ export const WindowTabAnswerSchema = z.object({
   stepped: z.enum(["page", "tab"]).optional(),
   /** The tab acted on or made, by the id agents name it by for its whole life. */
   tabId: z.string().optional(),
+  /** For an open or a file handed over: no tab opened, since it would wait behind the tab up on the side the user is working on. */
+  unopened: z.boolean().optional(),
   /**
    * The page an agent drives in that tab, by the page's own id, which a
    * page's browser view and its CDP target go by: a page tab's own, or the

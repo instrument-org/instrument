@@ -1,6 +1,7 @@
 import { bookmarkChangeLines } from "../bookmark-change-lines";
 import { APP_NAME, chatAddressOf } from "@instrument-org/shared";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
+import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -61,6 +62,7 @@ const VISIBLE = new Set<string>([
   "data-attachments",
   "data-modelChange",
   "data-permissionAnswer",
+  "data-printAnswer",
   "data-questionAnswer",
   "data-bookmarkChanges",
   "data-settingChanges",
@@ -267,7 +269,7 @@ function visibleBlocks(
 function visibleBlock(part: SessionMessagePart.Type): string | undefined {
   switch (part.type) {
     case "text": {
-      return stripDictatedMarks(part.text).trim();
+      return stripDictatedMarks(renderPastedAsText(part.text)).trim();
     }
     case "file": {
       return `${part.filename ?? "A file"} (${part.mediaType})`;
@@ -297,6 +299,23 @@ function visibleBlock(part: SessionMessagePart.Type): string | undefined {
     case "data-modelChange": {
       const { from, to } = part.data;
       return `Switched the model from ${from.name ?? from.modelId} to ${to.name ?? to.modelId}.`;
+    }
+    case "data-printAnswer": {
+      const name = part.data.file.split(/[\\/]/).pop() ?? part.data.file;
+      switch (part.data.result) {
+        case "printed":
+          return `Printed “${name}”${part.data.settings ? ` (${part.data.settings})` : ""}.`;
+        case "in-dialog":
+          return `You printed “${name}” from the Print dialog.`;
+        case "declined":
+          return `You chose not to print “${name}”.`;
+        case "canceled":
+          return `Printing “${name}” was canceled.`;
+        case "interrupted":
+          return `Printing “${name}” was interrupted. It may have printed.`;
+        case "failed":
+          return `Couldn’t print “${name}”${part.data.message ? `: ${part.data.message}` : ""}.`;
+      }
     }
     case "data-permissionAnswer": {
       const { answer, kind, page, target } = part.data;

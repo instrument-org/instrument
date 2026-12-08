@@ -2,13 +2,17 @@ import { APP_NAME } from "@instrument-org/shared";
 
 import {
   type AppCatalogEntry,
+  type AppStep,
   type AppWay,
   type CatalogInterface,
   catalogEntryAppServer,
   catalogEntryMcpEndpoint,
+  catalogEntryScriptedApp,
   catalogInterfaceSignsIn,
   isDesktopAppOnly,
+  keyVariableOf,
 } from "./catalog";
+import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
 import { catalogKeyPlacement } from "./way-in";
 
 /**
@@ -23,7 +27,8 @@ import { catalogKeyPlacement } from "./way-in";
  * (`keyPage`) is `token`; a hosted server that wants nothing, or one that
  * runs here, is `server`; an app on this computer that serves or ships its
  * own server is `app`, last where its interface says it is one of the other
- * ways (`otherWay`); the Mac's own app is `mac-app`; a Chrome extension
+ * ways (`otherWay`), and so is a Mac app the directory has scripts for; the
+ * Mac's own app is `mac-app`; a Chrome extension
  * is `extension` and nothing else; and the site is `site`, for an entry with
  * no interface or a web app of its own. A command on this computer (`cli`)
  * is a way only where the entry writes it, since one such as `gh` keeps its
@@ -90,6 +95,7 @@ function waysFromInterfaces(entry: AppCatalogEntry): AppWay[] {
     add(
       serverWay(entry, local, "Runs on this computer.", [
         ...(local.steps ?? []),
+        ...keyStep(local),
         {
           action: { allowRun: true },
           text: "Allow it to run on this computer.",
@@ -99,6 +105,10 @@ function waysFromInterfaces(entry: AppCatalogEntry): AppWay[] {
   }
   if (inApp && inApp.otherWay !== true) {
     add(appWay(entry, inApp));
+  }
+  const scripted = catalogEntryScriptedApp(entry);
+  if (scripted) {
+    add(appWay(entry, scripted.reach));
   }
   // Beside a sign-in, a key opens a hosted server, or an API whose guide
   // the directory has; otherwise, an API whatever it has.
@@ -179,9 +189,23 @@ function signInWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
   };
 }
 
+/** The step that gives a server on this machine the key it reads from its environment, where it takes one. */
+function keyStep(reach: CatalogInterface): AppStep[] {
+  return keyVariableOf(reach).envVar === undefined
+    ? []
+    : [
+        {
+          action: { key: true },
+          text: `Paste the ${reach.keyName ?? "key"}.`,
+        },
+      ];
+}
+
 /**
  * The app on this computer as the way in: the steps its interface writes,
- * then, for a server it ships inside itself, the go-ahead to run it.
+ * then, for a server it ships inside itself, the go-ahead to run it, and
+ * for the directory's scripts, the go-ahead to use the app, which is when
+ * macOS asks about controlling it.
  */
 function appWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
   return {
@@ -193,12 +217,20 @@ function appWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
       ...(reach.steps ?? []),
       ...(reach.program !== undefined
         ? [
+            ...keyStep(reach),
             {
               action: { allowRun: true as const },
               text: `Allow ${entry.name}’s own server to run.`,
             },
           ]
-        : []),
+        : reach.format === APP_SCRIPTS_FORMAT
+          ? [
+              {
+                action: { allowRun: true as const },
+                text: `Allow ${APP_NAME} to use ${reach.name}.`,
+              },
+            ]
+          : []),
     ],
   };
 }

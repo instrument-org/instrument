@@ -250,7 +250,11 @@ export function capabilityContexts(
     sessionId,
     ...(shell === undefined
       ? {}
-      : { shellPath: (named: string) => shellPath(shell, named) }),
+      : {
+          resolveShellPath: (named: string) =>
+            shell.fs.resolvePath(shell.cwd, named),
+          shellPath: (named: string) => shellPath(shell, named),
+        }),
     ...(signal === undefined ? {} : { signal }),
     surface,
   });

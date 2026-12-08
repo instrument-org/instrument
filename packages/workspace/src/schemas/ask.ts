@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { ChooseQuestionSchema } from "./choose-question";
 import { DeviceIdSchema } from "./device-id";
+import { PrintSettingsSchema } from "./print-settings";
 import { SessionMessageDataPart } from "./session/message-data-part";
 import { StoreId } from "./store-id";
 
@@ -109,6 +110,17 @@ const GivenSchema = z.discriminatedUnion("kind", [
   }),
   /** Not now to a sign-in: signing in happens on the ask's computer alone. */
   z.object({ decision: z.literal("declined"), kind: z.literal("sign-in") }),
+  /**
+   * A print card's answer, given on its own computer alone: Print with the
+   * settings the card shows, Don’t print, or printed from the system Print
+   * dialog (`in-dialog`), which sent its own job.
+   */
+  z.object({
+    decision: z.enum(["declined", "in-dialog", "print"]),
+    kind: z.literal("print"),
+    /** What Print sends: the agent's settings, with whatever the person changed. */
+    settings: PrintSettingsSchema.optional(),
+  }),
 ]);
 
 /**
@@ -176,6 +188,10 @@ const OutcomeSchema = z.discriminatedUnion("kind", [
     kind: z.literal("sign-in"),
     notOnCard: SessionMessageDataPart.NotOnCardSchema.optional(),
     signIns: SessionMessageDataPart.SignInProgressSchema.optional(),
+  }),
+  z.object({
+    data: SessionMessageDataPart.PrintAnswerDataPartSchema,
+    kind: z.literal("print"),
   }),
   /** Every asker was stopped: nobody is woken. */
   z.object({ kind: z.literal("left") }),
@@ -322,8 +338,39 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
     /** Why the agent asks and what it will do with them, for the card; absent on asks from earlier builds. */
     why: z.string().optional(),
   }),
+  AskBaseSchema.extend({
+    /** The file to print, as an absolute path on the ask's computer. */
+    file: z.string(),
+    /**
+     * The job Print sent, with the settings it went with, while it prints:
+     * a launch that finds one watches it rather than sending again.
+     */
+    job: z
+      .object({
+        /** What it was sent with as one line, for the note that wakes the agent. */
+        line: z.string(),
+        /** What the person changed on the card, in the card's words. */
+        changed: z.array(z.string()),
+        id: z.string(),
+        settings: PrintSettingsSchema,
+      })
+      .optional(),
+    kind: z.literal("print"),
+    /**
+     * The Print answer whose job is on its way to the printer, written just
+     * before it is sent. A launch that finds it with no `job` can't tell
+     * whether the job went, so it never sends that answer again.
+     */
+    sending: AnswerRefSchema.optional(),
+    /** How many pages the file prints to, for the card's strip. */
+    pageCount: z.number().int().nonnegative(),
+    /** The settings as the agent asked, which the card starts from. */
+    settings: PrintSettingsSchema,
+  }),
 ]);
 
 export type AskRecord = z.output<typeof AskRecordSchema>;
 
 export type PermissionAskRecord = Extract<AskRecord, { kind: "permission" }>;
+
+export type PrintAskRecord = Extract<AskRecord, { kind: "print" }>;

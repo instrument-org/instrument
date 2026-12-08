@@ -1,3 +1,7 @@
+import {
+  PICTURE_SIZE_HEADER,
+  readPictureSizeHeader,
+} from "@/shared/picture-size-header";
 import { useEffect, useState } from "react";
 
 import { useNearViewport } from "./use-near-viewport";
@@ -10,7 +14,7 @@ export const FILE_MISSING_LABEL = "Missing";
 
 /**
  * Whether the file a card stands for is still where the card says, and how
- * big it is once the origin has said.
+ * big it is (and a picture's size in pixels) once the origin has said.
  *
  * A transcript is a record of what a reply handed over, so the card stays
  * whatever became of the file; what changes is how it is drawn. The origin is
@@ -24,7 +28,13 @@ export const FILE_MISSING_LABEL = "Missing";
  */
 export function useFilePresence<T extends HTMLElement>(
   url: string | undefined,
-): { isMissing: boolean; ref: React.RefObject<null | T>; size?: number } {
+): {
+  isMissing: boolean;
+  /** A picture's size in pixels, where the origin read it from the file's head. */
+  pictureSize?: { height: number; width: number };
+  ref: React.RefObject<null | T>;
+  size?: number;
+} {
   const { isNear, ref } = useNearViewport<T>();
   const [found, setFound] = useState<FoundFile & { url?: string }>({});
 
@@ -46,6 +56,7 @@ export function useFilePresence<T extends HTMLElement>(
   const isAnswered = url !== undefined && found.url === url;
   return {
     isMissing: isAnswered && found.isGone === true,
+    pictureSize: isAnswered ? found.pictureSize : undefined,
     ref,
     size: isAnswered ? found.size : undefined,
   };
@@ -54,6 +65,7 @@ export function useFilePresence<T extends HTMLElement>(
 /** What the origin says of a file: nothing, when it could not be asked. */
 interface FoundFile {
   isGone?: boolean;
+  pictureSize?: { height: number; width: number };
   size?: number;
 }
 
@@ -63,6 +75,9 @@ async function findFile(url: string, signal: AbortSignal): Promise<FoundFile> {
     const length = response.headers.get("content-length");
     return {
       isGone: response.status === 404,
+      pictureSize: readPictureSizeHeader(
+        response.headers.get(PICTURE_SIZE_HEADER),
+      ),
       size: response.ok && length !== null ? Number(length) : undefined,
     };
   } catch {

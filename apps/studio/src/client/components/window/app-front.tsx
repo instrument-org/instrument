@@ -50,7 +50,10 @@ import {
   type InspectorReading,
 } from "@/client/components/window/app-inspector";
 import { useExtensionActions } from "@/client/components/window/browser-extensions";
-import { ConnectControls } from "@/client/components/window/connect-controls";
+import {
+  ConnectControls,
+  localServerLine,
+} from "@/client/components/window/connect-controls";
 import {
   ExtensionAppSetUp,
   ExtensionSection,
@@ -448,7 +451,10 @@ export function AppFront({
                 </Button>
               ) : null
             ) : isSeveral ? null : macApp !== undefined ||
-              (home && browser && (isConnected || !isOnAiSite)) ? (
+              (home &&
+                browser &&
+                entry?.desktopAppOnly !== true &&
+                (isConnected || !isOnAiSite)) ? (
               <Button
                 className="text-foreground"
                 onClick={openHome}
@@ -507,6 +513,7 @@ export function AppFront({
               onAskInstrument={() => {
                 askAgent(`Connect ${appMentionToken({ name, slug })}`);
               }}
+              reconnect={app.neverConnected !== true}
               slug={slug}
             />
           ) : (
@@ -1200,11 +1207,17 @@ function AppSetUp({
             ? `${name} changed since it last connected`
             : signInKind === "web" ||
                 firstNeed === "sign-in" ||
-                app.connection?.error
+                // A Mac app has nothing to sign in to: macOS asks about it.
+                (app.connection?.error && !isBundled)
               ? `Sign in to ${name}`
               : `Connect ${name}`;
+  // Before anything is set up, a server that runs on this computer is named
+  // on the card, which makes its Connect the go-ahead to run it.
+  const localServer = app === undefined ? entry?.localServer : undefined;
   const line =
-    waitingIn !== undefined ? (
+    localServer !== undefined ? (
+      localServerLine(localServer)
+    ) : waitingIn !== undefined ? (
       <SignInWaitingLine where={waitingIn} />
     ) : site.isWaiting ? (
       `Sign in on the ${name} page that opened, then press Done.`
@@ -1353,7 +1366,12 @@ function AppSetUp({
           ) : entry ? (
             <Button
               onClick={() => {
-                connect(entry);
+                connect(
+                  entry,
+                  localServer === undefined
+                    ? {}
+                    : { allowedToRun: localServer.runs },
+                );
               }}
               size="sm"
               variant="brand"

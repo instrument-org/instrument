@@ -172,10 +172,17 @@ export type ChatGesture = "background" | "click" | "newTab";
  * (`gesture`), or what the chat's agent opened (no `gesture`).
  */
 export interface BesideAsk {
+  /**
+   * What the agent shows opens behind the tab up on the side the person is
+   * working on, where it otherwise does not open (`window show --behind`).
+   */
+  behind?: boolean;
   /** The chat's tab it is placed against. */
   chatTab: string;
   /** What the person did; left out for what the chat's agent opens. */
   gesture?: ChatGesture;
+  /** False for a group no window has on screen, where the person is working on neither side. */
+  isOnScreen?: boolean;
   /**
    * An agent's open asked to be seen (`window show`). Its own working page
    * opened after the chat on the chat's side stays behind.
@@ -196,6 +203,8 @@ export type BesidePlacement =
   | { kind: "replace"; tab: string }
   /** A new tab on a side, right after a tab or at the side's end; up there when `front`. */
   | { after: string | undefined; front: boolean; kind: "insert"; side: 0 | 1 }
+  /** Nowhere: what an agent shows would wait behind the tab the person is working in (`agentPlacementOf`). */
+  | { kind: "none" }
   /** The tab on the other side already showing the same thing, brought up. */
   | { kind: "show"; tab: string };
 
@@ -305,24 +314,52 @@ function personPlacementOf(
 }
 
 /**
- * Where what a chat's agent opens lands, a page it opens or what it shows:
- * across from the chat (`acrossFrom`), so the chat stays in view.
+ * Where what a chat's agent opens lands, a page it opens or what it shows.
+ *
+ * A chat alone keeps a page the agent opens to work in on its own side,
+ * behind it, right after the agent's previous page there or else right
+ * after the chat, as a Cmd-click does; the page comes across once the agent
+ * clicks or types in it (`sideAcrossFromChat`). What it shows gets a side
+ * made for it, up there.
+ *
+ * Otherwise across from the chat (`acrossFrom`), so the chat stays in view:
  *
  * - Its later pages go right after its previous one there.
  * - Else in place of an unwritten New Tab that is all that side has, else
  *   as that side's last tab.
  *
- * It never comes up while the keyboard is on that side, and otherwise comes
- * up when shown or when what is up there is the agent's own page, so a tab
- * the person has up stays up. A side made for it is up.
+ * It comes up when shown or when what is up there is the agent's own page,
+ * and never while the keyboard is on that side, so a tab the person has up
+ * stays up. There a page the agent opens to work in waits behind, and what
+ * it shows opens nowhere, since a tab nobody sees is no way in to it: only
+ * when asked to (`behind`), or in a group no window has on screen, does
+ * what it shows open there and wait behind as well.
  */
 export function agentPlacementOf(
   layout: GroupLayout,
-  { chatTab, isShown = false, previous }: BesideAsk,
+  {
+    behind = false,
+    chatTab,
+    isOnScreen = true,
+    isShown = false,
+    previous,
+  }: BesideAsk,
 ): BesidePlacement {
   const across = acrossFrom(layout, chatTab);
   if (layout.sides.length === 1) {
-    return { after: undefined, front: true, kind: "insert", side: 1 };
+    if (isShown) {
+      return { after: undefined, front: true, kind: "insert", side: 1 };
+    }
+    const own = layout.sides[0]?.tabs ?? [];
+    return {
+      after:
+        previous !== undefined && own.some((tab) => tab.id === previous)
+          ? previous
+          : chatTab,
+      front: false,
+      kind: "insert",
+      side: 0,
+    };
   }
   const chatTabEntry = layout.sides
     .flatMap((side) => side.tabs)
@@ -330,23 +367,46 @@ export function agentPlacementOf(
   const chat = chatTabEntry === undefined ? undefined : chatOfTab(chatTabEntry);
   const upTab = across.tabs.find((tab) => tab.id === across.up);
   const isOwnUp = chat !== undefined && upTab?.openedBy === chat;
-  const front = layout.focused !== across.side && (isShown || isOwnUp);
-  if (
-    previous !== undefined &&
-    across.tabs.some((tab) => tab.id === previous)
-  ) {
-    return { after: previous, front, kind: "insert", side: across.side };
-  }
-  const blank = onlyHomeTab(across.tabs);
+  const isWorkedOn = layout.focused === across.side;
+  const front = !isWorkedOn && (isShown || isOwnUp);
+  const isAfterPrevious =
+    previous !== undefined && across.tabs.some((tab) => tab.id === previous);
+  const blank = isAfterPrevious ? undefined : onlyHomeTab(across.tabs);
   if (blank !== undefined) {
     return { kind: "replace", tab: blank.id };
   }
+  if (isShown && isWorkedOn && isOnScreen && !behind) {
+    return { kind: "none" };
+  }
   return {
-    after: across.tabs.at(-1)?.id,
+    after: isAfterPrevious ? previous : across.tabs.at(-1)?.id,
     front,
     kind: "insert",
     side: across.side,
   };
+}
+
+/**
+ * The side a tab goes to before it comes up, so it does not cover its chat:
+ * across from the chat's tab (`acrossFrom`), the other side made where the
+ * group has one, for a tab on the chat's own side while the chat is up
+ * there. Undefined for any other tab, which comes up where it is.
+ */
+export function sideAcrossFromChat(
+  layout: GroupLayout,
+  chatTab: string,
+  tabId: string,
+): 0 | 1 | undefined {
+  const at = sideIndexOf(layout, chatTab);
+  if (
+    tabId === chatTab ||
+    at === undefined ||
+    sideIndexOf(layout, tabId) !== at ||
+    layout.sides[at]?.up !== chatTab
+  ) {
+    return undefined;
+  }
+  return acrossFrom(layout, chatTab).side;
 }
 
 /** Where an open from a chat lands: the person's (`personPlacementOf`) or the agent's (`agentPlacementOf`). */
@@ -386,7 +446,8 @@ export function previousOpenedIn(
  * A tab opened from a chat's tab, where `besidePlacementOf` puts it: the
  * one function every open from a chat goes through, the person's and the
  * agent's. Answers the tab that shows it (a tab already showing it, on a
- * plain click beside the chat) and whether it is up on its side. What the
+ * plain click beside the chat) and whether it is up on its side, or no tab
+ * for what opens nowhere (`BesidePlacement`'s `none`). What the
  * person opens in front takes the keyboard to its side; a Cmd-click or a
  * middle click, and anything an agent opens (`openedBy`), never moves the
  * keyboard. A tab an agent opens goes after its last one in the group
@@ -396,7 +457,7 @@ export function openBesideChat(
   state: WindowTabs,
   tab: WindowTab,
   ask: Omit<BesideAsk, "previous">,
-): { front: boolean; id: string; state: WindowTabs } {
+): { front: boolean; id: string | undefined; state: WindowTabs } {
   const group = state.tabs.find((entry) => entry.id === ask.chatTab)?.group;
   if (group === undefined) {
     return { front: false, id: tab.id, state };
@@ -412,6 +473,9 @@ export function openBesideChat(
     { ...ask, ...(previous === undefined ? {} : { previous }) },
     placed,
   );
+  if (placement.kind === "none") {
+    return { front: false, id: undefined, state };
+  }
   let next: WindowTabs;
   let id = tab.id;
   if (placement.kind === "show") {
@@ -445,8 +509,10 @@ export function openBesideChat(
  * A file a chat's reply handed over, opened beside the chat as its turn ends:
  * the chat's group's tab already showing it brought up on its side
  * (`tabShowing`), the keyboard staying where it is, or else a tab of the
- * agent's own (`openedBy`), placed and shown as `window show` places one.
- * `isNew` says which; nothing happens for a chat's tab no group has.
+ * agent's own (`openedBy`), placed and shown as `window show` places one,
+ * so none opens where it would wait behind the tab the person is working
+ * in: the reply's card is the way in. `isNew` says which, and no `id` that
+ * none opened; nothing happens for a chat's tab no group has.
  */
 export function handOverBesideChat(
   state: WindowTabs,
@@ -454,9 +520,21 @@ export function handOverBesideChat(
     chatTab,
     href,
     id,
+    isOnScreen,
     openedBy,
-  }: { chatTab: string; href: string; id: string; openedBy: ChatId },
-): { front: boolean; id: string; isNew: boolean; state: WindowTabs } {
+  }: {
+    chatTab: string;
+    href: string;
+    id: string;
+    isOnScreen?: boolean;
+    openedBy: ChatId;
+  },
+): {
+  front: boolean;
+  id: string | undefined;
+  isNew: boolean;
+  state: WindowTabs;
+} {
   const group = state.tabs.find((tab) => tab.id === chatTab)?.group;
   if (group === undefined) {
     return { front: false, id, isNew: false, state };
@@ -473,7 +551,11 @@ export function handOverBesideChat(
   const placed = openBesideChat(
     state,
     { group, href, id, kind: "screen", openedBy },
-    { chatTab, isShown: true },
+    {
+      chatTab,
+      isShown: true,
+      ...(isOnScreen === undefined ? {} : { isOnScreen }),
+    },
   );
-  return { ...placed, isNew: true };
+  return { ...placed, isNew: placed.id !== undefined };
 }

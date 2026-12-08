@@ -27,7 +27,7 @@ import { recordChanged, recordMessageChanged } from "../record-changes";
 import { chatDir } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { isArriving } from "./arriving";
-import { blobPath, writeBlob } from "./blobs";
+import { blobPath, readBlobPromptly, writeBlob } from "./blobs";
 import { type DeviceId } from "./device-id";
 import { writingChatRecords } from "./installed-records";
 
@@ -131,6 +131,11 @@ export interface ChatRead {
   live: ReadonlyMap<StoreId.Session, LiveTurn>;
   /** Reads a blob the chat's records name. */
   load: LoadBlob;
+  /**
+   * Reads a blob for a reader the person is waiting on, refusing one not on
+   * this computer to read at once (`readBlobPromptly`).
+   */
+  loadPromptly: LoadBlob;
 }
 
 /** Lets go of a chat `open` pinned. */
@@ -164,6 +169,12 @@ export interface ChatRecordsOptions {
    */
   workspaceRoot?: string;
 }
+
+/**
+ * How long a blob read for a reader the person is waiting on may take
+ * before the part shows without it.
+ */
+export const BLOB_READ_PROMPTLY_MS = 3000;
 
 /** How often a turn in memory says it changed, at most. */
 const LIVE_PUBLISH_MS = 100;
@@ -288,11 +299,11 @@ export class ChatRecords {
     this.#onError = onError;
   }
 
-  /** A fold that reads a part's paths into the workspace as this computer's. */
-  #newFold(): ChatFold {
+  /** A fold that reads a part's paths into the workspace and the chat's record folder (`dir`) as this computer's. */
+  #newFold(dir: string): ChatFold {
     const root = this.#workspaceRoot;
     return new ChatFold(
-      root === undefined ? undefined : (part) => localPart(part, root),
+      root === undefined ? undefined : (part) => localPart(part, root, dir),
     );
   }
 
@@ -403,6 +414,8 @@ export class ChatRecords {
       chat: withPending(chat.fold.chat(), chat.pending, chat.id, this.device),
       live: this.#liveOf(chatId),
       load: (name) => fs.readFile(blobPath(chat.dir, name)),
+      loadPromptly: (name) =>
+        readBlobPromptly(chat.dir, name, BLOB_READ_PROMPTLY_MS),
     }));
   }
 
@@ -416,7 +429,9 @@ export class ChatRecords {
    * One that went keeps what was folded of it: a sync engine evicting a file
    * to a placeholder takes it away until it is read again, and what it held
    * is still the chat's. This device's own files are its writes' to keep
-   * current. Answers whether the chat was held.
+   * current, but for one the fold never read and no log here is open on,
+   * which the copier took in from the workspace folder (a restore), folded
+   * whole. Answers whether the chat was held.
    *
    * A session that changed has this device's log of it opened again before
    * the next write to it, behind the writes already queued, so a log that
@@ -431,9 +446,20 @@ export class ChatRecords {
     const before = new Map(
       chat.fold.chat().sessions.map((session) => [session.id, session]),
     );
-    const others = (await recordFiles(chat.dir)).filter(
-      (name) => parseRecordFileName(name)?.device !== this.device,
-    );
+    const others = (await recordFiles(chat.dir)).filter((name) => {
+      const parsed = parseRecordFileName(name);
+      if (parsed?.device !== this.device) {
+        return true;
+      }
+      // This device's file that arrived behind its writes' back (the copier
+      // taking it in): one the fold never read and no log here is open on.
+      return (
+        chat.fold.cursor(name).offset === 0 &&
+        (parsed.copy !== undefined ||
+          parsed.kind !== "log" ||
+          !chat.logs.has(parsed.session))
+      );
+    });
     let refold = false;
     for (const name of others) {
       if (refold) {
@@ -442,7 +468,7 @@ export class ChatRecords {
       refold = (await grownInto(chat, name)) === "shrank";
     }
     if (refold) {
-      const fold = this.#newFold();
+      const fold = this.#newFold(chat.dir);
       for (const name of await recordFiles(chat.dir)) {
         fold.add(name, await fs.readFile(path.join(chat.dir, name)));
       }
@@ -1031,7 +1057,7 @@ export class ChatRecords {
         part: await partToRecord(
           this.#workspaceRoot === undefined
             ? part
-            : portablePart(part, this.#workspaceRoot),
+            : portablePart(part, this.#workspaceRoot, chat.dir),
           (bytes, mediaType) => writeBlob(chat.dir, bytes, mediaType),
         ),
       }),
@@ -1317,7 +1343,7 @@ export class ChatRecords {
 
   async #load(chatId: ChatId, entry: ChatEntry): Promise<OpenChat> {
     const dir = this.#dirOf(chatId);
-    const fold = this.#newFold();
+    const fold = this.#newFold(dir);
     for (const name of await recordFiles(dir)) {
       fold.add(name, await fs.readFile(path.join(dir, name)));
     }

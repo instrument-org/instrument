@@ -1,10 +1,19 @@
 import path from "node:path";
 
+import { kindOfDomain } from "../local-records/device-files";
+import {
+  closeRecordsCopies,
+  recordsCopyOf,
+} from "../local-records/held-copies";
 import { type DeviceId } from "../records/device-id";
 import { getWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
 import { type SyncedDomain } from "./domains";
-import { openSyncedStore, type SyncedStore } from "./synced-store";
+import {
+  openSyncedStore,
+  type SyncedStore,
+  type SyncedStoreOptions,
+} from "./synced-store";
 
 /** A workspace, and the device this process writes it as. */
 export interface WorkspacePlace {
@@ -25,6 +34,25 @@ export function runningPlace(): WorkspacePlace {
 }
 
 /**
+ * Where a store of the workspace reads and writes, for `openSyncedStore`:
+ * the local copy of its devices folder, which sends to and takes in from
+ * the workspace folder (`local-records/`). A workspace this process does
+ * not run has no local copy here, and is read where it is.
+ */
+export function storeFolders(
+  domain: SyncedDomain,
+  { device, rootDir }: WorkspacePlace,
+): Pick<SyncedStoreOptions, "copy" | "devicesDir"> {
+  const records = recordsCopyOf({ device, rootDir });
+  return records
+    ? {
+        copy: { kind: kindOfDomain(domain), records },
+        devicesDir: records.localDir,
+      }
+    : { devicesDir: workspaceLayout(rootDir).devicesDir };
+}
+
+/**
  * The store of a domain, held open from its first use on, since a file has
  * one writer in the process.
  */
@@ -32,13 +60,12 @@ export function heldStore(
   domain: SyncedDomain,
   { device, rootDir }: WorkspacePlace = runningPlace(),
 ): Promise<SyncedStore> {
-  const { devicesDir } = workspaceLayout(rootDir);
-  const key = `${path.resolve(devicesDir)}\0${device}\0${domain}`;
+  const key = `${path.resolve(workspaceLayout(rootDir).devicesDir)}\0${device}\0${domain}`;
   let store = stores.get(key);
   if (!store) {
     store = openSyncedStore({
+      ...storeFolders(domain, { device, rootDir }),
       device,
-      devicesDir,
       domain,
       onError: (error) => {
         if (process.env.NODE_ENV !== "test") {
@@ -60,10 +87,11 @@ export function heldStore(
   return store;
 }
 
-/** Stops every held store's watch and forgets it; for tests that start a workspace over. */
+/** Stops every held store's watch and every local copy, and forgets them; for tests that start a workspace over. */
 export async function closeHeldStores(): Promise<void> {
   const open = [...stores.values()];
   stores.clear();
+  closeRecordsCopies();
   for (const store of await Promise.allSettled(open)) {
     if (store.status === "fulfilled") {
       store.value.close();

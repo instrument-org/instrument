@@ -30,7 +30,7 @@ Each entry is the plan's title and the opening of its status.
 - [What the classic window took with it](after-the-classic-window.md): Open list.
 - [An agent pointer in the in-app browser](agent-browser-cursor.md): The pointer is built;
 - [Cut the harness cost of an agent driving Studio](agent-driving-studio-friction.md): Proposal, largely addressed.
-- [The agent prints for the person](agent-printing.md): Not started, and the card gets wireframed before any building.
+- [The agent prints for the person](agent-printing.md): Steps 1 to 5 are built on macOS and Windows: `printers print` puts up a print card (page strip, printer, pages, copies and sides set in place, Print, Don’t p...
 - [Move the agent turn off the Electron main thread](agent-turn-off-the-main-thread.md): Active.
 - [The app directory, made connectable and drawn well](app-directory-uplift.md): In progress.
 - [App-state scenarios](app-state-scenarios.md): Started.
@@ -54,6 +54,7 @@ Each entry is the plan's title and the opening of its status.
 - [Incremental live transcript updates](incremental-live-transcript-updates.md): Partly overtaken.
 - [Everything visible in the Instrument folder](instrument-folder.md): Built and landed, apart from what is listed below.
 - [Bringing 1.x tasks and projects into chats](legacy-data-migration.md): Migration built (`packages/workspace/src/lib/migrate-legacy-tasks.ts`, first in `3d7504b0f`) and shipped in the 2.0 betas, then reshaped so the 1.x task's fo...
+- [Keep a workspace's records on this computer, and copy them to the workspace folder](local-workspace-records.md): Steps 1 to 4, 7 and 8 are built: the copier runs in a process of its own (`local-records/copier.ts`, started by Studio's `records-copier.ts`, through the `in...
 - [Memory: what the conversation keeps about the user](memory.md): Built, first version, global only.
 - [Model request controls](model-request-controls.md): Phases 1 and 3 built;
 - [Word, PowerPoint and Excel files through LibreOffice, fetched on first need](office-documents-with-libreoffice.md): Phases 1, 2, 3 and 5 are built and checked through `run-bash` on an Apple-silicon Mac, an arm64 Ubuntu host, and arm64 and x64 Windows 11 hosts;
@@ -81,7 +82,7 @@ Each entry is the plan's title and the opening of its status.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only;
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
-- [Put Instrument in winget with the first stable release](winget-first-submission.md): Unblocked: stable releases from 3.0 on name Old Habit Software, LLC as the uninstall entry's publisher, as the manifests do.
+- [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.0.4, with the contributor agreement accepted for Old Habit Softw...
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed, nothing built (checked 2026-10-29: no host process, no protocol router, no command line).
 - [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).
 
@@ -111,6 +112,7 @@ Each entry is the plan's title and the opening of its status.
 - [Chat surface](chat-surface.md): Landed, then partly reshaped.
 - [Chat transcript redesign](chat-transcript-redesign.md): Built as the transcript's map describes, which holds wherever it and this file differ: one card up at a time where this says a card per page, tabs only in th...
 - [Killing a degenerate stream loop](degenerate-stream-loops.md): Both changes are built.
+- [Keep the agent's package installs out of synced folders](dependency-folders-out-of-synced-drives.md): Steps 1 to 3 are built (`dependency-folder-sync.ts`);
 - [Dictation](dictation.md): Landed (`b57a3a2ca`, with mic access in Settings from `bafc2b9b5`): live dictation in the composer, the problem report, topic instructions and the question c...
 - [Document viewers](document-viewers.md): Completed.
 - [Edit a user message in place](edit-user-message-in-place.md): Built as below.

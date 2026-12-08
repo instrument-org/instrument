@@ -17,7 +17,7 @@ import { WorkspacePreferencesSchema } from "../stores/workspace/preferences";
 import { workspaceInAppData } from "./get-workspace-folder";
 import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
 import { isRefusedFile, userDataViewRule } from "./refused-files";
-import { upgradeWorkspace } from "./upgrade-workspace";
+import { runLaunchUpgrades } from "@/tests/launch-upgrades";
 import { beginWorkspaceRun } from "./workspace-run";
 
 /**
@@ -120,7 +120,7 @@ async function seedAndLaunch(
   });
   beginWorkspaceRun({ kind: "placed", workspace: opened });
   beforeLaunch?.(opened.path);
-  await upgradeWorkspace({
+  await runLaunchUpgrades({
     deviceId: newDeviceId(),
     inAppData: workspaceInAppData(),
     rootDir: opened.path,

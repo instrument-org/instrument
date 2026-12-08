@@ -15,7 +15,7 @@ import {
   macosRefusalStatus,
 } from "../lib/permissions/macos";
 import { withoutDataVolume } from "../lib/host-path";
-import { MAC_APPS } from "../lib/mac-apps/apps";
+import { macAppWithBundleId } from "../lib/mac-apps/bundled-apps";
 import {
   appBundleId,
   appDenied,
@@ -291,9 +291,9 @@ async function appToAsk(
       state: "refused",
     };
   }
-  // One of the Mac's own apps is an app in Apps, which connecting covers
+  // A bundled Mac app is an app in Apps, which connecting covers
   // every chat for; its tools raise macOS's card themselves.
-  const inApps = MAC_APPS.find((each) => each.bundleId === bundleId);
+  const inApps = macAppWithBundleId(bundleId);
   if (inApps !== undefined) {
     return {
       message: `${inApps.name} is an app in Apps rather than something to ask for here. Use it with \`${APP_COMMAND.name} call ${inApps.server}\`; if it isn't connected, ${role === "chat" ? `\`${APP_COMMAND.name} catalog ${inApps.server}\` has its set-up line, then ${TOOL_NAMES.connectApp}.` : APPS_ARE_THE_CHATS}`,

@@ -1,5 +1,6 @@
 import {
   type AppCatalogEntry,
+  type AppProgram,
   catalogEntryCli,
   catalogEntryAppProgram,
   catalogEntryExtension,
@@ -7,6 +8,7 @@ import {
   catalogEntryAppServer,
   catalogEntryMacApp,
   catalogEntryMcpEndpoint,
+  catalogEntryScriptedApp,
   catalogEntrySignedInApi,
 } from "./catalog";
 import { type CalledAppManifest } from "./manifest";
@@ -21,12 +23,15 @@ export type CatalogWayIn =
   | { kind: "web"; signIn?: string; url: string }
   | {
       args: string[];
+      /** The variable the server reads its key from, where it takes one. */
+      envVar?: string;
       kind: "local";
       macApp?: string;
       package: string;
       runtime: "node" | "python";
     }
-  | { bundleId: string; kind: "app-program"; program: string };
+  | { bundleId: string; envVar?: string; kind: "app-program"; program: string }
+  | { bundleId: string; kind: "app-scripts"; name: string };
 
 /**
  * Where a keyed surface's key rides, as the --auth the command takes, or
@@ -58,7 +63,8 @@ export function catalogKeyPlacement(
  * How a service is reached, decided once so the index and the detail cannot
  * disagree about it: a hosted server, an API Instrument's own client signs
  * in to, a server that runs here, the server an app on this computer ships
- * or serves, then an API a key opens. A service with
+ * or serves, the scripts the directory has for a Mac app, then an API a key
+ * opens. A service with
  * none of those (every way in wants a sign-in client of the user's own,
  * which the card cannot make) is set up as a web app at its home, rather than
  * handed a set-up line of placeholders that no --auth the command takes can
@@ -114,11 +120,7 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
   if (onThisComputer !== undefined && onThisComputer.otherWay !== true) {
     const inApp = catalogEntryAppProgram(entry);
     if (onThisComputer.program !== undefined && inApp) {
-      return {
-        bundleId: inApp.bundleId,
-        kind: "app-program",
-        program: inApp.program,
-      };
+      return appProgramWayIn(inApp);
     }
     if (onThisComputer.endpoint !== undefined) {
       return {
@@ -127,6 +129,15 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
         kind: "mcp",
       };
     }
+  }
+  // The app on this computer again, by the scripts the directory has for it.
+  const scripted = catalogEntryScriptedApp(entry);
+  if (scripted) {
+    return {
+      bundleId: scripted.bundleId,
+      kind: "app-scripts",
+      name: scripted.name,
+    };
   }
   for (const surface of entry.interfaces) {
     if (
@@ -159,6 +170,20 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
     kind: "web",
     url: entry.home ?? `https://${entry.domain}`,
     ...(entry.signIn ? { signIn: entry.signIn } : {}),
+  };
+}
+
+/** The server an app ships inside itself as a way in, with the variable its key goes in. */
+export function appProgramWayIn({
+  bundleId,
+  envVar,
+  program,
+}: AppProgram): Extract<CatalogWayIn, { kind: "app-program" }> {
+  return {
+    bundleId,
+    ...(envVar !== undefined && { envVar }),
+    kind: "app-program",
+    program,
   };
 }
 

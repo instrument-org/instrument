@@ -3,16 +3,18 @@ import { isEqual, pick } from "radashi";
 
 import { publisher } from "../../rpc/publisher";
 import { updateJsonRecord } from "../json-record-file";
+import { CHAT_LIST_FILE_NAME } from "../local-records/device-files";
+import { runningDevicesFolder } from "../local-records/held-copies";
 import { whenWorkspaceHasPhone } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
 import { getWorkspaceConfig } from "../workspace-config";
-import { workspaceLayout } from "../workspace-layout";
 import { type Chat } from "./chats";
 import { liveChatList } from "./live-chat-list";
 
 /**
  * Every chat's row as this device lists it, written whole into this device's
- * own `.instrument/devices/<device>/chat-list.json`, for a device that reads
+ * own `.instrument/devices/<device>/chat-list.json` (in the local copy, which
+ * the copier sends), for a device that reads
  * the workspace through a sync engine and cannot afford to read every chat's
  * records before it shows a list. A phone opening an iCloud Drive workspace
  * lists each chat by listing its folder, which waits on the sync engine
@@ -28,7 +30,6 @@ import { liveChatList } from "./live-chat-list";
  * as everything in the folder has, so a sync engine never has two versions
  * of it to choose between.
  */
-export const CHAT_LIST_FILE_NAME = "chat-list.json";
 
 /** The file's shape, which a reader checks before it reads the rows. */
 const CHAT_LIST_FORMAT = 1;
@@ -114,8 +115,9 @@ export function startChatListFile({
   writeAfterMs?: number;
 } = {}): void {
   const config = getWorkspaceConfig();
-  const devicesDir = workspaceLayout(config.rootDir).devicesDir;
-  const file = path.join(devicesDir, config.deviceId, CHAT_LIST_FILE_NAME);
+  const { devicesDir } = runningDevicesFolder();
+  const ownFile = path.posix.join(config.deviceId, CHAT_LIST_FILE_NAME);
+  const file = path.join(devicesDir, ownFile);
   // Unread until the live list first answers, which it is followed for only
   // once a phone has used the workspace; until then a turn's end has nothing
   // to write: an empty list would show a phone no chats.

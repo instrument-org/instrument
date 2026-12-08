@@ -7,6 +7,7 @@ import { decision } from "./routes/decision";
 import { memory } from "./routes/memory";
 import { message } from "./routes/message";
 import { permissions } from "./routes/permissions";
+import { printing } from "./routes/printing";
 
 import { session } from "./routes/session";
 import { bookmarks } from "./routes/bookmarks";
@@ -26,6 +27,7 @@ export const router = {
   memory,
   message,
   permissions,
+  printing,
   session,
   bookmarks,
   settings,

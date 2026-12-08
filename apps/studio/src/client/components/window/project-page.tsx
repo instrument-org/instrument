@@ -13,7 +13,6 @@ import { projectWellCommand } from "@/shared/project-wells";
 import { safe } from "@orpc/client";
 import {
   type ComputerListing,
-  PROJECT_FILE_NAME,
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
@@ -33,8 +32,12 @@ import { pressShortcut } from "./drag/press-bookmark";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "./folder-mark";
 import { useGroupTab } from "./group-tab";
-import { joinHostPath } from "./host-path";
 import { pickFolder } from "./project-dialog";
+import {
+  type ProjectDetails,
+  useEditInstructions,
+  useProjectDetails,
+} from "./project-folder";
 import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
 import { ProjectMoreMenu } from "./project-menu";
@@ -90,7 +93,7 @@ export function ProjectPageHead({
           />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h1 className="truncate font-serif text-3xl leading-none font-normal tracking-[-0.03em] text-(--project-tint-ink)">
+          <h1 className="truncate font-serif text-3xl leading-tight font-normal tracking-[-0.03em] text-(--project-tint-ink)">
             {project.name}
           </h1>
           {folder !== undefined && (
@@ -175,17 +178,6 @@ export function ProjectPageParts({
   );
 }
 
-type ProjectDetails = NonNullable<ReturnType<typeof useProjectDetails>>;
-
-/** The project whole, as its page shows it (`projects.get`): its folder, its instructions, whether the folder is missing. */
-function useProjectDetails(projectId: string) {
-  return (
-    useQuery(
-      rpcClient.workspace.projects.get.queryOptions({ input: { projectId } }),
-    ).data ?? undefined
-  );
-}
-
 /** Opens a screen in the page's own tab, as a new tab's links do, or where a Command or middle click asks. */
 function usePageLink(tabId: string, href: string, title: string) {
   const windowTabs = useWindowTabs();
@@ -195,43 +187,6 @@ function usePageLink(tabId: string, href: string, title: string) {
     },
     title,
   });
-}
-
-/**
- * Opens the project's instructions beside its page: the file they are in,
- * or, with none written, an empty `AGENTS.md` made in its folder.
- */
-function useEditInstructions(
-  projectId: string,
-  details: ProjectDetails | undefined,
-  onOpenBeside: (href: string) => void,
-) {
-  const queryClient = useQueryClient();
-  return async () => {
-    const folder = details?.missing === true ? undefined : details?.folder;
-    if (folder === undefined) {
-      return;
-    }
-    if (details?.instructions) {
-      onOpenBeside(
-        fileHref(
-          joinHostPath(folder, details.instructionsFile ?? PROJECT_FILE_NAME),
-        ),
-      );
-      return;
-    }
-    const [error, made] = await safe(
-      rpcClient.workspace.projects.createInstructions.call({ projectId }),
-    );
-    if (error) {
-      toast.error("Couldn’t create the instructions", { cause: error });
-      return;
-    }
-    void queryClient.invalidateQueries({
-      queryKey: rpcClient.workspace.projects.key(),
-    });
-    onOpenBeside(fileHref(made.path));
-  };
 }
 
 /**

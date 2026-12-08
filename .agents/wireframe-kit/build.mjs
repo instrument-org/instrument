@@ -90,6 +90,14 @@ const RETIRED = [
     /border-dashed[^"]*"[^>]*>\s*(?:<[^>]+>\s*)*?<i class="ph ph-plus[^"]*"><\/i>\s*(?:<\/span>\s*)?(?:Add|New)\b/,
     "a dashed add row; the side panel's add row is plain (panelAddRow)",
   ],
+  [
+    /h-9 items-center gap-1\.5 rounded-lg pl-1\.5 text-sm font-medium text-\(--project-tint-ink\)/,
+    "a tinted project row in the sidebar; projects are pinned wells (projectWell)",
+  ],
+  [
+    /h-11 shrink-0 items-center[^"]*">\s*<div class="h-5 w-\[175px\] shrink-0 border-r/,
+    "Files' own bar under the toolbar row; Files' view, sort and search are at the end of the tab's row (filesControls)",
+  ],
 ];
 /** What a frame's body draws that the app has dropped. */
 const retiredLooks = (/** @type {string} */ body) =>

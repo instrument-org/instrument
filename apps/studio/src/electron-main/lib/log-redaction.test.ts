@@ -63,6 +63,26 @@ describe("redactLogger", () => {
     expect(error.message).toContain(TOKEN);
   });
 
+  it("redacts an error whose message and name are getters, as a timed-out fetch's cause is", () => {
+    const { lines, logger } = createRedactedLogger();
+    logger.warn(
+      new Error("Could not fetch", {
+        cause: new DOMException(
+          "GET https://api.example.com/v1?key=abc timed out",
+          "TimeoutError",
+        ),
+      }),
+    );
+    const [logged] = lines[0] ?? [];
+    const cause = logged instanceof Error ? logged.cause : undefined;
+    expect(cause).toBeInstanceOf(DOMException);
+    expect(
+      cause instanceof Error && `${cause.name}: ${cause.message}`,
+    ).toMatchInlineSnapshot(
+      `"TimeoutError: GET https://api.example.com/v1?[query] timed out"`,
+    );
+  });
+
   it("hands every transport the same line, so the repeat limit counts it once", () => {
     const { lines, logger } = createRedactedLogger();
     for (let index = 0; index < 25; index += 1) {

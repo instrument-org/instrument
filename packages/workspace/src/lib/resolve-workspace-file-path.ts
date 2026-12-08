@@ -24,6 +24,7 @@ import { normalizePath } from "./normalize-path";
 import { relativeWithin } from "./path-containment";
 import { CHATS_FOLDER_NAME } from "./chats-folder/chat-transcript";
 import { readChatFolderMoves } from "./chats-folder/folder-moves";
+import { runningPlace } from "./synced-store/held-stores";
 import { resolvePathWithinChatDir } from "./resolve-path-within-chat-dir";
 import { sessionLayout } from "./session-layout";
 import { nameVariants } from "./tool-fs";
@@ -34,7 +35,6 @@ import {
   type WorkspaceFsLayout,
 } from "./workspace-fs-layout";
 import { getWorkspaceConfig } from "./workspace-config";
-import { workspaceLayout } from "./workspace-layout";
 import {
   isInWorkspacePath,
   workspaceHostPath,
@@ -215,9 +215,7 @@ async function chatHistoryPaths(
       (writer.root !== undefined && writer.root !== here) ||
       (writer.home !== undefined && writer.home !== home),
   );
-  const records = await readChatFolderMoves(
-    workspaceLayout(rootDir).devicesDir,
-  );
+  const records = await readChatFolderMoves(runningPlace());
   if (records.size === 0) {
     return { home, here, moved: undefined, writers };
   }

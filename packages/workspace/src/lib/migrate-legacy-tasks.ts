@@ -1,10 +1,13 @@
 import {
   PRIVATE_FOLDER_NAME,
   SETTINGS_FILE_NAME,
+  WORKSPACE_MACHINE_ENTRIES,
 } from "@instrument-org/shared";
 import fs from "node:fs";
+import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { ulid } from "ulid";
+import { z } from "zod";
 
 import {
   CHAT_DB_FILE_NAME,
@@ -12,7 +15,6 @@ import {
   CHAT_FOLDER_NAMES,
   TASKS_DIR_NAME,
 } from "../constants";
-import { type DeviceId } from "../schemas/device-id";
 import { RelativePathSchema } from "../schemas/paths";
 import { ProjectIdSchema } from "../schemas/project-id";
 import { type Session } from "../schemas/session";
@@ -28,15 +30,31 @@ import {
   unusedProjectName,
   writeProject,
 } from "./chat/legacy-projects";
-import { type Project, type ProjectFolder, projectName } from "./chat/projects";
+import {
+  type Project,
+  type ProjectFolder,
+  ProjectFolderSchema,
+  projectName,
+} from "./chat/projects";
 import { addProjectFoldersSync } from "./permissions/project-folders";
 import { readStoreCopy } from "./read-store-copy";
 import { forgetChatFolders } from "./record-folders";
 import { isRecord } from "./is-record";
 import { STORE_TABLE, writeStoreRowsSync } from "./store-table";
 import { StorageKey } from "./storage-key";
-import { projectsStore } from "./chat/project-records";
-import { runningPlace, type WorkspacePlace } from "./synced-store/held-stores";
+import {
+  projectRecords,
+  projectsStore,
+  writeProjectRecords,
+} from "./chat/project-records";
+import {
+  readJsonRecord,
+  updateJsonRecord,
+  updateJsonRecordSync,
+} from "./json-record-file";
+import { type WorkspacePlace } from "./synced-store/held-stores";
+import { upgradeLeftoversDir } from "./upgrade-leftovers";
+import { keptByNameOnly } from "./workspace-files";
 import { legacyProjectsDir, workspaceLayout } from "./workspace-layout";
 
 // What the move leaves behind is kept in the workspace's set-aside folder, so a
@@ -77,8 +95,6 @@ export interface LegacyTasksMigration {
   emptyCount: number;
   /** Tasks and projects that could not be moved this time, and are tried again next boot. */
   leftOver: number;
-  /** Projects written for 1.x projects that matched none. */
-  projectCount: number;
   /**
    * Tasks left where they are, named, because the database holding their
    * conversation could not be read: a person can look at one, and no later
@@ -123,15 +139,17 @@ interface StoreRow {
  * words and files, and the replies) under the ids they had. A 1.x project
  * becomes a project of the same name and id, or joins the project already
  * called that, and its instructions become the project's; the chats of its
- * tasks are filed under that project.
+ * tasks are filed under the 1.x project's id, which the project has or is
+ * read as.
  *
  * Runs with the layout sweep in `migrateWorkspaceLayout`, once per layout
  * version, and decides from the data: a task under `tasks/` that no chat
  * started is one to adopt, and 1.x's `projects/` holding a project is one
  * to turn into a project.
- * File-level, with no chat store open and no workspace config.
- * A 1.x project's folders are granted under its project in this computer's
- * permission settings, in `machineDir`, since each names a path here.
+ * File-level, with no chat store open, no synced store open and no
+ * workspace config: it runs before the copier, so the 1.x projects are held
+ * in the machine folder (`1.x-projects.json`) and made into projects by the
+ * launch's steps over the synced stores (`makeHeldLegacyProjects`).
  *
  * The chat's database and settings are written beside the task's own, the
  * folder moved among the chats under a hidden name, the task's files set
@@ -142,15 +160,11 @@ interface StoreRow {
 export async function migrateLegacyTasks(
   rootDir: string,
   machineDir: string,
-  /** The device the projects it makes are written as; the running workspace's when left out. */
-  device: DeviceId = runningPlace().device,
 ): Promise<LegacyTasksMigration> {
-  const place = { device, rootDir };
   const migration: LegacyTasksMigration = {
     adoptedCount: 0,
     emptyCount: 0,
     leftOver: 0,
-    projectCount: 0,
     unreadable: [],
   };
   const tasksDir = path.join(rootDir, TASKS_DIR_NAME);
@@ -172,30 +186,15 @@ export async function migrateLegacyTasks(
     return migration;
   }
 
-  const legacyProjects = readLegacyProjects(rootDir);
+  const legacyProjects = readLegacyProjects(rootDir, machineDir);
   const projectOf = new Map<string, string>();
-  const projects = await readProjects(place);
-  const legacyIds = new Set(legacyProjects.map((each) => each.id));
-  for (const legacyProject of legacyProjects) {
-    try {
-      const project = await projectForLegacy({
-        legacy: legacyProject,
-        legacyIds,
-        place,
-        projects,
-      });
-      addProjectFoldersSync({
-        machineDir,
-        paths: legacyProject.folders.map((folder) => folder.path),
-        projectId: project.id,
-      });
-      if (project.made) {
-        migration.projectCount += 1;
-      }
-      projectOf.set(legacyProject.id, project.id);
-    } catch {
-      migration.leftOver += 1;
+  try {
+    holdLegacyProjects(machineDir, legacyProjects);
+    for (const legacyProject of legacyProjects) {
+      projectOf.set(legacyProject.id, legacyProject.id);
     }
+  } catch {
+    migration.leftOver += legacyProjects.length;
   }
 
   // Every name in use, so a chat's name is unique across the chats, the
@@ -242,8 +241,8 @@ export async function migrateLegacyTasks(
     }
   }
 
-  // A 1.x project is set aside once its project is written; one whose
-  // project could not be is left for the next boot.
+  // A 1.x project is set aside once it is held for its project; one that
+  // could not be is left for the next boot.
   for (const name of waitingProjects) {
     const legacyProject = legacyProjects.find(
       (candidate) => candidate.source === path.join(waitingDir, name),
@@ -513,22 +512,66 @@ export function legacyTaskRecordsDir(rootDir: string, chatId: string): string {
 }
 
 /** The folder holding every {@link legacyTaskRecordsDir}, a folder per chat. */
-export function legacyTaskRecordsRoot(rootDir: string): string {
+function legacyTaskRecordsRoot(rootDir: string): string {
   return path.join(workspaceLayout(rootDir).setAsideDir, TASK_RECORDS_DIR_NAME);
+}
+
+/**
+ * Each task's records an earlier launch set aside, by its chat: the folders
+ * holding them, the machine folder's leftovers (`upgradeLeftoversDir`)
+ * first, then {@link legacyTaskRecordsRoot}. The records copier moves them
+ * from the second to the first a file at a time and leaves one the sync
+ * service keeps by name only, so each may hold part of a task's records.
+ */
+export function legacyTaskRecordsDirs(
+  rootDir: string,
+  machineDir: string,
+): Map<string, string[]> {
+  const dirs = new Map<string, string[]>();
+  for (const root of [
+    path.join(upgradeLeftoversDir(machineDir), TASK_RECORDS_DIR_NAME),
+    legacyTaskRecordsRoot(rootDir),
+  ]) {
+    for (const chatId of readDirs(root)) {
+      dirs.set(chatId, [...(dirs.get(chatId) ?? []), path.join(root, chatId)]);
+    }
+  }
+  return dirs;
 }
 
 /**
  * The title the chat made from a 1.x task was given, read again from the
  * task's settings and database where they were set aside
- * (`legacyTaskRecordsDir`), or nothing when neither is there.
+ * (`legacyTaskRecordsDirs`), each from the first of `recordsDirs` that has
+ * it here, or nothing when neither is. A copy the sync service keeps by
+ * name only is never read, since a read would wait on its download.
  */
-export function legacyChatTitle(recordsDir: string): string | undefined {
-  const settings = readJson(path.join(recordsDir, SETTINGS_FILE_NAME));
-  const dbPath = path.join(recordsDir, LEGACY_TASK_DB_FILE_NAME);
-  if (settings === undefined && !fs.existsSync(dbPath)) {
+export function legacyChatTitle(
+  recordsDirs: readonly string[],
+): string | undefined {
+  const settingsPath = firstHere(recordsDirs, SETTINGS_FILE_NAME);
+  const settings =
+    settingsPath === undefined ? undefined : readJson(settingsPath);
+  const dbPath = firstHere(recordsDirs, LEGACY_TASK_DB_FILE_NAME);
+  if (settings === undefined && dbPath === undefined) {
     return undefined;
   }
-  return legacyTitle(settings ?? {}, readConversation(dbPath));
+  return legacyTitle(
+    settings ?? {},
+    dbPath === undefined ? { messages: [] } : readConversation(dbPath),
+  );
+}
+
+/** The first of `dirs` holding a file `name` whose contents are on this computer. */
+function firstHere(dirs: readonly string[], name: string): string | undefined {
+  for (const dir of dirs) {
+    const file = path.join(dir, name);
+    const stats = fs.statSync(file, { throwIfNoEntry: false });
+    if (stats?.isFile() && !keptByNameOnly(stats)) {
+      return file;
+    }
+  }
+  return undefined;
 }
 
 function firstLine(text: string): string {
@@ -830,10 +873,14 @@ function readJson(file: string): Record<string, unknown> | undefined {
  * Every 1.x project, waiting in the staged `projects/` or already set aside
  * by an earlier boot, so a task a later boot adopts still finds its project.
  */
-function readLegacyProjects(rootDir: string): LegacyProject[] {
+function readLegacyProjects(
+  rootDir: string,
+  machineDir: string,
+): LegacyProject[] {
   const dirs = [
     legacyProjectsDir(rootDir),
     path.join(workspaceLayout(rootDir).setAsideDir, LEGACY_PROJECTS_DIR_NAME),
+    path.join(upgradeLeftoversDir(machineDir), LEGACY_PROJECTS_DIR_NAME),
   ];
   return dirs.flatMap((dir) =>
     readDirs(dir).flatMap((name): LegacyProject[] => {
@@ -912,7 +959,7 @@ async function projectForLegacy({
   place,
   projects,
 }: {
-  legacy: LegacyProject;
+  legacy: Omit<LegacyProject, "source">;
   /** Every 1.x project's id, each of which names a project made from it. */
   legacyIds: Set<string>;
   place: WorkspacePlace;
@@ -975,6 +1022,117 @@ async function projectForLegacy({
   await writeProject(project, { place });
   projects.push(project);
   return { id: project.id, made: true };
+}
+
+/** A 1.x project as it is held for the launch's steps over the synced stores, by its id. */
+const HeldLegacyProjectSchema = z.object({
+  createdAt: z.number(),
+  emoji: z.string().optional(),
+  folders: z.array(ProjectFolderSchema),
+  instructions: z.string(),
+  name: z.string(),
+});
+
+function heldLegacyProjectsFile(machineDir: string): string {
+  return path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.legacyProjects);
+}
+
+/** Holds the 1.x projects whose chats are filed under their ids, until they are projects. */
+function holdLegacyProjects(
+  machineDir: string,
+  legacyProjects: readonly LegacyProject[],
+): void {
+  if (legacyProjects.length === 0) {
+    return;
+  }
+  updateJsonRecordSync(heldLegacyProjectsFile(machineDir), () =>
+    Object.fromEntries(
+      legacyProjects.map(({ id, source: _source, ...held }) => [
+        id,
+        HeldLegacyProjectSchema.parse(held),
+      ]),
+    ),
+  );
+}
+
+/**
+ * Makes each 1.x project the 1.x migration held into a project, as one of
+ * the launch's steps over the synced stores: its own, from an earlier boot,
+ * the project already called by its name, or a new one under its id
+ * (`projectForLegacy`). Its chats are filed under its id, so a project it
+ * joins under another id gets a record under that one that is read as it
+ * (`projectAliases`). Its folders are granted under the project in this
+ * computer's permission settings, since each names a path here. Reads the
+ * projects only once every device's file of the store is caught up, so an
+ * empty local copy is never taken for the truth; a 1.x project that could not
+ * be made stays held for the next launch.
+ */
+export async function makeHeldLegacyProjects({
+  machineDir,
+  place,
+}: {
+  machineDir: string;
+  place: WorkspacePlace;
+}): Promise<{ left: number; made: number }> {
+  const file = heldLegacyProjectsFile(machineDir);
+  const read = await readJsonRecord(file);
+  if (read.kind === "missing") {
+    return { left: 0, made: 0 };
+  }
+  if (read.kind === "unreadable") {
+    throw read.cause;
+  }
+  const held = Object.entries(read.record).flatMap(([id, value]) => {
+    const parsed = HeldLegacyProjectSchema.safeParse(value);
+    return parsed.success ? [{ ...parsed.data, id }] : [];
+  });
+  const store = await projectsStore(place);
+  await store.caughtUp();
+  const records = projectRecords(store);
+  const projects = await readProjects(place);
+  const legacyIds = new Set(held.map(({ id }) => id));
+  const settled: string[] = [];
+  let made = 0;
+  for (const legacy of held) {
+    try {
+      const record = records.get(legacy.id);
+      const project =
+        record?.name === undefined && record?.legacyId !== undefined
+          ? // Read as the project it joined at an earlier launch.
+            { id: record.legacyId, made: false }
+          : await projectForLegacy({ legacy, legacyIds, place, projects });
+      if (project.id !== legacy.id && record === undefined) {
+        await writeProjectRecords(store, [
+          {
+            id: legacy.id,
+            record: {
+              created: toTheSecond(new Date(legacy.createdAt)).toISOString(),
+              legacyId: project.id,
+              retired: true,
+            },
+          },
+        ]);
+      }
+      addProjectFoldersSync({
+        machineDir,
+        paths: legacy.folders.map((folder) => folder.path),
+        projectId: project.id,
+      });
+      if (project.made) {
+        made += 1;
+      }
+      settled.push(legacy.id);
+    } catch {
+      // Held for the next launch.
+    }
+  }
+  const left = await updateJsonRecord(file, () =>
+    Object.fromEntries(settled.map((id) => [id, undefined])),
+  );
+  if (Object.keys(left).length === 0) {
+    await fsPromises.rm(file, { force: true });
+  }
+  return { left: held.length - settled.length, made };
 }
 
 /**

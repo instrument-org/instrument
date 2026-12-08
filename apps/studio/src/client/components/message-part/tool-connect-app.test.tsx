@@ -483,6 +483,24 @@ describe("the card for one app", () => {
     );
   });
 
+  // A key an app on this computer shows in its own settings is made on no
+  // page, so there is nothing to open: the field, in the app's word for it.
+  it("asks for a key made on no page by its name, with no page to open", async () => {
+    const [app] = outlook({ status: "needs-key" }).apps;
+    mocks.apps.mockResolvedValue({
+      apps: [{ ...app, authKind: "env", keyHelp: { keyName: "token" } }],
+    });
+    renderCard(undefined, {
+      kind: "key",
+      name: "Outlook",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    await screen.findByPlaceholderText("Paste the Outlook token");
+    expect(screen.queryByRole("button", { name: "Create token" })).toBeNull();
+  });
+
   it("says an app with no sign-in is being tested, and offers nothing to press", async () => {
     mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
     renderCard(undefined, {

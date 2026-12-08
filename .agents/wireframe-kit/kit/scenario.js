@@ -46,6 +46,7 @@ const FILES = {
   faq: { title: "pricing-page-faq.md", kind: "md" },
   board: { title: "q3-board-update.md", kind: "md" },
   quotes: { title: "soc2-audit-quotes.csv", kind: "csv" },
+  screenshot: { title: "harbor-desk-pricing.png", kind: "img" },
 };
 
 const ROWS = [
@@ -101,15 +102,6 @@ const GROUPS = [
   { title: PRICING_TITLE, line: ROWS[0].preview, more: [{ site: "zendesk" }, { site: "intercom" }] },
   { title: ROWS[1].title, line: ROWS[1].preview },
   { title: ROWS[2].title, line: ROWS[2].preview },
-];
-
-/** The side panel's Files: the project folders first, then the Instrument folder and the person's own places, as [mark HTML, name]. */
-const PANEL_FILES = [
-  [fileMark("output", "text-[14px]"), "Instrument"],
-  [`<i class="ph ph-house text-[15px] text-muted-foreground"></i>`, "mac-user"],
-  [fileMark("folder", "text-[14px]"), "Desktop"],
-  [fileMark("folder", "text-[14px]"), "Documents"],
-  [fileMark("folder", "text-[14px]"), "Downloads"],
 ];
 
 /** The pricing chat's transcript. `stage` 1: running; 2: pages opened; 3: finished with files. */
@@ -292,10 +284,10 @@ const FOLDER_ROWS = [
 
 /** The release notes the kit's What's new shows, newest first: { version, date, summary, points, folded }. */
 const RELEASES = [
-  { version: "2.0 beta 119", date: "Oct 31", summary: "Files can show a folder as a list of titles, and search can narrow it to one kind of file.", points: ["Pick List in Files to see each page's title over its file name.", "Search a folder and choose Show only to see just its spreadsheets, notes or pages."] },
-  { version: "2.0 beta 118", date: "Oct 29", summary: "Send feedback from the Help menu, and read everything that goes with it before you send.", points: ["Feedback sits in the rail, above Settings.", "Pick anything in the list to read it first, and uncheck what you'd rather keep to yourself."] },
-  { version: "2.0 beta 117", date: "Oct 28", summary: "Release notes open on what changed since your last version.", folded: true },
-  { version: "2.0 beta 116", date: "Oct 27", summary: "A chat's tasks show where its work stands, under its title.", folded: true },
+  { version: "3.0.4", date: "Dec 7", summary: "One row of controls on every tab, messages you can send while a chat works, and more apps to connect.", points: ["One row per tab. Each tab’s controls now sit in a single row with the path to where you are.", "Send while a chat works. A message sent mid-step waits under the work until the chat reads it. Press Command-Enter to send it right away, or Undo send to take it back into the box.", "Tell me when. Ask a chat to tell you when something happens, and it checks in the background and comes back to you."] },
+  { version: "3.0.4 beta 1", date: "Dec 7", summary: "Web pages show again in tabs.", folded: true },
+  { version: "3.0.4 beta 0", date: "Dec 7", summary: "A simpler top bar on every tab, and messages you can send while a chat works.", folded: true },
+  { version: "3.0.3", date: "Dec 6", summary: "Faster tabs, and chats can do more in your Mac’s own apps.", folded: true },
 ];
 
 /** The bookmarks bar's own bookmarks, as [mark HTML, name]: the Competitors folder, then two pages. */

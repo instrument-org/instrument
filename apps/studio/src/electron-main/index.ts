@@ -84,6 +84,7 @@ import { optimizer } from "@electron-toolkit/utils";
 import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
 import {
   closeAgentBrowserSessionsOfEndedApps,
+  listProjects,
   recordChanges,
 } from "@instrument-org/workspace/electron";
 import {
@@ -131,7 +132,10 @@ import { keepTrapFatal } from "./lib/take-signal";
 import { registerUnattendedQuit } from "./lib/unattended-quit";
 import { getWorkspaceRefusal } from "./lib/workspace-refusal";
 import { getWorkspaceRun } from "./lib/workspace-run";
-import { startWorkspace } from "./lib/start-workspace";
+import {
+  startWorkspace,
+  whenWorkspaceActorStarted,
+} from "./lib/start-workspace";
 import { showWorkspaceRefusal } from "./lib/workspace-refusal-window";
 import { setupBinDirectory } from "./lib/setup-bin-directory";
 import {
@@ -191,7 +195,12 @@ const launch = startLaunch(
   { refused: getWorkspaceRefusal() !== undefined },
 );
 
-app.setAsDefaultProtocolClient(APP_PROTOCOL);
+// An unpackaged build runs as the stock Electron bundle, so its claim would
+// send every link of its scheme to bare Electron. Dev's own scheme is safe to
+// claim; a production build run unpackaged must leave the release one alone.
+if (app.isPackaged || APP_FLAVOR.kind === "development") {
+  app.setAsDefaultProtocolClient(APP_PROTOCOL);
+}
 
 // What a launch that starts the app is handed on Windows and Linux.
 launch.receive({
@@ -626,7 +635,15 @@ function focusForegroundWindow() {
 function handleDeepLink(url: string) {
   void openOutsideLink(url, {
     ask: openFromOutside,
+    // The link that launched the app comes before the workspace has started.
+    checks: {
+      projects: async () => {
+        await whenWorkspaceActorStarted();
+        return listProjects();
+      },
+    },
     comeForward: launch.comeForward,
+    failed: captureServerException,
     log: (line) => {
       // Scoped here, not at the top: a launch's own link comes through
       // before the module has finished evaluating.

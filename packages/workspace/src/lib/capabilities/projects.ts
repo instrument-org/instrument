@@ -289,9 +289,12 @@ async function namedFolderPath(
   named: string,
   ctx: CapabilityContext,
 ): Promise<string> {
-  if (ctx.shellPath) {
+  if (ctx.resolveShellPath) {
+    // Resolved without a look through the shell, which on Windows refuses
+    // a folder outside the chat's reach and would tell the agent to ask for
+    // it over the card the gate puts up.
     return withoutDataVolume(
-      path.resolve(hostPathOf((await ctx.shellPath(named)).path)),
+      path.resolve(hostPathOf(ctx.resolveShellPath(named))),
     );
   }
   if (!path.isAbsolute(named)) {

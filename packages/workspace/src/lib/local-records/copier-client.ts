@@ -1,0 +1,407 @@
+import fs from "node:fs";
+import path from "node:path";
+import ms from "ms";
+
+import { type DeviceId } from "../records/device-id";
+import {
+  type CopierCall,
+  type CopierChannel,
+  type CopyStatus,
+  type FromCopier,
+  type ToCopier,
+} from "./copier-protocol";
+import { localRecordsLayout } from "./local-layout";
+import {
+  type CopiedKind,
+  type DevicesCopy,
+  type TakenIn,
+} from "./records-copy";
+
+/** A copier the client started: its channel, and the process behind it. */
+export interface CopierConnection extends CopierChannel<FromCopier, ToCopier> {
+  /** Ends the copier at once, without waiting on anything it has under way. */
+  kill(): void;
+  /** Told once, when the copier has ended, however it ended. */
+  onExit(listener: () => void): void;
+}
+
+export interface CopierClientOptions {
+  /** How long a look or a wait for downloads is given before it reads as behind. */
+  callWaitMs?: number;
+  /** Starts a copier: a process in the app, a pair in memory in tests. */
+  connect: () => CopierConnection;
+  device: DeviceId;
+  /** The workspace's `.instrument/`. */
+  folderDataDir: string;
+  machineDir: string;
+  onError?: (error: unknown) => void;
+  /** How long after each end the copier is started again, the last repeated. */
+  restartDelaysMs?: readonly number[];
+}
+
+const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("30 seconds")];
+const CALL_WAIT_MS = ms("1 minute");
+/** A copier that ran this long before it ended starts again at the first delay. */
+const RAN_WELL_MS = ms("2 minutes");
+
+/**
+ * The main process's side of the copier (`copier.ts`): what the synced
+ * stores and the activity log use of the devices folder's local copy, and
+ * what the app tells the copier and hears from it. Nothing here touches the
+ * workspace folder: reads and writes are the local copy's, and everything
+ * else is a message. The copier is started again whenever it ends, until
+ * `stop`; a call under way when it ends is answered as a call to a copier
+ * that is behind, and the next copier carries on from the positions in
+ * `workspace.db`.
+ */
+export class CopierClient implements DevicesCopy {
+  readonly device: DeviceId;
+  readonly folderDir: string;
+  readonly localDir: string;
+  readonly watchesFolder = true;
+  readonly #callWaitMs: number;
+  #connection: CopierConnection | undefined;
+  readonly #changed = new Set<(files: ReadonlySet<string>) => void>();
+  readonly #ownChatFiles = new Set<(files: readonly string[]) => void>();
+  readonly #connect: () => CopierConnection;
+  #ends = 0;
+  readonly #layout: ReturnType<typeof localRecordsLayout>;
+  #nextId = 0;
+  readonly #onError: (error: unknown) => void;
+  readonly #pending = new Map<
+    number,
+    { reject: (error: Error) => void; resolve: (value: unknown) => void }
+  >();
+  readonly #restartDelaysMs: readonly number[];
+  #restartTimer: NodeJS.Timeout | undefined;
+  #status: CopyStatus | undefined;
+  readonly #statusListeners = new Set<(status: CopyStatus) => void>();
+  #stopped = false;
+
+  constructor(options: CopierClientOptions) {
+    this.device = options.device;
+    this.folderDir = path.join(options.folderDataDir, "devices");
+    this.#layout = localRecordsLayout(options.machineDir);
+    this.localDir = this.#layout.devicesDir;
+    this.#callWaitMs = options.callWaitMs ?? CALL_WAIT_MS;
+    this.#connect = options.connect;
+    this.#onError = options.onError ?? (() => undefined);
+    this.#restartDelaysMs = options.restartDelaysMs ?? RESTART_DELAYS_MS;
+  }
+
+  /** Starts the copier. */
+  start(): void {
+    if (this.#stopped || this.#connection) {
+      return;
+    }
+    const startedAt = Date.now();
+    let connection: CopierConnection;
+    try {
+      connection = this.#connect();
+    } catch (error) {
+      this.#onError(error);
+      this.#ended(startedAt);
+      return;
+    }
+    this.#connection = connection;
+    connection.onMessage((message) => {
+      this.#heard(message);
+    });
+    connection.onExit(() => {
+      if (this.#connection === connection) {
+        this.#connection = undefined;
+        this.#ended(startedAt);
+      }
+    });
+  }
+
+  /**
+   * Gives the copier at most `waitMs` to send what this device wrote and it
+   * has not (the quit's own last records), then ends it: what is left is
+   * sent by the next launch.
+   */
+  async flushThenStop(waitMs: number): Promise<void> {
+    await this.#call({ op: "flush", waitMs }, waitMs).catch(() => undefined);
+    this.stop();
+  }
+
+  /** Ends the copier at once and starts no other. */
+  stop(): void {
+    this.#stopped = true;
+    clearTimeout(this.#restartTimer);
+    const connection = this.#connection;
+    this.#connection = undefined;
+    this.#failPending();
+    connection?.kill();
+  }
+
+  /** How far behind the copier last said it is; none before it first said. */
+  get status(): CopyStatus | undefined {
+    return this.#status;
+  }
+
+  /**
+   * Hears of this device's log and settings files of a chat that the copier
+   * took in or set aside (`chat/name`), which no write here made; answers the
+   * stop.
+   */
+  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void {
+    this.#ownChatFiles.add(listener);
+    return () => {
+      this.#ownChatFiles.delete(listener);
+    };
+  }
+
+  /**
+   * Answers once a copier has looked through the whole workspace folder:
+   * the local copy then has every device's files the folder had that could
+   * be read.
+   */
+  lookedOnce(): Promise<void> {
+    if (this.#status?.lookedOnce) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const stop = this.onStatus((status) => {
+        if (status.lookedOnce) {
+          stop();
+          resolve();
+        }
+      });
+    });
+  }
+
+  /** Hears each status the copier says; answers the stop. */
+  onStatus(listener: (status: CopyStatus) => void): () => void {
+    this.#statusListeners.add(listener);
+    return () => {
+      this.#statusListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Says a chat is going to the Trash here, before its local copy goes: a
+   * note in the local copy keeps the copier from taking it in again or
+   * sending it. Once the local copy is gone (`chatTrashed`) the copier takes
+   * the chat out of the workspace folder, then the note.
+   */
+  chatTrashing(chat: string): void {
+    fs.mkdirSync(this.#layout.trashedDir, { recursive: true });
+    fs.writeFileSync(path.join(this.#layout.trashedDir, chat), "");
+  }
+
+  /** Says the local copy of a chat `chatTrashing` named is in the Trash. */
+  chatTrashed(chat: string): void {
+    this.#send({ chat, t: "trashed" });
+  }
+
+  /**
+   * Says a chat `chatTrashing` named is back in the local copy, or never
+   * left it: its note goes, and it is sent again whole. Called before the
+   * local copy comes back from the Trash, and again after. The message only
+   * makes it sooner: what Trash took out of the workspace folder is on disk
+   * (`trashed-from-folder/`), and the copier puts back any chat it finds
+   * there whose local copy is back, at its start and every pass.
+   */
+  chatPutBack(chat: string): void {
+    fs.rmSync(path.join(this.#layout.trashedDir, chat), { force: true });
+    this.#send({ chat, t: "putBack" });
+  }
+
+  /** Asks the copier to look at the workspace folder: a window came forward. */
+  look(): void {
+    this.#send({ t: "look" });
+  }
+
+  localPath(file: string): string {
+    return path.join(this.localDir, file);
+  }
+
+  ownFile(kind: CopiedKind, name: string): string {
+    return path.posix.join(this.device, kind.folder, name);
+  }
+
+  async ownReady(file: string, waitMs: number): Promise<void> {
+    if (fs.existsSync(this.localPath(file))) {
+      return;
+    }
+    try {
+      await this.#call(
+        { file, op: "ownReady", waitMs },
+        waitMs + ms("1 second"),
+      );
+    } catch (error) {
+      throw new Error(
+        `This device's ${file} in the workspace folder could not be read`,
+        { cause: error },
+      );
+    }
+  }
+
+  async takeIn(kinds: readonly CopiedKind[]): Promise<TakenIn> {
+    try {
+      const answer = await this.#call(
+        { kinds: kinds.map((kind) => kind.id), op: "takeIn" },
+        this.#callWaitMs,
+      );
+      return { behind: isRecord(answer) && answer.behind === true };
+    } catch {
+      return { behind: true };
+    }
+  }
+
+  async takeInOwn(kind: CopiedKind, waitMs: number): Promise<boolean> {
+    try {
+      return (
+        (await this.#call(
+          { kind: kind.id, op: "takeInOwn", waitMs },
+          waitMs + ms("1 second"),
+        )) === true
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async fetched(): Promise<void> {
+    await this.#call({ op: "fetched" }, this.#callWaitMs).catch(
+      () => undefined,
+    );
+  }
+
+  /** Answers once the copier has nothing waiting; for tests. */
+  async settled(): Promise<void> {
+    await this.#call({ op: "settled" });
+  }
+
+  subscribe(listener: (files: ReadonlySet<string>) => void): () => void {
+    this.#changed.add(listener);
+    return () => {
+      this.#changed.delete(listener);
+    };
+  }
+
+  #send(message: ToCopier): void {
+    if (!this.#connection) {
+      // The copier that starts next sends every file of this device's from
+      // its position, and looks at the whole folder.
+      return;
+    }
+    try {
+      this.#connection.send(message);
+    } catch (error) {
+      this.#onError(error);
+    }
+  }
+
+  /** A call the copier answers by its id, failing once it ends or `waitMs` passes first. */
+  #call(call: CopierCall, waitMs?: number): Promise<unknown> {
+    const connection = this.#connection;
+    if (!connection) {
+      return Promise.reject(new Error("The copier is not running"));
+    }
+    const id = this.#nextId++;
+    return new Promise<unknown>((resolve, reject) => {
+      const timer =
+        waitMs === undefined
+          ? undefined
+          : setTimeout(() => {
+              this.#pending.delete(id);
+              reject(new Error(`The copier did not answer ${call.op} in time`));
+            }, waitMs);
+      this.#pending.set(id, {
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+      });
+      try {
+        connection.send({ call, id, t: "call" });
+      } catch (error) {
+        this.#pending
+          .get(id)
+          ?.reject(error instanceof Error ? error : new Error(String(error)));
+        this.#pending.delete(id);
+      }
+    });
+  }
+
+  #heard(message: FromCopier): void {
+    switch (message.t) {
+      case "answer": {
+        const pending = this.#pending.get(message.id);
+        this.#pending.delete(message.id);
+        if (message.error === undefined) {
+          pending?.resolve(message.value);
+        } else {
+          pending?.reject(new Error(message.error));
+        }
+        break;
+      }
+      case "changed": {
+        const files = new Set(message.files);
+        for (const listener of this.#changed) {
+          try {
+            listener(files);
+          } catch (error) {
+            this.#onError(error);
+          }
+        }
+        break;
+      }
+      case "ownChatFiles":
+        for (const listener of this.#ownChatFiles) {
+          try {
+            listener(message.files);
+          } catch (error) {
+            this.#onError(error);
+          }
+        }
+        break;
+      case "error":
+        this.#onError(new Error(`The copier: ${message.message}`));
+        break;
+      case "status":
+        this.#status = message.status;
+        for (const listener of this.#statusListeners) {
+          try {
+            listener(message.status);
+          } catch (error) {
+            this.#onError(error);
+          }
+        }
+        break;
+    }
+  }
+
+  #failPending(): void {
+    for (const pending of this.#pending.values()) {
+      pending.reject(new Error("The copier ended"));
+    }
+    this.#pending.clear();
+  }
+
+  /** The copier ended on its own: what it had under way fails, and it starts again after a while. */
+  #ended(startedAt: number): void {
+    this.#failPending();
+    if (this.#stopped) {
+      return;
+    }
+    this.#ends = Date.now() - startedAt >= RAN_WELL_MS ? 1 : this.#ends + 1;
+    const delays = this.#restartDelaysMs;
+    const delay = delays[Math.min(this.#ends - 1, delays.length - 1)] ?? 0;
+    this.#restartTimer = setTimeout(() => {
+      this.#restartTimer = undefined;
+      this.start();
+    }, delay);
+    this.#restartTimer.unref();
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}

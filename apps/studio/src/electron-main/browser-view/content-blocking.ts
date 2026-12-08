@@ -22,6 +22,9 @@ import { noop } from "radashi";
 import { parse } from "tldts";
 import { withoutWww } from "@instrument-org/shared";
 
+import { buildEngine } from "./content-blocking-build";
+import createEngineWorker from "./content-blocking-worker?nodeWorker";
+
 /**
  * Ad and tracker blocking for the in-app browser, the way Brave does it out of
  * the box: EasyList, EasyPrivacy, and uBlock Origin's lists, through
@@ -454,12 +457,16 @@ async function loadEngine() {
       Promise.all(FILTER_LISTS.map((url) => fetchList(url, new Set()))),
       fetchResources(fetchOverChromium),
     ]);
-    const fresh = FiltersEngine.parse(lists.join("\n"));
-    fresh.updateResources(resources, `${resources.length}`);
-    engine = fresh;
+    // Built in a worker: parsing the lists is seconds of CPU on a slow
+    // computer, and on main it holds up the windows loading at launch.
+    const bytes = await buildEngine(createEngineWorker, {
+      lists: lists.join("\n"),
+      resources,
+    });
+    engine = FiltersEngine.deserialize(bytes);
     listsUpdatedAt = Date.now();
     changed();
-    await fs.writeFile(cachePath, fresh.serialize());
+    await fs.writeFile(cachePath, bytes);
   } catch (error) {
     log.warn("could not refresh the block lists", error);
   }

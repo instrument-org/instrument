@@ -400,7 +400,7 @@ export function WindowPicture({
       {sidebar !== "left out" && (
         <ToggleMark isSidebarOpen={rows !== undefined} />
       )}
-      <DragLayer chatTitles={titles} entries={rows ?? []} />
+      <DragLayer chatTitles={titles} entries={rows ?? []} projects={[]} />
     </div>
   );
 }

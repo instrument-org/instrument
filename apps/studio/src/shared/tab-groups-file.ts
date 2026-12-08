@@ -8,7 +8,7 @@ import { z } from "zod";
  * tab groups and never read back by it; one writer per file, as everything
  * in the devices folder has.
  */
-export const TAB_GROUPS_FILE_NAME = "tab-groups.json";
+export { TAB_GROUPS_FILE_NAME } from "@instrument-org/shared";
 
 /** The file's shape, which a reader checks before it reads the groups. */
 export const TAB_GROUPS_FILE_FORMAT = 1;

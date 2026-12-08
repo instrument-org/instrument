@@ -1,8 +1,9 @@
 import {
-  CHAT_DB_FILE_NAME,
   LEGACY_TASK_DB_FILE_NAME,
+  localRecordsLayout,
   parseRecordFileName,
   TASKS_DIR_NAME,
+  upgradeLeftoversDir,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import {
@@ -42,8 +43,8 @@ export function isTestBuild(version: string): boolean {
 
 /**
  * Where the 1.x layout migration set aside each task it made into a chat
- * (`.pre-chats/task-records/<chat>`), inside the workspace, so it travels
- * with it.
+ * (`task-records/<chat>`): in the workspace's `.pre-chats/`, then in the
+ * machine folder's leftovers once the records copier has moved it there.
  */
 const TASK_RECORDS_SET_ASIDE = "task-records";
 
@@ -66,9 +67,13 @@ const HeaderSchema = z.object({
  * Whether someone who tested Instrument used this workspace: a chat in it
  * was started by a test build (`isTestBuild`, from its own session's log
  * header), or came from a build before chat records (a 1.x task the layout
- * migration made into a chat, or a chat on a `chat.db`, still there or set
- * aside on this computer). Reads no further than the first sign, and only
- * the first line of each chat's logs.
+ * migration made into a chat, or a chat whose `chat.db` was converted and
+ * set aside on this computer). Reads no further than the first sign, and
+ * only the first line of each chat's logs, in the local copy, arriving
+ * chats included. Of the workspace folder it reads only the top-level
+ * tasks 1.x left in the app's own data and whether `.pre-chats/` has task
+ * records, never `.instrument/chats/`, whose listing a sync service can
+ * hold up.
  */
 export function workspaceTestedBefore({
   machineDir,
@@ -77,24 +82,31 @@ export function workspaceTestedBefore({
   machineDir: string;
   workspacePath: string;
 }): boolean {
-  const { chatsDir, setAsideDir } = workspaceLayout(workspacePath);
   if (
-    hasEntries(path.join(setAsideDir, TASK_RECORDS_SET_ASIDE)) ||
+    hasEntries(
+      path.join(upgradeLeftoversDir(machineDir), TASK_RECORDS_SET_ASIDE),
+    ) ||
+    // A stat alone, which no sync service holds up: the copier removes the
+    // folder once it has moved what is in it.
+    fs.existsSync(
+      path.join(
+        workspaceLayout(workspacePath).setAsideDir,
+        TASK_RECORDS_SET_ASIDE,
+      ),
+    ) ||
     hasEntries(path.join(machineDir, SET_ASIDE_CHAT_DB)) ||
     hasLegacyTask(path.join(workspacePath, TASKS_DIR_NAME))
   ) {
     return true;
   }
-  return entries(chatsDir).some((chat) =>
-    chatFromTestBuild(path.join(chatsDir, chat)),
+  const { arrivingDir, chatsDir } = localRecordsLayout(machineDir);
+  return [chatsDir, arrivingDir].some((dir) =>
+    entries(dir).some((chat) => chatFromTestBuild(path.join(dir, chat))),
   );
 }
 
 function chatFromTestBuild(chatDir: string): boolean {
   const names = entries(chatDir);
-  if (names.includes(CHAT_DB_FILE_NAME)) {
-    return true;
-  }
   for (const name of names) {
     if (parseRecordFileName(name)?.kind !== "log") {
       continue;

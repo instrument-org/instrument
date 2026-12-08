@@ -32,6 +32,14 @@ vi.mock("../apps/guide-hand-off", async (importOriginal) => ({
   appGuideHandedOver: () => guide.handedOver,
 }));
 
+// The step a look at the app's steps finds undone after a failed call, whose
+// own tests are beside it.
+const steps = vi.hoisted(() => ({ undone: undefined as string | undefined }));
+vi.mock("../apps/app-steps", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../apps/app-steps")>()),
+  stepUndoneAfterFailedCall: () => Promise.resolve(steps.undone),
+}));
+
 vi.mock("../apps/preflight", () => ({
   mcpSignInSupport: vi.fn(() => Promise.resolve("unknown")),
   packageExists: vi.fn(() => Promise.resolve("unknown")),
@@ -153,6 +161,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   guide.handedOver = true;
+  steps.undone = undefined;
   knowChat(chatId);
   fs = new InMemoryFs();
   await fs.mkdir("/Users/sam/chat", { recursive: true });
@@ -266,6 +275,18 @@ describe("app call refusals", () => {
     expect(result.stderr).toMatchInlineSnapshot(`
       "instrument app: Confirm with the user first.
       The tool refused the call. If the arguments were the problem, \`instrument app tool tracker trash\` shows the JSON it takes.
+      "
+    `);
+  });
+
+  // The exact words the model reads, kept so review shows a change to them.
+  it("names the setup step that is undone again in place of the hint about arguments", async () => {
+    steps.undone = "Turn on its server in Tracker’s settings.";
+    const result = await app("call", slug, "trash", '{"page_ids":["a"]}');
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatchInlineSnapshot(`
+      "instrument app: Confirm with the user first.
+      The app is no longer set up on this computer. The step undone: "Turn on its server in Tracker’s settings." Ask the user for it with connect_app.
       "
     `);
   });

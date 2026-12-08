@@ -30,7 +30,8 @@ export {
 } from "./lib/agent-browser-cleanup";
 export {
   type AppCatalogEntry,
-  catalogEntryMacApp,
+  catalogEntryIconApp,
+  isDesktopAppOnly,
   catalogEntryMcpEndpoint,
   catalogEntrySupportsApiKey,
   catalogEntryForApp,
@@ -49,7 +50,7 @@ export {
   catalogEntriesOnThisMac,
   catalogMacBundleIds,
 } from "./lib/apps/on-this-mac";
-export { appSteps } from "./lib/apps/app-steps";
+export { appSteps, stepUndoneAfterFailedCall } from "./lib/apps/app-steps";
 export { wayOfApp } from "./lib/apps/app-way";
 export { registerInstalledApps } from "./lib/apps/step-probes";
 export { type AppSetting, type AppSettings } from "./lib/app-settings";
@@ -125,6 +126,7 @@ export {
 } from "./lib/apps/directory-icon";
 export { findAppIcon } from "./lib/apps/icon";
 export {
+  catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
   setUpAgainIfUnreachable,
@@ -191,6 +193,7 @@ export {
   renameChatDatabases,
   type WorkspaceLayoutMigration,
 } from "./lib/migrate-workspace-layout";
+export { makeHeldLegacyProjects } from "./lib/migrate-legacy-tasks";
 export { type ChatRecordsSplit } from "./lib/split-chat-records";
 export {
   markedWhereNoSettings,
@@ -227,6 +230,7 @@ export {
 export { convertChatSettingsFiles } from "./lib/records/convert/convert-chat-settings";
 export { chatModelURI } from "./lib/chat-settings";
 export { moveChatFoldersToFiles } from "./lib/chats-folder/move-chat-folders-to-files";
+export { recordHeldChatFolderMoves } from "./lib/chats-folder/folder-moves";
 export { type DraftsSettled, settleDrafts } from "./lib/drafts/boot";
 export { type DraftMessage, draftMessagesIn } from "./lib/drafts/send";
 export { writeDataDirReadme } from "./lib/data-dir-readme";
@@ -259,12 +263,14 @@ export {
   newDeviceId,
 } from "./lib/records/device-id";
 export {
+  DEVICE_FILE_NAME,
   readComputerName,
   readDeviceName,
   whenWorkspaceHasPhone,
   writeDeviceFile,
 } from "./lib/records/device-file";
 export {
+  DEVICE_STATUS_FILE_NAME,
   DEVICE_STATUS_HEARTBEAT_MS,
   type DeviceStatus,
   isSameDeviceStatus,
@@ -282,6 +288,20 @@ export {
   openSyncedStore,
   type SyncedStore,
 } from "./lib/synced-store/synced-store";
+export { closeHeldStores, storeFolders } from "./lib/synced-store/held-stores";
+export {
+  installedRecordsCopier,
+  installRecordsCopier,
+  runningDevicesFolder,
+} from "./lib/local-records/held-copies";
+export { CopierClient } from "./lib/local-records/copier-client";
+export { type CopyStatus } from "./lib/local-records/copier-protocol";
+export {
+  copierInThisProcess,
+  spawnCopier,
+} from "./lib/local-records/copier-process";
+export { localRecordsLayout } from "./lib/local-records/local-layout";
+export { upgradeLeftoversDir } from "./lib/upgrade-leftovers";
 export { type SyncedOp } from "./lib/synced-store/synced-record";
 export { runtimeLayout } from "./lib/runtime-dir";
 export { ensurePythonBase } from "./lib/python-base";
@@ -307,7 +327,7 @@ export {
   taskAskOpens,
   turnEnds,
 } from "./lib/host-events";
-export { listChats, settleIsNews } from "./lib/chat/chats";
+export { chatAskStatesOf, listChats, settleIsNews } from "./lib/chat/chats";
 export { FILES_FENCE } from "./lib/parse-files-block";
 export { MESSAGE_FENCE, parseMessage } from "./lib/parse-message";
 

@@ -2,6 +2,9 @@ import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
 import { folderReach } from "../../../lib/chat/folder-reach";
+import { RECORDS_READ_PROMPTLY_MS } from "../../../lib/chat-reads";
+import { TypedError } from "../../../lib/errors";
+import { readWithin } from "../../../lib/workspace-files";
 import { leftOpenOf } from "../../../lib/chat/left-open";
 import { recordChanges } from "../../../lib/record-changes";
 import { effectiveFolderAccess } from "../../../lib/workspace-fs-layout";
@@ -33,7 +36,16 @@ export const liveChatFolders = base
             live: false,
           }),
         ],
-        read: () => reachedFolders(input.id),
+        // The window waits on this to open the chat, as on its `info`.
+        read: () =>
+          readWithin(
+            reachedFolders(input.id),
+            RECORDS_READ_PROMPTLY_MS,
+            () =>
+              new TypedError.Storage(
+                `Chat ${input.id}'s records did not read in time`,
+              ),
+          ),
       }),
     );
   });

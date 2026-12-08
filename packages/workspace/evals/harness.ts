@@ -1581,6 +1581,13 @@ export async function runEvals(
                   );
                   continue;
                 }
+                // An eval prints no paper: the card is left up.
+                if (ask.kind === "print") {
+                  write(
+                    `${evalPrefix(label)}${c.cyan}print${c.reset}${c.dim} asked to print ${ask.file}; leaving it open${c.reset}\n`,
+                  );
+                  continue;
+                }
                 let answer: () => Promise<unknown>;
                 if (ask.kind === "question") {
                   const partId = ask.askers[0]?.partId;

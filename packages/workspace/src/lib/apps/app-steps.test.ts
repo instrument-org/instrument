@@ -1,16 +1,28 @@
 import { ok } from "neverthrow";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { stopwatchEntry } from "../../test/helpers/keyed-app-server";
 import { forgetApps } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { appSteps } from "./app-steps";
+import { appSteps, stepUndoneAfterFailedCall } from "./app-steps";
+import {
+  applyServedAppCatalog,
+  builtInAppCatalogRevision,
+  catalogKeyHelp,
+  getAppCatalog,
+  resetServedAppCatalog,
+} from "./catalog";
 import { appChanged } from "./changed";
+import { recordConnection } from "./connection";
 import { createMemoryAppsConfig } from "./memory-config";
-import { setUpFromDirectory } from "./set-up";
+import { withLocalMcpClient } from "./mcp/client";
+import { prepareLocalServer } from "./mcp/local-server";
+import { catalogEntryLocalServer, setUpFromDirectory } from "./set-up";
 import { type StepProbes } from "./step-checks";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
 import { withAppMcpClient } from "./mcp/run";
+import { catalogWays } from "./ways";
 
 // What this computer answers a step's check with, set by each test in
 // place of the apps and commands really on it.
@@ -44,6 +56,17 @@ vi.mock("./changed", () => ({ appChanged: vi.fn() }));
 vi.mock("./mcp/run", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./mcp/run")>();
   return { ...actual, withAppMcpClient: vi.fn(actual.withAppMcpClient) };
+});
+
+// A server on this computer as it really starts, with a test's own in place
+// of one it has allowed: nothing here installs or runs a program.
+vi.mock("./mcp/local-server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./mcp/local-server")>();
+  return { ...actual, prepareLocalServer: vi.fn(actual.prepareLocalServer) };
+});
+vi.mock("./mcp/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./mcp/client")>();
+  return { ...actual, withLocalMcpClient: vi.fn(actual.withLocalMcpClient) };
 });
 
 const apps = getWorkspaceConfig().apps;
@@ -143,6 +166,34 @@ it("connects an app its own app serves once the app answers, and waits again whe
   expect(await statusOf("figma")).toBe("needs-steps");
 });
 
+it("puts a connected app back on its steps after a failed call finds one undone, and leaves one whose steps hold", async () => {
+  const address = "http://127.0.0.1:3845/mcp";
+  await setUpFromDirectory({ signal, slug: "figma", way: "app" });
+  // Not connected yet, a failed call has nothing to put back.
+  expect(await stepUndoneAfterFailedCall("figma", signal)).toBeUndefined();
+  expect(await statusOf("figma")).toBe("needs-steps");
+
+  here.installed = ["com.figma.Desktop"];
+  here.answering = [address];
+  vi.mocked(withAppMcpClient).mockResolvedValueOnce(ok([]));
+  await appSteps("figma", signal);
+  vi.mocked(withAppMcpClient).mockClear();
+
+  // The call failed for a reason of its own: the steps still read done.
+  expect(await stepUndoneAfterFailedCall("figma", signal)).toBeUndefined();
+  expect(await statusOf("figma")).toBe("connected");
+  expect(vi.mocked(withAppMcpClient)).not.toHaveBeenCalled();
+
+  here.answering = [];
+  const undone = await stepUndoneAfterFailedCall("figma", signal);
+  expect(await statusOf("figma")).toBe("needs-steps");
+  expect(undone).toBeTypeOf("string");
+  expect(undone).toBe(
+    (await appSteps("figma", signal))?.find((each) => each.state === "next")
+      ?.step.text,
+  );
+});
+
 it("asks for the go-ahead to run a server an app ships once its steps are done", async () => {
   await setUpFromDirectory({ signal, slug: "fantastical" });
   expect((await loadApp("fantastical"))._unsafeUnwrap().manifest).toMatchObject(
@@ -162,6 +213,28 @@ it("asks for the go-ahead to run a server an app ships once its steps are done",
   ).toEqual(["done"]);
   // Nothing of the app runs until the person allows it.
   expect(await statusOf("fantastical")).toBe("needs-approval");
+});
+
+it("runs a server an app ships once its steps are done, on a go-ahead given while they waited", async () => {
+  await setUpFromDirectory({ signal, slug: "fantastical" });
+  const { manifestHash } = (await loadApp("fantastical"))._unsafeUnwrap();
+  // What Connect leaves on a card that said what would run.
+  await recordConnection("fantastical", {
+    approvedManifestHash: manifestHash,
+    status: "needs-steps",
+  });
+  // A look at the steps while one is still undone keeps the go-ahead.
+  await runAppTest({ signal, slug: "fantastical" });
+  expect(await statusOf("fantastical")).toBe("needs-steps");
+  expect(vi.mocked(prepareLocalServer)).not.toHaveBeenCalled();
+
+  here.installed = ["com.flexibits.fantastical2.mac"];
+  vi.mocked(prepareLocalServer).mockResolvedValueOnce(
+    ok({ args: [], command: "FantasticalMCP", env: {} }),
+  );
+  vi.mocked(withLocalMcpClient).mockResolvedValueOnce(ok([]));
+  expect(await appSteps("fantastical", signal)).toEqual([]);
+  expect(await statusOf("fantastical")).toBe("connected");
 });
 
 it("walks a package that drives a Mac app through its steps before the go-ahead to run it", async () => {
@@ -203,6 +276,97 @@ it("keeps a step the person marked done, through the go-ahead to run and a look 
   expect(
     (await appSteps("busycontacts", signal))?.map((each) => each.state),
   ).toEqual(["done", "done"]);
+});
+
+// `app_key` is an auth method no build before the key reads, so those skip
+// the entry rather than start its server with no key.
+it("does not read an entry whose server reads a key and names no app_key auth method", () => {
+  applyServedAppCatalog({
+    entries: [
+      {
+        ...stopwatchEntry("program"),
+        authMethods: [{ label: "Stopwatch on this computer", type: "app" }],
+      },
+    ],
+    entriesHash: "",
+    revision: new Date(
+      Date.parse(builtInAppCatalogRevision()) + 1000,
+    ).toISOString(),
+  });
+  onTestFinished(resetServedAppCatalog);
+  expect(getAppCatalog().map((entry) => entry.slug)).not.toContain("stopwatch");
+});
+
+// The directory says which variable the server reads its key from, so the
+// app waits on the key, which its card asks for, before the go-ahead to run.
+it.each([
+  ["program", "app", "Contents/MacOS/stopwatch-mcp"],
+  ["package", "server", "stopwatch-mcp"],
+] as const)(
+  "asks for the key a server's %s reads from its environment once its steps are done",
+  async (server, wayId, named) => {
+    applyServedAppCatalog({
+      entries: [stopwatchEntry(server)],
+      entriesHash: "",
+      revision: new Date(
+        Date.parse(builtInAppCatalogRevision()) + 1000,
+      ).toISOString(),
+    });
+    onTestFinished(resetServedAppCatalog);
+    const [way] = getAppCatalog().flatMap(catalogWays);
+    expect([way?.id, way?.steps.map((step) => step.action)]).toEqual([
+      wayId,
+      [
+        { open: "https://stopwatch.example/download" },
+        { openApp: "com.example.stopwatch" },
+        { key: true },
+        { allowRun: true },
+      ],
+    ]);
+
+    await setUpFromDirectory({ signal, slug: "stopwatch" });
+    expect((await loadApp("stopwatch"))._unsafeUnwrap().manifest).toMatchObject(
+      {
+        auth: { envVar: "STOPWATCH_TOKEN", kind: "env" },
+        macApp: "com.example.stopwatch",
+        package: named,
+      },
+    );
+    expect(await statusOf("stopwatch")).toBe("needs-steps");
+
+    here.installed = ["com.example.stopwatch"];
+    await appSteps("stopwatch", signal, new Set([1]));
+    expect(await statusOf("stopwatch")).toBe("needs-key");
+    expect(catalogKeyHelp("stopwatch", named)).toEqual({ keyName: "token" });
+  },
+);
+
+// What a service's card says would run before anything is set up, which is
+// what its Connect allows.
+it.each([
+  ["program", { inApp: true, runs: "the server that comes with Stopwatch" }],
+  ["package", { inApp: false, runs: "the npm package stopwatch-mcp" }],
+] as const)(
+  "names the %s a service's Connect would run on this computer",
+  (server, named) => {
+    applyServedAppCatalog({
+      entries: [stopwatchEntry(server)],
+      entriesHash: "",
+      revision: new Date(
+        Date.parse(builtInAppCatalogRevision()) + 1000,
+      ).toISOString(),
+    });
+    onTestFinished(resetServedAppCatalog);
+    expect(getAppCatalog().map(catalogEntryLocalServer)).toEqual([named]);
+  },
+);
+
+it("names no server for a service that signs in or is one of the Mac's own apps", () => {
+  expect(
+    getAppCatalog()
+      .filter((entry) => ["apple-notes", "linear"].includes(entry.slug))
+      .map(catalogEntryLocalServer),
+  ).toEqual([undefined, undefined]);
 });
 
 it("has no steps for an app that signs in", async () => {

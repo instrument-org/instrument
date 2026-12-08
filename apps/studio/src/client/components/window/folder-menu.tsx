@@ -33,6 +33,8 @@ import { useFileOpenTarget } from "@/client/hooks/use-file-open-target";
 import { currentOs, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
+import { ArrowDownIcon } from "@phosphor-icons/react/ArrowDown";
+import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { ClipboardIcon } from "@phosphor-icons/react/Clipboard";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
@@ -151,10 +153,15 @@ export function FolderMenu({
   item: FileSystemItem | undefined;
   /** The menu gone, and the keyboard with it. */
   onClosed?: () => void;
-  /** With `sort`, the folder's own orders, offered on its empty space. */
+  /**
+   * With `sort`, the folder's own orders, offered on its empty space; the one
+   * in force, chosen again, reverses.
+   */
   onSortKey?: (key: FileSystemSortKey) => void;
   sort?: FileSystemSortState;
 }) {
+  const SortDirectionIcon =
+    sort?.direction === "desc" ? ArrowDownIcon : ArrowUpIcon;
   return (
     <ContextMenuContent
       className="min-w-48"
@@ -191,6 +198,18 @@ export function FolderMenu({
                   ).map((option) => (
                     <ContextMenuRadioItem key={option.key} value={option.key}>
                       {option.label}
+                      {option.key === sort.key ? (
+                        <SortDirectionIcon
+                          aria-hidden={false}
+                          role="img"
+                          aria-label={
+                            sort.direction === "asc"
+                              ? "Ascending"
+                              : "Descending"
+                          }
+                          className="ml-auto size-3.5 text-muted-foreground"
+                        />
+                      ) : null}
                     </ContextMenuRadioItem>
                   ))}
                 </ContextMenuRadioGroup>

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { settleRecordsCopies } from "../local-records/held-copies";
 import { runningPlace } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { adoptProjectFolders } from "./adopt-project-folders";
@@ -328,8 +329,9 @@ describe("adoptProjectFolders", () => {
       path.join(projectsDir(), "Cooking"),
       path.join(projectsDir(), "Kitchen"),
     );
-    // This computer updates first.
+    // This computer updates first, and its records reach the workspace.
     await adoptProjectFolders(here());
+    await settleRecordsCopies();
     expect(markers()).toEqual({});
 
     // The other computer, still on the earlier build, reads the folder once

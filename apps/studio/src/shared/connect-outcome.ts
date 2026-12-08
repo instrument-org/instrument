@@ -1,3 +1,15 @@
+/**
+ * An invite the Instrument sign-in claimed for the account, as the platform
+ * API names it: who sent it, what it gave, and when it ends (epoch ms).
+ * `name` is the person's own, from the account that signed in.
+ */
+export interface ClaimedInvite {
+  endsAt: number;
+  from?: string;
+  name?: string;
+  shownAs?: { months: number; plan: string };
+}
+
 /** The providers setup and the Add a provider sheet offer by signing in. */
 export type ConnectProvider = "chatgpt" | "claude" | "grok" | "instrument";
 
@@ -25,9 +37,15 @@ export type ConnectOutcome =
   /**
    * Ready to run on. `next: "subscriptions"`: signed in to Instrument, and
    * the person chose on the website to use a subscription they already pay
-   * for, which setup offers next.
+   * for, which setup offers next. `invite`: the Instrument sign-in claimed
+   * one, which setup greets the person with.
    */
-  | { kind: "ready"; next?: "subscriptions"; plan?: string }
+  | {
+      invite?: ClaimedInvite;
+      kind: "ready";
+      next?: "subscriptions";
+      plan?: string;
+    }
   /** The service's sign-in is gone or was never finished. */
   | { kind: "signed-out" }
   /** Instrument wouldn't create an account for that address. */

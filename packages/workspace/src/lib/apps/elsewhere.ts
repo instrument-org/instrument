@@ -1,8 +1,8 @@
 import { computerName } from "../chat/asks";
 import { readDeviceFile } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
+import { localRecordsLayout } from "../local-records/local-layout";
 import { getWorkspaceConfig } from "../workspace-config";
-import { workspaceLayout } from "../workspace-layout";
 import { type AppInfo, signInsElsewhere } from "./store";
 
 /** How long since a computer last ran the app before its sign-ins are set aside. */
@@ -22,7 +22,8 @@ export async function connectedElsewhere(
 ): Promise<Map<string, string>> {
   const config = getWorkspaceConfig();
   const elsewhere = await signInsElsewhere(config.deviceId);
-  const devicesDir = workspaceLayout(config.rootDir).devicesDir;
+  // The local copy, which the copier takes each device's file into.
+  const { devicesDir } = localRecordsLayout(config.workspaceMachineDir);
   const inUse = new Map<DeviceId, Promise<boolean>>();
   const isInUse = (device: DeviceId) => {
     let answer = inUse.get(device);

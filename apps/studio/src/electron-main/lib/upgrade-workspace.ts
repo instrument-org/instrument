@@ -6,11 +6,14 @@ import {
   adoptProjectFolders,
   restoreProjectNames,
   type ChatRecordsSplit,
+  type CopierClient,
   convertChatSettingsFiles,
   convertProjectsToProjectFiles,
   type DeviceId,
   FILES_FOLDER_NAME,
+  localRecordsLayout,
   type FolderMoved,
+  makeHeldLegacyProjects,
   markedWhereNoSettings,
   migrateWorkspaceLayout,
   moveMemoriesToFolder,
@@ -21,6 +24,7 @@ import {
   projectFoldersAdopted,
   renameChatDatabases,
   moveChatFoldersToFiles,
+  recordHeldChatFolderMoves,
   settleDrafts,
   settleKeyFolderCase,
   moveMemoryFrontMatterToStore,
@@ -56,11 +60,14 @@ import {
 
 /**
  * The launch's upgrades of the workspace folder, in order, before the
- * workspace starts: what earlier builds left is brought into the shape this
- * build reads, every chat is put on its records, and the person's own
- * folders come out of `.instrument/`. Reads the workspace the launch
- * resolved (`placeRun`) for its machine and work folders. Each
- * step is idempotent and none blocks the launch.
+ * copier starts and the workspace with it: what earlier builds left is
+ * brought into the shape this build reads, every chat is put on its
+ * records, and the person's own folders come out of `.instrument/`. None
+ * opens a synced store, which only the local copy the copier keeps has: what
+ * a step here has for one is held in the machine folder for
+ * `upgradeWorkspaceStores`. Reads the workspace the launch resolved
+ * (`placeRun`) for its machine and work folders. Each step is idempotent
+ * and none blocks the launch.
  */
 export async function upgradeWorkspace({
   deviceId,
@@ -116,10 +123,7 @@ export async function upgradeWorkspace({
   let layoutSettled = true;
   let swept = false;
   if (inAppData) {
-    ({ settled: layoutSettled, swept } = await upgradeAppDataLayout(
-      deviceId,
-      rootDir,
-    ));
+    ({ settled: layoutSettled, swept } = await upgradeAppDataLayout(rootDir));
   } else {
     logger.info(
       "Workspace layout migration: none for a folder the person picked",
@@ -163,49 +167,13 @@ export async function upgradeWorkspace({
   // The person's own folders come out of `.instrument/` before anything
   // reads one of them.
   await moveFolderOut("Memory", () => moveMemoriesToFolder(rootDir));
-  // Then each memory file becomes its text alone, what an earlier build
-  // wrote over it going into the memory store.
-  await timeBootStep("upgrade.moveMemoryFrontMatterToStore", () =>
-    moveMemoryFrontMatter(deviceId, rootDir),
-  );
   await moveFolderOut("Skills", () => moveSkillsToFolder(rootDir));
   await moveFolderOut("Projects", () => moveProjectsToFolder(rootDir));
-  // The steps below read every folder in `Projects/` as a project, as builds
-  // before 3.0 did, and write its `.instrument-project`, so they run only
-  // until this computer has adopted those folders as records.
-  if (!adoptedProjectFolders()) {
-    // And once the projects are out, each one's files become what this
-    // build reads, which is its own step: the folder moves whatever is
-    // inside it, and one already converted is left alone.
-    await timeBootStep("upgrade.convertProjectFiles", () =>
-      convertProjectFiles(deviceId, rootDir),
-    );
-    // Then every project has its record, and its `AGENTS.md` is its
-    // instructions alone: what an earlier build, here or on another
-    // computer, wrote over them goes into the projects store.
-    await timeBootStep("upgrade.moveProjectFrontMatterToStore", () =>
-      moveProjectFrontMatter(deviceId, rootDir),
-    );
-    // The folders an earlier build granted in a project's file come onto
-    // this computer's permission settings, before the moves below rewrite
-    // the paths those settings hold.
-    await moveProjectFolderGrants(deviceId, rootDir);
-  }
-  // Last, each project becomes a record naming its folder, with this
-  // computer's list of its folders, and its `.instrument-project` goes. On a
-  // computer that has adopted them, only a folder that still has a marker is
-  // read, and the step costs a listing of `Projects/` where none has one.
-  await timeBootStep("upgrade.adoptProjectFolders", () =>
-    adoptProjects(deviceId, rootDir),
-  );
-  await timeBootStep("upgrade.moveAppFoldersToStore", () =>
-    moveAppsToStore(deviceId, rootDir),
-  );
   // The `Chats/` an earlier build kept, a folder per chat, empties into the
   // places this build keeps those things, once every chat is on its records,
   // which take back what the person sent.
   await timeBootStep("upgrade.moveChatFoldersToFiles", () =>
-    moveChatFolders({ deviceId, inAppData, rootDir }),
+    moveChatFolders({ inAppData, rootDir }),
   );
   // And the drafts come into `.instrument/drafts/`, where a send the app was
   // interrupted partway through is finished from the records just converted.
@@ -343,11 +311,109 @@ function adoptedProjectFolders(): boolean {
 }
 
 /**
+ * The launch's steps over the synced stores, in order, once the copier is
+ * installed and has looked through the workspace folder: what earlier
+ * builds kept in files, and what `upgradeWorkspace` held for a store, goes
+ * into the projects, memory, apps and chat folder moves stores. Each opens
+ * its stores on the local copy, which then has every device's lines the
+ * workspace folder had: the first look on a first launch can take as long as
+ * the folder takes to download, and a step that ran on an empty local copy
+ * would write over what another device already did. So none of them holds
+ * up the launch: the app runs from the start without them, a project, memory
+ * or app reading as an earlier build left it until its step is done, as on a
+ * computer another device's changes have yet to reach. Each step is
+ * idempotent, and a failure leaves its work for the next launch.
+ */
+export async function upgradeWorkspaceStores({
+  deviceId,
+  records,
+  rootDir,
+}: {
+  deviceId: DeviceId;
+  records: Pick<CopierClient, "lookedOnce">;
+  rootDir: string;
+}): Promise<void> {
+  await records.lookedOnce();
+  // The 1.x projects the layout sweep filed chats under become projects
+  // before anything reads the projects.
+  await makeLegacyProjects(deviceId, rootDir);
+  // Each memory file becomes its text alone, what an earlier build wrote over
+  // it going into the memory store.
+  await moveMemoryFrontMatter(deviceId, rootDir);
+  // The steps below read every folder in `Projects/` as a project, as builds
+  // before 3.0 did, and write its `.instrument-project`, so they run only
+  // until this computer has adopted those folders as records.
+  if (!adoptedProjectFolders()) {
+    // Each project's files become what this build reads, which is its own
+    // step: the folder moved whatever was inside it, and one already
+    // converted is left alone.
+    await convertProjectFiles(deviceId, rootDir);
+    // Then every project has its record, and its `AGENTS.md` is its
+    // instructions alone: what an earlier build, here or on another
+    // computer, wrote over them goes into the projects store.
+    await moveProjectFrontMatter(deviceId, rootDir);
+    // The folders an earlier build granted in a project's file come onto
+    // this computer's permission settings.
+    await moveProjectFolderGrants(deviceId, rootDir);
+  }
+  // Then each project becomes a record naming its folder, with this
+  // computer's list of its folders, and its `.instrument-project` goes. On a
+  // computer that has adopted them, only a folder that still has a marker is
+  // read, and the step costs a listing of `Projects/` where none has one.
+  await adoptProjects(deviceId, rootDir);
+  await moveAppsToStore(deviceId, rootDir);
+  await recordChatFolderMoves(deviceId, rootDir);
+  // Last, over every record the steps above wrote.
+  await giveBackProjectNames(deviceId, rootDir);
+}
+
+/**
+ * Make each 1.x project the layout sweep held into a project. A failure must
+ * not block anything, and the next launch tries again.
+ */
+async function makeLegacyProjects(deviceId: DeviceId, rootDir: string) {
+  try {
+    const { left, made } = await makeHeldLegacyProjects({
+      machineDir: workspaceMachineDir(),
+      place: { device: deviceId, rootDir },
+    });
+    if (made > 0) {
+      logger.info(`Projects: made ${made} project(s) from 1.x projects`);
+    }
+    if (left > 0) {
+      logger.warn(
+        `Projects: left ${left} 1.x project(s) for the next launch to make`,
+      );
+    }
+  } catch (error) {
+    captureServerException(error);
+  }
+}
+
+/**
+ * Write where each folder the sweep of `Chats/` moved went into the chat
+ * folder moves store. A failure must not block anything, and the next
+ * launch tries again.
+ */
+async function recordChatFolderMoves(deviceId: DeviceId, rootDir: string) {
+  try {
+    const recorded = await recordHeldChatFolderMoves({
+      machineDir: workspaceMachineDir(),
+      place: { device: deviceId, rootDir },
+    });
+    if (recorded > 0) {
+      logger.info(`Chats folder: recorded where ${recorded} folder(s) went`);
+    }
+  } catch (error) {
+    captureServerException(error);
+  }
+}
+
+/**
  * Give every project a name and its folder in its record, list its folders
  * on this computer, and take each `.instrument-project` away, once per
- * computer and again while a folder still has one; then give back the name
- * of any project a build before 3.0 wrote over since. A failure must not
- * block boot, and the next launch tries again.
+ * computer and again while a folder still has one. A failure must not
+ * block anything, and the next launch tries again.
  */
 async function adoptProjects(deviceId: DeviceId, rootDir: string) {
   try {
@@ -362,6 +428,17 @@ async function adoptProjects(deviceId: DeviceId, rootDir: string) {
   } catch (error) {
     captureServerException(error);
   }
+}
+
+/**
+ * Give back the name of any project a build before 3.0 wrote over, which
+ * one on another computer can do at any time, so every launch. A failure
+ * must not block anything, and the next launch tries again.
+ */
+async function giveBackProjectNames(
+  deviceId: DeviceId,
+  rootDir: string,
+): Promise<void> {
   try {
     const { restored } = await restoreProjectNames({
       device: deviceId,
@@ -481,17 +558,14 @@ function markChatSettingsConverted(rootDir: string) {
  * launch tries again.
  */
 async function moveChatFolders({
-  deviceId,
   inAppData,
   rootDir,
 }: {
-  deviceId: DeviceId;
   inAppData: boolean;
   rootDir: string;
 }) {
   try {
     const moved = await moveChatFoldersToFiles({
-      device: deviceId,
       filesDir: path.join(
         workspaceOutputDir({ inAppData, rootDir }),
         FILES_FOLDER_NAME,
@@ -619,7 +693,7 @@ async function convertProjectFiles(deviceId: DeviceId, rootDir: string) {
  * Take what earlier builds wrote over each project's instructions into the
  * projects store, and give every project folder its record. Every launch,
  * every workspace, since an earlier build on another computer writes it
- * back; a failure must not block boot, and the next launch tries again.
+ * back; a failure must not block anything, and the next launch tries again.
  */
 async function moveProjectFrontMatter(deviceId: DeviceId, rootDir: string) {
   try {
@@ -638,7 +712,11 @@ async function moveProjectFrontMatter(deviceId: DeviceId, rootDir: string) {
  */
 async function moveMemoryFrontMatter(deviceId: DeviceId, rootDir: string) {
   try {
-    const settled = await moveMemoryFrontMatterToStore(rootDir, deviceId);
+    const settled = await moveMemoryFrontMatterToStore(
+      rootDir,
+      deviceId,
+      localRecordsLayout(workspaceMachineDir()).chatsDir,
+    );
     logDone("Memory", settled.done);
     for (const each of settled.left) {
       logger.warn(
@@ -719,13 +797,11 @@ async function moveAppsToStore(deviceId: DeviceId, rootDir: string) {
  * from 1.x tasks that the steps over every chat have yet to convert.
  */
 async function upgradeAppDataLayout(
-  deviceId: DeviceId,
   rootDir: string,
 ): Promise<{ settled: boolean; swept: boolean }> {
   try {
     const migrationStartedAt = performance.now();
     const migration = await migrateWorkspaceLayout({
-      device: deviceId,
       machineDir: workspaceMachineDir(),
       filesDir: path.join(
         appDataOutputFolder(getUserDataDir()),
@@ -751,7 +827,7 @@ async function upgradeAppDataLayout(
     }
     if (migration.legacyTasks.adoptedCount > 0) {
       logger.info(
-        `Made ${migration.legacyTasks.adoptedCount} earlier task(s) into chats, set aside ${migration.legacyTasks.emptyCount} empty one(s), and wrote ${migration.legacyTasks.projectCount} project(s) from 1.x projects`,
+        `Made ${migration.legacyTasks.adoptedCount} earlier task(s) into chats, and set aside ${migration.legacyTasks.emptyCount} empty one(s)`,
       );
     }
     if (migration.legacyTasks.leftOver > 0) {

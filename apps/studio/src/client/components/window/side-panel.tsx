@@ -1,6 +1,7 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/client/bookmarks/address";
+import { isLayerUp } from "@/client/lib/keyboard-place";
 import {
   bookmarksToOpen,
   hrefOfTarget,
@@ -46,6 +47,10 @@ import {
 import { noteTypedPage } from "@/client/hooks/use-browser-history";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
+import {
+  RAIL_FADE_TRANSITION,
+  RAIL_SLIDE_TRANSITION,
+} from "@/client/lib/rail-motion";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { applyDraftOpsAtom } from "@/client/drafts/store";
@@ -77,7 +82,9 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { motion } from "motion/react";
 import {
   type ComponentProps,
   type ReactElement,
@@ -304,8 +311,9 @@ export function SidePanelRail({
 /**
  * The side panel floating over the group's far edge, in a window with no
  * room for it beside the group: shown by the person all the same, by its
- * chord or a chat's crumb. Escape puts it away, and a pick that changes the
- * tab up or another group coming up takes it off the group.
+ * chord or a chat's crumb. Escape puts it away, wherever the caret is, and a
+ * pick that changes the tab up or another group coming up takes it off the
+ * group.
  */
 export function SidePanelFloat({
   group,
@@ -335,6 +343,7 @@ export function SidePanelFloat({
     }
   }, [where]);
   const close = useEffectEvent(onClose);
+  const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
     // Whatever in the panel takes Escape first (the search, a menu) keeps it.
     const keyDown = (event: KeyboardEvent) => {
@@ -342,20 +351,74 @@ export function SidePanelFloat({
         close();
       }
     };
+    // Pressed anywhere else, Escape is the panel's ahead of what it floats
+    // over (a chat's Stop, the caret's own), which never hears it. A menu
+    // or dialog up over both keeps the press.
+    const keyDownOutside = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Escape" ||
+        event.isComposing ||
+        (event.target instanceof Node &&
+          panelRef.current?.contains(event.target) === true) ||
+        isLayerUp()
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    };
     window.addEventListener("keydown", keyDown);
+    window.addEventListener("keydown", keyDownOutside, { capture: true });
     return () => {
       window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keydown", keyDownOutside, { capture: true });
     };
   }, []);
   return (
-    <aside
+    <motion.aside
+      animate="in"
       aria-label="Side Panel"
       className="absolute right-3 bottom-3 z-30 flex min-h-0 flex-col rounded-xl bg-background pr-1 pb-1 pl-1 shadow-xl"
-      ref={setSlot}
+      exit="out"
+      initial="out"
+      // The slot stays this one's through its slide out, and is given up
+      // only if nothing has taken it since.
+      ref={(node) => {
+        panelRef.current = node;
+        setSlot(node);
+        return () => {
+          panelRef.current = null;
+          setSlot((slot) => (slot === node ? null : slot));
+        };
+      }}
       style={{ top: windowCardTop(isMacOS()) + 4, width }}
+      variants={FLOAT_SLIDE}
     />
   );
 }
+
+/**
+ * How the floating panel comes and goes: from past the window's edge and
+ * back, on the rail's own motion, as the panel beside the group slides.
+ * `custom` on the presence around it is whether it leaves at once, which it
+ * does when the panel opens beside the group in its place.
+ */
+const FLOAT_SLIDE = {
+  in: {
+    opacity: 1,
+    transition: { opacity: RAIL_FADE_TRANSITION, x: RAIL_SLIDE_TRANSITION },
+    x: 0,
+  },
+  out: (leavesAtOnce: boolean | undefined) => ({
+    opacity: 0,
+    transition:
+      leavesAtOnce === true
+        ? { duration: 0 }
+        : { opacity: RAIL_FADE_TRANSITION, x: RAIL_SLIDE_TRANSITION },
+    x: "120%",
+  }),
+};
 
 /**
  * Ground that moves the window, as the sidebar's does; from a press until a
@@ -643,7 +706,7 @@ function Heading({
   children: ReactNode;
   opens?: Pick<
     ComponentProps<"button">,
-    "onAuxClick" | "onClick" | "onContextMenu"
+    "onAuxClick" | "onClick" | "onContextMenu" | "onPointerDown"
   >;
 }) {
   return (
@@ -938,6 +1001,32 @@ function useOpenChat(group: string, open: OpenAddress) {
   };
 }
 
+/** Draws a chat's row in the panel, opening and deleting it from there. */
+function useChatRow(group: string, open: OpenAddress, density?: RowDensity) {
+  const deleteChat = useDeleteChat();
+  const openChat = useOpenChat(group, open);
+  return (chat: Chat) => (
+    <RecentChatRow
+      chat={chat}
+      {...(density && { density })}
+      key={chat.id}
+      onDelete={() => {
+        deleteChat(chat);
+      }}
+      onOpen={() => {
+        openChat(chat.id);
+      }}
+      onPress={(event) => {
+        pressShortcut(event, {
+          href: chatHref(chat.id),
+          title: chat.title,
+        });
+      }}
+      shortTime={shortActivityLabel}
+    />
+  );
+}
+
 function ChatRows({
   chats,
   density,
@@ -949,31 +1038,134 @@ function ChatRows({
   group: string;
   open: OpenAddress;
 }) {
-  const deleteChat = useDeleteChat();
-  const openChat = useOpenChat(group, open);
+  const row = useChatRow(group, open, density);
+  return <>{chats.map(row)}</>;
+}
+
+/** A line of All chats: a chat's row, or the rule or heading among them. */
+type ChatLine =
+  | { chat: Chat; kind: "chat" }
+  | { id: string; kind: "other"; node: ReactNode };
+
+/** A row's height in layout px at each density, until it is measured. */
+const ROW_HEIGHT_GUESS = {
+  one: 28,
+  three: 64,
+  two: 46,
+} satisfies Record<RowDensity, number>;
+
+/**
+ * The lines of a list in `scroller` to draw now, where each goes, and the
+ * list's whole height. The virtualizer answers from one object that changes
+ * under the same identity, which the React Compiler would memoize as never
+ * changing, so it stays in this hook, which the compiler leaves alone, and
+ * what it hands out are plain values a memoized caller compares.
+ */
+function useVirtualLines({
+  count,
+  estimateSize,
+  getItemKey,
+  scroller,
+}: {
+  count: number;
+  estimateSize: (index: number) => number;
+  getItemKey: (index: number) => number | string;
+  scroller: HTMLDivElement | null;
+}) {
+  "use no memo";
+  // Measured in layout px: inside the window's CSS `zoom` the defaults read
+  // the on-screen rect.
+  const virtualizer = useVirtualizer({
+    count,
+    estimateSize,
+    getItemKey,
+    getScrollElement: () => scroller,
+    measureElement: (element) =>
+      element instanceof HTMLElement ? element.offsetHeight : 0,
+    observeElementRect: (instance, callback) => {
+      const element = instance.scrollElement;
+      if (!element) {
+        return;
+      }
+      const measure = () => {
+        callback({ height: element.offsetHeight, width: element.offsetWidth });
+      };
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      return () => {
+        observer.disconnect();
+      };
+    },
+    overscan: 8,
+    paddingEnd: 16,
+  });
+  return {
+    items: virtualizer.getVirtualItems(),
+    measureElement: virtualizer.measureElement,
+    totalSize: virtualizer.getTotalSize(),
+  };
+}
+
+/**
+ * All chats' lines in the panel's scroller, drawing only the rows on screen
+ * and a few past it. A workspace has hundreds of chats, and each row is a
+ * context menu, tooltips and a drag of its own: drawing them all takes
+ * seconds, on opening the list, on changing its density and each time its
+ * group comes up, since the panel is drawn only for the group up.
+ */
+function ChatLines({
+  density,
+  group,
+  lines,
+  open,
+}: {
+  density: RowDensity;
+  group: string;
+  lines: ChatLine[];
+  open: OpenAddress;
+}) {
+  const row = useChatRow(group, open, density);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const { items, measureElement, totalSize } = useVirtualLines({
+    count: lines.length,
+    estimateSize: (index) =>
+      lines[index]?.kind === "chat" ? ROW_HEIGHT_GUESS[density] : 32,
+    getItemKey: (index) => {
+      const line = lines[index];
+      return line === undefined
+        ? index
+        : line.kind === "chat"
+          ? line.chat.id
+          : line.id;
+    },
+    scroller,
+  });
   return (
-    <>
-      {chats.map((chat) => (
-        <RecentChatRow
-          chat={chat}
-          {...(density && { density })}
-          key={chat.id}
-          onDelete={() => {
-            deleteChat(chat);
-          }}
-          onOpen={() => {
-            openChat(chat.id);
-          }}
-          onPress={(event) => {
-            pressShortcut(event, {
-              href: chatHref(chat.id),
-              title: chat.title,
-            });
-          }}
-          shortTime={shortActivityLabel}
-        />
-      ))}
-    </>
+    <div
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y [-webkit-app-region:no-drag]"
+      ref={setScroller}
+    >
+      <div className="relative shrink-0" style={{ height: totalSize }}>
+        {items.map((virtual) => {
+          const line = lines[virtual.index];
+          if (!line) {
+            return null;
+          }
+          return (
+            <div
+              className="absolute inset-x-0 top-0 flex flex-col"
+              data-index={virtual.index}
+              key={virtual.key}
+              ref={measureElement}
+              style={{ transform: `translateY(${virtual.start}px)` }}
+            >
+              {line.kind === "chat" ? row(line.chat) : line.node}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -1151,6 +1343,22 @@ export function AllChats({
   const isEmpty = isDrafts
     ? drafts.length === 0
     : matched.length === 0 && shownOutside.length === 0;
+  // Counts the search's matches the filters keep out, and shows them when pressed.
+  const widenRule = outside.length > 0 && shownOutside.length === 0 && (
+    <div className="my-1 flex shrink-0 items-center gap-2 px-2">
+      <span className="h-px flex-1 bg-foreground/10" />
+      <button
+        className="flex h-6 cursor-default items-center rounded-full bg-foreground/5 px-2.5 text-xs text-foreground/70 hover:bg-foreground/8 hover:text-foreground"
+        onClick={() => {
+          setWidenedIn(viewKey);
+        }}
+        type="button"
+      >
+        {outside.length} more outside this filter
+      </button>
+      <span className="h-px flex-1 bg-foreground/10" />
+    </div>
+  );
   return (
     <>
       <div className="mb-1 flex shrink-0 items-center gap-1 pl-1 [&_button]:[-webkit-app-region:no-drag]">
@@ -1208,72 +1416,78 @@ export function AllChats({
           );
         })}
       </div>
-      <PanelScroll>
-        {isEmpty && filters.search.trim() !== "" ? (
-          <NoSearchResults
-            className="items-start px-2 py-1.5 text-left text-[13px]"
-            onClear={() => {
-              setFilters({ ...filters, search: "", tags: [] });
-            }}
-            words={filters.search}
-          />
-        ) : isEmpty ? (
-          <p className="px-2 py-1.5 text-[13px] text-muted-foreground">
-            {emptyLineFor(filters, chats.length)}
-          </p>
-        ) : isDrafts ? (
-          drafts.map((draft) => (
-            <DraftRow
-              draft={draft}
-              key={draft.id}
-              now={now}
-              onDelete={() => {
-                shell.discardDraft(draft.id);
+      {isEmpty || isDrafts ? (
+        <PanelScroll>
+          {isEmpty && filters.search.trim() !== "" ? (
+            <NoSearchResults
+              className="items-start px-2 py-1.5 text-left text-[13px]"
+              onClear={() => {
+                setFilters({ ...filters, search: "", tags: [] });
               }}
-              onOpen={() => {
-                void keepDraft([{ id: draft.id, type: "keep" }]);
-                shell.showDraft(draft.id, () => {
-                  open(newChatHref(draft.id));
-                });
-              }}
-              projects={projects}
+              words={filters.search}
             />
-          ))
-        ) : (
-          <ChatRows
-            chats={matched}
-            density={density}
-            group={group}
-            open={open}
-          />
-        )}
-        {outside.length > 0 && shownOutside.length === 0 && (
-          <div className="my-1 flex shrink-0 items-center gap-2 px-2">
-            <span className="h-px flex-1 bg-foreground/10" />
-            <button
-              className="flex h-6 cursor-default items-center rounded-full bg-foreground/5 px-2.5 text-xs text-foreground/70 hover:bg-foreground/8 hover:text-foreground"
-              onClick={() => {
-                setWidenedIn(viewKey);
-              }}
-              type="button"
-            >
-              {outside.length} more outside this filter
-            </button>
-            <span className="h-px flex-1 bg-foreground/10" />
-          </div>
-        )}
-        {shownOutside.length > 0 && (
-          <>
-            <Heading>Outside this filter</Heading>
-            <ChatRows
-              chats={shownOutside}
-              density={density}
-              group={group}
-              open={open}
-            />
-          </>
-        )}
-      </PanelScroll>
+          ) : isEmpty ? (
+            <p className="px-2 py-1.5 text-[13px] text-muted-foreground">
+              {emptyLineFor(filters, chats.length)}
+            </p>
+          ) : (
+            drafts.map((draft) => (
+              <DraftRow
+                draft={draft}
+                key={draft.id}
+                now={now}
+                onDelete={() => {
+                  shell.discardDraft(draft.id);
+                }}
+                onOpen={() => {
+                  void keepDraft([{ id: draft.id, type: "keep" }]);
+                  shell.showDraft(draft.id, () => {
+                    open(newChatHref(draft.id));
+                  });
+                }}
+                projects={projects}
+              />
+            ))
+          )}
+          {widenRule}
+          {shownOutside.length > 0 && (
+            <>
+              <Heading>Outside this filter</Heading>
+              <ChatRows
+                chats={shownOutside}
+                density={density}
+                group={group}
+                open={open}
+              />
+            </>
+          )}
+        </PanelScroll>
+      ) : (
+        <ChatLines
+          density={density}
+          group={group}
+          lines={[
+            ...matched.map((chat) => ({ chat, kind: "chat" as const })),
+            ...(widenRule
+              ? [{ id: "widen", kind: "other" as const, node: widenRule }]
+              : []),
+            ...(shownOutside.length > 0
+              ? [
+                  {
+                    id: "outside",
+                    kind: "other" as const,
+                    node: <Heading>Outside this filter</Heading>,
+                  },
+                  ...shownOutside.map((chat) => ({
+                    chat,
+                    kind: "chat" as const,
+                  })),
+                ]
+              : []),
+          ]}
+          open={open}
+        />
+      )}
     </>
   );
 }
@@ -1304,7 +1518,8 @@ function withPlace(
 const FOLDERS_FIRST = ["Downloads", "Documents", "Desktop"];
 
 /**
- * Browse files, which opens the home folder, then the files the person
+ * Browse files, which opens the home folder and drags as a link to it as
+ * the heading does, then the files the person
  * opened, newest first, with the folders people reach for filling the rows
  * the files leave, up to `FILES_SHOWN` rows. The folders are where the system
  * keeps them and only those that exist, as Files lists them, and wait for
@@ -1315,7 +1530,13 @@ function FilesSection({ open }: { open: OpenAddress }) {
   const { files, isPending } = useRecentFiles();
   const computer = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const now = useMinuteClock();
-  const browse = bookmarkClicks(folderHref("~"), open);
+  const browseHref = folderHref("~");
+  const browse = {
+    ...bookmarkClicks(browseHref, open),
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      pressShortcut(event, { href: browseHref, title: "Files" });
+    },
+  };
   const shown = files.slice(0, FILES_SHOWN);
   const known = computer.data?.favorites ?? [];
   const folders = isPending
@@ -1359,7 +1580,7 @@ function FilesSection({ open }: { open: OpenAddress }) {
   );
 }
 
-/** A file the person opened: it opens as a bookmark of it does, and its menu is the one every place has (`PlaceMenu`). */
+/** A file the person opened: it opens and drags as a bookmark of it does, and its menu is the one every place has (`PlaceMenu`). */
 function RecentFileRow({
   day,
   file,
@@ -1373,7 +1594,14 @@ function RecentFileRow({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <button className={ROW} {...bookmarkClicks(href, open)} type="button">
+        <button
+          className={ROW}
+          {...bookmarkClicks(href, open)}
+          onPointerDown={(event) => {
+            pressShortcut(event, { href, title: file.name });
+          }}
+          type="button"
+        >
           <span className="flex size-4 shrink-0 items-center justify-center">
             <FileMark
               className="size-4"

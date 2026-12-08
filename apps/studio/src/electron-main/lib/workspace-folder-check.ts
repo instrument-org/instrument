@@ -1,5 +1,11 @@
 import { HOME_DATA_FOLDER_NAMES } from "@instrument-org/shared";
+import {
+  type CloudService,
+  cloudServiceOf,
+  oneDriveDirsHere,
+} from "@instrument-org/workspace/cloud-service";
 import { placePaths, startupPaths } from "@instrument-org/workspace/launch";
+import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 
@@ -330,6 +336,62 @@ export function folderConcernHere({
     temporaryDirs: temporaryDirs.map(pathKey),
     userDataDir: pathKey(userDataDir),
   });
+}
+
+/**
+ * `cloudServiceOf` for this computer, with `folder`'s links resolved
+ * (`pathKey`). Whether iCloud syncs Desktop and Documents is the Finder's
+ * own setting, read from its preferences: the folders themselves stay where
+ * they are when it does, and looking into iCloud Drive for a sign of it
+ * could ask the person for access.
+ */
+export function cloudServiceHere(
+  folder: string,
+  home = os.homedir(),
+): CloudService | undefined {
+  return cloudServiceOf(pathKey(folder), {
+    home: pathKey(home),
+    oneDriveDirs: oneDriveDirsHere().map(pathKey),
+    platform: platformHere(),
+    syncsToICloud: finderSyncsToICloud,
+  });
+}
+
+/** The Finder's iCloud setting per folder, read once a launch: reading it runs a process on the main thread. */
+const finderSettings = new Map<"Desktop" | "Documents", boolean>();
+
+/**
+ * Whether the Finder's "Desktop & Documents Folders" setting for iCloud
+ * Drive is on for `folder`, from its preferences (`FXICloudDriveDesktop`,
+ * `FXICloudDriveDocuments`). A setting that can't be read is taken as off.
+ */
+function finderSyncsToICloud(folder: "Desktop" | "Documents"): boolean {
+  const known = finderSettings.get(folder);
+  if (known !== undefined) {
+    return known;
+  }
+  const synced = readFinderSetting(folder);
+  finderSettings.set(folder, synced);
+  return synced;
+}
+
+function readFinderSetting(folder: "Desktop" | "Documents"): boolean {
+  try {
+    return (
+      execFileSync(
+        "/usr/bin/defaults",
+        ["read", "com.apple.finder", `FXICloudDrive${folder}`],
+        {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+          timeout: 2000,
+        },
+      ).trim() === "1"
+    );
+  } catch {
+    // No such setting: iCloud has never synced the folder on this Mac.
+    return false;
+  }
 }
 
 /**

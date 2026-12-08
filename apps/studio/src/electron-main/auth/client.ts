@@ -22,6 +22,7 @@ import {
   readBearerTokensIn,
   setSessionToken,
 } from "@/electron-main/stores/workspace/session";
+import { type ClaimedInvite } from "@/shared/connect-outcome";
 import { type SignInOutcome } from "@/shared/sign-in-outcome";
 import { APP_DOMAIN, LEGACY_APP_DOMAIN } from "@instrument-org/shared";
 import { accountSignedIn } from "@instrument-org/workspace/electron";
@@ -38,11 +39,29 @@ function authClientFor(baseUrl: string) {
 }
 
 const DesktopSignInSchema = z.object({
+  /** An invite the browser held, which the sign-in claimed for the account. */
+  invite: z
+    .object({
+      endsAt: z.number(),
+      from: z.string().optional(),
+      shownAs: z.object({ months: z.number(), plan: z.string() }).optional(),
+    })
+    .optional(),
   /** The website page the browser goes on to, when the website takes over. */
   next: z.string().optional(),
   token: z.string().min(1),
-  user: z.object({ email: z.string() }),
+  user: z.object({ email: z.string(), name: z.string().nullish() }),
 });
+
+/** The invite the last Google sign-in claimed, until setup takes it. */
+let claimedInvite: ClaimedInvite | undefined;
+
+/** The invite the last Google sign-in claimed, once: taking it clears it. */
+export function takeClaimedInvite() {
+  const invite = claimedInvite;
+  claimedInvite = undefined;
+  return invite;
+}
 
 /**
  * Trade the single-use token the API handed the loopback for a session, with
@@ -160,6 +179,11 @@ export async function signInSocial(): Promise<
       }
       const signedIn = await exchangeDesktopSignIn({ codeVerifier, token });
       setSessionToken(platformApiOrigin(), signedIn.token);
+      const name = signedIn.user.name?.split(" ")[0];
+      claimedInvite = signedIn.invite && {
+        ...signedIn.invite,
+        ...(name && { name }),
+      };
       email = signedIn.user.email;
       next = continueOnWebsite(signedIn.next, authServerPort);
     } catch (error) {

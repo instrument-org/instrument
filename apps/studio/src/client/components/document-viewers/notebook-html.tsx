@@ -1,8 +1,12 @@
 // cspell:ignore dataframe
 import { createElement, Fragment, type ReactNode } from "react";
 
+import { fetchedImageSrc } from "../../hooks/use-file-image-kinds";
 import {
-  isImageSourceAllowed,
+  classifyImageSource,
+  type ImageSourceKind,
+  isFetchedImageKind,
+  isImageKindAllowed,
   UNTRUSTED_FILE_IMAGE_KINDS,
 } from "../../lib/image-policy";
 import { ExternalLink } from "../external-link";
@@ -54,17 +58,25 @@ import { Prose } from "../prose";
  *   need a second allow-list. Vector output reaches the viewer through the
  *   `image/svg+xml` bundle instead, where it is served to an `<img>` and cannot
  *   run anything.
- * - Every image source but embedded bytes, which is `UNTRUSTED_FILE_IMAGE_KINDS`
- *   in `lib/image-policy` -- the same module the markdown renderer asks, so the
- *   two cannot drift apart. The reasoning for the narrow answer is there.
+ * - Every image source the notebook's kinds refuse (`fileImageKinds` in
+ *   `lib/image-policy`, the same module the markdown renderer asks, so the two
+ *   cannot drift apart): embedded bytes for a downloaded notebook, and web
+ *   images too for one without the download mark, fetched by main.
  */
-export function NotebookHtml({ html }: { html: string }) {
+export function NotebookHtml({
+  html,
+  images = UNTRUSTED_IMAGES,
+}: {
+  html: string;
+  /** The notebook's file and the image kinds it takes. */
+  images?: NotebookImages;
+}) {
   const parsed = new DOMParser().parseFromString(html, "text/html");
 
   return (
     <div className="max-w-full overflow-x-auto scroll-fade-x">
       <Prose headings="document" size="sm">
-        {toReactChildren(parsed.body, 0)}
+        {toReactChildren(parsed.body, 0, images)}
       </Prose>
     </div>
   );
@@ -180,7 +192,19 @@ function readUrl(value: null | string, schemes: string[]): string | undefined {
   return schemes.some((scheme) => lowered.startsWith(scheme)) ? url : undefined;
 }
 
-function toReact(node: Node, key: number, depth: number): ReactNode {
+export interface NotebookImages {
+  hostPath?: string;
+  kinds: readonly ImageSourceKind[];
+}
+
+const UNTRUSTED_IMAGES: NotebookImages = { kinds: UNTRUSTED_FILE_IMAGE_KINDS };
+
+function toReact(
+  node: Node,
+  key: number,
+  depth: number,
+  images: NotebookImages,
+): ReactNode {
   if (node instanceof Text) {
     // The newlines a table's markup is formatted with survive parsing as text
     // nodes directly inside `<table>` and `<tbody>`, where the HTML parser is
@@ -209,9 +233,19 @@ function toReact(node: Node, key: number, depth: number): ReactNode {
 
   if (tag === "img") {
     const attribute = node.getAttribute("src")?.trim();
-    const src = isImageSourceAllowed(attribute, UNTRUSTED_FILE_IMAGE_KINDS)
-      ? attribute
-      : undefined;
+    const kind = classifyImageSource(attribute);
+    // A web image is fetched by main for the notebook's file, never by the
+    // renderer.
+    const src = !isImageKindAllowed(kind, images.kinds)
+      ? undefined
+      : isFetchedImageKind(kind)
+        ? images.hostPath === undefined
+          ? undefined
+          : fetchedImageSrc(attribute, {
+              hostPath: images.hostPath,
+              kinds: images.kinds,
+            })
+        : attribute;
     return src === undefined ? null : (
       <img
         alt={node.getAttribute("alt") ?? ""}
@@ -222,7 +256,7 @@ function toReact(node: Node, key: number, depth: number): ReactNode {
     );
   }
 
-  const children = toReactChildren(node, depth);
+  const children = toReactChildren(node, depth, images);
 
   if (tag === "td") {
     return (
@@ -273,11 +307,15 @@ function toReact(node: Node, key: number, depth: number): ReactNode {
     : createElement(tag, props, children);
 }
 
-function toReactChildren(node: Node, depth: number): ReactNode[] {
+function toReactChildren(
+  node: Node,
+  depth: number,
+  images: NotebookImages,
+): ReactNode[] {
   if (depth >= MAX_DEPTH) {
     return [];
   }
   return [...node.childNodes].map((child, index) =>
-    toReact(child, index, depth + 1),
+    toReact(child, index, depth + 1, images),
   );
 }

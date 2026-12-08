@@ -77,6 +77,7 @@ export const SETTING_ANSWERS = {
     not: "a chat offers to send a problem itself, and sends it only with the person’s yes",
   },
   "share-activity": READ_ONLY,
+  sync: NO_SWITCH,
   "new-skill": {
     not: "starts a chat that writes a skill, which the agent does in any chat",
   },

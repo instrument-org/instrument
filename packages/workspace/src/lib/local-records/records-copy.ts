@@ -156,6 +156,8 @@ export interface RecordsCopyOptions {
   downloadMs?: number;
   /** How many downloads of other devices' files run at once. */
   downloadsAtOnce?: number;
+  /** How many downloads of this device's own files run at once, apart from other devices'. */
+  ownDownloadsAtOnce?: number;
   /** How long any other operation on the folder may take before its file is passed over. */
   folderMs?: number;
   /** The folder in the workspace's `.instrument/` this copies: `devices`, `chats`. */
@@ -189,6 +191,13 @@ const FOLDER_MS = ms("5 seconds");
 const DOWNLOAD_MS = ms("1 minute");
 /** How many other devices' files download at once, by default. */
 const DOWNLOADS_AT_ONCE = 2;
+/**
+ * How many of this device's own files download at once, by default: more
+ * than other devices', since a store waits to open on them, and few enough
+ * that reseeding a computer's thousands of evicted files starts no more
+ * download processes than this.
+ */
+const OWN_DOWNLOADS_AT_ONCE = 8;
 const TAIL_BYTES = 4096;
 const NEWLINE = 0x0a;
 const DEVICE_FOLDER = new RegExp(`^${DEVICE_ID_PATTERN}$`);
@@ -209,10 +218,15 @@ export class RecordsCopy implements DevicesCopy {
   readonly #download: (file: string) => Promise<void>;
   readonly #downloadMs: number;
   readonly #downloadsAtOnce: number;
+  readonly #ownDownloadsAtOnce: number;
+  /** How many downloads of this device's own files are taking a place. */
+  #ownDownloading = 0;
   /** Downloads asked for and not ended or set aside, by path in the devices folder: a second ask joins the first. */
   readonly #downloads = new Map<string, Promise<void>>();
   /** How many downloads of other devices' files are taking a place. */
   #downloading = 0;
+  /** Files whose download failed, until one goes through or a look finds their group whole. */
+  readonly #notDownloaded = new Set<string>();
   /** When each file was last downloaded, by path in the devices folder. */
   readonly #fetchedAt = new Map<string, number>();
   readonly #folderMs: number;
@@ -234,8 +248,10 @@ export class RecordsCopy implements DevicesCopy {
   readonly #steadyMs: number;
   /** Files written once that were still changing, each sent again once it may have stopped. */
   readonly #steadyTimers = new Map<string, NodeJS.Timeout>();
-  /** Downloads waiting for a place, each answered when it has one. */
+  /** Downloads of other devices' files waiting for a place, each answered when it has one. */
   readonly #slotWaiters: (() => void)[] = [];
+  /** Downloads of this device's own files waiting for a place. */
+  readonly #ownSlotWaiters: (() => void)[] = [];
   /** Each other file as last taken in, by path in the devices folder. */
   readonly #takenIn: TakenInFiles;
   readonly #toSend = new Set<string>();
@@ -252,6 +268,8 @@ export class RecordsCopy implements DevicesCopy {
       });
     this.#downloadMs = options.downloadMs ?? DOWNLOAD_MS;
     this.#downloadsAtOnce = options.downloadsAtOnce ?? DOWNLOADS_AT_ONCE;
+    this.#ownDownloadsAtOnce =
+      options.ownDownloadsAtOnce ?? OWN_DOWNLOADS_AT_ONCE;
     this.#folderMs = options.folderMs ?? FOLDER_MS;
     this.#gate = options.gate ?? new FolderGate();
     this.#isKept =
@@ -305,10 +323,12 @@ export class RecordsCopy implements DevicesCopy {
     return this.#gate.isShut;
   }
 
-  /** The groups with a file being downloaded. */
+  /** The groups with a file being downloaded, or whose download failed and is asked for again at a later look. */
   get downloadingGroups(): Set<string> {
     return new Set(
-      [...this.#downloads.keys()].map((file) => file.split("/")[0] ?? ""),
+      [...this.#downloads.keys(), ...this.#notDownloaded].map(
+        (file) => file.split("/")[0] ?? "",
+      ),
     );
   }
 
@@ -483,6 +503,7 @@ export class RecordsCopy implements DevicesCopy {
       );
       this.#positions.deleteUnder(`${group}/`);
       this.#takenIn.deleteUnder(`${group}/`);
+      this.#forgetNotDownloaded(group);
       return true;
     });
   }
@@ -647,7 +668,10 @@ export class RecordsCopy implements DevicesCopy {
     this.#steadyTimers.clear();
     this.#toSend.clear();
     this.#listeners.clear();
-    for (const waiter of this.#slotWaiters.splice(0)) {
+    for (const waiter of [
+      ...this.#slotWaiters.splice(0),
+      ...this.#ownSlotWaiters.splice(0),
+    ]) {
       waiter();
     }
   }
@@ -773,6 +797,14 @@ export class RecordsCopy implements DevicesCopy {
     return undefined;
   }
 
+  #forgetNotDownloaded(group: string): void {
+    for (const file of this.#notDownloaded) {
+      if (file.startsWith(`${group}/`)) {
+        this.#notDownloaded.delete(file);
+      }
+    }
+  }
+
   /** Whether a file is one of this device's own, which only sending writes in the folder. */
   #isOwnFile(group: string, kind: CopiedKind, name: string): boolean {
     return this.#layout.writesIn(group) && kind.isOwn(name);
@@ -780,9 +812,10 @@ export class RecordsCopy implements DevicesCopy {
 
   /**
    * Downloads a file kept by name only, then takes it in. A file asked for
-   * again while its download is under way joins it. Other devices' files
-   * take one of a few places, each for at most the download time; this
-   * device's go at once, since a store waits to open on them.
+   * again while its download is under way joins it. Each download takes one
+   * of a few places for at most the download time: other devices' files
+   * and this device's take places apart, so a store waiting to open on its
+   * own file never waits behind other devices'.
    */
   #fetch(file: string): Promise<void> {
     let download = this.#downloads.get(file);
@@ -801,10 +834,18 @@ export class RecordsCopy implements DevicesCopy {
       found !== undefined &&
       (found.kind.mode ?? "lines") !== "once" &&
       this.#isOwnFile(found.group, found.kind, found.name);
-    if (!own) {
-      while (this.#downloading >= this.#downloadsAtOnce && !this.#closed) {
-        await new Promise<void>((resolve) => this.#slotWaiters.push(resolve));
-      }
+    const waiters = own ? this.#ownSlotWaiters : this.#slotWaiters;
+    while (
+      (own
+        ? this.#ownDownloading >= this.#ownDownloadsAtOnce
+        : this.#downloading >= this.#downloadsAtOnce) &&
+      !this.#closed
+    ) {
+      await new Promise<void>((resolve) => waiters.push(resolve));
+    }
+    if (own) {
+      this.#ownDownloading += 1;
+    } else {
       this.#downloading += 1;
     }
     try {
@@ -817,17 +858,21 @@ export class RecordsCopy implements DevicesCopy {
         async () => {
           await this.#download(from);
           this.#fetchedAt.set(file, Date.now());
+          this.#notDownloaded.delete(file);
         },
         this.#downloadMs,
       );
     } catch (error) {
+      this.#notDownloaded.add(file);
       this.#report(error, file);
       return;
     } finally {
-      if (!own) {
+      if (own) {
+        this.#ownDownloading -= 1;
+      } else {
         this.#downloading -= 1;
-        this.#slotWaiters.shift()?.();
       }
+      waiters.shift()?.();
     }
     if (found) {
       // The whole group, so a group that waited on this file is placed once
@@ -908,6 +953,9 @@ export class RecordsCopy implements DevicesCopy {
         }
       }
       behind ||= groupBehind;
+      if (!groupBehind) {
+        this.#forgetNotDownloaded(group);
+      }
       await this.#layout.lookedAt?.(group, groupBehind);
     }
     this.#tell(changed);
@@ -922,6 +970,11 @@ export class RecordsCopy implements DevicesCopy {
   async #followRemovals(listed: ReadonlySet<string>): Promise<void> {
     if (listed.size === 0) {
       return;
+    }
+    for (const file of this.#notDownloaded) {
+      if (!listed.has(file.split("/")[0] ?? "")) {
+        this.#notDownloaded.delete(file);
+      }
     }
     for (const group of (await namesIn(this.localDir)) ?? []) {
       if (

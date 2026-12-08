@@ -798,12 +798,14 @@ describe("the copier, through main's client", () => {
           fs.existsSync(dataDir("devices", DEVICE_A, "tab-groups.json")),
         ).toBe(true);
       },
-      { timeout: 5000 },
+      // The system's file watch, not the copier, sets the pace: under a
+      // full suite's load its notice takes seconds.
+      { timeout: 15_000 },
     );
     expect(read(dataDir("devices", DEVICE_A, "tab-groups.json"))).toBe(
       read(own),
     );
-  });
+  }, 20_000);
 
   it("never brings back the lines a rewrite here took out of this device's file", async () => {
     const { client } = copierAndClient();

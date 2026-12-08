@@ -111,7 +111,17 @@ export class CopierClient implements DevicesCopy {
     });
   }
 
-  /** Ends the copier at once and starts no other: the quit, which never waits on it. */
+  /**
+   * Gives the copier at most `waitMs` to send what this device wrote and it
+   * has not (the quit's own last records), then ends it: what is left is
+   * sent by the next launch.
+   */
+  async flushThenStop(waitMs: number): Promise<void> {
+    await this.#call({ op: "flush", waitMs }, waitMs).catch(() => undefined);
+    this.stop();
+  }
+
+  /** Ends the copier at once and starts no other. */
   stop(): void {
     this.#stopped = true;
     clearTimeout(this.#restartTimer);

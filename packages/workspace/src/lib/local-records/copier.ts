@@ -54,13 +54,17 @@ import {
  */
 
 export interface CopierOptions {
-  /** The workspace's own `workspace.db`, opened by this process; none keeps the rows in memory. */
-  database?: DatabaseSync;
+  /** Opens the workspace's own `workspace.db` in this process, tried again until it opens; none keeps the rows in memory. */
+  database?: () => DatabaseSync;
+  /** How long to wait before opening the database again, one after another; for tests. */
+  databaseRetryMs?: readonly number[];
   /** Downloads a file kept by name only; by the start's `downloader` or a read by default. */
   download?: (file: string) => Promise<void>;
   isKeptByNameOnly?: (file: string, stats: fs.Stats) => boolean;
   /** How often the whole workspace folder is looked at for what a watch missed. */
   lookEveryMs?: number;
+  /** How often the local copy is gone over for this device's files not yet sent. */
+  passEveryMs?: number;
   onError?: (error: unknown) => void;
   sendDelayMs?: number;
   /** How long a file written once goes unchanged before it is sent. */
@@ -70,6 +74,8 @@ export interface CopierOptions {
 }
 
 const LOOK_EVERY_MS = ms("5 minutes");
+/** How often the local copy is gone over for this device's files not yet sent. */
+const PASS_EVERY_MS = ms("30 seconds");
 /** A look main asks for comes at most this often. */
 const ASKED_LOOK_MS = ms("10 seconds");
 const WATCH_SETTLE_MS = ms("1 second");
@@ -101,11 +107,15 @@ export function runCopier(
   const folderChats = path.join(start.folderDataDir, "chats");
   const onError = options.onError ?? (() => undefined);
   const rows = options.database
-    ? rowsInDatabase(options.database, onError)
+    ? rowsInDatabase(options.database, onError, options.databaseRetryMs)
     : {
+        close: () => undefined,
         positions: rowsInMemory<SentPosition>(),
+        ready: Promise.resolve(),
         takenIn: rowsInMemory<TakenInFile>(),
       };
+  /** Whether the rows are read: until then the copier neither sends nor takes in, so nothing reads them as empty. */
+  let rowsRead = false;
   const gate = new FolderGate();
   const isKept =
     options.isKeptByNameOnly ??
@@ -242,6 +252,12 @@ export function runCopier(
       case "fetched":
         await devices.fetched();
         return undefined;
+      case "flush":
+        await within(
+          Promise.all([devices.sendChanged(), chats.sendChanged()]),
+          call.waitMs,
+        );
+        return undefined;
       case "settled":
         await started;
         // A chat whose removal waited on a download is taken out once it is here.
@@ -262,32 +278,38 @@ export function runCopier(
     }
     switch (message.t) {
       case "wrote":
-        devices.wrote(message.file);
+        void rows.ready.then(() => {
+          devices.wrote(message.file);
+        });
         break;
       case "call":
-        answer(message.call).then(
-          (value) => {
-            channel.send({ id: message.id, t: "answer", value });
-          },
-          (error: unknown) => {
-            channel.send({
-              error: error instanceof Error ? error.message : String(error),
-              id: message.id,
-              t: "answer",
-            });
-          },
-        );
+        rows.ready
+          .then(() => answer(message.call))
+          .then(
+            (value) => {
+              channel.send({ id: message.id, t: "answer", value });
+            },
+            (error: unknown) => {
+              channel.send({
+                error: error instanceof Error ? error.message : String(error),
+                id: message.id,
+                t: "answer",
+              });
+            },
+          );
         break;
       case "trashed":
-        void removeTrashed();
+        void rows.ready.then(removeTrashed).catch(onError);
         break;
       case "putBack":
-        void chats
-          .putBackGroup(message.chat, local.trashedFromFolderDir)
+        void rows.ready
+          .then(() =>
+            chats.putBackGroup(message.chat, local.trashedFromFolderDir),
+          )
           .catch(onError);
         break;
       case "look":
-        if (Date.now() - lastLook >= ASKED_LOOK_MS) {
+        if (rowsRead && Date.now() - lastLook >= ASKED_LOOK_MS) {
           void lookAtAll().catch(onError);
         }
         break;
@@ -312,26 +334,37 @@ export function runCopier(
   if (options.watch ?? true) {
     stops.push(
       watchGroups(folderDevices, (groups) => {
-        if (groups.size > 0) {
+        if (rowsRead && groups.size > 0) {
           void devices.takeIn(DEVICES_KINDS).catch(() => undefined);
         }
       }),
       watchGroups(folderChats, (groups) => {
-        for (const chat of groups) {
+        for (const chat of rowsRead ? groups : []) {
           void chats.takeInGroup(chat).catch(() => undefined);
         }
       }),
       watchGroups(local.chatsDir, (groups) => {
-        for (const chat of groups) {
+        for (const chat of rowsRead ? groups : []) {
           void chats.sendGroup(chat).catch(() => undefined);
         }
       }),
     );
   }
   const looking = setInterval(() => {
-    void lookAtAll().catch(onError);
+    if (rowsRead) {
+      void lookAtAll().catch(onError);
+    }
   }, options.lookEveryMs ?? LOOK_EVERY_MS);
   looking.unref();
+  // What a watch on the local copy missed, or a platform whose watch of a
+  // folder and everything under it is not to be relied on.
+  const passing = setInterval(() => {
+    if (rowsRead) {
+      void devices.sendChanged().catch(onError);
+      void chats.sendChanged().catch(onError);
+    }
+  }, options.passEveryMs ?? PASS_EVERY_MS);
+  passing.unref();
 
   const statusNow = async (): Promise<CopyStatus> => {
     const devicesWaiting = devices.waiting;
@@ -368,7 +401,11 @@ export function runCopier(
   }, STATUS_EVERY_MS);
   statusTimer.unref();
 
-  started = removeTrashed()
+  started = rows.ready
+    .then(() => {
+      rowsRead = true;
+      return removeTrashed();
+    })
     .then(async () => {
       lastLook = Date.now();
       await Promise.all([devices.start(), chats.start()]);
@@ -394,12 +431,14 @@ export function runCopier(
     close: () => {
       closed = true;
       clearInterval(looking);
+      clearInterval(passing);
       clearInterval(statusTimer);
       for (const stop of stops) {
         stop();
       }
       devices.close();
       chats.close();
+      rows.close();
     },
     devices,
     status: async () => {
@@ -472,4 +511,20 @@ function requestDownload(
       await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_POLL_MS));
     }
   };
+}
+
+/** What `promise` answers within `waitMs`, or undefined past it. */
+async function within<T>(
+  promise: Promise<T>,
+  waitMs: number,
+): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), Math.max(0, waitMs));
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

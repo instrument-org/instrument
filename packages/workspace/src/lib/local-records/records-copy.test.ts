@@ -339,6 +339,24 @@ describe("taking in", () => {
     expect(read(folder(`${DEVICE_A}/status.json`))).toBe('{"state":"awake"}');
   });
 
+  it("sends what was written here with no word of it, at a look or a pass over the local copy", async () => {
+    const { copy } = computer();
+    write(local(OWN), line(DEVICE_A, 0, "a"));
+    copy.wrote(OWN);
+    await copy.settled();
+
+    fs.appendFileSync(local(OWN), line(DEVICE_A, 1, "b"));
+    await copy.takeIn([BOOKMARKS]);
+    await copy.settled();
+    expect(read(folder(OWN))).toBe(
+      line(DEVICE_A, 0, "a") + line(DEVICE_A, 1, "b"),
+    );
+
+    fs.appendFileSync(local(OWN), line(DEVICE_A, 2, "c"));
+    await copy.sendChanged();
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+  });
+
   it("leaves a whole file of this device's the folder has none of to its writer", async () => {
     const { copy } = computer({ kinds: DEVICES_KINDS });
 

@@ -34,6 +34,8 @@ const CallSchema = z.discriminatedUnion("op", [
     waitMs: z.number(),
   }),
   z.object({ op: z.literal("fetched") }),
+  /** Sends what this device wrote and the copier has not, for at most `waitMs`: the quit's last word. */
+  z.object({ op: z.literal("flush"), waitMs: z.number() }),
   z.object({ op: z.literal("settled") }),
 ]);
 export type CopierCall = z.output<typeof CallSchema>;

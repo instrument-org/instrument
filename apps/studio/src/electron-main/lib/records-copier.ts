@@ -23,8 +23,8 @@ function recordsCopierPath(): string {
  * in a process of its own, run as Node by this executable: on macOS
  * through its launcher, so a read of a file iCloud evicted fails at once
  * rather than waiting on the download, and the launcher asks for the
- * download. Started again whenever it ends; `stop` ends it at the quit
- * without waiting.
+ * download. Started again whenever it ends; `flushThenStop` ends it at the
+ * quit after at most a moment's sending.
  */
 export function startRecordsCopier({
   deviceId,

@@ -141,6 +141,8 @@ import {
  * does not spend the watcher's budget as well.
  */
 const QUIT_TEARDOWN_SLACK_MS = ms("2 seconds");
+/** How long the records copier gets at the quit to send what was just written. */
+const QUIT_FLUSH_MS = ms("1 second");
 // Killing background processes is the slowest step, and its bound is derived
 // rather than restated here: a hand-picked number would go quietly wrong the
 // next time the termination grace moves. A logout or shutdown waits on it too,
@@ -150,7 +152,8 @@ const QUIT_TEARDOWN_MS =
   FINISH_BEFORE_LEAVING_MS +
   BROWSER_SESSIONS_CLOSE_MS +
   BACKGROUND_PROCESS_TEARDOWN_MS +
-  QUIT_TEARDOWN_SLACK_MS;
+  QUIT_TEARDOWN_SLACK_MS +
+  QUIT_FLUSH_MS;
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
 const UNPACKAGED_SYSTEM_SKILLS_DIR = path.resolve(
@@ -531,10 +534,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
               captureServerException(error);
             });
           // The workspace's records are on this computer already, and the
-          // next launch's copier sends what this one had not: it is never
-          // waited on, since a read the sync service holds up would hold
-          // up the quit.
-          recordsCopier.stop();
+          // next launch's copier sends what this one had not, so the copier
+          // gets a moment to send what was just written and is then ended:
+          // a write the sync service holds up never holds up the quit.
+          await recordsCopier.flushThenStop(QUIT_FLUSH_MS);
         }),
       },
       delays: {

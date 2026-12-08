@@ -2,7 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DatabaseSync } from "node:sqlite";
+
 import { withTempDir } from "../../test/helpers/temp-dir";
+import { openWorkspaceDb } from "../workspace-db";
 import { recordLine } from "../records/record";
 import { DEVICE_A, DEVICE_B, header, sessionId } from "../records/test-records";
 import { openSyncedStore } from "../synced-store/synced-store";
@@ -378,6 +381,41 @@ describe("the copier, through main's client", () => {
         path.join(local().chatsDir, "2026-12-01-another-chat-2abc"),
       ),
     ).toBe(true);
+  });
+
+  it("sends at a quit what this device wrote a moment before", async () => {
+    const log = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    write(path.join(local().chatsDir, CHAT, log), logLine(0));
+    const { client } = copierAndClient();
+    await client.settled();
+    // Written as the quit begins, before any watch could say so.
+    fs.appendFileSync(path.join(local().chatsDir, CHAT, log), logLine(1));
+
+    await client.flushThenStop(1000);
+
+    expect(read(dataDir("chats", CHAT, log))).toBe(logLine(0) + logLine(1));
+  });
+
+  it("sends and takes in nothing until its rows can be read", async () => {
+    const file = path.join(machineDir(), "workspace.db");
+    openWorkspaceDb(file).database.close();
+    // Another process holds the database as the copier starts.
+    const holder = new DatabaseSync(file);
+    holder.exec("BEGIN EXCLUSIVE");
+    const log = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    write(path.join(local().chatsDir, CHAT, log), logLine(0));
+    const { client } = copierAndClient({
+      database: () => openWorkspaceDb(file).database,
+      databaseRetryMs: [100],
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(fs.existsSync(dataDir("chats", CHAT, log))).toBe(false);
+
+    holder.exec("COMMIT");
+    holder.close();
+    await client.settled();
+    expect(read(dataDir("chats", CHAT, log))).toBe(logLine(0));
   });
 
   it("starts the copier again when it ends, failing what was asked of the one that ended", async () => {

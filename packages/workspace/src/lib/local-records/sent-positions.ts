@@ -272,29 +272,66 @@ export function workspaceTakenIn(): TakenInFiles {
   );
 }
 
+/** How long the copier waits before trying its tables again, one after another, the last repeated. */
+const TABLES_RETRY_MS = [1000, 2000, 5000, 10_000, 30_000];
+
 /**
- * The rows of a `workspace.db` the copier opened itself, in its own
- * process: none kept (in memory only) where the tables could not be made.
+ * The rows of a `workspace.db` the copier opens itself, in its own
+ * process. Opening it and making the tables are tried again, waiting
+ * longer each time, until they work (another process may hold the file a
+ * while at launch); `ready` answers then, and the copier does nothing that
+ * reads a row before it, since rows read from memory meanwhile would say
+ * nothing was ever sent or taken in.
  */
 export function rowsInDatabase(
-  database: DatabaseSync,
+  open: () => DatabaseSync,
   report: (error: Error) => void,
-): { positions: SentPositions; takenIn: TakenInFiles } {
+  retryMs: readonly number[] = TABLES_RETRY_MS,
+): {
+  close(): void;
+  positions: SentPositions;
+  ready: Promise<void>;
+  takenIn: TakenInFiles;
+} {
   let made: Tables | undefined;
-  try {
-    made = setUpTables(database);
-  } catch (error) {
-    report(
-      new Error("The local copy's tables could not be made", { cause: error }),
-    );
-  }
+  let database: DatabaseSync | undefined;
+  let closed = false;
+  const ready = (async () => {
+    for (let attempt = 0; !closed; attempt++) {
+      try {
+        database ??= open();
+        made = setUpTables(database);
+        return;
+      } catch (error) {
+        if (attempt === 0) {
+          report(
+            new Error("The local copy's tables could not be made yet", {
+              cause: error,
+            }),
+          );
+        }
+      }
+      await new Promise((resolve) => {
+        setTimeout(
+          resolve,
+          retryMs[Math.min(attempt, retryMs.length - 1)] ?? 1000,
+        );
+      });
+    }
+  })();
   return {
+    close: () => {
+      closed = true;
+      made = undefined;
+      database?.close();
+    },
     positions: rowsOf(
       () => made?.sent,
       report,
       POSITION.toRow,
       POSITION.toValues,
     ),
+    ready,
     takenIn: rowsOf(
       () => made?.takenIn,
       report,

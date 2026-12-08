@@ -99,7 +99,11 @@ describe("an agent never makes a tab group", () => {
     ["chat alone, working page", [chatTab()], AGENT],
     ["chat on the left, a right side", [chatTab(), page("a", G, 1)], SHOWN],
     ["chat on the left, a New Tab right", [chatTab(), blank("b", G, 1)], SHOWN],
-    ["chat on the right, shown", [page("a"), chatTab(G, 1)], SHOWN],
+    [
+      "chat on the right, shown behind the tab the person is in",
+      [page("a"), chatTab(G, 1)],
+      { ...SHOWN, behind: true },
+    ],
     ["chat on the right, working page", [page("a"), chatTab(G, 1)], AGENT],
     [
       "another group beside, up or not",

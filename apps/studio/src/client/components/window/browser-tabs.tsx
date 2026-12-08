@@ -673,17 +673,18 @@ export function BrowserTabs({
           ...(openedBy === undefined ? {} : { openedBy }),
           ...(url ? { url } : {}),
         });
+        if (placed === undefined || "unopened" in placed) {
+          return undefined;
+        }
         // A tab already showing the page comes up instead; a link to a
         // passage scrolls it there again.
-        if (placed && placed.id !== id && url && hasTextDirective(url)) {
+        if (placed.id !== id && url && hasTextDirective(url)) {
           void getGuest(browserTargetOf(placed.id))?.load(url).catch(noop);
         }
-        return (
-          placed && {
-            front: placed.front,
-            id: StoreId.TabSchema.parse(placed.id),
-          }
-        );
+        return {
+          front: placed.front,
+          id: StoreId.TabSchema.parse(placed.id),
+        };
       },
       openForAnotherWindow: (url, into) => {
         const id = StoreId.newTabId();

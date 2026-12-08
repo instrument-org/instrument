@@ -137,6 +137,36 @@ export function tabPlace(
 }
 
 /**
+ * Why `window show` opened nothing: the user is working on the side across
+ * from this chat, named with the tab up there, where a tab opened would wait
+ * behind theirs. Says the way a reply gives them in instead, by what was to
+ * be shown, and the command that opens it there anyway. A layout that does
+ * not say the side leaves it unnamed.
+ */
+export function notOpenedBehind(
+  layout: LayoutSnapshot | undefined,
+  { again, shows }: { again: string; shows: "file" | "folder" | "link" },
+): string {
+  const chatSide =
+    layout?.sides.findIndex(({ tabs }) => tabs.some((tab) => tab.isThisChat)) ??
+    -1;
+  const side = chatSide === -1 ? undefined : chatSide === 1 ? 0 : 1;
+  const up =
+    side === undefined
+      ? undefined
+      : layout?.sides[side]?.tabs.find((tab) => tab.isUp);
+  const where =
+    side === undefined || up === undefined
+      ? "the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen"
+      : `the user is working on the ${SIDE_NAMES[side]} side, in ${layoutTabName(up)}, and a tab opened there would wait behind it unseen`;
+  const wayIn =
+    shows === "link"
+      ? "Link it in your reply and they open it from there."
+      : `Put the ${shows} in your reply's files fence and they open it from there.`;
+  return `Not opened: ${where}. ${wayIn} To open it behind their tab anyway: ${again}`;
+}
+
+/**
  * A group that is this chat and nothing else but unwritten new chats:
  * nothing to say until it had something.
  */

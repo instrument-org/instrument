@@ -2019,6 +2019,70 @@ describe("an agent naming a tab on an HTML file", () => {
   });
 });
 
+describe("what a chat shows on the side the person is working on", () => {
+  const CHAT = ChatIdSchema.parse("2026-12-08-trip");
+  const ITINERARY = "/Users/mac-user/trip/itinerary.pdf";
+  const open = {
+    kind: "open",
+    show: true,
+    target: { kind: "path", path: ITINERARY },
+  } as const;
+
+  /** The person's keyboard on the right side, across from the chat's tab. */
+  function windowWorkedInOnTheRight() {
+    const window = windowOnTwoSides();
+    act(() => {
+      window.result.current.change("selectTab", RIGHT_UP);
+    });
+    const tabs = () =>
+      window.store
+        .get(windowTabsAtom)
+        .tabs.filter((tab) => tab.group === GROUP)
+        .map((tab) => tab.id);
+    return { before: tabs(), tabs };
+  }
+
+  const answerFrom = async (
+    action: WindowTabRequest["action"],
+    requestId: string,
+  ) => {
+    agent.ask({ action, chatId: CHAT, chatTab: CHAT_TAB, requestId });
+    await waitFor(() => {
+      expect(tabDone).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId }),
+      );
+    });
+    return tabDone.mock.calls
+      .map(([answer]: unknown[]) => answer)
+      .find(
+        (answer) =>
+          typeof answer === "object" &&
+          answer !== null &&
+          "requestId" in answer &&
+          answer.requestId === requestId,
+      );
+  };
+
+  it.each<[string, WindowTabRequest["action"]]>([
+    ["a file it shows", open],
+    ["a file its reply hands over", { kind: "handOver", path: ITINERARY }],
+  ])("opens no tab for %s", async (_label, action) => {
+    const { before, tabs } = windowWorkedInOnTheRight();
+    expect(await answerFrom(action, "w1")).toEqual({
+      requestId: "w1",
+      unopened: true,
+    });
+    expect(tabs()).toEqual(before);
+  });
+
+  it("opens the file behind their tab when asked to", async () => {
+    const { before, tabs } = windowWorkedInOnTheRight();
+    const answer = await answerFrom({ ...open, behind: true }, "w2");
+    expect(answer).toMatchObject({ behind: true });
+    expect(tabs()).toHaveLength(before.length + 1);
+  });
+});
+
 // The one rule for plain clicks (`clickPlaceOf`), read through the window's
 // openers the way each surface asks them: a chat names itself, every other
 // screen names the tab it was clicked in (`tab`). The surface is up on the

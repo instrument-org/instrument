@@ -655,7 +655,7 @@ export function useWindowTabs() {
         id: newScreenId(),
         ...(openedBy === undefined ? {} : { openedBy }),
       });
-      if (shown === undefined) {
+      if (shown === undefined || "unopened" in shown) {
         return undefined;
       }
       const walked =
@@ -672,14 +672,52 @@ export function useWindowTabs() {
       return { front: shown.front, id: shown.id };
     },
     /**
+     * A screen a chat's agent opens beside the chat's tab, always a tab of
+     * its own (`agentPlacementOf`). Answers the tab and whether it is up on
+     * its side, or `unopened` where what it shows would wait behind the tab
+     * the person is working in; nothing for a chat's tab no group has.
+     */
+    openAgentScreenBeside: (
+      to: string,
+      {
+        openedBy,
+        ...ask
+      }: Pick<BesideAsk, "behind" | "chatTab" | "isOnScreen" | "isShown"> & {
+        openedBy: ChatId | undefined;
+      },
+    ): undefined | { front: boolean; id: string } | { unopened: true } => {
+      const href = openLinkAddress(to);
+      if (href === undefined) {
+        return undefined;
+      }
+      const opened = run("openScreenBesideChat", {
+        ask,
+        href,
+        id: newScreenId(),
+        ...(openedBy === undefined ? {} : { openedBy }),
+      });
+      return opened === undefined || "unopened" in opened
+        ? opened
+        : { front: opened.front, id: opened.id };
+    },
+    /**
      * A file a chat's reply handed over, beside the chat's tab
      * (`handOverBesideChat`): the group's tab showing it brought up, or a
-     * tab of the agent's own. Nothing for a chat's tab no group has.
+     * tab of the agent's own, or `unopened` where that tab would wait behind
+     * the tab the person is working in. Nothing for a chat's tab no group
+     * has.
      */
     handOverBeside: (
       to: string,
-      { chatTab, openedBy }: { chatTab: string; openedBy: ChatId },
-    ): undefined | { front: boolean; id: string; isNew: boolean } => {
+      {
+        chatTab,
+        isOnScreen,
+        openedBy,
+      }: { chatTab: string; isOnScreen: boolean; openedBy: ChatId },
+    ):
+      | undefined
+      | { front: boolean; id: string; isNew: boolean }
+      | { unopened: true } => {
       const href = openLinkAddress(to);
       if (href === undefined) {
         return undefined;
@@ -688,6 +726,7 @@ export function useWindowTabs() {
         chatTab,
         href,
         id: newScreenId(),
+        isOnScreen,
         openedBy,
       });
     },

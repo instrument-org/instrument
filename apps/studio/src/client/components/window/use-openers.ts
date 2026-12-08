@@ -1506,23 +1506,29 @@ export function useOpeners({
               : `nothing this window can show is at ${target.path}.`,
         };
       }
-      const opened = windowTabs.openScreenBeside(href, {
+      const opened = windowTabs.openAgentScreenBeside(href, {
+        ...(action.behind === true ? { behind: true } : {}),
         chatTab: place.after,
+        isOnScreen: place.group === windowTabs.groupOnScreen,
         isShown: action.show,
         openedBy: chat,
       });
+      if (opened === undefined) {
+        return { error: "the window did not open a tab." };
+      }
+      if ("unopened" in opened) {
+        return opened;
+      }
       // A page's file has its page opened at once, for an agent to drive
       // as it drives any page tab.
-      return opened
-        ? {
-            behind: !opened.front,
-            made: opened.id,
-            ...agentAnswerOf(
-              opened.id,
-              agentPageOf({ href, id: opened.id, kind: "screen" }),
-            ),
-          }
-        : { error: "the window did not open a tab." };
+      return {
+        behind: !opened.front,
+        made: opened.id,
+        ...agentAnswerOf(
+          opened.id,
+          agentPageOf({ href, id: opened.id, kind: "screen" }),
+        ),
+      };
     }
     if (action.kind === "handOver") {
       // Only beside a chat's tab in this window; a chat open nowhere here
@@ -1537,11 +1543,15 @@ export function useOpeners({
           ? undefined
           : windowTabs.handOverBeside(href, {
               chatTab: place.after,
+              isOnScreen: place.group === windowTabs.groupOnScreen,
               openedBy: chat,
             });
-      return opened
-        ? { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) }
-        : { error: "the window did not open a tab." };
+      if (opened === undefined) {
+        return { error: "the window did not open a tab." };
+      }
+      return "unopened" in opened
+        ? opened
+        : { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) };
     }
     if (action.kind === "groupTabs" || action.kind === "moveTabs") {
       const missing = action.tabIds.filter(

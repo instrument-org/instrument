@@ -158,7 +158,13 @@ async function answerInMain(
   }
   const made = { id: StoreId.newTabId(), now: Date.now() };
   const placeOpen = () =>
-    agentPageOpen(keptGroupsTabs(), groupsWorkedInBy(chat), request, made);
+    agentPageOpen(
+      keptGroupsTabs(),
+      groupsWorkedInBy(chat),
+      request,
+      made,
+      isGroupUpOpen,
+    );
   let open = placeOpen();
   if (
     open === undefined &&
@@ -207,6 +213,10 @@ async function answerInMain(
     ) as TabOpValue<"openPageBesideChat">;
     if (placed === undefined) {
       return { error: "the window did not open a tab." };
+    }
+    // No tab was kept, so no guest was made for one (`applyTabAsk`).
+    if ("unopened" in placed) {
+      return placed;
     }
     tabId = placed.id;
     behind = !placed.front;

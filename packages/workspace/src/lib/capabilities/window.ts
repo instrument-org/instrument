@@ -27,6 +27,7 @@ import {
 } from "../../schemas/window-tab";
 import {
   layoutTabName,
+  notOpenedBehind,
   showingLine,
   tabPlace,
 } from "../../model-text/notes/group-layout-model-text";
@@ -588,11 +589,15 @@ export const windowShow = defineCapability({
       description:
         "A tab group, by its id or name, to open each in, without the window switching to it.",
     }),
+    behind: z.boolean().default(false).meta({
+      description:
+        "Open each even while the user is working on the side it opens on, hidden behind their tab.",
+    }),
   }),
   name: "window.show",
   output: Outcomes,
   render: renderOutcomes,
-  async run({ group, into, targets }, ctx) {
+  async run({ behind, group, into, targets }, ctx) {
     if (into !== undefined) {
       return noteShownPages([await replace(into, targets, ctx)], ctx);
     }
@@ -608,12 +613,12 @@ export const windowShow = defineCapability({
     // file or folder opens in a tab of its own.
     const outcomes: Outcome[] = [];
     for (const arg of targets) {
-      outcomes.push(await showOne(idOf(arg), ctx, inGroup));
+      outcomes.push(await showOne(idOf(arg), ctx, { behind, inGroup }));
     }
     return noteShownPages(outcomes, ctx);
   },
   summary:
-    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed; a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in. With --group, what opens goes into that group and the window stays where it is.",
+    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and opens nothing while the user is working on the side it would open on, unless --behind; a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in. With --group, what opens goes into that group and the window stays where it is.",
   surfaces: {
     cli: {
       flagNames: { into: "in" },
@@ -655,7 +660,7 @@ async function noteShownPages(
 async function showOne(
   arg: string,
   ctx: CapabilityContext,
-  inGroup?: LayoutSnapshot,
+  { behind, inGroup }: { behind: boolean; inGroup: LayoutSnapshot | undefined },
 ): Promise<Outcome> {
   // Only the user switches the window to a group: one switched by a chat
   // working out of sight takes the screen from what they are doing.
@@ -697,6 +702,7 @@ async function showOne(
   }
   const answer = await ask(
     {
+      ...(behind ? { behind } : {}),
       kind: "open",
       show: true,
       target,
@@ -706,6 +712,22 @@ async function showOne(
   );
   if (answer?.error) {
     return { failed: true, said: answer.error, target: arg };
+  }
+  if (answer?.unopened) {
+    const listed = await ask({ kind: "list" }, ctx);
+    return {
+      failed: true,
+      said: notOpenedBehind(listed?.read?.layout, {
+        again: `${NAME} show ${shellWord(arg)} --behind`,
+        shows:
+          target.kind !== "path"
+            ? "link"
+            : target.path.endsWith("/")
+              ? "folder"
+              : "file",
+      }),
+      target: arg,
+    };
   }
   const tabId = answer?.tabId;
   noteOpenedPage(answer?.targetId ?? tabId);
@@ -731,6 +753,13 @@ async function showOne(
     ...(tabId ? { tab: tabId } : {}),
     target: arg,
   };
+}
+
+/** An argument as a command line takes it back: as it is, or in single quotes where the shell would read it apart. */
+function shellWord(arg: string): string {
+  return /^[\w@%+=:,./~-]+$/.test(arg)
+    ? arg
+    : `'${arg.replaceAll("'", String.raw`'\''`)}'`;
 }
 
 /**

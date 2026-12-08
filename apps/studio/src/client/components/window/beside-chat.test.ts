@@ -148,10 +148,28 @@ describe("where an agent's open from its chat lands", () => {
       { after: "mine", front: false, kind: "insert", side: 1 },
     ],
     [
-      "B: with the keyboard in the right side, behind",
+      "B: with the keyboard in the right side, what it shows opens nowhere",
       windowOf([chatTab, page("a", 1), page("b", 1)], "b", "chat"),
       SHOWN,
+      { kind: "none" },
+    ],
+    [
+      "B: with the keyboard in the right side, behind when asked",
+      windowOf([chatTab, page("a", 1), page("b", 1)], "b", "chat"),
+      { ...SHOWN, behind: true },
       { after: "b", front: false, kind: "insert", side: 1 },
+    ],
+    [
+      "B: with the keyboard in the right side of a group not on screen, behind",
+      windowOf([chatTab, page("a", 1), page("b", 1)], "b", "chat"),
+      { ...SHOWN, isOnScreen: false },
+      { after: "b", front: false, kind: "insert", side: 1 },
+    ],
+    [
+      "B: with the keyboard in the right side, what it shows after its last page opens nowhere",
+      windowOf([chatTab, page("mine", 1, CHAT), page("b", 1)], "b", "chat"),
+      { ...SHOWN, previous: "mine" },
+      { kind: "none" },
     ],
     [
       "B: a New Tab beside another tab on the right is in use",
@@ -166,9 +184,15 @@ describe("where an agent's open from its chat lands", () => {
       { after: "a", front: true, kind: "insert", side: 0 },
     ],
     [
-      "C: with the keyboard on the left, behind",
+      "C: with the keyboard on the left, what it shows opens nowhere",
       windowOf([page("a"), onRight(chatTab)], "a", "chat"),
       SHOWN,
+      { kind: "none" },
+    ],
+    [
+      "C: with the keyboard on the left, a page it opens to work in waits behind",
+      windowOf([page("a"), onRight(chatTab)], "a", "chat"),
+      AGENT,
       { after: "a", front: false, kind: "insert", side: 0 },
     ],
     [
@@ -305,6 +329,13 @@ describe("opening beside a chat", () => {
     expect(right?.up).toBe("opened");
     expect(right?.tabs).toHaveLength(1);
     expect(right?.tabs[0]?.past).toBeUndefined();
+  });
+
+  it("opens no tab for what an agent shows where the person is working", () => {
+    const before = windowOf([chatTab, page("a", 1)], "a", "chat");
+    const { front, id, state } = openBesideChat(before, agentOpened, SHOWN);
+    expect({ front, id }).toEqual({ front: false, id: undefined });
+    expect(state).toBe(before);
   });
 
   it("leaves what the person has up on the left up when an agent's page waits behind", () => {
@@ -832,5 +863,25 @@ describe("a file a reply handed over, opened as the turn ends", () => {
     };
     const opened = hand(windowOf([chatTab, elsewhere], "chat"));
     expect(opened).toMatchObject({ id: "handed", isNew: true });
+  });
+
+  it("opens no tab where the person is working, and still brings up one already showing it", () => {
+    const working = windowOf(
+      [chatTab, onRight(page("other"))],
+      "other",
+      "chat",
+    );
+    expect(hand(working)).toEqual({
+      front: false,
+      id: undefined,
+      isNew: false,
+      state: working,
+    });
+    const mine = onRight({ ...screenAt(REPORT), id: "mine" });
+    const showing = hand(
+      windowOf([chatTab, mine, onRight(page("other"))], "other", "chat"),
+    );
+    expect(showing).toMatchObject({ front: true, id: "mine", isNew: false });
+    expect(groupLayoutOf(showing.state, G).sides[1]?.up).toBe("mine");
   });
 });

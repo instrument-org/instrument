@@ -21,13 +21,16 @@ import {
  * tab's group, never a group of its own. Answers the change that puts it
  * there, which none is for a page that already has its tab; why nothing
  * opens; or undefined for an ask a window answers, as an open of a screen
- * or into a group the agent named that is not its chat's.
+ * or into a group the agent named that is not its chat's. `isOnScreen` says
+ * whether a window has a group up, where the person may be working
+ * (`agentPlacementOf`); every group, where it is left out.
  */
 export function agentPageOpen(
   tabs: readonly WindowTab[],
   isOpen: (group: string) => boolean,
   { action, chatId: chat }: Omit<WindowTabRequest, "requestId">,
   made: { id: StoreId.Tab; now: number },
+  isOnScreen: (group: string) => boolean = () => true,
 ):
   | undefined
   | { error: string }
@@ -60,7 +63,12 @@ export function agentPageOpen(
       command: {
         args: [
           {
-            ask: { chatTab: place.after, isShown: action.show },
+            ask: {
+              ...(action.behind === true ? { behind: true } : {}),
+              chatTab: place.after,
+              isOnScreen: isOnScreen(place.group),
+              isShown: action.show,
+            },
             id: made.id,
             openedAt: made.now,
             ...(chat === undefined ? {} : { openedBy: chat }),

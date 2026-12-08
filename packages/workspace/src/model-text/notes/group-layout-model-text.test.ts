@@ -5,6 +5,7 @@ import {
   groupLayoutModelNote,
   layoutChangesModelNote,
   layoutTabName,
+  notOpenedBehind,
   tabGroupModelNote,
   tabPlace,
 } from "./group-layout-model-text";
@@ -186,6 +187,33 @@ describe("groupLayoutModelNote", () => {
       Your tab group (group_prices):
       you (showing)
       </instrument-system-note>"
+    `);
+  });
+});
+
+describe("notOpenedBehind", () => {
+  const ask = {
+    again: "instrument window show notes.html --behind",
+    shows: "file",
+  } as const;
+
+  it("names the side across from the chat and the tab up there, or neither where the window did not say", () => {
+    // The exact words the model reads, so review shows a change to them.
+    expect({
+      chatOnTheRight: notOpenedBehind(
+        {
+          focused: 0,
+          group: GROUP,
+          sides: [{ tabs: [ZENDESK] }, { tabs: [CHAT] }],
+        },
+        ask,
+      ),
+      unread: notOpenedBehind(undefined, ask),
+    }).toMatchInlineSnapshot(`
+      {
+        "chatOnTheRight": "Not opened: the user is working on the left side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show notes.html --behind",
+        "unread": "Not opened: the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen. Put the file in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show notes.html --behind",
+      }
     `);
   });
 });

@@ -98,6 +98,13 @@ const unchanged = <T>(state: WindowTabs, value: T): Outcome<T> => ({
   value,
 });
 
+/**
+ * What an open beside a chat answers where none opened: what the agent
+ * shows would wait behind the tab the person is working in
+ * (`agentPlacementOf`).
+ */
+const UNOPENED = { unopened: true } as const;
+
 export const TAB_OPS = {
   addPages: plain(addPages),
   closeSide: plain(closeSide),
@@ -132,16 +139,27 @@ export const TAB_OPS = {
   tabToScreen: plain(tabToScreen),
   withGroupOwn: plain(withGroupOwn),
 
-  /** A file a chat's reply handed over, beside the chat's tab (`handOverBesideChat`); nothing for a chat's tab no group has. */
+  /** A file a chat's reply handed over, beside the chat's tab (`handOverBesideChat`); nothing for a chat's tab no group has, and `UNOPENED` where none opened. */
   handOverBeside: (
     state: WindowTabs,
     _context: TabOpContext,
-    ask: { chatTab: string; href: string; id: string; openedBy: ChatId },
-  ): Outcome<undefined | { front: boolean; id: string; isNew: boolean }> => {
+    ask: {
+      chatTab: string;
+      href: string;
+      id: string;
+      isOnScreen?: boolean;
+      openedBy: ChatId;
+    },
+  ): Outcome<
+    undefined | typeof UNOPENED | { front: boolean; id: string; isNew: boolean }
+  > => {
     if (!state.tabs.some((tab) => tab.id === ask.chatTab && tab.group)) {
       return unchanged(state, undefined);
     }
     const placed = handOverBesideChat(state, ask);
+    if (placed.id === undefined) {
+      return unchanged(state, UNOPENED);
+    }
     return {
       state: placed.state,
       value: { front: placed.front, id: placed.id, isNew: placed.isNew },
@@ -231,7 +249,8 @@ export const TAB_OPS = {
   /**
    * A page beside a chat's tab, for the chat's agent or a link pressed in
    * the chat (`openBesideChat`). Answers the tab that shows it and whether
-   * it is up on its side; nothing for a chat's tab no group has.
+   * it is up on its side; nothing for a chat's tab no group has, and
+   * `UNOPENED` where none opened.
    */
   openPageBesideChat: (
     state: WindowTabs,
@@ -243,7 +262,7 @@ export const TAB_OPS = {
       openedBy?: ChatId;
       url?: string;
     },
-  ): Outcome<undefined | { front: boolean; id: string }> => {
+  ): Outcome<undefined | typeof UNOPENED | { front: boolean; id: string }> => {
     const group = state.tabs.find((tab) => tab.id === ask.ask.chatTab)?.group;
     if (group === undefined) {
       return unchanged(state, undefined);
@@ -263,6 +282,9 @@ export const TAB_OPS = {
       },
       ask.ask,
     );
+    if (placed.id === undefined) {
+      return unchanged(state, UNOPENED);
+    }
     return {
       state: placed.state,
       value: { front: placed.front, id: placed.id },
@@ -354,7 +376,8 @@ export const TAB_OPS = {
   /**
    * A screen opened from a chat's tab (`openBesideChat`). Answers the tab
    * that shows it, whether it is up on its side, and the address that tab
-   * stood at before; nothing for a chat's tab no group has.
+   * stood at before; nothing for a chat's tab no group has, and `UNOPENED`
+   * where none opened.
    */
   openScreenBesideChat: (
     state: WindowTabs,
@@ -366,7 +389,9 @@ export const TAB_OPS = {
       openedBy?: ChatId;
     },
   ): Outcome<
-    undefined | { front: boolean; id: string; was: string | undefined }
+    | undefined
+    | typeof UNOPENED
+    | { front: boolean; id: string; was: string | undefined }
   > => {
     const group = state.tabs.find((tab) => tab.id === ask.ask.chatTab)?.group;
     if (group === undefined) {
@@ -383,6 +408,9 @@ export const TAB_OPS = {
       },
       ask.ask,
     );
+    if (placed.id === undefined) {
+      return unchanged(state, UNOPENED);
+    }
     const there = state.tabs.find((tab) => tab.id === placed.id);
     return {
       state: placed.state,

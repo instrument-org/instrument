@@ -9,6 +9,7 @@
     "GOMAXPROCS",
     "INSTRUMENT_EVAL_HOME",
     "PSModuleAnalysisCachePath",
+    "TMPDIR",
     "USERPROFILE",
     "VITEST_MAX_WORKERS"
   ],

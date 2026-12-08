@@ -56,6 +56,11 @@ const chatStates = [
     body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide({ project: "Pricing" }) }),
   },
   {
+    title: "New tab, typing",
+    note: "Typing in a group's new tab lists Start a chat, then pages and apps, over the line that searches the web; holding ⌘ lights that line with its ⌘ pressed.",
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide({ text: "zendesk pricing", list: newTabList({ held: true }) }) }),
+  },
+  {
     title: "Tab group menu",
     note: "Right-clicking a group's row opens its menu: new window, duplicate, pin, name, and the four ways to close.",
     measure: "tg-group-row-menu",

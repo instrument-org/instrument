@@ -373,12 +373,28 @@ const chatSide = ({
   </div>`;
 
 /**
+ * The list under a new tab's box while something is typed (new-tab-page-list.tsx,
+ * result-row.tsx), shown only in a group's tab: Start a chat, then `rows` (each
+ * [mark HTML, name, where]), and at its foot the line that searches the web. `lit` is
+ * the row Return takes, with ↩ at its end; `held` draws the command key down, which
+ * lights the search line and draws its ⌘ pressed in ⌘↩.
+ */
+const newTabList = ({ rows = [[SITES.zendesk.mark("size-4 text-[8px]"), "Suite plans · Zendesk", "zendesk.com/pricing"]], lit = 0, held = false, engine = "Google" } = {}) => {
+  const all = [[`<span class="grid size-4 place-items-center rounded-full bg-brand-600 text-white"><i class="ph ph-arrow-up text-[10px]"></i></span>`, "Start a chat", ""], ...rows];
+  const searchLit = held || lit === all.length;
+  return `<div class="flex flex-col rounded-xl bg-card p-1 shadow-xs ring-1 ring-foreground/6">${all
+    .map(([mark, name, where], i) => `<div class="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm ${i === lit && !held ? "bg-accent" : ""}"><span class="grid size-4 shrink-0 place-items-center text-muted-foreground">${mark}</span><span class="flex min-w-0 flex-1 items-center gap-2"><span class="min-w-0 truncate">${name}</span>${where ? `<span class="max-w-[55%] shrink-0 truncate text-xs text-muted-foreground">${where}</span>` : ""}</span>${i === lit && !held ? kbd("↩") : ""}</div>`)
+    .join("")}<div class="-mx-1 mt-1 border-t border-foreground/6 px-1 pt-1"><div class="flex h-7 items-center gap-2 rounded-lg px-2.5 text-[13px] ${searchLit ? "bg-accent text-foreground" : "text-muted-foreground"}"><span class="grid size-4 place-items-center"><i class="ph ph-magnifying-glass text-[14px]"></i></span><span class="flex-1">Search ${engine}</span>${searchLit && !held ? kbd("↩") : kbd("⌘↩", { held })}</div></div></div>`;
+};
+
+/**
  * A new tab (new-chat-view.tsx): back, forward and reload at the top after the sidebar
  * toggle, + at the right, then the faint Instrument mark over "How can I help?" in the
  * serif, and the composer with the Project chip. With a project picked (`project` its
- * name), the project's mark and name stand in their place in its ink.
+ * name), the project's mark and name stand in their place in its ink. `list` hangs
+ * newTabList() under the box while `text` is typed.
  */
-const newTabSide = ({ text = "", project = true, model = "Auto", modelEl = "", toggle = true, foot = "" } = {}) => {
+const newTabSide = ({ text = "", project = true, model = "Auto", modelEl = "", toggle = true, foot = "", list = "" } = {}) => {
   const p = typeof project === "string" ? projectByName(project) : null;
   const headMark = p
     ? `<span class="grid size-16 place-items-center rounded-2xl bg-background text-[32px] shadow-xs ring-1 ring-border/60">${p.emoji}</span>`
@@ -389,7 +405,7 @@ const newTabSide = ({ text = "", project = true, model = "Auto", modelEl = "", t
     <div class="flex min-h-0 flex-1 flex-col items-center px-4 pt-[172px]" ${p ? `style="${projectTint(p.color)}"` : ""}>
       <span class="grid size-18 place-items-center">${headMark}</span>
       <h1 class="mt-5 font-serif text-3xl leading-none tracking-[-0.03em] ${p ? "text-(--project-tint-ink)" : ""}">${p ? p.name : "How can I help?"}</h1>
-      <div class="mt-12 w-full max-w-[650px]">${foot}${replyBox({ text, project, model, modelEl, mark: "instrumentglyph" })}</div>
+      <div class="relative mt-12 w-full max-w-[650px]">${foot}${replyBox({ text, project, model, modelEl, mark: "instrumentglyph" })}${list ? `<div class="absolute inset-x-3 top-full mt-2">${list}</div>` : ""}</div>
     </div>
   </div>`;
 };

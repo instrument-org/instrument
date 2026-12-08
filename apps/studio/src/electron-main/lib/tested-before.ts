@@ -1,12 +1,10 @@
 import {
-  CHAT_DB_FILE_NAME,
   LEGACY_TASK_DB_FILE_NAME,
   localRecordsLayout,
   parseRecordFileName,
   TASKS_DIR_NAME,
   upgradeLeftoversDir,
 } from "@instrument-org/workspace/electron";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import {
   PRIVATE_FOLDER_NAME,
   SETTINGS_FILE_NAME,
@@ -68,10 +66,12 @@ const HeaderSchema = z.object({
  * Whether someone who tested Instrument used this workspace: a chat in it
  * was started by a test build (`isTestBuild`, from its own session's log
  * header), or came from a build before chat records (a 1.x task the layout
- * migration made into a chat, or a chat on a `chat.db`, still there or set
- * aside on this computer). Reads no further than the first sign, and only
- * the first line of each chat's logs, in the local copy: in the workspace
- * folder it reads only names, which a sync service never holds up.
+ * migration made into a chat, or a chat whose `chat.db` was converted and
+ * set aside on this computer). Reads no further than the first sign, and
+ * only the first line of each chat's logs, in the local copy, arriving
+ * chats included. Of the workspace folder it reads only the top-level
+ * tasks 1.x left in the app's own data, never `.instrument/chats/`, whose
+ * listing a sync service can hold up.
  */
 export function workspaceTestedBefore({
   machineDir,
@@ -80,7 +80,6 @@ export function workspaceTestedBefore({
   machineDir: string;
   workspacePath: string;
 }): boolean {
-  const { chatsDir } = workspaceLayout(workspacePath);
   if (
     hasEntries(
       path.join(upgradeLeftoversDir(machineDir), TASK_RECORDS_SET_ASIDE),
@@ -90,16 +89,9 @@ export function workspaceTestedBefore({
   ) {
     return true;
   }
-  if (
-    entries(chatsDir).some((chat) =>
-      entries(path.join(chatsDir, chat)).includes(CHAT_DB_FILE_NAME),
-    )
-  ) {
-    return true;
-  }
-  const localChats = localRecordsLayout(machineDir).chatsDir;
-  return entries(localChats).some((chat) =>
-    chatFromTestBuild(path.join(localChats, chat)),
+  const { arrivingDir, chatsDir } = localRecordsLayout(machineDir);
+  return [chatsDir, arrivingDir].some((dir) =>
+    entries(dir).some((chat) => chatFromTestBuild(path.join(dir, chat))),
   );
 }
 

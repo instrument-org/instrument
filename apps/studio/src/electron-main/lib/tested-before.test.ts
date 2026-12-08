@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isTestBuild, workspaceTestedBefore } from "./tested-before";
 
@@ -136,8 +136,31 @@ describe("workspaceTestedBefore", () => {
     expect(testedBefore()).toBe(true);
   });
 
-  it("is true for a chat still on a chat.db", () => {
+  it("lists nothing in the workspace folder's chats, which a sync service can hold up", () => {
     write(".instrument/chats/chat_a/chat.db");
+    const chats = path.join(workspacePath, ".instrument", "chats");
+    const listed = vi.spyOn(fs, "readdirSync");
+    try {
+      testedBefore();
+      expect(
+        listed.mock.calls.filter(([dir]) => String(dir).startsWith(chats)),
+      ).toEqual([]);
+    } finally {
+      listed.mockRestore();
+    }
+  });
+
+  it("is true for a chat a beta started that is still arriving", () => {
+    const header = { app: "2.0.0-beta.40", t: "session" };
+    const file = path.join(
+      machineDir,
+      "records",
+      "arriving",
+      "chat_a",
+      `${SESSION}.dev_AAAAAAAA.jsonl`,
+    );
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify(header)}\n`);
     expect(testedBefore()).toBe(true);
   });
 

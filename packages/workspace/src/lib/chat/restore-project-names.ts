@@ -2,13 +2,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { compare, type Place } from "../records/fold";
-import { type WorkspacePlace } from "../synced-store/held-stores";
+import { storeFolders, type WorkspacePlace } from "../synced-store/held-stores";
 import {
   isSyncedFileName,
   readSyncedLines,
   syncedPlace,
 } from "../synced-store/synced-record";
-import { workspaceLayout } from "../workspace-layout";
 import {
   parseProjectRecord,
   type ProjectRecord,
@@ -48,7 +47,10 @@ export async function restoreProjectNames(
   if (unnamed.size === 0) {
     return { restored: [] };
   }
-  const named = await newestNamed(place.rootDir, unnamed);
+  const named = await newestNamed(
+    storeFolders("projects", place).devicesDir,
+    unnamed,
+  );
   const writes: { id: string; record: ProjectRecord }[] = [];
   for (const [id, earlier] of named) {
     const record = records.get(id);
@@ -88,10 +90,9 @@ function isAlias(
  * projects file and every copy a sync engine kept of one.
  */
 async function newestNamed(
-  rootDir: string,
+  devicesDir: string,
   keys: ReadonlySet<string>,
 ): Promise<Map<string, ProjectRecord>> {
-  const { devicesDir } = workspaceLayout(rootDir);
   const newest = new Map<string, { place: Place; record: ProjectRecord }>();
   for (const folder of await namesIn(devicesDir)) {
     for (const name of await namesIn(path.join(devicesDir, folder))) {

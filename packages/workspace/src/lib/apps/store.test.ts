@@ -6,7 +6,7 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { DeviceIdSchema, newDeviceId } from "../records/device-id";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { getWorkspaceConfig } from "../workspace-config";
-import { workspaceLayout } from "../workspace-layout";
+import { localDevicesDir } from "../local-records/held-copies";
 import { publishAppSignIns, recordConnection } from "./connection";
 import { findAppIcon, setAppIcon } from "./icon";
 import { AppManifestSchema, AppSlugSchema, setupHash } from "./manifest";
@@ -167,7 +167,7 @@ describe("writing an app", () => {
       name: "Drafts",
       slug,
     });
-    const { deviceId, rootDir, workspaceMachineDir } = getWorkspaceConfig();
+    const { deviceId, workspaceMachineDir } = getWorkspaceConfig();
     // The last line naming the app: an icon can follow it.
     const lastLine = async (file: string) =>
       (await fs.readFile(file, "utf8"))
@@ -182,7 +182,7 @@ describe("writing an app", () => {
       "apps.jsonl",
     );
     const shared = path.join(
-      workspaceLayout(rootDir).devicesDir,
+      localDevicesDir(workspaceMachineDir),
       deviceId,
       "apps.jsonl",
     );

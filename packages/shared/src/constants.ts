@@ -309,6 +309,13 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   /** Provider keys, the account sign-in, ChatGPT accounts, app credentials and connections. */
   keys: "keys",
   /**
+   * The local copy of the workspace's records, laid out like its
+   * `.instrument/` (`records/devices/<device>/…`): what the app reads and
+   * writes, sent to the workspace folder and taken in from it in the
+   * background (`local-records/records-copy.ts`).
+   */
+  records: "records",
+  /**
    * The launch making the workspace's pending move, held until it has the
    * workspace open, so a second launch at once waits for it rather than
    * moving the same records.

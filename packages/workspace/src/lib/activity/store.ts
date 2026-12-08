@@ -3,10 +3,15 @@ import path from "node:path";
 import { type DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { ulid } from "ulid";
 
+import { ACTIVITY_KIND, recordsCopyOf } from "../local-records/held-copies";
+import { type RecordsCopy } from "../local-records/records-copy";
+import { runningPlace } from "../synced-store/held-stores";
 import { getWorkspaceConfig } from "../workspace-config";
 import { versionMatches, workspaceTables } from "../workspace-db";
 import { type LinesRead, readLinesFrom } from "../workspace-files";
+import { workspaceLayout } from "../workspace-layout";
 import {
+  ACTIVITY_FOLDER,
   activityFileOf,
   activityFiles,
   lineOf,
@@ -25,14 +30,36 @@ import {
 
 /**
  * The activity log's index: every device's requests, as the files in the
- * workspace hold them (`log-file.ts`), in the `activity` table of
- * `workspace.db` on this computer, for the Settings panel to filter, sort
- * and count. The files are the record and the table is rebuilt from them;
- * `activity_files` keeps how far each file has been read, so a look reads
- * only what a file gained. A request this device makes goes to its own file
- * and into the table at once.
+ * local copy of the workspace's devices folder hold them (`log-file.ts`),
+ * in the `activity` table of `workspace.db` on this computer, for the
+ * Settings panel to filter, sort and count. The files are the record and
+ * the table is rebuilt from them; `activity_files` keeps how far each file
+ * has been read, so a look reads only what a file gained. A request this
+ * device makes goes to its own file and into the table at once, and the
+ * copy sends the file to the workspace.
  */
-const ACTIVITY_VERSION = 4;
+const ACTIVITY_VERSION = 5;
+
+/**
+ * Where the activity files are read and written: the local copy of the
+ * running workspace's devices folder, or, with no copy (a script naming a
+ * workspace of its own), the workspace's own.
+ */
+function activityFolders(): { copy?: RecordsCopy; devicesDir: string } {
+  const copy = recordsCopyOf(runningPlace());
+  return copy
+    ? { copy, devicesDir: copy.localDevicesDir }
+    : { devicesDir: workspaceLayout(getWorkspaceConfig().rootDir).devicesDir };
+}
+
+/** A file of this device's in the devices folder, as the copy names it. */
+function ownActivityFile(file: string): string {
+  return path.posix.join(
+    getWorkspaceConfig().deviceId,
+    ACTIVITY_FOLDER,
+    path.basename(file),
+  );
+}
 
 const COLUMNS = {
   cacheReadTokens: "cache_read_tokens",
@@ -178,17 +205,18 @@ const openStore = workspaceTables((database) => {
 });
 
 /**
- * Brings the table up to every device's files: reads what each file gained
- * since it was last read, whole lines only, and adds the rows it has not
- * seen. A file that shrank, which one writer appending never does but a
- * sync engine replacing it might, is read again from its start. A file a
- * cloud service keeps by name only is waited for while it downloads, since
- * nothing else ever downloads another device's activity file; the read is
- * off the main thread. One that cannot be read now is tried on the next look.
- * Cheap when nothing changed: a stat per file.
+ * Brings the table up to every device's files in the local copy: reads what
+ * each file gained since it was last read, whole lines only, and adds the
+ * rows it has not seen. A file that shrank, which one writer appending
+ * never does but a device rewriting its own might, is read again from its
+ * start. What the workspace folder has that the copy lacks is taken in in
+ * the background, never waited for, and read by a later look. Cheap when
+ * nothing changed: a stat per file.
  */
 async function catchUpActivity(database: DatabaseSync): Promise<void> {
-  const { rootDir } = getWorkspaceConfig();
+  const { copy, devicesDir } = activityFolders();
+  // What the workspace folder has is taken in meanwhile, and read next time.
+  void copy?.takeIn([ACTIVITY_KIND]);
   const known = new Map(
     database
       .prepare("SELECT path, size, mtime_ms, read_to FROM activity_files")
@@ -206,7 +234,7 @@ async function catchUpActivity(database: DatabaseSync): Promise<void> {
   const remember = database.prepare(
     "INSERT INTO activity_files (path, size, mtime_ms, read_to) VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET size = excluded.size, mtime_ms = excluded.mtime_ms, read_to = excluded.read_to",
   );
-  for (const { device, file } of activityFiles(rootDir)) {
+  for (const { device, file } of activityFiles(devicesDir)) {
     let stat: fs.Stats;
     try {
       stat = fs.statSync(file);
@@ -281,7 +309,7 @@ function totalOf(entry: ActivityEntry): null | number {
  * request it describes.
  */
 export function insertActivity(entry: ActivityEntry): void {
-  const { deviceId, mayKeepHistory, rootDir } = getWorkspaceConfig();
+  const { deviceId, mayKeepHistory } = getWorkspaceConfig();
   if (mayKeepHistory?.() === false) {
     return;
   }
@@ -320,14 +348,35 @@ export function insertActivity(entry: ActivityEntry): void {
     trigger: entry.trigger ?? null,
   };
   try {
-    const file = activityFileOf(rootDir, deviceId, row.startedAt);
+    const { copy, devicesDir } = activityFolders();
+    const file = activityFileOf(devicesDir, deviceId, row.startedAt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    // oxlint-disable-next-line studio/no-sync-content-read -- synchronous on purpose: an async append needs a queue and a flush the quit waits for, and this device's own file, appended on every request, is rarely evicted.
+    // oxlint-disable-next-line studio/no-sync-content-read -- synchronous on purpose: an async append needs a queue and a flush the quit waits for, and the file is in the local copy, on this computer's own disk.
     fs.appendFileSync(file, lineOf(row));
     db.prepare(INSERT_ROW).run(...KEYS.map((key) => row[key]));
+    copy?.wrote(ownActivityFile(file));
   } catch (error) {
     report(error);
   }
+}
+
+/**
+ * Writes this device's file again with only the `kept` lines, or removes it
+ * when none are, saying so to the local copy first with what it held, so
+ * sending replaces the workspace's copy rather than taking the lines back.
+ */
+function rewriteOwn(file: string, before: string, kept: string[]): void {
+  const { copy } = activityFolders();
+  const name = ownActivityFile(file);
+  copy?.rewriting(name, Buffer.from(before));
+  if (kept.length === 0) {
+    fs.rmSync(file, { force: true });
+  } else {
+    const temp = `${file}.clearing`;
+    fs.writeFileSync(temp, kept.map((line) => `${line}\n`).join(""));
+    fs.renameSync(temp, file);
+  }
+  copy?.wrote(name);
 }
 
 /** When a line says its request started, or nothing for one that will not parse. */
@@ -355,20 +404,15 @@ function startOf(line: string): number | undefined {
 export async function clearOwnActivity(
   since?: number,
 ): Promise<{ removed: number }> {
-  const { deviceId, rootDir } = getWorkspaceConfig();
+  const { deviceId } = getWorkspaceConfig();
   const from = since ?? Number.NEGATIVE_INFINITY;
-  const own = activityFiles(rootDir).filter(
+  const own = activityFiles(activityFolders().devicesDir).filter(
     ({ device, file }) => device === deviceId && monthEndOf(file) > from,
   );
   for (const { file } of own) {
-    // Read once off the main thread, so a file a sync service had made
-    // name-only is on disk before the synchronous pass below.
-    await fs.promises.readFile(file).catch(() => undefined);
-  }
-  for (const { file } of own) {
     let text: string;
     try {
-      // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file, just read above; synchronous so no request appended meanwhile is lost
+      // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file in the local copy; synchronous so no request appended meanwhile is lost
       text = fs.readFileSync(file, "utf8");
     } catch {
       continue;
@@ -376,13 +420,7 @@ export async function clearOwnActivity(
     const kept = text
       .split("\n")
       .filter((line) => (startOf(line) ?? Number.POSITIVE_INFINITY) < from);
-    if (kept.length === 0) {
-      fs.rmSync(file, { force: true });
-    } else {
-      const copy = `${file}.clearing`;
-      fs.writeFileSync(copy, kept.map((line) => `${line}\n`).join(""));
-      fs.renameSync(copy, file);
-    }
+    rewriteOwn(file, text, kept);
   }
   const db = openStore();
   if (!db) {
@@ -426,19 +464,16 @@ export async function removeOwnActivity(
   if (ids.length === 0) {
     return { removed: 0 };
   }
-  const { deviceId, rootDir } = getWorkspaceConfig();
+  const { deviceId } = getWorkspaceConfig();
   const gone = new Set(ids);
-  const own = activityFiles(rootDir).filter(
+  const own = activityFiles(activityFolders().devicesDir).filter(
     ({ device }) => device === deviceId,
   );
-  for (const { file } of own) {
-    await fs.promises.readFile(file).catch(() => undefined);
-  }
   const db = openStore();
   for (const { file } of own) {
     let text: string;
     try {
-      // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file, just read above; synchronous so no request appended meanwhile is lost
+      // oxlint-disable-next-line studio/no-sync-content-read -- this device's own file in the local copy; synchronous so no request appended meanwhile is lost
       text = fs.readFileSync(file, "utf8");
     } catch {
       continue;
@@ -451,13 +486,7 @@ export async function removeOwnActivity(
     if (kept.length === lines.length) {
       continue;
     }
-    if (kept.length === 0) {
-      fs.rmSync(file, { force: true });
-    } else {
-      const copy = `${file}.clearing`;
-      fs.writeFileSync(copy, kept.map((line) => `${line}\n`).join(""));
-      fs.renameSync(copy, file);
-    }
+    rewriteOwn(file, text, kept);
     db?.prepare("DELETE FROM activity_files WHERE path = ?").run(file);
   }
   if (!db) {

@@ -136,8 +136,7 @@ export async function moveChatFoldersToFiles({
   }
   const layout = workspaceLayout(rootDir);
   let store: Promise<ChatFolderMovesWriter> | undefined;
-  const openStore = () =>
-    (store ??= openChatFolderMoves({ device, devicesDir: layout.devicesDir }));
+  const openStore = () => (store ??= openChatFolderMoves({ device, rootDir }));
   try {
     for (const name of loose) {
       await moveInto(path.join(chats, name), filesDir, done);

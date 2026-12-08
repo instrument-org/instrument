@@ -58,7 +58,7 @@ function hasNames() {
 
 async function moves() {
   return Object.fromEntries(
-    await readChatFolderMoves(workspaceLayout(rootDir).devicesDir),
+    await readChatFolderMoves({ device: DEVICE, rootDir }),
   );
 }
 
@@ -152,9 +152,7 @@ describe("moveChatFoldersToFiles", () => {
         "Files/Quiet dishwashers/shortlist.csv",
       ]
     `);
-    expect(
-      await readChatFolderMoves(workspaceLayout(rootDir).devicesDir),
-    ).toEqual(
+    expect(await readChatFolderMoves({ device: DEVICE, rootDir })).toEqual(
       new Map([
         [
           "Quiet dishwashers",

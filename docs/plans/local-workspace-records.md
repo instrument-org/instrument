@@ -1,6 +1,6 @@
 # Keep a workspace's records on this computer, and copy them to the workspace folder
 
-Status: open. Both stop-gaps are built ("workspace: send the chat list without chats whose reads run past 2s" and the two after it; "studio: tell which cloud service syncs a workspace folder" and the three after it); the local copy itself is not built.
+Status: open. Both stop-gaps are built ("workspace: send the chat list without chats whose reads run past 2s" and the two after it; "studio: tell which cloud service syncs a workspace folder" and the three after it); step 2 is built for the synced stores and the activity log, in the main process: the utility process is not built, and sending and taking in run one file operation at a time behind `RecordsCopy`, off every path a person waits on but the first open's seed and `caughtUp`, each bounded at ten seconds. Steps 3 to 8 are not built, apart from `synced-stores.md` in step 8.
 
 ## Problem
 

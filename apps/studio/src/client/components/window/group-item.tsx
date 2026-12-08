@@ -10,6 +10,7 @@ import { offerScreenField } from "@/client/lib/screen-fields";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { answerForPage } from "@/client/lib/page-chords";
 import { getFileType } from "@/client/lib/get-file-type";
+import { PageFrameContext } from "@/client/lib/page-height-hold";
 import { refetchTranscripts } from "@/client/components/transcript/use-transcript-feed";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
@@ -737,6 +738,7 @@ function Bare({
   children: ReactNode;
   head?: ReactNode;
 }) {
+  const frameRef = useRef<HTMLDivElement>(null);
   return (
     <div
       // Its own stack, so what a screen draws under everything (a project
@@ -744,8 +746,10 @@ function Bare({
       className="relative isolate flex h-full flex-col bg-background"
       ref={anchorRef}
     >
-      {head}
-      <div className="min-h-0 flex-1">{children}</div>
+      <PageFrameContext value={frameRef}>{head}</PageFrameContext>
+      <div className="min-h-0 flex-1" ref={frameRef}>
+        {children}
+      </div>
     </div>
   );
 }

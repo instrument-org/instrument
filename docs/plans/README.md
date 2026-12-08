@@ -30,7 +30,7 @@ Each entry is the plan's title and the opening of its status.
 - [What the classic window took with it](after-the-classic-window.md): Open list.
 - [An agent pointer in the in-app browser](agent-browser-cursor.md): The pointer is built;
 - [Cut the harness cost of an agent driving Studio](agent-driving-studio-friction.md): Proposal, largely addressed.
-- [The agent prints for the person](agent-printing.md): Prototyping: paper tests show a page sized to the printer's printable area prints at true size;
+- [The agent prints for the person](agent-printing.md): Prototyping: paper tests show a page sized to the printer's printable area prints at true size, and the agent lays out label sheets exactly from an old Word...
 - [Move the agent turn off the Electron main thread](agent-turn-off-the-main-thread.md): Active.
 - [The app directory, made connectable and drawn well](app-directory-uplift.md): In progress.
 - [App-state scenarios](app-state-scenarios.md): Started.

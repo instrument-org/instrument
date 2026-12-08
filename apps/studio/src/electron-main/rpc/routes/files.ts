@@ -50,6 +50,11 @@ import {
   videoStoryboard,
   videoStoryboardDeps,
 } from "@/electron-main/lib/video-storyboard";
+import {
+  drawingPictureDeps,
+  keepDrawingPicture,
+  keptDrawingPicture,
+} from "@/electron-main/lib/drawing-pictures";
 import { folderItemCount, folderSize } from "@/electron-main/lib/folder-size";
 import { folderWalkSkips } from "@/electron-main/lib/folder-walk";
 import { matchWalked, walkForSearch } from "@/electron-main/lib/folder-search";
@@ -61,6 +66,7 @@ import {
   noteFolderRead,
 } from "@/electron-main/lib/folder-asks";
 import { probeMedia } from "@/electron-main/lib/media-probe";
+import { pictureSize } from "@/electron-main/lib/picture-size";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
@@ -1167,6 +1173,39 @@ const storyboard = base
     return videoStoryboard(filePath, videoStoryboardDeps(), signal);
   });
 
+const DrawingPictureSchema = z.object({
+  /** SHA-256 of the drawing's JSON, in hex. */
+  digest: z.string().regex(/^[0-9a-f]{64}$/),
+  theme: z.enum(["dark", "light"]),
+});
+
+/**
+ * An `.excalidraw` drawing's SVG as the renderer last exported it in this
+ * theme (`drawing-pictures.ts`), or null where it has not been.
+ */
+const drawingPicture = base
+  .input(DrawingPictureSchema)
+  .output(z.string().nullable())
+  .handler(({ input }) =>
+    keptDrawingPicture(input.digest, input.theme, drawingPictureDeps()),
+  );
+
+/**
+ * Keeps the SVG the renderer exported for a drawing, for {@link drawingPicture}.
+ * One bigger than a quarter of the pictures' disk budget, a drawing full of
+ * pasted photos, is exported again each time instead.
+ */
+const keepDrawingPictureRoute = base
+  .input(DrawingPictureSchema.extend({ svg: z.string().max(16 * 1024 * 1024) }))
+  .handler(({ input }) =>
+    keepDrawingPicture(
+      input.digest,
+      input.theme,
+      input.svg,
+      drawingPictureDeps(),
+    ),
+  );
+
 /**
  * Whether a file opened as a video has a picture, read before the viewer
  * picks a player for it (`media-probe.ts`), or null where it could not be
@@ -1190,6 +1229,30 @@ const probeMediaRoute = base
       return null;
     }
     return probeMedia(filePath, signal).catch(() => null);
+  });
+
+/**
+ * A picture's size in pixels from the head of its file (`picture-size.ts`),
+ * or null for a kind not read that way, which the window measures itself.
+ */
+const pictureSizeRoute = base
+  .input(
+    z.object({
+      path: HostPathSchema,
+      /**
+       * Unread here: the address the window reads the file at, which
+       * changes when the file does, so a changed file is asked about again.
+       */
+      version: z.string().optional(),
+    }),
+  )
+  .output(z.object({ height: z.number(), width: z.number() }).nullable())
+  .handler(async ({ input }) => {
+    const filePath = await followAliases(input.path);
+    if (await isClosed(input.path, filePath)) {
+      return null;
+    }
+    return pictureSize(filePath);
   });
 
 /**
@@ -1457,6 +1520,7 @@ export const files = {
   copyToClipboard,
   downloadMark,
   dragged,
+  drawingPicture,
   duplicate,
   live,
   missing,
@@ -1469,6 +1533,8 @@ export const files = {
   folderItemCount: folderItemCountRoute,
   folderListed: folderListedRoute,
   folderSize: folderSizeRoute,
+  keepDrawingPicture: keepDrawingPictureRoute,
+  pictureSize: pictureSizeRoute,
   probeMedia: probeMediaRoute,
   projectFolderToTrash,
   storyboard,

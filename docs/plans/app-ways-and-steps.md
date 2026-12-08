@@ -51,7 +51,7 @@ Checks and actions are closed sets a build implements. An entry composes them an
 | Action | Does |
 |---|---|
 | `{ open: url }` | opens a page, with where it leads shown beside the button (`obsidian.md/download`, Mac App Store) |
-| `{ openApp: bundleId }` | brings the app up |
+| `{ openApp: bundleId }` | brings the app up, with [the steps window](../architecture/steps-window.md) beside it showing the step's `inApp` lines (each a `text`, with `detail` and `keys` where it has them), or its `text` where it has none |
 | `{ signIn: true }` | today's sign-in button, with its browser menu |
 | `{ key: true }` | today's key field, tested on arrival |
 | `{ site: true }` | today's site sign-in and "Done signing in" |

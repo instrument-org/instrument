@@ -1,6 +1,6 @@
 # Plan: the agent prints for the person
 
-Status: open. Not started, and the card gets wireframed before any building. What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
+Status: open. Prototyping: paper tests show a page sized to the printer's printable area prints at true size; the agent building layouts, the loop without a card, and Windows are still to prove. The card is wireframed (two shapes, choice parked). What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
 
 ## What this is for
 
@@ -62,7 +62,7 @@ Office_Laser-42   return-label.pdf   completed 17:41
 
 Nothing is bundled: Electron and what each system already has cover it.
 
-- **Every system, Electron:** the printer list (`webContents.getPrintersAsync()`: name, display name, default, status) and the print itself (`webContents.print` with `silent`, `deviceName`, `copies`, `pageRanges`, `duplexMode`, `color`, `landscape`, `pageSize`, `margins`, `scaleFactor`). On macOS `pageRanges` honors one range. The preview is `printToPDF` with the same settings in the same hidden window, then a picture of each page.
+- **Every system, Electron:** the printer list (`webContents.getPrintersAsync()`: name, display name, status; Electron 45 leaves out which printer is the default, so that comes from the system, `lpstat -d` on macOS) and the print itself (`webContents.print` with `silent`, `deviceName`, `copies`, `pageRanges`, `duplexMode`, `color`, `landscape`, `pageSize`, `margins`, `scaleFactor`). On macOS `pageRanges` honors one range. The preview is `printToPDF` with the same settings in the same hidden window, then a picture of each page.
 - **macOS and Linux, CUPS:** what a printer can do and how a job ended. CUPS answers IPP, whose fields read cleaner than `lpoptions` text: `sides-supported`, `color-supported`, `media-supported`, `printer-state`, `printer-state-reasons`; jobs from `lpstat` or IPP Get-Jobs. Electron's print callback says only that the job was handed to the system, so CUPS is the only way to know it printed or stuck. `lpoptions`, `lpstat` and `ipptool` ship with macOS; on Linux the CUPS client tools are common but not guaranteed, and without them the agent gets Electron's list and printing alone.
 - **Windows, PowerShell:** `Get-Printer`, `Get-PrintConfiguration`, `Get-PrintJob`. Ship macOS first; Windows may say less rather than nothing.
 
@@ -70,9 +70,43 @@ The real design work is one small vocabulary the agent sees (`--sides one|long|s
 
 Preview notes come from cheap checks: the file's page count and page size against the paper, color content on a black-and-white printer, and printer defaults the chosen settings override. Clipping is not detected; the agent sees it in the page picture.
 
+## What the paper tests found
+
+A calibration page (millimeter and inch rulers from the paper's edges, crosshairs at known places, a 100 mm and a 2 in square) printed on a black-and-white laser printer shared from another Mac:
+
+- Chromium's PDF is exact: `printToPDF` with `preferCSSPageSize` and no margins gives a true Letter page with everything where the CSS puts it.
+- The print system shrinks a full-size page to fit the printer's printable area (here 12 pt unprintable on every side, so about 96%, centered). It did so through Electron's silent print and through `lp -o print-scaling=none` alike: the fitting happens past this computer and can't be switched off from it.
+- A PDF whose page is exactly the printable area, with the drawing shifted by the unprintable margin, prints at true size: the 100 mm square measured 100 mm and the 1 in crosshair sat at 1 in. Fit-to-page has nothing to shrink.
+- Paper feed moves a sheet by about 1.5 mm between top and bottom margins, which label sheets tolerate.
+- `printToPDF` takes its own margins (`top`, `bottom`, `left`, `right` in inches, 1 cm by default) and ignores `marginType`, which only `print()` reads. A page without `@page { margin: 0 }` comes out shrunk to fit inside 1 cm margins, so every page the agent builds sets its margins in CSS, and `printToPDF` gets numeric zeros as well.
+- On Windows, Electron's silent `print()` to a Microsoft Print to PDF printer comes out at true size (within 0.1%), and `printToPDF` is exact. With default margins and no CSS margin, `print()` adds about 1 cm and shrinks the content to fit (about 91%).
+- Electron's printer list on Windows has only `name`, `displayName`, an empty `description` and empty `options`: no default, no status, no capabilities. .NET's `System.Drawing.Printing.PrinterSettings` reports each printer's default, paper and `PrintableArea` / `HardMarginX` / `HardMarginY` from PowerShell; on virtual printers those margins are 0, and no real Windows printer has been checked yet.
+- Silent printing to the stock Microsoft Print to PDF waits on its Save As dialog, so a Windows check prints to a copy of that printer on a file port.
+
+So printing exact layouts works by building every page at the chosen printer's printable area: the preview, the PDF sent, and the agent's layout all use it. macOS reports the printable area per printer (`*ImageableArea` in the printer's PPD, `media-*-margin` over IPP). The page is sent with `lp` on macOS and Linux, which also gives a job number for `printers jobs`.
+
+## When printing goes wrong
+
+The agent knows three ways to print, tries them in order, and says which one it used:
+
+1. Print on the card: the PDF straight to the printer with the agent's settings.
+2. Options…: the system print dialog, for whatever the person wants to set by hand.
+3. Open the file in the system's PDF viewer or default browser and print from there, for a printer or driver that misbehaves.
+
 ## Steps
 
-1. Wireframe the card: the page picture, the settings line, Print and Options…, and its states (printing, printed, failed, printer offline, canceled).
+The prototype goes first, each step able to stop the work:
+
+1. Paper geometry (done on macOS): exact sizes on paper via a page sized to the printable area.
+2. The agent builds a layout: from a Word file of addresses and a label product link, graded against the label maker's template across models. If label sizes come out wrong, the app carries a small set of common label templates.
+3. The loop without a card: `printers` commands behind a developer flag; the agent previews, reads the page pictures, fixes its own mistakes, and prints when told to in the chat.
+4. The card and a choice between versions; a plain-paper test page before label stock.
+5. Windows: a real printer's printable area through .NET, and whether its driver fits pages the way macOS's print system does. Electron's own geometry there is checked.
+
+Then the build:
+
+
+1. The card: the page picture, the settings line, Print and Options…, and its states (printing, printed, failed, printer offline, canceled).
 2. Main process: the printer list and capabilities (Electron plus CUPS on macOS), the preview, and printing with settings, reusing `print-file.ts`'s hidden window.
 3. The capability commands in `packages/workspace/src/lib/capabilities/` and a print ask kind for the card, built as the existing permission cards are (`docs/architecture/chat-records.md` for asks).
 4. Job status from CUPS, read by `printers jobs`.
@@ -82,4 +116,5 @@ Preview notes come from cheap checks: the file's page count and page size agains
 
 - Whether the system dialog that Options… opens comes up with the agent's printer and settings already set. Chromium may open it on its own defaults, which would make Options… a fresh start.
 - Whether Print on the card prints at once or the card is the confirmation for a print the agent already chose. The plan assumes the card is the confirmation.
+- On a printer that truly honors no scaling, whether a page smaller than the paper is centered or placed at a corner. Centered prints true; a corner shifts everything by the unprintable margin. Needs a second printer.
 - Formats the app draws itself (Word, PowerPoint, Excel, CSV, Markdown) have nothing of Chromium's to print yet; printing them means printing what the viewer drew, a separate piece of work.

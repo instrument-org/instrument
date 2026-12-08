@@ -68,6 +68,10 @@
         "craft-agents-oss": {
           "source": "github:craft-ai-agents/craft-agents-oss",
           "description": "Craft Agents: craft.do's open-source, document-centric agent desktop app on Electron, built on the Claude Agent SDK and the Pi SDK."
+        },
+        "hex": {
+          "source": "github:anomalyco/hex",
+          "description": "Hex: Anomaly's local voice dictation app for Mac, Windows and Linux. Not Electron: Rust with their Rune UI and native shims, filed here as a desktop app solving the same OS problems. native/permission_guide.m is the helper that docks beside System Settings while a permission is granted: it reads another app's window frame with CGWindowListCopyWindowInfo (owner and bounds need no Screen Recording grant), follows it on a timer, hides while that app is not in front, and flies a tile from the click to the helper."
         }
       }
     },

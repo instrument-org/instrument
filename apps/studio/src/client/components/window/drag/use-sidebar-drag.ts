@@ -17,7 +17,7 @@ import {
   useDragFrame,
   useDropTarget,
 } from "./session";
-import { type Held } from "./types";
+import { type Held, type Landing, type WindowHeld } from "./types";
 
 /**
  * How far past the sidebar's edge a row lifted out of its list still keeps
@@ -118,12 +118,61 @@ export function useSidebarTarget(nav: () => HTMLElement | null) {
 }
 
 /**
- * What the sidebar draws of a drag: the row of a group of its list in the
- * pointer's hand, whose place in the list shuts. The room a lifted row
- * first opens is its own place, so it opens at once.
+ * The sidebar's list as the one place a well held lands (`DropTarget.takes`):
+ * from wherever the pointer is in the window, by its head's top edge up or
+ * down the list, so it never leaves the sidebar. The list scrolls under a
+ * pointer near its ends.
+ */
+export function useWellTarget(
+  nav: () => HTMLElement | null,
+  land: (held: Extract<Held, { kind: "well" }>, landing: Landing) => void,
+) {
+  useDropTarget({
+    land: (held, landing) => {
+      if (held.kind === "well") {
+        land(held, landing);
+      }
+    },
+    landingAt: (point, { grab, held }) => {
+      if (held.kind !== "well") {
+        return undefined;
+      }
+      const list = nav()
+        ?.querySelector("[data-group-list]")
+        ?.getBoundingClientRect();
+      if (!list) {
+        return undefined;
+      }
+      const { drop } = sidebarDropAt(
+        list.left + list.width / 2,
+        Math.min(Math.max(point.y - grab.y + 1, list.top), list.bottom - 1),
+        { carries: "well", gap: held.height, hasGroups: held.count > 0 },
+      );
+      return drop ? { drop, kind: "sidebar" } : undefined;
+    },
+    rect: () =>
+      nav()
+        ? { height: innerHeight, left: 0, top: 0, width: innerWidth }
+        : undefined,
+    scrolls: {
+      axis: "y",
+      element: () => nav()?.querySelector<HTMLElement>("[data-group-list]"),
+    },
+    takes: "well",
+  });
+}
+
+/**
+ * What the sidebar draws of a drag: the row of a group of its list, or a
+ * well, in the pointer's hand, whose place in the list shuts. The room a
+ * lifted row or well first opens is its own place, so it opens at once.
+ * While a whole group is held, from this window or another, the list shows
+ * where it would be pinned (`holdsGroup`).
  */
 export function useSidebarDrag(): {
+  holdsGroup: boolean;
   lifted: string | undefined;
+  liftedWell: string | undefined;
 } {
   const drag = useAtomValue(dragAtom);
   const snappedFor = useRef<object>(undefined);
@@ -131,7 +180,7 @@ export function useSidebarDrag(): {
     const store = getDefaultStore();
     const now = store.get(dragAtom);
     if (
-      now?.held.kind === "group" &&
+      (now?.held.kind === "group" || now?.held.kind === "well") &&
       now.input === "pointer" &&
       snappedFor.current !== now.held
     ) {
@@ -140,15 +189,44 @@ export function useSidebarDrag(): {
     }
   });
   if (!drag) {
-    return { lifted: undefined };
+    return { holdsGroup: false, lifted: undefined, liftedWell: undefined };
   }
   const { held } = drag;
   return {
+    holdsGroup: held.kind === "group",
     lifted:
       held.kind === "group" && drag.input === "pointer"
         ? held.group
         : undefined,
+    liftedWell:
+      held.kind === "well" && drag.input === "pointer"
+        ? held.project
+        : undefined,
   };
+}
+
+/**
+ * A press on a well's head, which past the start lifts the well into the
+ * pointer's hand, folded (`held`, but for the room it takes). A press on
+ * its + or its pin is the button's.
+ */
+export function pressWellHead(
+  held: Omit<Extract<WindowHeld, { kind: "well" }>, "height">,
+  event: React.PointerEvent<HTMLElement>,
+) {
+  if (
+    event.target instanceof Element &&
+    event.target.closest("[data-well-end] button")
+  ) {
+    return;
+  }
+  const element = event.currentTarget;
+  pressToHold(event, () => ({
+    ...held,
+    // It takes the room of the well folded: its head on the well's ground,
+    // inset by the well's padding (`p-1`) all round.
+    height: element.offsetHeight + 8 + LIST_GAP_PX,
+  }));
 }
 
 /**

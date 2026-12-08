@@ -24,6 +24,8 @@ export const BrowserExtensionSchema = z.object({
   withoutDesktopApp: z.boolean(),
   /** Whether its button is in the browser's row. */
   pinned: z.boolean(),
+  /** Whether the card of steps for connecting its desktop app is up. */
+  stepsCardUp: z.boolean(),
   /** Its features that will not work in the in-app browser, in a person's words. */
   unsupported: z.array(z.string()),
   /** A newer version that asks for more than the person agreed to, in lines of what is new. */
@@ -93,16 +95,32 @@ export function chromeWebStorePageOf(extensionId: string): string {
 export function desktopAppSteps(
   appName: string,
   platform: "linux" | "mac" | "windows",
-): null | string[] {
+): null | { detail?: string; keys?: string[]; text: string }[] {
   if (platform === "linux") {
     return null;
   }
   return [
-    `Open ${appName} and unlock it.`,
-    "Choose Settings, then Browser.",
-    "Press Add Browser.",
+    { text: `Unlock ${appName}` },
     platform === "mac"
-      ? `Pick ${APP_NAME} in your Applications folder.`
-      : `Pick ${APP_NAME} where it is installed.`,
+      ? {
+          detail:
+            "Or click your account at the top of the sidebar, then Settings.",
+          // oxlint-disable-next-line studio/no-os-words -- a Mac's steps only
+          keys: ["⌘", ","],
+          text: "Open Settings",
+        }
+      : {
+          detail:
+            "Click your account at the top of the sidebar, then Settings.",
+          text: "Open Settings",
+        },
+    { detail: "It’s in the sidebar of Settings.", text: "Choose Browser" },
+    {
+      detail:
+        platform === "mac"
+          ? `Then choose ${APP_NAME} in the Applications folder.`
+          : `Then choose ${APP_NAME} where it is installed.`,
+      text: "Click Add Browser",
+    },
   ];
 }

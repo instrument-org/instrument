@@ -45,15 +45,21 @@ function addresses() {
   );
 }
 
-/** What is drawn under the box, row by row. */
+/** What is drawn under the box, row by row, a key cap drawn pressed in brackets (`[⌘]`). */
 function underBox() {
   const list = document.querySelector('[data-slot="new-tab-pages"]');
   return list === null
     ? []
-    : [...list.querySelectorAll('[role="option"]')].map(
-        (each) =>
-          `${each.textContent}${each.getAttribute("aria-selected") === "true" ? " (lit)" : ""}`,
-      );
+    : [...list.querySelectorAll('[role="option"]')].map((each) => {
+        const row = each.cloneNode(true);
+        if (!(row instanceof Element)) {
+          return "";
+        }
+        for (const cap of row.querySelectorAll("[data-pressed]")) {
+          cap.textContent = `[${cap.textContent}]`;
+        }
+        return `${row.textContent}${each.getAttribute("aria-selected") === "true" ? " (lit)" : ""}`;
+      });
 }
 
 afterEach(() => {
@@ -102,7 +108,7 @@ it("lights the line and turns Send to Search while the command key is down", asy
   expect(underBox()).toMatchInlineSnapshot(`
     [
       "Start a chat",
-      "GSearch Google↩ (lit)",
+      "GSearch Google[⌘]↩ (lit)",
     ]
   `);
   await expect

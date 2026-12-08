@@ -42,6 +42,20 @@ import { startRun } from "./workspace-run";
 
 let starting: Promise<void> | undefined;
 
+let markActorStarted: () => void = () => undefined;
+const actorStarted = new Promise<void>((resolve) => {
+  markActorStarted = resolve;
+});
+
+/**
+ * Settles once the workspace's actor is up, which is when its stores (the
+ * projects among them) can be read. A link that launches the app is read
+ * before that.
+ */
+export function whenWorkspaceActorStarted(): Promise<void> {
+  return actorStarted;
+}
+
 /**
  * Starts the workspace the process placed, once: the device it writes as,
  * its actor, the bookmarks and drafts kept in it, and the notifications its
@@ -61,6 +75,7 @@ export function startWorkspace(): Promise<void> {
     );
     // Written in the local copy, which the actor's start set up.
     void describeLaunchDevice(deviceId);
+    markActorStarted();
     // Not waited for: a window that loads before they are read starts with
     // none and is sent them once they are, and a change it makes meanwhile
     // waits for them. On a synced folder after a restart, reading them has

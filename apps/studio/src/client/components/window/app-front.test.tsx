@@ -353,6 +353,7 @@ describe("a service added as a Chrome extension", () => {
     name: "1Password – Password Manager",
     notWorking: null,
     pinned: true,
+    stepsCardUp: false,
     unsupported: [],
     update: null,
     version: "8.12.48",
@@ -538,6 +539,46 @@ describe("a service added as a Chrome extension", () => {
       ["browserExtensions.openDesktopApp", { id: STORE_ID }],
     ]);
   });
+
+  it("offers Connect again once the card of steps has closed", async () => {
+    const refused = { ...extension, connection: "refused" };
+    const { onToApps, wrap } = setUpPasswords([refused]);
+    const { queryClient } = renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="1password" />,
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    act(() => {
+      queryClient.setQueryData(
+        ["browserExtensions.live.list"],
+        [{ ...refused, stepsCardUp: true }],
+      );
+    });
+    expect(await screen.findByText("Finish in 1Password")).toBeTruthy();
+    act(() => {
+      queryClient.setQueryData(["browserExtensions.live.list"], [refused]);
+    });
+    expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
+    expect(screen.queryByText("Finish in 1Password")).toBeNull();
+  });
+
+  it("closes the card of steps on Cancel", async () => {
+    const { onToApps, wrap } = setUpPasswords([
+      { ...extension, connection: "refused", stepsCardUp: true },
+    ]);
+    renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="1password" />,
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(served.mutations).toEqual([
+        ["browserExtensions.closeDesktopAppSteps", { id: STORE_ID }],
+      ]);
+    });
+  });
 });
 
 describe("a service offering its Chrome extension beside its way in", () => {
@@ -552,6 +593,7 @@ describe("a service offering its Chrome extension beside its way in", () => {
     name: "Grammarly: AI Writing Assistant",
     notWorking: null,
     pinned: true,
+    stepsCardUp: false,
     unsupported: [],
     update: null,
     version: "14.1353.0",

@@ -5,15 +5,23 @@ import { describe, expect, it, vi } from "vitest";
 import { ProjectMenu } from "./project-menu";
 
 describe("a project's menu", () => {
-  it("offers its page, its details, unpinning and deleting, each doing its own", async () => {
+  it("offers a new chat, folding, its details, unpinning, closing its groups and deleting, each doing its own", async () => {
     const ways = {
       onDelete: vi.fn(),
       onEdit: vi.fn(),
-      onOpen: vi.fn(),
+      onNewChat: vi.fn(),
       onTogglePin: vi.fn(),
     };
+    const onClose = vi.fn();
+    const onFold = vi.fn();
     renderWithProviders(
-      <ProjectMenu isPinned {...ways}>
+      <ProjectMenu
+        closeTabGroups={{ count: 2, onClose }}
+        fold={{ isFolded: false, onFold }}
+        isPinned
+        projectId="house"
+        {...ways}
+      >
         <button type="button">House</button>
       </ProjectMenu>,
     );
@@ -22,9 +30,11 @@ describe("a project's menu", () => {
     const rows = await screen.findAllByRole("menuitem");
     expect(rows.map((item) => item.textContent)).toMatchInlineSnapshot(`
       [
-        "Open Project Page",
+        "New Chat",
+        "Collapse",
         "Edit Project…",
         "Unpin from Sidebar",
+        "Close Tab Groups",
         "Delete Project…",
       ]
     `);
@@ -36,6 +46,15 @@ describe("a project's menu", () => {
     }
     expect(ways.onTogglePin).toHaveBeenCalledOnce();
     expect(ways.onDelete).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Collapse" }));
+    expect(onFold).toHaveBeenCalledWith(true);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Close Tab Groups" }),
+    );
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("offers Pin to Sidebar for a project not pinned", async () => {
@@ -45,8 +64,9 @@ describe("a project's menu", () => {
         isPinned={false}
         onDelete={vi.fn()}
         onEdit={vi.fn()}
-        onOpen={vi.fn()}
+        onNewChat={vi.fn()}
         onTogglePin={onTogglePin}
+        projectId="house"
       >
         <button type="button">House</button>
       </ProjectMenu>,

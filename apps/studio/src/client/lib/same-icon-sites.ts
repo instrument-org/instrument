@@ -1,9 +1,14 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import {
   faviconUrlNow,
   subscribeToFaviconUrls,
 } from "@/client/lib/favicon-url";
+import {
+  askIconLook,
+  iconLookNow,
+  subscribeToIconLooks,
+} from "@/client/lib/icon-looks";
 import { withoutWww } from "@instrument-org/shared";
 
 /**
@@ -19,20 +24,11 @@ export interface SameIconSites {
 }
 
 /**
- * What each icon address is, by its bytes' digest, or by its site where it
- * could not be read (no icon, or a request that failed): such a site draws its
- * own stand-in, so it is one of a kind. Kept for the session, since an address
- * names its icon until the theme or the site's icon changes, which gives
- * another address.
- */
-const identities = new Map<string, string>();
-const inFlight = new Set<string>();
-const listeners = new Set<() => void>();
-
-/**
  * The sites in `urls` grouped by identical icon, in order of first appearance.
- * A site whose icon is still being read is left out until it is known, so a
- * row never draws a run of copies that then folds into one.
+ * A site whose icon the main process has not answered for yet is left out
+ * until it has, so a row never draws a run of copies that then folds into
+ * one. A site's icon seen in an earlier launch is known before the row is
+ * first drawn (`loadIconLooks`).
  */
 export function useSameIconSites(urls: readonly string[]): SameIconSites[] {
   return groupSites(urls, useIdentities(urls));
@@ -49,11 +45,19 @@ export function useIconRow(
   return iconRow(urls, useIdentities(urls), shown);
 }
 
-/** Each site's icon identity, from the same position in `urls`; empty while it is read. */
+/**
+ * Each site's icon identity, from the same position in `urls`; empty until
+ * the main process has answered for its icon.
+ */
 function useIdentities(urls: readonly string[]): string[] {
   const known = useSyncExternalStore(subscribe, () =>
     urls.map((url) => identityOf(faviconUrlNow(url)) ?? "").join("\n"),
   );
+  useEffect(() => {
+    for (const url of urls) {
+      askIconLook(faviconUrlNow(url));
+    }
+  }, [urls]);
   return known.split("\n");
 }
 
@@ -101,40 +105,19 @@ export function groupSites(
   return [...groups.values()];
 }
 
-function identityOf(address: string): string | undefined {
-  const known = identities.get(address);
-  if (known === undefined && !inFlight.has(address)) {
-    inFlight.add(address);
-    void readIdentity(address).then((identity) => {
-      inFlight.delete(address);
-      identities.set(address, identity);
-      for (const listener of listeners) {
-        listener();
-      }
-    });
-  }
-  return known;
-}
-
 /**
- * Reads the icon the `<img>` beside it draws. The main process answers both
- * from its copy on disk, so the second read costs a file read, not a request.
+ * What the icon at `address` is: its bytes' digest, as the main process read
+ * them, or its site where there is none (no icon, or one it could not
+ * fetch), since such a site draws its own stand-in and is one of a kind.
  */
-async function readIdentity(address: string): Promise<string> {
-  const ownSite = `site:${withoutWww(hostOf(new URL(address).pathname.slice(1)))}`;
-  try {
-    const response = await fetch(address);
-    if (!response.ok) {
-      return ownSite;
-    }
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
-      await response.arrayBuffer(),
-    );
-    return `icon:${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-  } catch {
-    return ownSite;
+function identityOf(address: string): string | undefined {
+  const look = iconLookNow(address);
+  if (!look) {
+    return undefined;
   }
+  return look.digest === undefined
+    ? `site:${withoutWww(hostOf(new URL(address).pathname.slice(1)))}`
+    : `icon:${look.digest}`;
 }
 
 function hostOf(url: string) {
@@ -142,10 +125,10 @@ function hostOf(url: string) {
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener);
-  const unsubscribe = subscribeToFaviconUrls(listener);
+  const unsubscribeLooks = subscribeToIconLooks(listener);
+  const unsubscribeUrls = subscribeToFaviconUrls(listener);
   return () => {
-    listeners.delete(listener);
-    unsubscribe();
+    unsubscribeLooks();
+    unsubscribeUrls();
   };
 }

@@ -14,6 +14,8 @@ import {
   getMacAppIconUrl,
 } from "@/electron-main/lib/file-open-target";
 import { directoryIconFor } from "@/electron-main/lib/directory-icons";
+import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
+import { IconLooksSchema } from "@/shared/icon-look";
 import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
 import { base } from "@/electron-main/rpc/base";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
@@ -108,9 +110,17 @@ import {
   waitInChat,
 } from "@instrument-org/workspace/electron";
 import { call, eventIterator, ORPCError } from "@orpc/server";
+import { getCallingWindow } from "@/electron-main/windows/calling-window";
+import { focusAppWindow } from "@/electron-main/windows/foreground";
+import {
+  openStepsWindow,
+  type StepsWindow,
+} from "@/electron-main/windows/steps-window";
+import { type BrowserWindow } from "electron";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
+import { publisher } from "../publisher";
 import { recordPersonAction } from "../../lib/actions";
 import {
   announceConnected,
@@ -542,6 +552,23 @@ const live = {
         ),
     });
   }),
+  /**
+   * The app step whose card of steps is up beside the other app, for the
+   * card in the window that waits on it; null when none is.
+   */
+  stepsCard: base
+    .output(
+      eventIterator(
+        z.object({ index: z.number(), slug: z.string() }).nullable(),
+      ),
+    )
+    .handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: [publisher.subscribe("apps.steps-card-changed", { signal })],
+        read: () =>
+          stepsCard ? { index: stepsCard.index, slug: stepsCard.slug } : null,
+      });
+    }),
 };
 
 /** The directory, each entry with the icon it is drawn with. */
@@ -573,6 +600,15 @@ const catalogByMeaning = base
 const fromBrowser = base
   .output(z.array(z.object({ host: z.string(), slug: z.string() })))
   .handler(() => catalogEntriesFromBrowser(usedInBrowser()));
+
+/** How each app icon known before any is drawn sits on its plate (`icon-looks.ts`). */
+const iconLooks = base.output(IconLooksSchema).handler(() => allIconLooks());
+
+/** How the icons at these addresses sit on their plates, measured where none is known (`icon-looks.ts`). */
+const measureIcons = base
+  .input(z.object({ keys: z.array(z.string()).max(500) }))
+  .output(IconLooksSchema)
+  .handler(({ input }) => measureIconLooks(input.keys));
 
 /**
  * The directory's services whose app for macOS is installed here, most used
@@ -1725,22 +1761,105 @@ const steps = base
  */
 const takeStep = base
   .input(z.object({ index: z.number(), slug: AppSlugSchema }))
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     const loaded = await loadApp(input.slug);
     if (loaded.isErr()) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
     const { manifest, name, slug } = loaded.value;
-    const action = wayOfApp(slug, manifest, name)?.steps[input.index]?.action;
-    if (action === undefined) {
+    const step = wayOfApp(slug, manifest, name)?.steps[input.index];
+    const action = step?.action;
+    if (step === undefined || action === undefined) {
       return;
     }
     if ("open" in action) {
       await openExternal(action.open);
     } else if ("openApp" in action && process.platform === "darwin") {
       await execFileAsync("/usr/bin/open", ["-b", action.openApp]);
+      showStepBeside(action.openApp, step, {
+        index: input.index,
+        name,
+        opener: getCallingWindow(context.webContentsId),
+        slug,
+      });
     }
   });
+
+/** The card of steps that is up for a step taken in another app, with the app and the step. */
+let stepsCard: undefined | { card: StepsWindow; index: number; slug: string };
+
+/** Closes the card of steps beside the other app, for Cancel on the card in the window that waits on it. */
+const closeStepsCard = base.handler(() => {
+  stepsCard?.card.close();
+});
+
+/**
+ * Puts the step's words beside the window of the app it was just opened in,
+ * where the person takes it, until its check passes. Reading the steps is
+ * what connects an app whose last step is done (`appSteps`), so the card
+ * asking is what finishes the setup while the person is still in that app.
+ */
+function showStepBeside(
+  bundleId: string,
+  step: NonNullable<ReturnType<typeof wayOfApp>>["steps"][number],
+  {
+    index,
+    name,
+    opener,
+    slug,
+  }: {
+    index: number;
+    name: string;
+    opener: BrowserWindow | null;
+    slug: string;
+  },
+) {
+  const title = `Connect ${name}`;
+  const waiting = step.check && { waiting: `Waiting for ${name}` };
+  const card = openStepsWindow(
+    step.inApp
+      ? { steps: step.inApp, title, ...waiting }
+      : { line: step.text, title, ...waiting },
+    {
+      beside: { bundleId },
+      onAction: (pressed) => {
+        if (pressed === "back") {
+          card?.close();
+          focusAppWindow();
+        }
+      },
+      onClosed: () => {
+        if (stepsCard?.card === card) {
+          stepsCard = undefined;
+          publisher.publish("apps.steps-card-changed", null);
+        }
+      },
+      opener,
+      ...(step.check && {
+        watch: async () => {
+          const states = await appSteps(slug, AbortSignal.timeout(60_000));
+          const state = states?.find((each) => each.index === index);
+          if (!states || (state && state.state !== "done")) {
+            return undefined;
+          }
+          return {
+            button: { action: "back", label: `Back to ${APP_NAME}` },
+            // A connected app's list leaves out the steps that came before
+            // it connected.
+            done: state
+              ? `Done. The next step is in ${APP_NAME}.`
+              : `${name} is connected.`,
+            title,
+          };
+        },
+      }),
+    },
+  );
+  if (card) {
+    stepsCard = { card, index, slug };
+    publisher.publish("apps.steps-card-changed", null);
+  }
+}
 
 export const apps = {
   addSite,
@@ -1755,11 +1874,14 @@ export const apps = {
   disconnect,
   dismiss,
   closeReadyToSetUp,
+  closeStepsCard,
   fromBrowser,
+  iconLooks,
   inspect,
   list,
   live,
   markWebSignedIn,
+  measureIcons,
   onThisMac,
   readyToSetUpClosed,
   read,

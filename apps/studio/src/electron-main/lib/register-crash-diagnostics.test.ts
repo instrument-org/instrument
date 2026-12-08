@@ -75,6 +75,9 @@ const sessionMarkerPath = () => path.join(crashDir, "app.lock");
 const freezeMarkerPath = () => path.join(crashDir, "main-freeze.json");
 const crashDumpsDir = () => path.join(crashDir, "Crashpad");
 
+/** What the fake app reports of Chromium's GPU features. */
+let gpuFeatures: Record<string, string> = {};
+
 // Test double for the two `Electron.App` events this module subscribes to and
 // its readiness, which `ready` settles; the real interface is far too large to
 // implement.
@@ -88,6 +91,7 @@ function createFakeApp(userData = crashDir) {
     whenReady: () => whenReady,
     getPath: (name: string) =>
       name === "crashDumps" ? path.join(userData, "Crashpad") : userData,
+    getGPUFeatureStatus: () => gpuFeatures,
     getVersion: () => "2.0.0",
     on: (event: string, listener: (...args: unknown[]) => void) => {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
@@ -300,6 +304,38 @@ describe("registerCrashDiagnostics", () => {
       expect(log.info).toHaveBeenCalledWith(line);
     },
   );
+
+  it("records drawing falling back to software, once, after a GPU process ended", () => {
+    const { app, emit } = createFakeApp();
+    registerCrashDiagnostics(app);
+    gpuFeatures = {
+      gpu_compositing: "disabled_software",
+      rasterization: "disabled_software",
+    };
+
+    // In software with no GPU process ended: how the run started.
+    emit("gpu-info-update");
+    expect(recordExceptionEvent).not.toHaveBeenCalled();
+
+    emit(
+      "child-process-gone",
+      {},
+      { exitCode: 11, name: "GPU", reason: "crashed", type: "GPU" },
+    );
+    recordExceptionEvent.mockClear();
+    log.error.mockClear();
+    emit("gpu-info-update");
+    emit("gpu-info-update");
+
+    expect(recordExceptionEvent).toHaveBeenCalledTimes(1);
+    expect(log.error.mock.calls).toMatchInlineSnapshot(`
+      [
+        [
+          "gpu-fallback software only no active device gpu_compositing=disabled_software rasterization=disabled_software",
+        ],
+      ]
+    `);
+  });
 
   it("handles process-level errors for every install", () => {
     registerCrashDiagnostics(createFakeApp().app);

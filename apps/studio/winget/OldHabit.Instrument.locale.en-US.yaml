@@ -13,7 +13,9 @@ PackageUrl: https://instrument.work
 License: Apache-2.0
 LicenseUrl: https://github.com/instrument-org/instrument/blob/v$VERSION/LICENSE
 ShortDescription: Private AI workspace on your computer
-Description: Instrument is an AI workspace that runs privately on your computer. It has a built-in browser, works with your local files, and runs its own tools to complete multi-step tasks. Works with Claude, GPT, Gemini, or local models.
+# No other company's product names here: winget's validation flags them as
+# a targeted brand (Policy-Test-1.2), which a moderator then has to clear.
+Description: Instrument is an AI workspace that runs privately on your computer. It has a built-in browser, works with your local files, and runs its own tools to complete multi-step tasks.
 Moniker: instrument
 Tags:
   - ai

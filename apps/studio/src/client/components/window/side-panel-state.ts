@@ -29,21 +29,22 @@ function isSidePanelOpen(own: GroupOwn | undefined): boolean {
 }
 
 /**
- * Whether the window has room for the side panel beside the group up, which
- * the window decides as a resize, a zoom, the sidebar or the group up's
- * count of sides crosses the line (`sidePanelRoomOf`). Without room an open
- * panel steps out of the way and comes back once there is room again; one
- * shown without room floats.
+ * Whether the window has room for the side panel beside a group of `sides`
+ * sides, which the window decides as a resize, a zoom, the sidebar or the
+ * group up's count of sides crosses the line (`sidePanelRoomOf`). Without
+ * room an open panel steps out of the way and comes back once there is room
+ * again; one shown without room floats. Kept for a group of either count,
+ * so a group coming up draws its panel where the window's room leaves it.
  */
-const sidePanelRoomAtom = atom(true);
+export const sidePanelRoomAtomOf = atomFamily((_sides: number) => atom(true));
 
 /**
- * Whether the group up's sides fit at their narrowest beside the side panel
- * (`sidesFitBesidePanel`), kept as the window, the sidebar or the group up
- * changes. A panel without it is not shown beside the group; one the
- * person shows floats over it instead.
+ * Whether a group's `sides` sides fit at their narrowest beside the side
+ * panel (`sidesFitBesidePanel`), kept as the window, the sidebar or the
+ * group up changes. A panel without it is not shown beside the group; one
+ * the person shows floats over it instead.
  */
-export const sidesFitAtom = atom(true);
+export const sidesFitAtomOf = atomFamily((_sides: number) => atom(true));
 
 /**
  * Whether the gutter between two sides is being dragged. The window leaves
@@ -55,11 +56,11 @@ export const sidesResizingAtom = atom(false);
 /** A panel the person showed while the window had no room for it, floating until the room changes. */
 const shownWithoutRoomAtom = atom(false);
 
-/** The window's room for the side panel changed: a panel shown without room for it follows the room again. */
+/** The window's room for the side panel beside the group up, of `sides` sides, changed: a panel shown without room for it follows the room again. */
 export const sidePanelRoomChangedAtom = atom(
   null,
-  (_get, set, hasRoom: boolean) => {
-    set(sidePanelRoomAtom, hasRoom);
+  (_get, set, { hasRoom, sides }: { hasRoom: boolean; sides: number }) => {
+    set(sidePanelRoomAtomOf(sides), hasRoom);
     set(shownWithoutRoomAtom, false);
   },
 );
@@ -165,14 +166,15 @@ export function takePanelPickAcross(group: string): boolean {
  */
 export function useSidePanel(group: string | undefined) {
   const windowTabs = useWindowTabs();
-  const hasRoom = useAtomValue(sidePanelRoomAtom);
-  const sidesFit = useAtomValue(sidesFitAtom);
   const [isShownWithoutRoom, setShownWithoutRoom] =
     useAtom(shownWithoutRoomAtom);
   const [view, setView] = useAtom(sidePanelViewAtom(group ?? ""));
   const setChatFilters = useSetAtom(sidePanelChatFiltersAtom(group ?? ""));
   const setSearchAsked = useSetAtom(sidePanelSearchAskedAtom(group ?? ""));
   const layout = group === undefined ? undefined : windowTabs.layoutOf(group);
+  const sides = layout?.sides.length ?? 1;
+  const hasRoom = useAtomValue(sidePanelRoomAtomOf(sides));
+  const sidesFit = useAtomValue(sidesFitAtomOf(sides));
   const side = layout?.sides[layout.focused];
   const up = side?.tabs.find((tab) => tab.id === side.up);
   const extensionPanel = useExtensionSidePanelOf(

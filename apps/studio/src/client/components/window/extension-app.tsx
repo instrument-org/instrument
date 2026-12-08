@@ -15,6 +15,7 @@ import {
   isRefused,
   NotWorkingNote,
   useBrowserExtensions,
+  useConnectDesktopApp,
   useExtensionActions,
 } from "@/client/components/window/browser-extensions";
 import { PageSection } from "@/client/components/window/page-section";
@@ -26,7 +27,6 @@ import {
   desktopAppSteps,
 } from "@/shared/browser-extensions";
 import { APP_NAME } from "@instrument-org/shared";
-import { useState } from "react";
 
 /**
  * Where a service added as a Chrome extension stands in this browser: not
@@ -279,7 +279,7 @@ function WaitingMark() {
  */
 function ConnectDesktopAppCard({ extension }: { extension: BrowserExtension }) {
   const actions = useExtensionActions();
-  const [isWaiting, setWaiting] = useState(false);
+  const { cancel, connect, isWaiting } = useConnectDesktopApp(extension);
   const appName = extension.desktopApp?.name ?? extension.name;
   const hasSteps =
     desktopAppSteps(
@@ -312,20 +312,12 @@ function ConnectDesktopAppCard({ extension }: { extension: BrowserExtension }) {
         end={
           <div className="flex items-center gap-3">
             <WaitingMark />
-            <Button
-              onClick={() => {
-                setWaiting(false);
-              }}
-              size="sm"
-              variant="ghost"
-            >
+            <Button onClick={cancel} size="sm" variant="ghost">
               Cancel
             </Button>
             <Button
               className="text-foreground"
-              onClick={() => {
-                actions.openDesktopApp(extension);
-              }}
+              onClick={connect}
               size="sm"
               variant="outline"
             >
@@ -351,14 +343,7 @@ function ConnectDesktopAppCard({ extension }: { extension: BrowserExtension }) {
           >
             Use without the app
           </button>
-          <Button
-            onClick={() => {
-              setWaiting(true);
-              actions.openDesktopApp(extension);
-            }}
-            size="sm"
-            variant="brand"
-          >
+          <Button onClick={connect} size="sm" variant="brand">
             Connect
           </Button>
         </div>

@@ -479,13 +479,20 @@ function FileInfo({ item }: { item: FileInfoItem }) {
     }),
   );
   // A vector's natural size is whatever the browser made up for it.
-  const imageUrl = useWatchedFileUrl(
-    type === "image" && !/\.svgz?$/i.test(item.name)
-      ? item.hostPath
-      : undefined,
+  const isRaster = type === "image" && !/\.svgz?$/i.test(item.name);
+  const imageUrl = useWatchedFileUrl(isRaster ? item.hostPath : undefined);
+  const headSize = useQuery(
+    rpcClient.files.pictureSize.queryOptions({
+      input: imageUrl ? { path: item.hostPath, version: imageUrl } : skipToken,
+      retry: false,
+    }),
   );
-  const imageShape = useImageShape(imageUrl);
-  const shape = type === "image" ? imageShape : probe.data;
+  // Decoded only where the file's head did not say (a HEIC photo, a kind
+  // not read that way), since that loads the whole picture.
+  const imageShape = useImageShape(
+    headSize.isFetched && !headSize.data ? imageUrl : undefined,
+  );
+  const shape = type === "image" ? (headSize.data ?? imageShape) : probe.data;
   const packageSize = useQuery({
     ...rpcClient.files.folderSize.queryOptions({
       input: item.isPackage ? { path: item.hostPath } : skipToken,

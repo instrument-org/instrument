@@ -13,12 +13,7 @@ import {
 import { cn } from "@/client/lib/utils";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { getDomain } from "tldts";
-import {
-  type CSSProperties,
-  type ReactNode,
-  type SyntheticEvent,
-  useState,
-} from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { withoutWww } from "@instrument-org/shared";
@@ -28,24 +23,18 @@ export const FAVICON_SCHEME_CLASS_NAME = "scheme-light dark:scheme-dark";
 
 export function Favicon({
   className,
-  crossOrigin,
   fallback,
   hasTooltip = true,
-  onLoad,
   style,
   theme,
   tooltip,
   url,
 }: {
   className?: string;
-  /** Fetches the icon with CORS, for a caller that reads its pixels. */
-  crossOrigin?: "anonymous";
   /** What to draw when the site has no icon anywhere; the site's initial on a quiet tile otherwise. */
   fallback?: ReactNode;
   /** Whether the icon names its site on hover; off where the row around it says more. */
   hasTooltip?: boolean;
-  /** Called once the icon has loaded, after its entrance starts. */
-  onLoad?: (event: SyntheticEvent<HTMLImageElement>) => void;
   /** Drawn on the icon itself, never on the stand-in for a site with none. */
   style?: CSSProperties | undefined;
   /** The theme to draw the icon for whatever the screen's, where what it sits on keeps one color in both. */
@@ -86,14 +75,10 @@ export function Favicon({
         arrivalClassName,
         className,
       )}
-      crossOrigin={crossOrigin}
       onError={() => {
         markIconlessThisSession(url);
       }}
-      onLoad={(event) => {
-        arrived();
-        onLoad?.(event);
-      }}
+      onLoad={arrived}
       ref={attach}
       src={faviconUrl}
       style={style}

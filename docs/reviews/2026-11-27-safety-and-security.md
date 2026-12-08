@@ -191,7 +191,7 @@ A safety and security audit of everything landed since the 2026-11-14 review, as
 ### AH. Smaller ones
 
 - Status: open
-- What: IPC handlers for drafts, bookmarks and kept state do not check the sender's frame; the steps window passes its action undecoded ([steps-window.ts:112](/apps/studio/src/electron-main/windows/steps-window.ts#L112)); an extension download started after 30 s or with no `webContents` is not held ([extension-download-calls.ts:203](/apps/studio/src/electron-main/browser-view/extension-download-calls.ts#L203)); `stepVisit` mints a tab id inside a shared tab op ([tab-history.ts:138](/apps/studio/src/client/components/window/tab-history.ts#L138)); `@agent-browser/cli-*` is waived from the release-age gate for every version ([pnpm-workspace.yaml:57](/pnpm-workspace.yaml#L57)).
+- What: IPC handlers for drafts, bookmarks and kept state do not check the sender's frame; the steps window passed its action undecoded (fixed: [steps-window.ts](/apps/studio/src/electron-main/windows/steps-window.ts) decodes it, and a test reads an action back through the page); an extension download started after 30 s or with no `webContents` is not held ([extension-download-calls.ts:203](/apps/studio/src/electron-main/browser-view/extension-download-calls.ts#L203)); `stepVisit` mints a tab id inside a shared tab op ([tab-history.ts:138](/apps/studio/src/client/components/window/tab-history.ts#L138)); `@agent-browser/cli-*` is waived from the release-age gate for every version ([pnpm-workspace.yaml:57](/pnpm-workspace.yaml#L57)).
 
 ## Not covered
 

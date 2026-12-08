@@ -193,11 +193,21 @@ async function readGpuStatus(app: Electron.App): Promise<GpuStatus> {
   // status below is synchronous, needs no GPU process, and is the half that
   // says drawing is in software.
   const info = await app.getGPUInfo("complete").catch(() => ({}));
-  // Electron types the feature status as a struct of the keys it knew about
-  // when the typings were written, and this reads it as the open map Chromium
-  // actually sends, so a feature added upstream still reaches the log.
-  const features = Object.fromEntries(
-    Object.entries(app.getGPUFeatureStatus()),
-  );
-  return summarizeGpuStatus(features, info);
+  return summarizeGpuStatus(featureStatusOf(app), info);
+}
+
+/**
+ * The same account from the feature status alone, with no devices and no
+ * renderer: for a reader that only asks whether drawing is still on the GPU,
+ * at a moment it cannot wait on a GPU process for.
+ */
+export function readGpuFeatures(app: Electron.App): GpuStatus {
+  return summarizeGpuStatus(featureStatusOf(app), undefined);
+}
+
+// Electron types the feature status as a struct of the keys it knew about
+// when the typings were written, and this reads it as the open map Chromium
+// actually sends, so a feature added upstream still reaches the log.
+function featureStatusOf(app: Electron.App): Record<string, string> {
+  return Object.fromEntries(Object.entries(app.getGPUFeatureStatus()));
 }

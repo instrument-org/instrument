@@ -158,10 +158,6 @@ jobs:
         with:
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser-version.outputs.playwright }}
           path: ${{ github.workspace }}/.playwright-browsers
-      # The shared libraries Chromium links against are installed into the
-      # runner, not into the cached directory, so this runs on a cache hit too.
-      - name: Install Chromium system dependencies
-        run: pnpm --filter @instrument-org/studio exec playwright install-deps chromium
       - if: steps.browser-cache.outputs.cache-hit != 'true'
         name: Install Chromium
         run: pnpm --filter @instrument-org/studio exec playwright install chromium
@@ -171,6 +167,22 @@ jobs:
         with:
           key: ${{ steps.browser-cache.outputs.cache-primary-key }}
           path: ${{ github.workspace }}/.playwright-browsers
+      # The shared libraries Chromium links against live on the runner, not in
+      # the cached directory. The runner image has them all, so apt (minutes
+      # when the Ubuntu mirrors are slow) runs only when ldd finds one missing.
+      # That leaves out the extra fonts install-deps adds (CJK, Thai, Unifont),
+      # which no browser test renders.
+      - name: Install Chromium system dependencies
+        run: |
+          binaries=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f \( -name chrome -o -name chrome-headless-shell \) 2>/dev/null || true)
+          missing=$(echo "$binaries" | xargs -r ldd | grep 'not found' | sort -u || true)
+          if [ -n "$binaries" ] && [ -z "$missing" ]; then
+            echo "Every library Chromium links against is installed:"
+            echo "$binaries"
+            exit 0
+          fi
+          echo "Missing libraries:${missing:- no Chromium binary to check}"
+          pnpm --filter @instrument-org/studio exec playwright install-deps chromium
       - run: pnpm --filter @instrument-org/studio run test:browser --shard=${{ matrix.shard }}/${{ matrix.shards }}
       - if: ${{ !cancelled() }}
         name: Upload failure screenshots

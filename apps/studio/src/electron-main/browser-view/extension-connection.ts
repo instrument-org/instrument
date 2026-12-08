@@ -32,6 +32,8 @@ const DESKTOP_APPS: Record<
     /** The program files that are the app, beside its helper, on the systems where the helper is not inside the app's bundle. */
     appBeside: string[];
     ask: unknown;
+    /** The app's bundle id on a Mac, which names the window its steps stand beside. */
+    bundleId: string;
     /** The app's own page on taking a browser it does not know. */
     help: string;
     host: string;
@@ -51,6 +53,7 @@ const DESKTOP_APPS: Record<
         type: "NmRequestAccounts",
       },
     },
+    bundleId: "com.1password.1password",
     help: "https://support.1password.com/additional-browsers/",
     host: "com.1password.1password",
     name: "1Password",
@@ -64,6 +67,11 @@ export function desktopAppOf(
 ): null | { help: string; name: string } {
   const entry = DESKTOP_APPS[extensionId];
   return entry ? { help: entry.help, name: entry.name } : null;
+}
+
+/** The bundle id, on a Mac, of the app an extension talks to. */
+export function desktopAppBundleIdOf(extensionId: string): string | undefined {
+  return DESKTOP_APPS[extensionId]?.bundleId;
 }
 
 /**
@@ -134,8 +142,9 @@ type HostManifest = { allowed_origins: string[]; path: string };
 
 /**
  * The native messaging host's manifest, from where Chrome keeps them on
- * this system (the extension layer reads the same places), or null when the
- * app that writes it is not installed.
+ * this system and, on a Mac, where the other Chromium browsers do (the
+ * extension layer reads the same places), or null when the app that writes
+ * it is not installed.
  */
 async function readHostManifest(host: string): Promise<HostManifest | null> {
   for (const file of await manifestPaths(host)) {
@@ -163,6 +172,18 @@ async function readHostManifest(host: string): Promise<HostManifest | null> {
   return null;
 }
 
+/** The other Chromium browsers' data folders on a Mac, under Application Support, in the order they are read. */
+const MAC_CHROMIUM_FOLDERS = [
+  "Google/Chrome Beta",
+  "Google/Chrome Dev",
+  "Google/Chrome Canary",
+  "Chromium",
+  "Microsoft Edge",
+  "BraveSoftware/Brave-Browser",
+  "Arc/User Data",
+  "Vivaldi",
+];
+
 async function manifestPaths(host: string): Promise<string[]> {
   const file = `${host}.json`;
   switch (process.platform) {
@@ -174,6 +195,20 @@ async function manifestPaths(host: string): Promise<string[]> {
           // oxlint-disable-next-line studio/no-os-words -- a path on macOS, read on macOS alone
           "Library/Application Support/Google/Chrome/NativeMessagingHosts",
           file,
+        ),
+        // An app writes its manifest for the other Chromium browsers too,
+        // and on a Mac that never had Chrome those are all there is:
+        // 1Password leaves none in Chrome's own folder there. The same
+        // list is in the extension library's patch.
+        ...MAC_CHROMIUM_FOLDERS.map((browser) =>
+          path.join(
+            os.homedir(),
+            // oxlint-disable-next-line studio/no-os-words -- a path on macOS, read on macOS alone
+            "Library/Application Support",
+            browser,
+            "NativeMessagingHosts",
+            file,
+          ),
         ),
       ];
     case "linux":

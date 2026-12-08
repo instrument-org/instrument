@@ -46,6 +46,10 @@ import {
 import { noteTypedPage } from "@/client/hooks/use-browser-history";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
+import {
+  RAIL_FADE_TRANSITION,
+  RAIL_SLIDE_TRANSITION,
+} from "@/client/lib/rail-motion";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { applyDraftOpsAtom } from "@/client/drafts/store";
@@ -78,6 +82,7 @@ import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { motion } from "motion/react";
 import {
   type ComponentProps,
   type ReactElement,
@@ -348,14 +353,47 @@ export function SidePanelFloat({
     };
   }, []);
   return (
-    <aside
+    <motion.aside
+      animate="in"
       aria-label="Side Panel"
       className="absolute right-3 bottom-3 z-30 flex min-h-0 flex-col rounded-xl bg-background pr-1 pb-1 pl-1 shadow-xl"
-      ref={setSlot}
+      exit="out"
+      initial="out"
+      // The slot stays this one's through its slide out, and is given up
+      // only if nothing has taken it since.
+      ref={(node) => {
+        setSlot(node);
+        return () => {
+          setSlot((slot) => (slot === node ? null : slot));
+        };
+      }}
       style={{ top: windowCardTop(isMacOS()) + 4, width }}
+      variants={FLOAT_SLIDE}
     />
   );
 }
+
+/**
+ * How the floating panel comes and goes: from past the window's edge and
+ * back, on the rail's own motion, as the panel beside the group slides.
+ * `custom` on the presence around it is whether it leaves at once, which it
+ * does when the panel opens beside the group in its place.
+ */
+const FLOAT_SLIDE = {
+  in: {
+    opacity: 1,
+    transition: { opacity: RAIL_FADE_TRANSITION, x: RAIL_SLIDE_TRANSITION },
+    x: 0,
+  },
+  out: (leavesAtOnce: boolean | undefined) => ({
+    opacity: 0,
+    transition:
+      leavesAtOnce === true
+        ? { duration: 0 }
+        : { opacity: RAIL_FADE_TRANSITION, x: RAIL_SLIDE_TRANSITION },
+    x: "120%",
+  }),
+};
 
 /**
  * Ground that moves the window, as the sidebar's does; from a press until a
@@ -643,7 +681,7 @@ function Heading({
   children: ReactNode;
   opens?: Pick<
     ComponentProps<"button">,
-    "onAuxClick" | "onClick" | "onContextMenu"
+    "onAuxClick" | "onClick" | "onContextMenu" | "onPointerDown"
   >;
 }) {
   return (
@@ -1304,7 +1342,8 @@ function withPlace(
 const FOLDERS_FIRST = ["Downloads", "Documents", "Desktop"];
 
 /**
- * Browse files, which opens the home folder, then the files the person
+ * Browse files, which opens the home folder and drags as a link to it as
+ * the heading does, then the files the person
  * opened, newest first, with the folders people reach for filling the rows
  * the files leave, up to `FILES_SHOWN` rows. The folders are where the system
  * keeps them and only those that exist, as Files lists them, and wait for
@@ -1315,7 +1354,13 @@ function FilesSection({ open }: { open: OpenAddress }) {
   const { files, isPending } = useRecentFiles();
   const computer = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const now = useMinuteClock();
-  const browse = bookmarkClicks(folderHref("~"), open);
+  const browseHref = folderHref("~");
+  const browse = {
+    ...bookmarkClicks(browseHref, open),
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      pressShortcut(event, { href: browseHref, title: "Files" });
+    },
+  };
   const shown = files.slice(0, FILES_SHOWN);
   const known = computer.data?.favorites ?? [];
   const folders = isPending
@@ -1359,7 +1404,7 @@ function FilesSection({ open }: { open: OpenAddress }) {
   );
 }
 
-/** A file the person opened: it opens as a bookmark of it does, and its menu is the one every place has (`PlaceMenu`). */
+/** A file the person opened: it opens and drags as a bookmark of it does, and its menu is the one every place has (`PlaceMenu`). */
 function RecentFileRow({
   day,
   file,
@@ -1373,7 +1418,14 @@ function RecentFileRow({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <button className={ROW} {...bookmarkClicks(href, open)} type="button">
+        <button
+          className={ROW}
+          {...bookmarkClicks(href, open)}
+          onPointerDown={(event) => {
+            pressShortcut(event, { href, title: file.name });
+          }}
+          type="button"
+        >
           <span className="flex size-4 shrink-0 items-center justify-center">
             <FileMark
               className="size-4"

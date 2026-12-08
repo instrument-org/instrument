@@ -8,8 +8,10 @@ import { useAtomValue } from "jotai";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { useAppsBySlug } from "../apps-by-slug";
+import { type Project } from "../chats";
 import { springFlashAtom } from "../favorites-drops";
 import { GroupRow } from "../group-sidebar";
+import { HeldWell } from "../project-well-head";
 import { TabMark } from "../row-half";
 import { useTabTitle } from "../tab-title";
 import { type TabGroup } from "../tab-groups";
@@ -54,10 +56,13 @@ const PULL_FREE_MS = 180;
 export function DragLayer({
   chatTitles,
   entries,
+  projects,
 }: {
   chatTitles: Map<ChatId, string>;
   /** Every group this window can name, another window's included. */
   entries: readonly TabGroup[];
+  /** The projects a well held can be. */
+  projects: readonly Project[];
 }) {
   const drag = useAtomValue(dragAtom);
   const zoom = useAtomValue(zoomAtom);
@@ -138,7 +143,12 @@ export function DragLayer({
           }}
         />
       )}
-      <AtPointer chatTitles={chatTitles} drag={drag} entries={entries} />
+      <AtPointer
+        chatTitles={chatTitles}
+        drag={drag}
+        entries={entries}
+        projects={projects}
+      />
     </div>
   );
 }
@@ -167,18 +177,21 @@ function DropLine({ line }: { line: Rect }) {
 /**
  * What goes with the pointer: a tab, files or a link as a raised chip;
  * a whole group as its row, keeping to the sidebar's list until it is
- * pulled free; and a whole group pulled free, where letting go makes a
- * window of its own, as a picture of that window. Under it, what letting
+ * pulled free; a whole group pulled free, where letting go makes a
+ * window of its own, as a picture of that window; and a well as its head,
+ * folded, which keeps to the list throughout. Under it, what letting
  * go does (`outcomeOf`), alone under the system's own picture of a drag.
  */
 function AtPointer({
   chatTitles,
   drag,
   entries,
+  projects,
 }: {
   chatTitles: Map<ChatId, string>;
   drag: Drag;
   entries: readonly TabGroup[];
+  projects: readonly Project[];
 }) {
   const zoom = useAtomValue(zoomAtom);
   const { layoutOf } = useWindowTabs();
@@ -188,7 +201,9 @@ function AtPointer({
   const { held, landing } = drag;
   // A whole group over the bookmarks rides as a chip of the tab it keeps,
   // so the bar shows where it would stand.
-  const isGroup = held.kind === "group" && landing?.kind !== "bookmarks";
+  const isGroup =
+    (held.kind === "group" && landing?.kind !== "bookmarks") ||
+    held.kind === "well";
   // What is held stays at the pointer the whole drag, whatever it is over,
   // so it is never lost: everywhere but a strip, which stands it among its
   // tabs at the pointer itself, a whole group as all its tabs. Off the
@@ -292,6 +307,16 @@ function AtPointer({
         {null}
       </Riding>
     );
+  }
+  if (held.kind === "well") {
+    const project = projects.find((each) => each.id === held.project);
+    return project ? (
+      <Riding line={undefined} riderRef={ref} tilt>
+        <div className={cn("rounded-xl", HELD_LOOK)} data-held-row="">
+          <HeldWell count={held.count} project={project} />
+        </div>
+      </Riding>
+    ) : null;
   }
   if (held.kind === "group" && isGroup) {
     const entry = entries.find((each) => each.group === held.group);

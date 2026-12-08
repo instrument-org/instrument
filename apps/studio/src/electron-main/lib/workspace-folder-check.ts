@@ -1,11 +1,15 @@
 import { HOME_DATA_FOLDER_NAMES } from "@instrument-org/shared";
+import {
+  type CloudService,
+  cloudServiceOf,
+  oneDriveDirsHere,
+} from "@instrument-org/workspace/cloud-service";
 import { placePaths, startupPaths } from "@instrument-org/workspace/launch";
 import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 
 import {
-  type CloudService,
   type FolderRefusal,
   type FolderWarning,
 } from "../../shared/workspace-folder-refusal";
@@ -334,73 +338,6 @@ export function folderConcernHere({
   });
 }
 
-/** What says which of this computer's folders a cloud service syncs (`cloudServiceOf`). */
-export interface CloudFacts {
-  home: string;
-  /** The OneDrive folders Windows names (`%OneDrive%` and its two kinds); ignored elsewhere. */
-  oneDriveDirs: string[];
-  platform: FolderPlatform;
-  /**
-   * Whether iCloud syncs the Mac's Desktop or Documents folder, asked only
-   * for a folder inside one of them.
-   */
-  syncsToICloud: (folder: "Desktop" | "Documents") => boolean;
-}
-
-/** The services the Mac's cloud storage folders are named for, by the start of their name. */
-const CLOUD_STORAGE_NAMES: [string, CloudService][] = [
-  ["box", "box"],
-  ["dropbox", "dropbox"],
-  ["googledrive", "google-drive"],
-  ["icloud drive", "icloud-drive"],
-  ["onedrive", "onedrive"],
-];
-
-/**
- * The cloud service that syncs `folder`, with its links resolved, or
- * undefined for a folder kept only on this computer: on a Mac, anything in
- * iCloud Drive (`~/Library/Mobile Documents`), in a service's folder in
- * `~/Library/CloudStorage`, or in Desktop or Documents while iCloud syncs
- * them; on Windows, anything in a OneDrive folder, where Known Folder Move
- * puts Desktop and Documents.
- */
-export function cloudServiceOf(
-  folder: string,
-  facts: CloudFacts,
-): CloudService | undefined {
-  const { home, platform } = facts;
-  const { key, paths, within } = spelling(platform);
-  if (platform === "win32") {
-    return facts.oneDriveDirs.some((dir) => within(folder, dir))
-      ? "onedrive"
-      : undefined;
-  }
-  if (platform !== "darwin") {
-    return undefined;
-  }
-  // oxlint-disable-next-line studio/no-os-words -- a folder name, never shown
-  const library = paths.join(home, "Library");
-  if (within(folder, paths.join(library, "Mobile Documents"))) {
-    return "icloud-drive";
-  }
-  const cloudStorage = paths.join(library, "CloudStorage");
-  if (within(folder, cloudStorage) && key(folder) !== key(cloudStorage)) {
-    const name = paths
-      .relative(key(cloudStorage), key(folder))
-      .split(paths.sep)[0]
-      ?.toLowerCase();
-    return (
-      CLOUD_STORAGE_NAMES.find(([prefix]) => name?.startsWith(prefix))?.[1] ??
-      "other"
-    );
-  }
-  const synced = (["Desktop", "Documents"] as const).find(
-    (name) =>
-      within(folder, paths.join(home, name)) && facts.syncsToICloud(name),
-  );
-  return synced === undefined ? undefined : "icloud-drive";
-}
-
 /**
  * `cloudServiceOf` for this computer, with `folder`'s links resolved
  * (`pathKey`). Whether iCloud syncs Desktop and Documents is the Finder's
@@ -414,13 +351,7 @@ export function cloudServiceHere(
 ): CloudService | undefined {
   return cloudServiceOf(pathKey(folder), {
     home: pathKey(home),
-    oneDriveDirs: [
-      process.env.OneDrive,
-      process.env.OneDriveConsumer,
-      process.env.OneDriveCommercial,
-    ]
-      .filter((dir): dir is string => dir !== undefined && dir !== "")
-      .map(pathKey),
+    oneDriveDirs: oneDriveDirsHere().map(pathKey),
     platform: platformHere(),
     syncsToICloud: finderSyncsToICloud,
   });

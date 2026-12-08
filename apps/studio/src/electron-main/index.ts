@@ -84,6 +84,7 @@ import { optimizer } from "@electron-toolkit/utils";
 import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
 import {
   closeAgentBrowserSessionsOfEndedApps,
+  listProjects,
   recordChanges,
 } from "@instrument-org/workspace/electron";
 import {
@@ -131,7 +132,10 @@ import { keepTrapFatal } from "./lib/take-signal";
 import { registerUnattendedQuit } from "./lib/unattended-quit";
 import { getWorkspaceRefusal } from "./lib/workspace-refusal";
 import { getWorkspaceRun } from "./lib/workspace-run";
-import { startWorkspace } from "./lib/start-workspace";
+import {
+  startWorkspace,
+  whenWorkspaceActorStarted,
+} from "./lib/start-workspace";
 import { showWorkspaceRefusal } from "./lib/workspace-refusal-window";
 import { setupBinDirectory } from "./lib/setup-bin-directory";
 import {
@@ -626,6 +630,13 @@ function focusForegroundWindow() {
 function handleDeepLink(url: string) {
   void openOutsideLink(url, {
     ask: openFromOutside,
+    // The link that launched the app comes before the workspace has started.
+    checks: {
+      projects: async () => {
+        await whenWorkspaceActorStarted();
+        return listProjects();
+      },
+    },
     comeForward: launch.comeForward,
     log: (line) => {
       // Scoped here, not at the top: a launch's own link comes through

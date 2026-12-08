@@ -1,5 +1,3 @@
-import { useEffect, useSyncExternalStore } from "react";
-
 /** An image as its pixels, four bytes each, straight alpha. */
 export type Pixels = {
   data: Uint8ClampedArray;
@@ -34,7 +32,7 @@ const UNSEEN_OUTLINE = 0.08;
 /** Share of each side of the image a tile spans; less is a Mac app's squircle with a margin and a shadow, drawn as it is. */
 const FULL_BLEED = 0.97;
 /** The longest side an icon is cut at. */
-const CUT_SIDE = 256;
+export const CUT_SIDE = 256;
 
 const LINEAR = Float64Array.from({ length: 256 }, (_, byte) => {
   const part = byte / 255;
@@ -368,86 +366,4 @@ export function whiteTileCutout(pixels: Pixels): Pixels | undefined {
   return seenOnDark(logo) >= SEEN_SHARE && unseenOutline(logo) < UNSEEN_OUTLINE
     ? logo
     : undefined;
-}
-
-/**
- * Each icon's cutout by its address, made the first time a dark plate asks
- * for it and kept for the session as an object URL; null for an icon with
- * none.
- */
-const cutouts = new Map<string, string | null>();
-/** Icons whose cutout is being made. */
-const making = new Set<string>();
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function settle(src: string, url: string | null) {
-  making.delete(src);
-  cutouts.set(src, url);
-  for (const listener of listeners) {
-    listener();
-  }
-}
-
-async function cutoutOf(src: string): Promise<string | null> {
-  const image = new Image();
-  image.crossOrigin = "anonymous";
-  image.src = src;
-  await image.decode();
-  // An SVG with only a viewBox has no natural size; it is cut at full size.
-  const natural = Math.max(image.naturalWidth, image.naturalHeight);
-  const scale = natural > 0 ? Math.min(1, CUT_SIDE / natural) : 1;
-  const width = Math.round((image.naturalWidth || CUT_SIDE) * scale);
-  const height = Math.round((image.naturalHeight || CUT_SIDE) * scale);
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
-  context.drawImage(image, 0, 0, width, height);
-  const logo = whiteTileCutout({
-    data: context.getImageData(0, 0, width, height).data,
-    height,
-    width,
-  });
-  if (!logo) return null;
-  const drawn = context.createImageData(width, height);
-  drawn.data.set(logo.data);
-  context.putImageData(drawn, 0, 0);
-  const blob = await new Promise<Blob | null>((resolve) => {
-    canvas.toBlob(resolve, "image/png");
-  });
-  return blob ? URL.createObjectURL(blob) : null;
-}
-
-/**
- * The icon at `src` as its logo cut from its white tile (`whiteTileCutout`):
- * undefined while it is made, null where it has none. `src` undefined asks
- * for none.
- */
-export function useWhiteTileCutout(
-  src: string | undefined,
-): string | null | undefined {
-  const cutout = useSyncExternalStore(subscribe, () =>
-    src === undefined ? null : cutouts.get(src),
-  );
-  useEffect(() => {
-    if (src === undefined || cutouts.has(src) || making.has(src)) return;
-    making.add(src);
-    cutoutOf(src).then(
-      (url) => {
-        settle(src, url);
-      },
-      () => {
-        settle(src, null);
-      },
-    );
-  }, [src]);
-  return cutout;
 }

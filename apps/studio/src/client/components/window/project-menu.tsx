@@ -14,7 +14,9 @@ import {
   type MenuComponents,
 } from "@/client/components/ui/menu-components";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
-import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
+import { openBuiltInPage } from "@/client/atoms/page-requests";
+import { ArrowsInLineVerticalIcon } from "@phosphor-icons/react/ArrowsInLineVertical";
+import { ArrowsOutLineVerticalIcon } from "@phosphor-icons/react/ArrowsOutLineVertical";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
@@ -23,48 +25,84 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { PushPinSlashIcon } from "@phosphor-icons/react/PushPinSlash";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
+import { XIcon } from "@phosphor-icons/react/X";
 import { type ReactNode } from "react";
 
 import { type Project } from "./chats";
 import { PickList, PickListAction } from "./pick-list";
+import { useProjectFolderActions } from "./project-folder";
 import { ProjectMark } from "./project-mark";
 
 /** What a project's menu does; a menu offers the rows it is handed a way for. */
 interface ProjectMenuActions {
   /** Whether it is pinned to the sidebar on this computer. */
   isPinned: boolean;
+  /** Closes the tab groups open in it, with how many there are; none where nothing is open. */
+  closeTabGroups?: { count: number; onClose: () => void } | undefined;
+  /** Folds its well in the sidebar or opens it again; none where there is nothing to fold. */
+  fold?: { isFolded: boolean; onFold: (folded: boolean) => void } | undefined;
   onDelete: () => void;
   onEdit: () => void;
   /** Opens the file its instructions are in, or makes one. */
   onEditInstructions?: (() => void) | undefined;
-  onOpen?: (() => void) | undefined;
+  /** Opens its page, a new chat filed under it. */
+  onNewChat?: (() => void) | undefined;
   onShowInFiles?: (() => void) | undefined;
   onTogglePin: () => void;
 }
 
 /** A project's menu rows, the same under a right click and its page's ⋯. */
 function ProjectMenuItems({
+  closeTabGroups,
   components: { Item, Separator },
+  fold,
   isPinned,
   onDelete,
   onEdit,
   onEditInstructions,
-  onOpen,
+  onNewChat,
   onShowInFiles,
   onTogglePin,
 }: ProjectMenuActions & { components: MenuComponents }) {
   return (
     <>
-      {onOpen && (
-        <Item onSelect={onOpen}>
-          <AppWindowIcon className="size-4" />
-          Open Project Page
+      {onNewChat && (
+        <Item onSelect={onNewChat}>
+          <PlusIcon className="size-4" />
+          New Chat
         </Item>
       )}
+      {fold && (
+        <Item
+          onSelect={() => {
+            fold.onFold(!fold.isFolded);
+          }}
+        >
+          {fold.isFolded ? (
+            <ArrowsOutLineVerticalIcon className="size-4" />
+          ) : (
+            <ArrowsInLineVerticalIcon className="size-4" />
+          )}
+          {fold.isFolded ? "Expand" : "Collapse"}
+        </Item>
+      )}
+      {(onNewChat ?? fold) && <Separator />}
       <Item onSelect={onEdit}>
         <PencilSimpleIcon className="size-4" />
         Edit Project…
       </Item>
+      {onEditInstructions && (
+        <Item onSelect={onEditInstructions}>
+          <FileTextIcon className="size-4" />
+          Edit Instructions
+        </Item>
+      )}
+      {onShowInFiles && (
+        <Item onSelect={onShowInFiles}>
+          <FolderOpenIcon className="size-4" />
+          Show in Files
+        </Item>
+      )}
       <Item onSelect={onTogglePin}>
         {isPinned ? (
           <PushPinSlashIcon className="size-4" />
@@ -73,19 +111,13 @@ function ProjectMenuItems({
         )}
         {isPinned ? "Unpin from Sidebar" : "Pin to Sidebar"}
       </Item>
-      {onShowInFiles && (
-        <Item onSelect={onShowInFiles}>
-          <FolderOpenIcon className="size-4" />
-          Show in Files
-        </Item>
-      )}
-      {onEditInstructions && (
-        <Item onSelect={onEditInstructions}>
-          <FileTextIcon className="size-4" />
-          Edit Instructions
-        </Item>
-      )}
       <Separator />
+      {closeTabGroups && (
+        <Item onSelect={closeTabGroups.onClose}>
+          <XIcon className="size-4" />
+          {closeTabGroups.count === 1 ? "Close Tab Group" : "Close Tab Groups"}
+        </Item>
+      )}
       <Item onSelect={onDelete} variant="destructive">
         <TrashIcon className="size-4" />
         Delete Project…
@@ -95,19 +127,43 @@ function ProjectMenuItems({
 }
 
 /**
+ * The rows of a right click's menu, which reads the project's folder for
+ * Show in Files and Edit Instructions only while the menu is open, opening
+ * either as a page of the window opens.
+ */
+function ProjectContextMenuItems({
+  projectId,
+  ...actions
+}: ProjectMenuActions & { projectId: string }) {
+  const folderActions = useProjectFolderActions(projectId, openBuiltInPage);
+  return (
+    <ProjectMenuItems
+      components={contextMenuComponents}
+      {...actions}
+      {...folderActions}
+    />
+  );
+}
+
+/**
  * A project's menu on right click, around its well's head and its row in
- * the side panel: its page, its details, pinning it to the sidebar or taking
- * it out, and deleting it, which Undo brings back.
+ * the Projects page: a new chat in it, folding its well, its details, its
+ * instructions and folder, pinning it to the sidebar or taking it out,
+ * closing its tab groups, and deleting it, which Undo brings back.
  */
 export function ProjectMenu({
   children,
   ...actions
-}: ProjectMenuActions & { children: ReactNode; onOpen: () => void }) {
+}: ProjectMenuActions & {
+  children: ReactNode;
+  onNewChat: () => void;
+  projectId: string;
+}) {
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent>
-        <ProjectMenuItems components={contextMenuComponents} {...actions} />
+        <ProjectContextMenuItems {...actions} />
       </ContextMenuContent>
     </ContextMenu>
   );

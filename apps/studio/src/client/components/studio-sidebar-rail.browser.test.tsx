@@ -1,4 +1,5 @@
 import { StudioSidebarRail } from "@/client/components/studio-sidebar-rail";
+import { heldThroughSlides } from "@/client/lib/page-width-hold";
 import { renderInBrowser } from "@/tests/render-browser";
 import { atom } from "jotai";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -69,4 +70,210 @@ it("still slides when it opens over the content later", async () => {
   const x = panelX(screen);
   expect(x).toBeGreaterThan(-WIDTH);
   expect(x).toBeLessThan(0);
+});
+
+/** A rail beside a page that fills the rest of a 600px box, as a side's page fills its frame. */
+function BesidePage() {
+  const [isOpen, setOpen] = useState(true);
+  return (
+    <div className="relative flex h-80 w-150">
+      <StudioSidebarRail
+        bounds={BOUNDS}
+        isOpen={isOpen}
+        onCollapse={() => {}}
+        widthAtom={widthAtom}
+      >
+        <nav>Places</nav>
+      </StudioSidebarRail>
+      <div className="flex min-w-0 flex-1" data-testid="frame">
+        <div
+          className="w-full shrink-0"
+          data-testid="page"
+          ref={heldThroughSlides}
+        />
+      </div>
+      <button
+        className="absolute right-0 bottom-0"
+        onClick={() => {
+          setOpen(!isOpen);
+        }}
+        type="button"
+      >
+        Toggle
+      </button>
+    </div>
+  );
+}
+
+async function besidePage() {
+  const screen = await renderInBrowser(<BesidePage />);
+  const frame = screen.getByTestId("frame").element();
+  const page = screen.getByTestId("page").element();
+  if (!(frame instanceof HTMLElement) || !(page instanceof HTMLElement)) {
+    throw new TypeError("no page");
+  }
+  return {
+    frame,
+    page,
+    toggle: screen.getByRole("button", { name: "Toggle" }),
+  };
+}
+
+it("lays the page beside it out once through a slide shut", async () => {
+  const { frame, page, toggle } = await besidePage();
+  const widths: number[] = [];
+  const observer = new ResizeObserver(([entry]) => {
+    if (entry) {
+      widths.push(entry.contentRect.width);
+    }
+  });
+  observer.observe(page);
+  await nextFrame();
+  await toggle.click();
+  await expect
+    .poll(() => [frame.offsetWidth, page.style.width])
+    .toEqual([600, ""]);
+  await nextFrame();
+  observer.disconnect();
+  expect(widths).toEqual([600 - WIDTH, 600]);
+});
+
+it("lets the page go when a drag stops the slide short", async () => {
+  const { frame, page, toggle } = await besidePage();
+  await toggle.click();
+  await expect.poll(() => frame.offsetWidth).toBe(600);
+  await toggle.click();
+  await nextFrame();
+  expect(page.style.width).toBe(`${600 - WIDTH}px`);
+  document.querySelector("[role=separator]")?.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      bubbles: true,
+      button: 0,
+      pointerId: 1,
+    }),
+  );
+  await nextFrame();
+  expect(page.style.width).toBe("");
+});
+
+const RIGHT_WIDTH = 240;
+const rightWidthAtom = atom(RIGHT_WIDTH);
+
+/** A page between two rails that trade places: the left one open, the right one shut, until the button. */
+function BetweenRails() {
+  const [isLeftOpen, setLeftOpen] = useState(true);
+  return (
+    <div className="relative flex h-80 w-150">
+      <StudioSidebarRail
+        bounds={BOUNDS}
+        isOpen={isLeftOpen}
+        onCollapse={() => {}}
+        widthAtom={widthAtom}
+      >
+        <nav>Places</nav>
+      </StudioSidebarRail>
+      <div className="flex min-w-0 flex-1 overflow-hidden">
+        <div
+          className="w-full shrink-0"
+          data-testid="page"
+          ref={heldThroughSlides}
+        />
+      </div>
+      <StudioSidebarRail
+        bounds={{ ...BOUNDS, initial: RIGHT_WIDTH }}
+        isOpen={!isLeftOpen}
+        onCollapse={() => {}}
+        side="right"
+        widthAtom={rightWidthAtom}
+      >
+        <aside>Panel</aside>
+      </StudioSidebarRail>
+      <button
+        className="absolute bottom-0 left-1/2"
+        onClick={() => {
+          setLeftOpen(false);
+        }}
+        type="button"
+      >
+        Trade
+      </button>
+    </div>
+  );
+}
+
+it("lays the page out once where two rails trading places leave it", async () => {
+  const screen = await renderInBrowser(<BetweenRails />);
+  const page = screen.getByTestId("page").element();
+  if (!(page instanceof HTMLElement)) {
+    throw new TypeError("no page");
+  }
+  const widths: number[] = [];
+  const observer = new ResizeObserver(([entry]) => {
+    if (entry) {
+      widths.push(entry.contentRect.width);
+    }
+  });
+  observer.observe(page);
+  await nextFrame();
+  await screen.getByRole("button", { name: "Trade" }).click();
+  await nextFrame();
+  await expect.poll(() => page.style.width).toBe("");
+  await nextFrame();
+  observer.disconnect();
+  expect(widths).toEqual([600 - WIDTH, 600 - RIGHT_WIDTH]);
+});
+
+/** A page beside the rail with a page of its own inside it, as a folder stands in a side's page. */
+function PageInPage() {
+  const [isOpen, setOpen] = useState(true);
+  return (
+    <div className="relative flex h-80 w-150">
+      <StudioSidebarRail
+        bounds={BOUNDS}
+        isOpen={isOpen}
+        onCollapse={() => {}}
+        widthAtom={widthAtom}
+      >
+        <nav>Places</nav>
+      </StudioSidebarRail>
+      <div className="flex min-w-0 flex-1">
+        <div
+          className="flex w-full shrink-0"
+          data-testid="page"
+          ref={heldThroughSlides}
+        >
+          <div className="flex min-w-0 flex-1">
+            <div
+              className="w-full shrink-0"
+              data-testid="inner"
+              ref={heldThroughSlides}
+            />
+          </div>
+        </div>
+      </div>
+      <button
+        className="absolute right-0 bottom-0"
+        onClick={() => {
+          setOpen(false);
+        }}
+        type="button"
+      >
+        Close
+      </button>
+    </div>
+  );
+}
+
+it("leaves a page inside a held one to follow it", async () => {
+  const screen = await renderInBrowser(<PageInPage />);
+  const page = screen.getByTestId("page").element();
+  const inner = screen.getByTestId("inner").element();
+  if (!(page instanceof HTMLElement) || !(inner instanceof HTMLElement)) {
+    throw new TypeError("no page");
+  }
+  await screen.getByRole("button", { name: "Close" }).click();
+  await nextFrame();
+  expect(page.style.width).toBe("600px");
+  expect(inner.style.width).toBe("");
+  expect(inner.offsetWidth).toBe(600);
 });

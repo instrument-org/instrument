@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-07T19:58:52.414Z",
-  "entriesHash": "adfe8f765de5bb5b",
+  "revision": "2026-12-08T17:33:38.055Z",
+  "entriesHash": "2c7b33d9d9acae17",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -10726,6 +10726,19 @@
             },
             {
               "text": "Open a design file in Figma, switch to Dev Mode (Shift D), and click Enable desktop MCP server in the right sidebar.",
+              "inApp": [
+                {
+                  "text": "Open a design file"
+                },
+                {
+                  "text": "Switch to Dev Mode",
+                  "keys": ["⇧", "D"]
+                },
+                {
+                  "text": "Click Enable desktop MCP server",
+                  "detail": "It’s in the MCP server section of the right sidebar."
+                }
+              ],
               "check": {
                 "answers": "http://127.0.0.1:3845/mcp"
               },
@@ -15434,6 +15447,19 @@
             },
             {
               "text": "Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password.",
+              "inApp": [
+                {
+                  "text": "Open Settings"
+                },
+                {
+                  "text": "Turn on Command line interface",
+                  "detail": "It’s under Advanced, at the bottom of General."
+                },
+                {
+                  "text": "Click Register",
+                  "detail": "Enter your Mac password if asked."
+                }
+              ],
               "check": {
                 "run": "obsidian version",
                 "has": "installer"
@@ -16787,6 +16813,18 @@
             },
             {
               "text": "Turn on Enable MCP Server in Proxyman’s Settings › MCP, and keep Proxyman open.",
+              "inApp": [
+                {
+                  "text": "Open Settings"
+                },
+                {
+                  "text": "Choose MCP"
+                },
+                {
+                  "text": "Turn on Enable MCP Server",
+                  "detail": "Keep Proxyman open."
+                }
+              ],
               "check": {
                 "file": "~/Library/Application Support/com.proxyman.NSProxy/mcp-handshake.json"
               },
@@ -18659,6 +18697,19 @@
             },
             {
               "text": "In Spark’s Settings › AI Agents, click Setup CLI and choose what each account allows.",
+              "inApp": [
+                {
+                  "text": "Open Settings",
+                  "keys": ["⌘", ","]
+                },
+                {
+                  "text": "Choose AI Agents"
+                },
+                {
+                  "text": "Click Setup CLI",
+                  "detail": "Then choose what each account allows."
+                }
+              ],
               "check": {
                 "command": "spark"
               },

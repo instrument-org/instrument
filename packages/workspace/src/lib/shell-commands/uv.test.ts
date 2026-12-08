@@ -19,8 +19,11 @@ import {
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createPipCommand } from "./pip";
 import { createPythonCommand } from "./python";
-import { createUvCommand, createUvxCommand } from "./uv";
+import { createUvCommand, createUvxCommand, projectVenv } from "./uv";
 import { chatLayout } from "../../test/helpers/chat-layout";
+import { ChatIdSchema } from "../../schemas/chat-id";
+import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
+import { workDir } from "../work-dir";
 
 const mockCtx = createCommandContext({
   cwd: "/",
@@ -41,6 +44,42 @@ describe("createUvCommand", () => {
     );
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("'uv self update' is not allowed");
+  });
+});
+
+describe("projectVenv", () => {
+  const chatId = createMockChatConfig(ChatIdSchema.parse("uv-project-venv"));
+  const project = path.join(workDir(chatId), "app");
+  const sub = path.join(project, "src");
+  mkdirSync(sub, { recursive: true });
+  writeFileSync(path.join(project, "pyproject.toml"), "");
+
+  it.each<[string, string[], string, string | undefined]>([
+    ["the project's, from a folder in it", ["sync"], sub, ".venv"],
+    [
+      "none apart from the project",
+      ["run", "--no-project", "x.py"],
+      sub,
+      undefined,
+    ],
+    [
+      "none for a command that makes none",
+      ["pip", "install", "six"],
+      sub,
+      undefined,
+    ],
+    ["the folder `uv venv` names", ["venv", "env"], sub, "src/env"],
+    [
+      "the project's for `uv venv --python`",
+      ["venv", "--python", "3.12"],
+      sub,
+      ".venv",
+    ],
+    ["none outside a project", ["run", "x.py"], workDir(chatId), undefined],
+  ])("%s", (_, args, cwd, venv) => {
+    expect(projectVenv({ args, cwd, layout: chatLayout(chatId) })).toBe(
+      venv === undefined ? undefined : path.join(project, venv),
+    );
   });
 });
 

@@ -59,11 +59,9 @@ import {
   workspaceMachineDirOf,
   workspacePlaceConcern,
 } from "@/electron-main/lib/workspaces";
+import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import { LostReasonSchema } from "@/shared/setup";
-import {
-  CloudServiceSchema,
-  FolderRefusalSchema,
-} from "@/shared/workspace-folder-refusal";
+import { FolderRefusalSchema } from "@/shared/workspace-folder-refusal";
 import { cloudServiceHere } from "@/electron-main/lib/workspace-folder-check";
 import { samePath } from "@/electron-main/lib/path-identity";
 import { base, devOnly } from "@/electron-main/rpc/base";

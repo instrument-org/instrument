@@ -26,6 +26,8 @@ import { z } from "zod";
 import {
   type CloudService,
   CloudServiceSchema,
+} from "@instrument-org/workspace/cloud-service";
+import {
   FolderRefusalSchema,
   type FolderWarning,
   FolderWarningSchema,

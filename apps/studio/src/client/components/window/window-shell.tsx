@@ -29,6 +29,7 @@ import { useForgetDismissedChips } from "./page-agent-overlay";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useAtom, useAtomValue, useStore } from "jotai";
+import { AnimatePresence } from "motion/react";
 import {
   useEffect,
   useEffectEvent,
@@ -542,15 +543,17 @@ export function WindowShell({
                     sidePanel.setOpen(false);
                   }}
                 />
-                {sidePanel.isFloating && (
-                  <SidePanelFloat
-                    group={groupUp}
-                    onClose={() => {
-                      sidePanel.setOpen(false);
-                    }}
-                    onDismiss={sidePanel.dismissFloat}
-                  />
-                )}
+                <AnimatePresence custom={sidePanel.isOpen} initial={false}>
+                  {sidePanel.isFloating && (
+                    <SidePanelFloat
+                      group={groupUp}
+                      onClose={() => {
+                        sidePanel.setOpen(false);
+                      }}
+                      onDismiss={sidePanel.dismissFloat}
+                    />
+                  )}
+                </AnimatePresence>
               </>
             }
             corner={<WindowCorner />}
@@ -625,6 +628,7 @@ export function WindowShell({
             <DragLayer
               chatTitles={chatTitles}
               entries={[...groupList.open, ...groupList.elsewhere]}
+              projects={projects}
             />
             {/* Where the window's page waits while the tab up has none to
               show; hidden, so a guest left over it is parked. */}

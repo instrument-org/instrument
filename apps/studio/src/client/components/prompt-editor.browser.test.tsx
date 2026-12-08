@@ -7,7 +7,7 @@ import {
   type RefObject,
   useState,
 } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
@@ -137,6 +137,18 @@ async function pasteText(text: string) {
     new ClipboardEvent("paste", { bubbles: true, clipboardData }),
   );
 }
+
+// Undo takes back one step at a time, and ProseMirror's history starts a new
+// step after a 500 ms pause by `Date.now()`. A busy runner can hold one key
+// back that long, splitting a typed word in two, so a test that undoes typing
+// stops the clock: its keys land as a quick typist's do.
+function typeWithoutPauses() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("PromptEditor in a browser", () => {
   it("reports what was typed", async () => {
@@ -535,6 +547,7 @@ describe("PromptEditor in a browser", () => {
   // The letters written in are no one's typing, so an undo neither puts them
   // back nor leaves them behind once the typing before them is undone.
   it("undoes and redoes only the letters typed around what it wrote in", async () => {
+    typeWithoutPauses();
     const { ref } = renderEditor();
     const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
 
@@ -552,6 +565,7 @@ describe("PromptEditor in a browser", () => {
   });
 
   it("keeps what it wrote in once the caret moves past it, as an edit that undoes", async () => {
+    typeWithoutPauses();
     const { ref } = renderEditor();
     const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
 
@@ -566,6 +580,7 @@ describe("PromptEditor in a browser", () => {
   });
 
   it("pastes in place of what it wrote in, and an undo leaves none of it behind", async () => {
+    typeWithoutPauses();
     const { ref } = renderEditor();
     const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
 
@@ -589,6 +604,7 @@ describe("PromptEditor in a browser", () => {
   // Words loaded in (another draft, another window's typing) are where undo
   // starts again: it never goes back to words typed for something else.
   it("undoes nothing past words loaded in, and takes back a clear", async () => {
+    typeWithoutPauses();
     const { ref } = renderEditor();
     const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
 

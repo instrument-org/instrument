@@ -7,30 +7,36 @@ import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
-import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { type Project } from "./chats";
 import { ChordHint } from "./chord-hint";
 import { DROP_TONE } from "./drag/tone";
 import { groupChordLabel } from "./held-chord-hints";
 import { ProjectMenu } from "./project-menu";
+import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
+import { projectTint } from "./project-tint";
 import { useShowRightClickMenu } from "./right-click-menu";
-import { offsetIn } from "./sidebar-drop";
+import { WELLS_SLOT } from "./sidebar-drop";
 
 /**
  * The Projects row, the heading over the wells: the row of the group that
  * only ever shows the Projects page, lit while that group is up, whose
  * press brings it up or opens it (`showProjects`), and whose + makes a
  * project, as a right click does. With no project pinned, an empty well
- * outlined in dashes stands where the wells would be.
+ * outlined in dashes stands where the wells would be, which takes a well
+ * held over it (`isDropInto`).
  */
 export function ProjectsHeading({
   hasWells,
+  isDropInto,
   isUp,
   onNew,
 }: {
   hasWells: boolean;
+  /** Whether a well held would be pinned in the empty well. */
+  isDropInto: boolean;
   /** Whether the Projects group is the one on screen. */
   isUp: boolean;
   onNew: () => void;
@@ -73,29 +79,64 @@ export function ProjectsHeading({
         </ToolbarTooltip>
       </div>
       {!hasWells && (
-        <div className="relative mb-1 flex h-10 items-center gap-2 rounded-lg px-2.5 text-xs text-foreground/25">
-          {/* Drawn rather than a dashed border, whose dashes bunch up at
-              the corners: short round dashes that run evenly all the way
-              round, with the corners of a group row (`rounded-lg`). */}
-          <svg
-            aria-hidden
-            className="pointer-events-none absolute inset-0 size-full overflow-visible"
-          >
-            <rect
-              className="fill-none stroke-foreground/12"
-              rx="8"
-              strokeDasharray="3 4"
-              strokeLinecap="round"
-              style={{ height: "calc(100% - 1px)", width: "calc(100% - 1px)" }}
-              x="0.5"
-              y="0.5"
-            />
-          </svg>
-          <PushPinIcon className="size-3.75 shrink-0" />
+        <EmptySlot className="mb-1" isDropInto={isDropInto} item={WELLS_SLOT}>
           No pinned projects
-        </div>
+        </EmptySlot>
       )}
     </section>
+  );
+}
+
+/**
+ * An empty place in the list outlined in dashes, standing where pinned
+ * things would be: the wells under Projects while no project is pinned, and
+ * the pinned groups while a group is held with none pinned. Ringed as a row
+ * a drop goes into is (`DROP_TONE`) while what is held would be pinned there.
+ */
+export function EmptySlot({
+  children,
+  className,
+  isDropInto,
+  item,
+}: {
+  children: ReactNode;
+  className?: string;
+  isDropInto: boolean;
+  /** What a drag over the list knows it by (`data-drop-item`), where the list's item around it does not say. */
+  item?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "relative flex h-10 items-center gap-2 rounded-lg px-2.5 text-xs",
+        isDropInto ? [DROP_TONE, "text-foreground/70"] : "text-foreground/25",
+        className,
+      )}
+      data-drop-into={isDropInto ? "" : undefined}
+      data-drop-item={item}
+    >
+      {/* Drawn rather than a dashed border, whose dashes bunch up at
+          the corners: short round dashes that run evenly all the way
+          round, with the corners of a group row (`rounded-lg`). */}
+      {!isDropInto && (
+        <svg
+          aria-hidden
+          className="pointer-events-none absolute inset-0 size-full overflow-visible"
+        >
+          <rect
+            className="fill-none stroke-foreground/12"
+            rx="8"
+            strokeDasharray="3 4"
+            strokeLinecap="round"
+            style={{ height: "calc(100% - 1px)", width: "calc(100% - 1px)" }}
+            x="0.5"
+            y="0.5"
+          />
+        </svg>
+      )}
+      <PushPinIcon className="size-3.75 shrink-0" />
+      {children}
+    </div>
   );
 }
 
@@ -112,8 +153,7 @@ function openProjectsPage() {
  * project unpinned while its groups are open (`isPinned` false), unfilled,
  * pins it again. A right click raises the project's menu (`ProjectMenu`).
  * Ringed while a tab or a group held over it would land in it. Pressed and
- * dragged, it moves among the wells, or an unpinned one among the rows
- * under New (`useWellReorder`).
+ * dragged, it lifts the well into the pointer's hand (`pressWellHead`).
  */
 export function WellHead({
   chord,
@@ -122,6 +162,7 @@ export function WellHead({
   isFolded,
   isPinned,
   isWaiting,
+  onCloseGroups,
   onDelete,
   onEdit,
   onFold,
@@ -138,6 +179,8 @@ export function WellHead({
   isFolded: boolean;
   isPinned: boolean;
   isWaiting: boolean;
+  /** Closes this window's groups in it, asking first about a chat at work. */
+  onCloseGroups: () => void;
   onDelete: () => void;
   onEdit: () => void;
   onFold: (folded: boolean) => void;
@@ -154,11 +197,14 @@ export function WellHead({
   const { dotRef } = useDotArrival(isWaiting);
   return (
     <ProjectMenu
+      closeTabGroups={count > 0 ? { count, onClose: onCloseGroups } : undefined}
+      fold={count > 0 ? { isFolded, onFold } : undefined}
       isPinned={isPinned}
       onDelete={onDelete}
       onEdit={onEdit}
-      onOpen={onNew}
+      onNewChat={onNew}
       onTogglePin={onTogglePin}
+      projectId={project.id}
     >
       <div
         className={cn(
@@ -182,29 +228,7 @@ export function WellHead({
           }}
           type="button"
         >
-          <span className="grid size-6 shrink-0 place-items-center rounded-md bg-(--project-tint-edge)/60">
-            <ProjectMark
-              className="size-4 text-[13px]"
-              plain
-              project={project}
-            />
-          </span>
-          <span className="truncate">{project.name}</span>
-          {count > 0 && (
-            <CaretDownIcon
-              aria-hidden
-              className={cn(
-                "-ml-1 size-3 shrink-0 opacity-45 transition-transform motion-reduce:transition-none",
-                isFolded && "-rotate-90",
-              )}
-              weight="bold"
-            />
-          )}
-          {isFolded && count > 0 && (
-            <span className="shrink-0 text-xs font-medium text-(--project-tint-ink)/55 tabular-nums">
-              {count}
-            </span>
-          )}
+          <WellName count={count} isFolded={isFolded} project={project} />
           {isFolded && isWaiting && (
             <span
               aria-label="Waiting on you"
@@ -261,119 +285,61 @@ export function WellHead({
   );
 }
 
-/** How far a well's head is carried before it is a drag rather than a press. */
-const DRAG_PX = 4;
-
-/** Where a well carried over the list lands: in front of a well, or after the last, and the line that shows it, in the list's px. */
-interface WellLanding {
-  before: string | undefined;
-  line: number;
+/** A well's head's mark, name and caret, and folded, how many groups are in it. */
+function WellName({
+  count,
+  isFolded,
+  project,
+}: {
+  count: number;
+  isFolded: boolean;
+  project: Project;
+}) {
+  return (
+    <>
+      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-(--project-tint-edge)/60">
+        <ProjectMark className="size-4 text-[13px]" plain project={project} />
+      </span>
+      <span className="truncate">{project.name}</span>
+      {count > 0 && (
+        <CaretDownIcon
+          aria-hidden
+          className={cn(
+            "-ml-1 size-3 shrink-0 opacity-45 transition-transform motion-reduce:transition-none",
+            isFolded && "-rotate-90",
+          )}
+          weight="bold"
+        />
+      )}
+      {isFolded && count > 0 && (
+        <span className="shrink-0 text-xs font-medium text-(--project-tint-ink)/55 tabular-nums">
+          {count}
+        </span>
+      )}
+    </>
+  );
 }
 
 /**
- * What a well's head is carried among: the pinned wells, each named by its
- * project (`data-well`), or the rows under New, each named by its first
- * group (`data-loose-item`).
+ * A well as it rides on the pointer: folded, its head on the well's ground
+ * in the project's tint, as a folded well stands in the list.
  */
-type Among = "loose" | "wells";
-
-/** Where a well carried to a point on screen lands among what it is carried among in `list`. */
-function wellLandingAt(
-  list: HTMLElement,
-  y: number,
-  among: Among,
-): WellLanding | undefined {
-  const things = [
-    ...list.querySelectorAll<HTMLElement>(
-      among === "wells" ? "[data-well]" : "[data-loose-item]",
-    ),
-  ];
-  const last = things.at(-1);
-  if (!last) {
-    return undefined;
-  }
-  const next = things.find((each) => {
-    const { bottom, top } = each.getBoundingClientRect();
-    return y < (top + bottom) / 2;
-  });
-  return next
-    ? {
-        before: among === "wells" ? next.dataset.well : next.dataset.looseItem,
-        line: offsetIn(list, next) - 3,
-      }
-    : { before: undefined, line: offsetIn(list, last) + last.offsetHeight + 3 };
-}
-
-/**
- * A well's head pressed and carried up or down the list, which moves a
- * pinned well among the wells alone, or an unpinned one among the rows
- * under New (`among`): never past the first or the last, and never out of
- * the sidebar. The line between the two it would land between shows while
- * it is carried; letting go moves it there (`onMove`, in front of the well
- * or the first group named, or to the end), and the press that ends a
- * carry folds nothing.
- */
-export function useWellReorder(
-  onMove: (id: string, before: string | undefined) => void,
-  among: Among = "wells",
-) {
-  const [carried, setCarried] = useState<
-    { id: string; landing: undefined | WellLanding } | undefined
-  >();
-  const press = (id: string, event: ReactPointerEvent<HTMLElement>) => {
-    const head = event.currentTarget;
-    const list = head.closest<HTMLElement>("[data-group-list]");
-    if (event.button !== 0 || !list) {
-      return;
-    }
-    const pointer = event.pointerId;
-    const from = event.clientY;
-    let isCarried = false;
-    let landing: undefined | WellLanding;
-    const move = (moved: PointerEvent) => {
-      if (moved.pointerId !== pointer) {
-        return;
-      }
-      if (!isCarried && Math.abs(moved.clientY - from) < DRAG_PX) {
-        return;
-      }
-      isCarried = true;
-      landing = wellLandingAt(list, moved.clientY, among);
-      setCarried({ id, landing });
-    };
-    const end = (ended: PointerEvent) => {
-      if (ended.pointerId !== pointer) {
-        return;
-      }
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
-      if (!isCarried) {
-        return;
-      }
-      setCarried(undefined);
-      // The click that ends the carry is the carry's, not the head's. A
-      // carry let go where no click follows leaves the swallow until the
-      // next press, which comes before that press's own click.
-      const swallow = (click: MouseEvent) => {
-        click.stopPropagation();
-        click.preventDefault();
-      };
-      window.addEventListener("click", swallow, { capture: true, once: true });
-      window.addEventListener(
-        "pointerdown",
-        () => {
-          window.removeEventListener("click", swallow, { capture: true });
-        },
-        { capture: true, once: true },
-      );
-      if (ended.type === "pointerup" && landing) {
-        onMove(id, landing.before);
-      }
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-  };
-  return { carried, press };
+export function HeldWell({
+  count,
+  project,
+}: {
+  count: number;
+  project: Project;
+}) {
+  return (
+    <div
+      className="rounded-xl bg-(--project-tint-surface)/40 p-1 project-tint dark:bg-(--project-tint-surface)/20"
+      data-held-well=""
+      style={projectTint(projectColor(project))}
+    >
+      <div className="flex h-8 items-center gap-2 pl-1 text-[13px] font-semibold text-(--project-tint-ink)">
+        <WellName count={count} isFolded project={project} />
+      </div>
+    </div>
+  );
 }

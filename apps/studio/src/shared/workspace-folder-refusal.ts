@@ -1,4 +1,8 @@
 import { APP_NAME } from "@instrument-org/shared";
+import {
+  CLOUD_SERVICE_NAMES,
+  type CloudService,
+} from "@instrument-org/workspace/cloud-service-names";
 import { z } from "zod";
 
 /**
@@ -86,32 +90,6 @@ export function folderWarningSentence(
 ): string | undefined {
   return FOLDER_WARNING_COPY[warning];
 }
-
-/**
- * The cloud service that syncs a folder (`cloudServiceOf`): iCloud Drive
- * (Desktop and Documents when iCloud syncs them too), a service in the
- * Mac's cloud storage, or OneDrive on Windows. `other` is a service the
- * app has no name for.
- */
-export const CloudServiceSchema = z.enum([
-  "icloud-drive",
-  "dropbox",
-  "google-drive",
-  "onedrive",
-  "box",
-  "other",
-]);
-
-export type CloudService = z.output<typeof CloudServiceSchema>;
-
-const CLOUD_SERVICE_NAMES: Record<CloudService, string> = {
-  box: "Box",
-  dropbox: "Dropbox",
-  "google-drive": "Google Drive",
-  "icloud-drive": "iCloud Drive",
-  onedrive: "OneDrive",
-  other: "a synced cloud folder",
-};
 
 /** The warning for a picked folder a cloud service syncs. */
 export function cloudFolderSentence(service: CloudService): string {

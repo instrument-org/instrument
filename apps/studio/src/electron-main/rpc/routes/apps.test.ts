@@ -2,6 +2,8 @@ import { call, os } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type InitialRPCContext } from "../context";
+import { wayOfApp } from "@instrument-org/workspace/electron";
+
 import { apps } from "./apps";
 
 const mocks = vi.hoisted(() => ({
@@ -11,6 +13,12 @@ const mocks = vi.hoisted(() => ({
   apps: new Map<string, { manifest: Record<string, unknown>; name: string }>(),
   beginMcpOAuth: vi.fn(),
   loadApp: vi.fn(),
+  openStepsWindow: vi.fn(
+    (
+      _view: unknown,
+      _options: { onClosed?: () => void },
+    ): null | { close: () => void } => null,
+  ),
   cancelMcpOAuth: vi.fn(() => Promise.resolve()),
   finishSignInCookies: vi.fn(() => Promise.resolve<object[]>([])),
   oauthState: undefined as string | undefined,
@@ -67,6 +75,27 @@ vi.mock("../../lib/apps", () => ({
 // The browser's profile, which opens Electron's session.
 vi.mock("@/electron-main/browser-view/browser-sites", () => ({
   usedInBrowser: vi.fn(),
+}));
+// The app's windows, which a step taken in another app is shown from.
+vi.mock("@/electron-main/windows/calling-window", () => ({
+  getCallingWindow: vi.fn(() => null),
+}));
+vi.mock("@/electron-main/windows/foreground", () => ({
+  focusAppWindow: vi.fn(),
+}));
+vi.mock("@/electron-main/windows/steps-window", () => ({
+  openStepsWindow: mocks.openStepsWindow,
+}));
+// Opening the other app, which a test never does.
+vi.mock(import("node:child_process"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  execFile: ((
+    _file: string,
+    _args: string[],
+    done: (error: null, output: { stderr: string; stdout: string }) => void,
+  ) => {
+    done(null, { stderr: "", stdout: "" });
+  }) as unknown as typeof import("node:child_process").execFile,
 }));
 vi.mock(
   import("@instrument-org/workspace/electron"),
@@ -446,6 +475,34 @@ describe("cancelOAuth", () => {
     expect(mocks.recordConnection).not.toHaveBeenCalled();
     expect(mocks.appChanged).not.toHaveBeenCalled();
   });
+});
+
+describe("takeStep", () => {
+  it.runIf(process.platform === "darwin")(
+    "says which step's card of steps is up until the card closes, and closes it when asked",
+    async () => {
+      const manifest = { command: "obsidian", type: "cli" as const };
+      await writeApp("Obsidian", "obsidian", manifest);
+      const index =
+        wayOfApp("obsidian", manifest, "Obsidian")?.steps.findIndex(
+          (step) => step.action !== undefined && "openApp" in step.action,
+        ) ?? -1;
+      const close = vi.fn();
+      mocks.openStepsWindow.mockReturnValueOnce({ close });
+      const cards = await call(apps.live.stepsCard, undefined, options);
+      expect((await cards.next()).value).toBeNull();
+
+      await call(apps.takeStep, { index, slug: "obsidian" }, options);
+      expect((await cards.next()).value).toEqual({ index, slug: "obsidian" });
+
+      await call(apps.closeStepsCard, undefined, options);
+      expect(close).toHaveBeenCalledOnce();
+      // The card says it closed, as it does however it went.
+      mocks.openStepsWindow.mock.calls[0]?.[1].onClosed?.();
+      expect((await cards.next()).value).toBeNull();
+      await cards.return(undefined);
+    },
+  );
 });
 
 describe("markWebSignedIn", () => {

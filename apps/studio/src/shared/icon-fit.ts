@@ -1,8 +1,4 @@
-import {
-  type CSSProperties,
-  type SyntheticEvent,
-  useSyncExternalStore,
-} from "react";
+import type { Pixels } from "./white-tile-cutout.ts";
 
 /**
  * Where an icon's ink is inside its image, as fractions of the image's
@@ -86,7 +82,8 @@ export function iconFit(
   };
 }
 
-const SAMPLE_SIZE = 64;
+/** The side of the square an icon is drawn into to measure its ink. */
+export const INK_SAMPLE_SIDE = 64;
 /** The luma, of 255, past which a pixel of ink reads on a dark plate. */
 const LIGHT_INK = 110;
 /** Share of an icon's ink that has to be light for it to sit on a dark plate. */
@@ -99,52 +96,25 @@ export function readsOnDark(ink: IconInk): boolean {
 const INK_ALPHA = 64;
 
 /**
- * The ink of an image that has loaded, drawn into its square as `object-fit:
- * contain` draws it. Undefined when its pixels cannot be read: an image from
- * another origin with no CORS answer, or one with nothing opaque in it.
+ * The ink of an icon drawn into a square as `object-fit: contain` draws it,
+ * straight alpha. Undefined for one with nothing opaque in it.
  */
-function measureIconInk(image: HTMLImageElement): IconInk | undefined {
-  const canvas = document.createElement("canvas");
-  canvas.width = SAMPLE_SIZE;
-  canvas.height = SAMPLE_SIZE;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) {
-    return undefined;
-  }
-  // An SVG with only a viewBox has no natural size; it fills the square.
-  const naturalWidth = image.naturalWidth || 1;
-  const naturalHeight = image.naturalHeight || 1;
-  const fit = SAMPLE_SIZE / Math.max(naturalWidth, naturalHeight);
-  const drawnWidth = naturalWidth * fit;
-  const drawnHeight = naturalHeight * fit;
-  let pixels: Uint8ClampedArray;
-  try {
-    context.drawImage(
-      image,
-      (SAMPLE_SIZE - drawnWidth) / 2,
-      (SAMPLE_SIZE - drawnHeight) / 2,
-      drawnWidth,
-      drawnHeight,
-    );
-    pixels = context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data;
-  } catch {
-    return undefined;
-  }
-  let left = SAMPLE_SIZE;
-  let top = SAMPLE_SIZE;
+export function inkOf({ data, height, width }: Pixels): IconInk | undefined {
+  let left = width;
+  let top = height;
   let right = -1;
   let bottom = -1;
   let inked = 0;
   let lit = 0;
-  for (let row = 0; row < SAMPLE_SIZE; row++) {
-    for (let column = 0; column < SAMPLE_SIZE; column++) {
-      const at = (row * SAMPLE_SIZE + column) * 4;
-      if ((pixels[at + 3] ?? 0) > INK_ALPHA) {
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      const at = (row * width + column) * 4;
+      if ((data[at + 3] ?? 0) > INK_ALPHA) {
         inked++;
         if (
-          0.2126 * (pixels[at] ?? 0) +
-            0.7152 * (pixels[at + 1] ?? 0) +
-            0.0722 * (pixels[at + 2] ?? 0) >
+          0.2126 * (data[at] ?? 0) +
+            0.7152 * (data[at + 1] ?? 0) +
+            0.0722 * (data[at + 2] ?? 0) >
           LIGHT_INK
         ) {
           lit++;
@@ -159,30 +129,17 @@ function measureIconInk(image: HTMLImageElement): IconInk | undefined {
   if (inked === 0) {
     return undefined;
   }
-  const width = right - left + 1;
-  const height = bottom - top + 1;
+  const inkWidth = right - left + 1;
+  const inkHeight = bottom - top + 1;
+  // Three places are past what a 64px sample can tell apart.
+  const round = (value: number) => Math.round(value * 1000) / 1000;
   return {
-    height: height / SAMPLE_SIZE,
-    light: lit / inked,
-    solidity: inked / (width * height),
-    width: width / SAMPLE_SIZE,
-    x: left / SAMPLE_SIZE,
-    y: top / SAMPLE_SIZE,
-  };
-}
-
-/**
- * Each icon's ink by its address, measured the first time it loads anywhere
- * and kept for the session, so the second place to draw it draws it fitted
- * from the start. Null for one whose pixels could not be read, drawn as it is.
- */
-const inks = new Map<string, IconInk | null>();
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
+    height: round(inkHeight / height),
+    light: round(lit / inked),
+    solidity: round(inked / (inkWidth * inkHeight)),
+    width: round(inkWidth / width),
+    x: round(left / width),
+    y: round(top / height),
   };
 }
 
@@ -197,7 +154,7 @@ const ON_PLATE_LONGEST = 0.72;
  * edge in place of the plate, and any other sits on a white plate with the
  * area of a square `ON_PLATE_SIDE` of it.
  */
-function plateFit(
+export function plateFit(
   ink: IconInk,
 ): undefined | { scale: number; x: number; y: number } {
   const longest = Math.max(ink.width, ink.height);
@@ -214,58 +171,5 @@ function plateFit(
     scale,
     x: (0.5 - (ink.x + ink.width / 2)) * scale,
     y: (0.5 - (ink.y + ink.height / 2)) * scale,
-  };
-}
-
-/**
- * Fits the `<img>` it is spread on to its ink: `iconFit`, or `plateFit` for
- * one drawn on a white plate (`onPlate`). The image is fetched with CORS so
- * its pixels can be read, and stays hidden from its load until it is
- * measured, so it never shows unfitted first. `src` undefined fits nothing.
- * `shape` is the ink's (`iconShapeOf`) once it is measured, and null for an
- * image whose pixels could not be read.
- */
-export function useIconFit(
-  src: string | undefined,
-  {
-    onPlate = false,
-    scheme,
-  }: {
-    onPlate?: boolean;
-    /** The scheme an SVG carrying a half for each is drawn in, measured apart. */
-    scheme?: "dark" | "light";
-  } = {},
-): {
-  className: string | undefined;
-  crossOrigin: "anonymous";
-  ink: IconInk | null | undefined;
-  shape: IconShape | null | undefined;
-  onLoad: (event: SyntheticEvent<HTMLImageElement>) => void;
-  style: CSSProperties | undefined;
-} {
-  const key = src === undefined ? undefined : scheme ? `${src} ${scheme}` : src;
-  const ink = useSyncExternalStore(subscribe, () =>
-    key === undefined ? null : inks.get(key),
-  );
-  const fit = ink ? (onPlate ? plateFit(ink) : iconFit(ink)) : undefined;
-  return {
-    className: ink === undefined ? "opacity-0" : undefined,
-    crossOrigin: "anonymous",
-    ink,
-    shape: ink ? iconShapeOf(ink) : ink,
-    onLoad: (event) => {
-      if (key === undefined || inks.has(key)) {
-        return;
-      }
-      inks.set(key, measureIconInk(event.currentTarget) ?? null);
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-    style: fit
-      ? {
-          transform: `translate(${fit.x * 100}%, ${fit.y * 100}%) scale(${fit.scale})`,
-        }
-      : undefined,
   };
 }

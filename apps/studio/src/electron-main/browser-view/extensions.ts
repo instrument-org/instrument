@@ -6,7 +6,10 @@ import {
 } from "@/electron-main/stores/workspace/browser-extensions";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
-import { openStepsWindow } from "@/electron-main/windows/steps-window";
+import {
+  openStepsWindow,
+  type StepsWindow,
+} from "@/electron-main/windows/steps-window";
 import {
   BROWSER_EXTENSIONS_SESSION,
   type BrowserExtension,
@@ -49,6 +52,7 @@ import { z } from "zod";
 
 import {
   checkExtensionConnection,
+  desktopAppBundleIdOf,
   desktopAppOf,
   type ExtensionConnection,
   openDesktopApp,
@@ -1008,6 +1012,7 @@ export async function listBrowserExtensions(): Promise<BrowserExtension[]> {
         id,
         notWorking: knownNotToWork(id),
         pinned: !unpinned.includes(id),
+        stepsCardUp: stepsCard?.id === id,
         unsupported: unsupportedFeatures(manifest),
         update: awaiting && {
           lines: awaiting.lines,
@@ -1079,15 +1084,12 @@ async function recheckConnection(id: string): Promise<boolean> {
   return true;
 }
 
-/** How often the steps card asks the desktop app again while it is up, and for how long. */
-const STEPS_RECHECK_MS = 2000;
-const STEPS_RECHECK_FOR_MS = 10 * 60_000;
-/** How long the card stays up saying the app is connected. */
-const CONNECTED_CARD_MS = 8000;
+/** The card of steps that is up for connecting an extension's desktop app, with the extension's id. */
+let stepsCard: undefined | { card: StepsWindow; id: string };
 
 /**
  * Opens the app an extension talks to, for the person to approve this
- * browser in it, with the steps floating over it until the app takes this
+ * browser in it, with the steps beside its window until the app takes this
  * browser, on the systems where the app has a screen for that.
  */
 export async function openExtensionDesktopApp(
@@ -1118,15 +1120,11 @@ export async function openExtensionDesktopApp(
     return;
   }
   const title = `Connect ${desktopApp.name}`;
-  let timer: NodeJS.Timeout | undefined;
+  const bundleId = desktopAppBundleIdOf(id);
   const card = openStepsWindow(
-    `connect:${id}`,
+    { steps, title, waiting: `Waiting for ${desktopApp.name}` },
     {
-      foot: `This window closes once ${desktopApp.name} is connected.`,
-      steps,
-      title,
-    },
-    {
+      ...(bundleId !== undefined && { beside: { bundleId } }),
       onAction: (action) => {
         if (action === "back") {
           card?.close();
@@ -1134,39 +1132,37 @@ export async function openExtensionDesktopApp(
         }
       },
       onClosed: () => {
-        clearTimeout(timer);
+        if (stepsCard?.card === card) {
+          stepsCard = undefined;
+          publisher.publish("browser.extensions-changed", null);
+        }
       },
       opener,
+      watch: async () => {
+        if (await recheckConnection(id)) {
+          publisher.publish("browser.extensions-changed", null);
+        }
+        return connections.get(id) === "connected"
+          ? {
+              button: { action: "back", label: `Back to ${APP_NAME}` },
+              done: `${desktopApp.name} is connected.`,
+              title,
+            }
+          : undefined;
+      },
     },
   );
-  if (!card) {
-    return;
+  if (card) {
+    stepsCard = { card, id };
+    publisher.publish("browser.extensions-changed", null);
   }
-  const until = Date.now() + STEPS_RECHECK_FOR_MS;
-  const recheck = async () => {
-    if (card.isClosed()) {
-      return;
-    }
-    if (await recheckConnection(id)) {
-      publisher.publish("browser.extensions-changed", null);
-    }
-    if (card.isClosed()) {
-      return;
-    }
-    if (connections.get(id) === "connected") {
-      card.show({
-        button: { action: "back", label: `Back to ${APP_NAME}` },
-        done: `${desktopApp.name} is connected to ${APP_NAME}.`,
-        title,
-      });
-      timer = setTimeout(card.close, CONNECTED_CARD_MS);
-      return;
-    }
-    if (Date.now() < until) {
-      timer = setTimeout(() => void recheck(), STEPS_RECHECK_MS);
-    }
-  };
-  timer = setTimeout(() => void recheck(), STEPS_RECHECK_MS);
+}
+
+/** Closes the card of steps for connecting an extension's desktop app, when it is the one up. */
+export function closeExtensionDesktopAppSteps(id: string): void {
+  if (stepsCard?.id === id) {
+    stepsCard.card.close();
+  }
 }
 
 /**

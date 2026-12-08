@@ -1,4 +1,5 @@
 import { directoryIconUrl } from "@/shared/directory-icon";
+import { SHIPPED_CUTOUTS_DIR } from "@/shared/icon-look";
 import {
   DIRECTORY_ICON_FILE_PATTERN,
   DIRECTORY_ICONS_DIR_NAME,
@@ -14,8 +15,11 @@ const UNPACKAGED_DIRECTORY_ICONS_DIR = path.resolve(
   DIRECTORY_ICONS_DIR_NAME,
 );
 
+/** A cutout's file name under `dark/`: a slug's PNG. */
+const CUTOUT_FILE_PATTERN = /^[a-z0-9][a-z0-9-]*\.png$/;
+
 /** The directory's icons: the workspace package's folder, copied under resources once packaged. */
-function getDirectoryIconsDir(): string {
+export function getDirectoryIconsDir(): string {
   return app.isPackaged
     ? path.join(process.resourcesPath, DIRECTORY_ICONS_DIR_NAME)
     : UNPACKAGED_DIRECTORY_ICONS_DIR;
@@ -65,7 +69,12 @@ export function iconDataUri(bytes: Buffer, fileName: string): string {
   return `data:${type};base64,${bytes.toString("base64")}`;
 }
 
-/** One of the directory's icons, by its file name. */
+/** A shipped icon's cutout for a dark plate (`icon-looks.ts`), by the address it is drawn from. */
+export function directoryCutoutUrl(slug: string): string {
+  return directoryIconUrl(`${SHIPPED_CUTOUTS_DIR}/${slug}.png`);
+}
+
+/** One of the directory's icons, by its file name, or its cutout under `dark/`. */
 export async function handleDirectoryIconRequest({
   request,
   url,
@@ -74,16 +83,18 @@ export async function handleDirectoryIconRequest({
   url: URL;
 }) {
   const fileName = url.pathname.slice(1);
-  if (request.method !== "GET" || !DIRECTORY_ICON_FILE_PATTERN.test(fileName)) {
+  const [folder, cutout] = fileName.split("/");
+  const isServed =
+    folder === SHIPPED_CUTOUTS_DIR && cutout !== undefined
+      ? CUTOUT_FILE_PATTERN.test(cutout)
+      : DIRECTORY_ICON_FILE_PATTERN.test(fileName);
+  if (request.method !== "GET" || !isServed) {
     return new Response(null, { status: 404 });
   }
   try {
     const icon = await fs.readFile(path.join(getDirectoryIconsDir(), fileName));
     return new Response(icon, {
       headers: {
-        // The window reads an app icon's pixels to fit it to its box
-        // (`icon-fit.ts`), from the renderer's own origin.
-        "Access-Control-Allow-Origin": "*",
         // Shipped with the build, so they change only when the app does.
         "Cache-Control": "no-cache",
         ...(fileName.endsWith(".svg")

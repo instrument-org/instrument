@@ -824,14 +824,9 @@ export function FileSystem({
         }
       : undefined,
   );
-  const applySortKey = (key: FileSystemSortKey) => {
-    if (sort.key !== key) {
-      setSort({ direction: defaultSortDirection(key), key });
-    }
-  };
-  // Column headers toggle the direction when the column is already active,
-  // like Finder.
-  const toggleSortColumn = (key: FileSystemSortKey) => {
+  // A column header or the sort menu's item for the order already in force
+  // reverses it, like Finder's column headers.
+  const chooseSortKey = (key: FileSystemSortKey) => {
     setSort(
       sort.key === key
         ? { direction: sort.direction === "asc" ? "desc" : "asc", key }
@@ -1645,7 +1640,7 @@ export function FileSystem({
     onSelectEntries: selectEntries,
     marquee,
     onListedCount: setListedCount,
-    onSortColumnClick: toggleSortColumn,
+    onSortColumnClick: chooseSortKey,
     renamingPath,
     renderFileStage,
     renderNameField,
@@ -1743,7 +1738,7 @@ export function FileSystem({
   const sortMenuProps = {
     group,
     onGroupChange: setGroup,
-    onKeyChange: applySortKey,
+    onKeyChange: chooseSortKey,
     onShowHiddenFilesChange: setShowHiddenFiles,
     // `some`, not every, so a recent that has gone since is no reason to
     // take the order away.

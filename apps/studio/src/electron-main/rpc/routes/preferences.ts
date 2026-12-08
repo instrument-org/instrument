@@ -8,6 +8,8 @@ import {
   openNotificationSettings as openSystemNotificationSettings,
 } from "@/electron-main/lib/notification-settings";
 import { effectiveDefaultModelURI } from "@/electron-main/lib/set-default-model";
+import { getCallingWindow } from "@/electron-main/windows/calling-window";
+import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import {
@@ -108,7 +110,16 @@ const canOpenNotificationSettings = base.output(z.boolean()).handler(
 
 const openNotificationSettings = base
   .output(z.object({ opened: z.boolean() }))
-  .handler(async () => ({ opened: await openSystemNotificationSettings() }));
+  .handler(async ({ context }) => {
+    const opened = await openSystemNotificationSettings();
+    if (opened) {
+      showPrivacyPaneSteps(
+        "Notifications",
+        getCallingWindow(context.webContentsId),
+      );
+    }
+    return { opened };
+  });
 
 /** The Files sidebar's Favorites section, changed by `change` and kept. */
 function changeFavorites(change: (places: FavoriteChanges) => FavoriteChanges) {

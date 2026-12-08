@@ -24,6 +24,7 @@ import {
 import { noteTypedPage } from "@/client/hooks/use-browser-history";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { BAR_MOTION } from "@/client/lib/motion";
+import { usePageHeldThroughFold } from "@/client/lib/page-height-hold";
 import { cn } from "@/client/lib/utils";
 import {
   barItems,
@@ -96,7 +97,8 @@ import { bookmarkName } from "./bookmark-edits";
  * way to the sites kept, and nothing can be dropped onto it. Only a web
  * page and the web's start draw it at all; the side panel has the rest. Shown or hidden
  * while a tab is open, it grows in or folds away and fades (`BAR_MOTION`),
- * the page under it moving with it; a tab opening draws it as it stands.
+ * the page under it laid out once (`usePageHeldThroughFold`); a tab opening
+ * draws it as it stands.
  */
 export function BookmarksBar({
   isAlwaysShown = false,
@@ -104,14 +106,17 @@ export function BookmarksBar({
 }: BarProps & { isAlwaysShown?: boolean }) {
   const isShown = useShowsBookmarksBar() || isAlwaysShown;
   const isReduced = useReducedMotion() === true;
+  const { barRef, onFoldLanded } = usePageHeldThroughFold(isShown);
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence initial={false} onExitComplete={onFoldLanded}>
       {isShown && (
         <motion.div
           animate={{ height: "auto", opacity: 1 }}
           className="shrink-0 overflow-hidden"
           exit={{ height: 0, opacity: 0 }}
           initial={{ height: 0, opacity: 0 }}
+          onAnimationComplete={onFoldLanded}
+          ref={barRef}
           transition={isReduced ? { duration: 0 } : BAR_MOTION}
         >
           <Bar {...props} />

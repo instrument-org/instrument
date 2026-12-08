@@ -200,10 +200,11 @@ const config: Configuration = {
       from: "../../packages/workspace/system-skills",
       to: PACKAGED_RESOURCES.systemSkills,
     },
-    // The directory's icons; the manifest beside them is for the refresh
-    // script and stays behind.
+    // The directory's icons, with how each sits on its plate and the cutouts
+    // for a dark one (`icon-looks.ts`); the manifest beside them is for the
+    // refresh script and stays behind.
     {
-      filter: ["*.png", "*.svg"],
+      filter: ["*.png", "*.svg", "looks.json", "dark/*.png"],
       from: "../../packages/workspace/directory-icons",
       to: PACKAGED_RESOURCES.directoryIcons,
     },

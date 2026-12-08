@@ -68,6 +68,26 @@ async function linkFolderFromOutside(before: string | undefined) {
   await settled();
 }
 
+function rowOf(group: string | undefined) {
+  const row = document.querySelector<HTMLElement>(
+    `[data-group-row="${CSS.escape(group ?? "")}"]`,
+  );
+  if (!row) {
+    throw new Error(`No sidebar row for ${String(group)}`);
+  }
+  return row;
+}
+
+it("marks only the group a link from outside brought up", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/release-notes");
+  await settled();
+  const before = getDefaultStore().get(groupOnScreenAtom);
+  await linkFolderFromOutside(before);
+  // The group left looks as any other row does: no ring beside the group up.
+  expect(getComputedStyle(rowOf(before)).boxShadow).toBe("none");
+});
+
 it("fits the folder's path in the bar of a group that settled in", async () => {
   await renderAppWindow();
   window.__studioDrive?.goto("/release-notes");

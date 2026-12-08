@@ -30,7 +30,6 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { ChordHint } from "./chord-hint";
-import { groupLeftAtom } from "./group-arrival";
 import { HistoryButton, HistoryPopover } from "./recently-closed-menu";
 import { PopoverAnchor } from "@/client/components/ui/popover";
 import {
@@ -297,7 +296,6 @@ export function GroupSidebar({
     }
   };
   const arriving = useArrivals(listed);
-  const left = useGroupLeft();
   const drop = useAtomValue(sidebarDropAtom);
   const navRef = useRef<HTMLElement>(null);
   useSidebarTarget(() => navRef.current);
@@ -456,7 +454,6 @@ export function GroupSidebar({
       entry={entry}
       isArriving={arriving.has(entry.group) && entry.group !== filled}
       isDropInto={drop?.kind === "into" && drop.group === entry.group}
-      isLeft={left === entry.group}
       isLifted={lifted === entry.group}
       isUp={entry.group === groupUp}
       key={`row:${entry.group}`}
@@ -815,7 +812,6 @@ function SidebarRowView({
   glides,
   isArriving,
   isDropInto,
-  isLeft,
   isLifted,
   isUp,
   item,
@@ -837,8 +833,6 @@ function SidebarRowView({
   glides: boolean;
   isArriving: boolean;
   isDropInto: boolean;
-  /** Whether it is the group a link from outside took the person away from (`groupLeftAtom`), ringed faintly. */
-  isLeft: boolean;
   isLifted: boolean;
   isUp: boolean;
   item: string;
@@ -875,7 +869,6 @@ function SidebarRowView({
         chord={chord}
         entry={entry}
         isDropInto={isDropInto}
-        isLeft={isLeft}
         isUp={isUp}
         menu={steadyMenu(entry.group, menu, menuFor)}
         onClose={onClose}
@@ -958,29 +951,6 @@ function useArrivals(listed: readonly string[]): ReadonlySet<string> {
     };
   }, [arriving]);
   return arriving;
-}
-
-/**
- * The group a link from outside the app took the person away from
- * (`groupLeftAtom`), ringed until their first click or key in the window.
- */
-function useGroupLeft(): string | null {
-  const [left, setLeft] = useAtom(groupLeftAtom);
-  useEffect(() => {
-    if (left === null) {
-      return;
-    }
-    const forget = () => {
-      setLeft(null);
-    };
-    window.addEventListener("pointerdown", forget, { capture: true });
-    window.addEventListener("keydown", forget, { capture: true });
-    return () => {
-      window.removeEventListener("pointerdown", forget, { capture: true });
-      window.removeEventListener("keydown", forget, { capture: true });
-    };
-  }, [left, setLeft]);
-  return left;
 }
 
 /**
@@ -1169,7 +1139,6 @@ export function GroupRow({
   entry,
   isCloseShown = false,
   isDropInto = false,
-  isLeft = false,
   isLifted = false,
   isUp,
   menu,
@@ -1187,8 +1156,6 @@ export function GroupRow({
   /** Its X kept up whatever the pointer does, for a picture of the row under it. */
   isCloseShown?: boolean;
   isDropInto?: boolean;
-  /** Whether a link from outside took the person away from it (`groupLeftAtom`). */
-  isLeft?: boolean;
   /** The copy of a row lifted out of the list, which stands for it under the pointer. */
   isLifted?: boolean;
   isUp: boolean;
@@ -1306,11 +1273,6 @@ export function GroupRow({
             : isCloseShown
               ? "bg-foreground/[0.04] in-data-well:bg-[color-mix(in_oklab,var(--project-tint-raised)_45%,var(--card))]/50"
               : "hover:bg-foreground/[0.04] in-data-well:hover:bg-[color-mix(in_oklab,var(--project-tint-raised)_45%,var(--card))]/50",
-        // The way back to where a link from outside took the person from.
-        isLeft &&
-          !isUp &&
-          !isDropInto &&
-          "ring-1 ring-foreground/20 ring-inset",
         onShow && "cursor-default",
         onPress && "select-none",
       )}

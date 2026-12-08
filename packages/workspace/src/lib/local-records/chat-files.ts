@@ -128,7 +128,6 @@ export function chatsLayout({
       }
     },
     localGroupDir: (chat) =>
-      // oxlint-disable-next-line studio/no-sync-content-read -- a stat in the local copy, on this computer's disk, from the copier's own process
       fs.existsSync(placed(chat)) ? placed(chat) : arriving(chat),
     lookedAt: async (chat, behind) => {
       onLookedAt(chat, behind);
@@ -144,7 +143,6 @@ export function chatsLayout({
       await fs.promises.mkdir(chatsDir, { recursive: true });
       await fs.promises.rename(arriving(chat), placed(chat));
     },
-    // oxlint-disable-next-line studio/no-sync-content-read -- a stat in the local copy, on this computer's disk, from the copier's own process
     passesOver: (chat) => fs.existsSync(path.join(trashedDir, chat)),
     writesIn: () => true,
   };

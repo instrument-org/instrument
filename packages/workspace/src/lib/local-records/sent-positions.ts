@@ -52,7 +52,7 @@ export function rowsInMemory<T>(kept = new Map<string, T>()): FileRows<T> {
   return {
     delete: (file) => kept.delete(file),
     deleteUnder: (prefix) => {
-      for (const file of [...kept.keys()]) {
+      for (const file of kept.keys()) {
         if (file.startsWith(prefix)) {
           kept.delete(file);
         }

@@ -104,26 +104,26 @@ async function* statusChanges(
   copier: CopierClient,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<void> {
-  let said = false;
+  // In an object, so the loop reads what the listener set since.
+  const heard = { said: false };
   let wake: (() => void) | undefined;
   const stop = copier.onStatus(() => {
-    said = true;
+    heard.said = true;
     wake?.();
   });
   const aborted = () => wake?.();
   signal?.addEventListener("abort", aborted);
   try {
     while (!signal?.aborted) {
-      if (!said) {
-        await new Promise<void>((resolve) => {
-          wake = resolve;
-        });
-        wake = undefined;
-      }
-      if (said) {
-        said = false;
+      if (heard.said) {
+        heard.said = false;
         yield;
+        continue;
       }
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+      });
+      wake = undefined;
     }
   } finally {
     stop();

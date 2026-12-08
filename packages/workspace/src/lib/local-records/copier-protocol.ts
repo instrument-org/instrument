@@ -51,7 +51,7 @@ export const ToCopierSchema = z.discriminatedUnion("t", [
 ]);
 export type ToCopier = z.output<typeof ToCopierSchema>;
 
-export const CopyStatusSchema = z.object({
+const CopyStatusSchema = z.object({
   /** Chats whose logs and settings are still coming in, on a first launch above all. */
   arriving: z.array(z.string()),
   /** Files kept by name only that are downloading or waiting to. */

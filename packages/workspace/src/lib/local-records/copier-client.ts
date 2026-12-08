@@ -141,7 +141,6 @@ export class CopierClient implements DevicesCopy {
    */
   chatTrashing(chat: string): void {
     fs.mkdirSync(this.#layout.trashedDir, { recursive: true });
-    // oxlint-disable-next-line studio/no-sync-content-read -- an empty note in the local copy, on this computer's disk, written before the chat's folder goes
     fs.writeFileSync(path.join(this.#layout.trashedDir, chat), "");
   }
 

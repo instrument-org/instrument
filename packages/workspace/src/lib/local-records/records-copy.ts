@@ -1295,8 +1295,8 @@ export class RecordsCopy implements DevicesCopy {
   /**
    * A whole file of this device's the folder changed since it was sent:
    * taken in where the local copy is as it was sent. Where it changed here
-   * too, the local copy is sent over it and the folder's kept beside it as
-   * a hidden file no reader lists.
+   * too, the local copy is sent over it and the folder's kept in the
+   * machine folder's `records/asides/`, outside the local copy.
    */
   async #takeInChangedWhole(
     file: string,
@@ -1306,9 +1306,14 @@ export class RecordsCopy implements DevicesCopy {
     const local = this.localPath(file);
     const mine = await readIfThere(local);
     if (mine !== undefined && wholeHash(mine) !== position.tail) {
+      // Outside the local copy, since a reader of the folder it would be
+      // in (the agent reading a chat's notes) would meet it there.
       const aside = path.join(
-        path.dirname(local),
-        `.${path.basename(local)}.aside-${this.#now().toString(36)}`,
+        path.dirname(this.localDir),
+        "asides",
+        path.basename(this.localDir),
+        path.dirname(file),
+        `${path.basename(file)}.aside-${this.#now().toString(36)}`,
       );
       await placeNew(aside, (temp) => fs.promises.writeFile(temp, theirs));
       this.wrote(file);

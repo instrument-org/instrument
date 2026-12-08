@@ -16,6 +16,9 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
  *   the workspace folder had as it was taken out (another device's lines
  *   never taken in), put back into the chat if it comes back from the
  *   Trash, and dropped a month after it went there;
+ * - `asides/devices/` and `asides/chats/`, laid out as the local copy, the
+ *   folder's copy of one of this device's whole files that another build
+ *   changed in the workspace folder while this one changed it too;
  * - `unsent/<id>/`, this device's files of a chat another device trashed
  *   that held what this one had not sent yet, put back into the chat if it
  *   comes back to the workspace folder.

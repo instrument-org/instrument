@@ -428,12 +428,13 @@ describe("taking in", () => {
     await copy.settled();
 
     expect(read(folder(file))).toBe('{"name":"three"}');
-    const aside = fs
-      .readdirSync(local(DEVICE_A))
-      .filter((name) => name.startsWith(".device.json.aside-"));
-    expect(aside.map((name) => read(local(`${DEVICE_A}/${name}`)))).toEqual([
-      '{"name":"two"}',
-    ]);
+    // Kept outside the local copy, where no reader of it (the agent
+    // reading a chat's notes) comes across it.
+    expect(fs.readdirSync(local(DEVICE_A))).toEqual(["device.json"]);
+    const asideDir = path.join(dir.path, "asides", "local", DEVICE_A);
+    expect(
+      fs.readdirSync(asideDir).map((name) => read(path.join(asideDir, name))),
+    ).toEqual(['{"name":"two"}']);
   });
 
   it("downloads only a few of this device's own evicted files at once", async () => {

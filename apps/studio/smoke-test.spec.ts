@@ -710,7 +710,8 @@ describe("Studio Smoke Test", () => {
             .catch(noop);
         }
       },
-      120_000,
+      // Two launches and two quits, each quit allowed QUIT_LIMIT_MS.
+      180_000,
     );
   }
 });
@@ -895,8 +896,16 @@ async function launchApp(
 }
 
 /**
+ * How long a quit may take before it is forced. GitHub's 4-core Intel Mac
+ * runner, with no GPU, has taken more than ten seconds to tear down after the
+ * restore cases; a quit over `SLOW_QUIT_MS` passes with a warning.
+ */
+const QUIT_LIMIT_MS = 30_000;
+const SLOW_QUIT_MS = 10_000;
+
+/**
  * Ends the app with a signal and waits for it to go. Fails when it died of a
- * crash of its own, or when a quit had to be forced after ten seconds.
+ * crash of its own, or when a quit had to be forced after `QUIT_LIMIT_MS`.
  */
 async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
   await app.browser.close().catch(noop);
@@ -905,12 +914,14 @@ async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
     child.kill(signal);
   }
   let isForced = false;
+  const startedAt = performance.now();
   const timer = setTimeout(() => {
     isForced = true;
     child.kill("SIGKILL");
-  }, 10_000);
+  }, QUIT_LIMIT_MS);
   await app.exited;
   clearTimeout(timer);
+  const quitMs = Math.round(performance.now() - startedAt);
   if (
     ["SIGABRT", "SIGBUS", "SIGILL", "SIGSEGV"].includes(
       child.signalCode ?? "",
@@ -929,8 +940,11 @@ async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
       .readFile(path.join(app.userData, "logs", "main.log"), "utf8")
       .catch(() => "");
     throw new Error(
-      `The app was still running ten seconds after ${signal}. The end of its log:\n${log.split("\n").slice(-60).join("\n")}`,
+      `The app was still running ${QUIT_LIMIT_MS / 1000} seconds after ${signal}. The end of its log:\n${log.split("\n").slice(-60).join("\n")}`,
     );
+  }
+  if (quitMs > SLOW_QUIT_MS) {
+    console.warn(`The app took ${quitMs} ms to quit after ${signal}`);
   }
 }
 

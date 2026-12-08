@@ -12,7 +12,9 @@ export function runtimeLayout(runtimeDir: string) {
   return {
     /**
      * Links to the programs the app ships, first on the PATH of everything
-     * it starts. Made again at each launch.
+     * it starts. Made again at each launch. `npx`, `pnpx`, `pnx`, `pip` and
+     * `pip3` are programs written beside them before each native command
+     * (`bin-programs.ts`).
      */
     bin: path.join(runtimeDir, "bin"),
     /**

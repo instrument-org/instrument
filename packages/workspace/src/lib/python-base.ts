@@ -123,7 +123,7 @@ const SMOKE_TIMEOUT_MS = 2 * 60 * 1000;
  * line naming a folder that exists, so the base comes after what the
  * virtualenv itself holds, and a version `pip install` put there wins.
  */
-const PTH_FILE = "_instrument_python_base.pth";
+export const PYTHON_BASE_PTH_FILE = "_instrument_python_base.pth";
 
 const CACHE_DIR_NAME = "cache";
 
@@ -644,6 +644,6 @@ async function linkPythonBaseIn(sitePackages: AbsolutePath): Promise<void> {
   if (base === undefined) {
     return;
   }
-  const pth = path.join(sitePackages, PTH_FILE);
+  const pth = path.join(sitePackages, PYTHON_BASE_PTH_FILE);
   await replaceFileIn(pth, `${base}\n`).catch(() => undefined);
 }

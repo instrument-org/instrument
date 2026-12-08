@@ -162,6 +162,7 @@ export function WellHead({
   isFolded,
   isPinned,
   isWaiting,
+  onCloseGroups,
   onDelete,
   onEdit,
   onFold,
@@ -178,6 +179,8 @@ export function WellHead({
   isFolded: boolean;
   isPinned: boolean;
   isWaiting: boolean;
+  /** Closes this window's groups in it, asking first about a chat at work. */
+  onCloseGroups: () => void;
   onDelete: () => void;
   onEdit: () => void;
   onFold: (folded: boolean) => void;
@@ -194,11 +197,14 @@ export function WellHead({
   const { dotRef } = useDotArrival(isWaiting);
   return (
     <ProjectMenu
+      closeTabGroups={count > 0 ? { count, onClose: onCloseGroups } : undefined}
+      fold={count > 0 ? { isFolded, onFold } : undefined}
       isPinned={isPinned}
       onDelete={onDelete}
       onEdit={onEdit}
-      onOpen={onNew}
+      onNewChat={onNew}
       onTogglePin={onTogglePin}
+      projectId={project.id}
     >
       <div
         className={cn(

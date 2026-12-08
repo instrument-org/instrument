@@ -214,8 +214,9 @@ function ProjectRow({ chats, newest, project }: ProjectEntry) {
       onEdit={() => {
         openProjectDetails(project.id);
       }}
-      onOpen={open}
+      onNewChat={open}
       onTogglePin={togglePin}
+      projectId={project.id}
     >
       <li className="group/row flex items-center gap-2 pr-3 first:rounded-t-xl last:rounded-b-xl hover:bg-foreground/3">
         <button

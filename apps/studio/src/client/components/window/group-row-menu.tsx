@@ -94,9 +94,9 @@ export function GroupRowMenu({
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={menu.onTogglePin}>
           {(menu.projectPin?.isPinned ?? menu.isPinned) ? (
-            <PushPinSlashIcon className="size-3.5" />
+            <PushPinSlashIcon className="size-4" />
           ) : (
-            <PushPinIcon className="size-3.5" />
+            <PushPinIcon className="size-4" />
           )}
           {menu.projectPin
             ? menu.projectPin.isPinned

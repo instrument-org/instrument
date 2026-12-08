@@ -188,7 +188,7 @@ export function GroupSidebar({
   groupUp: string | undefined;
   onClose: (group: string) => void;
   /** Closes several groups at once, from the row whose menu asked (`keep`). */
-  onCloseAll: (groups: string[], keep: string) => void;
+  onCloseAll: (groups: string[], keep?: string) => void;
   /** A copy of a group just below it, up in the window. */
   onDuplicate: (entry: TabGroup) => void;
   /** New at the top of the loose rows, or a project's page in its well. */
@@ -546,6 +546,9 @@ export function GroupSidebar({
               isWaiting={well.groups.some(
                 (entry) => entry.kind === "chat" && isAsking(entry.chat),
               )}
+              onCloseGroups={() => {
+                onCloseAll(well.groups.map((entry) => entry.group));
+              }}
               onDelete={() => {
                 deleteProject(well.project);
               }}

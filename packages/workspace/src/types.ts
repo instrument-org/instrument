@@ -513,8 +513,6 @@ export interface WorkspaceConfig {
    * Absent where no app is behind the workspace.
    */
   printing?: {
-    /** Whether the `printers` commands are offered: developer mode, while they are a prototype. */
-    enabled: () => boolean;
     /** A page as the PDF Chromium prints from it: its CSS page size, no margins of Chromium's own. */
     pdfOfPage: (hostPath: string) => Promise<Uint8Array>;
     /**

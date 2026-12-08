@@ -18,9 +18,9 @@ import { type CapabilityContext, defineCapability, type Where } from "./define";
 
 const NAME = PRINTERS_COMMAND.name;
 
-/** Where the commands are: macOS, while developer mode is on. */
+/** Where the commands are: macOS, with the app behind the workspace. */
 const WHERE: Where = {
-  available: () => printingBridge()?.enabled() === true,
+  available: () => printingBridge() !== undefined,
   platforms: ["darwin"],
 };
 

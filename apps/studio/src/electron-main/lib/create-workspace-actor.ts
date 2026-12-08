@@ -33,7 +33,6 @@ import { recordPlatformRefusal } from "@/electron-main/lib/platform-refusals";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import {
   getWorkspacePreferences,
-  isDeveloperMode,
   keepsHistory,
 } from "@/electron-main/stores/workspace/preferences";
 import { refreshExpiredTokens } from "@/electron-main/lib/chatgpt-account";
@@ -301,7 +300,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         getWorkspacePreferences().get("suggestNextMessage"),
       readBrowserSites: browserSites,
       readPersonHistory: personHistory,
-      printing: { enabled: isDeveloperMode, pagePictures, pdfOfPage },
+      printing: { pagePictures, pdfOfPage },
       pnpmBinPath: getPNPMBinPath(),
       reportPlatformRefusal: recordPlatformRefusal,
       refreshExpiredCredentials: async (providerConfigId) => {

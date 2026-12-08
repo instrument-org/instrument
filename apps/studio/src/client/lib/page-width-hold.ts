@@ -1,0 +1,136 @@
+/**
+ * Holds each side's page at one width through a rail's slide, so what is in
+ * it lays out once per slide rather than on every frame. A page takes the
+ * width the slide leaves it at on the slide's first frame and keeps it,
+ * against the edge of its frame away from the rail: a rail closing uncovers
+ * the page already laid out, and a rail opening covers it. The frame around
+ * the page follows the slide on every frame, as a window's resize does,
+ * which holds nothing.
+ *
+ * Driven on the elements themselves, since a slide is a few hundred
+ * milliseconds of frames no render should have to keep up with.
+ */
+const pages = new Set<HTMLElement>();
+/** The slides under way: what lays each one's rail out as the slide leaves it. */
+const slides = new Set<() => () => void>();
+
+/**
+ * A part of the window that script lays out from the room there is, which
+ * the rail's width alone does not move: taken through a slide with the
+ * pages, so the widths to come are read with it laid out for them.
+ */
+export interface SlidePart {
+  /** Takes it through the slide from where `start` read it to where `layOutEnd` laid it out. */
+  hold: () => void;
+  /** Lays it out as the slides leave it, their rails already at their ends, and returns what puts it back. */
+  layOutEnd: () => () => void;
+  /** Lets it go once every slide has landed, held or not. */
+  letGo: () => void;
+  /** Reads where it stands, before anything is moved. */
+  start: () => void;
+}
+const parts = new Set<SlidePart>();
+
+/** Takes a part of the window through every slide. Returns what takes it out again. */
+export function holdThroughSlides(part: SlidePart) {
+  parts.add(part);
+  return () => {
+    parts.delete(part);
+  };
+}
+
+/** A ref for a side's page, which stands alone in the frame it fills. */
+export function heldThroughSlides(page: HTMLElement | null) {
+  if (!page) {
+    return;
+  }
+  pages.add(page);
+  return () => {
+    pages.delete(page);
+  };
+}
+
+function widthOf(element: HTMLElement) {
+  return Number.parseFloat(getComputedStyle(element).width);
+}
+
+function letGo() {
+  if (slides.size > 0) {
+    return;
+  }
+  for (const part of parts) {
+    part.letGo();
+  }
+  for (const page of pages) {
+    if (page.style.width === "") {
+      continue;
+    }
+    page.style.width = "";
+    page.style.willChange = "";
+    const frame = page.parentElement;
+    if (frame) {
+      frame.style.overflow = "";
+      frame.style.justifyContent = "";
+      delete frame.dataset.guestClip;
+    }
+  }
+}
+
+/**
+ * Holds the pages through a slide of the rail at `railSide`. `layOutEnd`
+ * lays the rail out as the slide leaves it and returns what puts it back,
+ * so each page's width to come is read before the first frame, with the
+ * rail of every other slide under way at its end as well: two rails that
+ * trade places leave the pages where both put them. Returns what lets the
+ * pages go, for the slide's landing or its end by any other way.
+ */
+export function holdPageWidths(
+  layOutEnd: () => () => void,
+  railSide: "left" | "right",
+): () => void {
+  const held = [...pages].flatMap((page) => {
+    const frame = page.parentElement;
+    return frame ? [{ frame, page }] : [];
+  });
+  for (const part of parts) {
+    part.start();
+  }
+  // Each page stands at a fixed width before the end is laid out, so that
+  // layout moves the frames alone. A page a slide still under way holds
+  // keeps the width it has.
+  for (const { frame, page } of held) {
+    if (page.style.width === "") {
+      page.style.width = `${widthOf(frame)}px`;
+    }
+  }
+  slides.add(layOutEnd);
+  const putBack = [...slides, ...[...parts].map((part) => part.layOutEnd)].map(
+    (each) => each(),
+  );
+  const ends = held.map(({ frame }) => widthOf(frame));
+  for (const each of putBack.toReversed()) {
+    each();
+  }
+  for (const part of parts) {
+    part.hold();
+  }
+  for (const [index, { frame, page }] of held.entries()) {
+    page.style.width = `${ends[index] ?? 0}px`;
+    // A layer of its own, which the frame's changing width moves without
+    // painting it again.
+    page.style.willChange = "transform";
+    frame.style.overflow = "hidden";
+    frame.style.justifyContent =
+      railSide === "left" ? "flex-end" : "flex-start";
+    // A web page in it is cut to the frame as well (`useBrowserSlot`).
+    frame.dataset.guestClip = "";
+  }
+  return () => {
+    if (!slides.delete(layOutEnd)) {
+      return;
+    }
+    // After the effect that ends one slide has started the next, which
+    // takes the pages over as they stand.
+    queueMicrotask(letGo);
+  };
+}

@@ -3,12 +3,14 @@ import {
   RAIL_FADE_TRANSITION,
   RAIL_SLIDE_TRANSITION,
 } from "@/client/lib/rail-motion";
+import { holdPageWidths } from "@/client/lib/page-width-hold";
 import { cn } from "@/client/lib/utils";
 import { useAtomValue, useSetAtom, type WritableAtom } from "jotai";
 import {
   animate,
   type AnimationPlaybackControls,
   motion,
+  type MotionValue,
   useMotionValue,
 } from "motion/react";
 import {
@@ -26,6 +28,65 @@ export interface RailBounds {
   initial: number;
   max: number;
   min: number;
+}
+
+/**
+ * Holds the pages beside a rail at one width through a slide of the room it
+ * reserves to `room` (`holdPageWidths`), read with the rail laid out at
+ * that room for a moment. Returns what lets them go.
+ */
+function holdPagesThroughSlide({
+  container,
+  layoutWidth,
+  room,
+  side,
+}: {
+  container: HTMLElement | null;
+  layoutWidth: MotionValue<number>;
+  room: number;
+  side: "left" | "right";
+}) {
+  if (!container || layoutWidth.get() === room) {
+    return () => {};
+  }
+  return holdPageWidths(() => {
+    const drawn = container.style.width;
+    container.style.width = `${room}px`;
+    return () => {
+      container.style.width = drawn;
+    };
+  }, side);
+}
+
+/**
+ * Puts the slide of a rail's room at rest once it is within half a pixel of
+ * `room`, and lets the pages go there: the room lands to the eye well before
+ * its spring comes to rest, and pages let go into a room that no longer
+ * moves lay out once. Returns what ends it wherever the slide stands, for a
+ * slide stopped short, which never lands.
+ */
+function landRoomSlide({
+  layoutWidth,
+  releasePages,
+  room,
+  roomSlide,
+}: {
+  layoutWidth: MotionValue<number>;
+  releasePages: () => void;
+  room: number;
+  roomSlide: AnimationPlaybackControls | undefined;
+}) {
+  const stopWatching = layoutWidth.on("change", (value) => {
+    if (value !== room && Math.abs(value - room) < 0.5) {
+      roomSlide?.complete();
+    }
+  });
+  const end = () => {
+    stopWatching();
+    releasePages();
+  };
+  void roomSlide?.finished.then(end);
+  return end;
 }
 
 /**
@@ -183,8 +244,20 @@ export function StudioSidebarRail({
   // then overwrites on its way to the old target. The handle is on screen for
   // the whole of an opening slide, so that window is reachable by hand.
   const widthAnimationsRef = useRef<AnimationPlaybackControls[]>([]);
+  /**
+   * Ends the slide of the room under way wherever it stands, for whatever
+   * takes the room over next: a slide stopped short never lands.
+   */
+  const endRoomSlideRef = useRef(() => {});
+  useEffect(
+    () => () => {
+      endRoomSlideRef.current();
+    },
+    [],
+  );
 
   function stopWidthAnimations() {
+    endRoomSlideRef.current();
     for (const control of widthAnimationsRef.current) {
       control.stop();
     }
@@ -217,6 +290,7 @@ export function StudioSidebarRail({
     if (draggingRef.current || (!isOpen && collapsingRef.current)) {
       return;
     }
+    endRoomSlideRef.current();
 
     if (currentIsAtOnce() || isOverlaySwitch || isContentSwitch) {
       for (const control of widthAnimationsRef.current) {
@@ -231,6 +305,14 @@ export function StudioSidebarRail({
       return;
     }
     const controls: AnimationPlaybackControls[] = [];
+    // The room it reserves once the slide lands.
+    const room = isOpen && !isOver ? currentStoredWidth() : 0;
+    const releasePages = holdPagesThroughSlide({
+      container: containerRef.current,
+      layoutWidth,
+      room,
+      side,
+    });
     if (isOpen) {
       const width = currentStoredWidth();
       // Opening: always drive panelX/opacity home so a reopen mid-close-fade
@@ -258,11 +340,19 @@ export function StudioSidebarRail({
       });
     }
     widthAnimationsRef.current = controls;
+    const endRoomSlide = landRoomSlide({
+      layoutWidth,
+      releasePages,
+      room,
+      roomSlide: controls[0],
+    });
+    endRoomSlideRef.current = endRoomSlide;
     return () => {
       for (const control of controls) {
         control.stop();
       }
       widthAnimationsRef.current = [];
+      endRoomSlide();
     };
   }, [
     away,
@@ -274,6 +364,7 @@ export function StudioSidebarRail({
     opacity,
     panelWidth,
     panelX,
+    side,
   ]);
 
   // A box resized past its bounds (a window narrowed, a split moved, a tab
@@ -420,16 +511,29 @@ export function StudioSidebarRail({
                     collapsingRef.current = true;
                     draggingRef.current = false;
                     const frozenWidth = panelWidth.get();
+                    const releasePages = holdPagesThroughSlide({
+                      container: containerRef.current,
+                      layoutWidth,
+                      room: 0,
+                      side,
+                    });
+                    const controls = [
+                      animate(layoutWidth, 0, RAIL_SLIDE_TRANSITION),
+                      animate(
+                        panelX,
+                        away * frozenWidth,
+                        RAIL_SLIDE_TRANSITION,
+                      ),
+                      animate(opacity, 0, RAIL_FADE_TRANSITION),
+                    ];
+                    endRoomSlideRef.current = landRoomSlide({
+                      layoutWidth,
+                      releasePages,
+                      room: 0,
+                      roomSlide: controls[0],
+                    });
                     void Promise.all(
-                      [
-                        animate(layoutWidth, 0, RAIL_SLIDE_TRANSITION),
-                        animate(
-                          panelX,
-                          away * frozenWidth,
-                          RAIL_SLIDE_TRANSITION,
-                        ),
-                        animate(opacity, 0, RAIL_FADE_TRANSITION),
-                      ].map((control) => control.finished),
+                      controls.map((control) => control.finished),
                     ).then(() => {
                       setSlidingShut(false);
                     });
@@ -444,12 +548,29 @@ export function StudioSidebarRail({
           min={bounds.min}
           onReset={() => {
             stopWidthAnimations();
+            const releasePages = holdPagesThroughSlide({
+              container: containerRef.current,
+              layoutWidth,
+              room: bounds.initial,
+              side,
+            });
+            const roomSlide = animate(
+              layoutWidth,
+              bounds.initial,
+              RAIL_SLIDE_TRANSITION,
+            );
             // Tracked like the slide's own, so a drag that starts while this
             // is still springing takes the values back from it.
             widthAnimationsRef.current = [
               animate(panelWidth, bounds.initial, RAIL_SLIDE_TRANSITION),
-              animate(layoutWidth, bounds.initial, RAIL_SLIDE_TRANSITION),
+              roomSlide,
             ];
+            endRoomSlideRef.current = landRoomSlide({
+              layoutWidth,
+              releasePages,
+              room: bounds.initial,
+              roomSlide,
+            });
             writtenWidthRef.current = bounds.initial;
             setStoredWidth(bounds.initial);
           }}

@@ -24,6 +24,10 @@ import {
   setHomeFocus,
 } from "@/client/lib/keyboard-home";
 import { SIDE_MOTION } from "@/client/lib/motion";
+import {
+  heldThroughSlides,
+  holdThroughSlides,
+} from "@/client/lib/page-width-hold";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { browserTargetOf } from "@instrument-org/workspace/client";
@@ -298,6 +302,21 @@ function GroupSides({
 
   // The row's width, which the gutter stands along.
   const [rowWidth, setRowWidth] = useState(0);
+  // A split's places through a rail's slide: where the slide found the left
+  // side and the row, and where it leaves them. `splitSlideStart` is the
+  // one being read, which becomes `splitSlide` once it holds the places.
+  const splitSlideStart = useRef<SplitSlide>(undefined);
+  const splitSlide = useRef<SplitSlide>(undefined);
+  /** The slide that has landed and still holds the places, until they are drawn at rest. */
+  const splitSlideLanding = useRef<SplitSlide>(undefined);
+  /** The frame that looks next at whether they are. */
+  const splitLandingFrame = useRef(0);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(splitLandingFrame.current);
+    },
+    [],
+  );
   // Measured before the first paint: where the gutter stands depends on it.
   useLayoutEffect(() => {
     const row = rowRef.current;
@@ -306,7 +325,10 @@ function GroupSides({
     }
     setRowWidth(row.offsetWidth);
     const observer = new ResizeObserver(() => {
-      setRowWidth(row.offsetWidth);
+      // Through a rail's slide the sides follow the row without it.
+      if (!splitSlide.current) {
+        setRowWidth(row.offsetWidth);
+      }
     });
     observer.observe(row);
     return () => {
@@ -393,6 +415,148 @@ function GroupSides({
       leaving: true,
     });
   }
+  // A rail's slide takes a split through with its pages (`SlidePart`). The
+  // sides' shares follow the row's width in script, a frame behind it, so
+  // through a slide the left side's width is set against the row's own
+  // width instead, on a line from where the slide finds it to where it
+  // leaves it (`SIDE_PLACE_HELD`): the sides move with the row on every frame,
+  // and no render has to keep up.
+  const placesOfTwo = useEffectEvent(() => {
+    const row = rowRef.current;
+    const [left, right] =
+      row && isUp && isTwo && !isMoving
+        ? [...row.children].filter((each) => each instanceof HTMLElement)
+        : [];
+    return row && left && right ? { left, right, row } : undefined;
+  });
+  /** The left side's share of a row as wide as `row` is now. */
+  const leftShareIn = useEffectEvent((row: HTMLElement) =>
+    sideShare({
+      chatSide: own?.chatSide,
+      room: Math.max(row.offsetWidth - WINDOW_CARD_GAP, 0),
+      share: dragged ?? own?.share,
+    }),
+  );
+  const startSplitSlide = useEffectEvent(() => {
+    const places = placesOfTwo();
+    splitSlideStart.current = places && {
+      left: widthOf(places.left),
+      leftAtEnd: 0,
+      row: widthOf(places.row),
+      rowAtEnd: 0,
+    };
+  });
+  const layOutSplitAtSlideEnd = useEffectEvent(() => {
+    const places = placesOfTwo();
+    const slide = splitSlideStart.current;
+    if (!places || !slide) {
+      return () => {};
+    }
+    const { left, right, row } = places;
+    const shareAtEnd = leftShareIn(row);
+    // Out of a slide this one takes over, for the read.
+    const held = [left, right].map((place) => ({
+      flexGrow: place.style.flexGrow,
+      slideHeld: place.dataset.slideHeld,
+    }));
+    for (const [at, place] of [left, right].entries()) {
+      delete place.dataset.slideHeld;
+      place.style.flexGrow = String(at === 0 ? shareAtEnd : 1 - shareAtEnd);
+    }
+    slide.leftAtEnd = widthOf(left);
+    slide.rowAtEnd = widthOf(row);
+    return () => {
+      for (const [at, place] of [left, right].entries()) {
+        place.style.flexGrow = held[at]?.flexGrow ?? "";
+        const slideHeld = held[at]?.slideHeld;
+        if (slideHeld !== undefined) {
+          place.dataset.slideHeld = slideHeld;
+        }
+      }
+    };
+  });
+  const holdSplitThroughSlide = useEffectEvent(() => {
+    const places = placesOfTwo();
+    const slide = splitSlideStart.current;
+    // A slide that leaves the row as it is (a rail inside a page) moves
+    // nothing, and leaves a hold under way as it stands.
+    if (!places || !slide || slide.rowAtEnd === slide.row) {
+      return;
+    }
+    const { left, right } = places;
+    splitSlide.current = slide;
+    splitSlideLanding.current = undefined;
+    cancelAnimationFrame(splitLandingFrame.current);
+    const perRowPixel =
+      (slide.leftAtEnd - slide.left) / (slide.rowAtEnd - slide.row);
+    left.style.setProperty(
+      "--slide-basis",
+      `calc(${slide.left}px + (100% - ${slide.row}px) * ${perRowPixel})`,
+    );
+    left.dataset.slideHeld = "fixed";
+    right.dataset.slideHeld = "rest";
+  });
+  const letSplitGo = useEffectEvent(() => {
+    const slide = splitSlide.current;
+    const row = rowRef.current;
+    splitSlide.current = undefined;
+    if (!slide || !row) {
+      return;
+    }
+    splitSlideLanding.current = slide;
+    setRowWidth(row.offsetWidth);
+    const shareAtRest = leftShareIn(row);
+    // The places stay held until they are drawn with the shares the row's
+    // width gives now, a frame or two on: let go sooner, they stand for
+    // those frames at the shares the slide started from.
+    let framesLeft = 12;
+    const letGoOnceDrawn = () => {
+      if (splitSlideLanding.current !== slide) {
+        return;
+      }
+      framesLeft -= 1;
+      const held = [...row.children].flatMap((each) =>
+        each instanceof HTMLElement && each.dataset.slideHeld !== undefined
+          ? [each]
+          : [],
+      );
+      const isDrawn = held.every(
+        (place) =>
+          Math.abs(
+            Number(place.style.flexGrow) -
+              (place.dataset.slideHeld === "fixed"
+                ? shareAtRest
+                : 1 - shareAtRest),
+          ) < 1e-5,
+      );
+      if (!isDrawn && framesLeft > 0) {
+        splitLandingFrame.current = requestAnimationFrame(letGoOnceDrawn);
+        return;
+      }
+      splitSlideLanding.current = undefined;
+      for (const place of held) {
+        delete place.dataset.slideHeld;
+        place.style.removeProperty("--slide-basis");
+      }
+    };
+    letGoOnceDrawn();
+  });
+  useEffect(
+    () =>
+      holdThroughSlides({
+        hold: () => {
+          holdSplitThroughSlide();
+        },
+        layOutEnd: () => layOutSplitAtSlideEnd(),
+        letGo: () => {
+          letSplitGo();
+        },
+        start: () => {
+          startSplitSlide();
+        },
+      }),
+    [],
+  );
   const keepShare = (next: number | undefined) => {
     windowTabs.setGroupOwn(group, { share: next });
   };
@@ -597,6 +761,30 @@ function GroupSides({
 /** A side's card fills its place, one object so the card is handed the same one each time. */
 const SIDE_FILLS_PLACE: CSSProperties = { flex: "1 1 0px" };
 
+/** A split taken through a rail's slide (`GroupView`). */
+type SplitSlide =
+  | undefined
+  | {
+      left: number;
+      leftAtEnd: number;
+      row: number;
+      rowAtEnd: number;
+    };
+
+/** An element's own width in layout px, fractions kept. */
+function widthOf(element: HTMLElement) {
+  return Number.parseFloat(getComputedStyle(element).width);
+}
+
+/**
+ * A side's place through a rail's slide (`data-slide-held`, set on the
+ * element): the left one at the width `--slide-basis` gives, the right one
+ * taking the rest. Over the share the place is drawn with, which motion
+ * writes on the element and would write again mid-slide.
+ */
+const SIDE_PLACE_HELD =
+  "data-[slide-held=fixed]:grow-0! data-[slide-held=fixed]:basis-(--slide-basis)! data-[slide-held=rest]:grow!";
+
 /** A side's place in the row: its share of the room, and the gap it carries. */
 // A type rather than an interface, which motion's targets need indexable.
 type SidePlace = { flexBasis: string; flexGrow: number };
@@ -639,6 +827,7 @@ function SideMotion({
       animate={to}
       className={cn(
         "flex h-full shrink",
+        SIDE_PLACE_HELD,
         isMoving && "overflow-hidden",
         opensFrom === "start" && isMoving && "justify-end",
       )}
@@ -1209,65 +1398,72 @@ const SideCard = memo(function SideCard({
           }
         />
       )}
-      {/* The width a screen in this side gets, for `@container/app-content`
-          variants: the side's own, not the window's. */}
+      {/* The page's frame, which a rail's slide moves on every frame while
+          the page in it stands at one width (`holdPageWidths`). */}
       <div
-        className="@container/app-content relative min-h-0 flex-1"
+        className="relative flex min-h-0 flex-1 justify-center"
         data-side-page={sideIndex}
       >
-        {screens.map((tab) => {
-          const isTabUp = isUp && tab.id === up?.id;
-          return (
-            <div
-              // The tab up, and behind it the screens kept drawn: out of
-              // sight as a group behind the one up is (`GroupView`).
-              className={cn(
-                "absolute inset-0",
-                !isTabUp && "invisible opacity-0 [content-visibility:hidden]",
-              )}
-              inert={!isTabUp}
-              key={tab.id}
-              // The screen whose hosted page a side's chords mean (`pageOfSide`).
-              {...(isTabUp ? { [SCREEN_UP]: "" } : {})}
-            >
-              <PaneTopContext
-                value={
-                  hasStrip || !isTabUp
-                    ? null
-                    : {
-                        corner: (
-                          <div className="flex shrink-0 items-center gap-0.5">
-                            <TabRowControl
-                              chord="newTab"
-                              disabled={false}
-                              fold="newTab"
-                              icon={<PlusIcon className="size-4" />}
-                              label="New Tab"
-                              onClick={newTabHere}
-                            />
-                            {splitControl}
-                          </div>
-                        ),
-                        lead: isFirst ? <SidebarToggle /> : undefined,
-                      }
-                }
+        {/* The width a screen in this side gets, for `@container/app-content`
+            variants: the side's own, not the window's. */}
+        <div
+          className="@container/app-content relative w-full shrink-0"
+          ref={isUp ? heldThroughSlides : undefined}
+        >
+          {screens.map((tab) => {
+            const isTabUp = isUp && tab.id === up?.id;
+            return (
+              <div
+                // The tab up, and behind it the screens kept drawn: out of
+                // sight as a group behind the one up is (`GroupView`).
+                className={cn(
+                  "absolute inset-0",
+                  !isTabUp && "invisible opacity-0 [content-visibility:hidden]",
+                )}
+                inert={!isTabUp}
+                key={tab.id}
+                // The screen whose hosted page a side's chords mean (`pageOfSide`).
+                {...(isTabUp ? { [SCREEN_UP]: "" } : {})}
               >
-                <GroupItem
-                  closeTab={shell.requestClose}
-                  group={group}
-                  {...(layout.sides.length === 1
-                    ? { onChatBeside: split.onNewChatInSplit }
-                    : {})}
-                  hasKeyboard={hasKeyboard && isTabUp}
-                  isShown={isTabUp}
-                  onPageChrome={isTabUp ? setPageChrome : noop}
-                  onPageHost={isTabUp ? takePageHost : noop}
-                  up={tab}
-                />
-              </PaneTopContext>
-            </div>
-          );
-        })}
+                <PaneTopContext
+                  value={
+                    hasStrip || !isTabUp
+                      ? null
+                      : {
+                          corner: (
+                            <div className="flex shrink-0 items-center gap-0.5">
+                              <TabRowControl
+                                chord="newTab"
+                                disabled={false}
+                                fold="newTab"
+                                icon={<PlusIcon className="size-4" />}
+                                label="New Tab"
+                                onClick={newTabHere}
+                              />
+                              {splitControl}
+                            </div>
+                          ),
+                          lead: isFirst ? <SidebarToggle /> : undefined,
+                        }
+                  }
+                >
+                  <GroupItem
+                    closeTab={shell.requestClose}
+                    group={group}
+                    {...(layout.sides.length === 1
+                      ? { onChatBeside: split.onNewChatInSplit }
+                      : {})}
+                    hasKeyboard={hasKeyboard && isTabUp}
+                    isShown={isTabUp}
+                    onPageChrome={isTabUp ? setPageChrome : noop}
+                    onPageHost={isTabUp ? takePageHost : noop}
+                    up={tab}
+                  />
+                </PaneTopContext>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

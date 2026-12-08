@@ -1,6 +1,6 @@
 import { zoomAtom } from "@/client/atoms/zoom";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import {
   sidebarWidthAtom,
   sidePanelWidthAtom,
@@ -112,7 +112,9 @@ export function useSidePanelRoom({
     };
   }, []);
   const sidebarWasOpen = useRef(isSidebarOpen);
-  useEffect(() => {
+  // Before the frame the sidebar's slide starts on, so a panel that trades
+  // places with it starts its own slide on that frame too.
+  useLayoutEffect(() => {
     if (sidebarWasOpen.current !== isSidebarOpen) {
       sidebarWasOpen.current = isSidebarOpen;
       decideSidePanelRoom(true);

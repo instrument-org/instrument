@@ -46,6 +46,10 @@ import {
 import { noteTypedPage } from "@/client/hooks/use-browser-history";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
+import {
+  RAIL_FADE_TRANSITION,
+  RAIL_SLIDE_TRANSITION,
+} from "@/client/lib/rail-motion";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { applyDraftOpsAtom } from "@/client/drafts/store";
@@ -78,6 +82,7 @@ import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { motion } from "motion/react";
 import {
   type ComponentProps,
   type ReactElement,
@@ -348,14 +353,47 @@ export function SidePanelFloat({
     };
   }, []);
   return (
-    <aside
+    <motion.aside
+      animate="in"
       aria-label="Side Panel"
       className="absolute right-3 bottom-3 z-30 flex min-h-0 flex-col rounded-xl bg-background pr-1 pb-1 pl-1 shadow-xl"
-      ref={setSlot}
+      exit="out"
+      initial="out"
+      // The slot stays this one's through its slide out, and is given up
+      // only if nothing has taken it since.
+      ref={(node) => {
+        setSlot(node);
+        return () => {
+          setSlot((slot) => (slot === node ? null : slot));
+        };
+      }}
       style={{ top: windowCardTop(isMacOS()) + 4, width }}
+      variants={FLOAT_SLIDE}
     />
   );
 }
+
+/**
+ * How the floating panel comes and goes: from past the window's edge and
+ * back, on the rail's own motion, as the panel beside the group slides.
+ * `custom` on the presence around it is whether it leaves at once, which it
+ * does when the panel opens beside the group in its place.
+ */
+const FLOAT_SLIDE = {
+  in: {
+    opacity: 1,
+    transition: { opacity: RAIL_FADE_TRANSITION, x: RAIL_SLIDE_TRANSITION },
+    x: 0,
+  },
+  out: (leavesAtOnce: boolean | undefined) => ({
+    opacity: 0,
+    transition:
+      leavesAtOnce === true
+        ? { duration: 0 }
+        : { opacity: RAIL_FADE_TRANSITION, x: RAIL_SLIDE_TRANSITION },
+    x: "120%",
+  }),
+};
 
 /**
  * Ground that moves the window, as the sidebar's does; from a press until a

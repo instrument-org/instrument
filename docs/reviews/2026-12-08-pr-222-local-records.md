@@ -56,7 +56,7 @@ Two outside readers went over the pull request that moves chat records, the sync
 
 ### I. Trashing the last chat leaves it on other computers
 
-- Status: open
+- Status: fixed
 - Where: [records-copy.ts:1029](/packages/workspace/src/lib/local-records/records-copy.ts#L1029)
 - What: removals are followed only when the folder lists some chat, a guard for a missing folder that also skips an empty one, so the last chat trashed on one computer stays on the others.
 

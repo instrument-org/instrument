@@ -946,6 +946,17 @@ export class RecordsCopy implements DevicesCopy {
     }
     let behind = false;
     const changed = new Set<string>();
+    if (onlyGroup !== undefined && this.#layout.followsRemoval) {
+      // A watch names a group the folder just dropped as readily as one
+      // that changed: read as gone, never as a group with no files.
+      const there = await this.#folderHas(this.folderPath(onlyGroup));
+      if (there !== true) {
+        if (there === false && (await this.#folderHas(this.folderDir))) {
+          await this.#followRemovals(new Set(), onlyGroup);
+        }
+        return { behind: there === undefined };
+      }
+    }
     const listed = onlyGroup
       ? [onlyGroup]
       : await this.#folderNames(this.folderDir);
@@ -953,7 +964,13 @@ export class RecordsCopy implements DevicesCopy {
     const groups = (listed ?? []).filter((name) => this.#layout.isGroup(name));
     if (!onlyGroup && listed !== undefined) {
       await this.#layout.listed?.(new Set(groups));
-      if (this.#layout.followsRemoval) {
+      // A folder that lists none is followed only where it is there to
+      // list: one missing (a sync service that has not made it yet, a
+      // disk not mounted) says nothing of what was removed.
+      if (
+        this.#layout.followsRemoval &&
+        (groups.length > 0 || (await this.#folderHas(this.folderDir)))
+      ) {
         await this.#followRemovals(new Set(groups));
       }
     }
@@ -1024,22 +1041,41 @@ export class RecordsCopy implements DevicesCopy {
   }
 
   /**
-   * Moves out of the local copy each group the folder no longer lists that
-   * was sent or taken in before: another device removed it. A folder that
-   * lists none is taken as not yet there rather than emptied.
+   * Whether a folder of the workspace's is there: undefined where it could
+   * not be told in time.
    */
-  async #followRemovals(listed: ReadonlySet<string>): Promise<void> {
-    if (listed.size === 0) {
-      return;
+  async #folderHas(dir: string): Promise<boolean | undefined> {
+    try {
+      return await this.#inFolder(
+        dir,
+        async () => (await statIfThere(dir))?.isDirectory() ?? false,
+      );
+    } catch {
+      return undefined;
     }
+  }
+
+  /**
+   * Moves out of the local copy each group the folder no longer lists that
+   * was sent or taken in before, or only `onlyGroup`: another device
+   * removed it.
+   */
+  async #followRemovals(
+    listed: ReadonlySet<string>,
+    onlyGroup?: string,
+  ): Promise<void> {
     for (const file of this.#notDownloaded) {
-      if (!listed.has(file.split("/")[0] ?? "")) {
+      const group = file.split("/")[0] ?? "";
+      if (!listed.has(group) && (onlyGroup ?? group) === group) {
         this.#notDownloaded.delete(file);
       }
     }
-    for (const group of (await namesIn(this.localDir)) ?? []) {
+    const local =
+      onlyGroup === undefined ? await namesIn(this.localDir) : [onlyGroup];
+    for (const group of local ?? []) {
       if (
         listed.has(group) ||
+        !(await exists(this.localPath(group))) ||
         !this.#layout.isGroup(group) ||
         this.#layout.passesOver?.(group)
       ) {

@@ -39,7 +39,9 @@ function main(): void {
   const result = spawnSync(binary, ["-e", "process.exit(0)"], {
     encoding: "utf8",
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-    timeout: 60_000,
+    // The Intel app's first run on Apple silicon waits for Rosetta to
+    // translate Electron's framework, which takes a runner about a minute.
+    timeout: 300_000,
   });
 
   if (result.status === 0) {

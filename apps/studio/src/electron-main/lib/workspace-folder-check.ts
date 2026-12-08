@@ -426,12 +426,25 @@ export function cloudServiceHere(
   });
 }
 
+/** The Finder's iCloud setting per folder, read once a launch: reading it runs a process on the main thread. */
+const finderSettings = new Map<"Desktop" | "Documents", boolean>();
+
 /**
  * Whether the Finder's "Desktop & Documents Folders" setting for iCloud
  * Drive is on for `folder`, from its preferences (`FXICloudDriveDesktop`,
  * `FXICloudDriveDocuments`). A setting that can't be read is taken as off.
  */
 function finderSyncsToICloud(folder: "Desktop" | "Documents"): boolean {
+  const known = finderSettings.get(folder);
+  if (known !== undefined) {
+    return known;
+  }
+  const synced = readFinderSetting(folder);
+  finderSettings.set(folder, synced);
+  return synced;
+}
+
+function readFinderSetting(folder: "Desktop" | "Documents"): boolean {
   try {
     return (
       execFileSync(

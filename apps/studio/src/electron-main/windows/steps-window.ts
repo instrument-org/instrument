@@ -250,11 +250,13 @@ export function openStepsWindow(
       glide = undefined;
       window.setBounds(bounds);
       window.showInactive();
-      // The page shows nothing of the card until it is marked, so the card
-      // settles into place from its first frame on screen.
+      // The page shows nothing of the card until it is marked, and is marked
+      // two frames after the window starts drawing again, so the card
+      // settles into place from its first frame on screen rather than
+      // part of the way through.
       void window.webContents
         .executeJavaScript(
-          `delete document.body.dataset.arrive; void document.body.offsetWidth; document.body.dataset.arrive = "${hasArrived ? "again" : "first"}"`,
+          `delete document.body.dataset.arrive; requestAnimationFrame(() => requestAnimationFrame(() => { document.body.dataset.arrive = "${hasArrived ? "again" : "first"}"; }))`,
         )
         .catch(() => undefined);
       hasArrived = true;

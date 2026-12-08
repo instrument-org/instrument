@@ -32,7 +32,7 @@ Where no window can be read (off the Mac, a build without the bridge, no `beside
 
 The motion is the page's own CSS, started by main, and all of it is off under the system's reduced motion setting.
 
-- **Coming up.** The page shows nothing until main marks its body with `data-arrive`, which it does as it shows the window. The card comes down 12 px into place as it fades in, then its steps come in one after another, each from just above. A card that returns with its app is marked `again` and only settles: the steps are already there.
+- **Coming up.** The page shows nothing until main marks its body with `data-arrive`, two animation frames after it shows the window: marked any sooner, the arrival runs before the window has a frame on screen. The card comes down 12 px into place as it fades in, then its steps come in one after another, each from just above. A card that returns with its app is marked `again` and only settles: the steps are already there.
 - **Another window of the app.** When the app's front window is another of its windows than a look ago (`isAnotherWindow`: its Settings opened over its main window), the card glides across to it, its window moved every 16 ms for 340 ms (`glideAt`). A window that is dragged or resized is followed at once, with no glide.
 - **A new view.** The card turns into its next view in place, with no page load in between: the view before fades out under the new one while the card takes its new height, and in the done view the check pops, its tick is drawn, and the button comes up last. The window itself changes height once: before a taller view grows into it, and after a shorter one has shrunk (`TURN_MS`). Where the new height moves the card (inside a window's corner, at the screen's foot) it glides there.
 

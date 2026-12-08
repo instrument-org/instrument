@@ -5,6 +5,18 @@ import { cn, osConventions } from "@/client/lib/utils";
 import type { ShortcutAccelerator } from "@/shared/shortcuts";
 
 /**
+ * How far a key's symbol moves to sit at the middle of its cap. Inter's
+ * loaded subsets leave out the keyboard symbols, so the system's font draws
+ * them: its ↩ sits a pixel high, and punctuation sits on the baseline, low in
+ * a cap of its own. ⌃ stays high, as macOS draws it.
+ */
+const KEY_NUDGE: Partial<Record<string, string>> = {
+  ",": "-translate-y-1",
+  ".": "-translate-y-1",
+  "↩": "translate-y-px",
+};
+
+/**
  * A shortcut as one cap, its keys in the order the system writes them: run
  * together on macOS (`⇧⌘T`), and elsewhere, where the keys are words, with a
  * faint plus between them as Windows and Linux write it (`Ctrl+Shift+T`).
@@ -47,7 +59,7 @@ export function ShortcutKeys({
               )}
               data-pressed={isPressed || undefined}
             >
-              {key}
+              <span className={KEY_NUDGE[key]}>{key}</span>
             </span>
           </Fragment>
         );

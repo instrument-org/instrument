@@ -34,11 +34,15 @@ let reported = false;
  * Opens the database at `file`, making it and its folder where they are
  * missing. A file SQLite says is no database it can read is moved aside
  * beside itself and the database made again, which loses nothing the
- * workspace does not hold: every table is rebuilt. Throws for any other failure
- * (another process holding a lock, a full disk), which leaves the file as it
- * is.
+ * workspace does not hold: every table is rebuilt; with `moveAside` false
+ * (another process than main's) it throws instead. Throws for any other
+ * failure (another process holding a lock, a full disk), which leaves the
+ * file as it is.
  */
-export function openWorkspaceDb(file: string): {
+export function openWorkspaceDb(
+  file: string,
+  { moveAside = true }: { moveAside?: boolean } = {},
+): {
   database: DatabaseSync;
   /** Where an unreadable file went, when one was moved aside. */
   movedAside?: string;
@@ -47,7 +51,7 @@ export function openWorkspaceDb(file: string): {
   try {
     return { database: open(file) };
   } catch (error) {
-    if (!isUnreadableFile(error)) {
+    if (!moveAside || !isUnreadableFile(error)) {
       throw error;
     }
   }

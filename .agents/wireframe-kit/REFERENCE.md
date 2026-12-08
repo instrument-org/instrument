@@ -23,7 +23,7 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | `picker.js` | The model picker |
 | `overlays.js` | Menus, popovers, dialogs, sheets, toasts, the command menu, a status card, Send feedback |
 | `settings.js` | The Settings sheet and its pages |
-| `setup.js` | Setup at a first launch's 1240x840, and the plan cards |
+| `setup.js` | Setup at a first launch's 1240x840, each step's page, and the app mark |
 | `mac.js` | Outside the window: the Mac and the web |
 | `pieces.js` | `win`, `card` and `composer` in Studio's look, for a part of frames only (below) |
 
@@ -132,8 +132,8 @@ Pass these as `appWindow`'s `over`, placed in the window's pixels.
 | `modelTrigger(name, { mark, warn })`, `modelProblem(text, { action })`, `replyNote(text, { action, tone, icon })` | The model control, the amber row inside a composer, and the note floating over the composer |
 | `plusMenu({ left, top, w, model })` | The composer's 288px + menu |
 | `modelPicker({ open, held, list, q, mark })`, `pickerPop`, `pickerCrop`, `pickerRow`, `pickerHead`, `pickerAutoRow`, `pickerAutoOnly`, `PICKER_W`, `PICKER_H` | The model picker at its built 680x520 |
-| `setupWin`, `setupPage`, `setupFoot`, `setupButton`, `setupChooseAI`, `setupSubscriptions`, `setupRows`, `setupRowButton`, `SETUP` | Setup at a first launch's 1240x840 (spread `...SETUP` into the frame) |
-| `planCard`, `planButton`, `OFFER_PLANS`, `brandMark` | The plan cards setup and the plan sheet draw, and the app mark |
+| `setupWelcomeBack()`, `setupWelcome()`, `setupFolder({ path, line, note })`, `setupChooseAI({ waiting, signedIn, trialDays })`, `setupSubscriptions()`, `setupFreeAccount({ plan })`, `setupModel({ plan, mark, sub, models, pick })`, `setupNotifications({ state })`, `setupTheme({ pick })`, `setupAllSet({ name })` | Setup's steps in order, each a whole 1240x840 window (spread `...SETUP` into the frame); no snapshot state reaches Setup |
+| `setupWin({ body, foot, over })`, `setupPage({ hero, title, sub, body, align, cls })`, `setupFoot({ back, next, skip, tone })`, `setupTerms`, `setupButton`, `setupRow`, `setupRows`, `setupRowButton`, `brandTile`, `brandMark` | Setup's pieces for a page of a proposal's own, and the app mark |
 
 ## Outside the window (`mac.js`)
 

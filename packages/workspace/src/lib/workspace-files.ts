@@ -89,6 +89,76 @@ export function placeholderOf(file: string): string {
 }
 
 /**
+ * The size of the file an iCloud Drive placeholder stands for, read from
+ * the placeholder itself: a binary property list whose `NSURLFileSizeKey`
+ * iCloud Drive keeps up as the file changes elsewhere. None where it is not
+ * such a list.
+ */
+export function placeholderFileSize(bytes: Buffer): number | undefined {
+  try {
+    if (bytes.toString("latin1", 0, 8) !== "bplist00") {
+      return undefined;
+    }
+    const trailer = bytes.length - 32;
+    const offsetSize = bytes.readUInt8(trailer + 6);
+    const refSize = bytes.readUInt8(trailer + 7);
+    const top = Number(bytes.readBigUInt64BE(trailer + 16));
+    const table = Number(bytes.readBigUInt64BE(trailer + 24));
+    const uint = (at: number, size: number) => bytes.readUIntBE(at, size);
+    const offsetOf = (ref: number) =>
+      uint(table + ref * offsetSize, offsetSize);
+    // A count in an object's marker, or in the int after it where the marker's is 0xf.
+    const countAt = (at: number): [count: number, start: number] => {
+      const low = bytes.readUInt8(at) & 0x0f;
+      if (low !== 0x0f) {
+        return [low, at + 1];
+      }
+      const size = 1 << (bytes.readUInt8(at + 1) & 0x0f);
+      return [uint(at + 2, size), at + 2 + size];
+    };
+    const value = (ref: number): number | string | undefined => {
+      const at = offsetOf(ref);
+      const marker = bytes.readUInt8(at);
+      switch (marker >> 4) {
+        case 0x1: {
+          const size = 1 << (marker & 0x0f);
+          return size === 8
+            ? Number(bytes.readBigInt64BE(at + 1))
+            : uint(at + 1, size);
+        }
+        case 0x5: {
+          const [length, start] = countAt(at);
+          return bytes.toString("latin1", start, start + length);
+        }
+        case 0x6: {
+          const [length, start] = countAt(at);
+          return Buffer.from(bytes.subarray(start, start + length * 2))
+            .swap16()
+            .toString("utf16le");
+        }
+        default:
+          return undefined;
+      }
+    };
+    const dict = offsetOf(top);
+    if (bytes.readUInt8(dict) >> 4 !== 0x0d) {
+      return undefined;
+    }
+    const [entries, start] = countAt(dict);
+    for (let n = 0; n < entries; n++) {
+      if (value(uint(start + n * refSize, refSize)) === "NSURLFileSizeKey") {
+        const size = value(uint(start + (entries + n) * refSize, refSize));
+        return typeof size === "number" ? size : undefined;
+      }
+    }
+    return undefined;
+  } catch {
+    // Cut short or not a list after all.
+    return undefined;
+  }
+}
+
+/**
  * What `read` gives, or a rejection with `late()` once `ms` have passed
  * first: for a reader the person is waiting on, which would rather show a
  * file as unavailable than wait on one a stuck sync engine never brings

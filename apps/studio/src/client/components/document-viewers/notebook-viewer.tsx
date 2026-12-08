@@ -1,4 +1,6 @@
 import { displayLocale } from "@/client/lib/display-locale";
+import { useFileImageKinds } from "@/client/hooks/use-file-image-kinds";
+import { hostPathOfComputerFileUrl } from "@/client/lib/computer-file-url";
 import { UNTRUSTED_FILE_IMAGE_KINDS } from "@/client/lib/image-policy";
 import { cn } from "@/client/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -23,7 +25,7 @@ import {
   type NotebookOutput,
   parseNotebook,
 } from "./notebook-format";
-import { NotebookHtml } from "./notebook-html";
+import { NotebookHtml, type NotebookImages } from "./notebook-html";
 import { FindScrollMarks, useRangeMarks } from "../find-scroll-marks";
 import { useFindHighlights } from "./use-find-highlights";
 import {
@@ -59,8 +61,13 @@ export function NotebookViewer({ url }: { url: string }) {
     queryKey: ["notebook-file", url],
     retry: false,
   });
+  // Where the notebook's images may point, by its download mark
+  // (`fileImageKinds`): web images only for one without it, fetched by main.
+  const hostPath = hostPathOfComputerFileUrl(url);
+  const kinds = useFileImageKinds(hostPath, { relative: false });
+  const images = kinds ? { hostPath, kinds } : undefined;
 
-  if (isLoading) {
+  if (isLoading || !images) {
     return <FileLoading />;
   }
 
@@ -70,8 +77,17 @@ export function NotebookViewer({ url }: { url: string }) {
     throw error;
   }
 
-  return <NotebookDocument text={data ?? ""} />;
+  return (
+    <NotebookImagesContext value={images}>
+      <NotebookDocument text={data ?? ""} />
+    </NotebookImagesContext>
+  );
 }
+
+/** The notebook's file and the image kinds it takes, for its cells and outputs. */
+const NotebookImagesContext = createContext<NotebookImages>({
+  kinds: UNTRUSTED_FILE_IMAGE_KINDS,
+});
 
 const ANSI_COLOR_CLASSES: Record<string, string> = {
   black: "text-foreground",
@@ -145,19 +161,11 @@ function NotebookCellView({
   language: string;
 }) {
   if (cell.type === "markdown") {
-    // Embedded bytes and nothing else, the answer the HTML output sanitizer
-    // gives the same file: a notebook is a file someone else wrote, and an
-    // `<img>` pointing at a host is a request the moment it is opened -- no
-    // click, no consent, an IP disclosed and the read confirmed, and over a
-    // loopback host whatever else is listening on this machine reached. A
-    // notebook's own images are embedded as attachments, so this costs the
-    // ordinary case nothing.
-    return (
-      <SessionMarkdown
-        imageKinds={UNTRUSTED_FILE_IMAGE_KINDS}
-        markdown={cell.source}
-      />
-    );
+    // The answer the HTML output sanitizer gives the same file: embedded bytes
+    // for a downloaded notebook, since an `<img>` pointing at a host is a
+    // request the moment it is opened -- no click, no consent, an IP disclosed
+    // and the read confirmed -- and web images too for one without the mark.
+    return <NotebookMarkdown source={cell.source} />;
   }
 
   if (cell.type === "raw") {
@@ -293,6 +301,23 @@ function NotebookDocument({ text }: { text: string }) {
   );
 }
 
+function NotebookMarkdown({ source }: { source: string }) {
+  const { hostPath, kinds } = useContext(NotebookImagesContext);
+  return (
+    <SessionMarkdown
+      fileHostPath={hostPath}
+      imageKinds={kinds}
+      markdown={source}
+    />
+  );
+}
+
+function NotebookHtmlOutput({ html }: { html: string }) {
+  return (
+    <NotebookHtml html={html} images={useContext(NotebookImagesContext)} />
+  );
+}
+
 function NotebookOutputView({ output }: { output: NotebookOutput }) {
   switch (output.type) {
     case "error": {
@@ -303,7 +328,7 @@ function NotebookOutputView({ output }: { output: NotebookOutput }) {
       );
     }
     case "html": {
-      return <NotebookHtml html={output.html} />;
+      return <NotebookHtmlOutput html={output.html} />;
     }
     case "image": {
       return (

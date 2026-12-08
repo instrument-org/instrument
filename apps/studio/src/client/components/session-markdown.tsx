@@ -14,6 +14,7 @@ export const SessionMarkdown = ({
   assetVersion,
   className,
   documentUrl,
+  fileHostPath,
   headings = "session",
   hideImages,
   imageKinds,
@@ -26,6 +27,7 @@ export const SessionMarkdown = ({
   assetVersion?: string;
   className?: string;
   documentUrl?: string;
+  fileHostPath?: string;
   headings?: ComponentProps<typeof Prose>["headings"];
   hideImages?: boolean;
   imageKinds?: readonly ImageSourceKind[];
@@ -40,6 +42,7 @@ export const SessionMarkdown = ({
       <Markdown
         assetVersion={assetVersion}
         documentUrl={documentUrl}
+        fileHostPath={fileHostPath}
         hideImages={hideImages}
         imageKinds={imageKinds}
         isStreaming={isStreaming}

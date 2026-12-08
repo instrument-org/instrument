@@ -30,7 +30,7 @@ import {
   looksLikeText,
   TEXT_SNIFF_BYTES,
 } from "@/client/lib/get-file-type";
-import { UNTRUSTED_TASK_FILE_IMAGE_KINDS } from "@/client/lib/image-policy";
+import { useFileImageKinds } from "@/client/hooks/use-file-image-kinds";
 import {
   fileRowWords,
   hasFilesView,
@@ -231,10 +231,11 @@ function FileTextError({ error }: { error: unknown }) {
   );
 }
 
-function MarkdownPreview({ url }: { url: string }) {
+function MarkdownPreview({ hostPath, url }: { hostPath: string; url: string }) {
   const { data, error, isLoading } = useFileText(url);
+  const imageKinds = useFileImageKinds(hostPath, { relative: true });
 
-  if (isLoading) {
+  if (isLoading || !imageKinds) {
     return <FileLoading />;
   }
 
@@ -242,18 +243,17 @@ function MarkdownPreview({ url }: { url: string }) {
     return <FileTextError error={error} />;
   }
 
-  // The file's own pictures and nothing else: a `.md` in the chat's folder is a
-  // file someone else may have written -- a cloned repo, an attachment, agent
-  // output -- and an `<img>` naming a host is a request the moment the preview
-  // renders. A relative source names no host, so it is resolved against this
-  // document's own URL and can only land where the file itself was read from.
-  // A rejected source stands as an inline chip naming what it points at, and
-  // one on the remote allowlist is loadable from the chip on a click.
+  // The file's own pictures, and web images when the file carries no download
+  // mark (`fileImageKinds`), fetched by main. A relative source names no host,
+  // so it is resolved against this document's own URL and can only land where
+  // the file itself was read from. A refused source stands as an inline chip
+  // naming what it points at, which opens a web image in the browser.
   return (
     <SessionMarkdown
       className="p-8"
       documentUrl={url}
-      imageKinds={UNTRUSTED_TASK_FILE_IMAGE_KINDS}
+      fileHostPath={hostPath}
+      imageKinds={imageKinds}
       markdown={data ?? ""}
     />
   );
@@ -659,7 +659,10 @@ const VIEWERS = {
     render: (context) => {
       const preview = (
         <MarkdownDocument key={context.file.hostPath}>
-          <MarkdownPreview url={context.file.url} />
+          <MarkdownPreview
+            hostPath={context.file.hostPath}
+            url={context.file.url}
+          />
         </MarkdownDocument>
       );
       return context.editable ? (

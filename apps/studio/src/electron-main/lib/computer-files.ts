@@ -14,6 +14,7 @@ import { PICTURE_SIZE_HEADER } from "@/shared/picture-size-header";
 
 import { resolveAlias } from "./mac-native";
 import { pictureSize } from "./picture-size";
+import { remoteImageResponse } from "./remote-images";
 import {
   isRecordByName,
   isRefusedByName,
@@ -164,6 +165,16 @@ app.all("/*", async (c) => {
   // file tab that asked can say the file is kept closed rather than gone.
   if (isRefusedByName(asked) || (await isRefusedFile(hostPath))) {
     return c.body(null, 403);
+  }
+  // `?remote-image=<url>`: a web image the file names, fetched here for a
+  // file without the download mark and refused for one with it
+  // (`remote-images.ts`).
+  const remoteImage = c.req.query("remote-image");
+  if (remoteImage !== undefined) {
+    if (c.req.method !== "GET") {
+      return c.notFound();
+    }
+    return remoteImageResponse(hostPath, remoteImage);
   }
   // `?storyboard`: a video's storyboard sheet, once the player has had one
   // made (`video-storyboard.ts`); a 404 where none has been. Kept for good

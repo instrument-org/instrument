@@ -1,3 +1,4 @@
+import { isWebImageSource } from "@/client/lib/blocked-image";
 import { remarkObsidianEmbeds } from "@/client/lib/remark-obsidian-embeds";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -15,6 +16,8 @@ import {
   type NodeViewConstructor,
 } from "@milkdown/kit/prose/view";
 import { $remark, $view } from "@milkdown/kit/utils";
+
+import { blockedImageChip } from "./blocked-image";
 
 // Files given to the Markdown editor: pasted, dropped, or picked from the
 // slash menu. Each is put in the file's folder (copied in unless it is already
@@ -364,10 +367,31 @@ export function imageView(
     handle.title = "Drag to resize. Double-click for the picture’s own size.";
     frame.append(img, missing, handle);
 
+    // A web image the file does not draw, or one that failed to arrive,
+    // stands as a chip naming it in place of the picture.
+    let chip: HTMLElement | undefined;
+    const showChip = (raw: string, failed: boolean) => {
+      chip?.remove();
+      chip = blockedImageChip({ alt: img.alt, failed, src: raw });
+      frame.append(chip);
+      frame.classList.remove("md-image-broken");
+      frame.classList.add("md-image-blocked");
+    };
+    const hideChip = () => {
+      chip?.remove();
+      chip = undefined;
+      frame.classList.remove("md-image-blocked");
+    };
+
     img.addEventListener("load", () => {
       frame.classList.remove("md-image-broken");
     });
     img.addEventListener("error", () => {
+      const raw = String(current.attrs.src ?? "");
+      if (img.getAttribute("src") !== "" && isWebImageSource(raw)) {
+        showChip(raw, true);
+        return;
+      }
       frame.classList.toggle("md-image-broken", img.getAttribute("src") !== "");
     });
 
@@ -376,6 +400,7 @@ export function imageView(
       const show = (src: string) => {
         if (img.getAttribute("src") !== src) {
           img.src = src;
+          hideChip();
         }
       };
       const src = resolveSrc(raw);
@@ -400,6 +425,9 @@ export function imageView(
         // Written unescaped, as it is.
       }
       missing.textContent = `Couldn’t find “${name}”`;
+      if (src === "" && isWebImageSource(raw)) {
+        showChip(raw, false);
+      }
     };
     draw(node);
 
@@ -458,7 +486,9 @@ export function imageView(
     return {
       dom: frame,
       ignoreMutation: () => true,
-      stopEvent: (event) => event.target === handle,
+      stopEvent: (event) =>
+        event.target === handle ||
+        (event.target instanceof Node && chip?.contains(event.target) === true),
       update(n) {
         if (n.type !== node.type) {
           return false;

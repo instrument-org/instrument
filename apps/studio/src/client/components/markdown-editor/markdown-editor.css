@@ -100,6 +100,12 @@
 .md-editor .md-image.md-image-broken > :is(img, .md-image-handle) {
   display: none;
 }
+/* A web image the file does not draw: the chip (blocked-image.ts) alone. */
+.md-editor
+  .md-image.md-image-blocked
+  > :is(img, .md-image-handle, .md-image-missing) {
+  display: none;
+}
 .md-editor .md-image.md-image-broken > .md-image-missing {
   display: inline-block;
   padding: 0.5em 0.85em;

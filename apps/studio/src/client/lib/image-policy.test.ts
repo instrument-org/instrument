@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { rendererContentSecurityPolicy } from "../../content-security-policy";
 import {
   classifyImageSource,
+  fileImageKinds,
   isImageSourceAllowed,
   MARKDOWN_IMAGE_KINDS,
   REMOTE_HOST_SUFFIXES,
@@ -23,6 +24,14 @@ describe("classifyImageSource", () => {
     ["https://github.com/o/r/p.png", "remote"],
     ["https://raw.githubusercontent.com/o/r/main/p.png", "remote"],
     ["https://images.google.com/p.png", "remote"],
+    // A host the allow-list does not know.
+    ["https://tracker.test/pixel.png", "web"],
+    // The allowed host as a path rather than a host.
+    ["https://evil.test/x.githubusercontent.com/p.png", "web"],
+    // The allowed host in a query, which opens before the first slash does.
+    ["https://evil.test?a=.githubusercontent.com/p.png", "web"],
+    // The allowed host as a prefix of the real one.
+    ["https://x.githubusercontent.com.evil.test/p.png", "web"],
   ] as const)("reads %s as %s", (src, kind) => {
     expect(classifyImageSource(src)).toBe(kind);
   });
@@ -33,14 +42,6 @@ describe("classifyImageSource", () => {
     // Protocol-relative: the one source that could name any host at all, and it
     // has to be caught before the leading slash reads as a path.
     ["//tracker.test/pixel.png"],
-    // A host the allow-list does not know.
-    ["https://tracker.test/pixel.png"],
-    // The allowed host as a path rather than a host.
-    ["https://evil.test/x.githubusercontent.com/p.png"],
-    // The allowed host in a query, which opens before the first slash does.
-    ["https://evil.test?a=.githubusercontent.com/p.png"],
-    // The allowed host as a prefix of the real one.
-    ["https://x.githubusercontent.com.evil.test/p.png"],
     // A host over plain http.
     ["http://tracker.test/pixel.png"],
     // Bytes that are not a picture.
@@ -119,6 +120,34 @@ describe("isImageSourceAllowed", () => {
         "remote",
         "task-relative",
       ]),
+    ).toBe(false);
+  });
+});
+
+describe("fileImageKinds", () => {
+  const web = "https://example.test/chart.png";
+
+  // The person's own notes draw a web image as any Markdown app does; one that
+  // arrived from the internet, or one not yet read, does not.
+  it.each([
+    ["unmarked", true],
+    ["marked", false],
+    ["missing", false],
+    [undefined, false],
+  ] as const)("a %s file draws web images: %s", (mark, drawn) => {
+    for (const relative of [true, false]) {
+      expect(
+        isImageSourceAllowed(web, fileImageKinds(mark, { relative })),
+      ).toBe(drawn);
+    }
+  });
+
+  it("never admits plain http, whatever the mark", () => {
+    expect(
+      isImageSourceAllowed(
+        "http://example.test/chart.png",
+        fileImageKinds("unmarked", { relative: true }),
+      ),
     ).toBe(false);
   });
 });

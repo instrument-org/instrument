@@ -26,7 +26,14 @@ export async function openMarkdownEditor(
   {
     hostPath = "/notes.md",
     onOpenLink = vi.fn(),
-  }: Partial<Pick<EditorSessionOptions, "hostPath" | "onOpenLink">> = {},
+    resolveSrc = (src) => src,
+    findImageSrc = resolveSrc,
+  }: Partial<
+    Pick<
+      EditorSessionOptions,
+      "findImageSrc" | "hostPath" | "onOpenLink" | "resolveSrc"
+    >
+  > = {},
 ) {
   const frame = document.createElement("div");
   frame.className = "md-editor";
@@ -44,9 +51,9 @@ export async function openMarkdownEditor(
     onOpenLink,
     onStatus: vi.fn(),
     onUnsaveable: vi.fn(),
-    findImageSrc: (src) => src,
+    findImageSrc,
     renderFence: () => null,
-    resolveSrc: (src) => src,
+    resolveSrc,
     root,
   });
   open.push(session);

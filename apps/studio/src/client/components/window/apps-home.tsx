@@ -74,7 +74,13 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { type ReactNode, useDeferredValue, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useDeferredValue,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
@@ -119,6 +125,11 @@ const READY_FROM: ReadyFrom[] = ["computer", "browser"];
 
 /** Whether the Ready to set up card is open on the first page. */
 const readyOpenAtom = keptAtom("view", "apps-ready-open.v1", true);
+/**
+ * How many services Ready to set up listed when it last showed, so the card
+ * holds that room while this launch looks again.
+ */
+const readyCountAtom = keptAtom("view", "apps-ready-count.v1", 0);
 
 /** Where a service ready to set up was found, as its row on the first page says it. */
 function readyFromLabel(from: ReadyFrom): string {
@@ -247,10 +258,16 @@ export function AppsHome({
     onOpenApp(entry.slug);
   };
   const { close, ready } = useReadyToSetUp({
-    isListRead: listData !== undefined,
+    isRead: listData !== undefined && catalogData !== undefined,
     listed,
     mineOf,
   });
+  const [readyCount, setReadyCount] = useAtom(readyCountAtom);
+  useEffect(() => {
+    if (ready !== undefined && ready.length !== readyCount) {
+      setReadyCount(ready.length);
+    }
+  }, [ready, readyCount, setReadyCount]);
   // The AIs whose plan chats here can run on, for the band shown while none
   // is connected.
   const plans = useConnectedPlans();
@@ -420,7 +437,9 @@ export function AppsHome({
   // The first page, unsearched, built apart from the search's results.
   const firstPage = (
     <>
-      {hasNoPlan(plans) && planApps.length > 0 ? (
+      {/* Holds its room while the directory is on its way. */}
+      {hasNoPlan(plans) &&
+      (catalogData === undefined || planApps.length > 0) ? (
         <AiBand apps={planApps} onOpenApp={onOpenApp} />
       ) : null}
       {listData === undefined ? (
@@ -437,9 +456,10 @@ export function AppsHome({
           own={own}
         />
       ) : null}
-      {ready.length > 0 ? (
+      {(ready?.length ?? readyCount) > 0 ? (
         <ReadyCard
           columns={columns}
+          expected={readyCount}
           onOpenAll={() => {
             onOpenPart("ready");
           }}
@@ -534,10 +554,14 @@ export function AppsHome({
 
   // A part of the page, as a page of its own.
   const partPage =
-    part === undefined ? null : part === "ready" ? (
+    part === undefined ? null : part === "ready" && ready === undefined ? (
+      <RowSkeletons columns={columns} count={Math.max(readyCount, 1)} />
+    ) : part === "ready" ? (
       <div className="space-y-8 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-7">
         {READY_FROM.map((where) => {
-          const found = ready.filter((service) => service.from === where);
+          const found = (ready ?? []).filter(
+            (service) => service.from === where,
+          );
           return found.length === 0 ? null : (
             <section key={where}>
               <ShelfHead>{readyFromHeading(where)}</ShelfHead>
@@ -832,18 +856,17 @@ const NO_ENTRIES: CatalogEntry[] = [];
 
 /**
  * The directory's services the person uses in the in-app browser and has not
- * set up, most recently used first. Read once the workspace's apps are, so a
- * service already here never shows before going.
+ * set up, most recently used first; undefined until the browser has answered.
  */
 function useFromBrowser(
   listed: CatalogEntry[],
   mineOf: (entry: CatalogEntry) => App[],
-  isListRead: boolean,
-): CatalogEntry[] {
-  const used = useQuery(
-    rpcClient.apps.fromBrowser.queryOptions({ enabled: isListRead }),
-  ).data;
-  return (used ?? []).flatMap(({ slug }) => {
+): CatalogEntry[] | undefined {
+  const used = useQuery(rpcClient.apps.fromBrowser.queryOptions());
+  if (used.isError) {
+    return [];
+  }
+  return used.data?.flatMap(({ slug }) => {
     const entry = listed.find((candidate) => candidate.slug === slug);
     return entry === undefined || mineOf(entry).length > 0 ? [] : [entry];
   });
@@ -852,21 +875,21 @@ function useFromBrowser(
 /**
  * The directory's services whose app for macOS is installed here and that
  * are not set up, most used first, each with that app's icon where it has
- * one. Read once the workspace's apps are, so a service already here never
- * shows before going; empty off macOS.
+ * one; undefined until Launch Services has answered, empty off macOS.
  */
 function useOnThisMac(
   listed: CatalogEntry[],
   mineOf: (entry: CatalogEntry) => App[],
-  isListRead: boolean,
-): { entry: CatalogEntry; icon: string | undefined }[] {
+): { entry: CatalogEntry; icon: string | undefined }[] | undefined {
   const installed = useQuery(
     rpcClient.apps.onThisMac.queryOptions({
-      enabled: isListRead,
       staleTime: Number.POSITIVE_INFINITY,
     }),
-  ).data;
-  return (installed ?? []).flatMap(({ icon, slug }) => {
+  );
+  if (installed.isError) {
+    return [];
+  }
+  return installed.data?.flatMap(({ icon, slug }) => {
     const entry = listed.find((candidate) => candidate.slug === slug);
     return entry === undefined || mineOf(entry).length > 0
       ? []
@@ -881,16 +904,19 @@ function useOnThisMac(
  * off at once and tells main, which keeps it away for good on this computer.
  */
 function useReadyToSetUp({
-  isListRead,
+  isRead,
   listed,
   mineOf,
 }: {
-  isListRead: boolean;
+  /** The workspace's apps and the directory are both read. */
+  isRead: boolean;
   listed: CatalogEntry[];
   mineOf: (entry: CatalogEntry) => App[];
 }) {
-  const fromBrowser = useFromBrowser(listed, mineOf, isListRead);
-  const onThisComputer = useOnThisMac(listed, mineOf, isListRead);
+  // Both are asked as the page opens, and the slower one (Launch Services
+  // and each app's icon) sets when the list shows.
+  const fromBrowser = useFromBrowser(listed, mineOf);
+  const onThisComputer = useOnThisMac(listed, mineOf);
   const queryClient = useQueryClient();
   const closedOptions = rpcClient.apps.readyToSetUpClosed.queryOptions();
   const closed = useQuery(closedOptions).data;
@@ -905,13 +931,16 @@ function useReadyToSetUp({
       ]);
       closeRow.mutate({ service });
     },
-    // Nothing found here is offered before what was closed is known, so a
-    // closed row never shows on its way out.
-    ready: readyToSetUp({
-      closed: closed ?? [],
-      fromBrowser: closed === undefined ? [] : fromBrowser,
-      onThisComputer: closed === undefined ? [] : onThisComputer,
-    }),
+    // Undefined until every place has answered, so the list shows once,
+    // whole, in its final order: no service already here or closed shows
+    // on its way out, and no row arrives after the rest.
+    ready:
+      !isRead ||
+      closed === undefined ||
+      fromBrowser === undefined ||
+      onThisComputer === undefined
+        ? undefined
+        : readyToSetUp({ closed, fromBrowser, onThisComputer }),
   };
 }
 
@@ -939,6 +968,14 @@ function AiBand({
   return (
     <section className="flex items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 shadow-xs">
       <span className="flex shrink-0 -space-x-2.5">
+        {apps.length === 0
+          ? Array.from({ length: 3 }, (_, index) => (
+              <Skeleton
+                className="size-10 rounded-xl ring-2 ring-card"
+                key={index}
+              />
+            ))
+          : null}
         {apps.flatMap((entry) => {
           const plan = planOfApp(entry);
           return plan === undefined
@@ -963,7 +1000,7 @@ function AiBand({
       </span>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="secondary">
+          <Button disabled={apps.length === 0} size="sm" variant="secondary">
             {AI_BAND.button}
             <CaretDownIcon />
           </Button>
@@ -1178,17 +1215,32 @@ function OpenPill({
  */
 function ReadyCard({
   columns,
+  expected,
   onOpenAll,
   ready,
   rowFor,
 }: {
   columns: RowColumnCount;
+  /** How many the card listed last time, the room it holds while `ready` is undefined. */
+  expected: number;
   onOpenAll: () => void;
-  ready: ReadyService<CatalogEntry>[];
+  ready: ReadyService<CatalogEntry>[] | undefined;
   rowFor: (service: ReadyService<CatalogEntry>) => Row;
 }) {
   const [isOpen, setIsOpen] = useAtom(readyOpenAtom);
   const places = columns === 1 ? 3 : columns * 2;
+  if (ready === undefined) {
+    return (
+      <ReadyCardFrame isOpen={isOpen} onToggle={setIsOpen}>
+        <div className="mt-0.5 flex h-5 items-center">
+          <Skeleton className="h-2.5 w-64 max-w-full" />
+        </div>
+        <div className="mt-2">
+          <RowSkeletons columns={columns} count={Math.min(expected, places)} />
+        </div>
+      </ReadyCardFrame>
+    );
+  }
   const shown = readyShownFirst(
     ready,
     ready.length > places ? places - 1 : places,
@@ -1222,6 +1274,44 @@ function ReadyCard({
     />
   );
   return (
+    <ReadyCardFrame
+      all={
+        ready.length > shown.length ? (
+          <AllLink count={ready.length} onPress={onOpenAll} />
+        ) : null
+      }
+      isOpen={isOpen}
+      onToggle={setIsOpen}
+    >
+      {/* Fades in over the room the card held while it looked. */}
+      <div className="animate-in duration-200 fade-in-0">
+        <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
+          {readyLine(ready)}
+        </p>
+        <div className="mt-2">
+          <RowColumns
+            columns={columns}
+            rows={[...shown.map(rowFor), ...(rest.length > 0 ? [restRow] : [])]}
+          />
+        </div>
+      </div>
+    </ReadyCardFrame>
+  );
+}
+
+/** The Ready to set up card around its list: its ground and the heading that folds it. */
+function ReadyCardFrame({
+  all,
+  children,
+  isOpen,
+  onToggle,
+}: {
+  all?: ReactNode;
+  children: ReactNode;
+  isOpen: boolean;
+  onToggle: (isOpen: boolean) => void;
+}) {
+  return (
     <section
       className="-mx-5 rounded-2xl border border-transparent px-5 pt-4.5 pb-1.5"
       style={READY_CARD_GROUND}
@@ -1232,7 +1322,7 @@ function ReadyCard({
             aria-expanded={isOpen}
             className="inline-flex items-center gap-1.5 text-[15px] leading-5 font-medium text-foreground/75 hover:text-foreground"
             onClick={() => {
-              setIsOpen(!isOpen);
+              onToggle(!isOpen);
             }}
             type="button"
           >
@@ -1245,28 +1335,9 @@ function ReadyCard({
             />
           </button>
         </h2>
-        {ready.length > shown.length ? (
-          <AllLink count={ready.length} onPress={onOpenAll} />
-        ) : null}
+        {all}
       </div>
-      {isOpen ? (
-        <>
-          <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
-            {readyLine(ready)}
-          </p>
-          <div className="mt-2">
-            <RowColumns
-              columns={columns}
-              rows={[
-                ...shown.map(rowFor),
-                ...(rest.length > 0 ? [restRow] : []),
-              ]}
-            />
-          </div>
-        </>
-      ) : (
-        <div className="h-3" />
-      )}
+      {isOpen ? children : <div className="h-3" />}
     </section>
   );
 }

@@ -13,6 +13,7 @@ import {
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
 import {
   rowsInMemory,
+  type SentPosition,
   type SentPositions,
   type TakenInFiles,
 } from "./sent-positions";
@@ -1064,10 +1065,15 @@ export class RecordsCopy implements DevicesCopy {
    */
   async #takeInOwnWhole(file: string): Promise<"changed" | "later" | "same"> {
     if (await exists(this.localPath(file))) {
-      if (this.#positions.get(file) === undefined) {
+      const position = this.#positions.get(file);
+      if (position === undefined) {
         this.wrote(file);
+        return "same";
       }
-      return "same";
+      const theirs = await this.#wholeChangedInFolder(file, position);
+      return theirs === undefined || theirs === "later"
+        ? (theirs ?? "same")
+        : this.#takeInChangedWhole(file, position, theirs);
     }
     const from = this.folderPath(file);
     const stats = await this.#folderStat(from);
@@ -1085,6 +1091,67 @@ export class RecordsCopy implements DevicesCopy {
     );
     const bytes = await fs.promises.readFile(this.localPath(file));
     this.#positions.set(file, { size: bytes.length, tail: wholeHash(bytes) });
+    this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
+    return "changed";
+  }
+
+  /**
+   * The folder's copy of one of this device's whole files where it is not
+   * what was last sent from here (another build of the app on this device
+   * wrote it there, a downgrade), told by its size and time as sent:
+   * `"later"` while it is kept by name only.
+   */
+  async #wholeChangedInFolder(
+    file: string,
+    position: SentPosition,
+  ): Promise<Buffer | "later" | undefined> {
+    const from = this.folderPath(file);
+    const stats = await this.#folderStat(from);
+    if (!stats?.isFile()) {
+      return undefined;
+    }
+    const last = this.#takenIn.get(file);
+    if (last?.size === stats.size && last.mtimeMs === stats.mtimeMs) {
+      return undefined;
+    }
+    if (this.#keptNow(file, stats)) {
+      if (last === undefined && stats.size === position.size) {
+        // Sent before its size and time were noted: taken as sent.
+        this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
+        return undefined;
+      }
+      void this.#fetch(file);
+      return "later";
+    }
+    const theirs = await this.#folderRead(from);
+    this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
+    return wholeHash(theirs) === position.tail ? undefined : theirs;
+  }
+
+  /**
+   * A whole file of this device's the folder changed since it was sent:
+   * taken in where the local copy is as it was sent. Where it changed here
+   * too, the local copy is sent over it and the folder's kept beside it as
+   * a hidden file no reader lists.
+   */
+  async #takeInChangedWhole(
+    file: string,
+    position: SentPosition,
+    theirs: Buffer,
+  ): Promise<"changed" | "same"> {
+    const local = this.localPath(file);
+    const mine = await readIfThere(local);
+    if (mine !== undefined && wholeHash(mine) !== position.tail) {
+      const aside = path.join(
+        path.dirname(local),
+        `.${path.basename(local)}.aside-${this.#now().toString(36)}`,
+      );
+      await placeNew(aside, (temp) => fs.promises.writeFile(temp, theirs));
+      this.wrote(file);
+      return "same";
+    }
+    await replaceFile(local, theirs);
+    this.#positions.set(file, { size: theirs.length, tail: wholeHash(theirs) });
     return "changed";
   }
 
@@ -1607,12 +1674,30 @@ export class RecordsCopy implements DevicesCopy {
     if (position?.size === sent.size && position.tail === sent.tail) {
       return;
     }
+    if (position !== undefined) {
+      const theirs = await this.#wholeChangedInFolder(file, position);
+      if (theirs === "later") {
+        return;
+      }
+      if (theirs !== undefined) {
+        if (
+          (await this.#takeInChangedWhole(file, position, theirs)) === "changed"
+        ) {
+          this.#tell(new Set([file]));
+        }
+        return;
+      }
+    }
     const to = this.folderPath(file);
     await this.#inFolder(to, async () => {
       await replaceFile(to, mine);
       await fs.promises.rm(placeholderOf(to), { force: true });
     });
     this.#positions.set(file, sent);
+    const stats = await this.#folderStat(to);
+    if (stats) {
+      this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
+    }
   }
 
   #keep(file: string, sent: Uint8Array): void {

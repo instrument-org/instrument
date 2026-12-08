@@ -365,6 +365,42 @@ describe("taking in", () => {
     expect(fs.existsSync(local(`${DEVICE_A}/device.json`))).toBe(false);
   });
 
+  it("takes in a whole file of this device's that another build changed in the folder since it was sent", async () => {
+    const file = `${DEVICE_A}/device.json`;
+    const { copy } = computer({ kinds: DEVICES_KINDS });
+    write(local(file), '{"name":"one"}');
+    copy.wrote(file);
+    await copy.settled();
+    expect(read(folder(file))).toBe('{"name":"one"}');
+
+    // Written in the folder by a build from before the local copy, at the same size.
+    write(folder(file), '{"name":"two"}');
+    await copy.takeIn(DEVICES_KINDS);
+
+    expect(read(local(file))).toBe('{"name":"two"}');
+  });
+
+  it("sends a whole file changed here over the folder's own change, keeping that beside the local copy", async () => {
+    const file = `${DEVICE_A}/device.json`;
+    const { copy } = computer({ kinds: DEVICES_KINDS });
+    write(local(file), '{"name":"one"}');
+    copy.wrote(file);
+    await copy.settled();
+
+    write(folder(file), '{"name":"two"}');
+    write(local(file), '{"name":"three"}');
+    copy.wrote(file);
+    await copy.settled();
+
+    expect(read(folder(file))).toBe('{"name":"three"}');
+    const aside = fs
+      .readdirSync(local(DEVICE_A))
+      .filter((name) => name.startsWith(".device.json.aside-"));
+    expect(aside.map((name) => read(local(`${DEVICE_A}/${name}`)))).toEqual([
+      '{"name":"two"}',
+    ]);
+  });
+
   it("downloads nothing at a launch that the last one took in, whatever the service evicted since", async () => {
     const theirs = folder(`${DEVICE_B}/bookmarks.jsonl`);
     write(theirs, line(DEVICE_B, 0, "b"));

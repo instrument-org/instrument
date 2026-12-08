@@ -12,7 +12,7 @@ import {
   pressMenuRow,
 } from "@/electron-main/windows/held-native";
 import { isDrivenInstance } from "@/electron-main/windows/on-screen";
-import { type BrowserWindow } from "electron";
+import { app, type BrowserWindow } from "electron";
 import { z } from "zod";
 
 /**
@@ -146,9 +146,21 @@ const resize = driven
     context.window.setContentSize(input.width, input.height);
   });
 
+/**
+ * A link handed to the app from outside it, as the system hands one over
+ * (`open-url`), so a script follows the road a link clicked in another app
+ * takes.
+ */
+const handOverLink = driven
+  .input(z.object({ url: z.string() }))
+  .handler(({ input }) => {
+    app.emit("open-url", { preventDefault: () => undefined }, input.url);
+  });
+
 export const drive = {
   answerDialog,
   dismissMenu,
+  handOverLink,
   held,
   menuBar,
   menuKey,

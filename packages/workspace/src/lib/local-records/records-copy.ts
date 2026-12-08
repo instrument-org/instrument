@@ -182,6 +182,13 @@ export interface RecordsCopyOptions {
   steadyMs?: number;
   /** Each other file as last taken in; in memory by default. */
   takenIn?: TakenInFiles;
+  /**
+   * Where this device's files of a group the folder no longer lists go,
+   * where they hold what was never sent, until the group is back in the
+   * folder (put back from the Trash where it was trashed); with none they
+   * go with the group.
+   */
+  unsentDir?: string;
 }
 
 const SEND_DELAY_MS = ms("500 milliseconds");
@@ -259,6 +266,7 @@ export class RecordsCopy implements DevicesCopy {
   readonly #takenIn: TakenInFiles;
   readonly #toSend = new Set<string>();
   readonly #stopGate: () => void;
+  readonly #unsentDir: string | undefined;
 
   constructor(options: RecordsCopyOptions) {
     this.device = options.device;
@@ -285,6 +293,7 @@ export class RecordsCopy implements DevicesCopy {
     this.#sendDelayMs = options.sendDelayMs ?? SEND_DELAY_MS;
     this.#steadyMs = options.steadyMs ?? STEADY_MS;
     this.#takenIn = options.takenIn ?? rowsInMemory();
+    this.#unsentDir = options.unsentDir;
     // Once an operation the folder held up ends, the folder is looked at again.
     this.#stopGate = this.#gate.onEnded(() => {
       if (!this.#closed) {
@@ -958,6 +967,7 @@ export class RecordsCopy implements DevicesCopy {
       if (this.#layout.passesOver?.(group)) {
         continue;
       }
+      await this.#putBackUnsent(group);
       let groupBehind = false;
       for (const kind of kinds) {
         const names = await this.#folderNames(
@@ -1039,6 +1049,7 @@ export class RecordsCopy implements DevicesCopy {
       ) {
         continue;
       }
+      await this.#keepUnsent(group);
       await fs.promises.rm(path.join(this.localDir, group), {
         force: true,
         recursive: true,
@@ -1046,6 +1057,58 @@ export class RecordsCopy implements DevicesCopy {
       this.#positions.deleteUnder(prefix);
       this.#takenIn.deleteUnder(prefix);
     }
+  }
+
+  /**
+   * Keeps each file of this device's in a group about to go from the local
+   * copy that holds what was never sent, whole, in `unsentDir`: the group
+   * went from the folder on another device before this one sent it.
+   */
+  async #keepUnsent(group: string): Promise<void> {
+    if (this.#unsentDir === undefined) {
+      return;
+    }
+    const unsent = new Set<string>();
+    await this.#listChangedOwn([group], unsent);
+    for (const file of unsent) {
+      for (const name of [file, file + CLEARED_SUFFIX]) {
+        const bytes = await readIfThere(path.join(this.localDir, name));
+        if (bytes !== undefined) {
+          await replaceFile(path.join(this.#unsentDir, name), bytes);
+        }
+      }
+    }
+  }
+
+  /**
+   * Puts back into the local copy what `#keepUnsent` kept of a group the
+   * folder lists again, to be sent with it.
+   */
+  async #putBackUnsent(group: string): Promise<void> {
+    if (this.#unsentDir === undefined) {
+      return;
+    }
+    const kept = path.join(this.#unsentDir, group);
+    const names = await filesUnder(kept);
+    if (!names || names.length === 0) {
+      return;
+    }
+    for (const name of names) {
+      const file = path.posix.join(group, name);
+      if (name.endsWith(CLEARED_SUFFIX)) {
+        await fs.promises.mkdir(path.dirname(path.join(this.localDir, file)), {
+          recursive: true,
+        });
+        await fs.promises.copyFile(
+          path.join(kept, name),
+          path.join(this.localDir, file),
+        );
+      } else {
+        await this.#putBackKept(file, path.join(kept, name));
+        this.#toSend.add(file);
+      }
+    }
+    await fs.promises.rm(kept, { force: true, recursive: true });
   }
 
   /** Takes in one file the folder lists, as its kind and owner say. */
@@ -1492,8 +1555,11 @@ export class RecordsCopy implements DevicesCopy {
     }
   }
 
-  /** Adds to what waits to be sent each file of `groups` whose local copy is not what was last sent. */
-  async #listChangedOwn(groups: readonly string[]): Promise<void> {
+  /** Adds to what waits to be sent (or to `into`) each file of `groups` whose local copy is not what was last sent. */
+  async #listChangedOwn(
+    groups: readonly string[],
+    into: Set<string> = this.#toSend,
+  ): Promise<void> {
     for (const group of groups) {
       if (
         !this.#layout.isGroup(group) ||
@@ -1520,7 +1586,7 @@ export class RecordsCopy implements DevicesCopy {
               this.#positions.get(file) === undefined &&
               this.#takenIn.get(file) === undefined
             ) {
-              this.#toSend.add(file);
+              into.add(file);
             }
             continue;
           }
@@ -1529,16 +1595,16 @@ export class RecordsCopy implements DevicesCopy {
           }
           const position = this.#positions.get(file);
           if (name !== base || position === undefined) {
-            this.#toSend.add(file);
+            into.add(file);
           } else if (mode === "whole") {
             const mine = await readIfThere(this.localPath(file));
             if (mine !== undefined && wholeHash(mine) !== position.tail) {
-              this.#toSend.add(file);
+              into.add(file);
             }
           } else if (
             (await statIfThere(this.localPath(file)))?.size !== position.size
           ) {
-            this.#toSend.add(file);
+            into.add(file);
           }
         }
       }

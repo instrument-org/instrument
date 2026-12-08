@@ -397,6 +397,38 @@ describe("the copier, through main's client", () => {
     ).toBe(true);
   });
 
+  it("keeps the lines this device had not sent of a chat another device trashed, and sends them once it is put back", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    write(dataDir("chats", "2026-12-01-another-chat-2abc", theirs), theirLine);
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    const { client, copier } = copierAndClient();
+    await client.settled();
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
+
+    // Written here, not sent yet, as the other device trashes the chat.
+    fs.appendFileSync(path.join(local().chatsDir, CHAT, mine), logLine(1));
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(false);
+
+    // Put back there: the folder has the chat again as that device kept it.
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    write(dataDir("chats", CHAT, mine), logLine(0));
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await client.settled();
+
+    expect(read(path.join(local().chatsDir, CHAT, mine))).toBe(
+      logLine(0) + logLine(1),
+    );
+    expect(read(path.join(local().chatsDir, CHAT, theirs))).toBe(theirLine);
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0) + logLine(1));
+  });
+
   it("sends at a quit what this device wrote a moment before", async () => {
     const log = `${sessionId(1)}.${DEVICE_A}.jsonl`;
     write(path.join(local().chatsDir, CHAT, log), logLine(0));

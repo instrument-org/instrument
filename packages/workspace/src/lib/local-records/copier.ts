@@ -181,6 +181,7 @@ export function runCopier(
     sendDelayMs: options.sendDelayMs,
     steadyMs: options.steadyMs,
     takenIn: rowsUnder(rows.takenIn, "chats/"),
+    unsentDir: local.unsentDir,
   });
   const kindsById = new Map(DEVICES_KINDS.map((kind) => [kind.id, kind]));
   const kindOf = (id: string): CopiedKind => {

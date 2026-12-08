@@ -469,6 +469,37 @@ export function readsLiveRegionsFirst(args: string[]): boolean {
   );
 }
 
+/** The commands that click, type or press in the page, as a person would. */
+const INPUTS = new Set([
+  ...ACTIONS,
+  "drag",
+  "fill",
+  "keyboard",
+  "keydown",
+  "keyup",
+  "type",
+  "upload",
+]);
+
+/**
+ * Whether a command is input a person would want to watch: a click, typing,
+ * a key, a pick in a form, a drag or an upload, alone or on what a locator
+ * finds. Reads, scrolls, hovers and viewport changes are not.
+ */
+export function isInputAct(args: string[]): boolean {
+  const { subArgs, subcommand } = parseAgentBrowserArgs(args);
+  if (subcommand === undefined) {
+    return false;
+  }
+  if (INPUTS.has(subcommand)) {
+    return true;
+  }
+  return (
+    LOCATORS.has(subcommand) &&
+    subArgs.slice(1).some(({ value }) => INPUTS.has(value))
+  );
+}
+
 /**
  * Whether a read puts the page's text in front of the model, its messages
  * among it. A `snapshot -i` is the controls alone, and `get value`, `attr`

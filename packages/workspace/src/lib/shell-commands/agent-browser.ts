@@ -42,6 +42,7 @@ import {
   getScreenshotsDir,
 } from "../chat-dir-utils";
 import { chatPageTabs, pageTabNamed } from "../chat/chat-tabs";
+import { bringAcrossOnInput } from "../chat/tab-bring-across";
 import {
   announceChatTab,
   closeChatTab,
@@ -80,6 +81,7 @@ import {
   FOLLOW_UP_SNAPSHOT_ARGS,
   FOLLOW_UP_TABS_ARGS,
   FOLLOW_UP_WAIT_ARGS,
+  isInputAct,
   isScriptCall,
   liveRegionDocument,
   liveRegionsArgs,
@@ -1616,6 +1618,19 @@ export function createAgentBrowserCommand({
     const exitCode = result.exitCode ?? 1;
     if (drivesPage) {
       noteFrameCommand(sessionId, resolvedArgs, exitCode);
+    }
+
+    // A page waiting behind a chat alone comes across beside it once the
+    // agent clicks or types in it, after that first act has landed, so the
+    // page does not change size between the act's measuring and its press.
+    const actedIn =
+      drivesChatTabs && exitCode === 0 && isInputAct(resolvedArgs)
+        ? tabsActedInBy(sessionId)[0]
+        : undefined;
+    if (actedIn !== undefined) {
+      await bringAcrossOnInput(chatId, actedIn).catch(
+        workspaceConfig.captureException,
+      );
     }
 
     if (drivesPage && exitCode === 0 && readsLiveRegionsFirst(resolvedArgs)) {

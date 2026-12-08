@@ -13,6 +13,7 @@ import {
   pageTypeOf,
   panelPickBeside,
   previousOpenedIn,
+  sideAcrossFromChat,
 } from "./beside-chat";
 import { groupLayoutOf, type WindowTabs } from "./tab-model";
 import { chatHref, newChatHref } from "./window-href";
@@ -77,15 +78,21 @@ describe("where an agent's open from its chat lands", () => {
       { after: undefined, front: true, kind: "insert", side: 1 },
     ],
     [
-      "A: alone, an agent's page makes the right side, in front",
+      "A: alone, an agent's page waits behind the chat on its side",
       windowOf([chatTab], "chat"),
       AGENT,
-      { after: undefined, front: true, kind: "insert", side: 1 },
+      { after: "chat", front: false, kind: "insert", side: 0 },
     ],
     [
-      "A: alone with other tabs on its side, the right side is still made",
+      "A: alone, an agent's next page waits right after its last",
+      windowOf([chatTab, page("notes"), page("mine", undefined, CHAT)], "chat"),
+      { ...AGENT, previous: "mine" },
+      { after: "mine", front: false, kind: "insert", side: 0 },
+    ],
+    [
+      "A: alone with other tabs on its side, a page it shows still makes the right side",
       windowOf([chatTab, page("notes")], "chat"),
-      AGENT,
+      SHOWN,
       { after: undefined, front: true, kind: "insert", side: 1 },
     ],
     [
@@ -222,10 +229,49 @@ describe("where an agent's open from its chat lands", () => {
       "an agent's last page that closed leaves the rule as it is",
       windowOf([chatTab], "chat"),
       { ...AGENT, previous: "gone" },
-      { after: undefined, front: true, kind: "insert", side: 1 },
+      { after: "chat", front: false, kind: "insert", side: 0 },
     ],
   ])("%s", (_label, state, ask, expected) => {
     expect(agentPlacementOf(groupLayoutOf(state, G), ask)).toEqual(expected);
+  });
+});
+
+describe("the side a tab comes up on beside its chat", () => {
+  it.each<[string, WindowTabs, string, 0 | 1 | undefined]>([
+    [
+      "behind a chat alone: a side made for it",
+      windowOf([chatTab, page("mine", undefined, CHAT)], "chat"),
+      "mine",
+      1,
+    ],
+    [
+      "behind a chat on the right: the left",
+      windowOf([page("a"), onRight(chatTab), page("mine", 1)], "chat", "a"),
+      "mine",
+      0,
+    ],
+    [
+      "up over the chat already: where it is",
+      windowOf([chatTab, page("mine", undefined, CHAT)], "mine"),
+      "mine",
+      undefined,
+    ],
+    [
+      "across from the chat already: where it is",
+      windowOf([chatTab, page("a", 1), page("mine", 1)], "chat", "a"),
+      "mine",
+      undefined,
+    ],
+    [
+      "the chat itself: where it is",
+      windowOf([chatTab], "chat"),
+      "chat",
+      undefined,
+    ],
+  ])("%s", (_label, state, tab, expected) => {
+    expect(sideAcrossFromChat(groupLayoutOf(state, G), "chat", tab)).toBe(
+      expected,
+    );
   });
 });
 

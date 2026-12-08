@@ -305,8 +305,15 @@ function personPlacementOf(
 }
 
 /**
- * Where what a chat's agent opens lands, a page it opens or what it shows:
- * across from the chat (`acrossFrom`), so the chat stays in view.
+ * Where what a chat's agent opens lands, a page it opens or what it shows.
+ *
+ * A chat alone keeps a page the agent opens to work in on its own side,
+ * behind it, right after the agent's previous page there or else right
+ * after the chat, as a Cmd-click does; the page comes across once the agent
+ * clicks or types in it (`sideAcrossFromChat`). What it shows gets a side
+ * made for it, up there.
+ *
+ * Otherwise across from the chat (`acrossFrom`), so the chat stays in view:
  *
  * - Its later pages go right after its previous one there.
  * - Else in place of an unwritten New Tab that is all that side has, else
@@ -314,7 +321,7 @@ function personPlacementOf(
  *
  * It never comes up while the keyboard is on that side, and otherwise comes
  * up when shown or when what is up there is the agent's own page, so a tab
- * the person has up stays up. A side made for it is up.
+ * the person has up stays up.
  */
 export function agentPlacementOf(
   layout: GroupLayout,
@@ -322,7 +329,19 @@ export function agentPlacementOf(
 ): BesidePlacement {
   const across = acrossFrom(layout, chatTab);
   if (layout.sides.length === 1) {
-    return { after: undefined, front: true, kind: "insert", side: 1 };
+    if (isShown) {
+      return { after: undefined, front: true, kind: "insert", side: 1 };
+    }
+    const own = layout.sides[0]?.tabs ?? [];
+    return {
+      after:
+        previous !== undefined && own.some((tab) => tab.id === previous)
+          ? previous
+          : chatTab,
+      front: false,
+      kind: "insert",
+      side: 0,
+    };
   }
   const chatTabEntry = layout.sides
     .flatMap((side) => side.tabs)
@@ -347,6 +366,29 @@ export function agentPlacementOf(
     kind: "insert",
     side: across.side,
   };
+}
+
+/**
+ * The side a tab goes to before it comes up, so it does not cover its chat:
+ * across from the chat's tab (`acrossFrom`), the other side made where the
+ * group has one, for a tab on the chat's own side while the chat is up
+ * there. Undefined for any other tab, which comes up where it is.
+ */
+export function sideAcrossFromChat(
+  layout: GroupLayout,
+  chatTab: string,
+  tabId: string,
+): 0 | 1 | undefined {
+  const at = sideIndexOf(layout, chatTab);
+  if (
+    tabId === chatTab ||
+    at === undefined ||
+    sideIndexOf(layout, tabId) !== at ||
+    layout.sides[at]?.up !== chatTab
+  ) {
+    return undefined;
+  }
+  return acrossFrom(layout, chatTab).side;
 }
 
 /** Where an open from a chat lands: the person's (`personPlacementOf`) or the agent's (`agentPlacementOf`). */

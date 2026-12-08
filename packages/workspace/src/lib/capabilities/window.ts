@@ -47,6 +47,7 @@ import { ChatStateSchema, chatStateOf } from "../chat/chat-state";
 import { listChats } from "../chat/chats";
 import { recordAsk } from "../chat/asks";
 import { askWindow, WINDOW_TAB_TIMEOUT_MS } from "../chat/window-tab";
+import { comesAcrossOnInput } from "../chat/tab-bring-across";
 import { isPersonsTurn } from "../chat/person-turn";
 import {
   chatPageTabs,
@@ -756,7 +757,10 @@ export async function tabStanding(
     timeoutMs: WINDOW_TAB_TIMEOUT_MS,
   });
   const own = answer?.read?.layout;
-  const place = own === undefined ? undefined : tabPlace(own, tabId);
+  const place =
+    own === undefined
+      ? undefined
+      : tabPlace(own, tabId, { comesAcross: comesAcrossOnInput(tabId) });
   if (own !== undefined && place !== undefined) {
     return { place, shown: isTabShown(own, tabId) };
   }

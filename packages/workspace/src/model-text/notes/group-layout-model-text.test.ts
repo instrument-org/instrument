@@ -229,6 +229,23 @@ describe("tabPlace", () => {
       }
     `);
   });
+
+  it("says a page behind a chat alone comes up on input, until it has", () => {
+    const layout = {
+      focused: 0,
+      group: GROUP,
+      sides: [{ tabs: [CHAT, { ...G2, id: "tab_new", isUp: false }] }],
+    };
+    expect({
+      broughtAcrossOnce: tabPlace(layout, "tab_new"),
+      waiting: tabPlace(layout, "tab_new", { comesAcross: true }),
+    }).toMatchInlineSnapshot(`
+      {
+        "broughtAcrossOnce": "hidden in the group's one side, behind you",
+        "waiting": "hidden in the group's one side, behind you; it comes up beside you when you click or type in it",
+      }
+    `);
+  });
 });
 
 describe("layoutChangesModelNote", () => {

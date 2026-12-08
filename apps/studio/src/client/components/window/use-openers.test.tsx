@@ -393,6 +393,70 @@ describe("an agent showing a tab already open", () => {
   });
 });
 
+// `window show` and `window wait` ask `show`; an agent's first click or
+// typing in a page asks `bringAcross`. The chat's tab is the one up on the
+// left, with LEFT_PAGE behind it there.
+describe("a tab behind the chat on its own side", () => {
+  it.each<[string, "bringAcross" | "show", boolean, unknown[] | undefined]>([
+    [
+      "shown, chat alone: across",
+      "show",
+      false,
+      [[LEFT_PAGE], GROUP, { side: 1 }],
+    ],
+    ["shown, split: across", "show", true, [[LEFT_PAGE], GROUP, { side: 1 }]],
+    [
+      "acted in, chat alone: across",
+      "bringAcross",
+      false,
+      [[LEFT_PAGE], GROUP, { side: 1 }],
+    ],
+    ["acted in, split: where it is", "bringAcross", true, undefined],
+  ])("%s", async (_label, kind, isSplit, moved) => {
+    spies.moveTabs.mockClear();
+    windowOnTwoSides({ isSplit });
+    agent.ask({
+      action: { kind, tabId: LEFT_PAGE },
+      chatTab: CHAT_TAB,
+      requestId: `across-${kind}-${String(isSplit)}`,
+    });
+    await waitFor(() => {
+      expect(tabDone).toHaveBeenCalledWith({
+        requestId: `across-${kind}-${String(isSplit)}`,
+        tabId: LEFT_PAGE,
+      });
+    });
+    expect(spies.moveTabs.mock.calls[0]).toEqual(moved);
+  });
+});
+
+describe("a popup an agent's page opens", () => {
+  const URL = "https://accounts.example/sign-in";
+
+  it.each([
+    ["behind a chat alone, across from it", true, { side: 1 }],
+    ["by the person, right after the page", false, { after: LEFT_PAGE }],
+  ] as const)("%s", async (_label, byAgent, placed) => {
+    const open = vi.fn<BrowserTabsHandle["open"]>(() => StoreId.newTabId());
+    windowOnTwoSides({
+      browser: { open } as Partial<BrowserTabsHandle> as BrowserTabsHandle,
+      isSplit: false,
+      up: { href: chatHref(ELSEWHERE_CHAT), id: CHAT_TAB, kind: "screen" },
+    });
+    newTabAsks.send({
+      background: false,
+      byAgent,
+      targetId: LEFT_PAGE,
+      url: URL,
+    });
+    await waitFor(() => {
+      expect(open).toHaveBeenCalled();
+    });
+    expect(open.mock.calls[0]?.[1]).toMatchObject({ group: GROUP, ...placed });
+    expect(open.mock.calls[0]?.[1]?.after === undefined).toBe(byAgent);
+  });
+});
+
 describe("a page's own asks", () => {
   it("closes a popup's tab when the popup closes itself", async () => {
     const { store } = windowOnTwoSides();

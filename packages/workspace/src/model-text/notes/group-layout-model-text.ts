@@ -96,11 +96,14 @@ export function showingLine(layout: LayoutSnapshot): string {
 /**
  * Where one tab of a group stands, as a clause for a command's result:
  * which side, whether it shows or is hidden behind another tab, and how it
- * stands against this chat. Undefined for a tab the group does not have.
+ * stands against this chat. A tab behind this chat in a group of one side
+ * says it comes up beside the chat on input when `comesAcross` says it still
+ * will (`comesAcrossOnInput`). Undefined for a tab the group does not have.
  */
 export function tabPlace(
   layout: LayoutSnapshot,
   tabId: string,
+  { comesAcross = false }: { comesAcross?: boolean } = {},
 ): string | undefined {
   const side = layout.sides.findIndex(({ tabs }) =>
     tabs.some((tab) => tab.id === tabId),
@@ -127,7 +130,7 @@ export function tabPlace(
     ? side === chatSide
       ? `showing ${where}, covering this chat, which is hidden until the user switches back to it`
       : `showing ${where}`
-    : `hidden ${where}, behind ${up === undefined ? "another tab" : up.isThisChat ? "you" : layoutTabName(up)}${layout.focused === side && side !== chatSide ? ", since the user is working on that side" : ""}`;
+    : `hidden ${where}, behind ${up === undefined ? "another tab" : up.isThisChat ? "you" : layoutTabName(up)}${layout.focused === side && side !== chatSide ? ", since the user is working on that side" : ""}${!isTwo && up?.isThisChat === true && comesAcross ? "; it comes up beside you when you click or type in it" : ""}`;
   return layout.isShown === false
     ? `${place}; the window shows another tab group now, so it is not on screen`
     : place;

@@ -48,6 +48,12 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("close"), tabId: z.string() }),
   z.object({ kind: z.literal("show"), tabId: z.string() }),
   /**
+   * Moves a tab behind its chat, on the chat's own side of a group of one
+   * side, across to a side made for it and up there, as an agent first
+   * clicks or types in it; any other tab stays where it is.
+   */
+  z.object({ kind: z.literal("bringAcross"), tabId: z.string() }),
+  /**
    * Steps a tab back or forward as its Back and Forward buttons do: through
    * its page's own history first, then its screen's, then between the pages
    * and screens it showed. Never past a tab's start into the tab a link

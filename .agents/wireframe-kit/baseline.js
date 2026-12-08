@@ -126,16 +126,16 @@ const pageStates = [
   },
   {
     title: "Page alone",
-    note: "One page alone has no strip: its toolbar is the card's top, with the sidebar toggle before it and New Tab and the side panel toggle after.",
+    note: "One page alone has no strip: its toolbar is the card's top, the sidebar toggle before it, then plain 28px controls, the field with the app's chip, the tab's sound and the star, ad blocking, extensions, ⋮, Chat and New Tab.",
     measure: "tg-page-alone",
-    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]] }), body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]] }), body: pageSide({ tabs: [{ site: "intercom", sound: true }], toggle: true, end: "none", field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } }), panel: sidePanel() }),
   },
   {
     title: "Pages beside the chat",
-    note: "Pages open beside the chat as a second side with its own strip, × closing the side, and the bookmarks bar under the toolbar when it is on.",
+    note: "Pages open beside the chat as a second side with its own strip, × closing the side and no Chat on the row, the shield folded at this width, and the bookmarks bar under the toolbar when it is on.",
     measure: "tg-page-bar",
     body: appWindow({
-      sides: [[chatSide(), { w: 352 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom" }], active: 1, bookmarks: true, end: "close", field: { star: true } })],
+      sides: [[chatSide(), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", sound: true }], active: 1, bookmarks: { items: BAR_BOOKMARKS.slice(0, 1), more: true }, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } })],
     }),
   },
   {
@@ -143,7 +143,7 @@ const pageStates = [
     note: "The toolbar's ⋮ with Bookmarks out: bookmark this tab or all of them, the bar, the manager, then the bar's own bookmarks.",
     measure: "tg-page-more-menu",
     body: appWindow({
-      sides: [[chatSide(), { w: 352 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom" }], active: 1, end: "close", field: { star: true } })],
+      sides: [[chatSide(), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", sound: true }], active: 1, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } })],
       over: pageMenu({ bookmarks: true }),
     }),
   },
@@ -151,7 +151,38 @@ const pageStates = [
     title: "Bookmark card",
     note: "The star opens the bookmark's card under it: its name, its folder, Remove and Done.",
     measure: "tg-page-star-card",
-    body: appWindow({ body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }), over: starCard() }),
+    body: appWindow({ body: pageSide({ tabs: [{ site: "intercom", sound: true }], toggle: true, end: "none", field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } }), panel: sidePanel(), over: starCard() }),
+  },
+  {
+    title: "Ad blocking card",
+    note: "Ad blocking's shield opens its card: the site's switch, what it blocked on the page, and its settings.",
+    body: appWindow({ body: pageSide({ tabs: [{ site: "intercom", sound: true }], toggle: true, end: "none", field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } }), panel: sidePanel(), over: adBlockCard() }),
+  },
+  {
+    title: "Two pages split",
+    note: "Two pages side by side, each its own toolbar with no strip; the narrow right one folds forward and the extensions.",
+    measure: "tg-two-pages",
+    body: appWindow({
+      sides: [
+        [pageSide({ tabs: [{ site: "zendesk" }], toggle: true, end: "close", chat: false, shield: false, field: { star: true } }), { w: 584 }],
+        pageSide({ tabs: [{ site: "intercom", sound: true }], end: "close", plus: false, chat: false, extensions: null, forward: false, field: { star: null, app: SITES.intercom.mark("size-3.5 text-[7px]") } }),
+      ],
+    }),
+  },
+  {
+    title: "Page asks before leaving",
+    note: "A page that asks before it goes puts its question over itself; Leave Page names the close keys that leave on a second press.",
+    body: appWindow({ body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") }, over: pageQuestion({ leave: true }) }) }),
+  },
+  {
+    title: "Page not responding",
+    note: "A page that stops answering is parked under a card: Wait or Reload.",
+    body: appWindow({ body: pageSide({ tabs: [{ site: "zendesk" }], toggle: true, field: { star: true }, over: pageHang() }) }),
+  },
+  {
+    title: "Agent using a page",
+    note: "While a chat's turn uses the page, the page glows at its edges and a pill at its foot says so, its × handing the page back.",
+    body: appWindow({ sides: [[chatSide({ working: "Reading plans on intercom.com" }), { w: 360 }], pageSide({ tabs: [{ site: "zendesk" }, { site: "intercom", agent: true }], active: 1, end: "close", chat: false, shield: false, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") }, over: pageGlow() })] }),
   },
   {
     title: "Typing an address",
@@ -174,9 +205,9 @@ const pageStates = [
   },
   {
     title: "Web start",
-    note: "A tab with no page: an empty field, the bookmarks bar, and Recent pages.",
+    note: "A tab with no page: no reload, the empty field taking the caret, the bookmarks bar on the page's ground, and Recent pages.",
     measure: "tg-web-start",
-    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { browser: true }], active: 1, toggle: true, bookmarks: true, body: webStart() }) }),
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { browser: true, title: "Browser" }], active: 1, toggle: true, end: "none", bookmarks: { more: true }, field: { focus: true }, body: webStart() }), panel: sidePanel() }),
   },
   {
     title: "Bookmarks page",

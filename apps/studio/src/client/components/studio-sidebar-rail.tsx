@@ -280,8 +280,17 @@ export function StudioSidebarRail({
   // shown in a narrower group) redraws the width at once, capped or restored.
   // An opening slide it stops lands home with it, since a panel coming back
   // as a window widens slides in while every frame of the resize moves its
-  // bounds.
+  // bounds. Bounds that move without moving the width drawn leave a slide
+  // be: the rail's own slide moves the box its bounds are read from.
+  const fittedBounds = useRef({ max: bounds.max, min: bounds.min });
   const fitWidth = useEffectEvent(() => {
+    const fitted = fittedBounds.current;
+    fittedBounds.current = { max: bounds.max, min: bounds.min };
+    const shownWidthBefore = Math.min(
+      fitted.max,
+      Math.max(fitted.min, Math.round(storedWidth)),
+    );
+    if (shownWidthBefore === shownWidth) return;
     if (!isOpen || draggingRef.current || collapsingRef.current) return;
     if (
       panelWidth.get() === shownWidth &&

@@ -995,12 +995,15 @@ export class RecordsCopy implements DevicesCopy {
         const from = this.folderPath(file);
         const stats = await this.#folderStat(from);
         if (!stats) {
-          // Begun empty, so a folder copy that turns up later (an older
-          // build's) is settled by sending, never cloned under a store
-          // already writing from seq 0.
-          await placeNew(this.localPath(file), (temp) =>
-            fs.promises.writeFile(temp, ""),
-          );
+          // A log begun empty, so a folder copy that turns up later (an
+          // older build's) is settled by sending, never cloned under a store
+          // already writing from seq 0. A whole file is left for its writer,
+          // since an empty one is not a file it can read.
+          if (this.#kindOf(file)?.kind.mode !== "whole") {
+            await placeNew(this.localPath(file), (temp) =>
+              fs.promises.writeFile(temp, ""),
+            );
+          }
           return true;
         }
         if (this.#keptNow(file, stats)) {

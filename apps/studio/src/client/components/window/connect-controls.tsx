@@ -45,6 +45,21 @@ const SITE_ROW_BUTTONS =
   "flex shrink-0 items-center gap-1.5 @max-md/transcript:w-full @max-md/transcript:flex-col-reverse @max-md/transcript:items-stretch";
 
 /**
+ * What allowing an app's server on this computer does, as the card asking
+ * for the go-ahead says it: `runs` names the server, and one inside the
+ * app itself (`inApp`) has nothing to install.
+ */
+export function localServerLine({
+  inApp,
+  runs,
+}: {
+  inApp: boolean;
+  runs: string;
+}): string {
+  return `Instrument will ${inApp ? "run" : "install and run"} ${runs} on ${osConventions().thisComputer}.`;
+}
+
+/**
  * The one thing only the user can give an app, wherever it is asked for: a
  * sign-in, or a key. The card in the conversation, the directory row, and the
  * app's page all draw these same controls, so an app the agent set up gets
@@ -236,11 +251,10 @@ export function ConnectControls({
       <div className="flex flex-col gap-2">
         {runs ? (
           <p className="text-xs text-muted-foreground">
-            Instrument will{" "}
-            {listed?.type === "mcp-local" && listed.inApp
-              ? "run"
-              : "install and run"}{" "}
-            {runs} on {osConventions().thisComputer}.
+            {localServerLine({
+              inApp: listed?.type === "mcp-local" && listed.inApp,
+              runs,
+            })}
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">

@@ -57,8 +57,11 @@ export type ConnectionOutcome =
   | { status: "declined" }
   /** A sign-in that could not start or finish, and how it ended when that was more than an error. */
   | { ended?: SignInEnd; error: string; status: "failed" }
-  /** The user allowed a local server to run, pinned to the manifest they saw. */
-  | { approvedManifestHash: string; status: "needs-approval" }
+  /**
+   * The user allowed a local server to run, pinned to the manifest they saw:
+   * about to be tested, or still waiting on the steps that come first.
+   */
+  | { approvedManifestHash: string; status: "needs-approval" | "needs-steps" }
   /**
    * The server refused the key or sign-in the app holds, the key is gone, or
    * the user stopped a sign-in, which has no error to keep.
@@ -123,7 +126,8 @@ function eventOf(
     }
     case "needs-approval":
     case "needs-key":
-    case "needs-sign-in": {
+    case "needs-sign-in":
+    case "needs-steps": {
       return undefined;
     }
   }

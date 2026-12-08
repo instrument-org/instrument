@@ -338,6 +338,88 @@ describe("a service not yet connected", () => {
   });
 });
 
+describe("a service reached by a server on this computer, not yet connected", () => {
+  const stopwatch = {
+    authMethods: [],
+    category: "tasks",
+    description: "",
+    domain: "stopwatch.example",
+    examples: [],
+    interfaces: [],
+    name: "Stopwatch",
+    slug: "stopwatch",
+    tagline: "",
+    tier: "listed",
+  };
+  const setUps = () => served.calls.filter(([path]) => path === "apps.setUp");
+
+  function render(entry: object) {
+    const { onToApps, wrap } = setUp([]);
+    served.catalog = [entry];
+    return renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="stopwatch" />,
+      ),
+    );
+  }
+
+  it.each([
+    [
+      "the server inside its app",
+      { inApp: true, runs: "the server that comes with Stopwatch" },
+      /^Instrument will run the server that comes with Stopwatch on this /,
+    ],
+    [
+      "a package to install",
+      { inApp: false, runs: "the npm package stopwatch-mcp" },
+      /^Instrument will install and run the npm package stopwatch-mcp on this /,
+    ],
+  ])(
+    "says its Connect runs %s, and sends what it said as the go-ahead",
+    async (_server, localServer, line) => {
+      render({ ...stopwatch, localServer });
+
+      expect(await screen.findByText(line)).toBeTruthy();
+      expect(screen.getByText("Connect Stopwatch")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+      await waitFor(() => {
+        expect(setUps()).toEqual([
+          ["apps.setUp", { allowedToRun: localServer.runs, slug: "stopwatch" }],
+        ]);
+      });
+    },
+  );
+
+  it("sends no go-ahead from a Connect pressed elsewhere, which said nothing of what runs", async () => {
+    const { store } = render({
+      ...stopwatch,
+      localServer: {
+        inApp: true,
+        runs: "the server that comes with Stopwatch",
+      },
+    });
+    await screen.findByText("Connect Stopwatch");
+    act(() => {
+      store.set(connectsDueAtom, new Map([["stopwatch", { another: false }]]));
+    });
+    await waitFor(() => {
+      expect(setUps()).toEqual([["apps.setUp", { slug: "stopwatch" }]]);
+    });
+  });
+
+  it("sends no go-ahead for a service with nothing to run here", async () => {
+    render(stopwatch);
+
+    expect(
+      await screen.findByText("Instrument can then work in Stopwatch for you."),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(setUps()).toEqual([["apps.setUp", { slug: "stopwatch" }]]);
+    });
+  });
+});
+
 describe("a Mac app waiting on macOS", () => {
   it("is still to connect, with nothing to sign in to", async () => {
     const { onToApps, wrap } = setUp([

@@ -79,6 +79,7 @@ import {
   catalogSignInKind,
   catalogWayIn,
   connectedElsewhere,
+  catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
   setUpAgainIfUnreachable,
@@ -765,6 +766,7 @@ const connectBannerFailed = base
 async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
   const way = catalogWayIn(entry);
   const keyWay = directoryKeyWay(entry);
+  const localServer = catalogEntryLocalServer(entry);
   return {
     ...entry,
     // The Chrome extension its page adds, for a service reached only
@@ -780,6 +782,9 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     ...(keyWay && { keyWay }),
     // What its page lists under that sign-in before anything is set up.
     otherWays: catalogOtherWays(entry),
+    // The server on this computer its Connect would run, which its card
+    // says before anything is set up.
+    ...(localServer && { localServer }),
   };
 }
 
@@ -1498,12 +1503,21 @@ const markWebSignedIn = base
  * it up on the key the directory lists beside its sign-in. `add`,
  * from Add on that page, puts the app in the workspace's apps at once,
  * waiting on nothing: a chat that uses it looks at the site and asks for a
- * sign-in only if it loads signed out.
+ * sign-in only if it loads signed out. `allowedToRun`, from Connect on a
+ * card that said what the service's server would run on this computer, is
+ * the go-ahead to run it: the app connects once whatever else it waits on
+ * is done, with no card asking to allow it.
  */
 const setUp = base
   .input(
     z.object({
       add: z.boolean().optional(),
+      /**
+       * The person's go-ahead to run the service's server on this computer:
+       * what the card they pressed Connect on said would run (the entry's
+       * `localServer.runs`).
+       */
+      allowedToRun: z.string().optional(),
       slug: z.string(),
       way: z.string().optional(),
     }),
@@ -1532,19 +1546,33 @@ const setUp = base
       await dropServiceToSetUp(input.slug);
       await appChanged(result.slug);
     }
-    // One of the Mac's own apps has nothing to give but the go-ahead, and
-    // pressing Connect is that: macOS is asked and the app connected now.
-    // One that waits on steps (a Mac app to install first) is asked for
-    // on its card once they are done.
     const loaded = await loadApp(result.slug);
     const standing = (await readConnection(result.slug))?.status;
-    if (
-      loaded.isOk() &&
-      bundledMacApp(loaded.value.manifest) !== undefined &&
-      standing !== "connected" &&
-      standing !== "needs-steps"
-    ) {
-      await allowApp(result.slug, loaded.value, signal);
+    if (loaded.isOk() && standing !== "connected") {
+      const { manifest, manifestHash, name } = loaded.value;
+      // A server that runs here is allowed by a Connect pressed on a card
+      // that said what runs, and only for the setup those words describe:
+      // any other press leaves the go-ahead to the app's own card.
+      const isAllowedToRun =
+        manifest.type === "mcp-local" &&
+        manifest.runtime !== "bundled" &&
+        input.allowedToRun === describeLocalLaunch(manifest, name);
+      if (standing === "needs-steps") {
+        // Nothing runs until the steps are done, when the test that follows
+        // the last one finds the go-ahead on record.
+        if (isAllowedToRun) {
+          await settleConnection(result.slug, {
+            approvedManifestHash: manifestHash,
+            status: "needs-steps",
+          });
+        }
+      } else if (isAllowedToRun || bundledMacApp(manifest) !== undefined) {
+        // One of the Mac's own apps has nothing to give but the go-ahead,
+        // and pressing Connect is that: macOS is asked and the app connected
+        // now. One that waits on steps (a Mac app to install first) is asked
+        // for on its card once they are done.
+        await allowApp(result.slug, loaded.value, signal);
+      }
     }
     const status = (await readConnection(result.slug))?.status;
     return { ...result, signsIn: status === "needs-sign-in" };

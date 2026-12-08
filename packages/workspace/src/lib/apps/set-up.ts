@@ -26,6 +26,7 @@ import {
 } from "./store";
 import { runAppTest } from "./test-app";
 import { bundledMacAppHere } from "./mac-app";
+import { describeLocalLaunch } from "./mcp/local-server";
 import { catalogWays } from "./ways";
 import { wayOfApp } from "./app-way";
 import {
@@ -200,6 +201,34 @@ export async function setUpFromDirectory({
   }
   await appChanged(slug);
   return { kind: "set-up", slug };
+}
+
+/**
+ * The server on this computer that Connect on a service's own way in sets up
+ * and, once allowed, runs: what runs in the words the go-ahead is asked with
+ * (`describeLocalLaunch`), and whether it is a program inside the service's
+ * app, which nothing installs. Undefined for a service reached any other way,
+ * one of the Mac's own apps among them.
+ */
+export function catalogEntryLocalServer(
+  entry: AppCatalogEntry,
+): { inApp: boolean; runs: string } | undefined {
+  // The setup Connect writes, but for one of the Mac's own apps, which is
+  // written only with the app this computer runs. Nothing is said for a
+  // setup this build cannot read, which Connect cannot write either.
+  const { data: manifest } = AppManifestSchema.safeParse(
+    manifestFor(
+      entry,
+      catalogWayIn(entry),
+      serviceManifestFields(entry, { anotherAccount: false, web: false }),
+    ),
+  );
+  return manifest?.type === "mcp-local"
+    ? {
+        inApp: manifest.runtime === "app",
+        runs: describeLocalLaunch(manifest, entry.name),
+      }
+    : undefined;
 }
 
 /**

@@ -125,6 +125,7 @@ export {
 } from "./lib/apps/directory-icon";
 export { findAppIcon } from "./lib/apps/icon";
 export {
+  catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
   setUpAgainIfUnreachable,

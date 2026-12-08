@@ -13,8 +13,11 @@ import {
   resetServedAppCatalog,
 } from "./catalog";
 import { appChanged } from "./changed";
+import { recordConnection } from "./connection";
 import { createMemoryAppsConfig } from "./memory-config";
-import { setUpFromDirectory } from "./set-up";
+import { withLocalMcpClient } from "./mcp/client";
+import { prepareLocalServer } from "./mcp/local-server";
+import { catalogEntryLocalServer, setUpFromDirectory } from "./set-up";
 import { type StepProbes } from "./step-checks";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
@@ -53,6 +56,17 @@ vi.mock("./changed", () => ({ appChanged: vi.fn() }));
 vi.mock("./mcp/run", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./mcp/run")>();
   return { ...actual, withAppMcpClient: vi.fn(actual.withAppMcpClient) };
+});
+
+// A server on this computer as it really starts, with a test's own in place
+// of one it has allowed: nothing here installs or runs a program.
+vi.mock("./mcp/local-server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./mcp/local-server")>();
+  return { ...actual, prepareLocalServer: vi.fn(actual.prepareLocalServer) };
+});
+vi.mock("./mcp/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./mcp/client")>();
+  return { ...actual, withLocalMcpClient: vi.fn(actual.withLocalMcpClient) };
 });
 
 const apps = getWorkspaceConfig().apps;
@@ -173,6 +187,28 @@ it("asks for the go-ahead to run a server an app ships once its steps are done",
   expect(await statusOf("fantastical")).toBe("needs-approval");
 });
 
+it("runs a server an app ships once its steps are done, on a go-ahead given while they waited", async () => {
+  await setUpFromDirectory({ signal, slug: "fantastical" });
+  const { manifestHash } = (await loadApp("fantastical"))._unsafeUnwrap();
+  // What Connect leaves on a card that said what would run.
+  await recordConnection("fantastical", {
+    approvedManifestHash: manifestHash,
+    status: "needs-steps",
+  });
+  // A look at the steps while one is still undone keeps the go-ahead.
+  await runAppTest({ signal, slug: "fantastical" });
+  expect(await statusOf("fantastical")).toBe("needs-steps");
+  expect(vi.mocked(prepareLocalServer)).not.toHaveBeenCalled();
+
+  here.installed = ["com.flexibits.fantastical2.mac"];
+  vi.mocked(prepareLocalServer).mockResolvedValueOnce(
+    ok({ args: [], command: "FantasticalMCP", env: {} }),
+  );
+  vi.mocked(withLocalMcpClient).mockResolvedValueOnce(ok([]));
+  expect(await appSteps("fantastical", signal)).toEqual([]);
+  expect(await statusOf("fantastical")).toBe("connected");
+});
+
 it("walks a package that drives a Mac app through its steps before the go-ahead to run it", async () => {
   await setUpFromDirectory({ signal, slug: "airmail" });
   expect((await loadApp("airmail"))._unsafeUnwrap().manifest).toMatchObject({
@@ -276,6 +312,34 @@ it.each([
     expect(catalogKeyHelp("stopwatch", named)).toEqual({ keyName: "token" });
   },
 );
+
+// What a service's card says would run before anything is set up, which is
+// what its Connect allows.
+it.each([
+  ["program", { inApp: true, runs: "the server that comes with Stopwatch" }],
+  ["package", { inApp: false, runs: "the npm package stopwatch-mcp" }],
+] as const)(
+  "names the %s a service's Connect would run on this computer",
+  (server, named) => {
+    applyServedAppCatalog({
+      entries: [stopwatchEntry(server)],
+      entriesHash: "",
+      revision: new Date(
+        Date.parse(builtInAppCatalogRevision()) + 1000,
+      ).toISOString(),
+    });
+    onTestFinished(resetServedAppCatalog);
+    expect(getAppCatalog().map(catalogEntryLocalServer)).toEqual([named]);
+  },
+);
+
+it("names no server for a service that signs in or is one of the Mac's own apps", () => {
+  expect(
+    getAppCatalog()
+      .filter((entry) => ["apple-notes", "linear"].includes(entry.slug))
+      .map(catalogEntryLocalServer),
+  ).toEqual([undefined, undefined]);
+});
 
 it("has no steps for an app that signs in", async () => {
   await setUpFromDirectory({ signal, slug: "linear" });

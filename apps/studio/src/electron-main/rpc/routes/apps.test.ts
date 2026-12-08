@@ -1,6 +1,8 @@
 import { call, os } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { describeLocalLaunch } from "@instrument-org/workspace/electron";
+
 import { type InitialRPCContext } from "../context";
 import { wayOfApp } from "@instrument-org/workspace/electron";
 
@@ -31,6 +33,9 @@ const mocks = vi.hoisted(() => ({
   startSignInCookies: vi.fn(),
   getAppCredentials: vi.fn((): object[] => []),
   setAppCredentials: vi.fn(),
+  setUpFromDirectory: vi.fn(),
+  /** How an app stands on this computer, by slug, where a test says. */
+  standing: new Map<string, "needs-approval" | "needs-steps">(),
   withAppMcpClient: vi.fn(),
 }));
 
@@ -110,6 +115,12 @@ vi.mock(
     cancelMcpOAuth: mocks.cancelMcpOAuth,
     isPendingAppUpdate: (state: string) => mocks.updates.has(state),
     pendingMcpOAuthSlug: (state: string) => mocks.pending.get(state),
+    readConnection: (slug: string) => {
+      const status = mocks.standing.get(slug);
+      return Promise.resolve(
+        status === undefined ? undefined : { status, updatedAt: 1 },
+      );
+    },
     recordConnection: mocks.recordConnection,
     recordSiteSeen: mocks.recordSiteSeen,
     requireAppKeys: mocks.requireAppKeys,
@@ -117,6 +128,8 @@ vi.mock(
     // Its own tests are the workspace's; no app here was set up from an
     // older directory.
     setUpAgainIfUnreachable: () => Promise.resolve(false),
+    // The directory's set-up, whose own tests are the workspace's.
+    setUpFromDirectory: mocks.setUpFromDirectory,
     withAppMcpClient: mocks.withAppMcpClient,
   }),
 );
@@ -131,11 +144,13 @@ beforeEach(() => {
       app
         ? {
             isErr: () => false,
+            isOk: () => true,
             value: { ...app, manifestHash: `hash-of-${slug}`, slug },
           }
         : {
             error: { message: `No app is "${slug}".`, reason: "not-found" },
             isErr: () => true,
+            isOk: () => false,
           },
     );
   });
@@ -152,6 +167,7 @@ afterEach(() => {
   mocks.pending.clear();
   mocks.updates.clear();
   mocks.apps.clear();
+  mocks.standing.clear();
 });
 
 /** An app in the apps store, as `instrument app new` leaves one. */
@@ -583,4 +599,81 @@ describe("markWebSignedIn", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(mocks.recordSiteSeen).not.toHaveBeenCalled();
   });
+});
+
+describe("setUp", () => {
+  const RUNS = "the server that comes with Stopwatch";
+
+  const STOPWATCH = {
+    auth: { kind: "none" },
+    macApp: "com.example.stopwatch",
+    package: "Contents/MacOS/stopwatch-mcp",
+    runtime: "app",
+    type: "mcp-local",
+  } as const;
+
+  /** Stopwatch as Connect has just set it up, standing where the test says. */
+  async function setUpStopwatch(
+    standing: "needs-approval" | "needs-steps",
+    runtime: "app" | "bundled" = "app",
+  ) {
+    await writeApp("Stopwatch", "stopwatch", { ...STOPWATCH, runtime });
+    mocks.standing.set("stopwatch", standing);
+    mocks.setUpFromDirectory.mockResolvedValue({
+      kind: "set-up",
+      slug: "stopwatch",
+    });
+  }
+
+  it("keeps the go-ahead a card's Connect gave for a server while its app waits on steps, running nothing", async () => {
+    await setUpStopwatch("needs-steps");
+
+    await call(apps.setUp, { allowedToRun: RUNS, slug: "stopwatch" }, options);
+
+    expect(mocks.recordConnection.mock.calls).toEqual([
+      [
+        "stopwatch",
+        { approvedManifestHash: "hash-of-stopwatch", status: "needs-steps" },
+      ],
+    ]);
+    expect(mocks.runAppTest).not.toHaveBeenCalled();
+  });
+
+  it("runs the server at once on that go-ahead when no step is left", async () => {
+    await setUpStopwatch("needs-approval");
+
+    await call(apps.setUp, { allowedToRun: RUNS, slug: "stopwatch" }, options);
+
+    expect(mocks.recordConnection.mock.calls).toEqual([
+      [
+        "stopwatch",
+        { approvedManifestHash: "hash-of-stopwatch", status: "needs-approval" },
+      ],
+    ]);
+    expect(mocks.runAppTest).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a Connect that said nothing of what runs", undefined, "app"],
+    ["words for another server", "the npm package stopwatch-mcp", "app"],
+    [
+      "words for one of the Mac's own apps, which macOS is asked about",
+      describeLocalLaunch({ ...STOPWATCH, runtime: "bundled" }),
+      "bundled",
+    ],
+  ] as const)(
+    "takes no go-ahead from %s",
+    async (_from, allowedToRun, runtime) => {
+      await setUpStopwatch("needs-steps", runtime);
+
+      await call(
+        apps.setUp,
+        { ...(allowedToRun && { allowedToRun }), slug: "stopwatch" },
+        options,
+      );
+
+      expect(mocks.recordConnection).not.toHaveBeenCalled();
+      expect(mocks.runAppTest).not.toHaveBeenCalled();
+    },
+  );
 });

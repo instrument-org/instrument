@@ -13,7 +13,7 @@ The records live on this computer. The workspace folder carries them between com
 - **The local copy** is in the workspace's machine folder, `<userData>/machine/<local id>/records/`, laid out like `.instrument/` (`chats/`, `devices/`). Every reader in the app, the window, the chat index, `ChatRecords`, `heldStore` and the agent's `$INSTRUMENT_CHATS`, reads only the local copy. Every write lands there and is answered once it is on local disk.
 - **Sending** copies this device's files out to `.instrument/` in the background. An append-only file (a session log, a settings file, a synced store, the activity log) gets the bytes past what was last sent, kept per file in `workspace.db`. A file rewritten whole (`state.<device>.json`, `tab-groups.json`, notes) is replaced through a temporary file and a rename. A blob or attachment is copied once, with `clonefile` where both sides are on one APFS volume, so it takes no space.
 - **Taking in** reads other devices' files from `.instrument/` into the local copy, whole lines only, as they change (the watch `arrivals.ts` already keeps). A file the service keeps by name only is skipped and tried again later.
-- **Neither side ever waits on the workspace folder in a path a person waits on.** Sending and taking in run in a utility process with its own thread pool, so a read or write the service holds there never reaches the main process's pool. Quit doesn't wait for them; the next launch carries on from the positions in `workspace.db`.
+- **Neither side ever waits on the workspace folder in a path a person waits on.** Sending and taking in are one program, the copier, in a process of its own; the main process never opens a file in the workspace's `.instrument/`. On macOS a small launcher, built like `instrument-seatbelt`, turns off downloading on read (`setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF)`) and then starts the app's binary as Node running the copier, so a read of a file the service evicted fails at once with `EDEADLK` rather than waiting. The copier asks for that file's download without reading it and comes back to it. It also stops touching the folder while two of its own operations are past their time limit. The main process starts it, restarts it if it dies, reads its status, and kills it at quit; the next launch carries on from the positions in `workspace.db`.
 - **The files and their format don't change.** Other devices, older builds and the phone app read `.instrument/` exactly as now. The local copy holds the same files under the same names, so the fold, conflict copies and every format rule in [chat-records.md](../architecture/chat-records.md#changing-the-format) apply unchanged.
 - **One path on every computer**, synced folder or not. A workspace that is not in a synced folder still gets a local copy; on APFS the blobs cost nothing, and elsewhere the doubled blob space is measured before anything special is done about it.
 
@@ -33,6 +33,8 @@ The first launch of a build with this, for each workspace, copies `.instrument/`
 - A blob not in the local copy yet is read through from `.instrument/` with a time limit, and shows as unavailable when it misses.
 
 A computer that loses its local copy (a new Mac, a cleared app data folder) seeds again the same way.
+
+There is no screen for it. While files are still coming in, a progress toast in the corner says so and opens Settings › Storage, which shows how far sending and taking in are behind and which chats are still missing or failed.
 
 ## Fallbacks
 
@@ -57,12 +59,12 @@ These ship first and stay worthwhile after the copy, since another device's file
 ## Steps
 
 1. Stop-gaps 1 and 2.
-2. The local copy for the synced stores and the activity log: the smallest files, one writer per device, enough to build sending, taking in, the positions in `workspace.db`, and the utility process.
-3. Chats: `ChatRecords` reads and writes the local copy, blobs and attachments included; seeding; `$INSTRUMENT_CHATS` names the local copy.
-4. Settings > Storage shows how far sending is behind and the local copy's size.
+2. The local copy for the synced stores and the activity log: the smallest files, one writer per device, enough to build sending, taking in and the positions in `workspace.db`.
+3. Chats, released with step 2 and the copier's process, since step 2 alone fixes none of the freeze: the config's `chatsDir` names the local copy, so `chatDir()` and every reader through it follow; the copier learns chat folders (logs and settings append, state and notes replace, blobs and attachments copy once, a trashed chat leaves the folder); seeding; `$INSTRUMENT_CHATS` names the local copy. The copier moves to its own process with the launcher.
+4. Settings › Storage shows how far sending and taking in are behind, the chats still missing, and the local copy's size; the progress toast opens it.
 5. Drafts, as a decision of their own.
 6. The person's files the app reads on every turn, `Memory/` and `Skills/`, stay where they are and are read through a snapshot the utility process keeps up to date, or with a time limit. Today `memory/store.ts` reads them with plain `fs` and none.
-7. The 1.x migration's set-aside `.pre-chats/` moves to the machine folder. In one workspace it was 85% of the files under `.instrument/` and 756 MB, uploaded for nothing.
+7. The 1.x migration's set-aside `.pre-chats/` moves to the machine folder as `1.x-upgrade-leftovers/`. In one workspace it was 85% of the files under `.instrument/` and 766 MB, uploaded for nothing.
 8. The architecture docs (`system-overview.md` on-disk layout, `chat-records.md`, `synced-stores.md`) and the "Where things are" lines in `CLAUDE.md`.
 
 ## How it is checked

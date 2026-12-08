@@ -401,6 +401,40 @@ describe("taking in", () => {
     ]);
   });
 
+  it("downloads only a few of this device's own evicted files at once", async () => {
+    const evicted = new Set<string>();
+    for (const month of ["01", "02", "03", "04", "05", "06"]) {
+      const file = folder(`${DEVICE_A}/activity/2026-${month}.jsonl`);
+      write(file, `${month}\n`);
+      evicted.add(file);
+    }
+    let running = 0;
+    let most = 0;
+    const { copy } = computer({
+      download: async (file) => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        evicted.delete(file);
+        running -= 1;
+      },
+      evicted,
+      kinds: [ACTIVITY_KIND],
+      ownDownloadsAtOnce: 2,
+    });
+
+    await copy.takeIn([ACTIVITY_KIND]);
+    await copy.fetched();
+    await copy.settled();
+
+    expect(most).toBe(2);
+    expect(fs.readdirSync(local(`${DEVICE_A}/activity`)).toSorted()).toEqual(
+      ["01", "02", "03", "04", "05", "06"].map(
+        (month) => `2026-${month}.jsonl`,
+      ),
+    );
+  });
+
   it("downloads nothing at a launch that the last one took in, whatever the service evicted since", async () => {
     const theirs = folder(`${DEVICE_B}/bookmarks.jsonl`);
     write(theirs, line(DEVICE_B, 0, "b"));

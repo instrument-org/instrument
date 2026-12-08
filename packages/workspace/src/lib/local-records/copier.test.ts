@@ -250,6 +250,20 @@ describe("the copier, through main's client", () => {
     expect((await copier()?.status())?.arriving).toEqual([CHAT]);
   });
 
+  it("still says a chat new to this computer is on its way once a download of it has failed", async () => {
+    const log = dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`);
+    write(log, logLine(0).replace(DEVICE_A, DEVICE_B));
+    const { copier, evicted } = copierAndClient({
+      download: () => Promise.reject(new Error("The service gave up")),
+    });
+    evicted.add(log);
+
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await copier()?.chats.fetched();
+
+    expect((await copier()?.status())?.arriving).toEqual([CHAT]);
+  });
+
   it("lists a chat new to this computer only once its log is here, and says so meanwhile", async () => {
     const log = dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`);
     write(log, logLine(0).replace(DEVICE_A, DEVICE_B));

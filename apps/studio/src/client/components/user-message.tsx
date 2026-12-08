@@ -4,6 +4,7 @@ import {
 } from "@instrument-org/shared/dictated-text";
 import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "@/client/lib/styles";
 import { cn } from "@/client/lib/utils";
+import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 import { type SessionMessagePart } from "@instrument-org/workspace/client";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
@@ -113,8 +114,11 @@ export function MessageBubble({
   const handleCopy = async () => {
     // Copy what is on screen. Neither form round trips back into the composer
     // as a token, so the serialized one is only noise to whoever pastes it.
+    // A paste goes as its words, which is what the token stands for.
     await navigator.clipboard.writeText(
-      stripDictatedMarks(renderSkillMentionsAsText(messageText)),
+      stripDictatedMarks(
+        renderSkillMentionsAsText(renderPastedAsText(messageText)),
+      ),
     );
   };
 

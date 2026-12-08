@@ -7,6 +7,7 @@ import { draftsAtom } from "@/client/drafts/store";
 import { withoutPathQuotes } from "@/client/lib/path-text";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
+import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { CircleDashedIcon } from "@phosphor-icons/react/CircleDashed";
 import { useAtomValue } from "jotai";
@@ -103,7 +104,7 @@ function countOf(waiting: number, inTheBox: boolean): string {
 
 function firstWords(words: string) {
   const text = withoutPathQuotes(
-    stripDictatedMarks(words).trim(),
+    stripDictatedMarks(stripPastedText(words)).trim(),
     window.electron.process.platform,
   );
   return text.length > WORDS_SHOWN

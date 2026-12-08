@@ -1,4 +1,5 @@
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
+import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 
 // Leaves room for the "YYYY-MM-DD-" prefix (11) and a "-NN" collision suffix
@@ -14,7 +15,9 @@ export function folderSlug(
   prompt: string,
   maxLength = MAX_SLUG_LENGTH,
 ): string {
-  const tokens = stripDictatedMarks(renderSkillMentionsAsText(prompt))
+  const tokens = stripDictatedMarks(
+    renderSkillMentionsAsText(stripPastedText(prompt)),
+  )
     // NFKD + diacritic strip folds accented characters to ASCII (é -> e)
     .normalize("NFKD")
     .replaceAll(/[\u0300-\u036F]/g, "")

@@ -1,6 +1,7 @@
 import { bookmarkChangeLines } from "../bookmark-change-lines";
 import { APP_NAME, chatAddressOf } from "@instrument-org/shared";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
+import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -267,7 +268,7 @@ function visibleBlocks(
 function visibleBlock(part: SessionMessagePart.Type): string | undefined {
   switch (part.type) {
     case "text": {
-      return stripDictatedMarks(part.text).trim();
+      return stripDictatedMarks(renderPastedAsText(part.text)).trim();
     }
     case "file": {
       return `${part.filename ?? "A file"} (${part.mediaType})`;

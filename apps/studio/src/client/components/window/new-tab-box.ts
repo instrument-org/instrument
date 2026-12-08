@@ -2,6 +2,7 @@ import { type TypedAddress, typedAddress } from "@/client/lib/typed-address";
 import { type TypedPath } from "@/client/lib/typed-path";
 
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
+import { pastedLength } from "@instrument-org/shared/pasted-text";
 
 import {
   addressCompletion,
@@ -162,14 +163,15 @@ export function boxApp<T extends BoxApp>({
 /**
  * The words the command key with Return searches the web for from a new
  * tab's box, an address and a place on the computer included, while the box
- * holds no words it has a menu or a chip for: a slash being typed, and a
- * link or a mention, which are written as Markdown. Whether the words also
+ * holds no words it has a menu or a chip for: a slash being typed, a link or
+ * a mention, which are written as Markdown, and a paste. Whether the words also
  * fit on one line is the box's to say (`PromptEditorRef.isOneLine`).
  */
 export function boxSearchWords(words: string): string | undefined {
   const search = stripDictatedMarks(words).trim();
   if (
     search === "" ||
+    pastedLength(words) > 0 ||
     search.includes("\n") ||
     /(?:^|\s)\/[\w:-]*$/.test(words) ||
     holdsChip(search)

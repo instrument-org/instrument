@@ -79,6 +79,10 @@ import {
   type AIGatewayModelURI,
   type ModelChoice,
 } from "@instrument-org/ai-gateway/client";
+import {
+  foldsIntoToken,
+  PASTED_TEXT_MAX_CHARS,
+} from "@instrument-org/shared/pasted-text";
 import { skillMentionToken } from "@instrument-org/shared/skill-mention";
 import {
   type FileUpload,
@@ -132,8 +136,6 @@ export type AttachedItem =
       id: string;
       mimeType: string;
       name: string;
-      /** The words, for a long paste made an attachment, so it can be put back in the message. */
-      pastedText?: string;
       size: number;
       type: "file";
       url?: string;
@@ -153,7 +155,6 @@ export type AttachedItem =
       type: "folder";
     };
 
-const MAX_PASTE_TEXT_LENGTH = 5000;
 const MAX_FILE_PREVIEW_SIZE = 10 * 1024 * 1024;
 
 /** Everything a submit clears, so a rejected one can put it back, and everything a surface keeps of a composer it puts away. */
@@ -1158,20 +1159,6 @@ export const PromptInput = ({
     },
   }));
 
-  // A long paste made an attachment goes back to being words in the
-  // message, at the caret, the way the paste would have put it.
-  const putInMessage = (item: AttachedItem) => {
-    const pastedText = "pastedText" in item ? item.pastedText : undefined;
-    if (pastedText === undefined) {
-      return undefined;
-    }
-    return () => {
-      removeAttachedItem(item.id);
-      promptEditorRef.current?.focus();
-      promptEditorRef.current?.pasteText(pastedText);
-    };
-  };
-
   const handlePaste = (e: ClipboardEvent) => {
     const clipboardData = e.clipboardData;
     if (!clipboardData) {
@@ -1203,7 +1190,13 @@ export const PromptInput = ({
       return true;
     }
 
-    if (text && text.length > MAX_PASTE_TEXT_LENGTH) {
+    // A paste the message can't carry as words goes as a file the agent
+    // reads; anything shorter the editor folds into a token itself.
+    const pastedSoFar = promptEditorRef.current?.pastedLength() ?? 0;
+    if (
+      foldsIntoToken(text) &&
+      pastedSoFar + text.length > PASTED_TEXT_MAX_CHARS
+    ) {
       e.preventDefault();
 
       const blob = new Blob([text], { type: "text/plain" });
@@ -1221,7 +1214,6 @@ export const PromptInput = ({
             id: ulid(),
             mimeType: "text/plain",
             name: filename,
-            pastedText: text,
             size: blob.size,
             type: "file",
           },
@@ -1506,7 +1498,6 @@ export const PromptInput = ({
                             );
                           }
                         }}
-                        onPutInMessage={putInMessage(item)}
                         onRemove={() => {
                           removeAttachedItem(item.id);
                         }}

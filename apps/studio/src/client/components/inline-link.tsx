@@ -96,8 +96,12 @@ import { UNBROKEN_LABEL_MAX } from "./reply-blocks/rehype-unbroken-inline";
  * which the surface around it set (a reply's 14px, a card's 12px). See the
  * sizing note on `Markdown`.
  */
-export const INLINE_CHIP_CLASS_NAME =
-  "inline rounded-md border border-border bg-muted/50 py-px pr-1 pl-[3px] box-decoration-clone leading-4 font-medium text-foreground no-underline! hover:bg-muted";
+export const INLINE_CHIP_CLASS_NAME = [
+  "inline rounded-md border border-border bg-muted/50 py-px pr-1 pl-[3px] box-decoration-clone leading-4 font-medium text-foreground no-underline! hover:bg-muted",
+  // On a sent message's tinted bubble a gray fill muddies the tint, so the
+  // chip lifts off it in white instead.
+  "in-data-[slot=user-message-content]:border-black/8 in-data-[slot=user-message-content]:bg-white/60 in-data-[slot=user-message-content]:hover:bg-white/80 dark:in-data-[slot=user-message-content]:border-white/10 dark:in-data-[slot=user-message-content]:bg-white/10 dark:in-data-[slot=user-message-content]:hover:bg-white/15",
+].join(" ");
 
 /**
  * The box a chip's icon sits in, ahead of its label. Joined to the label's

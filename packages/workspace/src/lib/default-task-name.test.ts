@@ -1,3 +1,4 @@
+import { pastedTextToken } from "@instrument-org/shared/pasted-text";
 import { describe, expect, it } from "vitest";
 
 import { defaultTaskName } from "./default-task-name";
@@ -30,5 +31,13 @@ describe("defaultTaskName", () => {
         "[$commit-message](skill:commit-message) for the staged changes",
       ),
     ).toBe("/commit-message for the staged changes");
+  });
+
+  it("names a task by the words around a long paste", () => {
+    expect(
+      defaultTaskName(
+        `Why does ${pastedTextToken("ERROR mapping failed\n".repeat(200))} keep failing?`,
+      ),
+    ).toBe("Why does keep failing?");
   });
 });

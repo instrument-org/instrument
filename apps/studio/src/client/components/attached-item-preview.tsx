@@ -5,7 +5,6 @@ import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { ITEM_IN } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
 import { motion, useIsPresent } from "motion/react";
-import { TextTIcon } from "@phosphor-icons/react/TextT";
 import { XIcon } from "@phosphor-icons/react/X";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
@@ -66,7 +65,6 @@ export function AttachedItemPreview({
   isSelected = false,
   label,
   onClick,
-  onPutInMessage,
   onRemove,
   tooltip,
 }: {
@@ -80,8 +78,6 @@ export function AttachedItemPreview({
   label: string;
   /** A press on the chip, with what held keys say about where it opens. */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
-  /** Offered beside the remove button, for an attachment that is really words. */
-  onPutInMessage?: () => void;
   onRemove?: () => void;
   tooltip?: ReactNode;
 }) {
@@ -122,21 +118,6 @@ export function AttachedItemPreview({
         </Tooltip>
       ) : (
         body
-      )}
-      {onPutInMessage && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              aria-label="Put in message"
-              className="grid size-5 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
-              onClick={onPutInMessage}
-              type="button"
-            >
-              <TextTIcon className="size-3" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>Put in message</TooltipContent>
-        </Tooltip>
       )}
       {onRemove && (
         <button

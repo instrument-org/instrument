@@ -24,6 +24,10 @@ import {
   splitDictatedText,
 } from "@instrument-org/shared/dictated-text";
 import {
+  pastedTextToken,
+  splitPastedText,
+} from "@instrument-org/shared/pasted-text";
+import {
   Fragment,
   type Mark,
   type Node as ProseMirrorNode,
@@ -84,6 +88,24 @@ export const promptSchema = new Schema({
           "data-project": String(node.attrs.id),
         },
         String(node.attrs.name),
+      ],
+    },
+    /**
+     * A long paste, folded into one token at the caret. Its words are only in
+     * the node, never drawn: the node view draws the token alone, so a paste
+     * of any length costs the page what a short one does.
+     */
+    pasted: {
+      atom: true,
+      attrs: { text: {} },
+      group: "inline",
+      inline: true,
+      leafText: (node) => String(node.attrs.text),
+      selectable: false,
+      toDOM: () => [
+        "span",
+        { contenteditable: "false", "data-pasted": "" },
+        "Pasted text",
       ],
     },
     skill: {
@@ -213,26 +235,73 @@ export function promptDocFromPastedText(
     }
   }
 
-  const paragraphs = value.split("\n").map((line) => {
-    const nodes = splitSkillText(line).flatMap(
-      (segment: SkillTextSegment): ProseMirrorNode[] => {
-        if (segment.type === "text") {
-          return markedTextNodes(segment.text);
-        }
-        const name =
-          segment.type === "skill"
-            ? segment.name
-            : skillIdsByName.get(segment.name);
-        return [
-          name
-            ? promptSchema.nodes.skill.create({ name })
-            : promptSchema.text(skillMentionLabel(segment.name)),
-        ];
-      },
-    );
-    return promptSchema.nodes.paragraph.create(null, Fragment.from(nodes));
+  return promptSchema.nodes.doc.create(
+    null,
+    paragraphsOf(value, (line) =>
+      splitSkillText(line).flatMap(
+        (segment: SkillTextSegment): ProseMirrorNode[] => {
+          if (segment.type === "text") {
+            return markedTextNodes(segment.text);
+          }
+          const name =
+            segment.type === "skill"
+              ? segment.name
+              : skillIdsByName.get(segment.name);
+          return [
+            name
+              ? promptSchema.nodes.skill.create({ name })
+              : promptSchema.text(skillMentionLabel(segment.name)),
+          ];
+        },
+      ),
+    ),
+  );
+}
+
+/**
+ * The text as paragraphs: each line's nodes from `lineNodes`, and each paste
+ * as one token where it stands, however many lines it has.
+ */
+function paragraphsOf(
+  value: string,
+  lineNodes: (line: string) => ProseMirrorNode[],
+) {
+  const lines: ProseMirrorNode[][] = [[]];
+  for (const segment of splitPastedText(value)) {
+    if (segment.type === "pasted") {
+      lines.at(-1)?.push(pastedNode(segment.text));
+      continue;
+    }
+    segment.text.split("\n").forEach((line, index) => {
+      if (index > 0) {
+        lines.push([]);
+      }
+      lines.at(-1)?.push(...lineNodes(line));
+    });
+  }
+  return lines.map((nodes) =>
+    promptSchema.nodes.paragraph.create(null, Fragment.from(nodes)),
+  );
+}
+
+/** A long paste as the one token it reads as. */
+export const pastedNode = (text: string) =>
+  promptSchema.nodes.pasted.create({ text });
+
+/** The words a node stands for, when it is a paste. */
+export function pastedOfNode(node: ProseMirrorNode): string | undefined {
+  return node.type === promptSchema.nodes.pasted
+    ? String(node.attrs.text)
+    : undefined;
+}
+
+/** The characters a document carries as pastes, all of them together. */
+export function pastedLengthOf(doc: ProseMirrorNode) {
+  let length = 0;
+  doc.descendants((node) => {
+    length += pastedOfNode(node)?.length ?? 0;
   });
-  return promptSchema.nodes.doc.create(null, paragraphs);
+  return length;
 }
 
 /** A whole prompt's document: its quotes as cards, then its words. */
@@ -246,16 +315,17 @@ export function promptDocFromText(value: string) {
 
 /** Words going in among others, where a quote's marks are only characters. */
 export function promptDocFromWords(value: string) {
-  const paragraphs = value.split("\n").map((line) => {
-    const nodes = splitSkillMention(line).flatMap(
-      (segment: SkillMentionSegment): ProseMirrorNode[] =>
-        segment.type === "skill"
-          ? [promptSchema.nodes.skill.create({ name: segment.name })]
-          : markedTextNodes(segment.text),
-    );
-    return promptSchema.nodes.paragraph.create(null, Fragment.from(nodes));
-  });
-  return promptSchema.nodes.doc.create(null, paragraphs);
+  return promptSchema.nodes.doc.create(
+    null,
+    paragraphsOf(value, (line) =>
+      splitSkillMention(line).flatMap(
+        (segment: SkillMentionSegment): ProseMirrorNode[] =>
+          segment.type === "skill"
+            ? [promptSchema.nodes.skill.create({ name: segment.name })]
+            : markedTextNodes(segment.text),
+      ),
+    ),
+  );
 }
 
 /** Where a document's quotes end and its words start. */
@@ -366,6 +436,7 @@ export function promptTextFromDoc(doc: ProseMirrorNode) {
       }
       const app = appOfNode(node);
       const project = projectOfNode(node);
+      const pasted = pastedOfNode(node);
       const text = node.text ?? "";
       const dictated =
         promptSchema.marks.dictated.isInSet(node.marks) !== undefined;
@@ -376,9 +447,11 @@ export function promptTextFromDoc(doc: ProseMirrorNode) {
             ? appMentionToken(app)
             : project
               ? projectMentionToken(project)
-              : dictated && text.trim()
-                ? dictatedToken(text)
-                : text;
+              : pasted !== undefined
+                ? pastedTextToken(pasted)
+                : dictated && text.trim()
+                  ? dictatedToken(text)
+                  : text;
     }
     paragraphs.push(value);
   }

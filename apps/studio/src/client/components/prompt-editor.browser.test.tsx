@@ -1,5 +1,6 @@
 // The scroll fade is a real stylesheet rule driven by a real scroll timeline,
 // so this file needs the app's CSS rather than bare markup.
+import { pastedTextToken } from "@instrument-org/shared/pasted-text";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 import {
   type ComponentProps,
@@ -11,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
+import { TooltipProvider } from "@/client/components/ui/tooltip";
 import { renderInBrowser } from "@/tests/render-browser";
 
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
@@ -112,13 +114,15 @@ function renderEditor(
   const ref = createRef<PromptEditorRef>();
   // `render` reports a thenable so it can be awaited; nothing here needs to.
   void render(
-    <EditorHost
-      commands={commands}
-      defaultValue={defaultValue}
-      editorRef={ref}
-      onChange={onChange}
-      skills={skills}
-    />,
+    <TooltipProvider>
+      <EditorHost
+        commands={commands}
+        defaultValue={defaultValue}
+        editorRef={ref}
+        onChange={onChange}
+        skills={skills}
+      />
+    </TooltipProvider>,
   );
   return { onChange, ref };
 }
@@ -504,15 +508,63 @@ describe("PromptEditor in a browser", () => {
     });
   });
 
-  it("puts words in through the handle the way a paste would", async () => {
-    const { ref } = renderEditor("", [ffmpegSkill]);
+  describe("a long paste", () => {
+    const log = Array.from(
+      { length: 30 },
+      (_, index) => `row ${index},failed`,
+    ).join("\n");
 
-    await userEvent.click(editor());
-    ref.current?.pasteText("/ffmpeg is cool");
+    it("folds into one token at the caret, its words never drawn", async () => {
+      typeWithoutPauses();
+      const { ref } = renderEditor();
 
-    expect(ref.current?.getValue()).toBe(
-      "[$instrument:ffmpeg](skill:instrument:ffmpeg) is cool",
-    );
+      await userEvent.click(editor());
+      await userEvent.keyboard("Why ");
+      await pasteText(log);
+      await userEvent.keyboard(" again?");
+
+      expect(ref.current?.getValue()).toBe(
+        `Why ${pastedTextToken(log)} again?`,
+      );
+      await expect
+        .element(editor())
+        .toMatchTextContent("Pasted text · 30 lines");
+      await expect.element(editor()).not.toMatchTextContent("row 12");
+      expect(ref.current?.pastedLength()).toBe(log.length);
+    });
+
+    it("goes whole on one Backspace", async () => {
+      const { ref } = renderEditor();
+
+      await pasteText(log);
+      await userEvent.keyboard("{Backspace}");
+
+      expect(ref.current?.getValue()).toBe("");
+    });
+
+    it("comes back from a draft as its token", async () => {
+      const { ref } = renderEditor(`Why ${pastedTextToken(log)}`);
+
+      await expect
+        .element(page.getByRole("button", { name: "Pasted text · 30 lines" }))
+        .toBeInTheDocument();
+      expect(ref.current?.getValue()).toBe(`Why ${pastedTextToken(log)}`);
+    });
+
+    it("goes in as words on Insert, and folds back on undo", async () => {
+      const { ref } = renderEditor(`Why ${pastedTextToken(log)} again?`);
+
+      await userEvent.click(
+        page.getByRole("button", { name: "Pasted text · 30 lines" }),
+      );
+      await userEvent.click(page.getByRole("button", { name: "Insert" }));
+
+      expect(ref.current?.getValue()).toBe(`Why ${log} again?`);
+      await userEvent.keyboard("{Meta>}z{/Meta}");
+      expect(ref.current?.getValue()).toBe(
+        `Why ${pastedTextToken(log)} again?`,
+      );
+    });
   });
 
   // An address finished ahead of the caret, as an address field finishes

@@ -1,4 +1,5 @@
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
+import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import { type ChatId, type ChatStatus } from "@instrument-org/workspace/client";
 import { type RPCOutput } from "@/client/rpc/client";
 import { noResultsFor } from "@/client/lib/no-results";
@@ -317,7 +318,9 @@ export function byActivity<T extends { updatedAt: number }>(chats: T[]): T[] {
  */
 export function draftTitle(words: string): string {
   return placeholderTitle(
-    stripMarkdown(stripDictatedMarks(renderSkillMentionsAsText(words)))
+    stripMarkdown(
+      stripDictatedMarks(renderSkillMentionsAsText(stripPastedText(words))),
+    )
       .split("\n")
       .map((line) => line.trim())
       .find(Boolean) ?? "New chat",

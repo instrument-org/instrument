@@ -96,8 +96,9 @@ const WINDOW_CHORDS: Record<
 
 /**
  * The composer's own chord: pastes the clipboard's text into the words as
- * they are, however long, where a long paste would otherwise become an
- * attachment. Answered by the prompt editor, not a menu or the window.
+ * they are, however long, where a long paste would otherwise fold into a
+ * token or become an attachment. Answered by the prompt editor, not a menu or
+ * the window.
  */
 const PASTE_AS_TEXT = {
   accelerator: "CmdOrCtrl+Shift+V",

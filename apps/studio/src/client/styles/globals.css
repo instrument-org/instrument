@@ -114,6 +114,33 @@ img:not([draggable="true"]) {
   }
 }
 
+/* A long paste landing as its token: the token opens from the caret and the
+   words after it move over to make room, once. The clip keeps the half-open
+   token from drawing over them; a width the label fits in ends the growth. */
+@keyframes pasted-token-landing {
+  from {
+    max-width: 0;
+    clip-path: inset(0 100% 0 0);
+    scale: 0.9;
+  }
+  to {
+    max-width: 16rem;
+    clip-path: inset(-2px);
+    scale: 1;
+  }
+}
+
+.prompt-editor [data-pasted][data-landing] {
+  white-space: nowrap;
+  animation: pasted-token-landing 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt-editor [data-pasted][data-landing] {
+    animation: none;
+  }
+}
+
 /* An empty ProseMirror paragraph is not `:empty`: the view appends a trailing
    `<br>` hack so the block stays focusable, so match that shape too. */
 .prompt-editor:has(p:only-child:empty)::before,

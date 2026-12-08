@@ -4,6 +4,7 @@ import {
   type SyntheticModelId,
 } from "@instrument-org/shared";
 import { renderDictatedForModel } from "@instrument-org/shared/dictated-text";
+import { splitPastedText } from "@instrument-org/shared/pasted-text";
 import {
   renderSkillMentionsAsText,
   skillMentionLabel,
@@ -663,6 +664,9 @@ export namespace SessionMessage {
         // them in `<dictated>` tags, with a note below saying what that means.
         // A note's tag or `<user_message>` typed or pasted is shown as
         // `&lt;...&gt;`, so it reads as quoted rather than as the app's.
+        // A long paste, stored as `<pasted_text chars="N">`, is read in
+        // `<pasted_text>` tags where it was pasted, its words otherwise as
+        // they were.
         const hasDictation = parts.some(
           (part) =>
             part.type === "text" &&
@@ -672,11 +676,20 @@ export namespace SessionMessage {
           part.type === "text"
             ? {
                 ...part,
-                text: renderDictatedForModel(
-                  renderSkillMentionsAsText(
-                    neutralizeTags(part.text, ["user_message"]),
-                  ),
-                ),
+                text: splitPastedText(part.text)
+                  .map((segment) =>
+                    segment.type === "pasted"
+                      ? `\n<pasted_text>\n${neutralizeTags(segment.text, ["pasted_text", "user_message"])}\n</pasted_text>\n`
+                      : renderDictatedForModel(
+                          renderSkillMentionsAsText(
+                            neutralizeTags(segment.text, [
+                              "pasted_text",
+                              "user_message",
+                            ]),
+                          ),
+                        ),
+                  )
+                  .join(""),
               }
             : part,
         );

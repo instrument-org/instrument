@@ -1,4 +1,5 @@
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
+import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 
 import { type SessionMessage } from "../schemas/session/message";
@@ -15,10 +16,13 @@ export function defaultTaskName(
   source: SessionMessage.WithParts | string,
 ): string {
   // A skill mention is stored in its `[$name](skill:name)` wire form, which is
-  // markup no one typed and would spend most of the budget below.
+  // markup no one typed and would spend most of the budget below, and so
+  // would a long paste.
   const text = stripDictatedMarks(
     renderSkillMentionsAsText(
-      typeof source === "string" ? source : textForMessage(source),
+      stripPastedText(
+        typeof source === "string" ? source : textForMessage(source),
+      ),
     ),
   ).trim();
 

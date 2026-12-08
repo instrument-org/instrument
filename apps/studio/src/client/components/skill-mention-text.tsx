@@ -1,5 +1,7 @@
 import { InlineLink } from "@/client/components/inline-link";
+import { PastedTextChip } from "@/client/components/pasted-text-chip";
 import { PathChip } from "@/client/components/path-chip";
+import { splitPastedText } from "@instrument-org/shared/pasted-text";
 import {
   SkillMention,
   useSkillsByName,
@@ -21,9 +23,21 @@ import { Fragment } from "react";
  * A `/name` the user typed or pasted past the menu ("use /release to ship")
  * reads as the same reference, so it becomes the same token once the skill list
  * confirms a skill by that name -- unlike the composer's own token, a bare word
- * is only a guess until then.
+ * is only a guess until then. A long paste is the composer's token too, with
+ * its words a press away.
  */
 export function SkillMentionText({ text }: { text: string }) {
+  return splitPastedText(text).map((segment, index) =>
+    segment.type === "pasted" ? (
+      <PastedTextChip key={index} text={segment.text} />
+    ) : (
+      <TypedWords key={index} text={segment.text} />
+    ),
+  );
+}
+
+/** Words between pastes, a line at a time. */
+function TypedWords({ text }: { text: string }) {
   const lines = text.split("\n").map((line) => {
     const isQuote = /^>(?: |$)/.test(line);
     return {

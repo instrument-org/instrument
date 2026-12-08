@@ -27,6 +27,7 @@
     "./name-match": "./src/name-match.ts",
     "./page-distill": "./src/page-distill.ts",
     "./page-text": "./src/page-text.ts",
+    "./pasted-text": "./src/pasted-text.ts",
     "./process-holds": "./src/process-holds.ts",
     "./project-marks": "./src/project-marks.ts",
     "./secrets": "./src/secrets.ts",

@@ -12,8 +12,9 @@ import {
   splitOpensBesidePanel,
 } from "./side-panel";
 import {
+  sidePanelRoomAtomOf,
   sidePanelRoomChangedAtom,
-  sidesFitAtom,
+  sidesFitAtomOf,
   sidesResizingAtom,
   takePanelPickAcross,
 } from "./side-panel-state";
@@ -48,12 +49,17 @@ export function useSidePanelRoom({
   // window has past the sidebar, in the app's own px, counted from the
   // sidebar's width rather than measured, so neither its slide nor the
   // panel's moves it, and the panel coming or going never changes the room
-  // that decides it.
-  const sidePanelRoomChanged = useSetAtom(sidePanelRoomChangedAtom);
-  const setSidesFit = useSetAtom(sidesFitAtom);
+  // that decides it. Each time, the room is kept for a group of the other
+  // count of sides as well, so a group of that count coming up draws its
+  // panel in or out at once, with nothing left to decide after it is drawn.
   const zoom = useAtomValue(zoomAtom);
   const groupUpSides =
     groupUp === undefined ? 1 : windowTabs.layoutOf(groupUp).sides.length;
+  const otherSides = groupUpSides === 1 ? 2 : 1;
+  const sidePanelRoomChanged = useSetAtom(sidePanelRoomChangedAtom);
+  const setOtherSidePanelRoom = useSetAtom(sidePanelRoomAtomOf(otherSides));
+  const setSidesFit = useSetAtom(sidesFitAtomOf(groupUpSides));
+  const setOtherSidesFit = useSetAtom(sidesFitAtomOf(otherSides));
   // The room as last read, by a resize or as the layout settled.
   const sidePanelRoomRead = useRef<boolean>(undefined);
   const readSidePanelRoom = useEffectEvent(() => {
@@ -70,6 +76,8 @@ export function useSidePanelRoom({
       fits: sidesFitBesidePanel(room, sidePanelWidth, groupUpSides),
       hasRoom: sidePanelRoomOf(room, sidePanelWidth, groupUpSides),
       opensSplit: splitOpensBesidePanel(room, sidePanelWidth),
+      otherFits: sidesFitBesidePanel(room, sidePanelWidth, otherSides),
+      otherHasRoom: sidePanelRoomOf(room, sidePanelWidth, otherSides),
     };
   });
   const isSidesResizing = useAtomValue(sidesResizingAtom);
@@ -79,12 +87,14 @@ export function useSidePanelRoom({
       return;
     }
     setSidesFit(read.fits);
+    setOtherSidesFit(read.otherFits);
+    setOtherSidePanelRoom(read.otherHasRoom);
     if (
       !isCrossing ||
       !read.fits ||
       read.hasRoom !== sidePanelRoomRead.current
     ) {
-      sidePanelRoomChanged(read.hasRoom);
+      sidePanelRoomChanged({ hasRoom: read.hasRoom, sides: groupUpSides });
     }
     sidePanelRoomRead.current = read.hasRoom;
   });
@@ -147,6 +157,7 @@ export function useSidePanelRoom({
     sidePanelRoomRead.current = read?.hasRoom;
     if (read) {
       setSidesFit(read.fits);
+      setOtherSidesFit(read.otherFits);
     }
-  }, [rowElement, setSidesFit, sidePanelWidth, sidebarWidth]);
+  }, [rowElement, setOtherSidesFit, setSidesFit, sidePanelWidth, sidebarWidth]);
 }

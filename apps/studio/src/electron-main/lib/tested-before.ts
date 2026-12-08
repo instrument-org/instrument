@@ -1,6 +1,7 @@
 import {
   CHAT_DB_FILE_NAME,
   LEGACY_TASK_DB_FILE_NAME,
+  localRecordsLayout,
   parseRecordFileName,
   TASKS_DIR_NAME,
 } from "@instrument-org/workspace/electron";
@@ -68,7 +69,8 @@ const HeaderSchema = z.object({
  * header), or came from a build before chat records (a 1.x task the layout
  * migration made into a chat, or a chat on a `chat.db`, still there or set
  * aside on this computer). Reads no further than the first sign, and only
- * the first line of each chat's logs.
+ * the first line of each chat's logs, in the local copy: in the workspace
+ * folder it reads only names, which a sync service never holds up.
  */
 export function workspaceTestedBefore({
   machineDir,
@@ -85,16 +87,21 @@ export function workspaceTestedBefore({
   ) {
     return true;
   }
-  return entries(chatsDir).some((chat) =>
-    chatFromTestBuild(path.join(chatsDir, chat)),
+  if (
+    entries(chatsDir).some((chat) =>
+      entries(path.join(chatsDir, chat)).includes(CHAT_DB_FILE_NAME),
+    )
+  ) {
+    return true;
+  }
+  const localChats = localRecordsLayout(machineDir).chatsDir;
+  return entries(localChats).some((chat) =>
+    chatFromTestBuild(path.join(localChats, chat)),
   );
 }
 
 function chatFromTestBuild(chatDir: string): boolean {
   const names = entries(chatDir);
-  if (names.includes(CHAT_DB_FILE_NAME)) {
-    return true;
-  }
   for (const name of names) {
     if (parseRecordFileName(name)?.kind !== "log") {
       continue;

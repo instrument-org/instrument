@@ -67,6 +67,13 @@ function write(relative: string, content = ""): void {
   fs.writeFileSync(file, content);
 }
 
+/** A file in the local copy's chats folder, where the logs are read. */
+function writeLocal(relative: string, content: string): void {
+  const file = path.join(machineDir, "records", "chats", relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+}
+
 /** A chat's log whose header names the build that started its session. */
 function log(
   chat: string,
@@ -86,8 +93,8 @@ function log(
     app,
     ...(parent === undefined ? {} : { parent }),
   };
-  write(
-    `.instrument/chats/${chat}/${session}.dev_AAAAAAAA.jsonl`,
+  writeLocal(
+    `${chat}/${session}.dev_AAAAAAAA.jsonl`,
     `${JSON.stringify(header)}\n{"t":"message"}\n`,
   );
 }
@@ -159,10 +166,7 @@ describe("workspaceTestedBefore", () => {
   });
 
   it("skips a log it cannot read as a header", () => {
-    write(
-      `.instrument/chats/chat_a/${SESSION}.dev_AAAAAAAA.jsonl`,
-      "not json\n",
-    );
+    writeLocal(`chat_a/${SESSION}.dev_AAAAAAAA.jsonl`, "not json\n");
     expect(testedBefore()).toBe(false);
   });
 });

@@ -83,6 +83,10 @@ import {
 } from "./shell-commands/ffprobe";
 import { createGitCommand, GIT_COMMAND } from "./shell-commands/git";
 import { createMemoryCommand, MEMORY_COMMAND } from "./shell-commands/memory";
+import {
+  createPrintersCommand,
+  PRINTERS_COMMAND,
+} from "./shell-commands/printers";
 import { createNodeCommand, NODE_COMMAND } from "./shell-commands/node";
 import {
   bundledTextRouteNames,
@@ -1032,6 +1036,7 @@ export async function createLocalBashEnv({
         ...WINDOW_COMMAND,
         command: createWindowCommand(scope),
       },
+      { ...PRINTERS_COMMAND, command: createPrintersCommand(scope) },
       { ...TASK_COMMAND, command: createTaskCommand(scope) },
     ]
       // A command with nothing this role may run (a task's `task`) is left

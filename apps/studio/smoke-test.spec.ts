@@ -842,6 +842,7 @@ interface LaunchedApp {
   browser: Browser;
   child: ReturnType<typeof spawn>;
   exited: Promise<void>;
+  userData: string;
 }
 
 /** The packaged app on a userData of the test's, attached over CDP. */
@@ -885,7 +886,12 @@ async function launchApp(
   child.stderr.on("data", (data: Buffer) => {
     console.error(data.toString("utf8"));
   });
-  return { browser: await connectWhenListening(port, 60_000), child, exited };
+  return {
+    browser: await connectWhenListening(port, 60_000),
+    child,
+    exited,
+    userData,
+  };
 }
 
 /**
@@ -917,7 +923,14 @@ async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
   }
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the timer while the exit was awaited
   if (isForced) {
-    throw new Error(`The app was still running ten seconds after ${signal}`);
+    // The app logs to its file alone here, and its userData goes with the
+    // test, so the end of the log is what says where the quit stood.
+    const log = await fs
+      .readFile(path.join(app.userData, "logs", "main.log"), "utf8")
+      .catch(() => "");
+    throw new Error(
+      `The app was still running ten seconds after ${signal}. The end of its log:\n${log.split("\n").slice(-60).join("\n")}`,
+    );
   }
 }
 

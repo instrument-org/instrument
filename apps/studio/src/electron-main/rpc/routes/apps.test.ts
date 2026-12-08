@@ -68,6 +68,16 @@ vi.mock("../../lib/apps", () => ({
 vi.mock("@/electron-main/browser-view/browser-sites", () => ({
   usedInBrowser: vi.fn(),
 }));
+// The app's windows, which a step taken in another app is shown from.
+vi.mock("@/electron-main/windows/calling-window", () => ({
+  getCallingWindow: vi.fn(() => null),
+}));
+vi.mock("@/electron-main/windows/foreground", () => ({
+  focusAppWindow: vi.fn(),
+}));
+vi.mock("@/electron-main/windows/steps-window", () => ({
+  openStepsWindow: vi.fn(() => null),
+}));
 vi.mock(
   import("@instrument-org/workspace/electron"),
   async (importOriginal) => ({

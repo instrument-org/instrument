@@ -9,6 +9,7 @@ import {
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { useQuery } from "@tanstack/react-query";
+import { isEqual } from "radashi";
 import { type ReactNode, useContext, useState } from "react";
 
 import { ChangeCard, SHOWN_ROWS, useChangeCardUndo } from "./change-card";
@@ -125,6 +126,9 @@ function stillStands(change: ChatChange, row: Chat) {
     case "project": {
       return (row.project ?? null) === change.after;
     }
+    case "schedule": {
+      return isEqual(row.schedule ?? null, change.after);
+    }
   }
 }
 
@@ -239,6 +243,24 @@ function changeWords(
         <>
           Moved to{" "}
           <ProjectName id={change.after} projects={projects} undone={undone} />
+        </>
+      );
+    }
+    case "schedule": {
+      if (change.after === null) {
+        return "Stopped scheduling";
+      }
+      if (change.before?.paused !== change.after.paused && change.before) {
+        return change.after.paused
+          ? "Paused its schedule"
+          : "Resumed its schedule";
+      }
+      return (
+        <>
+          {change.before === null ? "Scheduled" : "Changed schedule to"}{" "}
+          <span className="text-muted-foreground/80">
+            “{change.after.name}”
+          </span>
         </>
       );
     }

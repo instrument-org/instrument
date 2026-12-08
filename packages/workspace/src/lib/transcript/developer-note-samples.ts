@@ -98,6 +98,12 @@ export const DATA_PART_SAMPLES = {
   },
   permissionAnswer: { answer: "allowed", kind: "folder", target: "/work" },
   project: { project: { instructions: "Sample words.", name: "Pricing" } },
+  scheduledRun: {
+    by: "schedule",
+    due: 0,
+    name: "Every weekday at 8:00 AM",
+    timeZone: "America/New_York",
+  },
   questionAnswer: {
     answer: { replies: [{ picked: ["Friday"] }] },
     partId: "prt_01M0000000000000000000000T",

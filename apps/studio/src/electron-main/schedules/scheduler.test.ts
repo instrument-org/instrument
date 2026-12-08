@@ -1,0 +1,344 @@
+import {
+  type ChatId,
+  type DeviceId,
+  type RunVerdict,
+  type Schedule,
+} from "@instrument-org/workspace/electron";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  createScheduler,
+  HUNG_MS,
+  type ScheduledChat,
+  type ScheduledRunPart,
+  type SchedulerDeps,
+} from "./scheduler";
+import { Temporal } from "temporal-polyfill";
+
+// Electron's V8 has Temporal; the Node that runs the tests has none.
+if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
+
+const THIS_DEVICE = "dev_7Q2M4K9X" as DeviceId;
+const NEWS = "2026-12-01-morning-news" as ChatId;
+const PRICES = "2026-12-01-pricing-pages" as ChatId;
+
+/** Every hour on the hour in New York, for a day. */
+const HOURLY: Schedule = {
+  name: "Every hour",
+  paused: false,
+  rule: {
+    recurrenceRules: [{ count: 24, frequency: "hourly", interval: 1 }],
+    start: "2026-12-07T00:00:00",
+    timeZone: "America/New_York",
+  },
+  runsOn: THIS_DEVICE,
+};
+
+/** A time on Dec 7 in New York (UTC-5), as epoch ms. */
+const at = (time: string) => Date.parse(`2026-12-07T${time}-05:00`);
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+function harness({
+  chats = [{ chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") }],
+  lastRunDue,
+}: {
+  chats?: ScheduledChat[];
+  lastRunDue?: number;
+} = {}) {
+  const started: { chatId: ChatId; part: ScheduledRunPart }[] = [];
+  const state = {
+    darkWake: false,
+    memoryLow: false,
+    verdict: "done" as RunVerdict | undefined,
+    working: new Set<ChatId>(),
+  };
+  const awake = { held: 0 };
+  const deps: SchedulerDeps = {
+    deviceId: THIS_DEVICE,
+    enabled: () => true,
+    holdAwake: () => {
+      awake.held += 1;
+      return () => {
+        awake.held -= 1;
+      };
+    },
+    interrupt: vi.fn(),
+    isDarkWake: () => Promise.resolve(state.darkWake),
+    isWorking: (chatId) => Promise.resolve(state.working.has(chatId)),
+    lastRunDue: () => Promise.resolve(lastRunDue),
+    listSchedules: () => Promise.resolve(chats),
+    log: () => undefined,
+    memoryLow: () => Promise.resolve(state.memoryLow),
+    notifyStalled: vi.fn(),
+    showChat: vi.fn(),
+    readSchedule: (chatId) =>
+      Promise.resolve(chats.find((chat) => chat.chatId === chatId)),
+    startRun: (chatId, part) => {
+      started.push({ chatId, part });
+      return Promise.resolve();
+    },
+    verdict: () => Promise.resolve(state.verdict),
+  };
+  const scheduler = createScheduler(deps);
+  const runs = () =>
+    started.map(({ chatId, part }) => ({
+      chatId,
+      ...part,
+      ...(part.due === undefined ? {} : { due: iso(part.due) }),
+      ...(part.skipped ? { skipped: part.skipped.map(iso) } : {}),
+    }));
+  return { awake, deps, runs, scheduler, state };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("the scheduler", () => {
+  it("starts a run at its run time, and holds the computer awake until the chat settles", async () => {
+    vi.setSystemTime(at("07:59:30"));
+    const { awake, runs, scheduler } = harness({ lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    expect(runs()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(runs()).toEqual([
+      {
+        by: "schedule",
+        chatId: NEWS,
+        due: "2026-12-07T13:00:00.000Z",
+        name: "Every hour",
+        timeZone: "America/New_York",
+      },
+    ]);
+    expect(awake.held).toBe(1);
+    await scheduler.settled(NEWS);
+    expect(awake.held).toBe(0);
+  });
+
+  it("catches up only the latest run time missed, naming the ones before it", async () => {
+    vi.setSystemTime(at("10:20:00"));
+    const { runs, scheduler } = harness({ lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    expect(runs()).toEqual([
+      expect.objectContaining({
+        due: "2026-12-07T15:00:00.000Z",
+        skipped: ["2026-12-07T13:00:00.000Z", "2026-12-07T14:00:00.000Z"],
+      }),
+    ]);
+  });
+
+  it("doesn't catch up a run time more than 7 days old", async () => {
+    vi.setSystemTime(Date.parse("2026-12-15T12:00:00-05:00"));
+    const { runs, scheduler } = harness({ lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    expect(runs()).toEqual([]);
+  });
+
+  it("skips a run time that comes while the chat works, and names it in the next run", async () => {
+    vi.setSystemTime(at("07:59:30"));
+    const { runs, scheduler, state } = harness({ lastRunDue: at("07:00:00") });
+    state.working.add(NEWS);
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(runs()).toEqual([]);
+    state.working.delete(NEWS);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(runs()).toEqual([
+      expect.objectContaining({
+        due: "2026-12-07T14:00:00.000Z",
+        skipped: ["2026-12-07T13:00:00.000Z"],
+      }),
+    ]);
+  });
+
+  it("starts nothing in a dark wake or while memory is low, then starts one chat a minute", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { runs, scheduler, state } = harness({
+      chats: [
+        { chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") },
+        { chatId: PRICES, schedule: HOURLY, setAt: at("00:00:00") },
+      ],
+      lastRunDue: at("07:00:00"),
+    });
+    state.darkWake = true;
+    await scheduler.start();
+    expect(runs()).toEqual([]);
+    state.darkWake = false;
+    state.memoryLow = true;
+    await scheduler.woke();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(runs()).toEqual([]);
+    state.memoryLow = false;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(runs().map((run) => run.chatId)).toEqual([NEWS]);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(runs().map((run) => run.chatId)).toEqual([NEWS]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(runs().map((run) => run.chatId)).toEqual([NEWS, PRICES]);
+  });
+
+  it("skips run times that pass while paused, and doesn't catch them up after", async () => {
+    vi.setSystemTime(at("07:30:00"));
+    const paused = { ...HOURLY, paused: true };
+    const chats = [{ chatId: NEWS, schedule: paused, setAt: at("00:00:00") }];
+    const { runs, scheduler } = harness({ chats, lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    chats[0] = { chatId: NEWS, schedule: HOURLY, setAt: Date.now() };
+    await scheduler.scheduleChanged(NEWS);
+    expect(runs()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(31 * 60_000);
+    expect(runs()).toEqual([
+      expect.objectContaining({ due: "2026-12-07T14:00:00.000Z" }),
+    ]);
+  });
+
+  it("nudges a run that stalls at most 4 times, then tells the person", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { deps, runs, scheduler, state } = harness({
+      lastRunDue: at("07:00:00"),
+    });
+    state.verdict = "stalled";
+    await scheduler.start();
+    for (let settles = 0; settles < 5; settles += 1) {
+      await scheduler.settled(NEWS);
+    }
+    expect(runs().map((run) => run.nudge)).toEqual([undefined, 1, 2, 3, 4]);
+    expect(deps.notifyStalled).toHaveBeenCalledWith(NEWS);
+    expect(scheduler.isRunning(NEWS)).toBe(false);
+  });
+
+  it("lists the chat in the sidebar only when its run ended waiting on the person", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { deps, scheduler, state } = harness({ lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    await scheduler.settled(NEWS);
+    expect(deps.showChat).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    state.verdict = "waiting";
+    await scheduler.settled(NEWS);
+    expect(deps.showChat).toHaveBeenCalledWith(NEWS);
+  });
+
+  it("interrupts a run that has written nothing for too long", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { deps, scheduler } = harness({ lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(HUNG_MS - 60_000);
+    scheduler.wrote(NEWS);
+    await vi.advanceTimersByTimeAsync(HUNG_MS - 60_000);
+    expect(deps.interrupt).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(deps.interrupt).toHaveBeenCalledWith(NEWS);
+  });
+
+  it("ends a Run Now that writes nothing, with no run time left to set the timer", async () => {
+    vi.setSystemTime(at("08:00:00"));
+    const once: Schedule = {
+      ...HOURLY,
+      rule: { start: "2026-12-07T06:00:00", timeZone: "America/New_York" },
+    };
+    const { awake, deps, scheduler } = harness({
+      chats: [{ chatId: NEWS, schedule: once, setAt: at("05:00:00") }],
+      lastRunDue: at("06:00:00"),
+    });
+    await scheduler.start();
+    expect(await scheduler.runNow(NEWS)).toBe(true);
+    await vi.advanceTimersByTimeAsync(HUNG_MS + 2 * 60_000);
+    // An interrupt by the app publishes no settling, so the run ends here.
+    expect(deps.interrupt).toHaveBeenCalledWith(NEWS);
+    expect(scheduler.isRunning(NEWS)).toBe(false);
+    expect(awake.held).toBe(0);
+  });
+
+  it("starts one run when Run Now comes twice at once", async () => {
+    vi.setSystemTime(at("08:30:00"));
+    const { awake, runs, scheduler } = harness({ lastRunDue: at("08:00:00") });
+    await scheduler.start();
+    const started = await Promise.all([
+      scheduler.runNow(NEWS),
+      scheduler.runNow(NEWS),
+    ]);
+    expect(started.toSorted()).toEqual([false, true]);
+    expect(runs()).toHaveLength(1);
+    await scheduler.settled(NEWS);
+    expect(awake.held).toBe(0);
+  });
+
+  it("refuses Run Now for a schedule another computer runs", async () => {
+    vi.setSystemTime(at("08:30:00"));
+    const elsewhere = { ...HOURLY, runsOn: "dev_3B8N6P2R" as DeviceId };
+    const { runs, scheduler } = harness({
+      chats: [{ chatId: NEWS, schedule: elsewhere, setAt: at("00:00:00") }],
+    });
+    await scheduler.start();
+    expect(await scheduler.runNow(NEWS)).toBe(false);
+    expect(runs()).toEqual([]);
+  });
+
+  it("drops a queued start once its schedule moved to another computer", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const chats = [{ chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") }];
+    const { runs, scheduler, state } = harness({
+      chats,
+      lastRunDue: at("07:00:00"),
+    });
+    state.memoryLow = true;
+    await scheduler.start();
+    const elsewhere = { ...HOURLY, runsOn: "dev_3B8N6P2R" as DeviceId };
+    chats[0] = { chatId: NEWS, schedule: elsewhere, setAt: Date.now() };
+    await scheduler.scheduleChanged(NEWS);
+    state.memoryLow = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runs()).toEqual([]);
+  });
+
+  it("ends a run the person stopped without nudging it", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { runs, scheduler, state } = harness({ lastRunDue: at("07:00:00") });
+    state.verdict = "stalled";
+    await scheduler.start();
+    await scheduler.settled(NEWS, "person");
+    expect(runs()).toHaveLength(1);
+    expect(scheduler.isRunning(NEWS)).toBe(false);
+  });
+
+  it("keeps timing a schedule whose setting couldn't be read", async () => {
+    vi.setSystemTime(at("07:59:30"));
+    const { deps, runs, scheduler } = harness({ lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    deps.readSchedule = () => Promise.reject(new Error("unreadable"));
+    await scheduler.scheduleChanged(NEWS);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(runs()).toEqual([
+      expect.objectContaining({ due: "2026-12-07T13:00:00.000Z" }),
+    ]);
+  });
+
+  it("catches up a chat once its last run can be read, and the others meanwhile", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { deps, runs, scheduler } = harness({
+      chats: [
+        { chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") },
+        { chatId: PRICES, schedule: HOURLY, setAt: at("00:00:00") },
+      ],
+      lastRunDue: at("07:00:00"),
+    });
+    const read = deps.lastRunDue;
+    deps.lastRunDue = (chatId) =>
+      chatId === NEWS ? Promise.reject(new Error("unreadable")) : read(chatId);
+    await scheduler.start();
+    expect(runs().map((run) => run.chatId)).toEqual([PRICES]);
+    deps.lastRunDue = read;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runs().map((run) => [run.chatId, run.due])).toEqual([
+      [PRICES, "2026-12-07T13:00:00.000Z"],
+      [NEWS, "2026-12-07T13:00:00.000Z"],
+    ]);
+  });
+});

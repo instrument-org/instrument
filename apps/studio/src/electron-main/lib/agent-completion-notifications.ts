@@ -21,6 +21,7 @@ import {
   askTargetName,
   chatReads,
   chatSettles,
+  chatTitle,
   isInPasswordsPlace,
   openAsks,
   siteOf,
@@ -29,6 +30,7 @@ import {
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
 import { call, type InferRouterOutputs } from "@orpc/server";
+import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
 import { app, BrowserWindow, Notification } from "electron";
 import { sleep } from "radashi";
@@ -216,6 +218,9 @@ export function startAgentCompletionNotifications({
   }) {
     const { id, sessionId } = settle;
     const fromPhone = turnsFromPhone.delete(id);
+    // Asked before any read: the scheduler finishes the run once it has
+    // checked how it went. A run notifies with the app in front too.
+    const scheduled = isScheduledRunUnderWay(id);
     // Whether the app is in front is asked last, once the reads below are
     // done: on Windows the answer costs a process start.
     if (
@@ -258,7 +263,10 @@ export function startAgentCompletionNotifications({
 
     const inFront = await isAppInFront();
     if (
-      !(await canShowAgentCompletionNotification({ canRevealChat, inFront }))
+      !(await canShowAgentCompletionNotification({
+        canRevealChat,
+        inFront: inFront && !scheduled,
+      }))
     ) {
       return;
     }
@@ -493,6 +501,38 @@ export function notificationText(reply: string): string {
       return parseMessage(groups.body ?? "").body;
     });
   return stripMarkdown(words).replaceAll(/\s+/g, " ").trim();
+}
+
+/**
+ * Tells the person a chat's scheduled run stopped short of what its schedule
+ * is for, after nudging it on didn't help.
+ */
+export async function notifyRunStalled({
+  id,
+  revealChat,
+}: {
+  id: ChatId;
+  revealChat: (id: ChatId) => void;
+}) {
+  const inFront = await isAppInFront();
+  if (
+    !(await canShowAgentCompletionNotification({
+      canRevealChat: () => true,
+      inFront,
+    }))
+  ) {
+    return;
+  }
+  const title = await chatTitle(id).catch(() => undefined);
+  presentNotification({
+    body: "Scheduled run stopped before it finished",
+    chat: { id, overApp: inFront },
+    onClick: () => {
+      revealChat(id);
+    },
+    sound: "ask",
+    title: title ?? "Scheduled chat",
+  });
 }
 
 async function canShowAgentCompletionNotification({

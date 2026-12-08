@@ -21,6 +21,13 @@ export function sessionToShorthand(
   return `<session${title}${messageCount}>\n${indent(messages.join("\n"))}\n</session>`;
 }
 
+/** A chat change's value: a schedule as its JSON. */
+function changeValue(value: unknown): string {
+  return typeof value === "object" && value !== null
+    ? JSON.stringify(value)
+    : String(value);
+}
+
 function indent(text: string, level = 1): string {
   const spaces = "  ".repeat(level);
   return text
@@ -82,6 +89,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
   }
 
   switch (part.type) {
+    case "data-scheduledRun": {
+      return `<data-scheduledRun by="${part.data.by}" />`;
+    }
     case "data-pageTakeover": {
       return `<data-pageTakeover ${part.data.stage}="${part.data.tab}" />`;
     }
@@ -219,7 +229,7 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
       const changes = part.data.changes
         .map(
           (item) =>
-            `${item.chat}:${item.field}:${String(item.before)}>${String(item.after)}`,
+            `${item.chat}:${item.field}:${changeValue(item.before)}>${changeValue(item.after)}`,
         )
         .join(",");
       return `<chat-changes changes="${changes}" />`;

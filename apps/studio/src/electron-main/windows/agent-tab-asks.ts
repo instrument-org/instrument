@@ -51,6 +51,7 @@ import {
   windowWithClosed,
 } from "@/electron-main/windows/app-window";
 import { pageHostId } from "@/electron-main/windows/page-host";
+import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { workingTabOf } from "@/shared/working-tab";
 import {
   BOOKMARKS_NOT_READ,
@@ -171,7 +172,14 @@ async function answerInMain(
       made,
     );
   }
-  if (!isWindowOpen && chat !== undefined && open && "error" in open) {
+  // A scheduled run's chat gets a group even with a window open, listed in
+  // its sidebar only now that the run opened a page.
+  if (
+    chat !== undefined &&
+    (!isWindowOpen || isScheduledRunUnderWay(chat)) &&
+    open &&
+    "error" in open
+  ) {
     const given = chatGroupGiven(keptGroupsTabs(), chat, {
       group: newGroupKey(),
       id: StoreId.newTabId(),

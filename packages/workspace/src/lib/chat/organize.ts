@@ -1,5 +1,8 @@
+import { isEqual as isDeepEqual } from "radashi";
+
 import { type ChatId } from "../../schemas/chat-id";
 import { type ChatChange } from "../chat-changes";
+import { chatSchedule, setChatSchedule } from "../chat-settings";
 import { resolveChat } from "../record-folders";
 import {
   archiveChat,
@@ -116,6 +119,16 @@ async function undoChatChange(change: ChatChange): Promise<boolean> {
         return false;
       }
       return setChatProject(chatId, change.before);
+    }
+    case "schedule": {
+      const read = await chatSchedule(chatId).then(
+        (found) => ({ now: found?.schedule ?? null }),
+        () => undefined,
+      );
+      if (!read || !isDeepEqual(read.now, change.after)) {
+        return false;
+      }
+      return (await setChatSchedule(chatId, change.before)).isOk();
     }
   }
 }

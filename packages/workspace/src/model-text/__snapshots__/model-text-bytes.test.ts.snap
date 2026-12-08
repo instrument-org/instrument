@@ -3104,6 +3104,21 @@ exports[`the notes a stored data part renders > requestNote 1`] = `
 ]
 `;
 
+exports[`the notes a stored data part renders > scheduledRun 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-scheduledRun",
+    "</user_message>",
+    "
+<instrument-system-note>
+This is the run of this chat's schedule ("Every weekday at 8:00 AM") due Wed, Dec 31, 7:00 PM. Do what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.
+</instrument-system-note>",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > settingChanges 1`] = `
 [
   [

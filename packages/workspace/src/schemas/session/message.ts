@@ -24,6 +24,7 @@ import { permissionAnswerModelNote } from "../../model-text/notes/permission-ans
 import { projectMentionsModelNote } from "../../model-text/notes/project-model-text";
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
+import { scheduledRunModelNote } from "../../model-text/notes/scheduled-run-model-text";
 import { signedInModelNote } from "../../model-text/notes/signed-in-model-text";
 import { asksModelNote } from "../../model-text/notes/asks-model-text";
 import { folderChangesModelNote } from "../../model-text/notes/folder-changes-model-text";
@@ -928,6 +929,7 @@ const USER_TURN_NOTES = [
   noted("intent", ({ data }) => data.text),
   noted("taskEvent", ({ data }) => taskEventModelNote(data)),
   noted("jobEvent", ({ data }) => jobEventModelNote(data)),
+  noted("scheduledRun", ({ data }) => scheduledRunModelNote(data)),
   noted("appEvent", ({ data }) => appEventModelNote(data)),
   noted("permissionAnswer", ({ data }) => permissionAnswerModelNote(data)),
   noted("pageTakeover", ({ data }) => pageTakeoverModelNote(data)),

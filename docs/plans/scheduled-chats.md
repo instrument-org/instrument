@@ -1,6 +1,6 @@
 # Scheduled chats
 
-Status: open. Designed and wireframed, not started. It starts once [one line for what still runs at a chat's end](chat-end-running-line.md) has landed, since the schedule line takes that spot when nothing runs. Phase one is the in-app scheduler, the agent's `schedule` command, the schedule line at the chat's end, catch-up on wake, and a page for a run with no window on screen. It ships only with the menu bar or tray icon that keeps the app running with every window closed. Written 2026-11-30.
+Status: open. Phase one is built behind the Scheduled Chats feature flag (developer strip), not developer mode: the scheduler with catch-up and its start queue, the run check and nudges, the cap on a chat's messages to a task, the `schedule` command, the schedule line and its menu, Schedule… in the chat and command menus, the clock on a scheduled chat's tab, rows and head, the side panel's Scheduled section, and a run's pages with no window open, in the window out of sight ([scheduled-chats.md](../architecture/scheduled-chats.md)). Left before it ships: the menu bar or tray icon that keeps the app running with every window closed, and the clock in the phone's rows. Written 2026-11-30.
 
 ## Problem
 

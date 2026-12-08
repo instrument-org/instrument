@@ -964,3 +964,77 @@ describe("a chat filed under a project on a folder of the user's", () => {
     );
   });
 });
+
+describe("instrument chats schedule", () => {
+  const rule = JSON.stringify({
+    recurrenceRules: [{ frequency: "daily" }],
+    start: "2026-09-17T08:00:00",
+    timeZone: "America/New_York",
+  });
+  const scheduling = (on: boolean) => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      mayScheduleChats: () => on,
+    });
+  };
+
+  it("is refused on a computer that doesn't run scheduled chats", async () => {
+    scheduling(false);
+    const refused = await one(
+      `instrument chats schedule "Every day at 8:00 AM" '${rule}'`,
+    );
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stderr).toContain("not available on this computer");
+    expect((await chatById(own.chatId))?.schedule).toBeUndefined();
+  });
+
+  it("sets this chat's schedule as a change Undo takes back", async () => {
+    scheduling(true);
+    const set = await one(
+      `instrument chats schedule "Every day at 8:00 AM" '${rule}'`,
+    );
+    expect(set.exitCode).toBe(0);
+    expect(set.stdout).toContain("Scheduled this chat.\nEvery day at 8:00 AM");
+    expect(set.stdout).toContain("Thu, Sep 17, 2026, 8:00 AM EDT");
+    const schedule = (await chatById(own.chatId))?.schedule;
+    expect(schedule).toMatchObject({
+      name: "Every day at 8:00 AM",
+      paused: false,
+      runsOn: getWorkspaceConfig().deviceId,
+    });
+    expect(set.changes).toEqual([
+      { after: schedule, before: null, chat: own.chatId, field: "schedule" },
+    ]);
+    expect(await undoChatChanges(set.changes)).toEqual({
+      skipped: 0,
+      undone: 1,
+    });
+    expect((await chatById(own.chatId))?.schedule).toBeUndefined();
+  });
+
+  it("pauses, resumes and stops it", async () => {
+    scheduling(true);
+    await one(`instrument chats schedule "Every day at 8:00 AM" '${rule}'`);
+    expect((await one("instrument chats schedule --pause")).stdout).toContain(
+      "Paused this chat's schedule.",
+    );
+    expect((await chatById(own.chatId))?.schedule?.paused).toBe(true);
+    await one("instrument chats schedule --resume");
+    expect((await chatById(own.chatId))?.schedule?.paused).toBe(false);
+    await one("instrument chats schedule --stop");
+    expect((await chatById(own.chatId))?.schedule).toBeUndefined();
+  });
+
+  it("says why a rule is refused", async () => {
+    scheduling(true);
+    const often = await one(
+      `instrument chats schedule "Every 10 minutes" '${JSON.stringify({
+        recurrenceRules: [{ frequency: "minutely", interval: 10 }],
+        start: "2026-09-17T08:00:00",
+        timeZone: "America/New_York",
+      })}'`,
+    );
+    expect(often.exitCode).not.toBe(0);
+    expect(often.stderr).toContain("needs an end");
+  });
+});

@@ -194,9 +194,10 @@ describe("a chat tab's menu", () => {
       await screen.findByRole("menuitem", { name: "Work Folder Path" }),
     );
 
-    expect(calls.rpc.mock.calls).toEqual([
-      ["utils.chatWorkFolderPath", { id: SECOND }],
-    ]);
+    // Only the copy is asked of the app, besides the features the menu reads.
+    expect(
+      calls.rpc.mock.calls.filter(([path]) => path !== "features.live.getAll"),
+    ).toEqual([["utils.chatWorkFolderPath", { id: SECOND }]]);
   });
 
   it("files the chat it was raised on under a project, or a new one", async () => {

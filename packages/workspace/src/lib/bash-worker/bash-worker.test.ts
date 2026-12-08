@@ -251,6 +251,25 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     expect(remote.stdout).toContain("Usage: instrument <command> ...");
   });
 
+  // The flag is a function on main, which the worker's config cannot carry.
+  it.each([false, true])(
+    "lists instrument chats schedule only where chats may be scheduled: %s",
+    async (on) => {
+      const was = getWorkspaceConfig();
+      setWorkspaceConfig({ ...was, mayScheduleChats: () => on });
+      try {
+        const result = await remoteBash({
+          ...options(),
+          role: "chat",
+        }).exec("instrument chats --help");
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout.includes("chats schedule")).toBe(on);
+      } finally {
+        setWorkspaceConfig(was);
+      }
+    },
+  );
+
   it("answers a script's instrument calls on the main thread", async () => {
     const result = await remoteBash().exec(
       `node --input-type=module -e 'console.log(JSON.stringify(await instrument.apps["my-app"].list({ page: 2 }))); try { await instrument.no.way(); } catch (error) { console.log(error.message); }'`,

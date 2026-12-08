@@ -147,6 +147,7 @@ const MARK_OF_PART: Record<
   "data-ratingCard": "note",
   "data-requestFailure": "error",
   "data-requestNote": "once",
+  "data-scheduledRun": "time",
   "data-bookmarkChanges": "note",
   "data-settingChanges": "computer",
   "data-setupChanges": "skill",
@@ -397,6 +398,14 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-requestNote": {
       return REQUEST_NOTE_NAMES[part.data.kind];
+    }
+    case "data-scheduledRun": {
+      return named(
+        part.data.nudge === undefined
+          ? "Scheduled run"
+          : `Scheduled run, nudge ${part.data.nudge.toString()}`,
+        part.data.name,
+      );
     }
     case "data-chatChanges": {
       return named(

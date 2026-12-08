@@ -604,7 +604,17 @@ export function generatedCommand(
     });
   }
   const generated = cliSubcommands(word, registry);
-  const whole = usage(generated.usage);
+  // Read at each call: a subcommand behind a setting (`Where.available`)
+  // comes and goes from the usage as the setting does.
+  const whole = () =>
+    usage(
+      cliSubcommands(
+        word,
+        registry.filter(
+          (capability) => capability.where?.available?.() !== false,
+        ),
+      ).usage,
+    );
   // `--help`, `-h` and `help`, alone or anywhere after the subcommand, print
   // the usage; an unknown subcommand is refused with it.
   return defineCommand(name, async (args, ctx) => {
@@ -624,13 +634,13 @@ export function generatedCommand(
       rest.includes("--help") ||
       rest.includes("-h")
     ) {
-      return { exitCode: 0, stderr: "", stdout: whole };
+      return { exitCode: 0, stderr: "", stdout: whole() };
     }
     const subcommand = Object.hasOwn(generated.subcommands, chosen)
       ? generated.subcommands[chosen]
       : undefined;
     if (!subcommand) {
-      return failure(`${name}: unknown subcommand "${chosen}".\n\n${whole}`);
+      return failure(`${name}: unknown subcommand "${chosen}".\n\n${whole()}`);
     }
     try {
       return await runSubcommand(subcommand, rest, scope, ctx, {

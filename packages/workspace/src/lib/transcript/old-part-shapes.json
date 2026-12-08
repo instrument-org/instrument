@@ -439,6 +439,17 @@
   },
   {
     "data": {
+      "by": "schedule",
+      "due": 1796734800000,
+      "name": "Every weekday at 8:00 AM",
+      "timeZone": "America/New_York"
+    },
+    "note": "as written on 2026-12-07",
+    "reads": "data-scheduledRun",
+    "type": "data-scheduledRun"
+  },
+  {
+    "data": {
       "changes": [
         {
           "change": "added",

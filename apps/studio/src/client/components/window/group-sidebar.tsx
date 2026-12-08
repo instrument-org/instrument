@@ -117,7 +117,6 @@ import {
   PINNED_SLOT,
   roomSnapsAtom,
   sidebarDropAtom,
-  WELLS_SLOT,
 } from "./sidebar-drop";
 import { windowTabGroupsAtom } from "./open-groups";
 import { type TabGroup } from "./tab-groups";
@@ -629,8 +628,6 @@ export function GroupSidebar({
       <AnimatePresence>
         <ListItem key=":projects" {...moves} {...place(":projects")}>
           <ProjectsHeading
-            hasWells={wells.length > 0}
-            isDropInto={room?.before === WELLS_SLOT}
             isUp={projectsGroup !== undefined && projectsGroup === groupUp}
             onNew={onNewProject}
           />

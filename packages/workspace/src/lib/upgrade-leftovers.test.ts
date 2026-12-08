@@ -86,21 +86,27 @@ it("leaves where it is a file iCloud Drive evicted before macOS 14, listed by it
   expect(fs.existsSync(placeholder)).toBe(true);
 });
 
-it("reads nothing a reader would wait on, and lists it", async () => {
-  const stuck = path.join(from(), "task-records", "chat_a", "task.db");
-  fs.mkdirSync(path.dirname(stuck), { recursive: true });
-  // A FIFO blocks whoever opens it until a writer does.
-  execFileSync("mkfifo", [stuck]);
+// Windows has no FIFOs.
+it.skipIf(process.platform === "win32")(
+  "reads nothing a reader would wait on, and lists it",
+  async () => {
+    const stuck = path.join(from(), "task-records", "chat_a", "task.db");
+    fs.mkdirSync(path.dirname(stuck), { recursive: true });
+    // A FIFO blocks whoever opens it until a writer does.
+    execFileSync("mkfifo", [stuck]);
 
-  const moved = await moveUpgradeLeftovers({
-    from: from(),
-    inFolder: run,
-    isKeptByNameOnly: () => false,
-    to: to(),
-  });
+    const moved = await moveUpgradeLeftovers({
+      from: from(),
+      inFolder: run,
+      isKeptByNameOnly: () => false,
+      to: to(),
+    });
 
-  expect(moved.left).toEqual([path.join("task-records", "chat_a", "task.db")]);
-});
+    expect(moved.left).toEqual([
+      path.join("task-records", "chat_a", "task.db"),
+    ]);
+  },
+);
 
 it("carries on at the next launch after an operation the folder held up, losing nothing", async () => {
   write(path.join(from(), "a.json"), "a");

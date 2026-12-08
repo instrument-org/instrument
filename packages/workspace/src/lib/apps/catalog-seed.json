@@ -15,9 +15,7 @@
       "home": "https://www.1800contacts.com",
       "signIn": "https://www.1800contacts.com/account",
       "category": "shopping",
-      "aliases": [
-        "1800 contacts"
-      ],
+      "aliases": ["1800 contacts"],
       "tier": "listed",
       "examples": [
         "When did I last order contacts?",
@@ -36,9 +34,7 @@
       "interfaces": [],
       "home": "https://www.17track.net",
       "category": "home",
-      "aliases": [
-        "17 track"
-      ],
+      "aliases": ["17 track"],
       "tier": "listed",
       "rank": 33,
       "examples": [
@@ -58,10 +54,7 @@
       "interfaces": [],
       "home": "https://www.aaa.com/",
       "category": "travel",
-      "aliases": [
-        "triple a",
-        "auto club"
-      ],
+      "aliases": ["triple a", "auto club"],
       "tier": "listed",
       "rank": 43,
       "examples": [
@@ -99,10 +92,7 @@
       "interfaces": [],
       "home": "https://www.abercrombie.com",
       "category": "shopping",
-      "aliases": [
-        "abercrombie",
-        "a&f"
-      ],
+      "aliases": ["abercrombie", "a&f"],
       "tier": "listed",
       "rank": 60,
       "examples": [
@@ -122,9 +112,7 @@
       "interfaces": [],
       "home": "https://www.acehardware.com",
       "category": "shopping",
-      "aliases": [
-        "ace"
-      ],
+      "aliases": ["ace"],
       "tier": "listed",
       "rank": 26,
       "examples": [
@@ -179,10 +167,7 @@
       "category": "marketing",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "How did my last campaign do?",
-        "Who signed up this week?"
-      ],
+      "examples": ["How did my last campaign do?", "Who signed up this week?"],
       "docsUrl": "https://github.com/ActiveCampaign/activecampaign-plugin"
     },
     {
@@ -215,10 +200,7 @@
       "interfaces": [],
       "home": "https://account.adobe.com",
       "category": "design",
-      "aliases": [
-        "creative cloud",
-        "adobe cc"
-      ],
+      "aliases": ["creative cloud", "adobe cc"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -238,10 +220,7 @@
       "interfaces": [],
       "home": "https://acrobat.adobe.com/",
       "category": "notes",
-      "aliases": [
-        "acrobat",
-        "adobe reader"
-      ],
+      "aliases": ["acrobat", "adobe reader"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -296,9 +275,7 @@
       "interfaces": [],
       "home": "https://lightroom.adobe.com/",
       "category": "design",
-      "aliases": [
-        "lightroom"
-      ],
+      "aliases": ["lightroom"],
       "tier": "listed",
       "rank": 25,
       "examples": [
@@ -317,9 +294,7 @@
       "interfaces": [],
       "home": "https://photoshop.adobe.com/",
       "category": "design",
-      "aliases": [
-        "photoshop"
-      ],
+      "aliases": ["photoshop"],
       "tier": "listed",
       "rank": 22,
       "examples": [
@@ -358,9 +333,7 @@
       "interfaces": [],
       "home": "https://aeromexico.com/en-us",
       "category": "travel",
-      "aliases": [
-        "aeromexico rewards"
-      ],
+      "aliases": ["aeromexico rewards"],
       "tier": "listed",
       "examples": [
         "When is my next flight?",
@@ -468,9 +441,7 @@
       "interfaces": [],
       "home": "https://wwws.airfrance.us/",
       "category": "travel",
-      "aliases": [
-        "flying blue"
-      ],
+      "aliases": ["flying blue"],
       "tier": "listed",
       "examples": [
         "When is my next flight?",
@@ -567,9 +538,7 @@
           "bundleId": "it.bloop.airmail2"
         }
       ],
-      "macBundleIds": [
-        "it.bloop.airmail2"
-      ],
+      "macBundleIds": ["it.bloop.airmail2"],
       "docsUrl": "https://github.com/Airmail/airmail-mcp",
       "category": "mail",
       "tier": "listed"
@@ -579,9 +548,7 @@
       "name": "Airtable",
       "tagline": "Bases, tables, and records.",
       "benefit": "find and edit records in your tables",
-      "examples": [
-        "What does each of my bases keep track of?"
-      ],
+      "examples": ["What does each of my bases keep track of?"],
       "description": "You can ask questions, create and update records, and analyze your data—all through conversation.",
       "domain": "airtable.com",
       "home": "https://airtable.com/workspaces",
@@ -600,9 +567,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.FormaGrid.Airtable"
-      ],
+      "macBundleIds": ["com.FormaGrid.Airtable"],
       "category": "data",
       "tier": "featured",
       "rank": 16,
@@ -630,9 +595,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.akiflow.akiflow"
-      ],
+      "macBundleIds": ["com.akiflow.akiflow"],
       "category": "tasks",
       "tier": "listed",
       "registryName": "com.akiflow/akiflow",
@@ -655,10 +618,7 @@
       "interfaces": [],
       "home": "https://www.alaskaair.com",
       "category": "travel",
-      "aliases": [
-        "alaska air",
-        "atmos rewards"
-      ],
+      "aliases": ["alaska air", "atmos rewards"],
       "tier": "listed",
       "rank": 23,
       "examples": [
@@ -697,9 +657,7 @@
       "interfaces": [],
       "home": "https://www.aldi.us",
       "category": "food",
-      "aliases": [
-        "aldi us"
-      ],
+      "aliases": ["aldi us"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -720,11 +678,7 @@
       "home": "https://alexa.amazon.com",
       "signIn": "https://alexa.amazon.com/signin",
       "category": "home",
-      "aliases": [
-        "alexa+",
-        "amazon alexa",
-        "alexa plus"
-      ],
+      "aliases": ["alexa+", "amazon alexa", "alexa plus"],
       "tier": "listed",
       "rank": 18.5,
       "examples": [
@@ -796,9 +750,7 @@
       "interfaces": [],
       "home": "https://www.allegiantair.com",
       "category": "travel",
-      "aliases": [
-        "allegiant"
-      ],
+      "aliases": ["allegiant"],
       "tier": "listed",
       "rank": 26,
       "examples": [
@@ -818,10 +770,7 @@
       "interfaces": [],
       "home": "https://www.allianztravelinsurance.com/account/home",
       "category": "travel",
-      "aliases": [
-        "allianz travel",
-        "allyz"
-      ],
+      "aliases": ["allianz travel", "allyz"],
       "tier": "listed",
       "examples": [
         "Which trips are covered?",
@@ -900,9 +849,7 @@
       "home": "https://secure.ally.com",
       "signIn": "https://secure.ally.com/",
       "category": "money",
-      "aliases": [
-        "ally"
-      ],
+      "aliases": ["ally"],
       "tier": "listed",
       "rank": 24,
       "examples": [
@@ -923,9 +870,7 @@
       "home": "https://www.aloyoga.com",
       "signIn": "https://www.aloyoga.com/account/login",
       "category": "shopping",
-      "aliases": [
-        "alo yoga"
-      ],
+      "aliases": ["alo yoga"],
       "tier": "listed",
       "examples": [
         "Where is my order?",
@@ -944,9 +889,7 @@
       "interfaces": [],
       "home": "https://www.amazon.com",
       "category": "shopping",
-      "aliases": [
-        "whole foods"
-      ],
+      "aliases": ["whole foods"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -967,10 +910,7 @@
       "interfaces": [],
       "home": "https://music.amazon.com",
       "category": "entertainment",
-      "aliases": [
-        "amazon music unlimited",
-        "prime music"
-      ],
+      "aliases": ["amazon music unlimited", "prime music"],
       "tier": "listed",
       "rank": 45,
       "examples": [
@@ -990,10 +930,7 @@
       "interfaces": [],
       "home": "https://www.amazon.com/photos",
       "category": "files",
-      "aliases": [
-        "prime photos",
-        "amazon drive"
-      ],
+      "aliases": ["prime photos", "amazon drive"],
       "tier": "listed",
       "rank": 12,
       "examples": [
@@ -1013,10 +950,7 @@
       "interfaces": [],
       "home": "https://www.amctheatres.com",
       "category": "entertainment",
-      "aliases": [
-        "amc",
-        "amc stubs"
-      ],
+      "aliases": ["amc", "amc stubs"],
       "tier": "listed",
       "rank": 56,
       "examples": [
@@ -1036,10 +970,7 @@
       "interfaces": [],
       "home": "https://secure.americafirst.com",
       "category": "money",
-      "aliases": [
-        "afcu",
-        "america first"
-      ],
+      "aliases": ["afcu", "america first"],
       "tier": "listed",
       "rank": 33,
       "examples": [
@@ -1059,11 +990,7 @@
       "interfaces": [],
       "home": "https://www.aa.com",
       "category": "travel",
-      "aliases": [
-        "aa",
-        "american",
-        "aadvantage"
-      ],
+      "aliases": ["aa", "american", "aadvantage"],
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -1083,10 +1010,7 @@
       "interfaces": [],
       "home": "https://www.ae.com",
       "category": "shopping",
-      "aliases": [
-        "ae",
-        "aerie"
-      ],
+      "aliases": ["ae", "aerie"],
       "tier": "listed",
       "rank": 59,
       "examples": [
@@ -1107,9 +1031,7 @@
       "home": "https://www.americanexpress.com",
       "signIn": "https://www.americanexpress.com/en-us/account/login",
       "category": "money",
-      "aliases": [
-        "amex"
-      ],
+      "aliases": ["amex"],
       "tier": "listed",
       "rank": 36,
       "examples": [
@@ -1129,9 +1051,7 @@
       "interfaces": [],
       "home": "https://www.capitalgroup.com",
       "category": "money",
-      "aliases": [
-        "capital group"
-      ],
+      "aliases": ["capital group"],
       "tier": "listed",
       "rank": 62,
       "examples": [
@@ -1152,10 +1072,7 @@
       "home": "https://www.americastestkitchen.com",
       "signIn": "https://www.americastestkitchen.com/sign_in",
       "category": "food",
-      "aliases": [
-        "atk",
-        "cook's illustrated"
-      ],
+      "aliases": ["atk", "cook's illustrated"],
       "tier": "listed",
       "examples": [
         "What recipes have I saved?",
@@ -1174,9 +1091,7 @@
       "interfaces": [],
       "home": "https://www.ameriprise.com",
       "category": "money",
-      "aliases": [
-        "ameriprise"
-      ],
+      "aliases": ["ameriprise"],
       "tier": "listed",
       "rank": 63,
       "examples": [
@@ -1229,9 +1144,7 @@
       "interfaces": [],
       "home": "https://www.amtrak.com",
       "category": "travel",
-      "aliases": [
-        "amtrak guest rewards"
-      ],
+      "aliases": ["amtrak guest rewards"],
       "tier": "listed",
       "rank": 41,
       "examples": [
@@ -1251,9 +1164,7 @@
       "interfaces": [],
       "home": "https://www.ancestry.com",
       "category": "life",
-      "aliases": [
-        "ancestry.com"
-      ],
+      "aliases": ["ancestry.com"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -1273,10 +1184,7 @@
       "interfaces": [],
       "home": "https://www.angel.com",
       "category": "entertainment",
-      "aliases": [
-        "angel studios",
-        "angel guild"
-      ],
+      "aliases": ["angel studios", "angel guild"],
       "tier": "listed",
       "examples": [
         "What's new in early access?",
@@ -1315,9 +1223,7 @@
       "home": "https://mail.aol.com",
       "signIn": "https://login.aol.com/",
       "category": "mail",
-      "aliases": [
-        "aol"
-      ],
+      "aliases": ["aol"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -1463,13 +1369,9 @@
           "limits": "It lists calendars and events and adds events; it can't change or delete an event."
         }
       ],
-      "macBundleIds": [
-        "com.apple.iCal"
-      ],
+      "macBundleIds": ["com.apple.iCal"],
       "category": "calendar",
-      "aliases": [
-        "ical"
-      ],
+      "aliases": ["ical"],
       "family": "apple",
       "tier": "listed",
       "rank": 40,
@@ -1499,13 +1401,9 @@
           "limits": "It looks people up by name, company, email or phone; it can't add or change a contact."
         }
       ],
-      "macBundleIds": [
-        "com.apple.AddressBook"
-      ],
+      "macBundleIds": ["com.apple.AddressBook"],
       "category": "mail",
-      "aliases": [
-        "address book"
-      ],
+      "aliases": ["address book"],
       "family": "apple",
       "tier": "listed",
       "rank": 48
@@ -1526,9 +1424,7 @@
           "limits": "It lists, searches, and reads messages, opens a new message or a reply in Mail for the person to send, sends one, flags messages, marks them read or unread, and moves them between mailboxes. It can't save a message's attachments."
         }
       ],
-      "macBundleIds": [
-        "com.apple.mail"
-      ],
+      "macBundleIds": ["com.apple.mail"],
       "category": "mail",
       "family": "apple",
       "tier": "listed",
@@ -1555,15 +1451,9 @@
           "limits": "Sending works once the person connects Messages. Reading past messages reads Messages' own history, ~/Library/Messages/chat.db, which macOS protects. On macOS 27.3 or later the person lets Instrument into that folder alone: in System Settings, Privacy & Security, Files & Folders, Instrument, they press + and pick ~/Library/Messages, and macOS asks for their password. Before 27.3 the only way is Full Disk Access for Instrument, which opens every file to it. Tell the user which applies before trying anything else, and let them decide; never reach for Full Disk Access on your own."
         }
       ],
-      "macBundleIds": [
-        "com.apple.MobileSMS"
-      ],
+      "macBundleIds": ["com.apple.MobileSMS"],
       "category": "mail",
-      "aliases": [
-        "imessage",
-        "text messages",
-        "sms"
-      ],
+      "aliases": ["imessage", "text messages", "sms"],
       "family": "apple",
       "tier": "listed",
       "rank": 45,
@@ -1593,9 +1483,7 @@
           "limits": "It lists, searches, reads, creates, adds to, moves, and deletes notes. It can't open or change a locked one, or add to one that has attachments."
         }
       ],
-      "macBundleIds": [
-        "com.apple.Notes"
-      ],
+      "macBundleIds": ["com.apple.Notes"],
       "category": "notes",
       "family": "apple",
       "tier": "featured",
@@ -1622,15 +1510,9 @@
           "limits": "It lists playlists and finds songs by search, artist, album, genre or playlist, with plays, ratings and when each was played. It plays, pauses and skips, says what is playing, and adds songs to the person's own playlists. Playback takes macOS's permission to control Music."
         }
       ],
-      "macBundleIds": [
-        "com.apple.Music"
-      ],
+      "macBundleIds": ["com.apple.Music"],
       "category": "entertainment",
-      "aliases": [
-        "itunes",
-        "music library",
-        "apple music library"
-      ],
+      "aliases": ["itunes", "music library", "apple music library"],
       "family": "apple",
       "tier": "listed",
       "rank": 45
@@ -1655,15 +1537,9 @@
           "limits": "It lists albums, finds photos and videos by search, date, album or favorite, and copies them into a folder. It can't change, delete or add to the library."
         }
       ],
-      "macBundleIds": [
-        "com.apple.Photos"
-      ],
+      "macBundleIds": ["com.apple.Photos"],
       "category": "files",
-      "aliases": [
-        "iphoto",
-        "icloud photos",
-        "photo library"
-      ],
+      "aliases": ["iphoto", "icloud photos", "photo library"],
       "family": "apple",
       "tier": "listed",
       "rank": 44
@@ -1689,9 +1565,7 @@
           "limits": "It lists reminders and reminder lists and adds reminders; it can't complete, change, or delete one."
         }
       ],
-      "macBundleIds": [
-        "com.apple.reminders"
-      ],
+      "macBundleIds": ["com.apple.reminders"],
       "category": "tasks",
       "family": "apple",
       "tier": "featured",
@@ -1708,10 +1582,7 @@
       "interfaces": [],
       "home": "https://tv.apple.com",
       "category": "entertainment",
-      "aliases": [
-        "apple tv+",
-        "apple tv plus"
-      ],
+      "aliases": ["apple tv+", "apple tv plus"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -1731,9 +1602,7 @@
       "interfaces": [],
       "home": "https://www.arbys.com/",
       "category": "food",
-      "aliases": [
-        "arbys"
-      ],
+      "aliases": ["arbys"],
       "tier": "listed",
       "rank": 30,
       "examples": [
@@ -1808,9 +1677,7 @@
         "endpoints": "- `GET /users/me`: the token's user, with `workspaces`.\n- `GET /workspaces`: the workspaces and organizations the user is in.\n- `GET /tasks`: needs `assignee` with `workspace` (`assignee=me&workspace={gid}`), or one of `project`, `section`, `tag`. `completed_since`, `modified_since`.\n- `GET /tasks/{gid}`: one task. `GET /tasks/{gid}/subtasks`, `GET /tasks/{gid}/stories` (its comments and history).\n- `GET /projects`: `workspace={gid}`, `archived=false`. `GET /projects/{gid}/sections`, `GET /sections/{gid}/tasks`.\n- `GET /workspaces/{gid}/typeahead`: `resource_type=task|project|user|tag` and `query`, to find something by name.\n- `GET /workspaces/{gid}/tasks/search`: `text`, `assignee.any`, `projects.any`, `completed`, `due_on.before`. Paid plans only; a 402 means use the lists above.\n- `POST /tasks`: `{\"data\": {\"name\": \"...\", \"workspace\": \"{gid}\", \"assignee\": \"me\", \"due_on\": \"...\", \"notes\": \"...\", \"projects\": [\"{gid}\"]}}`.\n- `PUT /tasks/{gid}`: change fields, `{\"data\": {\"completed\": true}}` to complete it.\n- `POST /tasks/{gid}/stories`: `{\"data\": {\"text\": \"...\"}}` adds a comment.\n- `POST /tasks/{gid}/addProject`: `{\"data\": {\"project\": \"{gid}\", \"section\": \"{gid}\"}}`.\n\nPagination: `limit` (1 to 100) and `offset`; a response with more carries `next_page.offset` to send back.\n\nRate limits: 150 requests a minute on a free workspace, 1500 on a paid one. A 429 names how long to wait in `Retry-After` (seconds).",
         "test": "/users/me"
       },
-      "macBundleIds": [
-        "com.electron.asana"
-      ],
+      "macBundleIds": ["com.electron.asana"],
       "home": "https://app.asana.com",
       "category": "tasks",
       "tier": "featured",
@@ -1840,12 +1707,7 @@
       ],
       "home": "https://home.atlassian.com",
       "category": "tasks",
-      "aliases": [
-        "jira",
-        "confluence",
-        "compass",
-        "loom"
-      ],
+      "aliases": ["jira", "confluence", "compass", "loom"],
       "family": "atlassian",
       "tier": "listed",
       "rank": 41,
@@ -1867,10 +1729,7 @@
       "interfaces": [],
       "home": "https://www.att.com",
       "category": "home",
-      "aliases": [
-        "at&t",
-        "att wireless"
-      ],
+      "aliases": ["at&t", "att wireless"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -1997,9 +1856,7 @@
       "interfaces": [],
       "home": "https://www.autotrader.com",
       "category": "cars",
-      "aliases": [
-        "auto trader"
-      ],
+      "aliases": ["auto trader"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -2019,10 +1876,7 @@
       "interfaces": [],
       "home": "https://www.avis.com",
       "category": "travel",
-      "aliases": [
-        "avis rent a car",
-        "avis preferred"
-      ],
+      "aliases": ["avis rent a car", "avis preferred"],
       "tier": "listed",
       "rank": 39,
       "examples": [
@@ -2042,10 +1896,7 @@
       "interfaces": [],
       "home": "https://console.aws.amazon.com",
       "category": "developer",
-      "aliases": [
-        "amazon web services",
-        "aws console"
-      ],
+      "aliases": ["amazon web services", "aws console"],
       "tier": "listed",
       "rank": 800,
       "examples": [
@@ -2117,11 +1968,7 @@
       "interfaces": [],
       "home": "https://www.bhphotovideo.com",
       "category": "shopping",
-      "aliases": [
-        "b&h",
-        "bh photo",
-        "bhphoto"
-      ],
+      "aliases": ["b&h", "bh photo", "bhphoto"],
       "tier": "listed",
       "rank": 32,
       "examples": [
@@ -2142,10 +1989,7 @@
       "home": "https://www.bigtenplus.com",
       "signIn": "https://www.bigtenplus.com/en-int/sign-in",
       "category": "entertainment",
-      "aliases": [
-        "big ten plus",
-        "b1g plus"
-      ],
+      "aliases": ["big ten plus", "b1g plus"],
       "tier": "listed",
       "examples": [
         "When does my B1G+ pass renew?",
@@ -2219,9 +2063,7 @@
       "interfaces": [],
       "home": "https://www.band.us/",
       "category": "social",
-      "aliases": [
-        "naver band"
-      ],
+      "aliases": ["naver band"],
       "tier": "listed",
       "rank": 25,
       "examples": [
@@ -2297,10 +2139,7 @@
       "home": "https://secure.bankofamerica.com",
       "signIn": "https://secure.bankofamerica.com/login/sign-in/signOnV2Screen.go",
       "category": "money",
-      "aliases": [
-        "bofa",
-        "boa"
-      ],
+      "aliases": ["bofa", "boa"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -2320,9 +2159,7 @@
       "interfaces": [],
       "home": "https://www.barclaysus.com",
       "category": "money",
-      "aliases": [
-        "barclaycard"
-      ],
+      "aliases": ["barclaycard"],
       "tier": "listed",
       "rank": 39,
       "examples": [
@@ -2343,10 +2180,7 @@
       "home": "https://www.barnesandnoble.com",
       "signIn": "https://www.barnesandnoble.com/account/login",
       "category": "shopping",
-      "aliases": [
-        "b&n",
-        "barnes and noble"
-      ],
+      "aliases": ["b&n", "barnes and noble"],
       "tier": "listed",
       "rank": 92,
       "examples": [
@@ -2399,10 +2233,7 @@
       "interfaces": [],
       "home": "https://www.bathandbodyworks.com",
       "category": "shopping",
-      "aliases": [
-        "bbw",
-        "bath and body works"
-      ],
+      "aliases": ["bbw", "bath and body works"],
       "tier": "listed",
       "rank": 38,
       "examples": [
@@ -2422,10 +2253,7 @@
       "interfaces": [],
       "home": "https://account.battle.net",
       "category": "games",
-      "aliases": [
-        "blizzard",
-        "battlenet"
-      ],
+      "aliases": ["blizzard", "battlenet"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -2476,9 +2304,7 @@
           "name": "Bear MCP server",
           "bundleId": "net.shinyfrog.bear",
           "program": "Contents/MacOS/bearcli",
-          "args": [
-            "mcp-server"
-          ],
+          "args": ["mcp-server"],
           "teamId": "9K33E3U3T4",
           "limits": "Needs Bear 2.8 or later, and does not run while Bear has a lock set (Lock at launch). It searches, reads, creates, adds to, tags, pins, archives and trashes notes; it cannot delete one for good, and encrypted notes are listed but never read or changed.",
           "steps": [
@@ -2495,9 +2321,7 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "net.shinyfrog.bear"
-      ],
+      "macBundleIds": ["net.shinyfrog.bear"],
       "docsUrl": "https://bear.app/faq/command-line-interface/",
       "category": "notes",
       "tier": "listed"
@@ -2514,9 +2338,7 @@
       "home": "https://onlinebanking.becu.org",
       "signIn": "https://onlinebanking.becu.org/BECUBankingWeb/Login.aspx",
       "category": "money",
-      "aliases": [
-        "boeing employees credit union"
-      ],
+      "aliases": ["boeing employees credit union"],
       "tier": "listed",
       "rank": 32,
       "examples": [
@@ -2537,10 +2359,7 @@
       "home": "https://www.bedbathandbeyond.com",
       "signIn": "https://www.bedbathandbeyond.com/myaccount",
       "category": "shopping",
-      "aliases": [
-        "bed bath beyond",
-        "bbby"
-      ],
+      "aliases": ["bed bath beyond", "bbby"],
       "tier": "listed",
       "rank": 42,
       "examples": [
@@ -2651,9 +2470,7 @@
       "home": "https://www.bilt.com",
       "signIn": "https://www.bilt.com/login",
       "category": "home",
-      "aliases": [
-        "bilt rewards"
-      ],
+      "aliases": ["bilt rewards"],
       "tier": "listed",
       "rank": 28,
       "examples": [
@@ -2705,10 +2522,7 @@
       "interfaces": [],
       "home": "https://www.bjs.com",
       "category": "shopping",
-      "aliases": [
-        "bjs",
-        "bj's"
-      ],
+      "aliases": ["bjs", "bj's"],
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -2765,10 +2579,7 @@
       "interfaces": [],
       "home": "https://bsky.app/",
       "category": "social",
-      "aliases": [
-        "bsky",
-        "bluesky social"
-      ],
+      "aliases": ["bsky", "bluesky social"],
       "tier": "listed",
       "rank": 23,
       "examples": [
@@ -2788,9 +2599,7 @@
       "interfaces": [],
       "home": "https://usdigital.bmo.com",
       "category": "money",
-      "aliases": [
-        "bmo harris"
-      ],
+      "aliases": ["bmo harris"],
       "tier": "listed",
       "rank": 30,
       "examples": [
@@ -2811,9 +2620,7 @@
       "home": "https://www.bodi.com/app/us/en",
       "signIn": "https://www.bodi.com/login",
       "category": "life",
-      "aliases": [
-        "beachbody"
-      ],
+      "aliases": ["beachbody"],
       "tier": "listed",
       "examples": [
         "Which program am I doing?",
@@ -2833,10 +2640,7 @@
       "home": "https://www.bojangles.com",
       "category": "food",
       "tier": "listed",
-      "examples": [
-        "What rewards do I have?",
-        "What did I order last time?"
-      ]
+      "examples": ["What rewards do I have?", "What did I order last time?"]
     },
     {
       "slug": "bolt",
@@ -2850,9 +2654,7 @@
       "home": "https://bolt.new",
       "signIn": "https://bolt.new/login",
       "category": "developer",
-      "aliases": [
-        "bolt.new"
-      ],
+      "aliases": ["bolt.new"],
       "tier": "listed",
       "examples": [
         "What projects do I have in Bolt?",
@@ -2890,9 +2692,7 @@
       "home": "https://www.bookofthemonth.com",
       "signIn": "https://www.bookofthemonth.com/login",
       "category": "shopping",
-      "aliases": [
-        "botm"
-      ],
+      "aliases": ["botm"],
       "tier": "listed",
       "examples": [
         "Have I picked or skipped this month?",
@@ -2911,9 +2711,7 @@
       "interfaces": [],
       "home": "https://www.booking.com",
       "category": "travel",
-      "aliases": [
-        "booking"
-      ],
+      "aliases": ["booking"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -3023,9 +2821,7 @@
           "auth": "token"
         }
       ],
-      "macBundleIds": [
-        "com.box.desktop"
-      ],
+      "macBundleIds": ["com.box.desktop"],
       "docsUrl": "https://developer.box.com/reference/",
       "home": "https://app.box.com",
       "apiGuide": {
@@ -3036,9 +2832,7 @@
       "category": "files",
       "tier": "listed",
       "rank": 14,
-      "examples": [
-        "What files did I work on this week?"
-      ],
+      "examples": ["What files did I work on this week?"],
       "signIn": "https://account.box.com/login"
     },
     {
@@ -3052,9 +2846,7 @@
       "interfaces": [],
       "home": "https://www.breadfinancial.com/en/credit-card-sign-in-search.html",
       "category": "money",
-      "aliases": [
-        "comenity"
-      ],
+      "aliases": ["comenity"],
       "tier": "listed",
       "examples": [
         "What's my balance on my store card?",
@@ -3073,9 +2865,7 @@
       "interfaces": [],
       "home": "https://www.flybreeze.com",
       "category": "travel",
-      "aliases": [
-        "breeze"
-      ],
+      "aliases": ["breeze"],
       "tier": "listed",
       "rank": 28,
       "examples": [
@@ -3127,9 +2917,7 @@
       "home": "https://www.bricklink.com",
       "signIn": "https://v2.bricklink.com/auth/sign-in",
       "category": "shopping",
-      "aliases": [
-        "lego marketplace"
-      ],
+      "aliases": ["lego marketplace"],
       "tier": "listed",
       "rank": 89,
       "examples": [
@@ -3176,10 +2964,7 @@
       "interfaces": [],
       "home": "https://www.britishairways.com",
       "category": "travel",
-      "aliases": [
-        "ba",
-        "executive club"
-      ],
+      "aliases": ["ba", "executive club"],
       "tier": "listed",
       "rank": 27,
       "examples": [
@@ -3229,9 +3014,7 @@
       "home": "https://www.budget.com/en/home",
       "signIn": "https://www.budget.com/en/loyalty-profile/fastbreak/login",
       "category": "travel",
-      "aliases": [
-        "budget car rental"
-      ],
+      "aliases": ["budget car rental"],
       "tier": "listed",
       "examples": [
         "When do I pick up my rental car?",
@@ -3250,10 +3033,7 @@
       "interfaces": [],
       "home": "https://www.buffalowildwings.com/",
       "category": "food",
-      "aliases": [
-        "bww",
-        "b-dubs"
-      ],
+      "aliases": ["bww", "b-dubs"],
       "tier": "listed",
       "rank": 38,
       "examples": [
@@ -3355,10 +3135,7 @@
       "interfaces": [],
       "home": "https://www.bk.com",
       "category": "food",
-      "aliases": [
-        "bk",
-        "royal perks"
-      ],
+      "aliases": ["bk", "royal perks"],
       "tier": "listed",
       "rank": 30,
       "examples": [
@@ -3411,9 +3188,7 @@
           "name": "BusyContacts MCP server",
           "bundleId": "com.busymac.busycontacts",
           "program": "Contents/MacOS/BusyContacts",
-          "args": [
-            "--mcp-stdio"
-          ],
+          "args": ["--mcp-stdio"],
           "teamId": "N4RA379GBW",
           "limits": "Needs BusyContacts 2026.4.5 or later, and answers only while BusyContacts is open with Automation on; it never opens BusyContacts itself. It reads, searches, creates, edits, tags, links, merges, moves, deletes, imports and exports contacts. Private notes and My Tags stay hidden unless a call passes includePrivate: true.",
           "steps": [
@@ -3436,9 +3211,7 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "com.busymac.busycontacts"
-      ],
+      "macBundleIds": ["com.busymac.busycontacts"],
       "docsUrl": "https://www.busymac.com/docs/busycontacts/mcp.md",
       "category": "mail",
       "tier": "listed"
@@ -3472,9 +3245,7 @@
         "Who booked time with me this week?",
         "What event types do I have?"
       ],
-      "aliases": [
-        "cal"
-      ],
+      "aliases": ["cal"],
       "home": "https://app.cal.com",
       "docsUrl": "https://cal.com/docs/mcp-server"
     },
@@ -3576,9 +3347,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.canva.CanvaDesktop"
-      ],
+      "macBundleIds": ["com.canva.CanvaDesktop"],
       "home": "https://www.canva.com",
       "category": "design",
       "tier": "featured",
@@ -3607,15 +3376,11 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "io.capacities.app"
-      ],
+      "macBundleIds": ["io.capacities.app"],
       "category": "notes",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "What did I write in my daily notes this week?"
-      ],
+      "examples": ["What did I write in my daily notes this week?"],
       "home": "https://app.capacities.io",
       "docsUrl": "https://docs.capacities.io/developer/model-context-protocol"
     },
@@ -3651,9 +3416,7 @@
       "home": "https://myaccounts.capitalone.com",
       "signIn": "https://verified.capitalone.com/auth/signin",
       "category": "money",
-      "aliases": [
-        "capital one 360"
-      ],
+      "aliases": ["capital one 360"],
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -3732,9 +3495,7 @@
       "home": "https://www.carlsjr.com",
       "signIn": "https://order.carlsjr.com/account/login",
       "category": "food",
-      "aliases": [
-        "carls jr"
-      ],
+      "aliases": ["carls jr"],
       "tier": "listed",
       "examples": [
         "How many Stars do I have?",
@@ -3772,9 +3533,7 @@
       "interfaces": [],
       "home": "https://www.carnival.com",
       "category": "travel",
-      "aliases": [
-        "carnival cruise"
-      ],
+      "aliases": ["carnival cruise"],
       "tier": "listed",
       "rank": 44,
       "examples": [
@@ -3794,9 +3553,7 @@
       "interfaces": [],
       "home": "https://www.cars.com",
       "category": "cars",
-      "aliases": [
-        "cars"
-      ],
+      "aliases": ["cars"],
       "tier": "listed",
       "rank": 12,
       "examples": [
@@ -3854,9 +3611,7 @@
       "interfaces": [],
       "home": "https://cash.app",
       "category": "money",
-      "aliases": [
-        "cashapp"
-      ],
+      "aliases": ["cashapp"],
       "tier": "listed",
       "rank": 40,
       "examples": [
@@ -3911,9 +3666,7 @@
       "interfaces": [],
       "home": "https://www.cbssports.com",
       "category": "entertainment",
-      "aliases": [
-        "cbs fantasy"
-      ],
+      "aliases": ["cbs fantasy"],
       "tier": "listed",
       "rank": 36,
       "examples": [
@@ -3934,9 +3687,7 @@
       "home": "https://www.celebritycruises.com",
       "signIn": "https://www.celebritycruises.com/account/signin",
       "category": "travel",
-      "aliases": [
-        "celebrity"
-      ],
+      "aliases": ["celebrity"],
       "tier": "listed",
       "rank": 48,
       "examples": [
@@ -3994,9 +3745,7 @@
       "interfaces": [],
       "home": "https://client.schwab.com",
       "category": "money",
-      "aliases": [
-        "schwab"
-      ],
+      "aliases": ["schwab"],
       "tier": "listed",
       "rank": 51,
       "examples": [
@@ -4017,10 +3766,7 @@
       "home": "https://www.chase.com",
       "signIn": "https://secure.chase.com",
       "category": "money",
-      "aliases": [
-        "chase bank",
-        "jpmorgan chase"
-      ],
+      "aliases": ["chase bank", "jpmorgan chase"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -4043,16 +3789,10 @@
       "domain": "chatgpt.com",
       "authMethods": [],
       "interfaces": [],
-      "macBundleIds": [
-        "com.openai.chat",
-        "com.openai.codex"
-      ],
+      "macBundleIds": ["com.openai.chat", "com.openai.codex"],
       "home": "https://chatgpt.com",
       "category": "ai",
-      "aliases": [
-        "openai",
-        "gpt"
-      ],
+      "aliases": ["openai", "gpt"],
       "tier": "featured",
       "rank": 5,
       "signIn": "https://chatgpt.com/auth/login"
@@ -4068,9 +3808,7 @@
       "interfaces": [],
       "home": "https://www.chess.com",
       "category": "games",
-      "aliases": [
-        "chesscom"
-      ],
+      "aliases": ["chesscom"],
       "tier": "listed",
       "rank": 22,
       "examples": [
@@ -4090,9 +3828,7 @@
       "interfaces": [],
       "home": "https://www.chevrolet.com",
       "category": "cars",
-      "aliases": [
-        "chevy"
-      ],
+      "aliases": ["chevy"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -4112,10 +3848,7 @@
       "interfaces": [],
       "home": "https://www.chevrontexacorewards.com",
       "category": "cars",
-      "aliases": [
-        "texaco",
-        "chevron texaco rewards"
-      ],
+      "aliases": ["texaco", "chevron texaco rewards"],
       "tier": "listed",
       "examples": [
         "What offers do I have?",
@@ -4153,10 +3886,7 @@
       "interfaces": [],
       "home": "https://www.chick-fil-a.com",
       "category": "food",
-      "aliases": [
-        "chick fil a",
-        "cfa"
-      ],
+      "aliases": ["chick fil a", "cfa"],
       "tier": "listed",
       "rank": 23,
       "examples": [
@@ -4193,9 +3923,7 @@
       "interfaces": [],
       "home": "https://www.chilis.com",
       "category": "food",
-      "aliases": [
-        "chilis grill and bar"
-      ],
+      "aliases": ["chilis grill and bar"],
       "tier": "listed",
       "rank": 38,
       "examples": [
@@ -4255,10 +3983,7 @@
       "signIn": "https://www.chirpbooks.com/users/sign_in",
       "category": "entertainment",
       "tier": "listed",
-      "examples": [
-        "Which audiobooks do I own?",
-        "What's on my wishlist?"
-      ]
+      "examples": ["Which audiobooks do I own?", "What's on my wishlist?"]
     },
     {
       "slug": "churchs-texas-chicken",
@@ -4272,9 +3997,7 @@
       "home": "https://www.churchs.com",
       "signIn": "https://www.churchs.com/sign-in",
       "category": "food",
-      "aliases": [
-        "churchs chicken"
-      ],
+      "aliases": ["churchs chicken"],
       "tier": "listed",
       "examples": [
         "How many rewards points do I have?",
@@ -4363,9 +4086,7 @@
       "interfaces": [],
       "home": "https://online.citi.com",
       "category": "money",
-      "aliases": [
-        "citibank"
-      ],
+      "aliases": ["citibank"],
       "tier": "listed",
       "rank": 14,
       "examples": [
@@ -4385,9 +4106,7 @@
       "interfaces": [],
       "home": "https://www.citizensbank.com",
       "category": "money",
-      "aliases": [
-        "citizens"
-      ],
+      "aliases": ["citizens"],
       "tier": "listed",
       "rank": 22,
       "examples": [
@@ -4429,14 +4148,10 @@
       "domain": "claude.ai",
       "authMethods": [],
       "interfaces": [],
-      "macBundleIds": [
-        "com.anthropic.claudefordesktop"
-      ],
+      "macBundleIds": ["com.anthropic.claudefordesktop"],
       "home": "https://claude.ai",
       "category": "ai",
-      "aliases": [
-        "anthropic"
-      ],
+      "aliases": ["anthropic"],
       "tier": "featured",
       "rank": 6,
       "signIn": "https://claude.ai/login"
@@ -4453,11 +4168,7 @@
       "home": "https://platform.claude.com",
       "signIn": "https://platform.claude.com/login",
       "category": "developer",
-      "aliases": [
-        "anthropic console",
-        "claude platform",
-        "anthropic api"
-      ],
+      "aliases": ["anthropic console", "claude platform", "anthropic api"],
       "tier": "listed",
       "examples": [
         "How much did I spend on the Claude API this month?",
@@ -4491,10 +4202,7 @@
       "category": "sales",
       "tier": "listed",
       "rank": 66,
-      "examples": [
-        "What tables do I have?",
-        "Summarize my most recent table"
-      ]
+      "examples": ["What tables do I have?", "Summarize my most recent table"]
     },
     {
       "slug": "clear",
@@ -4508,11 +4216,7 @@
       "home": "https://www.clearme.com",
       "signIn": "https://my.clearme.com/s/",
       "category": "travel",
-      "aliases": [
-        "clear plus",
-        "clear+",
-        "clearme"
-      ],
+      "aliases": ["clear plus", "clear+", "clearme"],
       "tier": "listed",
       "rank": 43,
       "examples": [
@@ -4549,9 +4253,7 @@
       "tier": "listed",
       "rank": 418,
       "registryName": "io.github.clerk/mcp-server",
-      "examples": [
-        "How many people signed up for my apps this week?"
-      ],
+      "examples": ["How many people signed up for my apps this week?"],
       "docsUrl": "https://clerk.com/docs/guides/ai/mcp/clerk-mcp-server"
     },
     {
@@ -4576,9 +4278,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.clickup.desktop-app"
-      ],
+      "macBundleIds": ["com.clickup.desktop-app"],
       "home": "https://app.clickup.com",
       "category": "tasks",
       "tier": "listed",
@@ -4795,9 +4495,7 @@
         "What docs did I edit this week?",
         "Summarize my most recent doc"
       ],
-      "aliases": [
-        "superhuman docs"
-      ],
+      "aliases": ["superhuman docs"],
       "home": "https://coda.io/docs"
     },
     {
@@ -4867,10 +4565,7 @@
       "interfaces": [],
       "home": "https://my.collegeboard.org/",
       "category": "life",
-      "aliases": [
-        "sat",
-        "ap classroom"
-      ],
+      "aliases": ["sat", "ap classroom"],
       "tier": "listed",
       "rank": 41,
       "examples": [
@@ -4890,9 +4585,7 @@
       "interfaces": [],
       "home": "https://apply.commonapp.org",
       "category": "life",
-      "aliases": [
-        "common application"
-      ],
+      "aliases": ["common application"],
       "tier": "listed",
       "rank": 34,
       "examples": [
@@ -4912,10 +4605,7 @@
       "interfaces": [],
       "home": "https://www.coned.com",
       "category": "home",
-      "aliases": [
-        "coned",
-        "con ed"
-      ],
+      "aliases": ["coned", "con ed"],
       "tier": "listed",
       "rank": 43,
       "examples": [
@@ -4982,9 +4672,7 @@
       "home": "https://www.consumerreports.org",
       "signIn": "https://secure.consumerreports.org/ec/account/digital-login",
       "category": "research",
-      "aliases": [
-        "cr"
-      ],
+      "aliases": ["cr"],
       "tier": "listed",
       "examples": [
         "Which products have I saved?",
@@ -5046,9 +4734,7 @@
       "home": "https://app.copilot.money",
       "signIn": "https://app.copilot.money/login",
       "category": "money",
-      "aliases": [
-        "copilot"
-      ],
+      "aliases": ["copilot"],
       "tier": "listed",
       "rank": 73,
       "examples": [
@@ -5107,9 +4793,7 @@
       "interfaces": [],
       "home": "https://www.cox.com",
       "category": "home",
-      "aliases": [
-        "cox communications"
-      ],
+      "aliases": ["cox communications"],
       "tier": "listed",
       "rank": 15,
       "examples": [
@@ -5129,9 +4813,7 @@
       "interfaces": [],
       "home": "https://my.cozi.com",
       "category": "calendar",
-      "aliases": [
-        "cozi family organizer"
-      ],
+      "aliases": ["cozi family organizer"],
       "tier": "listed",
       "examples": [
         "What's on the family calendar this week?",
@@ -5180,17 +4862,13 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.lukilabs.lukiapp"
-      ],
+      "macBundleIds": ["com.lukilabs.lukiapp"],
       "category": "notes",
       "tier": "listed",
       "registryName": "do.craft.mcp/server",
       "home": "https://docs.craft.do",
       "rank": 222,
-      "examples": [
-        "What did I write this week?"
-      ]
+      "examples": ["What did I write this week?"]
     },
     {
       "slug": "craigslist",
@@ -5223,9 +4901,7 @@
       "interfaces": [],
       "home": "https://www.crateandbarrel.com",
       "category": "shopping",
-      "aliases": [
-        "crate and barrel"
-      ],
+      "aliases": ["crate and barrel"],
       "tier": "listed",
       "rank": 44,
       "examples": [
@@ -5265,9 +4941,7 @@
       "interfaces": [],
       "home": "https://www.creditonebank.com",
       "category": "money",
-      "aliases": [
-        "credit one"
-      ],
+      "aliases": ["credit one"],
       "tier": "listed",
       "examples": [
         "What is my card balance?",
@@ -5287,9 +4961,7 @@
       "home": "https://www.cricketwireless.com",
       "signIn": "https://www.cricketwireless.com/cwlogin.html",
       "category": "home",
-      "aliases": [
-        "cricket"
-      ],
+      "aliases": ["cricket"],
       "tier": "listed",
       "rank": 20,
       "examples": [
@@ -5309,9 +4981,7 @@
       "interfaces": [],
       "home": "https://design.cricut.com/",
       "category": "design",
-      "aliases": [
-        "cricut"
-      ],
+      "aliases": ["cricut"],
       "tier": "listed",
       "rank": 25,
       "examples": [
@@ -5418,9 +5088,7 @@
       "home": "https://members.crunch.com",
       "signIn": "https://members.crunch.com/sign_in",
       "category": "life",
-      "aliases": [
-        "crunch"
-      ],
+      "aliases": ["crunch"],
       "tier": "listed",
       "examples": [
         "What classes have I booked?",
@@ -5459,9 +5127,7 @@
       "home": "https://www.cvs.com",
       "signIn": "https://www.cvs.com/account/login",
       "category": "shopping",
-      "aliases": [
-        "cvs pharmacy"
-      ],
+      "aliases": ["cvs pharmacy"],
       "tier": "listed",
       "rank": 18.33,
       "examples": [
@@ -5481,9 +5147,7 @@
       "interfaces": [],
       "home": "https://www.dairyqueen.com",
       "category": "food",
-      "aliases": [
-        "dq"
-      ],
+      "aliases": ["dq"],
       "tier": "listed",
       "rank": 35,
       "examples": [
@@ -5503,9 +5167,7 @@
       "interfaces": [],
       "home": "https://daveshotchicken.com",
       "category": "food",
-      "aliases": [
-        "daves"
-      ],
+      "aliases": ["daves"],
       "tier": "listed",
       "examples": [
         "What did I order last time?",
@@ -5527,9 +5189,7 @@
           "name": "Day One MCP server",
           "bundleId": "com.bloombuilt.dayone-mac",
           "program": "Contents/MacOS/dayone",
-          "args": [
-            "mcp"
-          ],
+          "args": ["mcp"],
           "teamId": "5U8NS4GX82",
           "otherWay": true,
           "limits": "Takes a Day One Silver or Gold subscription and Day One 2026.17 or later, and does not start while Day One’s password lock is on. It lists journals and reads, creates and updates entries, only in the journals the person allowed under MCP Access Control; it cannot delete an entry, and reads at most 50 entries at a time.",
@@ -5555,18 +5215,14 @@
       ],
       "home": "https://dayone.me",
       "category": "notes",
-      "aliases": [
-        "day one journal"
-      ],
+      "aliases": ["day one journal"],
       "tier": "listed",
       "examples": [
         "What did I write about last week?",
         "What was I doing a year ago today?",
         "Which entries mention my trip?"
       ],
-      "macBundleIds": [
-        "com.bloombuilt.dayone-mac"
-      ],
+      "macBundleIds": ["com.bloombuilt.dayone-mac"],
       "docsUrl": "https://dayoneapp.com/guides/day-one-for-mac/day-one-mcp-server/"
     },
     {
@@ -5600,10 +5256,7 @@
       "interfaces": [],
       "home": "https://www.dcuniverseinfinite.com",
       "category": "entertainment",
-      "aliases": [
-        "dc infinite",
-        "dcui"
-      ],
+      "aliases": ["dc infinite", "dcui"],
       "tier": "listed",
       "examples": [
         "What comics was I reading?",
@@ -5633,9 +5286,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.linguee.DeepLCopyTranslator"
-      ],
+      "macBundleIds": ["com.linguee.DeepLCopyTranslator"],
       "category": "ai",
       "tier": "listed",
       "rank": 23,
@@ -5748,10 +5399,7 @@
       "interfaces": [],
       "home": "https://www.delta.com",
       "category": "travel",
-      "aliases": [
-        "delta airlines",
-        "skymiles"
-      ],
+      "aliases": ["delta airlines", "skymiles"],
       "tier": "listed",
       "rank": 20,
       "examples": [
@@ -5819,9 +5467,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.descript.beachcube"
-      ],
+      "macBundleIds": ["com.descript.beachcube"],
       "category": "design",
       "tier": "listed",
       "rank": 800,
@@ -5845,11 +5491,7 @@
       "home": "https://app.devin.ai",
       "signIn": "https://app.devin.ai/login",
       "category": "developer",
-      "aliases": [
-        "windsurf",
-        "devin desktop",
-        "cognition"
-      ],
+      "aliases": ["windsurf", "devin desktop", "cognition"],
       "tier": "listed",
       "examples": [
         "What is Devin working on right now?",
@@ -5882,9 +5524,7 @@
           "name": "DEVONthink MCP server",
           "bundleId": "com.devon-technologies.think",
           "program": "Contents/Library/LoginItems/DEVONthink MCP.app/Contents/MacOS/DEVONthink MCP",
-          "args": [
-            "--stdio"
-          ],
+          "args": ["--stdio"],
           "teamId": "679S2QUWR8",
           "limits": "Needs DEVONthink 4.3 or later in the Pro or Server edition, on macOS 15 or later. It works in the databases open in DEVONthink, and may open DEVONthink when it is closed. Items and databases the person marked Exclude from Chat & MCP stay out of reach. It moves records to the Trash and cannot delete one for good.",
           "steps": [
@@ -5901,9 +5541,7 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "com.devon-technologies.think"
-      ],
+      "macBundleIds": ["com.devon-technologies.think"],
       "docsUrl": "https://www.devontechnologies.com/blog/20260526-devonthink-mcp-server",
       "category": "files",
       "tier": "listed"
@@ -5957,9 +5595,7 @@
       "home": "https://www.discoveryplus.com",
       "signIn": "https://auth.discoveryplus.com/login?flow=login",
       "category": "entertainment",
-      "aliases": [
-        "discovery plus"
-      ],
+      "aliases": ["discovery plus"],
       "tier": "listed",
       "examples": [
         "What am I in the middle of watching?",
@@ -5997,10 +5633,7 @@
       "home": "https://disneyland.disney.go.com",
       "signIn": "https://disneyland.disney.go.com/login/",
       "category": "travel",
-      "aliases": [
-        "disneyland",
-        "magic key"
-      ],
+      "aliases": ["disneyland", "magic key"],
       "tier": "listed",
       "rank": 16.33,
       "examples": [
@@ -6040,10 +5673,7 @@
       "home": "https://www.dndbeyond.com",
       "signIn": "https://www.dndbeyond.com/sign-in",
       "category": "games",
-      "aliases": [
-        "dndbeyond",
-        "ddb"
-      ],
+      "aliases": ["dndbeyond", "ddb"],
       "tier": "listed",
       "examples": [
         "What spells does my character have prepared?",
@@ -6111,9 +5741,7 @@
           "bundleId": "com.agiletortoise.Drafts-OSX"
         }
       ],
-      "macBundleIds": [
-        "com.agiletortoise.Drafts-OSX"
-      ],
+      "macBundleIds": ["com.agiletortoise.Drafts-OSX"],
       "docsUrl": "https://github.com/agiletortoise/drafts-mcp-server",
       "category": "notes",
       "tier": "listed"
@@ -6204,9 +5832,7 @@
       "home": "https://www.einsteinbros.com",
       "signIn": "https://orders.einsteinbros.com/myaccount?action=login",
       "category": "food",
-      "aliases": [
-        "einstein bagels"
-      ],
+      "aliases": ["einstein bagels"],
       "tier": "listed",
       "examples": [
         "What did I order last time?",
@@ -6302,10 +5928,7 @@
       "home": "https://www.epicpass.com/account/my-account.aspx",
       "signIn": "https://www.epicpass.com/account/login.aspx",
       "category": "travel",
-      "aliases": [
-        "epic",
-        "vail"
-      ],
+      "aliases": ["epic", "vail"],
       "tier": "listed",
       "examples": [
         "What lift reservations do I have?",
@@ -6344,9 +5967,7 @@
       "home": "https://eurekasurveys.com",
       "signIn": "https://eurekasurveys.com/?login=true",
       "category": "shopping",
-      "aliases": [
-        "eureka surveys"
-      ],
+      "aliases": ["eureka surveys"],
       "tier": "listed",
       "examples": [
         "How much have I earned on Eureka?",
@@ -6402,10 +6023,7 @@
       "home": "https://rewards.exxonmobilfuels.com",
       "signIn": "https://rewards.exxonmobilfuels.com/en/welcome/login",
       "category": "cars",
-      "aliases": [
-        "exxon",
-        "mobil"
-      ],
+      "aliases": ["exxon", "mobil"],
       "tier": "listed",
       "examples": [
         "How many Rewards+ points do I have?",
@@ -6537,10 +6155,7 @@
       "home": "https://order.fiveguys.com",
       "category": "food",
       "tier": "listed",
-      "examples": [
-        "What did I order last time?",
-        "Is my order ready?"
-      ]
+      "examples": ["What did I order last time?", "Is my order ready?"]
     },
     {
       "slug": "flixbus",
@@ -6554,9 +6169,7 @@
       "home": "https://www.flixbus.com",
       "signIn": "https://shop.flixbus.com/rebooking/login",
       "category": "travel",
-      "aliases": [
-        "flix"
-      ],
+      "aliases": ["flix"],
       "tier": "listed",
       "examples": [
         "When is my next bus?",
@@ -6576,9 +6189,7 @@
       "home": "https://www.flosports.tv",
       "signIn": "https://watch.flosports.tv/",
       "category": "entertainment",
-      "aliases": [
-        "flo sports"
-      ],
+      "aliases": ["flo sports"],
       "tier": "listed",
       "examples": [
         "When does my subscription renew?",
@@ -6635,10 +6246,7 @@
       "home": "https://frontier.com",
       "signIn": "https://frontier.com/login",
       "category": "home",
-      "aliases": [
-        "frontier internet",
-        "myfrontier"
-      ],
+      "aliases": ["frontier internet", "myfrontier"],
       "tier": "listed",
       "examples": [
         "How much is my Frontier bill?",
@@ -6809,9 +6417,7 @@
       "home": "https://www.going.com/deals",
       "signIn": "https://www.going.com/login",
       "category": "travel",
-      "aliases": [
-        "scott's cheap flights"
-      ],
+      "aliases": ["scott's cheap flights"],
       "tier": "listed",
       "examples": [
         "What deals are there from my airports?",
@@ -6901,9 +6507,7 @@
       "interfaces": [],
       "home": "https://aistudio.google.com",
       "category": "developer",
-      "aliases": [
-        "ai studio"
-      ],
+      "aliases": ["ai studio"],
       "tier": "listed",
       "examples": [
         "Which API keys do I have in AI Studio?",
@@ -6922,9 +6526,7 @@
       "interfaces": [],
       "home": "https://analytics.google.com/analytics/web/",
       "category": "data",
-      "aliases": [
-        "ga4"
-      ],
+      "aliases": ["ga4"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -6943,10 +6545,7 @@
       "interfaces": [],
       "home": "https://console.cloud.google.com/",
       "category": "developer",
-      "aliases": [
-        "gcp",
-        "google cloud platform"
-      ],
+      "aliases": ["gcp", "google cloud platform"],
       "tier": "listed",
       "rank": 45,
       "examples": [
@@ -6966,9 +6565,7 @@
       "home": "https://home.google.com/",
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fhome.google.com%2F",
       "category": "home",
-      "aliases": [
-        "nest"
-      ],
+      "aliases": ["nest"],
       "tier": "listed",
       "rank": 35,
       "examples": [
@@ -7023,9 +6620,7 @@
       "home": "https://play.google.com/books",
       "homePathOnly": true,
       "category": "entertainment",
-      "aliases": [
-        "play books"
-      ],
+      "aliases": ["play books"],
       "family": "google",
       "tier": "listed",
       "examples": [
@@ -7046,9 +6641,7 @@
       "homePathOnly": true,
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fsearch.google.com%2Fsearch-console",
       "category": "data",
-      "aliases": [
-        "search console"
-      ],
+      "aliases": ["search console"],
       "tier": "listed",
       "rank": 12,
       "examples": [
@@ -7069,10 +6662,7 @@
       "category": "tasks",
       "tier": "listed",
       "rank": 20,
-      "examples": [
-        "What’s due this week?",
-        "Which tasks did I add from email?"
-      ]
+      "examples": ["What’s due this week?", "Which tasks did I add from email?"]
     },
     {
       "slug": "gopro",
@@ -7086,10 +6676,7 @@
       "signIn": "https://gopro.com/login",
       "homePathOnly": true,
       "category": "files",
-      "aliases": [
-        "gopro quik",
-        "quik"
-      ],
+      "aliases": ["gopro quik", "quik"],
       "tier": "listed",
       "examples": [
         "What videos did I upload last week?",
@@ -7146,9 +6733,7 @@
       "home": "https://app.grantcash.com",
       "signIn": "https://app.grantcash.com/login",
       "category": "money",
-      "aliases": [
-        "grant cash advance"
-      ],
+      "aliases": ["grant cash advance"],
       "tier": "listed",
       "examples": [
         "How much is my current advance?",
@@ -7205,10 +6790,7 @@
       "interfaces": [],
       "home": "https://hailuoai.video/mine",
       "category": "design",
-      "aliases": [
-        "hailuo",
-        "minimax"
-      ],
+      "aliases": ["hailuo", "minimax"],
       "tier": "listed",
       "examples": [
         "What videos did I make in Hailuo this week?",
@@ -7265,10 +6847,7 @@
       "signIn": "https://order.hardees.com/account/signup",
       "category": "food",
       "tier": "listed",
-      "examples": [
-        "How many stars do I have?",
-        "What did I order last time?"
-      ]
+      "examples": ["How many stars do I have?", "What did I order last time?"]
     },
     {
       "slug": "harvest-hosts",
@@ -7530,9 +7109,7 @@
       "home": "https://www.investors.com",
       "signIn": "https://myibd.investors.com/secure/signin.aspx",
       "category": "money",
-      "aliases": [
-        "ibd"
-      ],
+      "aliases": ["ibd"],
       "tier": "listed",
       "examples": [
         "Which stocks are on the IBD 50 today?",
@@ -7551,9 +7128,7 @@
       "interfaces": [],
       "home": "https://www.iq.com",
       "category": "entertainment",
-      "aliases": [
-        "iqiyi"
-      ],
+      "aliases": ["iqiyi"],
       "tier": "listed",
       "examples": [
         "What did I watch last?",
@@ -7609,9 +7184,7 @@
       "interfaces": [],
       "home": "https://www.jerseymikes.com/",
       "category": "food",
-      "aliases": [
-        "jersey mikes"
-      ],
+      "aliases": ["jersey mikes"],
       "tier": "listed",
       "rank": 36,
       "examples": [
@@ -7649,9 +7222,7 @@
       "interfaces": [],
       "home": "https://www.kfc.com/",
       "category": "food",
-      "aliases": [
-        "kentucky fried chicken"
-      ],
+      "aliases": ["kentucky fried chicken"],
       "tier": "listed",
       "rank": 24,
       "examples": [
@@ -7670,10 +7241,7 @@
       "interfaces": [],
       "home": "https://owners.kia.com/us/en/kia-owner-portal.html",
       "category": "cars",
-      "aliases": [
-        "kia access",
-        "kia connect"
-      ],
+      "aliases": ["kia access", "kia connect"],
       "tier": "listed",
       "examples": [
         "When is my next service due?",
@@ -7692,10 +7260,7 @@
       "interfaces": [],
       "home": "https://www.kimi.com",
       "category": "ai",
-      "aliases": [
-        "kimi ai",
-        "moonshot"
-      ],
+      "aliases": ["kimi ai", "moonshot"],
       "tier": "listed",
       "rank": 24,
       "examples": [
@@ -7754,9 +7319,7 @@
       "home": "https://www.krea.ai",
       "signIn": "https://www.krea.ai/login",
       "category": "ai",
-      "aliases": [
-        "krea ai"
-      ],
+      "aliases": ["krea ai"],
       "tier": "listed",
       "rank": 21,
       "examples": [
@@ -7776,10 +7339,7 @@
       "interfaces": [],
       "home": "https://www.kwikrewards.com",
       "category": "food",
-      "aliases": [
-        "kwik trip",
-        "kwik star"
-      ],
+      "aliases": ["kwik trip", "kwik star"],
       "tier": "listed",
       "examples": [
         "How many visits do I have?",
@@ -7798,9 +7358,7 @@
       "interfaces": [],
       "home": "https://app.leonardo.ai",
       "category": "ai",
-      "aliases": [
-        "leonardo"
-      ],
+      "aliases": ["leonardo"],
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -7820,9 +7378,7 @@
       "interfaces": [],
       "home": "https://littlecaesars.com/en-us/",
       "category": "food",
-      "aliases": [
-        "little caesars pizza"
-      ],
+      "aliases": ["little caesars pizza"],
       "tier": "listed",
       "rank": 33,
       "examples": [
@@ -7842,10 +7398,7 @@
       "home": "https://www.latimes.com",
       "signIn": "https://membership.latimes.com/",
       "category": "entertainment",
-      "aliases": [
-        "la times",
-        "latimes"
-      ],
+      "aliases": ["la times", "latimes"],
       "tier": "listed",
       "examples": [
         "What did the Times report on today?",
@@ -7864,9 +7417,7 @@
       "home": "https://my.loseit.com",
       "signIn": "https://my.loseit.com",
       "category": "life",
-      "aliases": [
-        "loseit"
-      ],
+      "aliases": ["loseit"],
       "tier": "listed",
       "examples": [
         "How many calories have I eaten today?",
@@ -7904,11 +7455,7 @@
       "interfaces": [],
       "home": "https://app.lumalabs.ai",
       "category": "design",
-      "aliases": [
-        "dream machine",
-        "luma agents",
-        "luma labs"
-      ],
+      "aliases": ["dream machine", "luma agents", "luma labs"],
       "tier": "listed",
       "examples": [
         "What videos did I generate in Dream Machine this week?",
@@ -8001,9 +7548,7 @@
       "interfaces": [],
       "home": "https://www.match.com",
       "category": "social",
-      "aliases": [
-        "match.com"
-      ],
+      "aliases": ["match.com"],
       "tier": "listed",
       "examples": [
         "Which conversations are waiting on me?",
@@ -8023,9 +7568,7 @@
       "home": "https://www.mcalistersdeli.com",
       "signIn": "https://www.mcalistersdeli.com/signin",
       "category": "food",
-      "aliases": [
-        "mcalisters"
-      ],
+      "aliases": ["mcalisters"],
       "tier": "listed",
       "examples": [
         "What did I order last time?",
@@ -8045,10 +7588,7 @@
       "home": "https://www.mcdonalds.com/us/en-us.html",
       "signIn": "https://www.mcdonalds.com/us/en-us/mymcdonalds.html",
       "category": "food",
-      "aliases": [
-        "mcdonalds",
-        "mcd"
-      ],
+      "aliases": ["mcdonalds", "mcd"],
       "tier": "listed",
       "rank": 18.33,
       "examples": [
@@ -8106,9 +7646,7 @@
       "interfaces": [],
       "home": "https://www.messenger.com/",
       "category": "mail",
-      "aliases": [
-        "facebook messenger"
-      ],
+      "aliases": ["facebook messenger"],
       "tier": "listed",
       "rank": 12,
       "examples": [
@@ -8127,11 +7665,7 @@
       "interfaces": [],
       "home": "https://adsmanager.facebook.com/adsmanager/",
       "category": "marketing",
-      "aliases": [
-        "facebook ads",
-        "instagram ads",
-        "ads manager"
-      ],
+      "aliases": ["facebook ads", "instagram ads", "ads manager"],
       "tier": "listed",
       "rank": 16,
       "examples": [
@@ -8150,10 +7684,7 @@
       "interfaces": [],
       "home": "https://www.mgmplus.com/",
       "category": "entertainment",
-      "aliases": [
-        "mgm plus",
-        "epix"
-      ],
+      "aliases": ["mgm plus", "epix"],
       "tier": "listed",
       "rank": 21,
       "examples": [
@@ -8173,10 +7704,7 @@
       "home": "https://to-do.office.com/tasks/",
       "family": "microsoft",
       "category": "tasks",
-      "aliases": [
-        "to do",
-        "microsoft todo"
-      ],
+      "aliases": ["to do", "microsoft todo"],
       "tier": "listed",
       "examples": [
         "What's on my list for today?",
@@ -8233,11 +7761,7 @@
       "interfaces": [],
       "home": "https://chat.mistral.ai",
       "category": "ai",
-      "aliases": [
-        "le chat",
-        "mistral",
-        "vibe"
-      ],
+      "aliases": ["le chat", "mistral", "vibe"],
       "tier": "listed",
       "rank": 25,
       "examples": [
@@ -8277,9 +7801,7 @@
       "home": "https://www.ms.now",
       "signIn": "https://www.ms.now/sign-in",
       "category": "entertainment",
-      "aliases": [
-        "msnbc"
-      ],
+      "aliases": ["msnbc"],
       "tier": "listed",
       "examples": [
         "When does my membership renew?",
@@ -8299,9 +7821,7 @@
       "home": "https://www.msccruisesusa.com/",
       "signIn": "https://www.msccruisesusa.com/my-msc/azure-pages/azure-login",
       "category": "travel",
-      "aliases": [
-        "msc"
-      ],
+      "aliases": ["msc"],
       "tier": "listed",
       "examples": [
         "When does my cruise leave?",
@@ -8320,9 +7840,7 @@
       "interfaces": [],
       "home": "https://mybmw.bmwusa.com",
       "category": "cars",
-      "aliases": [
-        "bmw"
-      ],
+      "aliases": ["bmw"],
       "tier": "listed",
       "examples": [
         "What service is due on my BMW?",
@@ -8342,10 +7860,7 @@
       "home": "https://my-drama.com",
       "category": "entertainment",
       "tier": "listed",
-      "examples": [
-        "Which series am I watching?",
-        "Is my subscription active?"
-      ]
+      "examples": ["Which series am I watching?", "Is my subscription active?"]
     },
     {
       "slug": "myheritage",
@@ -8432,11 +7947,7 @@
       "interfaces": [],
       "home": "https://my.norton.com",
       "category": "life",
-      "aliases": [
-        "lifelock",
-        "norton lifelock",
-        "norton 360"
-      ],
+      "aliases": ["lifelock", "norton lifelock", "norton 360"],
       "tier": "listed",
       "examples": [
         "Do I have any new LifeLock alerts?",
@@ -8474,9 +7985,7 @@
       "home": "https://play.nugs.net",
       "signIn": "https://account.nugs.net/",
       "category": "entertainment",
-      "aliases": [
-        "nugs.net"
-      ],
+      "aliases": ["nugs.net"],
       "tier": "listed",
       "examples": [
         "What shows have I saved?",
@@ -8496,9 +8005,7 @@
       "home": "https://www.okcupid.com",
       "signIn": "https://www.okcupid.com/login",
       "category": "social",
-      "aliases": [
-        "okc"
-      ],
+      "aliases": ["okc"],
       "tier": "listed",
       "examples": [
         "Who liked me this week?",
@@ -8537,10 +8044,7 @@
       "home": "https://www.on.com/en-us/",
       "signIn": "https://www.on.com/en-us/login",
       "category": "shopping",
-      "aliases": [
-        "on running",
-        "on cloud"
-      ],
+      "aliases": ["on running", "on cloud"],
       "tier": "listed",
       "examples": [
         "Where is my order?",
@@ -8559,9 +8063,7 @@
       "interfaces": [],
       "home": "https://www.onenote.com",
       "category": "notes",
-      "aliases": [
-        "microsoft onenote"
-      ],
+      "aliases": ["microsoft onenote"],
       "family": "microsoft",
       "tier": "listed",
       "rank": 11.5,
@@ -8602,10 +8104,7 @@
       "home": "https://webmap.onxmaps.com/hunt",
       "signIn": "https://webmap.onxmaps.com/hunt/login",
       "category": "life",
-      "aliases": [
-        "onx",
-        "onx maps"
-      ],
+      "aliases": ["onx", "onx maps"],
       "tier": "listed",
       "examples": [
         "What waypoints have I saved?",
@@ -8644,10 +8143,7 @@
       "home": "https://platform.openai.com",
       "signIn": "https://platform.openai.com/login",
       "category": "developer",
-      "aliases": [
-        "openai api",
-        "openai platform"
-      ],
+      "aliases": ["openai api", "openai platform"],
       "tier": "listed",
       "examples": [
         "How much did I spend on the OpenAI API this month?",
@@ -8686,9 +8182,7 @@
       "home": "https://ofw.ourfamilywizard.com",
       "signIn": "https://ofw.ourfamilywizard.com/ofw/login.form",
       "category": "life",
-      "aliases": [
-        "ofw"
-      ],
+      "aliases": ["ofw"],
       "tier": "listed",
       "examples": [
         "What did my co-parent message me this week?",
@@ -8744,9 +8238,7 @@
       "interfaces": [],
       "home": "https://www.pandaexpress.com/",
       "category": "food",
-      "aliases": [
-        "panda"
-      ],
+      "aliases": ["panda"],
       "tier": "listed",
       "rank": 26,
       "examples": [
@@ -8821,10 +8313,7 @@
       "category": "money",
       "tier": "listed",
       "rank": 88,
-      "examples": [
-        "What was my last paycheck?",
-        "How much time off do I have?"
-      ]
+      "examples": ["What was my last paycheck?", "How much time off do I have?"]
     },
     {
       "slug": "paylocity",
@@ -8839,10 +8328,7 @@
       "category": "money",
       "tier": "listed",
       "rank": 88,
-      "examples": [
-        "What was my last paycheck?",
-        "How much time off do I have?"
-      ]
+      "examples": ["What was my last paycheck?", "How much time off do I have?"]
     },
     {
       "slug": "philo",
@@ -8967,9 +8453,7 @@
       "home": "https://www.pof.com",
       "signIn": "https://www.pof.com/login/",
       "category": "social",
-      "aliases": [
-        "pof"
-      ],
+      "aliases": ["pof"],
       "tier": "listed",
       "rank": 18.33,
       "examples": [
@@ -9174,9 +8658,7 @@
       "interfaces": [],
       "home": "https://www.psacard.com/myaccount",
       "category": "shopping",
-      "aliases": [
-        "psa card"
-      ],
+      "aliases": ["psa card"],
       "tier": "listed",
       "examples": [
         "Where is my submission?",
@@ -9270,10 +8752,7 @@
       "interfaces": [],
       "home": "https://simplifi.quicken.com",
       "category": "money",
-      "aliases": [
-        "quicken",
-        "simplifi"
-      ],
+      "aliases": ["quicken", "simplifi"],
       "tier": "listed",
       "examples": [
         "How much have I spent this month?",
@@ -9311,10 +8790,7 @@
       "home": "https://chat.qwen.ai",
       "signIn": "https://chat.qwen.ai/auth",
       "category": "ai",
-      "aliases": [
-        "qwen chat",
-        "tongyi"
-      ],
+      "aliases": ["qwen chat", "tongyi"],
       "tier": "listed",
       "rank": 26,
       "examples": [
@@ -9333,10 +8809,7 @@
       "interfaces": [],
       "home": "https://www.raisingcanes.com/",
       "category": "food",
-      "aliases": [
-        "raising canes",
-        "canes"
-      ],
+      "aliases": ["raising canes", "canes"],
       "tier": "listed",
       "rank": 37,
       "examples": [
@@ -9375,9 +8848,7 @@
       "home": "https://www.redcrossblood.org",
       "signIn": "https://www.redcrossblood.org/account-login.html",
       "category": "life",
-      "aliases": [
-        "red cross blood"
-      ],
+      "aliases": ["red cross blood"],
       "tier": "listed",
       "examples": [
         "When is my next donation appointment?",
@@ -9416,9 +8887,7 @@
       "home": "https://www.regmovies.com",
       "signIn": "https://www.regmovies.com/login",
       "category": "entertainment",
-      "aliases": [
-        "regal cinemas"
-      ],
+      "aliases": ["regal cinemas"],
       "tier": "listed",
       "examples": [
         "How many Crown Club credits do I have?",
@@ -9438,9 +8907,7 @@
       "home": "https://www.rentcafe.com",
       "signIn": "https://www.rentcafe.com/login",
       "category": "home",
-      "aliases": [
-        "rentcafe resident"
-      ],
+      "aliases": ["rentcafe resident"],
       "tier": "listed",
       "examples": [
         "When is rent due?",
@@ -9459,9 +8926,7 @@
       "interfaces": [],
       "home": "https://residentportal.com/rp-app/",
       "category": "home",
-      "aliases": [
-        "entrata"
-      ],
+      "aliases": ["entrata"],
       "tier": "listed",
       "examples": [
         "How much rent do I owe?",
@@ -9535,9 +9000,7 @@
       "home": "https://tripwizard.rvlife.com",
       "signIn": "https://trips.rvlife.com/",
       "category": "travel",
-      "aliases": [
-        "rv trip wizard"
-      ],
+      "aliases": ["rv trip wizard"],
       "tier": "listed",
       "examples": [
         "What trips have I planned?",
@@ -9611,16 +9074,10 @@
       "interfaces": [],
       "home": "https://shop.com/",
       "category": "shopping",
-      "aliases": [
-        "shop app",
-        "shop pay"
-      ],
+      "aliases": ["shop app", "shop pay"],
       "tier": "listed",
       "rank": 20,
-      "examples": [
-        "Where are my packages?",
-        "What did I order last month?"
-      ]
+      "examples": ["Where are my packages?", "What did I order last month?"]
     },
     {
       "slug": "sixt",
@@ -9670,10 +9127,7 @@
       "interfaces": [],
       "home": "https://ourskylight.com",
       "category": "calendar",
-      "aliases": [
-        "skylight calendar",
-        "skylight frame"
-      ],
+      "aliases": ["skylight calendar", "skylight frame"],
       "tier": "listed",
       "examples": [
         "What's on the family calendar this week?",
@@ -9728,9 +9182,7 @@
       "interfaces": [],
       "home": "https://my.smartthings.com/",
       "category": "home",
-      "aliases": [
-        "samsung smartthings"
-      ],
+      "aliases": ["samsung smartthings"],
       "tier": "listed",
       "rank": 35,
       "examples": [
@@ -9864,10 +9316,7 @@
       "category": "entertainment",
       "tier": "listed",
       "rank": 21,
-      "examples": [
-        "What’s on my list?",
-        "When does my subscription renew?"
-      ]
+      "examples": ["What’s on my list?", "When does my subscription renew?"]
     },
     {
       "slug": "surfline",
@@ -10024,9 +9473,7 @@
       "interfaces": [],
       "home": "https://www.desmos.com",
       "category": "life",
-      "aliases": [
-        "desmos graphing calculator"
-      ],
+      "aliases": ["desmos graphing calculator"],
       "tier": "listed",
       "rank": 42,
       "examples": [
@@ -10085,11 +9532,7 @@
       "interfaces": [],
       "home": "https://www.dickssportinggoods.com",
       "category": "shopping",
-      "aliases": [
-        "dicks",
-        "dick's",
-        "scorecard"
-      ],
+      "aliases": ["dicks", "dick's", "scorecard"],
       "tier": "listed",
       "rank": 85,
       "examples": [
@@ -10109,9 +9552,7 @@
       "interfaces": [],
       "home": "https://www.directv.com",
       "category": "home",
-      "aliases": [
-        "directv stream"
-      ],
+      "aliases": ["directv stream"],
       "tier": "listed",
       "rank": 16,
       "examples": [
@@ -10151,9 +9592,7 @@
       "home": "https://discord.com/channels/@me",
       "signIn": "https://discord.com/login",
       "category": "social",
-      "aliases": [
-        "discordapp"
-      ],
+      "aliases": ["discordapp"],
       "tier": "listed",
       "rank": 17,
       "examples": [
@@ -10192,9 +9631,7 @@
       "interfaces": [],
       "home": "https://www.disneyplus.com",
       "category": "entertainment",
-      "aliases": [
-        "disney plus"
-      ],
+      "aliases": ["disney plus"],
       "tier": "listed",
       "rank": 14,
       "examples": [
@@ -10215,9 +9652,7 @@
       "home": "https://www.disneystore.com",
       "signIn": "https://www.disneystore.com/account",
       "category": "shopping",
-      "aliases": [
-        "shop disney"
-      ],
+      "aliases": ["shop disney"],
       "tier": "listed",
       "rank": 90,
       "examples": [
@@ -10270,9 +9705,7 @@
       "interfaces": [],
       "home": "https://www.docusign.com",
       "category": "notes",
-      "aliases": [
-        "docu sign"
-      ],
+      "aliases": ["docu sign"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -10293,9 +9726,7 @@
       "home": "https://www.dollargeneral.com",
       "signIn": "https://www.dollargeneral.com/sign-in",
       "category": "shopping",
-      "aliases": [
-        "dg"
-      ],
+      "aliases": ["dg"],
       "tier": "listed",
       "rank": 22,
       "examples": [
@@ -10334,9 +9765,7 @@
       "interfaces": [],
       "home": "https://www.dominos.com",
       "category": "food",
-      "aliases": [
-        "dominos pizza"
-      ],
+      "aliases": ["dominos pizza"],
       "tier": "listed",
       "rank": 25,
       "examples": [
@@ -10356,9 +9785,7 @@
       "interfaces": [],
       "home": "https://www.doordash.com",
       "category": "food",
-      "aliases": [
-        "door dash"
-      ],
+      "aliases": ["door dash"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -10416,9 +9843,7 @@
           "auth": "none"
         }
       ],
-      "macBundleIds": [
-        "com.jgraph.drawio.desktop"
-      ],
+      "macBundleIds": ["com.jgraph.drawio.desktop"],
       "category": "design",
       "tier": "listed",
       "rank": 800,
@@ -10454,9 +9879,7 @@
           }
         }
       ],
-      "macBundleIds": [
-        "com.getdropbox.dropbox"
-      ],
+      "macBundleIds": ["com.getdropbox.dropbox"],
       "home": "https://www.dropbox.com/home",
       "category": "files",
       "tier": "featured",
@@ -10492,9 +9915,7 @@
       "interfaces": [],
       "home": "https://www.dunkindonuts.com",
       "category": "food",
-      "aliases": [
-        "dunkin donuts"
-      ],
+      "aliases": ["dunkin donuts"],
       "tier": "listed",
       "rank": 27,
       "examples": [
@@ -10533,9 +9954,7 @@
       "interfaces": [],
       "home": "https://www.ea.com",
       "category": "games",
-      "aliases": [
-        "electronic arts"
-      ],
+      "aliases": ["electronic arts"],
       "tier": "listed",
       "rank": 17,
       "examples": [
@@ -10594,9 +10013,7 @@
       "registryName": "io.elevenlabs/mcp",
       "home": "https://elevenlabs.io/app",
       "rank": 108,
-      "examples": [
-        "How many credits do I have left this month?"
-      ],
+      "examples": ["How many credits do I have left this month?"],
       "signIn": "https://elevenlabs.io/app/sign-in"
     },
     {
@@ -10611,10 +10028,7 @@
       "home": "https://www.empower.com",
       "signIn": "https://participant.empower-retirement.com/participant/#/login?accu=Empower",
       "category": "money",
-      "aliases": [
-        "empower retirement",
-        "personal capital"
-      ],
+      "aliases": ["empower retirement", "personal capital"],
       "tier": "listed",
       "rank": 59,
       "examples": [
@@ -10635,10 +10049,7 @@
       "home": "https://www.enterprise.com",
       "signIn": "https://www.enterprise.com/en/emerald-login.html",
       "category": "travel",
-      "aliases": [
-        "enterprise",
-        "enterprise plus"
-      ],
+      "aliases": ["enterprise", "enterprise plus"],
       "tier": "listed",
       "rank": 38,
       "examples": [
@@ -10659,10 +10070,7 @@
       "home": "https://store.epicgames.com",
       "signIn": "https://www.epicgames.com/id/login",
       "category": "games",
-      "aliases": [
-        "epic",
-        "epic games store"
-      ],
+      "aliases": ["epic", "epic games store"],
       "tier": "listed",
       "rank": 16,
       "examples": [
@@ -10721,10 +10129,7 @@
       "interfaces": [],
       "home": "https://us.etrade.com",
       "category": "money",
-      "aliases": [
-        "e trade",
-        "etrade"
-      ],
+      "aliases": ["e trade", "etrade"],
       "tier": "listed",
       "rank": 55,
       "examples": [
@@ -10746,10 +10151,7 @@
       "category": "shopping",
       "tier": "listed",
       "rank": 15,
-      "examples": [
-        "Where are my recent orders?",
-        "What's in my favorites?"
-      ],
+      "examples": ["Where are my recent orders?", "What's in my favorites?"],
       "signIn": "https://www.etsy.com/signin"
     },
     {
@@ -10794,15 +10196,11 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.evernote.Evernote"
-      ],
+      "macBundleIds": ["com.evernote.Evernote"],
       "category": "notes",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "What did I save this week?"
-      ],
+      "examples": ["What did I save this week?"],
       "home": "https://www.evernote.com/client/web",
       "docsUrl": "https://dev.evernote.com/mcp/faq"
     },
@@ -10999,9 +10397,7 @@
       "home": "https://www.facebook.com",
       "signIn": "https://www.facebook.com/login/",
       "category": "social",
-      "aliases": [
-        "fb"
-      ],
+      "aliases": ["fb"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -11135,9 +10531,7 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "com.flexibits.fantastical2.mac"
-      ],
+      "macBundleIds": ["com.flexibits.fantastical2.mac"],
       "docsUrl": "https://flexibits.com/fantastical/help/fantastical-mcp-server-in-app",
       "category": "calendar",
       "tier": "listed"
@@ -11164,9 +10558,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.fastmail.mac.Fastmail"
-      ],
+      "macBundleIds": ["com.fastmail.mac.Fastmail"],
       "category": "mail",
       "tier": "listed",
       "rank": 800,
@@ -11199,9 +10591,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "video.fathom.electron"
-      ],
+      "macBundleIds": ["video.fathom.electron"],
       "home": "https://fathom.video/home",
       "category": "calendar",
       "tier": "listed",
@@ -11223,10 +10613,7 @@
       "interfaces": [],
       "home": "https://www.fedex.com",
       "category": "home",
-      "aliases": [
-        "fedex ground",
-        "fedex express"
-      ],
+      "aliases": ["fedex ground", "fedex express"],
       "tier": "listed",
       "rank": 31,
       "examples": [
@@ -11265,9 +10652,7 @@
       "interfaces": [],
       "home": "https://digital.fidelity.com",
       "category": "money",
-      "aliases": [
-        "fidelity investments"
-      ],
+      "aliases": ["fidelity investments"],
       "tier": "listed",
       "rank": 50,
       "examples": [
@@ -11287,10 +10672,7 @@
       "interfaces": [],
       "home": "https://www.53.com",
       "category": "money",
-      "aliases": [
-        "fifth third",
-        "53"
-      ],
+      "aliases": ["fifth third", "53"],
       "tier": "listed",
       "rank": 23,
       "examples": [
@@ -11350,10 +10732,7 @@
                 },
                 {
                   "text": "Switch to Dev Mode",
-                  "keys": [
-                    "⇧",
-                    "D"
-                  ]
+                  "keys": ["⇧", "D"]
                 },
                 {
                   "text": "Click Enable desktop MCP server",
@@ -11370,9 +10749,7 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "com.figma.Desktop"
-      ],
+      "macBundleIds": ["com.figma.Desktop"],
       "home": "https://www.figma.com/files",
       "category": "design",
       "tier": "featured",
@@ -11392,9 +10769,7 @@
       "interfaces": [],
       "home": "https://www.findagrave.com",
       "category": "life",
-      "aliases": [
-        "findagrave"
-      ],
+      "aliases": ["findagrave"],
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -11497,9 +10872,7 @@
       "interfaces": [],
       "home": "https://www.fiverr.com",
       "category": "sales",
-      "aliases": [
-        "fiver"
-      ],
+      "aliases": ["fiver"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -11558,9 +10931,7 @@
       "interfaces": [],
       "home": "https://www.flightradar24.com",
       "category": "travel",
-      "aliases": [
-        "fr24"
-      ],
+      "aliases": ["fr24"],
       "tier": "listed",
       "rank": 52,
       "examples": [
@@ -11580,10 +10951,7 @@
       "interfaces": [],
       "home": "https://www.footlocker.com",
       "category": "shopping",
-      "aliases": [
-        "footlocker",
-        "flx"
-      ],
+      "aliases": ["footlocker", "flx"],
       "tier": "listed",
       "rank": 64,
       "examples": [
@@ -11603,10 +10971,7 @@
       "interfaces": [],
       "home": "https://www.ford.com",
       "category": "cars",
-      "aliases": [
-        "ford pass",
-        "fordpass"
-      ],
+      "aliases": ["ford pass", "fordpass"],
       "tier": "listed",
       "rank": 15,
       "examples": [
@@ -11626,9 +10991,7 @@
       "interfaces": [],
       "home": "https://www.fox.com",
       "category": "entertainment",
-      "aliases": [
-        "fox one"
-      ],
+      "aliases": ["fox one"],
       "tier": "listed",
       "rank": 24,
       "examples": [
@@ -11648,10 +11011,7 @@
       "interfaces": [],
       "home": "https://www.fpl.com",
       "category": "home",
-      "aliases": [
-        "fpl",
-        "florida power and light"
-      ],
+      "aliases": ["fpl", "florida power and light"],
       "tier": "listed",
       "rank": 40,
       "examples": [
@@ -11682,9 +11042,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.framer.electron"
-      ],
+      "macBundleIds": ["com.framer.electron"],
       "category": "stores",
       "tier": "listed",
       "rank": 800,
@@ -11719,9 +11077,7 @@
           "keySteps": "An admin opens API Tokens, creates a token with access to resources, and copies it; it is shown once."
         }
       ],
-      "macBundleIds": [
-        "com.frontapp.Front"
-      ],
+      "macBundleIds": ["com.frontapp.Front"],
       "docsUrl": "https://dev.frontapp.com/reference/introduction",
       "home": "https://app.frontapp.com",
       "apiGuide": {
@@ -11749,9 +11105,7 @@
       "interfaces": [],
       "home": "https://www.flyfrontier.com",
       "category": "travel",
-      "aliases": [
-        "frontier"
-      ],
+      "aliases": ["frontier"],
       "tier": "listed",
       "rank": 25,
       "examples": [
@@ -11771,10 +11125,7 @@
       "interfaces": [],
       "home": "https://www.fubo.tv",
       "category": "entertainment",
-      "aliases": [
-        "fubo",
-        "fubotv"
-      ],
+      "aliases": ["fubo", "fubotv"],
       "tier": "listed",
       "rank": 26,
       "examples": [
@@ -11813,10 +11164,7 @@
       "interfaces": [],
       "home": "https://web.gc.com",
       "category": "life",
-      "aliases": [
-        "gc",
-        "game changer"
-      ],
+      "aliases": ["gc", "game changer"],
       "tier": "listed",
       "rank": 23,
       "examples": [
@@ -11874,9 +11222,7 @@
       "category": "notes",
       "tier": "listed",
       "rank": 21,
-      "examples": [
-        "What decks have I made?"
-      ],
+      "examples": ["What decks have I made?"],
       "home": "https://gamma.app"
     },
     {
@@ -11890,9 +11236,7 @@
       "interfaces": [],
       "home": "https://www.gap.com",
       "category": "shopping",
-      "aliases": [
-        "gap inc"
-      ],
+      "aliases": ["gap inc"],
       "tier": "listed",
       "rank": 55,
       "examples": [
@@ -11913,10 +11257,7 @@
       "home": "https://connect.garmin.com",
       "signIn": "https://www.garmin.com/en-US/account/",
       "category": "life",
-      "aliases": [
-        "garmin connect",
-        "navionics"
-      ],
+      "aliases": ["garmin connect", "navionics"],
       "tier": "listed",
       "rank": 29,
       "examples": [
@@ -11936,9 +11277,7 @@
       "interfaces": [],
       "home": "https://www.gasbuddy.com",
       "category": "cars",
-      "aliases": [
-        "gas buddy"
-      ],
+      "aliases": ["gas buddy"],
       "tier": "listed",
       "rank": 22,
       "examples": [
@@ -11971,23 +11310,15 @@
       "name": "Gemini",
       "tagline": "Chats and Gems.",
       "benefit": "search your past chats",
-      "examples": [
-        "Find an old Gemini chat",
-        "Back up all my Gemini chats"
-      ],
+      "examples": ["Find an old Gemini chat", "Back up all my Gemini chats"],
       "description": "Work in your Gemini account on Google's site: find and read past chats, export them, and use your Gems.",
       "domain": "gemini.google.com",
       "authMethods": [],
       "interfaces": [],
-      "macBundleIds": [
-        "com.google.GeminiMacOS"
-      ],
+      "macBundleIds": ["com.google.GeminiMacOS"],
       "home": "https://gemini.google.com",
       "category": "ai",
-      "aliases": [
-        "google gemini",
-        "bard"
-      ],
+      "aliases": ["google gemini", "bard"],
       "tier": "featured",
       "rank": 5,
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https://gemini.google.com/app",
@@ -12059,9 +11390,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.github.GitHubClient"
-      ],
+      "macBundleIds": ["com.github.GitHubClient"],
       "docsUrl": "https://docs.github.com",
       "home": "https://github.com",
       "apiGuide": {
@@ -12070,10 +11399,7 @@
         "test": "/user"
       },
       "category": "developer",
-      "aliases": [
-        "gh",
-        "github copilot"
-      ],
+      "aliases": ["gh", "github copilot"],
       "tier": "listed",
       "rank": 104,
       "registryName": "io.github.github/github-mcp-server"
@@ -12202,9 +11528,7 @@
         }
       ],
       "category": "mail",
-      "aliases": [
-        "google mail"
-      ],
+      "aliases": ["google mail"],
       "family": "google",
       "tier": "featured",
       "rank": 2,
@@ -12316,9 +11640,7 @@
         }
       ],
       "category": "calendar",
-      "aliases": [
-        "gcal"
-      ],
+      "aliases": ["gcal"],
       "family": "google",
       "tier": "featured",
       "rank": 3,
@@ -12439,9 +11761,7 @@
           }
         }
       ],
-      "macBundleIds": [
-        "com.google.drivefs"
-      ],
+      "macBundleIds": ["com.google.drivefs"],
       "category": "files",
       "family": "google",
       "tier": "featured",
@@ -12499,9 +11819,7 @@
       "interfaces": [],
       "home": "https://photos.google.com",
       "category": "files",
-      "aliases": [
-        "photos"
-      ],
+      "aliases": ["photos"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -12643,9 +11961,7 @@
       "home": "https://voice.google.com/u/0/calls",
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fvoice.google.com%2Fu%2F0%2Fcalls",
       "category": "mail",
-      "aliases": [
-        "google voicemail"
-      ],
+      "aliases": ["google voicemail"],
       "tier": "listed",
       "rank": 14,
       "examples": [
@@ -12732,9 +12048,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.granola.app"
-      ],
+      "macBundleIds": ["com.granola.app"],
       "category": "calendar",
       "tier": "listed",
       "rank": 23,
@@ -12811,11 +12125,7 @@
       "interfaces": [],
       "home": "https://grok.com",
       "category": "ai",
-      "aliases": [
-        "xai",
-        "cursor",
-        "grok build"
-      ],
+      "aliases": ["xai", "cursor", "grok build"],
       "tier": "featured",
       "rank": 40,
       "signIn": "https://grok.com/sign-in"
@@ -12907,9 +12217,7 @@
       "interfaces": [],
       "home": "https://www.heb.com",
       "category": "food",
-      "aliases": [
-        "heb"
-      ],
+      "aliases": ["heb"],
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -12963,10 +12271,7 @@
       "home": "https://www.hbomax.com",
       "signIn": "https://auth.hbomax.com/login?flow=login",
       "category": "entertainment",
-      "aliases": [
-        "max",
-        "hbo"
-      ],
+      "aliases": ["max", "hbo"],
       "tier": "listed",
       "rank": 15,
       "examples": [
@@ -13037,10 +12342,7 @@
       "interfaces": [],
       "home": "https://www.hertz.com",
       "category": "travel",
-      "aliases": [
-        "hertz rental",
-        "gold plus rewards"
-      ],
+      "aliases": ["hertz rental", "gold plus rewards"],
       "tier": "listed",
       "rank": 37,
       "examples": [
@@ -13091,9 +12393,7 @@
       "interfaces": [],
       "home": "https://www.hilton.com",
       "category": "travel",
-      "aliases": [
-        "hilton honors"
-      ],
+      "aliases": ["hilton honors"],
       "tier": "listed",
       "rank": 30,
       "examples": [
@@ -13113,10 +12413,7 @@
       "interfaces": [],
       "home": "https://www2.hm.com/en_us/index.html",
       "category": "shopping",
-      "aliases": [
-        "h and m",
-        "h&m"
-      ],
+      "aliases": ["h and m", "h&m"],
       "tier": "listed",
       "rank": 56,
       "examples": [
@@ -13136,9 +12433,7 @@
       "interfaces": [],
       "home": "https://www.hollisterco.com",
       "category": "shopping",
-      "aliases": [
-        "hollister co"
-      ],
+      "aliases": ["hollister co"],
       "tier": "listed",
       "rank": 67,
       "examples": [
@@ -13165,9 +12460,7 @@
         "What have I bought this year?",
         "What's on my lists?"
       ],
-      "aliases": [
-        "home depot"
-      ],
+      "aliases": ["home depot"],
       "signIn": "https://www.homedepot.com/auth/view/signin"
     },
     {
@@ -13200,11 +12493,7 @@
       "interfaces": [],
       "home": "https://mygarage.honda.com",
       "category": "cars",
-      "aliases": [
-        "honda owners",
-        "mygarage",
-        "hondalink"
-      ],
+      "aliases": ["honda owners", "mygarage", "hondalink"],
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -13224,9 +12513,7 @@
       "interfaces": [],
       "home": "https://www.hoopladigital.com",
       "category": "entertainment",
-      "aliases": [
-        "hoopla digital"
-      ],
+      "aliases": ["hoopla digital"],
       "tier": "listed",
       "rank": 61,
       "examples": [
@@ -13246,9 +12533,7 @@
       "interfaces": [],
       "home": "https://www.hotels.com",
       "category": "travel",
-      "aliases": [
-        "hotels"
-      ],
+      "aliases": ["hotels"],
       "tier": "listed",
       "rank": 16,
       "examples": [
@@ -13287,10 +12572,7 @@
       "interfaces": [],
       "home": "https://www.hrblock.com",
       "category": "money",
-      "aliases": [
-        "hr block",
-        "h and r block"
-      ],
+      "aliases": ["hr block", "h and r block"],
       "tier": "listed",
       "rank": 82,
       "examples": [
@@ -13310,9 +12592,7 @@
       "interfaces": [],
       "home": "https://www.hsn.com",
       "category": "shopping",
-      "aliases": [
-        "home shopping network"
-      ],
+      "aliases": ["home shopping network"],
       "tier": "listed",
       "rank": 95,
       "examples": [
@@ -13391,9 +12671,7 @@
         }
       ],
       "category": "developer",
-      "aliases": [
-        "huggingface"
-      ],
+      "aliases": ["huggingface"],
       "tier": "listed",
       "rank": 71,
       "registryName": "co.huggingface/hf-mcp-server"
@@ -13428,9 +12706,7 @@
       "interfaces": [],
       "home": "https://www.humblebundle.com",
       "category": "games",
-      "aliases": [
-        "humble"
-      ],
+      "aliases": ["humble"],
       "tier": "listed",
       "rank": 20,
       "examples": [
@@ -13450,9 +12726,7 @@
       "interfaces": [],
       "home": "https://onlinebanking.huntington.com",
       "category": "money",
-      "aliases": [
-        "huntington"
-      ],
+      "aliases": ["huntington"],
       "tier": "listed",
       "rank": 27,
       "examples": [
@@ -13472,9 +12746,7 @@
       "interfaces": [],
       "home": "https://www.hyatt.com",
       "category": "travel",
-      "aliases": [
-        "world of hyatt"
-      ],
+      "aliases": ["world of hyatt"],
       "tier": "listed",
       "rank": 32,
       "examples": [
@@ -13494,11 +12766,7 @@
       "interfaces": [],
       "home": "https://www.icloud.com",
       "category": "files",
-      "aliases": [
-        "apple icloud",
-        "icloud drive",
-        "apple invites"
-      ],
+      "aliases": ["apple icloud", "icloud drive", "apple invites"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -13554,9 +12822,7 @@
       "interfaces": [],
       "home": "https://www.iheart.com",
       "category": "entertainment",
-      "aliases": [
-        "iheartradio"
-      ],
+      "aliases": ["iheartradio"],
       "tier": "listed",
       "rank": 43,
       "examples": [
@@ -13576,10 +12842,7 @@
       "interfaces": [],
       "home": "https://www.ihg.com",
       "category": "travel",
-      "aliases": [
-        "ihg one rewards",
-        "holiday inn"
-      ],
+      "aliases": ["ihg one rewards", "holiday inn"],
       "tier": "listed",
       "rank": 31,
       "examples": [
@@ -13601,10 +12864,7 @@
       "category": "shopping",
       "tier": "listed",
       "rank": 41,
-      "examples": [
-        "When is my delivery?",
-        "What's on my shopping list?"
-      ],
+      "examples": ["When is my delivery?", "What's on my shopping list?"],
       "signIn": "https://www.ikea.com/us/en/profile/login/"
     },
     {
@@ -13650,9 +12910,7 @@
       ],
       "home": "https://app.incident.io",
       "category": "developer",
-      "aliases": [
-        "incident.io"
-      ],
+      "aliases": ["incident.io"],
       "tier": "listed",
       "rank": 146,
       "examples": [
@@ -13724,10 +12982,7 @@
       "home": "https://www.instagram.com/",
       "signIn": "https://www.instagram.com/accounts/login/",
       "category": "social",
-      "aliases": [
-        "insta",
-        "ig"
-      ],
+      "aliases": ["insta", "ig"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -13812,10 +13067,7 @@
       "interfaces": [],
       "home": "https://archive.org",
       "category": "entertainment",
-      "aliases": [
-        "archive",
-        "wayback machine"
-      ],
+      "aliases": ["archive", "wayback machine"],
       "tier": "listed",
       "rank": 64,
       "examples": [
@@ -13854,9 +13106,7 @@
       "interfaces": [],
       "home": "https://itch.io",
       "category": "games",
-      "aliases": [
-        "itch"
-      ],
+      "aliases": ["itch"],
       "tier": "listed",
       "rank": 21,
       "examples": [
@@ -13908,10 +13158,7 @@
       "interfaces": [],
       "home": "https://www.jcpenney.com",
       "category": "shopping",
-      "aliases": [
-        "jc penney",
-        "jcp"
-      ],
+      "aliases": ["jc penney", "jcp"],
       "tier": "listed",
       "rank": 49,
       "examples": [
@@ -13931,9 +13178,7 @@
       "interfaces": [],
       "home": "https://www.jetblue.com",
       "category": "travel",
-      "aliases": [
-        "trueblue"
-      ],
+      "aliases": ["trueblue"],
       "tier": "listed",
       "rank": 24,
       "examples": [
@@ -13953,9 +13198,7 @@
       "interfaces": [],
       "home": "https://www.jimmyjohns.com",
       "category": "food",
-      "aliases": [
-        "jimmy johns"
-      ],
+      "aliases": ["jimmy johns"],
       "tier": "listed",
       "rank": 36,
       "examples": [
@@ -14007,9 +13250,7 @@
       "interfaces": [],
       "home": "https://create.kahoot.it/",
       "category": "life",
-      "aliases": [
-        "kahoot"
-      ],
+      "aliases": ["kahoot"],
       "tier": "listed",
       "rank": 40,
       "examples": [
@@ -14062,9 +13303,7 @@
       "interfaces": [],
       "home": "https://www.kayak.com",
       "category": "travel",
-      "aliases": [
-        "kayak travel"
-      ],
+      "aliases": ["kayak travel"],
       "tier": "listed",
       "rank": 14,
       "examples": [
@@ -14084,9 +13323,7 @@
       "interfaces": [],
       "home": "https://ibx.key.com",
       "category": "money",
-      "aliases": [
-        "key bank"
-      ],
+      "aliases": ["key bank"],
       "tier": "listed",
       "rank": 28,
       "examples": [
@@ -14106,9 +13343,7 @@
       "interfaces": [],
       "home": "https://www.khanacademy.org",
       "category": "life",
-      "aliases": [
-        "khan"
-      ],
+      "aliases": ["khan"],
       "tier": "listed",
       "rank": 36,
       "examples": [
@@ -14128,9 +13363,7 @@
       "interfaces": [],
       "home": "https://kick.com/",
       "category": "entertainment",
-      "aliases": [
-        "kick streaming"
-      ],
+      "aliases": ["kick streaming"],
       "tier": "listed",
       "rank": 35,
       "examples": [
@@ -14168,10 +13401,7 @@
       "interfaces": [],
       "home": "https://read.amazon.com/kindle-library",
       "category": "entertainment",
-      "aliases": [
-        "kindle cloud reader",
-        "amazon kindle"
-      ],
+      "aliases": ["kindle cloud reader", "amazon kindle"],
       "tier": "listed",
       "rank": 59,
       "examples": [
@@ -14210,9 +13440,7 @@
         "Which broadcasts got the most clicks?",
         "How many subscribers joined this month?"
       ],
-      "aliases": [
-        "convertkit"
-      ],
+      "aliases": ["convertkit"],
       "home": "https://app.kit.com"
     },
     {
@@ -14233,9 +13461,7 @@
       ],
       "home": "https://www.kiwi.com",
       "category": "travel",
-      "aliases": [
-        "kiwi.com"
-      ],
+      "aliases": ["kiwi.com"],
       "tier": "listed",
       "rank": 76
     },
@@ -14301,9 +13527,7 @@
       "interfaces": [],
       "home": "https://kling.ai/app/",
       "category": "design",
-      "aliases": [
-        "kling"
-      ],
+      "aliases": ["kling"],
       "tier": "listed",
       "rank": 36,
       "examples": [
@@ -14322,9 +13546,7 @@
       "interfaces": [],
       "home": "https://www.kohls.com",
       "category": "shopping",
-      "aliases": [
-        "kohls cash"
-      ],
+      "aliases": ["kohls cash"],
       "tier": "listed",
       "rank": 46,
       "examples": [
@@ -14355,9 +13577,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "ai.krisp.krispMac"
-      ],
+      "macBundleIds": ["ai.krisp.krispMac"],
       "category": "calendar",
       "tier": "listed",
       "rank": 800,
@@ -14398,9 +13618,7 @@
       "interfaces": [],
       "home": "https://olb.lmcu.org",
       "category": "money",
-      "aliases": [
-        "lmcu"
-      ],
+      "aliases": ["lmcu"],
       "tier": "listed",
       "rank": 35,
       "examples": [
@@ -14420,9 +13638,7 @@
       "interfaces": [],
       "home": "https://www.landsend.com",
       "category": "shopping",
-      "aliases": [
-        "landsend"
-      ],
+      "aliases": ["landsend"],
       "tier": "listed",
       "rank": 68,
       "examples": [
@@ -14442,10 +13658,7 @@
       "interfaces": [],
       "home": "https://www.lego.com",
       "category": "shopping",
-      "aliases": [
-        "lego shop",
-        "lego insiders"
-      ],
+      "aliases": ["lego shop", "lego insiders"],
       "tier": "listed",
       "rank": 88,
       "examples": [
@@ -14484,9 +13697,7 @@
       "interfaces": [],
       "home": "https://libbyapp.com",
       "category": "entertainment",
-      "aliases": [
-        "overdrive"
-      ],
+      "aliases": ["overdrive"],
       "tier": "listed",
       "rank": 60,
       "examples": [
@@ -14506,9 +13717,7 @@
       "interfaces": [],
       "home": "https://www.libertymutual.com",
       "category": "money",
-      "aliases": [
-        "liberty mutual insurance"
-      ],
+      "aliases": ["liberty mutual insurance"],
       "tier": "listed",
       "rank": 80,
       "examples": [
@@ -14528,9 +13737,7 @@
       "interfaces": [],
       "home": "https://lichess.org",
       "category": "games",
-      "aliases": [
-        "lichess.org"
-      ],
+      "aliases": ["lichess.org"],
       "tier": "listed",
       "rank": 23,
       "examples": [
@@ -14576,9 +13783,7 @@
           "auth": "api_key"
         }
       ],
-      "macBundleIds": [
-        "com.linear"
-      ],
+      "macBundleIds": ["com.linear"],
       "docsUrl": "https://linear.app/developers",
       "home": "https://linear.app",
       "category": "tasks",
@@ -14618,10 +13823,7 @@
       "home": "https://linktr.ee/admin",
       "signIn": "https://linktr.ee/login",
       "category": "social",
-      "aliases": [
-        "linktr.ee",
-        "link tree"
-      ],
+      "aliases": ["linktr.ee", "link tree"],
       "tier": "listed",
       "rank": 26,
       "examples": [
@@ -14660,10 +13862,7 @@
       "interfaces": [],
       "home": "https://www.llbean.com",
       "category": "shopping",
-      "aliases": [
-        "llbean",
-        "ll bean"
-      ],
+      "aliases": ["llbean", "ll bean"],
       "tier": "listed",
       "rank": 69,
       "examples": [
@@ -14699,9 +13898,7 @@
       "registryName": "dev.lovable/mcp",
       "home": "https://lovable.dev",
       "rank": 42,
-      "examples": [
-        "What projects do I have?"
-      ]
+      "examples": ["What projects do I have?"]
     },
     {
       "slug": "lowes",
@@ -14721,9 +13918,7 @@
         "What have I bought this year?",
         "What's on my lists?"
       ],
-      "aliases": [
-        "lowes"
-      ],
+      "aliases": ["lowes"],
       "signIn": "https://www.lowes.com/u/login"
     },
     {
@@ -14788,9 +13983,7 @@
       "interfaces": [],
       "home": "https://luma.com",
       "category": "life",
-      "aliases": [
-        "lu.ma"
-      ],
+      "aliases": ["lu.ma"],
       "tier": "listed",
       "rank": 17,
       "examples": [
@@ -14831,10 +14024,7 @@
       "home": "https://onlinebanking.mtb.com",
       "signIn": "https://www.mtb.com/log-in",
       "category": "money",
-      "aliases": [
-        "m&t",
-        "mt bank"
-      ],
+      "aliases": ["m&t", "mt bank"],
       "tier": "listed",
       "rank": 29,
       "examples": [
@@ -14854,9 +14044,7 @@
       "interfaces": [],
       "home": "https://www.macys.com",
       "category": "shopping",
-      "aliases": [
-        "macys"
-      ],
+      "aliases": ["macys"],
       "tier": "listed",
       "rank": 47,
       "examples": [
@@ -14889,9 +14077,7 @@
       ],
       "home": "https://www.make.com",
       "category": "automation",
-      "aliases": [
-        "integromat"
-      ],
+      "aliases": ["integromat"],
       "tier": "listed",
       "rank": 73,
       "registryName": "com.make/mcp-server",
@@ -14931,10 +14117,7 @@
       "interfaces": [],
       "home": "https://www.marriott.com",
       "category": "travel",
-      "aliases": [
-        "marriott bonvoy",
-        "bonvoy"
-      ],
+      "aliases": ["marriott bonvoy", "bonvoy"],
       "tier": "listed",
       "rank": 29,
       "examples": [
@@ -15024,9 +14207,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "org.memlabs.Mem"
-      ],
+      "macBundleIds": ["org.memlabs.Mem"],
       "category": "notes",
       "tier": "listed",
       "rank": 293,
@@ -15131,9 +14312,7 @@
       ],
       "home": "https://mermaid.ai/app",
       "category": "design",
-      "aliases": [
-        "mermaid"
-      ],
+      "aliases": ["mermaid"],
       "tier": "listed",
       "rank": 83,
       "registryName": "com.mermaidchart/mermaid-mcp",
@@ -15150,10 +14329,7 @@
       "interfaces": [],
       "home": "https://olui2.fs.ml.com",
       "category": "money",
-      "aliases": [
-        "merrill",
-        "merrill lynch"
-      ],
+      "aliases": ["merrill", "merrill lynch"],
       "tier": "listed",
       "rank": 56,
       "examples": [
@@ -15177,9 +14353,7 @@
       "interfaces": [],
       "home": "https://www.meta.ai",
       "category": "ai",
-      "aliases": [
-        "llama"
-      ],
+      "aliases": ["llama"],
       "tier": "listed",
       "rank": 10
     },
@@ -15212,10 +14386,7 @@
       "home": "https://www.meta.com/",
       "homePathOnly": true,
       "category": "games",
-      "aliases": [
-        "quest",
-        "oculus"
-      ],
+      "aliases": ["quest", "oculus"],
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -15289,15 +14460,10 @@
       "domain": "copilot.microsoft.com",
       "authMethods": [],
       "interfaces": [],
-      "macBundleIds": [
-        "com.microsoft.m365copilot"
-      ],
+      "macBundleIds": ["com.microsoft.m365copilot"],
       "home": "https://copilot.com/",
       "category": "ai",
-      "aliases": [
-        "copilot",
-        "bing chat"
-      ],
+      "aliases": ["copilot", "bing chat"],
       "tier": "featured",
       "rank": 40
     },
@@ -15333,9 +14499,7 @@
       "interfaces": [],
       "home": "https://www.midjourney.com",
       "category": "ai",
-      "aliases": [
-        "mj"
-      ],
+      "aliases": ["mj"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -15355,9 +14519,7 @@
       "interfaces": [],
       "home": "https://clients.mindbodyonline.com",
       "category": "life",
-      "aliases": [
-        "mindbody online"
-      ],
+      "aliases": ["mindbody online"],
       "tier": "listed",
       "rank": 26,
       "examples": [
@@ -15396,9 +14558,7 @@
       "interfaces": [],
       "home": "https://www.mintmobile.com",
       "category": "home",
-      "aliases": [
-        "mint"
-      ],
+      "aliases": ["mint"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -15429,9 +14589,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.electron.realtimeboard"
-      ],
+      "macBundleIds": ["com.electron.realtimeboard"],
       "home": "https://miro.com/app",
       "category": "design",
       "tier": "listed",
@@ -15485,10 +14643,7 @@
       "interfaces": [],
       "home": "https://www.mlb.com",
       "category": "entertainment",
-      "aliases": [
-        "major league baseball",
-        "mlb.tv"
-      ],
+      "aliases": ["major league baseball", "mlb.tv"],
       "tier": "listed",
       "rank": 39,
       "examples": [
@@ -15532,9 +14687,7 @@
         "Am I over budget anywhere?",
         "How has my net worth changed this year?"
       ],
-      "aliases": [
-        "monarch money"
-      ],
+      "aliases": ["monarch money"],
       "home": "https://app.monarch.com"
     },
     {
@@ -15565,13 +14718,9 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.monday.desktop"
-      ],
+      "macBundleIds": ["com.monday.desktop"],
       "category": "tasks",
-      "aliases": [
-        "monday.com"
-      ],
+      "aliases": ["monday.com"],
       "tier": "featured",
       "rank": 12,
       "registryName": "com.monday/monday.com"
@@ -15656,9 +14805,7 @@
       "interfaces": [],
       "home": "https://muse.ai",
       "category": "ai",
-      "aliases": [
-        "muse from meta"
-      ],
+      "aliases": ["muse from meta"],
       "tier": "listed",
       "rank": 11
     },
@@ -15692,9 +14839,7 @@
       "interfaces": [],
       "home": "https://myanimelist.net",
       "category": "entertainment",
-      "aliases": [
-        "mal"
-      ],
+      "aliases": ["mal"],
       "tier": "listed",
       "rank": 34,
       "examples": [
@@ -15714,9 +14859,7 @@
       "interfaces": [],
       "home": "https://www.myfitnesspal.com",
       "category": "life",
-      "aliases": [
-        "mfp"
-      ],
+      "aliases": ["mfp"],
       "tier": "listed",
       "rank": 28,
       "examples": [
@@ -15776,10 +14919,7 @@
       "home": "https://digitalomni.navyfederal.org",
       "signIn": "https://digitalomni.navyfederal.org/signin/",
       "category": "money",
-      "aliases": [
-        "navy federal",
-        "nfcu"
-      ],
+      "aliases": ["navy federal", "nfcu"],
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -15799,10 +14939,7 @@
       "interfaces": [],
       "home": "https://www.nba.com",
       "category": "entertainment",
-      "aliases": [
-        "nba id",
-        "league pass"
-      ],
+      "aliases": ["nba id", "league pass"],
       "tier": "listed",
       "rank": 38,
       "examples": [
@@ -15927,10 +15064,7 @@
       "category": "developer",
       "tier": "listed",
       "rank": 54,
-      "examples": [
-        "Did my latest deploy succeed?",
-        "Which sites do I have?"
-      ]
+      "examples": ["Did my latest deploy succeed?", "Which sites do I have?"]
     },
     {
       "slug": "newegg",
@@ -15982,9 +15116,7 @@
       "interfaces": [],
       "home": "https://www.nexusmods.com",
       "category": "games",
-      "aliases": [
-        "nexus"
-      ],
+      "aliases": ["nexus"],
       "tier": "listed",
       "rank": 26,
       "examples": [
@@ -16004,9 +15136,7 @@
       "interfaces": [],
       "home": "https://www.nfhsnetwork.com",
       "category": "entertainment",
-      "aliases": [
-        "nfhs"
-      ],
+      "aliases": ["nfhs"],
       "tier": "listed",
       "rank": 41,
       "examples": [
@@ -16026,10 +15156,7 @@
       "interfaces": [],
       "home": "https://www.nfl.com",
       "category": "entertainment",
-      "aliases": [
-        "nfl+",
-        "nfl plus"
-      ],
+      "aliases": ["nfl+", "nfl plus"],
       "tier": "listed",
       "rank": 37,
       "examples": [
@@ -16049,9 +15176,7 @@
       "interfaces": [],
       "home": "https://www.nhl.com",
       "category": "entertainment",
-      "aliases": [
-        "nhl.tv"
-      ],
+      "aliases": ["nhl.tv"],
       "tier": "listed",
       "rank": 40,
       "examples": [
@@ -16090,10 +15215,7 @@
       "interfaces": [],
       "home": "https://my.nintendo.com",
       "category": "games",
-      "aliases": [
-        "nintendo account",
-        "nintendo eshop"
-      ],
+      "aliases": ["nintendo account", "nintendo eshop"],
       "tier": "listed",
       "rank": 15,
       "examples": [
@@ -16113,10 +15235,7 @@
       "interfaces": [],
       "home": "https://www.nissanusa.com",
       "category": "cars",
-      "aliases": [
-        "nissan",
-        "mynissan"
-      ],
+      "aliases": ["nissan", "mynissan"],
       "tier": "listed",
       "rank": 20,
       "examples": [
@@ -16136,9 +15255,7 @@
       "interfaces": [],
       "home": "https://www.nordstrom.com",
       "category": "shopping",
-      "aliases": [
-        "nordy club"
-      ],
+      "aliases": ["nordy club"],
       "tier": "listed",
       "rank": 48,
       "examples": [
@@ -16158,10 +15275,7 @@
       "interfaces": [],
       "home": "https://www.nordstromrack.com",
       "category": "shopping",
-      "aliases": [
-        "rack",
-        "the rack"
-      ],
+      "aliases": ["rack", "the rack"],
       "tier": "listed",
       "rank": 50,
       "examples": [
@@ -16181,9 +15295,7 @@
       "interfaces": [],
       "home": "https://www.ncl.com",
       "category": "travel",
-      "aliases": [
-        "ncl"
-      ],
+      "aliases": ["ncl"],
       "tier": "listed",
       "rank": 46,
       "examples": [
@@ -16203,10 +15315,7 @@
       "interfaces": [],
       "home": "https://notebooklm.google.com",
       "category": "ai",
-      "aliases": [
-        "notebook lm",
-        "google notebooklm"
-      ],
+      "aliases": ["notebook lm", "google notebooklm"],
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -16242,9 +15351,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "co.noteplan.NotePlan3"
-      ],
+      "macBundleIds": ["co.noteplan.NotePlan3"],
       "docsUrl": "https://help.noteplan.co/article/283-use-noteplan-in-claude-on-iphone-ipad-and-the-web-remote-connector",
       "category": "notes",
       "tier": "listed",
@@ -16255,9 +15362,7 @@
       "name": "Notion",
       "tagline": "Pages, databases, and comments.",
       "benefit": "search your pages and add or reorganize notes",
-      "examples": [
-        "What did I edit this week?"
-      ],
+      "examples": ["What did I edit this week?"],
       "description": "Notion's hosted MCP server lets agents search, create, and reorganize workspace content. The REST API underneath uses internal integrations with explicit page-level sharing — a natural permission boundary for agents.",
       "domain": "notion.com",
       "authMethods": [
@@ -16286,9 +15391,7 @@
           "auth": "api_key"
         }
       ],
-      "macBundleIds": [
-        "notion.id"
-      ],
+      "macBundleIds": ["notion.id"],
       "docsUrl": "https://developers.notion.com",
       "home": "https://app.notion.com",
       "category": "notes",
@@ -16368,9 +15471,7 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "md.obsidian"
-      ],
+      "macBundleIds": ["md.obsidian"],
       "docsUrl": "https://obsidian.md/help/cli",
       "category": "notes",
       "tier": "listed",
@@ -16406,9 +15507,7 @@
       "interfaces": [],
       "home": "https://www.officedepot.com",
       "category": "shopping",
-      "aliases": [
-        "officemax"
-      ],
+      "aliases": ["officemax"],
       "tier": "listed",
       "rank": 101,
       "examples": [
@@ -16476,17 +15575,9 @@
           "authorizationEndpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
         }
       ],
-      "macBundleIds": [
-        "com.microsoft.OneDrive",
-        "com.microsoft.OneDrive-mac"
-      ],
+      "macBundleIds": ["com.microsoft.OneDrive", "com.microsoft.OneDrive-mac"],
       "category": "files",
-      "aliases": [
-        "sharepoint",
-        "excel",
-        "word",
-        "powerpoint"
-      ],
+      "aliases": ["sharepoint", "excel", "word", "powerpoint"],
       "family": "microsoft",
       "tier": "featured",
       "rank": 38,
@@ -16670,15 +15761,9 @@
           "authorizationEndpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
         }
       ],
-      "macBundleIds": [
-        "com.microsoft.Outlook"
-      ],
+      "macBundleIds": ["com.microsoft.Outlook"],
       "category": "mail",
-      "aliases": [
-        "microsoft outlook",
-        "hotmail",
-        "outlook.com"
-      ],
+      "aliases": ["microsoft outlook", "hotmail", "outlook.com"],
       "family": "microsoft",
       "tier": "featured",
       "rank": 13
@@ -16744,10 +15829,7 @@
       "interfaces": [],
       "home": "https://myaccount.pge.com",
       "category": "home",
-      "aliases": [
-        "pg&e",
-        "pge"
-      ],
+      "aliases": ["pg&e", "pge"],
       "tier": "listed",
       "rank": 41,
       "examples": [
@@ -16920,10 +16002,7 @@
       "interfaces": [],
       "home": "https://www.panerabread.com",
       "category": "food",
-      "aliases": [
-        "panera",
-        "mypanera"
-      ],
+      "aliases": ["panera", "mypanera"],
       "tier": "listed",
       "rank": 34,
       "examples": [
@@ -16943,9 +16022,7 @@
       "interfaces": [],
       "home": "https://www.papajohns.com",
       "category": "food",
-      "aliases": [
-        "papa john's"
-      ],
+      "aliases": ["papa john's"],
       "tier": "listed",
       "rank": 33,
       "examples": [
@@ -17010,9 +16087,7 @@
       "interfaces": [],
       "home": "https://www.paramountplus.com",
       "category": "entertainment",
-      "aliases": [
-        "paramount plus"
-      ],
+      "aliases": ["paramount plus"],
       "tier": "listed",
       "rank": 17,
       "examples": [
@@ -17090,9 +16165,7 @@
       "interfaces": [],
       "home": "https://myapps.paychex.com",
       "category": "money",
-      "aliases": [
-        "paychex flex"
-      ],
+      "aliases": ["paychex flex"],
       "tier": "listed",
       "rank": 86,
       "examples": [
@@ -17164,9 +16237,7 @@
       "interfaces": [],
       "home": "https://www.peacocktv.com",
       "category": "entertainment",
-      "aliases": [
-        "peacock tv"
-      ],
+      "aliases": ["peacock tv"],
       "tier": "listed",
       "rank": 16,
       "examples": [
@@ -17195,9 +16266,7 @@
       "category": "life",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "Find a 20-minute low-impact ride"
-      ]
+      "examples": ["Find a 20-minute low-impact ride"]
     },
     {
       "slug": "perplexity",
@@ -17212,14 +16281,10 @@
       "domain": "perplexity.ai",
       "authMethods": [],
       "interfaces": [],
-      "macBundleIds": [
-        "ai.perplexity.macv3"
-      ],
+      "macBundleIds": ["ai.perplexity.macv3"],
       "home": "https://www.perplexity.ai",
       "category": "ai",
-      "aliases": [
-        "pplx"
-      ],
+      "aliases": ["pplx"],
       "tier": "listed",
       "rank": 12
     },
@@ -17272,9 +16337,7 @@
       "interfaces": [],
       "home": "https://ship.pirateship.com",
       "category": "stores",
-      "aliases": [
-        "pirateship"
-      ],
+      "aliases": ["pirateship"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -17313,9 +16376,7 @@
       "interfaces": [],
       "home": "https://www.planetfitness.com",
       "category": "life",
-      "aliases": [
-        "pf"
-      ],
+      "aliases": ["pf"],
       "tier": "listed",
       "rank": 24,
       "examples": [
@@ -17335,11 +16396,7 @@
       "interfaces": [],
       "home": "https://www.playstation.com",
       "category": "games",
-      "aliases": [
-        "ps5",
-        "psn",
-        "playstation network"
-      ],
+      "aliases": ["ps5", "psn", "playstation network"],
       "tier": "listed",
       "rank": 14,
       "examples": [
@@ -17359,9 +16416,7 @@
       "interfaces": [],
       "home": "https://www.pnc.com",
       "category": "money",
-      "aliases": [
-        "pnc"
-      ],
+      "aliases": ["pnc"],
       "tier": "listed",
       "rank": 16,
       "examples": [
@@ -17484,9 +16539,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.postmanlabs.mac"
-      ],
+      "macBundleIds": ["com.postmanlabs.mac"],
       "home": "https://web.postman.co",
       "category": "developer",
       "tier": "listed",
@@ -17548,10 +16601,7 @@
       "home": "https://www.primevideo.com",
       "signIn": "https://www.primevideo.com/auth-redirect?signin=1",
       "category": "entertainment",
-      "aliases": [
-        "amazon prime video",
-        "amazon video"
-      ],
+      "aliases": ["amazon prime video", "amazon video"],
       "tier": "listed",
       "rank": 12,
       "examples": [
@@ -17572,10 +16622,7 @@
       "home": "https://www.princess.com",
       "signIn": "https://www.princess.com/my-princess/login/",
       "category": "travel",
-      "aliases": [
-        "princess",
-        "captain's circle"
-      ],
+      "aliases": ["princess", "captain's circle"],
       "tier": "listed",
       "rank": 47,
       "examples": [
@@ -17698,10 +16745,7 @@
       "interfaces": [],
       "home": "https://mail.proton.me",
       "category": "mail",
-      "aliases": [
-        "proton mail",
-        "protonmail"
-      ],
+      "aliases": ["proton mail", "protonmail"],
       "tier": "listed",
       "rank": 12,
       "examples": [
@@ -17791,9 +16835,7 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "com.proxyman.NSProxy"
-      ],
+      "macBundleIds": ["com.proxyman.NSProxy"],
       "docsUrl": "https://docs.proxyman.com/mcp",
       "category": "developer",
       "tier": "listed"
@@ -17821,9 +16863,7 @@
       ],
       "home": "https://app.qbo.intuit.com",
       "category": "money",
-      "aliases": [
-        "intuit"
-      ],
+      "aliases": ["intuit"],
       "tier": "hidden",
       "rank": 45,
       "examples": [
@@ -17964,10 +17004,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "io.raindrop.mac",
-        "io.raindrop.macapp"
-      ],
+      "macBundleIds": ["io.raindrop.mac", "io.raindrop.macapp"],
       "category": "files",
       "tier": "listed",
       "rank": 800,
@@ -17990,10 +17027,7 @@
       "interfaces": [],
       "home": "https://www.rakuten.com",
       "category": "shopping",
-      "aliases": [
-        "rakuten rewards",
-        "ebates"
-      ],
+      "aliases": ["rakuten rewards", "ebates"],
       "tier": "listed",
       "rank": 99,
       "examples": [
@@ -18049,10 +17083,7 @@
       "interfaces": [],
       "home": "https://rateyourmusic.com",
       "category": "entertainment",
-      "aliases": [
-        "rym",
-        "sonemic"
-      ],
+      "aliases": ["rym", "sonemic"],
       "tier": "listed",
       "rank": 69,
       "examples": [
@@ -18137,9 +17168,7 @@
       "interfaces": [],
       "home": "https://www.realtor.com",
       "category": "home",
-      "aliases": [
-        "realtor"
-      ],
+      "aliases": ["realtor"],
       "tier": "listed",
       "rank": 23,
       "examples": [
@@ -18178,9 +17207,7 @@
       "interfaces": [],
       "home": "https://www.reddit.com/",
       "category": "social",
-      "aliases": [
-        "subreddit"
-      ],
+      "aliases": ["subreddit"],
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -18220,9 +17247,7 @@
       "home": "https://onlinebanking.regions.com",
       "signIn": "https://login.regions.com/",
       "category": "money",
-      "aliases": [
-        "regions"
-      ],
+      "aliases": ["regions"],
       "tier": "listed",
       "rank": 26,
       "examples": [
@@ -18242,9 +17267,7 @@
       "interfaces": [],
       "home": "https://www.rei.com",
       "category": "shopping",
-      "aliases": [
-        "rei co-op"
-      ],
+      "aliases": ["rei co-op"],
       "tier": "listed",
       "rank": 86,
       "examples": [
@@ -18333,9 +17356,7 @@
       "category": "design",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "What have I run lately?"
-      ]
+      "examples": ["What have I run lately?"]
     },
     {
       "slug": "replit",
@@ -18360,9 +17381,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.electron.replit"
-      ],
+      "macBundleIds": ["com.electron.replit"],
       "category": "developer",
       "tier": "listed",
       "rank": 800,
@@ -18460,9 +17479,7 @@
       "interfaces": [],
       "home": "https://account.ring.com",
       "category": "home",
-      "aliases": [
-        "ring doorbell"
-      ],
+      "aliases": ["ring doorbell"],
       "tier": "listed",
       "rank": 34,
       "examples": [
@@ -18513,9 +17530,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.roam-research.desktop-app"
-      ],
+      "macBundleIds": ["com.roam-research.desktop-app"],
       "category": "notes",
       "tier": "listed",
       "rank": 800,
@@ -18523,9 +17538,7 @@
         "What did I write this week?",
         "What’s still open on this week’s pages?"
       ],
-      "aliases": [
-        "roam"
-      ]
+      "aliases": ["roam"]
     },
     {
       "slug": "robinhood",
@@ -18577,9 +17590,7 @@
       "interfaces": [],
       "home": "https://app.rocketmoney.com",
       "category": "money",
-      "aliases": [
-        "truebill"
-      ],
+      "aliases": ["truebill"],
       "tier": "listed",
       "rank": 71,
       "examples": [
@@ -18618,9 +17629,7 @@
       "interfaces": [],
       "home": "https://my.roku.com",
       "category": "entertainment",
-      "aliases": [
-        "roku channel"
-      ],
+      "aliases": ["roku channel"],
       "tier": "listed",
       "rank": 23,
       "examples": [
@@ -18660,10 +17669,7 @@
       "home": "https://www.royalcaribbean.com",
       "signIn": "https://www.royalcaribbean.com/account/signin",
       "category": "travel",
-      "aliases": [
-        "royal caribbean cruise",
-        "rcl"
-      ],
+      "aliases": ["royal caribbean cruise", "rcl"],
       "tier": "listed",
       "rank": 45,
       "examples": [
@@ -18684,9 +17690,7 @@
       "home": "https://runsignup.com",
       "signIn": "https://runsignup.com/Login",
       "category": "life",
-      "aliases": [
-        "run signup"
-      ],
+      "aliases": ["run signup"],
       "tier": "listed",
       "rank": 21,
       "examples": [
@@ -18743,10 +17747,7 @@
       "interfaces": [],
       "home": "https://www.samsclub.com",
       "category": "shopping",
-      "aliases": [
-        "sams",
-        "sam's"
-      ],
+      "aliases": ["sams", "sam's"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -18846,9 +17847,7 @@
       "interfaces": [],
       "home": "https://www.scribd.com",
       "category": "entertainment",
-      "aliases": [
-        "everand"
-      ],
+      "aliases": ["everand"],
       "tier": "listed",
       "rank": 65,
       "examples": [
@@ -18921,9 +17920,7 @@
       "category": "developer",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "Which open findings across my projects matter most?"
-      ]
+      "examples": ["Which open findings across my projects matter most?"]
     },
     {
       "slug": "sentry",
@@ -18986,9 +17983,7 @@
       "interfaces": [],
       "home": "https://www.sephora.com",
       "category": "shopping",
-      "aliases": [
-        "beauty insider"
-      ],
+      "aliases": ["beauty insider"],
       "tier": "listed",
       "rank": 36,
       "examples": [
@@ -19276,10 +18271,7 @@
       "home": "https://www.siriusxm.com",
       "signIn": "https://care.siriusxm.com/accountcenter/login",
       "category": "entertainment",
-      "aliases": [
-        "sirius",
-        "sirius xm"
-      ],
+      "aliases": ["sirius", "sirius xm"],
       "tier": "listed",
       "rank": 44,
       "examples": [
@@ -19371,9 +18363,7 @@
           "auth": "token"
         }
       ],
-      "macBundleIds": [
-        "com.tinyspeck.slackmacgap"
-      ],
+      "macBundleIds": ["com.tinyspeck.slackmacgap"],
       "docsUrl": "https://docs.slack.dev",
       "home": "https://app.slack.com",
       "category": "mail",
@@ -19411,9 +18401,7 @@
       "interfaces": [],
       "home": "https://www.sling.com",
       "category": "entertainment",
-      "aliases": [
-        "sling"
-      ],
+      "aliases": ["sling"],
       "tier": "listed",
       "rank": 21,
       "examples": [
@@ -19452,10 +18440,7 @@
       "interfaces": [],
       "home": "https://myaccount.socalgas.com",
       "category": "home",
-      "aliases": [
-        "southern california gas",
-        "so cal gas"
-      ],
+      "aliases": ["southern california gas", "so cal gas"],
       "tier": "listed",
       "rank": 44,
       "examples": [
@@ -19494,9 +18479,7 @@
       "interfaces": [],
       "home": "https://www.sonicdrivein.com",
       "category": "food",
-      "aliases": [
-        "sonic"
-      ],
+      "aliases": ["sonic"],
       "tier": "listed",
       "rank": 32,
       "examples": [
@@ -19528,15 +18511,11 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.sonos.macController2"
-      ],
+      "macBundleIds": ["com.sonos.macController2"],
       "category": "life",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "What’s playing right now?"
-      ],
+      "examples": ["What’s playing right now?"],
       "docsUrl": "https://tech-blog.sonos.com/posts/sonos-27mcp/"
     },
     {
@@ -19569,10 +18548,7 @@
       "interfaces": [],
       "home": "https://www.sce.com",
       "category": "home",
-      "aliases": [
-        "sce",
-        "edison"
-      ],
+      "aliases": ["sce", "edison"],
       "tier": "listed",
       "rank": 42,
       "examples": [
@@ -19592,10 +18568,7 @@
       "interfaces": [],
       "home": "https://www.southwest.com",
       "category": "travel",
-      "aliases": [
-        "southwest",
-        "rapid rewards"
-      ],
+      "aliases": ["southwest", "rapid rewards"],
       "tier": "listed",
       "rank": 22,
       "examples": [
@@ -19615,10 +18588,7 @@
       "interfaces": [],
       "home": "https://www.spectrum.net",
       "category": "home",
-      "aliases": [
-        "charter spectrum",
-        "spectrum internet"
-      ],
+      "aliases": ["charter spectrum", "spectrum internet"],
       "tier": "listed",
       "rank": 14,
       "examples": [
@@ -19658,9 +18628,7 @@
       "home": "https://sportsyou.com",
       "signIn": "https://sportsyou.com/login",
       "category": "social",
-      "aliases": [
-        "sportsyou"
-      ],
+      "aliases": ["sportsyou"],
       "tier": "listed",
       "rank": 27,
       "examples": [
@@ -19713,9 +18681,7 @@
           "name": "Spark MCP server",
           "bundleId": "com.readdle.SparkDesktop",
           "program": "Contents/MacOS/SparklyRemote",
-          "args": [
-            "mcp"
-          ],
+          "args": ["mcp"],
           "teamId": "3L68KQB4HG",
           "limits": "Needs Spark Desktop 3.29 or later, the copy from sparkmailapp.com, open or running in the background. What it may do in each account is the person’s choice in Spark’s Settings › AI Agents: Off, Read, Triage or Send. Reading is on every Spark plan; Triage and Send take Spark Pro.",
           "steps": [
@@ -19734,10 +18700,7 @@
               "inApp": [
                 {
                   "text": "Open Settings",
-                  "keys": [
-                    "⌘",
-                    ","
-                  ]
+                  "keys": ["⌘", ","]
                 },
                 {
                   "text": "Choose AI Agents"
@@ -19757,16 +18720,10 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "com.readdle.SparkDesktop"
-      ],
+      "macBundleIds": ["com.readdle.SparkDesktop"],
       "docsUrl": "https://sparkmailapp.com/help/spark-cli/set-up-spark-cli-with-your-ai-agents",
       "category": "mail",
-      "aliases": [
-        "spark mail",
-        "spark desktop",
-        "readdle spark"
-      ],
+      "aliases": ["spark mail", "spark desktop", "readdle spark"],
       "tier": "listed"
     },
     {
@@ -20506,9 +19463,7 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "com.culturedcode.ThingsMac"
-      ],
+      "macBundleIds": ["com.culturedcode.ThingsMac"],
       "docsUrl": "https://culturedcode.com/things/support/articles/4562654/",
       "category": "tasks",
       "tier": "listed"
@@ -20535,9 +19490,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.spotify.client"
-      ],
+      "macBundleIds": ["com.spotify.client"],
       "docsUrl": "https://developer.spotify.com",
       "home": "https://open.spotify.com",
       "category": "entertainment",
@@ -20694,10 +19647,7 @@
       "home": "https://www.ncsecu.org",
       "signIn": "https://memberaccess.ncsecu.org/pre-auth/login",
       "category": "money",
-      "aliases": [
-        "secu",
-        "nc secu"
-      ],
+      "aliases": ["secu", "nc secu"],
       "tier": "listed",
       "rank": 31,
       "examples": [
@@ -20736,10 +19686,7 @@
       "interfaces": [],
       "home": "https://store.steampowered.com",
       "category": "games",
-      "aliases": [
-        "steam community",
-        "steam store"
-      ],
+      "aliases": ["steam community", "steam store"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -20862,9 +19809,7 @@
       "interfaces": [],
       "home": "https://www.stubhub.com",
       "category": "entertainment",
-      "aliases": [
-        "stub hub"
-      ],
+      "aliases": ["stub hub"],
       "tier": "listed",
       "rank": 50,
       "examples": [
@@ -20905,9 +19850,7 @@
       "home": "https://www.subway.com",
       "signIn": "https://www.subway.com/en-us/sign-in",
       "category": "food",
-      "aliases": [
-        "sub club"
-      ],
+      "aliases": ["sub club"],
       "tier": "listed",
       "rank": 29,
       "examples": [
@@ -20990,10 +19933,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.superhuman.electron",
-        "com.superhuman.mail"
-      ],
+      "macBundleIds": ["com.superhuman.electron", "com.superhuman.mail"],
       "home": "https://mail.superhuman.com",
       "category": "mail",
       "tier": "listed",
@@ -21049,9 +19989,7 @@
       "home": "https://www.surveymonkey.com",
       "signIn": "https://www.surveymonkey.com/user/sign-in/",
       "category": "data",
-      "aliases": [
-        "survey monkey"
-      ],
+      "aliases": ["survey monkey"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -21092,12 +20030,7 @@
       "home": "https://consumercenter.mysynchrony.com/consumercenter/",
       "signIn": "https://consumercenter.mysynchrony.com/consumercenter/login/",
       "category": "money",
-      "aliases": [
-        "synchrony bank",
-        "mysynchrony",
-        "syf",
-        "carecredit"
-      ],
+      "aliases": ["synchrony bank", "mysynchrony", "syf", "carecredit"],
       "tier": "listed",
       "rank": 38,
       "examples": [
@@ -21117,10 +20050,7 @@
       "interfaces": [],
       "home": "https://tjmaxx.tjx.com",
       "category": "shopping",
-      "aliases": [
-        "tj maxx",
-        "tjmaxx"
-      ],
+      "aliases": ["tj maxx", "tjmaxx"],
       "tier": "listed",
       "rank": 52,
       "examples": [
@@ -21140,10 +20070,7 @@
       "interfaces": [],
       "home": "https://www.t-mobile.com",
       "category": "home",
-      "aliases": [
-        "tmobile",
-        "t mobile"
-      ],
+      "aliases": ["tmobile", "t mobile"],
       "tier": "listed",
       "rank": 12,
       "examples": [
@@ -21163,10 +20090,7 @@
       "interfaces": [],
       "home": "https://www.troweprice.com",
       "category": "money",
-      "aliases": [
-        "t rowe",
-        "troweprice"
-      ],
+      "aliases": ["t rowe", "troweprice"],
       "tier": "listed",
       "rank": 61,
       "examples": [
@@ -21186,9 +20110,7 @@
       "interfaces": [],
       "home": "https://www.tacobell.com",
       "category": "food",
-      "aliases": [
-        "tacobell"
-      ],
+      "aliases": ["tacobell"],
       "tier": "listed",
       "rank": 24,
       "examples": [
@@ -21208,9 +20130,7 @@
       "interfaces": [],
       "home": "https://console.tailscale.com/admin/machines",
       "category": "developer",
-      "aliases": [
-        "tailnet"
-      ],
+      "aliases": ["tailnet"],
       "tier": "listed",
       "rank": 110,
       "examples": [
@@ -21259,16 +20179,11 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "inc.tana.desktop"
-      ],
+      "macBundleIds": ["inc.tana.desktop"],
       "category": "notes",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "What did I note this week?",
-        "What’s in my inbox?"
-      ],
+      "examples": ["What did I note this week?", "What’s in my inbox?"],
       "home": "https://home.tana.inc",
       "docsUrl": "https://tana.inc/learn/features/mcp"
     },
@@ -21328,9 +20243,7 @@
       "interfaces": [],
       "home": "https://www.td.com",
       "category": "money",
-      "aliases": [
-        "td"
-      ],
+      "aliases": ["td"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -21350,9 +20263,7 @@
       "interfaces": [],
       "home": "https://www.teacherspayteachers.com",
       "category": "shopping",
-      "aliases": [
-        "tpt"
-      ],
+      "aliases": ["tpt"],
       "tier": "listed",
       "rank": 102,
       "examples": [
@@ -21398,13 +20309,9 @@
           }
         }
       ],
-      "macBundleIds": [
-        "com.microsoft.teams2"
-      ],
+      "macBundleIds": ["com.microsoft.teams2"],
       "category": "mail",
-      "aliases": [
-        "microsoft teams"
-      ],
+      "aliases": ["microsoft teams"],
       "family": "microsoft",
       "tier": "listed",
       "rank": 70,
@@ -21443,9 +20350,7 @@
       "interfaces": [],
       "home": "https://web.telegram.org",
       "category": "mail",
-      "aliases": [
-        "telegram web"
-      ],
+      "aliases": ["telegram web"],
       "tier": "listed",
       "rank": 14,
       "examples": [
@@ -21524,10 +20429,7 @@
       "signIn": "https://www.texasroadhouse.com/account",
       "category": "food",
       "tier": "listed",
-      "examples": [
-        "What did I order last time?",
-        "Is my to-go order ready?"
-      ]
+      "examples": ["What did I order last time?", "Is my to-go order ready?"]
     },
     {
       "slug": "textnow",
@@ -21540,9 +20442,7 @@
       "interfaces": [],
       "home": "https://www.textnow.com",
       "category": "mail",
-      "aliases": [
-        "text now"
-      ],
+      "aliases": ["text now"],
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -21562,9 +20462,7 @@
       "interfaces": [],
       "home": "https://www.theatlantic.com/",
       "category": "entertainment",
-      "aliases": [
-        "atlantic"
-      ],
+      "aliases": ["atlantic"],
       "tier": "listed",
       "rank": 31,
       "examples": [
@@ -21602,9 +20500,7 @@
       "interfaces": [],
       "home": "https://www.economist.com/",
       "category": "entertainment",
-      "aliases": [
-        "economist"
-      ],
+      "aliases": ["economist"],
       "tier": "listed",
       "rank": 31,
       "examples": [
@@ -21623,10 +20519,7 @@
       "interfaces": [],
       "home": "https://www.theknot.com",
       "category": "life",
-      "aliases": [
-        "knot",
-        "theknot"
-      ],
+      "aliases": ["knot", "theknot"],
       "tier": "listed",
       "rank": 20,
       "examples": [
@@ -21671,9 +20564,7 @@
       "interfaces": [],
       "home": "https://www.newyorker.com/",
       "category": "entertainment",
-      "aliases": [
-        "new yorker"
-      ],
+      "aliases": ["new yorker"],
       "tier": "listed",
       "rank": 31,
       "examples": [
@@ -21692,9 +20583,7 @@
       "interfaces": [],
       "home": "https://app.thestorygraph.com/",
       "category": "entertainment",
-      "aliases": [
-        "storygraph"
-      ],
+      "aliases": ["storygraph"],
       "tier": "listed",
       "rank": 61,
       "examples": [
@@ -21713,10 +20602,7 @@
       "interfaces": [],
       "home": "https://www.wsj.com",
       "category": "entertainment",
-      "aliases": [
-        "wsj",
-        "wall street journal"
-      ],
+      "aliases": ["wsj", "wall street journal"],
       "tier": "listed",
       "rank": 31,
       "examples": [
@@ -21736,10 +20622,7 @@
       "interfaces": [],
       "home": "https://www.washingtonpost.com/",
       "category": "entertainment",
-      "aliases": [
-        "washington post",
-        "wapo"
-      ],
+      "aliases": ["washington post", "wapo"],
       "tier": "listed",
       "rank": 30,
       "examples": [
@@ -21759,9 +20642,7 @@
       "home": "https://www.thezeusnetwork.com",
       "signIn": "https://www.thezeusnetwork.com/login",
       "category": "entertainment",
-      "aliases": [
-        "zeus"
-      ],
+      "aliases": ["zeus"],
       "tier": "listed",
       "examples": [
         "When does my Zeus subscription renew?",
@@ -21779,9 +20660,7 @@
       "interfaces": [],
       "home": "https://www.threads.com/",
       "category": "social",
-      "aliases": [
-        "threads net"
-      ],
+      "aliases": ["threads net"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -21801,9 +20680,7 @@
       "interfaces": [],
       "home": "https://www.thredup.com",
       "category": "shopping",
-      "aliases": [
-        "thred up"
-      ],
+      "aliases": ["thred up"],
       "tier": "listed",
       "rank": 80,
       "examples": [
@@ -21873,9 +20750,7 @@
       "interfaces": [],
       "home": "https://www.ticketmaster.com",
       "category": "entertainment",
-      "aliases": [
-        "ticket master"
-      ],
+      "aliases": ["ticket master"],
       "tier": "listed",
       "rank": 48,
       "examples": [
@@ -21925,9 +20800,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.TickTick.task.mac"
-      ],
+      "macBundleIds": ["com.TickTick.task.mac"],
       "category": "tasks",
       "tier": "listed",
       "rank": 800,
@@ -22074,9 +20947,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "info.eurocomp.Timing2"
-      ],
+      "macBundleIds": ["info.eurocomp.Timing2"],
       "docsUrl": "https://timingapp.com/help/mcp",
       "category": "tasks",
       "tier": "listed",
@@ -22188,9 +21059,7 @@
         "Summarize my last meeting",
         "What action items came up this week?"
       ],
-      "aliases": [
-        "tldv"
-      ],
+      "aliases": ["tldv"],
       "home": "https://tldv.io/app"
     },
     {
@@ -22231,9 +21100,7 @@
           "auth": "api_key"
         }
       ],
-      "macBundleIds": [
-        "com.todoist.mac.Todoist"
-      ],
+      "macBundleIds": ["com.todoist.mac.Todoist"],
       "docsUrl": "https://developer.todoist.com",
       "home": "https://app.todoist.com",
       "category": "tasks",
@@ -22252,9 +21119,7 @@
       "interfaces": [],
       "home": "https://www.totalwine.com",
       "category": "food",
-      "aliases": [
-        "total wine"
-      ],
+      "aliases": ["total wine"],
       "tier": "listed",
       "examples": [
         "Where is my order?",
@@ -22292,9 +21157,7 @@
       "interfaces": [],
       "home": "https://www.tradingview.com",
       "category": "money",
-      "aliases": [
-        "tv"
-      ],
+      "aliases": ["tv"],
       "tier": "listed",
       "rank": 64,
       "examples": [
@@ -22314,9 +21177,7 @@
       "interfaces": [],
       "home": "https://www.transunion.com",
       "category": "money",
-      "aliases": [
-        "trans union"
-      ],
+      "aliases": ["trans union"],
       "tier": "listed",
       "rank": 70,
       "examples": [
@@ -22352,9 +21213,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.atlassian.trello"
-      ],
+      "macBundleIds": ["com.atlassian.trello"],
       "category": "tasks",
       "family": "atlassian",
       "tier": "featured",
@@ -22371,10 +21230,7 @@
       "interfaces": [],
       "home": "https://www.trip.com",
       "category": "travel",
-      "aliases": [
-        "trip.com",
-        "ctrip"
-      ],
+      "aliases": ["trip.com", "ctrip"],
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -22511,9 +21367,7 @@
       "home": "https://tubitv.com",
       "signIn": "https://tubitv.com/login",
       "category": "entertainment",
-      "aliases": [
-        "tubi tv"
-      ],
+      "aliases": ["tubi tv"],
       "tier": "listed",
       "rank": 20,
       "examples": [
@@ -22554,9 +21408,7 @@
       "home": "https://tunein.com",
       "signIn": "https://tunein.com/login/",
       "category": "entertainment",
-      "aliases": [
-        "tunein radio"
-      ],
+      "aliases": ["tunein radio"],
       "tier": "listed",
       "examples": [
         "What stations are in my favorites?",
@@ -22575,9 +21427,7 @@
       "home": "https://myturbotax.intuit.com/",
       "signIn": "https://turbotax.intuit.com/mytt_login/index.jsp",
       "category": "money",
-      "aliases": [
-        "intuit turbotax"
-      ],
+      "aliases": ["intuit turbotax"],
       "tier": "listed",
       "rank": 81,
       "examples": [
@@ -22674,9 +21524,7 @@
           ]
         }
       ],
-      "macBundleIds": [
-        "com.tyme-app.Tyme3-macOS"
-      ],
+      "macBundleIds": ["com.tyme-app.Tyme3-macOS"],
       "docsUrl": "https://www.tyme-app.com/en/mcp-setup/",
       "category": "tasks",
       "tier": "listed"
@@ -22758,9 +21606,7 @@
       "interfaces": [],
       "home": "https://www.uhaul.com",
       "category": "home",
-      "aliases": [
-        "uhaul"
-      ],
+      "aliases": ["uhaul"],
       "tier": "listed",
       "rank": 35,
       "examples": [
@@ -22800,9 +21646,7 @@
       "interfaces": [],
       "home": "https://www.ubereats.com",
       "category": "food",
-      "aliases": [
-        "ubereats"
-      ],
+      "aliases": ["ubereats"],
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -22861,10 +21705,7 @@
       "home": "https://ufcfightpass.com",
       "signIn": "https://ufcfightpass.com/login",
       "category": "entertainment",
-      "aliases": [
-        "ufc",
-        "fight pass"
-      ],
+      "aliases": ["ufc", "fight pass"],
       "tier": "listed",
       "examples": [
         "What fights are on this weekend?",
@@ -22883,9 +21724,7 @@
       "interfaces": [],
       "home": "https://www.ulta.com",
       "category": "shopping",
-      "aliases": [
-        "ulta"
-      ],
+      "aliases": ["ulta"],
       "tier": "listed",
       "rank": 37,
       "examples": [
@@ -22905,10 +21744,7 @@
       "interfaces": [],
       "home": "https://www.ultimate-guitar.com",
       "category": "entertainment",
-      "aliases": [
-        "ug",
-        "ultimate guitar tabs"
-      ],
+      "aliases": ["ug", "ultimate guitar tabs"],
       "tier": "listed",
       "rank": 66,
       "examples": [
@@ -22947,10 +21783,7 @@
       "interfaces": [],
       "home": "https://www.united.com",
       "category": "travel",
-      "aliases": [
-        "united",
-        "mileageplus"
-      ],
+      "aliases": ["united", "mileageplus"],
       "tier": "listed",
       "rank": 21,
       "examples": [
@@ -23008,9 +21841,7 @@
       "interfaces": [],
       "home": "https://www.ups.com",
       "category": "home",
-      "aliases": [
-        "ups my choice"
-      ],
+      "aliases": ["ups my choice"],
       "tier": "listed",
       "rank": 30,
       "examples": [
@@ -23064,9 +21895,7 @@
       "category": "sales",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "What messages are waiting on me?"
-      ],
+      "examples": ["What messages are waiting on me?"],
       "docsUrl": "https://www.upwork.com/ai/mcp"
     },
     {
@@ -23081,10 +21910,7 @@
       "home": "https://onlinebanking.usbank.com",
       "signIn": "https://onlinebanking.usbank.com/auth/login/",
       "category": "money",
-      "aliases": [
-        "us bank",
-        "usbank"
-      ],
+      "aliases": ["us bank", "usbank"],
       "tier": "listed",
       "rank": 15,
       "examples": [
@@ -23142,11 +21968,7 @@
       "interfaces": [],
       "home": "https://www.usps.com",
       "category": "home",
-      "aliases": [
-        "post office",
-        "postal service",
-        "informed delivery"
-      ],
+      "aliases": ["post office", "postal service", "informed delivery"],
       "tier": "listed",
       "rank": 29,
       "examples": [
@@ -23167,10 +21989,7 @@
       "home": "https://v0.app",
       "signIn": "https://v0.app/login",
       "category": "developer",
-      "aliases": [
-        "v0 by vercel",
-        "v0.dev"
-      ],
+      "aliases": ["v0 by vercel", "v0.dev"],
       "tier": "listed",
       "examples": [
         "What projects have I built in v0?",
@@ -23261,9 +22080,7 @@
       "home": "https://www.varomoney.com",
       "signIn": "https://bank.varomoney.com/login",
       "category": "money",
-      "aliases": [
-        "varo bank"
-      ],
+      "aliases": ["varo bank"],
       "tier": "listed",
       "examples": [
         "What is my balance?",
@@ -23352,9 +22169,7 @@
       "interfaces": [],
       "home": "https://www.verizon.com",
       "category": "home",
-      "aliases": [
-        "verizon wireless"
-      ],
+      "aliases": ["verizon wireless"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -23393,10 +22208,7 @@
       "interfaces": [],
       "home": "https://www.victoriassecret.com",
       "category": "shopping",
-      "aliases": [
-        "victoria's secret",
-        "vs"
-      ],
+      "aliases": ["victoria's secret", "vs"],
       "tier": "listed",
       "rank": 66,
       "examples": [
@@ -23417,9 +22229,7 @@
       "home": "https://www.viki.com",
       "signIn": "https://www.viki.com/sign-in",
       "category": "entertainment",
-      "aliases": [
-        "rakuten viki"
-      ],
+      "aliases": ["rakuten viki"],
       "tier": "listed",
       "examples": [
         "What's on my watchlist?",
@@ -23478,9 +22288,7 @@
       "home": "https://www.visible.com",
       "signIn": "https://www.visible.com/sign-in",
       "category": "home",
-      "aliases": [
-        "visible by verizon"
-      ],
+      "aliases": ["visible by verizon"],
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -23539,10 +22347,7 @@
       "home": "https://vix.com",
       "category": "entertainment",
       "tier": "listed",
-      "examples": [
-        "Which ViX plan am I on?",
-        "When does ViX Premium renew?"
-      ]
+      "examples": ["Which ViX plan am I on?", "When does ViX Premium renew?"]
     },
     {
       "slug": "viz",
@@ -23556,10 +22361,7 @@
       "home": "https://www.viz.com/shonenjump",
       "signIn": "https://www.viz.com/account",
       "category": "entertainment",
-      "aliases": [
-        "shonen jump",
-        "viz manga"
-      ],
+      "aliases": ["shonen jump", "viz manga"],
       "tier": "listed",
       "examples": [
         "Which new chapters came out this week?",
@@ -23634,9 +22436,7 @@
           "keySteps": "Copy your secret API key."
         }
       ],
-      "macBundleIds": [
-        "macos-wakatime.WakaTime"
-      ],
+      "macBundleIds": ["macos-wakatime.WakaTime"],
       "docsUrl": "https://wakatime.com/developers",
       "home": "https://wakatime.com/dashboard",
       "apiGuide": {
@@ -23685,10 +22485,7 @@
       "category": "shopping",
       "tier": "listed",
       "rank": 11,
-      "examples": [
-        "When does my order arrive?",
-        "What did I buy last month?"
-      ],
+      "examples": ["When does my order arrive?", "What did I buy last month?"],
       "signIn": "https://www.walmart.com/account/login"
     },
     {
@@ -23702,11 +22499,7 @@
       "interfaces": [],
       "home": "https://disneyworld.disney.go.com",
       "category": "travel",
-      "aliases": [
-        "disney world",
-        "wdw",
-        "my disney experience"
-      ],
+      "aliases": ["disney world", "wdw", "my disney experience"],
       "tier": "listed",
       "rank": 49,
       "examples": [
@@ -23763,10 +22556,7 @@
       "interfaces": [],
       "home": "https://my.waveapps.com/",
       "category": "money",
-      "aliases": [
-        "wave accounting",
-        "waveapps"
-      ],
+      "aliases": ["wave accounting", "waveapps"],
       "tier": "listed",
       "rank": 84,
       "examples": [
@@ -23823,9 +22613,7 @@
       "interfaces": [],
       "home": "https://web.webex.com/",
       "category": "calendar",
-      "aliases": [
-        "cisco webex"
-      ],
+      "aliases": ["cisco webex"],
       "tier": "listed",
       "rank": 32,
       "examples": [
@@ -23876,9 +22664,7 @@
       "interfaces": [],
       "home": "https://www.webtoons.com",
       "category": "entertainment",
-      "aliases": [
-        "webtoons"
-      ],
+      "aliases": ["webtoons"],
       "tier": "listed",
       "rank": 63,
       "examples": [
@@ -23918,9 +22704,7 @@
       "home": "https://www.wellsfargo.com",
       "signIn": "https://connect.secure.wellsfargo.com/auth/login/present?origin=cob&LOB=CONS",
       "category": "money",
-      "aliases": [
-        "wells fargo bank"
-      ],
+      "aliases": ["wells fargo bank"],
       "tier": "listed",
       "rank": 12,
       "examples": [
@@ -23958,9 +22742,7 @@
       "interfaces": [],
       "home": "https://order.wendys.com",
       "category": "food",
-      "aliases": [
-        "wendys"
-      ],
+      "aliases": ["wendys"],
       "tier": "listed",
       "rank": 28,
       "examples": [
@@ -24045,9 +22827,7 @@
       "home": "https://www.whattoexpect.com",
       "signIn": "https://www.whattoexpect.com/login/",
       "category": "life",
-      "aliases": [
-        "wte"
-      ],
+      "aliases": ["wte"],
       "tier": "listed",
       "examples": [
         "What's new in my birth month group?",
@@ -24114,9 +22894,7 @@
           "auth": "oauth"
         }
       ],
-      "macBundleIds": [
-        "com.whimsical.desktop"
-      ],
+      "macBundleIds": ["com.whimsical.desktop"],
       "category": "design",
       "tier": "listed",
       "registryName": "com.whimsical/mcp",
@@ -24154,9 +22932,7 @@
       "home": "https://www.willow.tv",
       "signIn": "https://www.willow.tv/premium-subscription/user/login",
       "category": "entertainment",
-      "aliases": [
-        "willow tv"
-      ],
+      "aliases": ["willow tv"],
       "tier": "listed",
       "examples": [
         "Which matches are live today?",
@@ -24194,9 +22970,7 @@
       "home": "https://wise.com",
       "signIn": "https://wise.com/login",
       "category": "money",
-      "aliases": [
-        "transferwise"
-      ],
+      "aliases": ["transferwise"],
       "tier": "listed",
       "rank": 49,
       "examples": [
@@ -24217,9 +22991,7 @@
       "home": "https://healthmate.withings.com",
       "signIn": "https://account.withings.com/new_workflow/login",
       "category": "life",
-      "aliases": [
-        "health mate"
-      ],
+      "aliases": ["health mate"],
       "tier": "listed",
       "examples": [
         "How has my weight changed this month?",
@@ -24254,9 +23026,7 @@
       "tier": "listed",
       "rank": 52,
       "registryName": "com.wix/mcp",
-      "examples": [
-        "How did my site do this month?"
-      ]
+      "examples": ["How did my site do this month?"]
     },
     {
       "slug": "wolfram",
@@ -24291,9 +23061,7 @@
       "interfaces": [],
       "home": "https://online.woodforest.com",
       "category": "money",
-      "aliases": [
-        "woodforest"
-      ],
+      "aliases": ["woodforest"],
       "tier": "listed",
       "rank": 34,
       "examples": [
@@ -24327,13 +23095,8 @@
       "category": "stores",
       "tier": "listed",
       "rank": 800,
-      "examples": [
-        "What are my latest posts?",
-        "Which drafts are unfinished?"
-      ],
-      "aliases": [
-        "wordpress"
-      ],
+      "examples": ["What are my latest posts?", "Which drafts are unfinished?"],
+      "aliases": ["wordpress"],
       "home": "https://wordpress.com/home",
       "docsUrl": "https://developer.wordpress.com/docs/mcp/"
     },
@@ -24381,9 +23144,7 @@
       "interfaces": [],
       "home": "https://www.worldmarket.com",
       "category": "shopping",
-      "aliases": [
-        "cost plus world market"
-      ],
+      "aliases": ["cost plus world market"],
       "tier": "listed",
       "rank": 45,
       "examples": [
@@ -24422,10 +23183,7 @@
       "interfaces": [],
       "home": "https://www.wyndhamhotels.com",
       "category": "travel",
-      "aliases": [
-        "wyndham",
-        "wyndham rewards"
-      ],
+      "aliases": ["wyndham", "wyndham rewards"],
       "tier": "listed",
       "rank": 33,
       "examples": [
@@ -24458,18 +23216,14 @@
       "name": "X",
       "tagline": "Posts, people, and threads.",
       "benefit": "search posts and check your bookmarks",
-      "examples": [
-        "What did I miss in my X notifications?"
-      ],
+      "examples": ["What did I miss in my X notifications?"],
       "description": "X, formerly Twitter. Instrument's own X tools search posts and read threads on the user's Grok plan; their timeline, bookmarks, notifications, and posting are on x.com, signed in, in Instrument's browser.",
       "domain": "x.com",
       "authMethods": [],
       "interfaces": [],
       "home": "https://x.com",
       "category": "social",
-      "aliases": [
-        "twitter"
-      ],
+      "aliases": ["twitter"],
       "tier": "listed",
       "rank": 800
     },
@@ -24484,10 +23238,7 @@
       "interfaces": [],
       "home": "https://www.xbox.com",
       "category": "games",
-      "aliases": [
-        "xbox live",
-        "game pass"
-      ],
+      "aliases": ["xbox live", "game pass"],
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -24541,9 +23292,7 @@
       "interfaces": [],
       "home": "https://www.xfinity.com",
       "category": "home",
-      "aliases": [
-        "comcast"
-      ],
+      "aliases": ["comcast"],
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -24564,10 +23313,7 @@
       "home": "https://mail.yahoo.com",
       "signIn": "https://login.yahoo.com/",
       "category": "mail",
-      "aliases": [
-        "yahoo mail",
-        "yahoo finance"
-      ],
+      "aliases": ["yahoo mail", "yahoo finance"],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -24607,9 +23353,7 @@
       "home": "https://app.ynab.com",
       "signIn": "https://app.ynab.com/users/sign_in",
       "category": "money",
-      "aliases": [
-        "you need a budget"
-      ],
+      "aliases": ["you need a budget"],
       "tier": "listed",
       "rank": 72,
       "examples": [
@@ -24666,10 +23410,7 @@
       "interfaces": [],
       "home": "https://tv.youtube.com",
       "category": "entertainment",
-      "aliases": [
-        "youtubetv",
-        "yttv"
-      ],
+      "aliases": ["youtubetv", "yttv"],
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -24689,10 +23430,7 @@
       "interfaces": [],
       "home": "https://music.youtube.com",
       "category": "entertainment",
-      "aliases": [
-        "yt music",
-        "youtube music premium"
-      ],
+      "aliases": ["yt music", "youtube music premium"],
       "tier": "listed",
       "rank": 20,
       "examples": [
@@ -24728,9 +23466,7 @@
       "tier": "listed",
       "rank": 27,
       "registryName": "com.zapier/mcp",
-      "examples": [
-        "What actions do I have set up?"
-      ]
+      "examples": ["What actions do I have set up?"]
     },
     {
       "slug": "zappos",
@@ -24832,9 +23568,7 @@
       "name": "Zoom",
       "tagline": "Meetings, recordings, and summaries.",
       "benefit": "find your recordings and summarize meetings",
-      "examples": [
-        "Summarize my last meeting"
-      ],
+      "examples": ["Summarize my last meeting"],
       "description": "Meetings, recordings, and summaries.",
       "domain": "zoom.us",
       "home": "https://app.zoom.us/wc/home",
@@ -24856,9 +23590,7 @@
           }
         }
       ],
-      "macBundleIds": [
-        "us.zoom.xos"
-      ],
+      "macBundleIds": ["us.zoom.xos"],
       "category": "calendar",
       "tier": "featured",
       "rank": 31,

@@ -8,7 +8,7 @@
 
 /**
  * A menu (ui/dropdown-menu.tsx and ui/context-menu.tsx): 12px corners, 4px in, rows of
- * 14px words. `items` are "rule" for a divider, `[icon, label, keys]` as before, or
+ * 14px words 12px in from each side, a shortcut in 12px gray at the end. `items` are "rule" for a divider, `[icon, label, keys]` as before, or
  * `{ label, icon, keys, head, dot, check, sub, danger, on, muted }`: `head` a small label
  * over a group, `dot` the radio's dot (sort orders), `check` a check, `sub` a caret for
  * a submenu, `danger` the destructive red, `on` the row under the pointer. `icon` is
@@ -21,7 +21,7 @@ const menu = (items, { left, top, w = 240 } = {}) => {
     const o = Array.isArray(it) ? { icon: it[0], label: it[1], keys: it[2] } : it;
     if (o.head) return `<div class="px-3 pt-1.5 pb-1 text-[12px] text-muted-foreground">${o.head}</div>`;
     const lead = o.dot !== undefined ? `<span class="grid w-3 place-items-center">${o.dot ? `<span class="size-1.5 rounded-full bg-foreground"></span>` : ""}</span>` : o.check !== undefined ? `<span class="grid w-4 place-items-center">${o.check ? `<i class="ph ph-check text-[14px]"></i>` : ""}</span>` : ico(o.icon);
-    return `<div class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${o.on ? "bg-accent" : ""} ${o.danger ? "text-destructive" : o.muted ? "text-muted-foreground" : "text-foreground"}">${lead}<span class="min-w-0 flex-1 truncate">${o.label}</span>${o.keys ? `<span class="text-[12px] tracking-widest text-muted-foreground">${o.keys}</span>` : ""}${o.sub ? `<i class="ph ph-caret-right text-[12px] text-muted-foreground"></i>` : ""}</div>`;
+    return `<div class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${o.on ? "bg-accent" : ""} ${o.danger ? "text-destructive" : o.muted ? "text-muted-foreground" : "text-foreground"}">${lead}<span class="min-w-0 flex-1 truncate">${o.label}</span>${o.keys ? `<span class="ml-auto text-xs text-muted-foreground">${o.keys}</span>` : ""}${o.sub ? `<i class="ph ph-caret-right ml-auto text-[16px] text-foreground/60"></i>` : ""}</div>`;
   };
   return `<div class="absolute z-50 rounded-xl bg-popover p-1 text-popover-foreground shadow-xl ring-1 ring-black/8" style="left:${left}px;top:${top}px;width:${w}px">${items.map(rowHtml).join("")}</div>`;
 };

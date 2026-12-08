@@ -56,25 +56,85 @@ const soundGlyph = `<span class="grid size-6 shrink-0 place-items-center text-fo
  * Where the tab is, set in words (tab-location-row.tsx's `Field` for Files, a file and
  * the app's own pages): no box at rest, the place's parts parted by "/", the place
  * last and heavier, then the star (`star`: true kept, false not, null none) and the
- * place's `menu` glyph. A folder's words are Files and its `crumbs` after Files' blue
- * folder, `fold` of them folded into "…"; a file's are its crumbs with its mark
- * before its name; `chip` (a mark and a word, HTML) is an app page's, with `crumbs` the
+ * place's `menu` glyph, and `note` after it (a file's "4 versions"). The words are Files
+ * and its `crumbs` (the place last) after Files' blue folder (`inFiles` false for a
+ * file on its own address, which reads from its folder), `fold` of them after Files
+ * folded into "···" (as many as there are folds Files too, as a narrow side does), a
+ * file's mark before its name; a long name gives way in
+ * its middle as the row narrows; `chip` (a mark and a word, HTML) is an app page's, with `crumbs` the
  * page inside it (Help / What’s new). A built-in page has no star unless `star` is
  * given (Apps has none, being on the bookmarks bar already; Help has one).
  */
-const placeWords = (t, { chip, crumbs, fold = 0, star = false, menu } = {}) => {
-  const sep = `<span class="mx-0.5 shrink-0 text-foreground/30">/</span>`;
-  const word = (w, last) => `<span class="flex min-w-0 shrink-0 items-center gap-1.5 px-1 ${last ? "font-medium text-foreground" : "text-muted-foreground"}">${w}</span>`;
-  const path = crumbs ?? (t?.file ? ["Instrument", FILES[t.file].title] : ["mac-user", t?.folder ?? "Instrument"]);
-  const names = chip ? [] : t?.file ? path : ["Files", ...path];
-  const shown = fold > 0 ? [names[0], "…", ...names.slice(fold + 1)] : names;
+const placeWords = (t, { chip, crumbs, fold = 0, inFiles = true, star = false, menu, note = "" } = {}) => {
+  const sep = (i) => `<span class="mx-0.5 shrink-0 text-foreground/30" ${i === undefined ? `data-dots-sep style="display:none"` : `data-sep="${i}"`}>/</span>`;
+  // A name past seven letters is cut in its middle as the row narrows, down to 56px:
+  // its start ends in an ellipsis and its last letters stay. The place itself gives way
+  // last; fitTrails folds the parts before it when the names alone can't make room.
+  const name = (n) => {
+    if (n.length <= 7 || n.startsWith("<")) return n;
+    const keep = Math.max(3, Math.floor(n.length * 0.3));
+    return `<span class="truncate">${n.slice(0, n.length - keep)}</span><span class="shrink-0">${n.slice(n.length - keep)}</span>`;
+  };
+  const word = (w, last, mark = "", at) =>
+    `<span ${at === undefined ? "" : `data-part="${at}"`} class="flex min-w-0 items-center gap-1.5 px-1 ${w.length > 7 && !w.startsWith("<") ? (last ? "min-w-14 [flex-shrink:0.001]" : "min-w-14 shrink") : "shrink-0"} ${last ? "font-medium text-foreground" : "text-muted-foreground"}">${mark}<span class="flex min-w-0">${name(w)}</span></span>`;
+  const path = crumbs ?? (t?.file ? ["mac-user", "Instrument", FILES[t.file].title] : ["mac-user", t?.folder ?? "Instrument"]);
+  const names = chip ? [] : inFiles ? ["Files", ...path] : path;
+  const shown = fold >= names.length - 1 ? ["···", ...names.slice(-1)] : fold > 0 ? [names[0], "···", ...names.slice(fold + 1)] : names;
+  const dots = `<span data-dots style="display:none" class="shrink-0 px-1 text-muted-foreground">···</span>`;
   const words = chip
-    ? [word(chip, !crumbs?.length), ...(crumbs ?? []).map((c, i) => word(c, i === crumbs.length - 1))].join(sep)
-    : (t?.file ? "" : fileMark("folder", "mr-0.5 text-[15px]")) +
-      shown.map((n, i) => (i === shown.length - 1 ? word(`${t?.file ? fileMark(FILES[t.file].kind, "text-[13px]") : ""}${n}`, true) : word(n, false))).join(sep);
+    ? [`<span class="flex shrink-0 items-center gap-1.5 px-1 ${crumbs?.length ? "text-muted-foreground" : "font-medium text-foreground"}">${chip}</span>`, ...(crumbs ?? []).map((c, i) => word(c, i === crumbs.length - 1))].join(sep(-1))
+    : (inFiles ? fileMark("folder", "mr-0.5 text-[15px]") : "") +
+      dots +
+      sep() +
+      shown.map((n, i) => `${i ? sep(i) : ""}${word(n, i === shown.length - 1, i === shown.length - 1 && t?.file ? fileMark(FILES[t.file].kind, "text-[13px]") : "", i)}`).join("");
   const menuIcon = menu === undefined ? (t?.file ? "dots-three-vertical" : chip ? null : "dots-three") : menu;
-  return `<div class="flex h-8 min-w-12 shrink items-center gap-1.5 px-1 text-sm ${chip ? "[&_i]:text-muted-foreground" : ""}">${words}</div><span class="flex shrink-0 items-center gap-0.5">${star === null ? "" : starButton(star, { onBar: true })}${menuIcon ? bareGlyph(menuIcon) : ""}</span><span class="flex-1"></span>`;
+  return `<div ${chip ? "" : "data-trail"} class="flex h-8 min-w-12 shrink items-center overflow-hidden px-1 text-sm ${chip ? "[&_i]:text-muted-foreground" : ""}">${words}</div><span class="flex shrink-0 items-center gap-0.5">${star === null ? "" : starButton(star, { onBar: true })}${menuIcon ? bareGlyph(menuIcon) : ""}${note ? `<span class="flex h-7 shrink-0 items-center px-1.5 text-[13px] whitespace-nowrap text-muted-foreground">${note}</span>` : ""}</span><span class="flex-1"></span>`;
 };
+
+/**
+ * Folds the parts of every trail placeWords drew whose names, cut to their floors,
+ * still overrun it, the way FoldingTrail folds them (folding-trail.tsx's foldStages):
+ * every part between the first and the one before the last into one ···, then the
+ * first with them, then the one before the last. Runs in the page after each render.
+ */
+const fitTrails = (root) => {
+  for (const trail of root.querySelectorAll("[data-trail]:not([data-fitted])")) {
+    trail.dataset.fitted = "";
+    const parts = [...trail.querySelectorAll("[data-part]")];
+    const n = parts.length;
+    const middle = Array.from({ length: Math.max(0, n - 3) }, (_, i) => i + 1);
+    const stages = [middle, ...(n >= 3 ? [[...middle, 0]] : []), ...(n >= 2 ? [Array.from({ length: n - 1 }, (_, i) => i)] : [])].filter((st) => st.length);
+    const dots = trail.querySelector("[data-dots]");
+    const dotsSep = trail.querySelector("[data-dots-sep]");
+    const show = (el, on) => (el.style.display = on ? "" : "none");
+    for (const stage of stages) {
+      if (trail.scrollWidth <= trail.clientWidth + 1) break;
+      for (const [i, part] of parts.entries()) {
+        show(part, !stage.includes(i));
+        const before = trail.querySelector(`[data-sep="${i}"]`);
+        if (before) show(before, !stage.includes(i));
+      }
+      const next = trail.querySelector(`[data-sep="${stage.at(-1) + 1}"]`);
+      trail.insertBefore(dots, next);
+      show(dots, true);
+      trail.insertBefore(dotsSep, dots);
+      show(dotsSep, stage[0] !== 0);
+    }
+  }
+};
+if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
+  let queued = false;
+  const run = () => {
+    queued = false;
+    fitTrails(document);
+  };
+  new MutationObserver(() => {
+    if (!queued) {
+      queued = true;
+      requestAnimationFrame(run);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+}
 
 /**
  * The address field (tab-location-row.tsx), for a page or the web's start. `t` is a tab
@@ -89,8 +149,8 @@ const placeWords = (t, { chip, crumbs, fold = 0, star = false, menu } = {}) => {
  * replaces everything at the field's end. Files, a file and an app page (`chip`) are
  * set in words instead (placeWords).
  */
-const addressField = (t, { url, chip, app, crumbs, fold = 0, focus = false, typed = "", ph = "Search or enter address", sound = false, star, menu, end } = {}) => {
-  if (chip || t?.folder || t?.file) return placeWords(t, { chip, crumbs, fold, star: star ?? (chip ? null : false), menu });
+const addressField = (t, { url, chip, app, crumbs, fold = 0, inFiles, focus = false, typed = "", ph = "Search or enter address", sound = false, star, menu, note, end } = {}) => {
+  if (chip || t?.folder || t?.file) return placeWords(t, { chip, crumbs, fold, inFiles, star: star ?? (chip ? null : false), menu, note });
   const box = `flex h-7 min-w-26 flex-1 items-center gap-2 rounded-lg px-3 text-[13px] ring-1 ring-inset ${focus || typed ? "bg-card ring-foreground/25" : "bg-[color-mix(in_oklab,var(--color-foreground)_4.5%,var(--color-background))] ring-foreground/[0.07]"}`;
   const isPage = Boolean(t?.site || url);
   const tail = end ?? `${sound ? soundGlyph : ""}${isPage && star !== null ? starButton(star ?? false) : ""}`;
@@ -124,7 +184,7 @@ const omniMenu = (rows, { left, top, w = 620, on = -1 } = {}) => `
  * The 40px toolbar row over a page, a file or a folder (tab-location-row.tsx): `lead`
  * (the sidebar toggle when the row is the side's top), back and forward (`arrows`
  * false for a tab whose screen is its own route, as a file alone is; `forward` false
- * as a narrow row folds it), reload for a page, the address field or
+ * as a narrow row folds it), reload (a page's, and a web file's viewer's), the address field or
  * the words (`field` passes addressField's options), then `controls` (a screen's own,
  * such as Files' view, sort and search), a page's extensions (`extensions`: their
  * marks, null where a narrow row folds them all; `shield` as extensionButtons') and ⋮, Chat (`chat`, also read from
@@ -132,13 +192,13 @@ const omniMenu = (rows, { left, top, w = 620, on = -1 } = {}) => `
  * such as the web's start), and `trail` last (+ and the side panel toggle or ×
  * when the row is the side's top).
  */
-const toolbarRow = (t, { lead = "", trail = "", field = {}, controls = "", extensions = [], shield = true, chat = field.chat ?? true, arrows = true, forward = true, border = true } = {}) => {
+const toolbarRow = (t, { lead = "", trail = "", field = {}, controls = "", extensions = [], shield = true, chat = field.chat ?? true, arrows = true, forward = true, reload = Boolean(t?.site), border = true } = {}) => {
   const isPage = Boolean(t?.site);
   const isEmpty = !t || t.browser || t.newtab;
   const isWords = Boolean(field.chip || t?.folder || t?.file);
   return `
   <div class="flex h-10 shrink-0 items-center gap-1.5 bg-background px-1.5 ${border ? "border-b border-border" : ""}">
-    ${lead}${arrows ? `<span class="flex shrink-0 items-center gap-0.5">${bareGlyph("arrow-left", { dim: isEmpty })}${forward ? bareGlyph("arrow-right", { dim: true }) : ""}${isPage ? bareGlyph("arrow-clockwise") : ""}</span>` : ""}
+    ${lead}${arrows ? `<span class="flex shrink-0 items-center gap-0.5">${bareGlyph("arrow-left", { dim: isEmpty })}${forward ? bareGlyph("arrow-right", { dim: true }) : ""}${reload ? bareGlyph("arrow-clockwise") : ""}</span>` : ""}
     ${addressField(t, field)}
     ${controls}${isPage || (isEmpty && !isWords) ? (extensions === null ? "" : extensionButtons(extensions, { shield })) + bareGlyph("dots-three-vertical") : ""}${chat && (isPage || (isWords && !field.chip)) ? chatButton : ""}${trail}
   </div>`;

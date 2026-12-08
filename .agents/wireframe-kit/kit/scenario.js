@@ -46,6 +46,7 @@ const FILES = {
   faq: { title: "pricing-page-faq.md", kind: "md" },
   board: { title: "q3-board-update.md", kind: "md" },
   quotes: { title: "soc2-audit-quotes.csv", kind: "csv" },
+  screenshot: { title: "harbor-desk-pricing.png", kind: "img" },
 };
 
 const ROWS = [

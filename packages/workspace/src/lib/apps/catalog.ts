@@ -1186,6 +1186,25 @@ export function catalogEntryMacApp(
 }
 
 /**
+ * The Mac app an entry is drawn as, by its bundle identifier: the Mac's own
+ * app for an entry that is that app (Apple Notes is drawn as Notes), and the
+ * app an entry is reached only through on this computer (Proxyman, by the
+ * server inside it). None for a service a Mac app merely reads, so Gmail is
+ * not drawn as Mail.
+ */
+export function catalogEntryIconApp(
+  entry: AppCatalogEntry,
+): string | undefined {
+  if (entry.family === "apple") {
+    return catalogEntryMacApp(entry)?.bundleId;
+  }
+  return isDesktopAppOnly(entry)
+    ? (entry.interfaces.find((surface) => surface.bundleId !== undefined)
+        ?.bundleId ?? entry.macBundleIds?.[0])
+    : undefined;
+}
+
+/**
  * The command on this computer an entry is worked through, when a way it
  * writes reaches the service that way (`cli`): an interface of that format
  * is a way only where `ways` names it, since a command such as `gh` keeps

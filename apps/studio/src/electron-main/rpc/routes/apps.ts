@@ -53,7 +53,7 @@ import {
   endedAppUpdate,
   isPendingAppUpdate,
   pendingAppUpdate,
-  catalogEntryMacApp,
+  catalogEntryIconApp,
   catalogEntriesFromBrowser,
   catalogEntriesOnThisMac,
   catalogEntryForApp,
@@ -367,18 +367,13 @@ function storedOwnIcon(
   return pending;
 }
 
-/**
- * The Mac's own app's icon for an entry that is that app (Apple Notes is
- * drawn as Notes), never for a service a Mac app merely reads, so Gmail is
- * not drawn as Mail.
- */
+/** The icon of the Mac app an entry is drawn as (`catalogEntryIconApp`), where it is installed. */
 async function macAppIconFor(
   entry: ReturnType<typeof getAppCatalog>[number],
 ): Promise<string | undefined> {
-  const macApp =
-    entry.family === "apple" ? catalogEntryMacApp(entry) : undefined;
-  return macApp
-    ? ((await getMacAppIconUrl(macApp.bundleId).catch(() => null)) ?? undefined)
+  const bundleId = catalogEntryIconApp(entry);
+  return bundleId
+    ? ((await getMacAppIconUrl(bundleId).catch(() => null)) ?? undefined)
     : undefined;
 }
 

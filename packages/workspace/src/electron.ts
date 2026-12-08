@@ -30,7 +30,7 @@ export {
 } from "./lib/agent-browser-cleanup";
 export {
   type AppCatalogEntry,
-  catalogEntryMacApp,
+  catalogEntryIconApp,
   catalogEntryMcpEndpoint,
   catalogEntrySupportsApiKey,
   catalogEntryForApp,

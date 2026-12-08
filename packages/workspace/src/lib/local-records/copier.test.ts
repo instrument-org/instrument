@@ -717,16 +717,19 @@ describe("the copier, through main's client", () => {
     // Main appends just as the copier takes the chat's local copy out.
     const chatHere = path.join(local().chatsDir, CHAT);
     const { rename, rm } = fs.promises;
-    const appendFirst =
-      <A extends unknown[], R>(act: (target: string, ...rest: A) => R) =>
-      (target: string, ...rest: A): R => {
-        if (target === chatHere) {
-          fs.appendFileSync(path.join(chatHere, mine), logLine(1));
-        }
-        return act(target, ...rest);
-      };
-    vi.spyOn(fs.promises, "rename").mockImplementation(appendFirst(rename));
-    vi.spyOn(fs.promises, "rm").mockImplementation(appendFirst(rm));
+    const appendFirst = (target: fs.PathLike) => {
+      if (target === chatHere) {
+        fs.appendFileSync(path.join(chatHere, mine), logLine(1));
+      }
+    };
+    vi.spyOn(fs.promises, "rename").mockImplementation((from, to) => {
+      appendFirst(from);
+      return rename(from, to);
+    });
+    vi.spyOn(fs.promises, "rm").mockImplementation((target, options) => {
+      appendFirst(target);
+      return rm(target, options);
+    });
     fs.rmSync(dataDir("chats", CHAT), { recursive: true });
     await copier()?.chats.takeIn(chatKinds(DEVICE_A));
     vi.restoreAllMocks();

@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-08T18:17:37.069Z",
-  "entriesHash": "14a8c8ae7f064ab2",
+  "revision": "2026-12-08T19:16:05.209Z",
+  "entriesHash": "e560f282369de6cd",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -16821,8 +16821,7 @@
                   "text": "Choose MCP"
                 },
                 {
-                  "text": "Turn on Enable MCP Server",
-                  "detail": "Keep Proxyman open."
+                  "text": "Turn on Enable MCP Server"
                 }
               ],
               "check": {

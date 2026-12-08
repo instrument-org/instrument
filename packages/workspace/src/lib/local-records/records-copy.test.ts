@@ -339,6 +339,14 @@ describe("taking in", () => {
     expect(read(folder(`${DEVICE_A}/status.json`))).toBe('{"state":"awake"}');
   });
 
+  it("leaves a whole file of this device's the folder has none of to its writer", async () => {
+    const { copy } = computer({ kinds: DEVICES_KINDS });
+
+    await copy.ownReady(`${DEVICE_A}/device.json`, 1000);
+
+    expect(fs.existsSync(local(`${DEVICE_A}/device.json`))).toBe(false);
+  });
+
   it("downloads nothing at a launch that the last one took in, whatever the service evicted since", async () => {
     const theirs = folder(`${DEVICE_B}/bookmarks.jsonl`);
     write(theirs, line(DEVICE_B, 0, "b"));

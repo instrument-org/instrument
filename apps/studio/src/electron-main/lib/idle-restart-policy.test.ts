@@ -352,15 +352,24 @@ describe("how the windows are left for a restart", () => {
 
 describe("coming back from a restart", () => {
   it.each([
-    ["front", "darwin", "front"],
-    ["minimized", "darwin", "minimized"],
-    ["hidden", "darwin", "hidden"],
-    ["hidden", "win32", "minimized"],
-  ] as const)("comes back %s on %s as %s", (view, platform, expected) => {
-    expect(
-      relaunchViewOf({ marker: { at: T0, view }, now: T0 + MINUTE, platform }),
-    ).toBe(expected);
-  });
+    ["front", "darwin", false, "front"],
+    ["minimized", "darwin", false, "minimized"],
+    ["hidden", "darwin", false, "hidden"],
+    ["hidden", "win32", false, "minimized"],
+    ["hidden", "win32", true, "hidden"],
+  ] as const)(
+    "comes back %s on %s, keeping running behind a tray icon %s, as %s",
+    (view, platform, keepsRunning, expected) => {
+      expect(
+        relaunchViewOf({
+          keepsRunning,
+          marker: { at: T0, view },
+          now: T0 + MINUTE,
+          platform,
+        }),
+      ).toBe(expected);
+    },
+  );
 
   it.each([
     ["no marker", undefined, T0],

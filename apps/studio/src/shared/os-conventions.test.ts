@@ -67,6 +67,8 @@ describe("OS_CONVENTIONS", () => {
           "systemSettings": "Settings",
           "thisComputer": "this computer",
           "trash": "Trash",
+          "trayPlace": "the system tray",
+          "trayQuit": "Quit from its icon in the system tray.",
         },
         "mac": {
           "adminPasteLine": "Command copied. Paste it in Terminal, then choose Done.",
@@ -132,6 +134,8 @@ describe("OS_CONVENTIONS", () => {
           "systemSettings": "System Settings",
           "thisComputer": "this Mac",
           "trash": "Trash",
+          "trayPlace": "the menu bar",
+          "trayQuit": "Quit from its icon in the menu bar.",
         },
         "windows": {
           "adminPasteLine": "Command copied. Paste it in PowerShell as administrator, then choose Done.",
@@ -190,6 +194,8 @@ describe("OS_CONVENTIONS", () => {
           "systemSettings": "Settings",
           "thisComputer": "this PC",
           "trash": "Recycle Bin",
+          "trayPlace": "the system tray",
+          "trayQuit": "Right-click its icon in the system tray to quit.",
         },
       }
     `);

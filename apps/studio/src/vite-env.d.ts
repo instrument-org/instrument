@@ -166,6 +166,8 @@ declare namespace NodeJS {
       STUDIO_DRIVE_PURPOSE: string | undefined;
       /** Dev only: studio-drive's record for this instance, touched by every command, which the dev supervisor's idle limit reads. */
       STUDIO_DRIVE_SESSION_FILE: string | undefined;
+      /** Dev only: `1` to put the menu bar or tray icon up in an instance studio-drive holds off screen. */
+      STUDIO_DRIVE_TRAY: string | undefined;
       /** Dev only: `1` when studio-drive booted this instance with its windows on screen (`--visible`). */
       STUDIO_DRIVE_VISIBLE: string | undefined;
       /** Dev only: the lowest electron-log level the terminal shows; `warn` when unset. */
@@ -187,6 +189,8 @@ declare namespace NodeJS {
       WIN_GCP_KMS_KEY_VERSION: string | undefined;
       WIN_TIMESTAMP_URL: string | undefined;
       XDG_CURRENT_DESKTOP: string | undefined;
+      /** Where Linux keeps a person's settings, the autostart folder among them; `~/.config` when unset. */
+      XDG_CONFIG_HOME: string | undefined;
       XDG_DATA_DIRS: string | undefined;
       /** Where Linux keeps a person's data, the Trash among it; `~/.local/share` when unset. */
       XDG_DATA_HOME: string | undefined;

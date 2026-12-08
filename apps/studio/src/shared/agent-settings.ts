@@ -103,6 +103,16 @@ export const AGENT_SETTINGS = {
     detail: `${APP_NAME} keeps the pages, files and chats the user opens.`,
     title: "Keep a history",
   },
+  "keep-running": {
+    changeable: false,
+    detail: `${APP_NAME} keeps running behind its icon in the menu bar or system tray with every window closed, and quitting from the app menu on a Mac only closes the windows. Quit from that icon stops it.`,
+    title: "Keep running in the menu bar",
+  },
+  "open-at-login": {
+    changeable: false,
+    detail: `The computer opens ${APP_NAME} when the user logs in, with no window up.`,
+    title: "Open at login",
+  },
   "share-activity": {
     changeable: false,
     detail: `Chats see what the user just did in ${APP_NAME}.`,

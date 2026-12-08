@@ -17,6 +17,8 @@ How Instrument looks, notifications, and suggested messages.
 - **Notify when tasks finish** (`notifications`): Show a desktop notification when a task finishes. You can change it. On it: Send a test notification (`test-notification`).
 - **Alert when a chat needs you** (`app-icon-alert`): Bounce or flash the app icon when a chat asks you something. You can change it.
 - **Badge the app icon** (`app-icon-badge`): Show how many chats are waiting for your answer on the app icon. You can change it.
+- **Keep running in the menu bar** (`keep-running`): Keep Instrument running behind its icon in the menu bar or system tray with every window closed.
+- **Open at login** (`open-at-login`): Open Instrument when you log in to this computer.
 - **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.
 
 ### Dictation (`dictation`)
@@ -127,7 +129,7 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 
 On a Mac these are the menu bar’s menus, the first named for Instrument; on Windows and Linux the same menus open from the Menu button in the window’s bar, with Settings and Quit at the end of File and updates and About at the end of Help.
 
-- **Instrument**: Check for Updates…, Settings…
+- **Instrument**: Check for Updates…, Settings…, Quit Instrument
 - **File**: New Tab Group, Command Menu, Open Location…, Find, Find Next, Find Previous, Search Chats, Save Page As…, Share…, Print…, Info, New Window, New Tab, Close Tab, Close Tab Group, Reopen Closed Tab, Reopen Closed Window, Close Window
 - **View**: Toggle Sidebar, Toggle Side Panel, Show Bookmarks Bar, Edit Page, Reload Page, View Page Source, Next Tab Group, Previous Tab Group, Actual Size, Zoom In, Zoom Out
 - **History**: Back, Forward, Show History, Clear Browsing Data…

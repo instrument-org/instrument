@@ -13,7 +13,7 @@ import {
 } from "@/client/components/ui/select";
 import { StateArrival } from "@/client/components/state-arrival";
 import { ZoomStepper } from "@/client/components/zoom-controls";
-import { cn, osConventions } from "@/client/lib/utils";
+import { cn, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { BellSimpleIcon } from "@phosphor-icons/react/BellSimple";
@@ -58,6 +58,7 @@ export function GeneralSection() {
       <InterfaceAndTheme />
       <BrowserSearch />
       <Notifications />
+      <Background />
       <SettingsSection title="Chats">
         <NextMessageSuggestions />
       </SettingsSection>
@@ -237,6 +238,80 @@ function NextMessageSuggestions() {
         }}
       />
     </label>
+  );
+}
+
+/**
+ * Whether the app keeps running behind its menu bar or tray icon once its
+ * windows are gone, and whether the system opens it at login, as the
+ * system itself has it.
+ */
+function Background() {
+  const queryClient = useQueryClient();
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const openAtLogin = useQuery(
+    rpcClient.preferences.openAtLogin.queryOptions(),
+  );
+  const onError = (error: Error) => {
+    toast.error("Couldn’t change that setting", { cause: error });
+  };
+  const setKeepRunning = useMutation(
+    rpcClient.preferences.setKeepRunning.mutationOptions({ onError }),
+  );
+  const setOpenAtLogin = useMutation(
+    rpcClient.preferences.setOpenAtLogin.mutationOptions({
+      onError,
+      onSuccess: (opens) => {
+        queryClient.setQueryData(
+          rpcClient.preferences.openAtLogin.queryKey(),
+          opens,
+        );
+      },
+    }),
+  );
+  const { trayPlace } = osConventions();
+  return (
+    <SettingsSection title="Background">
+      <Card className="space-y-4 p-4">
+        <label
+          className="flex items-start justify-between gap-4"
+          {...settingAnchor("keep-running")}
+        >
+          <span className="space-y-1">
+            <span className="block text-sm font-medium">
+              Keep running in {trayPlace}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {isMacOS()
+                ? `When you quit, your chats keep working and the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+                : `When you close the last window, the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`}
+            </span>
+          </span>
+          <Switch
+            checked={preferences?.keepRunning !== false}
+            disabled={setKeepRunning.isPending}
+            onCheckedChange={(enabled) => {
+              setKeepRunning.mutate({ enabled });
+            }}
+          />
+        </label>
+        <label
+          className="flex items-center justify-between gap-4"
+          {...settingAnchor("open-at-login")}
+        >
+          <span className="block text-sm font-medium">Open at login</span>
+          <Switch
+            checked={openAtLogin.data === true}
+            disabled={openAtLogin.isPending || setOpenAtLogin.isPending}
+            onCheckedChange={(enabled) => {
+              setOpenAtLogin.mutate({ enabled });
+            }}
+          />
+        </label>
+      </Card>
+    </SettingsSection>
   );
 }
 

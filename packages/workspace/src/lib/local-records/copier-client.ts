@@ -59,6 +59,7 @@ export class CopierClient implements DevicesCopy {
   readonly watchesFolder = true;
   #connection: CopierConnection | undefined;
   readonly #changed = new Set<(files: ReadonlySet<string>) => void>();
+  readonly #ownChatFiles = new Set<(files: readonly string[]) => void>();
   readonly #connect: () => CopierConnection;
   #ends = 0;
   readonly #layout: ReturnType<typeof localRecordsLayout>;
@@ -123,6 +124,18 @@ export class CopierClient implements DevicesCopy {
   /** How far behind the copier last said it is; none before it first said. */
   get status(): CopyStatus | undefined {
     return this.#status;
+  }
+
+  /**
+   * Hears of this device's log and settings files of a chat that the copier
+   * took in or set aside (`chat/name`), which no write here made; answers the
+   * stop.
+   */
+  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void {
+    this.#ownChatFiles.add(listener);
+    return () => {
+      this.#ownChatFiles.delete(listener);
+    };
   }
 
   /** Hears each status the copier says; answers the stop. */
@@ -310,6 +323,15 @@ export class CopierClient implements DevicesCopy {
         }
         break;
       }
+      case "ownChatFiles":
+        for (const listener of this.#ownChatFiles) {
+          try {
+            listener(message.files);
+          } catch (error) {
+            this.#onError(error);
+          }
+        }
+        break;
       case "error":
         this.#onError(new Error(`The copier: ${message.message}`));
         break;

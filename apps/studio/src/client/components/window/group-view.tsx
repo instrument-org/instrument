@@ -487,7 +487,7 @@ function GroupSides({
                   place={`${group}:${each.at}:${isTwo ? growOf(each.at) : 1}`}
                   side={each.side}
                   sideIndex={each.at}
-                  style={{ flex: "1 1 0px" }}
+                  style={SIDE_FILLS_PLACE}
                 />
               )}
             </SideMotion>
@@ -594,6 +594,9 @@ function GroupSides({
   );
 }
 
+/** A side's card fills its place, one object so the card is handed the same one each time. */
+const SIDE_FILLS_PLACE: CSSProperties = { flex: "1 1 0px" };
+
 /** A side's place in the row: its share of the room, and the gap it carries. */
 // A type rather than an interface, which motion's targets need indexable.
 type SidePlace = { flexBasis: string; flexGrow: number };
@@ -670,8 +673,11 @@ const FOCUSED_SIDE = "outline-2 outline-ring/75";
  * in the new tab control, over what its tab up shows. The side with the
  * keyboard draws its page in the window's slot; the other in a slot of its
  * own (`usePageHost`).
+ *
+ * Kept by hand (`memo`): the group draws its sides in a loop the React
+ * Compiler keeps nothing of, on every frame the row changes width.
  */
-function SideCard({
+const SideCard = memo(function SideCard({
   group,
   hasKeyboard,
   isFirst,
@@ -1265,7 +1271,7 @@ function SideCard({
       </div>
     </div>
   );
-}
+});
 
 /**
  * The group's grounds: a strip darker than the toolbar under it, as a

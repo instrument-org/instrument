@@ -77,3 +77,4 @@ These ship first and stay worthwhile after the copy, since another device's file
 
 - Windows has no `clonefile` on NTFS; hard links into OneDrive are unsafe. Measure the blob space before choosing.
 - Whether sending should wait while the service reports a large backlog, to avoid adding to it.
+- A chat branched under an earlier build (3.0.4) from a chat whose messages keep their attachments in `attachments/<message>/` loses those attachments in the branch, since that build makes no `attachments/<message>/` folder in the branch and skips each copy into one as missing. Accepted: it needs a downgrade and a branch of a chat with attachments sent since the upgrade.

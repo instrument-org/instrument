@@ -643,7 +643,7 @@ function Heading({
   children: ReactNode;
   opens?: Pick<
     ComponentProps<"button">,
-    "onAuxClick" | "onClick" | "onContextMenu"
+    "onAuxClick" | "onClick" | "onContextMenu" | "onPointerDown"
   >;
 }) {
   return (
@@ -1304,7 +1304,8 @@ function withPlace(
 const FOLDERS_FIRST = ["Downloads", "Documents", "Desktop"];
 
 /**
- * Browse files, which opens the home folder, then the files the person
+ * Browse files, which opens the home folder and drags as a link to it as
+ * the heading does, then the files the person
  * opened, newest first, with the folders people reach for filling the rows
  * the files leave, up to `FILES_SHOWN` rows. The folders are where the system
  * keeps them and only those that exist, as Files lists them, and wait for
@@ -1315,7 +1316,13 @@ function FilesSection({ open }: { open: OpenAddress }) {
   const { files, isPending } = useRecentFiles();
   const computer = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const now = useMinuteClock();
-  const browse = bookmarkClicks(folderHref("~"), open);
+  const browseHref = folderHref("~");
+  const browse = {
+    ...bookmarkClicks(browseHref, open),
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      pressShortcut(event, { href: browseHref, title: "Files" });
+    },
+  };
   const shown = files.slice(0, FILES_SHOWN);
   const known = computer.data?.favorites ?? [];
   const folders = isPending
@@ -1359,7 +1366,7 @@ function FilesSection({ open }: { open: OpenAddress }) {
   );
 }
 
-/** A file the person opened: it opens as a bookmark of it does, and its menu is the one every place has (`PlaceMenu`). */
+/** A file the person opened: it opens and drags as a bookmark of it does, and its menu is the one every place has (`PlaceMenu`). */
 function RecentFileRow({
   day,
   file,
@@ -1373,7 +1380,14 @@ function RecentFileRow({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <button className={ROW} {...bookmarkClicks(href, open)} type="button">
+        <button
+          className={ROW}
+          {...bookmarkClicks(href, open)}
+          onPointerDown={(event) => {
+            pressShortcut(event, { href, title: file.name });
+          }}
+          type="button"
+        >
           <span className="flex size-4 shrink-0 items-center justify-center">
             <FileMark
               className="size-4"

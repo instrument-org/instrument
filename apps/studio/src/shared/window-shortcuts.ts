@@ -222,8 +222,9 @@ export const WINDOW_SHORTCUTS = {
     inPage: "page",
     label: "View Page Source",
   },
-  // The right-hand twin of the sidebar's chord, with Shift: a browser's key
-  // for its bookmarks bar, which the side panel's favorites stand in for.
+  // The right-hand twin of the sidebar's chord, with Shift, as a code editor
+  // pairs its two sidebars. A browser's key for its bookmarks bar, which here
+  // is a View menu item with no chord, since it is set once and left.
   toggleSidePanel: {
     accelerator: "Shift+CmdOrCtrl+B",
     inPage: "page",

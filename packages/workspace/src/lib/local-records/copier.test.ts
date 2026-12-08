@@ -297,6 +297,47 @@ describe("the copier, through main's client", () => {
     ).toBe(logLine(0));
   });
 
+  it("puts back from the Trash the lines another device wrote that were never taken in here", async () => {
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = (seq: number) =>
+      recordLine(header(seq, { device: DEVICE_B, id: sessionId(2) }));
+    write(
+      dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+      logLine(0),
+    );
+    write(dataDir("chats", CHAT, theirs), theirLine(0));
+    write(dataDir("chats", CHAT, "blobs", "sha256-1.png"), "picture");
+    const { client, evicted } = copierAndClient();
+    await client.settled();
+    // Written there after the last look, one of them kept by name only.
+    fs.appendFileSync(dataDir("chats", CHAT, theirs), theirLine(1));
+    write(dataDir("chats", CHAT, "blobs", "sha256-2.png"), "later");
+    evicted.add(dataDir("chats", CHAT, "blobs", "sha256-2.png"));
+
+    client.chatTrashing(CHAT);
+    const trash = path.join(dir.path, "Trash");
+    fs.mkdirSync(trash);
+    fs.renameSync(path.join(local().chatsDir, CHAT), path.join(trash, CHAT));
+    client.chatTrashed(CHAT);
+    await client.settled();
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+
+    client.chatPutBack(CHAT);
+    fs.renameSync(path.join(trash, CHAT), path.join(local().chatsDir, CHAT));
+    client.chatPutBack(CHAT);
+    await client.settled();
+    expect(read(dataDir("chats", CHAT, theirs))).toBe(
+      theirLine(0) + theirLine(1),
+    );
+    expect(read(path.join(local().chatsDir, CHAT, theirs))).toBe(
+      theirLine(0) + theirLine(1),
+    );
+    expect(read(dataDir("chats", CHAT, "blobs", "sha256-1.png"))).toBe(
+      "picture",
+    );
+    expect(read(dataDir("chats", CHAT, "blobs", "sha256-2.png"))).toBe("later");
+  });
+
   it("leaves a chat in the folder whose local copy would not go to the Trash", async () => {
     write(
       dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),

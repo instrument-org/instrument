@@ -178,18 +178,25 @@ export function runCopier(
   };
 
   let closed = false;
+  /** The first look and what follows it, once they are done. */
+  let started: Promise<void> = Promise.resolve();
   let lookedOnce = false;
   let lastLook = 0;
   const lookAtAll = async () => {
     lastLook = Date.now();
+    await removeTrashed();
     await Promise.all([
       devices.takeIn(DEVICES_KINDS),
       chats.takeIn(chatKinds(device)),
     ]);
   };
 
-  /** Takes out of the workspace folder each chat with a note whose local copy is gone. */
-  const removeTrashed = async () => {
+  /**
+   * Takes out of the workspace folder each chat with a note whose local
+   * copy is gone; answers whether one stays there, waiting on a download.
+   */
+  const removeTrashed = async (): Promise<boolean> => {
+    let waiting = false;
     for (const chat of await fs.promises
       .readdir(local.trashedDir)
       .catch(() => [])) {
@@ -198,7 +205,10 @@ export function runCopier(
         continue;
       }
       try {
-        await chats.removeGroup(chat);
+        if (!(await chats.removeGroup(chat, local.trashedFromFolderDir))) {
+          waiting = true;
+          continue;
+        }
         await fs.promises.rm(path.join(local.arrivingDir, chat), {
           force: true,
           recursive: true,
@@ -210,8 +220,10 @@ export function runCopier(
         if (!(error instanceof FolderHeldUpError)) {
           onError(error);
         }
+        waiting = true;
       }
     }
+    return waiting;
   };
 
   const answer = async (call: CopierCall): Promise<unknown> => {
@@ -227,8 +239,15 @@ export function runCopier(
         await devices.fetched();
         return undefined;
       case "settled":
-        await removeTrashed();
-        await Promise.all([devices.settled(), chats.settled()]);
+        await started;
+        // A chat whose removal waited on a download is taken out once it is here.
+        for (let tries = 0; tries < 3; tries++) {
+          const waiting = await removeTrashed();
+          await Promise.all([devices.settled(), chats.settled()]);
+          if (!waiting) {
+            break;
+          }
+        }
         return undefined;
     }
   };
@@ -259,7 +278,9 @@ export function runCopier(
         void removeTrashed();
         break;
       case "putBack":
-        void chats.sendGroup(message.chat).catch(onError);
+        void chats
+          .putBackGroup(message.chat, local.trashedFromFolderDir)
+          .catch(onError);
         break;
       case "look":
         if (Date.now() - lastLook >= ASKED_LOOK_MS) {
@@ -343,7 +364,7 @@ export function runCopier(
   }, STATUS_EVERY_MS);
   statusTimer.unref();
 
-  void removeTrashed()
+  started = removeTrashed()
     .then(async () => {
       lastLook = Date.now();
       await Promise.all([devices.start(), chats.start()]);

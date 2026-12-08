@@ -37,6 +37,7 @@ import {
   groupChordNumbers,
   heldHintAtom,
   sidebarRowOrderAtom,
+  sidebarWellGroupsAtom,
 } from "./held-chord-hints";
 import {
   AnimatePresence,
@@ -349,6 +350,24 @@ export function GroupSidebar({
       setRowOrder(undefined);
     };
   }, [setRowOrder, orderKey]);
+  const wellsKey = [
+    ...wells,
+    ...loose.flatMap((item) => (item.kind === "well" ? [item.well] : [])),
+  ]
+    .filter((well) => well.groups.length > 0)
+    .map((well) => well.groups.map((entry) => entry.group).join(" "))
+    .join("\n");
+  const setWellGroups = useSetAtom(sidebarWellGroupsAtom);
+  useEffect(() => {
+    setWellGroups(
+      wellsKey === ""
+        ? []
+        : wellsKey.split("\n").map((groups) => groups.split(" ")),
+    );
+    return () => {
+      setWellGroups(undefined);
+    };
+  }, [setWellGroups, wellsKey]);
   const groupNumbers =
     useAtomValue(heldHintAtom) === "groups"
       ? groupChordNumbers(order)

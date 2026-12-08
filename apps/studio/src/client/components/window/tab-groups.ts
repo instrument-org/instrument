@@ -32,7 +32,7 @@ import {
 import { chatListOptions } from "./chat-list-query";
 import { type Chat, draftTitle } from "./chats";
 import { isGroupScreenHref } from "./group-screen";
-import { sidebarRowOrderAtom } from "./held-chord-hints";
+import { sidebarRowOrderAtom, sidebarWellGroupsAtom } from "./held-chord-hints";
 import { useTabGroupsElsewhere, windowTabGroupsAtom } from "./open-groups";
 import {
   besideOf,
@@ -795,22 +795,32 @@ export function useTabGroupActions() {
 
   /**
    * The group to show once `group` is gone: the one it goes back to
-   * (`GroupReturn`) while that is in the list, else the row under it in the sidebar,
-   * else the one above, else none. The rows are read as the sidebar shows
-   * them, a folded well's hidden ones left out, or worked out from `list`
-   * where no row of it shows the group, pinned ones first. A row can
-   * outlast its group until the next render, so only groups still on this
-   * window's list count.
+   * (`GroupReturn`) while that is in the list, else for a group in a well
+   * the next of that well's groups, else its previous one, a folded well's
+   * hidden ones included, so the window stays in the project. Past those,
+   * the row under it in the sidebar, else the one above, else none. The
+   * rows are read as the sidebar shows them, a folded well's hidden ones
+   * left out, or worked out from `list` where no row of it shows the group,
+   * pinned ones first. A row can outlast its group until the next render, so
+   * only groups still on this window's list count.
    */
   const neighborOf = (group: string, list: readonly TabGroup[]) => {
     const rows = store.get(sidebarRowOrderAtom);
     const order = rows?.includes(group)
       ? rows
       : inSidebarOrder(list).map((entry) => entry.group);
-    const left = order.filter((each) => each === group || isListedHere(each));
+    const isLeft = (each: string) => each === group || isListedHere(each);
+    const left = order.filter(isLeft);
     const back = store.get(groupReturnAtom);
     if (back?.group === group && left.includes(back.to)) {
       return back.to;
+    }
+    const well = store
+      .get(sidebarWellGroupsAtom)
+      ?.find((groups) => groups.includes(group))
+      ?.filter(isLeft);
+    if (well !== undefined && well.length > 1) {
+      return neighborAt(well, well.indexOf(group));
     }
     const at = left.indexOf(group);
     return at === -1 ? left[0] : neighborAt(left, at);

@@ -30,6 +30,14 @@ export const sidebarRowOrderAtom = atom<readonly string[] | undefined>(
   undefined,
 );
 
+/**
+ * Each of the sidebar's wells as its groups, in its order, a folded well's
+ * hidden ones included; undefined while no sidebar shows them.
+ */
+export const sidebarWellGroupsAtom = atom<
+  readonly (readonly string[])[] | undefined
+>(undefined);
+
 /** How long a modifier is held alone before its numbers show, so a quick chord never flashes them. */
 const HOLD_DELAY_MS = 500;
 

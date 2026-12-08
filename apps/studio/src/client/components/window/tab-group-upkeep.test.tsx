@@ -11,7 +11,7 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { seedAppTabsAtom } from "./app-tabs";
-import { sidebarRowOrderAtom } from "./held-chord-hints";
+import { sidebarRowOrderAtom, sidebarWellGroupsAtom } from "./held-chord-hints";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import {
   type TabGroup,
@@ -423,6 +423,17 @@ describe("the group that comes up as one closes", () => {
       actions().close("group:a", entries(LISTED));
     });
     expect(history.location.href).toBe(groupHref("group:c"));
+  });
+
+  it("stays in its well over the next well's row, a folded well's hidden group included", () => {
+    const { actions, history, store } = windowOnGroups("group:b");
+    act(() => {
+      // a and b in one well, folded with only b up, and c in the next.
+      store.set(sidebarRowOrderAtom, ["group:b", "group:c"]);
+      store.set(sidebarWellGroupsAtom, [["group:a", "group:b"], ["group:c"]]);
+      actions().close("group:b", entries(LISTED));
+    });
+    expect(history.location.href).toBe(groupHref("group:a"));
   });
 
   it("goes on down the rows over two closes before a render, the model still on the first", () => {

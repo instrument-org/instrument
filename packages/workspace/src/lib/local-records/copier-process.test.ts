@@ -1,6 +1,9 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { stuckFile } from "../../test/helpers/stuck-file";
 import { withTempDir } from "../../test/helpers/temp-dir";
@@ -70,6 +73,77 @@ async function until(check: () => boolean, ms: number): Promise<void> {
   }
 }
 
+/**
+ * Runs the copier over a workspace folder with a stuck log, in a Node
+ * process of its own with a thread pool of one, either in that process
+ * (`in-process`) or as the app runs it (`process`), and answers whether a
+ * stat of a file on this side was held up meanwhile and whether the
+ * copier's read was waiting on the stuck log.
+ */
+async function probeMainThreadPool(
+  mode: "in-process" | "process",
+  root: string,
+): Promise<{ held: boolean; readWaiting: boolean }> {
+  const code = `
+    import fs from "node:fs";
+    import path from "node:path";
+    import { runCopier } from ${JSON.stringify(path.join(import.meta.dirname, "copier.ts"))};
+    import { channelPair } from ${JSON.stringify(path.join(import.meta.dirname, "copier-protocol.ts"))};
+    import { spawnCopier } from ${JSON.stringify(path.join(import.meta.dirname, "copier-process.ts"))};
+    const [mode, root, stuckPath, entry] = process.argv.slice(1);
+    const start = {
+      device: ${JSON.stringify(DEVICE_A)},
+      folderDataDir: path.join(root, "workspace", ".instrument"),
+      machineDir: path.join(root, "machine"),
+    };
+    const stop =
+      mode === "in-process"
+        ? runCopier(start, channelPair().copier, { watch: false }).close
+        : spawnCopier({ args: ["--import", "tsx", entry], command: process.execPath, start }).kill;
+    const mine = path.join(root, "mine.txt");
+    fs.writeFileSync(mine, "here");
+    let held = false;
+    for (let n = 0; n < 30 && !held; n++) {
+      held = await Promise.race([
+        fs.promises.stat(mine).then(() => false),
+        new Promise((resolve) => setTimeout(() => resolve(true), 300)),
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    let readWaiting = false;
+    try {
+      fs.closeSync(fs.openSync(stuckPath, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK));
+      readWaiting = true;
+    } catch {}
+    stop();
+    console.log(JSON.stringify({ held, readWaiting }));
+    process.exit(0);
+  `;
+  const chat = path.join(root, "workspace", ".instrument", "chats", CHAT);
+  fs.mkdirSync(chat, { recursive: true });
+  const stuckPath = path.join(chat, `${sessionId(1)}.${DEVICE_B}.jsonl`);
+  stuckFile(stuckPath);
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--input-type=module",
+      "-e",
+      code,
+      mode,
+      root,
+      stuckPath,
+      ENTRY,
+    ],
+    { env: { ...process.env, UV_THREADPOOL_SIZE: "1" }, timeout: 30_000 },
+  );
+  // Only the last line: the copier may log before it.
+  return z
+    .object({ held: z.boolean(), readWaiting: z.boolean() })
+    .parse(JSON.parse(stdout.trim().split("\n").at(-1) ?? ""));
+}
+
 const exists = (file: string) => fs.existsSync(file);
 const read = (file: string) =>
   exists(file) ? fs.readFileSync(file) : Buffer.alloc(0);
@@ -128,21 +202,8 @@ describe("the copier's process", { timeout: 60_000 }, () => {
         20_000,
       );
 
-      // Main's own loop keeps time while the copier waits on the pipe.
-      let ticks = 0;
-      let latest = 0;
-      let last = Date.now();
-      const ticker = setInterval(() => {
-        const now = Date.now();
-        latest = Math.max(latest, now - last);
-        last = now;
-        ticks += 1;
-      }, 20);
+      // Main still hears the copier while it waits on the pipe.
       expect(await client.takeIn([])).toEqual({ behind: false });
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      clearInterval(ticker);
-      expect(ticks).toBeGreaterThan(30);
-      expect(latest).toBeLessThan(200);
       // The copier's read is still waiting on the pipe: a writer opens only
       // where there is a reader.
       expect(() =>
@@ -163,6 +224,21 @@ describe("the copier's process", { timeout: 60_000 }, () => {
       });
       client.stop();
       expect(await ended).toBeLessThan(1000);
+    },
+  );
+
+  // The stuck read holds a thread of the pool its process does file work
+  // on: in main's own process it would hold up main's every file read.
+  it.skipIf(process.platform === "win32")(
+    "keeps main's file reads going while the copier's read is stuck, where a copier in main would hold them",
+    async () => {
+      expect(
+        await probeMainThreadPool("process", path.join(dir.path, "apart")),
+      ).toEqual({ held: false, readWaiting: true });
+      expect(
+        (await probeMainThreadPool("in-process", path.join(dir.path, "in")))
+          .held,
+      ).toBe(true);
     },
   );
 });

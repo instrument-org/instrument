@@ -5,7 +5,11 @@ import ms from "ms";
 
 import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
 import { tailHash } from "../records/record-writer";
-import { keptByNameOnly } from "../workspace-files";
+import {
+  keptByNameOnly,
+  nameBehindPlaceholder,
+  placeholderOf,
+} from "../workspace-files";
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
 import {
   rowsInMemory,
@@ -218,6 +222,8 @@ export class RecordsCopy implements DevicesCopy {
   readonly #listeners = new Set<(files: ReadonlySet<string>) => void>();
   readonly #now: () => number;
   readonly #onError: (error: unknown, file?: string) => void;
+  /** Files in the folder last found as an iCloud Drive placeholder (`placeholderOf`), by path there. */
+  readonly #placeholders = new Set<string>();
   readonly #positions: SentPositions;
   /** The work queue: one file operation at a time. */
   #queue: Promise<unknown> = Promise.resolve();
@@ -681,8 +687,23 @@ export class RecordsCopy implements DevicesCopy {
     return this.#gate.run(key, operation, waitMs);
   }
 
+  /**
+   * A file's stats in the folder, or its placeholder's where iCloud Drive
+   * evicted it before macOS 14, which `#keptNow` then reads as kept.
+   */
   #folderStat(file: string): Promise<fs.Stats | undefined> {
-    return this.#inFolder(file, () => statIfThere(file));
+    return this.#inFolder(file, async () => {
+      const stats = await statIfThere(file);
+      const placeholder = stats
+        ? undefined
+        : await statIfThere(placeholderOf(file));
+      if (placeholder) {
+        this.#placeholders.add(file);
+      } else {
+        this.#placeholders.delete(file);
+      }
+      return stats ?? placeholder;
+    });
   }
 
   #folderRead(file: string): Promise<Buffer> {
@@ -717,6 +738,9 @@ export class RecordsCopy implements DevicesCopy {
    * say, so a service slow to show it is not downloaded over and over.
    */
   #keptNow(file: string, stats: fs.Stats): boolean {
+    if (this.#placeholders.has(this.folderPath(file))) {
+      return true;
+    }
     const fetchedAt = this.#fetchedAt.get(file);
     if (fetchedAt !== undefined && Date.now() - fetchedAt < FETCHED_MS) {
       return false;
@@ -1397,7 +1421,10 @@ export class RecordsCopy implements DevicesCopy {
       }
       if (read === undefined) {
         if (stats) {
-          await this.#inFolder(to, () => fs.promises.rm(to, { force: true }));
+          await this.#inFolder(to, async () => {
+            await fs.promises.rm(to, { force: true });
+            await fs.promises.rm(placeholderOf(to), { force: true });
+          });
         }
         this.#positions.delete(file);
       } else {
@@ -1419,7 +1446,12 @@ export class RecordsCopy implements DevicesCopy {
       position !== undefined &&
       mine.length >= position.size &&
       tailOf(mine.subarray(0, position.size)) === position.tail;
-    if (mineKeeps && kept && stats.size === position.size) {
+    if (
+      mineKeeps &&
+      kept &&
+      !this.#placeholders.has(to) &&
+      stats.size === position.size
+    ) {
       // Holding what was sent, which the local copy carries on from: a
       // rename replaces it without downloading it, where an append would.
       if (mine.length > position.size) {
@@ -1576,7 +1608,10 @@ export class RecordsCopy implements DevicesCopy {
       return;
     }
     const to = this.folderPath(file);
-    await this.#inFolder(to, () => replaceFile(to, mine));
+    await this.#inFolder(to, async () => {
+      await replaceFile(to, mine);
+      await fs.promises.rm(placeholderOf(to), { force: true });
+    });
     this.#positions.set(file, sent);
   }
 
@@ -1737,7 +1772,8 @@ async function readRange(
  * Every file in `dir` and the folders under it, by its path there: none
  * when it is not there, `undefined` when it could not be listed. A name
  * beginning with a dot (a temporary file) is left out, and so is every
- * folder's.
+ * folder's, but an iCloud Drive placeholder is listed as the name it
+ * stands for.
  */
 async function filesUnder(dir: string): Promise<string[] | undefined> {
   try {
@@ -1745,23 +1781,36 @@ async function filesUnder(dir: string): Promise<string[] | undefined> {
       recursive: true,
       withFileTypes: true,
     });
-    return entries
-      .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
-      .map((entry) =>
-        path
-          .relative(dir, path.join(entry.parentPath, entry.name))
-          .split(path.sep)
-          .join("/"),
-      );
+    const files = new Set<string>();
+    for (const entry of entries) {
+      const name = entry.name.startsWith(".")
+        ? nameBehindPlaceholder(entry.name)
+        : entry.name;
+      if (entry.isFile() && name !== undefined) {
+        files.add(
+          path
+            .relative(dir, path.join(entry.parentPath, name))
+            .split(path.sep)
+            .join("/"),
+        );
+      }
+    }
+    return [...files];
   } catch (error) {
     return isMissing(error) ? [] : undefined;
   }
 }
 
-/** The names in `dir`: none when it is not there, `undefined` when it could not be listed. */
+/**
+ * The names in `dir`, an iCloud Drive placeholder's as the name it stands
+ * for: none when it is not there, `undefined` when it could not be listed.
+ */
 async function namesIn(dir: string): Promise<string[] | undefined> {
   try {
-    return await fs.promises.readdir(dir);
+    const names = await fs.promises.readdir(dir);
+    return [
+      ...new Set(names.map((name) => nameBehindPlaceholder(name) ?? name)),
+    ];
   } catch (error) {
     return isMissing(error) ? [] : undefined;
   }

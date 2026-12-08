@@ -11,7 +11,7 @@ import {
   moveUpgradeLeftovers,
   upgradeLeftoversDir,
 } from "../upgrade-leftovers";
-import { keptByNameOnly } from "../workspace-files";
+import { keptByNameOnly, placeholderOf } from "../workspace-files";
 import { WORKSPACE_DATA_ENTRIES } from "../workspace-layout";
 import { chatKinds, chatsLayout } from "./chat-files";
 import {
@@ -502,7 +502,10 @@ function requestDownload(
     const until = Date.now() + DOWNLOAD_WAIT_MS;
     for (;;) {
       const stats = await fs.promises.stat(file).catch(() => undefined);
-      if (!stats || !isKept(file, stats)) {
+      const here = stats
+        ? !isKept(file, stats)
+        : !(await fs.promises.stat(placeholderOf(file)).catch(() => undefined));
+      if (here) {
         return;
       }
       if (Date.now() >= until) {

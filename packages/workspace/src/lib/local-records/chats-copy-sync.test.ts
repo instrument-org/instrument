@@ -9,6 +9,7 @@ import { planDeliveries, simulateChat } from "../records/fake-sync";
 import { parseRecordFileName } from "../records/file-names";
 import { foldChat } from "../records/fold";
 import { createRandom, type Random } from "../records/seeded-random";
+import { placeholderOf } from "../workspace-files";
 import { chatKinds, chatsLayout } from "./chat-files";
 import { RecordsCopy, type RecordsCopyOptions } from "./records-copy";
 import { rowsInMemory } from "./sent-positions";
@@ -18,7 +19,8 @@ import { rowsInMemory } from "./sent-positions";
  * and one workspace folder, and a third device whose files a sync engine
  * delivers to the folder the way `fake-sync.ts` does (in pieces, again, as
  * conflict copies, evicted), every file in the folder evicted at random
- * besides. However it goes, the folder and both local copies fold to the
+ * besides, either in place as macOS 14 and later do or as iCloud Drive's
+ * `.<name>.icloud` placeholder before them. However it goes, the folder and both local copies fold to the
  * chat every device wrote, the files written once and rewritten whole
  * reach the other computer as they are, and a new computer seeding from the
  * folder, with files evicted, lists the chat only once it has it whole.
@@ -28,11 +30,37 @@ const dir = withTempDir("chats-copy-sync");
 const SEEDS = Number(process.env.CHATS_COPY_SEEDS ?? 8);
 const CHAT = "2026-12-01-trip-plans-7k3q";
 
-/** A shared folder and the files in it a sync service keeps by name only. */
-function workspaceFolder(root: string) {
+/**
+ * A shared folder and the files in it a sync service keeps by name only:
+ * in place, or each as its placeholder where `placeholders`.
+ */
+function workspaceFolder(root: string, placeholders = false) {
   const folder = path.join(root, "folder");
   fs.mkdirSync(path.join(folder, CHAT), { recursive: true });
-  return { evicted: new Set<string>(), folder };
+  const evicted = new Set<string>();
+  return {
+    evict: (file: string) => {
+      if (placeholders && fs.existsSync(file)) {
+        fs.renameSync(file, placeholderOf(file));
+      }
+      evicted.add(file);
+    },
+    evicted,
+    folder,
+    placeholders,
+    /** The file here again: downloaded, or delivered anew. */
+    restore: (file: string) => {
+      evicted.delete(file);
+      if (!placeholders || !fs.existsSync(placeholderOf(file))) {
+        return;
+      }
+      if (fs.existsSync(file)) {
+        fs.rmSync(placeholderOf(file));
+      } else {
+        fs.renameSync(placeholderOf(file), file);
+      }
+    },
+  };
 }
 
 /** A computer: its local copy and its copier, as `copier.ts` makes them. */
@@ -40,7 +68,12 @@ function computer(
   root: string,
   name: string,
   device: DeviceId,
-  { evicted, folder }: ReturnType<typeof workspaceFolder>,
+  {
+    evicted,
+    folder,
+    placeholders,
+    restore,
+  }: ReturnType<typeof workspaceFolder>,
   options: Partial<RecordsCopyOptions> = {},
 ) {
   const local = path.join(root, name);
@@ -49,11 +82,11 @@ function computer(
   const copy = new RecordsCopy({
     device,
     download: (file) => {
-      evicted.delete(file);
+      restore(file);
       return Promise.resolve();
     },
     folderDir: folder,
-    isKeptByNameOnly: (file) => evicted.has(file),
+    isKeptByNameOnly: (file) => !placeholders && evicted.has(file),
     kinds,
     layout: chatsLayout({
       arrivingDir: path.join(local, "arriving"),
@@ -130,7 +163,7 @@ function write(file: string, bytes: Uint8Array) {
   fs.writeFileSync(file, bytes);
 }
 
-async function run(seed: number, root: string) {
+async function run(seed: number, root: string, placeholders: boolean) {
   const random = createRandom(seed);
   const { files } = simulateChat(random);
   const devices = [
@@ -144,7 +177,7 @@ async function run(seed: number, root: string) {
   if (!deviceA || !deviceC) {
     throw new Error("The simulated chat has fewer than two devices");
   }
-  const shared = workspaceFolder(root);
+  const shared = workspaceFolder(root, placeholders);
   const a = computer(root, "a", deviceA, shared);
   const c = computer(root, "c", deviceC, shared);
   const inFolder = (name: string) => path.join(shared.folder, CHAT, name);
@@ -204,7 +237,7 @@ async function run(seed: number, root: string) {
       const name = delivery.kind === "copy" ? delivery.copy : delivery.name;
       const file = inFolder(name);
       if (delivery.kind === "evict") {
-        shared.evicted.add(file);
+        shared.evict(file);
       } else if (delivery.kind === "grow" || delivery.kind === "copy") {
         const bytes = (others.get(delivery.name) ?? new Uint8Array()).subarray(
           0,
@@ -214,7 +247,7 @@ async function run(seed: number, root: string) {
         if (size < bytes.length) {
           write(file, bytes);
         }
-        shared.evicted.delete(file);
+        shared.restore(file);
       }
     }),
     extras.map(([owner, name, bytes]) => () => {
@@ -234,7 +267,7 @@ async function run(seed: number, root: string) {
         .readdirSync(path.join(shared.folder, CHAT))
         .filter((name) => name.endsWith(".jsonl"));
       if (names.length > 0) {
-        shared.evicted.add(inFolder(random.pick(names)));
+        shared.evict(inFolder(random.pick(names)));
       }
     }
     if (random.chance(0.3)) {
@@ -249,6 +282,10 @@ async function run(seed: number, root: string) {
   await a.settle();
 
   const chat = foldChat([...files].map(([name, bytes]) => ({ bytes, name })));
+  // Each file the folder still keeps by name only, as a reader of it would get it.
+  for (const file of shared.evicted) {
+    shared.restore(file);
+  }
   expect(foldOf(path.join(shared.folder, CHAT))).toEqual(chat);
   expect(foldOf(a.chatDir)).toEqual(chat);
   expect(foldOf(c.chatDir)).toEqual(chat);
@@ -260,7 +297,7 @@ async function run(seed: number, root: string) {
   // A new computer: everything in the folder, some of it evicted.
   for (const name of filesIn(path.join(shared.folder, CHAT)).keys()) {
     if (random.chance(0.3)) {
-      shared.evicted.add(inFolder(name));
+      shared.evict(inFolder(name));
     }
   }
   const stillEvicted = [...shared.evicted].some((file) =>
@@ -274,7 +311,7 @@ async function run(seed: number, root: string) {
     expect(fs.existsSync(d.chatDir)).toBe(false);
   }
   for (const file of download) {
-    shared.evicted.delete(file);
+    shared.restore(file);
   }
   await d.settle();
   expect(fs.existsSync(d.arrivingDir)).toBe(false);
@@ -292,20 +329,26 @@ describe(
   "a chat's local copies and the workspace folder",
   { timeout: 60_000 },
   () => {
-    it("fold to the same chat on every computer, however the sync engine delivers and evicts", async () => {
-      expect.hasAssertions();
-      for (let seed = 1; seed <= SEEDS; seed++) {
-        const root = path.join(dir.path, `seed-${seed}`);
-        try {
-          await run(seed, root);
-        } catch (error) {
-          if (error instanceof Error) {
-            error.message = `seed ${seed}: ${error.message}`;
+    it.each([
+      ["in place", false],
+      ["as placeholders", true],
+    ])(
+      "fold to the same chat on every computer, however the sync engine delivers and evicts %s",
+      async (way, placeholders) => {
+        expect.hasAssertions();
+        for (let seed = 1; seed <= SEEDS; seed++) {
+          const root = path.join(dir.path, `${way}-seed-${seed}`);
+          try {
+            await run(seed, root, placeholders);
+          } catch (error) {
+            if (error instanceof Error) {
+              error.message = `seed ${seed}: ${error.message}`;
+            }
+            throw error;
           }
-          throw error;
         }
-      }
-    });
+      },
+    );
   },
 );
 

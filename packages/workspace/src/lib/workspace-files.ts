@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 
 import { openOwnFileToRead } from "./own-file";
 
@@ -72,6 +73,19 @@ export function keptByNameOnly(
     stats.size > 0 &&
     stats.blocks === 0
   );
+}
+
+/**
+ * The name an iCloud Drive placeholder stands for: before macOS 14, iCloud
+ * Drive evicts a file by replacing it with a hidden `.<name>.icloud`.
+ */
+export function nameBehindPlaceholder(name: string): string | undefined {
+  return /^\.(.+)\.icloud$/u.exec(name)?.[1];
+}
+
+/** Where iCloud Drive before macOS 14 keeps the placeholder of an evicted `file`. */
+export function placeholderOf(file: string): string {
+  return path.join(path.dirname(file), `.${path.basename(file)}.icloud`);
 }
 
 /**

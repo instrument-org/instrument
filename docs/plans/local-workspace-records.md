@@ -1,0 +1,66 @@
+# Keep a workspace's records on this computer, and copy them to the workspace folder
+
+Status: open. Stop-gaps in progress; the local copy itself is not built.
+
+## Problem
+
+Everything the app keeps for a workspace (chat logs and blobs, drafts, the synced stores, the activity log) is read and written in the workspace's `.instrument/`. When the workspace is in a folder a sync service owns, every one of those reads and writes goes through the service, and the window waits on it. A backed-up iCloud Drive made a whole app stop loading while an app keeping its state in the home folder worked beside it ([finding](../findings/icloud-backlog-freezes-the-app.md)). Making each kind of read safe on its own has taken three rounds so far, and a read blocked in the kernel can't be canceled, so every stuck read still holds a thread.
+
+## Decision
+
+The records live on this computer. The workspace folder carries them between computers.
+
+- **The local copy** is in the workspace's machine folder, `<userData>/machine/<local id>/records/`, laid out like `.instrument/` (`chats/`, `devices/`). Every reader in the app, the window, the chat index, `ChatRecords`, `heldStore` and the agent's `$INSTRUMENT_CHATS`, reads only the local copy. Every write lands there and is answered once it is on local disk.
+- **Sending** copies this device's files out to `.instrument/` in the background. An append-only file (a session log, a settings file, a synced store, the activity log) gets the bytes past what was last sent, kept per file in `workspace.db`. A file rewritten whole (`state.<device>.json`, `tab-groups.json`, notes) is replaced through a temporary file and a rename. A blob or attachment is copied once, with `clonefile` where both sides are on one APFS volume, so it takes no space.
+- **Taking in** reads other devices' files from `.instrument/` into the local copy, whole lines only, as they change (the watch `arrivals.ts` already keeps). A file the service keeps by name only is skipped and tried again later.
+- **Neither side ever waits on the workspace folder in a path a person waits on.** Sending and taking in run in a utility process with its own thread pool, so a read or write the service holds there never reaches the main process's pool. Quit doesn't wait for them; the next launch carries on from the positions in `workspace.db`.
+- **The files and their format don't change.** Other devices, older builds and the phone app read `.instrument/` exactly as now. The local copy holds the same files under the same names, so the fold, conflict copies and every format rule in [chat-records.md](../architecture/chat-records.md#changing-the-format) apply unchanged.
+- **One path on every computer**, synced folder or not. A workspace that is not in a synced folder still gets a local copy; on APFS the blobs cost nothing, and elsewhere the doubled blob space is measured before anything special is done about it.
+
+## How it fits the rules that keep data
+
+- A device appends only to its own files, and only to its own files in the local copy. Sending is the one writer of this device's files in `.instrument/`.
+- Sending never appends to a file the service evicted, since an append makes the service download it first. Its local copy is the whole truth, so it replaces that file through a rename, which downloads nothing.
+- A device's own file in `.instrument/` that is longer than its local copy (restored from a backup, or a seed that missed lines) is taken in before anything is sent past it, so no line is lost and none is sent twice.
+- A synced store opens from the local copy. Its own file not being readable still fails the open, as now.
+
+## Seeding
+
+The first launch of a build with this, for each workspace, copies `.instrument/` into the local copy, `clonefile` first, and reads nothing it doesn't have to:
+
+- A file kept by name only goes on a list to take in later, not read on the spot.
+- Chats show up in the list as their logs arrive in the local copy, from `workspace.db`'s last row where it has one.
+- A blob not in the local copy yet is read through from `.instrument/` with a time limit, and shows as unavailable when it misses.
+
+A computer that loses its local copy (a new Mac, a cleared app data folder) seeds again the same way.
+
+## Drafts
+
+Drafts stay in `.instrument/drafts/` for now: their folder is the record by design, edited by a file manager, the phone app and other devices, and they are rewritten whole by more than one writer. After the stop-gaps their reads are asynchronous and bounded. Moving them follows once the chats have moved, as their own decision.
+
+## Stop-gaps
+
+These ship first and stay worthwhile after the copy, since another device's files can always be missing:
+
+1. No part of the window waits forever on one workspace file: the chat list's first update, a message's images, a chat's transcript, folder fingerprints and arrivals pass over files kept by name only and give up on a read past a time limit.
+2. The app knows when the workspace is in a synced folder (iCloud Drive, Desktop & Documents sync, a File Provider service), says so where the workspace folder is shown, offers to move it to the local default, logs it with free disk space at launch, and includes it in problem reports.
+
+## Steps
+
+1. Stop-gaps 1 and 2.
+2. The local copy for the synced stores and the activity log: the smallest files, one writer per device, enough to build sending, taking in, the positions in `workspace.db`, and the utility process.
+3. Chats: `ChatRecords` reads and writes the local copy, blobs and attachments included; seeding; `$INSTRUMENT_CHATS` names the local copy.
+4. Settings > Storage shows how far sending is behind and the local copy's size.
+5. Drafts, as a decision of their own.
+6. The architecture docs (`system-overview.md` on-disk layout, `chat-records.md`, `synced-stores.md`) and the "Where things are" lines in `CLAUDE.md`.
+
+## How it is checked
+
+- `records/fake-sync.ts` already plays a sync engine that delays, evicts and makes conflict copies; sending and taking in are tested against it, with the fold coming to the same chat on every device.
+- A read that never returns is reproduced on any machine with a FIFO at the path a reader opens: it blocks in the kernel on a pool thread until a writer opens it. Each stop-gap and the utility process are tested with one.
+- On a real Mac: a workspace in iCloud Drive with `.instrument/` evicted (Finder's Remove Download) and `bird` stopped, then launch, open the list and a chat with images, and quit.
+
+## Open questions
+
+- Windows has no `clonefile` on NTFS; hard links into OneDrive are unsafe. Measure the blob space before choosing.
+- Whether sending should wait while the service reports a large backlog, to avoid adding to it.

@@ -91,8 +91,15 @@ export interface CopiedLayout {
   localGroupDir?(group: string): string;
   /** Whether a group is left alone, on its way out of both sides. */
   passesOver?(group: string): boolean;
-  /** Told once a look went through a group, whether some file of it is still to come. */
-  lookedAt?(group: string, behind: boolean): Promise<void>;
+  /**
+   * Told once a look went through a group: whether some file of it is
+   * still to come, and whether one is that is not written once (a blob or
+   * an attachment, which may follow the group).
+   */
+  lookedAt?(
+    group: string,
+    behind: { any: boolean; records: boolean },
+  ): Promise<void>;
   /** Told of every group the folder lists, once a look listed them. */
   listed?(groups: ReadonlySet<string>): Promise<void>;
   /**
@@ -969,13 +976,16 @@ export class RecordsCopy implements DevicesCopy {
       }
       await this.#putBackUnsent(group);
       let groupBehind = false;
+      let recordsBehind = false;
       for (const kind of kinds) {
+        const once = (kind.mode ?? "lines") === "once";
         const names = await this.#folderNames(
           path.join(this.folderDir, group, kind.folder),
           kind.nested,
         );
         if (names === undefined) {
           groupBehind = true;
+          recordsBehind ||= !once;
           continue;
         }
         for (const name of names) {
@@ -991,11 +1001,13 @@ export class RecordsCopy implements DevicesCopy {
           try {
             const result = await this.#takeInFile(file, group, kind, name);
             groupBehind ||= result === "later";
+            recordsBehind ||= !once && result === "later";
             if (result === "changed") {
               changed.add(file);
             }
           } catch (error) {
             groupBehind = true;
+            recordsBehind ||= !once;
             if (isKeptError(error)) {
               // Evicted between its stat and its read.
               void this.#fetch(file);
@@ -1004,7 +1016,7 @@ export class RecordsCopy implements DevicesCopy {
             }
           }
         }
-        if ((kind.mode ?? "lines") !== "once") {
+        if (!once) {
           for (const file of await this.#goneFrom(group, kind, names)) {
             changed.add(file);
           }
@@ -1014,7 +1026,10 @@ export class RecordsCopy implements DevicesCopy {
       if (!groupBehind) {
         this.#forgetNotDownloaded(group);
       }
-      await this.#layout.lookedAt?.(group, groupBehind);
+      await this.#layout.lookedAt?.(group, {
+        any: groupBehind,
+        records: recordsBehind,
+      });
     }
     this.#tell(changed);
     return { behind };

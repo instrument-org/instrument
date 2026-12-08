@@ -426,12 +426,14 @@ function InstrumentFolder() {
   };
   /** The move to the Instrument folder in the home folder, kept on this computer. */
   const moveToHome = () => {
-    void (async () => {
-      pick.settle(
-        await rpcClient.workspaces.checkPick.call({ path: folder.suggested }),
-        folder.suggested,
-      );
-    })();
+    rpcClient.workspaces.checkPick
+      .call({ path: folder.suggested })
+      .then((checked) => {
+        pick.settle(checked, folder.suggested);
+      })
+      .catch((error: unknown) => {
+        toast.error(`${APP_NAME} couldn’t move your folder`, { cause: error });
+      });
   };
 
   return (

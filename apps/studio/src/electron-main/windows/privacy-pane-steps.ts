@@ -120,7 +120,7 @@ export function showPrivacyPaneSteps(
   }
   const { allowed, line, title } = PANES[pane];
   const card = openStepsWindow(
-    { line, title, ...(allowed && { waiting: "Waiting for macOS" }) },
+    { line, title },
     {
       beside: { bundleId: SYSTEM_SETTINGS },
       onAction: (action) => {

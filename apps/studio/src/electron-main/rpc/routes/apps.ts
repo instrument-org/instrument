@@ -1860,11 +1860,8 @@ function showStepBeside(
   },
 ) {
   const title = `Connect ${name}`;
-  const waiting = step.check && { waiting: `Waiting for ${name}` };
   const card = openStepsWindow(
-    step.inApp
-      ? { steps: step.inApp, title, ...waiting }
-      : { line: step.text, title, ...waiting },
+    step.inApp ? { steps: step.inApp, title } : { line: step.text, title },
     {
       beside: { bundleId },
       onAction: (pressed) => {

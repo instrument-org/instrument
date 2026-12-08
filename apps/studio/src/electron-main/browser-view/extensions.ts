@@ -1122,7 +1122,7 @@ export async function openExtensionDesktopApp(
   const title = `Connect ${desktopApp.name}`;
   const bundleId = desktopAppBundleIdOf(id);
   const card = openStepsWindow(
-    { steps, title, waiting: `Waiting for ${desktopApp.name}` },
+    { steps, title },
     {
       ...(bundleId !== undefined && { beside: { bundleId } }),
       onAction: (action) => {

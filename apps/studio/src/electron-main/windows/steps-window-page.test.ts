@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ACTION_SCHEME, page } from "./steps-window-page";
+import { ACTION_SCHEME, page, turnScript } from "./steps-window-page";
 
 const OPTIONS = { icon: "", isDraggable: false };
 
@@ -16,15 +16,22 @@ describe("page", () => {
           },
         ],
         title: "</title><script>alert(2)</script>",
-        waiting: "<i>soon</i>",
       },
       OPTIONS,
     );
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<img src=x");
-    expect(html).not.toContain("<i>soon</i>");
     expect(html).not.toContain("<b>");
     expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  });
+
+  it("turns into a view with its words as text too", () => {
+    const script = turnScript(
+      { done: "<script>alert(1)</script>", title: "Connect" },
+      { icon: "" },
+    );
+    expect(script).not.toContain("<script>");
+    expect(script).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
   });
 
   it("writes a button's action so the window reads back the same action", () => {

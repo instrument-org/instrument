@@ -40,13 +40,10 @@ export type StepsView =
       /** One sentence, for a single thing to do. */
       line: string;
       title: string;
-      /** Under it: what the card is waiting on. */
-      waiting?: string;
     }
   | {
       steps: StepLine[];
       title: string;
-      waiting?: string;
     };
 
 function escapeHtml(text: string) {
@@ -57,48 +54,55 @@ function escapeHtml(text: string) {
     .replaceAll('"', "&quot;");
 }
 
-const waitingLine = (waiting: string | undefined) =>
-  waiting
-    ? `<p class="waiting"><span class="spinner"></span>${escapeHtml(waiting)}</p>`
-    : "";
+/** A view's own part of the card, under its head. `mark` is the app's icon as an image, or nothing. */
+function bodyOf(view: StepsView, mark: string) {
+  if ("steps" in view) {
+    return `<ol>${view.steps
+      .map(
+        (step, index) =>
+          `<li style="--order:${index}"><span class="number">${index + 1}</span><div><p class="step"><span>${escapeHtml(step.text)}</span>${
+            step.keys?.length
+              ? `<kbd>${step.keys.map(escapeHtml).join(" ")}</kbd>`
+              : ""
+          }</p>${step.detail ? `<p class="detail">${escapeHtml(step.detail)}</p>` : ""}</div></li>`,
+      )
+      .join("")}</ol>`;
+  }
+  if ("line" in view) {
+    // The app is named as the other app's list shows it: its icon, then its name.
+    return `<p class="line">${escapeHtml(view.line).replace(
+      escapeHtml(APP_NAME),
+      `<b>${mark}${escapeHtml(APP_NAME)}</b>`,
+    )}</p>`;
+  }
+  return `<p class="done"><span class="check"><svg viewBox="0 0 16 16"><path d="M4.4 8.4l2.4 2.4 4.8-5.3"/></svg></span>${escapeHtml(view.done)}</p>${
+    view.button
+      ? `<a class="button" href="${ACTION_SCHEME}${encodeURIComponent(view.button.action)}" draggable="false">${escapeHtml(view.button.label)}</a>`
+      : ""
+  }`;
+}
 
-/** One view of the card, as a page with no script and nothing loaded from outside. */
+/**
+ * The card's first view, as a page with no script and nothing loaded from
+ * outside. Nothing of the card shows until the window marks the page's body
+ * with `data-arrive`: `first` when the card comes up, which brings its steps
+ * in one after another, and `again` each time it comes back.
+ */
 export function page(
   view: StepsView,
   { icon, isDraggable }: { icon: string; isDraggable: boolean },
 ) {
   const mark = icon ? `<img src="${icon}" alt="">` : "";
-  const body =
-    "steps" in view
-      ? `<ol>${view.steps
-          .map(
-            (step, index) =>
-              `<li><span class="number">${index + 1}</span><div><p class="step"><span>${escapeHtml(step.text)}</span>${
-                step.keys?.length
-                  ? `<kbd>${step.keys.map(escapeHtml).join(" ")}</kbd>`
-                  : ""
-              }</p>${step.detail ? `<p class="detail">${escapeHtml(step.detail)}</p>` : ""}</div></li>`,
-          )
-          .join("")}</ol>${waitingLine(view.waiting)}`
-      : "line" in view
-        ? // The app is named as the other app's list shows it: its icon, then its name.
-          `<p class="line">${escapeHtml(view.line).replace(
-            escapeHtml(APP_NAME),
-            `<b>${mark}${escapeHtml(APP_NAME)}</b>`,
-          )}</p>${waitingLine(view.waiting)}`
-        : `<p class="done"><span class="check">✓</span>${escapeHtml(view.done)}</p>${
-            view.button
-              ? `<a class="button" href="${ACTION_SCHEME}${encodeURIComponent(view.button.action)}" draggable="false">${escapeHtml(view.button.label)}</a>`
-              : ""
-          }`;
   return `<!doctype html>
 <html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <title>${escapeHtml(view.title)}</title>
 <style>
-:root { color-scheme: dark; --bg: #2b2b2d; --edge: #48484b; --fg: #f5f5f7; --muted: #a1a1a6; --chip: rgb(255 255 255 / .12); }
+/* The brand colors are the app's own brand-500, 600 and 700. */
+:root { color-scheme: dark; --bg: #2b2b2d; --edge: #48484b; --fg: #f5f5f7; --muted: #a1a1a6; --chip: rgb(255 255 255 / .12); --brand: #0b6056; --brand-over: #0e7869; --brand-pressed: #0a4a42; }
 html, body { margin: 0; background: transparent; color: var(--fg); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-user-select: none; user-select: none; cursor: default; }
 main { position: relative; margin: ${CARD_ROOM}px; padding-bottom: 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--bg); box-shadow: 0 3px 11px rgb(0 0 0 / .3); }
+body:not([data-arrive]) main { opacity: 0; }
 /* The tail is one shape with the card: the card's color over the card's edge where they meet, and the same edge on its two outer sides. */
 main::before { content: ""; position: absolute; top: 15px; width: 12px; height: 12px; background: var(--bg); transform: rotate(45deg); display: none; }
 body[data-tail="left"] main::before { display: block; left: -7px; border-left: 1px solid var(--edge); border-bottom: 1px solid var(--edge); }
@@ -121,20 +125,77 @@ kbd { flex: none; padding: 0 5px; border-radius: 4px; background: var(--chip); c
 .line { padding: 2px 12px 0; }
 .line b { font-weight: 600; white-space: nowrap; }
 .line img { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
-.waiting { display: flex; align-items: center; gap: 6px; padding: 10px 12px 0; color: var(--muted); font-size: 12px; }
-.spinner { flex: none; width: 9px; height: 9px; border: 1.5px solid var(--muted); border-right-color: transparent; border-radius: 50%; animation: spin .9s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 .done { display: flex; align-items: center; gap: 8px; padding: 2px 12px 0; }
-.check { display: grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1px solid var(--muted); border-radius: 50%; color: var(--muted); font-size: 10px; }
-a.button { display: block; margin: 10px 12px 0; padding: 4px 12px; border-radius: 6px; background: rgb(255 255 255 / .16); color: var(--fg); text-align: center; text-decoration: none; cursor: default; }
-a.button:hover { background: rgb(255 255 255 / .22); }
-a.button:active { background: rgb(255 255 255 / .3); }
+.check { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--brand); color: #fff; }
+.check svg { width: 14px; height: 14px; }
+.check path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 11; }
+a.button { display: block; margin: 12px 12px 0; padding: 6px 12px; border-radius: 6px; background: var(--brand); color: #fff; font-weight: 500; text-align: center; text-decoration: none; cursor: default; }
+a.button:hover { background: var(--brand-over); }
+a.button:active { background: var(--brand-pressed); }
 /* A link or picture dragged off the card would leave it as its address. */
 a, img { -webkit-user-drag: none; }
+/* A view the card turns into stands over the one before it, which fades under it while the card takes its new height. */
+.turning { position: relative; height: var(--to); overflow: clip; }
+.was { position: absolute; inset: 0 0 auto; pointer-events: none; }
+@keyframes settle { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes step-in { from { opacity: 0; transform: translateY(-5px); } }
+@keyframes turn-height { from { height: var(--from); } }
+@keyframes was-out { to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes check-pop { from { opacity: 0; transform: scale(.4); } 60% { opacity: 1; transform: scale(1.12); } }
+@keyframes tick-draw { from { stroke-dashoffset: 11; } }
+@keyframes button-up { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-arrive] main { animation: settle .28s ease-out both; }
+  body[data-arrive="first"] li { animation: step-in .22s ease-out both; animation-delay: calc(.3s + var(--order) * .2s); }
+  .turning { animation: turn-height .3s ease-in-out .02s both; }
+  .was { animation: was-out .15s linear both; }
+  .turning .done { animation: fade-in .18s ease-out .14s both; }
+  .turning .check { animation: check-pop .3s ease-out .16s both; }
+  .turning .check path { animation: tick-draw .35s ease-out .32s both; }
+  .turning a.button { animation: button-up .26s ease-out .76s both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .was { display: none; }
+}
 </style></head>
 <body><main>
 <header>${mark}<p class="title">${escapeHtml(view.title)}</p><a href="${ACTION_SCHEME}close" draggable="false" aria-label="Close">×</a></header>
-${body}
+<div class="body">${bodyOf(view, mark)}</div>
 </main></body></html>`;
+}
+
+/** How long a card takes to turn into its next view, after which its window may take the new height. */
+export const TURN_MS = 1100;
+
+/**
+ * What the window runs in the page to turn the card into `view` with no
+ * page loaded in between: the view before stays under the new one while the
+ * card changes height. It answers with the card's height once it has turned.
+ * The words are drawn as text, as the page's own are.
+ */
+export function turnScript(view: StepsView, { icon }: { icon: string }) {
+  const mark = icon ? `<img src="${icon}" alt="">` : "";
+  return `(() => {
+  const main = document.querySelector("main");
+  const was = main.querySelector(".body");
+  const before = main.getBoundingClientRect().height;
+  const from = was.getBoundingClientRect().height;
+  // The steps came in one after another under "first", and would again on being moved.
+  document.body.dataset.arrive = "again";
+  main.querySelector(".title").textContent = ${JSON.stringify(view.title)};
+  document.title = ${JSON.stringify(view.title)};
+  const body = document.createElement("div");
+  body.className = "body turning";
+  const now = document.createElement("div");
+  now.innerHTML = ${JSON.stringify(bodyOf(view, mark))};
+  body.append(now);
+  was.replaceWith(body);
+  was.className = "was";
+  body.prepend(was);
+  const to = now.getBoundingClientRect().height;
+  body.style.setProperty("--from", from + "px");
+  body.style.setProperty("--to", to + "px");
+  return Math.ceil(before - from + to);
+})()`;
 }

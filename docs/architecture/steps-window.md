@@ -4,7 +4,7 @@ Some setup happens outside Instrument: adding it as a browser in 1Password, turn
 
 ## What it is
 
-A frameless, transparent window of the main process, dark in either appearance, with a title, the steps, a line saying what it is waiting on, and a close mark. It is a note about the other window and never the thing to press: the steps are not checkboxes, nothing is clicked through, and they are all shown at once. When the app can tell the steps are done the card says so, offers the way back, and closes itself a few seconds later.
+A frameless, transparent window of the main process, dark in either appearance, with a title, the steps and a close mark, and nothing else while the steps are up. It is a note about the other window and never the thing to press: the steps are not checkboxes, nothing is clicked through, and they are all shown at once. When the app can tell the steps are done the card says so, offers the way back, and closes itself a few seconds later.
 
 | View | Shows | Used for |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ A frameless, transparent window of the main process, dark in either appearance, 
 | `line` | one sentence | one thing to do, a switch in a settings pane above all |
 | `done` | a check, a sentence and one button | the watch answered that the steps are done |
 
-Its page has no script: a `data:` page under `default-src 'none'`, each button a `steps:` link main reads in `will-navigate` and never follows, each view drawn anew ([`steps-window-page.ts`](../../apps/studio/src/electron-main/windows/steps-window-page.ts)). Main reaches into it for two things only, the card's height and which side its tail is on.
+Its page has no script of its own: a `data:` page under `default-src 'none'`, each button a `steps:` link main reads in `will-navigate` and never follows ([`steps-window-page.ts`](../../apps/studio/src/electron-main/windows/steps-window-page.ts)). The page is loaded once, for the card's first view. Main reaches into it for four things: the card's height, which side its tail is on, marking it as it comes up, and turning it into its next view (`turnScript`).
 
 Its words come from the build and the app directory alone, and every one of them is drawn as text. A card that floats over another app saying what to turn on there is not a place for words a page, an extension or a model wrote, so a caller never passes any through.
 
@@ -26,7 +26,15 @@ On a Mac the card stands beside the front window of the app the steps are for, n
 
 The window's frame comes from the window list, which names a window's owner and frame with no permission asked (`appWindows` in the [native bridge](mac-native-bridge.md)). Its title and its contents would need the screen recording permission, and what is inside it the Accessibility permission, so the card never knows which pane or tab the other app shows: it can stand beside the window and no closer.
 
-Where no window can be read (off the Mac, a build without the bridge, no `beside`) the card floats alone over every app, under the menu bar on a Mac and at the screen's bottom right elsewhere, and can be dragged.
+Where no window can be read (off the Mac, a build without the bridge, no `beside`) the card floats alone over every app, under the menu bar on a Mac and at the screen's bottom right elsewhere, and can be dragged. Once up it stays where it is, moving only as far up as a taller view needs to keep its foot on the screen.
+
+## How it moves
+
+The motion is the page's own CSS, started by main, and all of it is off under the system's reduced motion setting.
+
+- **Coming up.** The page shows nothing until main marks its body with `data-arrive`, which it does as it shows the window. The card comes down 12 px into place as it fades in, then its steps come in one after another, each from just above. A card that returns with its app is marked `again` and only settles: the steps are already there.
+- **Another window of the app.** When the app's front window is another of its windows than a look ago (`isAnotherWindow`: its Settings opened over its main window), the card glides across to it, its window moved every 16 ms for 340 ms (`glideAt`). A window that is dragged or resized is followed at once, with no glide.
+- **A new view.** The card turns into its next view in place, with no page load in between: the view before fades out under the new one while the card takes its new height, and in the done view the check pops, its tick is drawn, and the button comes up last. The window itself changes height once: before a taller view grows into it, and after a shorter one has shrunk (`TURN_MS`). Where the new height moves the card (inside a window's corner, at the screen's foot) it glides there.
 
 One card is up at a time: opening one closes the one before it. It belongs to the app window it was opened from and closes with it, and it is not put up at all from a window an agent drives off screen.
 
@@ -46,7 +54,7 @@ The card must never bring Instrument forward over the app the person is setting 
 | An app directory step that opens an app (`takeStep` in [`apps.ts`](../../apps/studio/src/electron-main/rpc/routes/apps.ts)) | the app the step's `openApp` names | the step's `inApp` lines, or its `text` as one line | the step's own `check` passes |
 | Opening a privacy pane ([`privacy-pane-steps.ts`](../../apps/studio/src/electron-main/windows/privacy-pane-steps.ts)) | System Settings | a line per pane, in that file | the permission reads as allowed, for the panes whose answer can be read |
 
-A caller passes `watch`, a function asked every two seconds for up to ten minutes that answers with the done view once the steps are done. A step nothing can check has no `watch` and no waiting line, and the card stays until it is closed or the app goes away.
+A caller passes `watch`, a function asked every two seconds for up to ten minutes that answers with the done view once the steps are done. A step nothing can check has no `watch`, and the card stays until it is closed or the app goes away.
 
 A caller whose own screen says it is waiting on the card hears the card go through `onClosed`, however it went, and tells its window. The extension caller keeps which extension's card is up and lists it as `stepsCardUp`, so the popover, the Extensions page and the app's page show Connect again once the card is closed, and their Cancel closes the card (`browserExtensions.closeDesktopAppSteps`). The app step caller does the same for the card in the window that waits on a step: `apps.live.stepsCard` gives the app and the step whose card is up, or null, and `apps.closeStepsCard` closes it.
 
@@ -58,4 +66,4 @@ For an app in the directory, the lines go on the step that opens the app, as `in
 
 ## Testing
 
-Where the card stands and when it is up are pure functions with their own tests (`steps-window-place.test.ts`), and so is the page (`steps-window-page.test.ts`). What only a screen shows (the tail, the card following a window, which app is in front after a click) is checked on a Mac test host: put the card up beside any app, click its body, its button and its close mark, and read the app in front after each with `lsappinfo front`.
+Where the card stands and when it is up are pure functions with their own tests (`steps-window-place.test.ts`), and so is the page (`steps-window-page.test.ts`). What only a screen shows (the tail, the card following a window and gliding to another, how it comes up and turns, which app is in front after a click) is checked on a Mac test host: put the card up beside any app, click its body, its button and its close mark, and read the app in front after each with `lsappinfo front`.

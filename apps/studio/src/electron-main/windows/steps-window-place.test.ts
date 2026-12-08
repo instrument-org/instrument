@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   AWAY_FOR_MS,
   BESIDE_GAP,
+  glideAt,
+  isAnotherWindow,
   NO_WINDOW_WAIT_MS,
   placeBeside,
+  placeWhereItIs,
   standOf,
 } from "./steps-window-place";
 
@@ -48,6 +51,61 @@ describe("placeBeside", () => {
     const left = { height: 900, width: 1440, x: -1440, y: 0 };
     const target = { height: 500, width: 700, x: -1200, y: 100 };
     expect(placeBeside(target, CARD, left).x).toBe(-1200 + 700 + BESIDE_GAP);
+  });
+});
+
+describe("placeWhereItIs", () => {
+  it("leaves a card with room under it where it is", () => {
+    expect(placeWhereItIs({ x: 300, y: 400 }, CARD, SCREEN)).toEqual({
+      tail: null,
+      x: 300,
+      y: 400,
+    });
+  });
+
+  it("moves a card up when its foot would be off the screen", () => {
+    const place = placeWhereItIs({ x: 300, y: 800 }, CARD, SCREEN);
+    expect(place.y).toBeLessThan(800);
+    expect(place.y + CARD.height).toBeLessThan(SCREEN.y + SCREEN.height);
+  });
+});
+
+describe("isAnotherWindow", () => {
+  const main = { height: 500, width: 700, x: 200, y: 100 };
+  const settings = { height: 400, width: 600, x: 250, y: 150 };
+
+  it.each([
+    ["a window opened over the front one", [main], [settings, main], true],
+    ["the front window closed", [settings, main], [main], true],
+    ["the front window moved", [main], [{ ...main, x: 260 }], false],
+    [
+      "two windows in one place, as they were",
+      [main, main],
+      [main, main],
+      false,
+    ],
+  ])("%s", (_name, was, now, expected) => {
+    expect(isAnotherWindow(was, now)).toBe(expected);
+  });
+});
+
+describe("glideAt", () => {
+  const from = { height: 200, width: 348, x: 100, y: 100 };
+  const to = { height: 120, width: 348, x: 500, y: 300 };
+
+  it("starts where it was, ends where it is going, and passes halfway at the middle", () => {
+    expect(glideAt(from, to, 0)).toMatchObject({ x: 100, y: 100 });
+    expect(glideAt(from, to, 0.5)).toMatchObject({ x: 300, y: 200 });
+    expect(glideAt(from, to, 1)).toEqual(to);
+  });
+
+  it("moves slowly out of the first place and into the second", () => {
+    expect(glideAt(from, to, 0.1).x - from.x).toBeLessThan(10);
+    expect(to.x - glideAt(from, to, 0.9).x).toBeLessThan(10);
+  });
+
+  it("is the size it will have the whole way", () => {
+    expect(glideAt(from, to, 0.2)).toMatchObject({ height: 120, width: 348 });
   });
 });
 

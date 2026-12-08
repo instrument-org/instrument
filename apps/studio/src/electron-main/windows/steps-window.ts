@@ -16,12 +16,17 @@ import {
   type DoneView,
   page,
   type StepsView,
+  TURN_MS,
+  turnScript,
 } from "./steps-window-page";
 import {
   type CardPlace,
   type Following,
+  glideAt,
+  isAnotherWindow,
   placeAlone,
   placeBeside,
+  placeWhereItIs,
   standOf,
 } from "./steps-window-place";
 
@@ -40,15 +45,15 @@ import {
  * for text a page, an extension or a model wrote.
  *
  * A page of its own with no script, as the workspace refusal window is: each
- * button a link read here rather than followed, each view drawn anew.
+ * button a link read here rather than followed. The window marks the page
+ * as the card comes up and turns it into its next view from here.
  */
 
 /** How often the card looks at where the app's window is. */
 const FOLLOW_MS = 100;
-/** How long the card takes to come up, and how far it slides from the window as it does. */
-const ARRIVE_MS = 160;
-const ARRIVE_STEP_MS = 16;
-const ARRIVE_SLIDE = 8;
+/** How long the card takes to cross to another window of the app, and how often it moves on the way. */
+const GLIDE_MS = 340;
+const GLIDE_STEP_MS = 16;
 /** How often a card asks whether its steps are done, and for how long. */
 const WATCH_EVERY_MS = 2000;
 const WATCH_FOR_MS = 10 * 60_000;
@@ -198,14 +203,33 @@ export function openStepsWindow(
   /** The card's own height, without the room around it, once a view has drawn. */
   let cardHeight: number | undefined;
   let tail: CardPlace["tail"] = null;
-  let isArriving = false;
+  let hasArrived = false;
+  /** The move under way to another window of the app. */
+  let glide: undefined | { from: Rectangle; started: number; to: Rectangle };
   const workAreaOf = (rect: Rectangle) =>
     screen.getDisplayMatching(rect).workArea;
   const aloneCorner = isMac ? "top-center" : "bottom-right";
 
-  /** Stands the card at `place`, bringing it up if it is down. */
-  const stand = (place: CardPlace) => {
-    if (window.isDestroyed() || cardHeight === undefined || isArriving) {
+  const glideOn = () => {
+    if (window.isDestroyed() || !glide) {
+      return;
+    }
+    const t = Math.min(1, (Date.now() - glide.started) / GLIDE_MS);
+    window.setBounds(glideAt(glide.from, glide.to, t));
+    if (t < 1) {
+      later(glideOn, GLIDE_STEP_MS);
+    } else {
+      glide = undefined;
+    }
+  };
+
+  /**
+   * Stands the card at `place`, bringing it up if it is down. One already up
+   * goes there at once, or glides there when `isGliding` or when it has
+   * changed height.
+   */
+  const stand = (place: CardPlace, isGliding = false) => {
+    if (window.isDestroyed() || cardHeight === undefined) {
       return;
     }
     if (place.tail !== tail) {
@@ -222,49 +246,45 @@ export function openStepsWindow(
       x: Math.round(place.x) - CARD_ROOM,
       y: Math.round(place.y) - CARD_ROOM,
     };
-    if (window.isVisible()) {
-      const now = window.getBounds();
-      if (
-        now.x !== bounds.x ||
-        now.y !== bounds.y ||
-        now.width !== bounds.width ||
-        now.height !== bounds.height
-      ) {
-        window.setBounds(bounds);
-      }
-      return;
-    }
-    if (systemPreferences.getAnimationSettings().prefersReducedMotion) {
+    if (!window.isVisible()) {
+      glide = undefined;
       window.setBounds(bounds);
       window.showInactive();
+      // The page shows nothing of the card until it is marked, so the card
+      // settles into place from its first frame on screen.
+      void window.webContents
+        .executeJavaScript(
+          `delete document.body.dataset.arrive; void document.body.offsetWidth; document.body.dataset.arrive = "${hasArrived ? "again" : "first"}"`,
+        )
+        .catch(() => undefined);
+      hasArrived = true;
       return;
     }
-    // It comes out from the window it is about, so the eye that is on that
-    // window catches it.
-    const from = place.tail === "left" ? -1 : place.tail === "right" ? 1 : 0;
-    isArriving = true;
-    const started = Date.now();
-    const step = () => {
-      if (window.isDestroyed()) {
-        return;
-      }
-      const t = Math.min(1, (Date.now() - started) / ARRIVE_MS);
-      const eased = 1 - (1 - t) ** 3;
-      window.setBounds({
-        ...bounds,
-        x: bounds.x + Math.round((1 - eased) * ARRIVE_SLIDE * from),
-      });
-      window.setOpacity(eased);
-      if (t < 1) {
-        later(step, ARRIVE_STEP_MS);
-      } else {
-        isArriving = false;
-      }
-    };
-    window.setOpacity(0);
-    window.setBounds({ ...bounds, x: bounds.x + ARRIVE_SLIDE * from });
-    window.showInactive();
-    step();
+    if (glide) {
+      glide.to = bounds;
+      return;
+    }
+    const now = window.getBounds();
+    if (
+      now.x === bounds.x &&
+      now.y === bounds.y &&
+      now.width === bounds.width &&
+      now.height === bounds.height
+    ) {
+      return;
+    }
+    // A card that changed height has turned into another view, and where
+    // that moves it (up from the screen's foot, down inside a window's
+    // corner) it goes as smoothly as it turned.
+    if (
+      (isGliding || now.height !== bounds.height) &&
+      !systemPreferences.getAnimationSettings().prefersReducedMotion
+    ) {
+      glide = { from: now, started: Date.now(), to: bounds };
+      glideOn();
+      return;
+    }
+    window.setBounds(bounds);
   };
 
   /** By itself on the screen its opener is on, where it stays once it is up: a person may have moved it. */
@@ -286,18 +306,19 @@ export function openStepsWindow(
       return;
     }
     const now = window.getBounds();
-    const grown = cardHeight + CARD_ROOM * 2 - now.height;
-    // Grown or shrunk from its foot at the bottom of the screen, and from
-    // its head under the menu bar.
-    stand({
-      tail: null,
-      x: now.x + CARD_ROOM,
-      y: now.y + CARD_ROOM - (aloneCorner === "bottom-right" ? grown : 0),
-    });
+    stand(
+      placeWhereItIs(
+        { x: now.x + CARD_ROOM, y: now.y + CARD_ROOM },
+        { height: cardHeight, width: CARD_WIDTH },
+        workAreaOf(now),
+      ),
+    );
   };
 
   let follows = isMac && beside !== undefined;
   let following: Following = { seenRunning: false };
+  /** The app's windows at the last look that found it in front. */
+  let windowsWere: Rectangle[] = [];
   const follow = async () => {
     if (!beside) {
       return;
@@ -318,7 +339,8 @@ export function openStepsWindow(
       return;
     }
     if (next.stand === "away") {
-      if (window.isVisible() && !isArriving) {
+      if (window.isVisible()) {
+        glide = undefined;
         window.hide();
       }
     } else if (next.stand === "alone") {
@@ -330,21 +352,46 @@ export function openStepsWindow(
           { height: cardHeight, width: CARD_WIDTH },
           workAreaOf(next.stand.beside),
         ),
+        isAnotherWindow(windowsWere, app.windows),
       );
     }
+    windowsWere = app.inFront ? app.windows : [];
     later(() => void follow(), FOLLOW_MS);
   };
 
-  // Each view loads after the one before it, so a quick second one never
+  // Each view is drawn after the one before it, so a quick second one never
   // lands under the first.
   let shown = Promise.resolve();
   let isFollowing = false;
+  let isLoaded = false;
   const show = (next: StepsView) => {
     shown = shown.then(async () => {
       if (window.isDestroyed()) {
         return;
       }
       const icon = await readAppIcon();
+      if (isLoaded) {
+        const turned: unknown = await window.webContents
+          .executeJavaScript(turnScript(next, { icon }))
+          .catch(() => null);
+        if (window.isDestroyed() || typeof turned !== "number") {
+          return;
+        }
+        const resize = () => {
+          cardHeight = turned;
+          if (!follows) {
+            standAlone();
+          }
+        };
+        // A taller card gets its room before it grows into it; a shorter
+        // one gives its room up once it has shrunk, unseen.
+        if (cardHeight === undefined || turned >= cardHeight) {
+          resize();
+        } else {
+          later(resize, TURN_MS);
+        }
+        return;
+      }
       await window
         .loadURL(
           `data:text/html;charset=utf-8,${encodeURIComponent(page(next, { icon, isDraggable: !follows }))}`,
@@ -353,6 +400,7 @@ export function openStepsWindow(
       if (window.isDestroyed()) {
         return;
       }
+      isLoaded = true;
       // The page's own height: the document's is never less than the window.
       const height: unknown = await window.webContents
         .executeJavaScript(

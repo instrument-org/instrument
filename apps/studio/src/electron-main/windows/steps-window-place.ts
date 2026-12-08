@@ -105,6 +105,63 @@ export function placeAlone(
       };
 }
 
+/**
+ * Where a card standing by itself at `at` stays once it is `card` tall: where
+ * it is, a person may have put it there, and only as far up as keeps its foot
+ * on the screen.
+ */
+export function placeWhereItIs(
+  at: { x: number; y: number },
+  card: Size,
+  workArea: Rectangle,
+): CardPlace {
+  return {
+    tail: null,
+    x: at.x,
+    y: Math.min(
+      at.y,
+      Math.max(
+        workArea.y + ALONE_MARGIN,
+        workArea.y + workArea.height - card.height - ALONE_MARGIN,
+      ),
+    ),
+  };
+}
+
+const isSameFrame = (a: Rectangle, b: Rectangle) =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
+/**
+ * Whether the app's front window is another of its windows than a look ago,
+ * as when its Settings open over its main window, and not the same window
+ * moved or resized. A window list names no window, only frames from the
+ * front one back, so another window is one whose frame was already there
+ * behind the front one, or one in front of where the front one still is.
+ */
+export function isAnotherWindow(was: Rectangle[], now: Rectangle[]): boolean {
+  const [wasFront, ...wasBehind] = was;
+  const [nowFront, ...nowBehind] = now;
+  if (!wasFront || !nowFront || isSameFrame(wasFront, nowFront)) {
+    return false;
+  }
+  return (
+    wasBehind.some((frame) => isSameFrame(frame, nowFront)) ||
+    nowBehind.some((frame) => isSameFrame(frame, wasFront))
+  );
+}
+
+/** Where a move from one place to another is, `t` of the way through, easing out of the first and into the second. */
+export function glideAt(from: Rectangle, to: Rectangle, t: number): Rectangle {
+  const eased = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+  const between = (a: number, b: number) => Math.round(a + (b - a) * eased);
+  return {
+    height: to.height,
+    width: to.width,
+    x: between(from.x, to.x),
+    y: between(from.y, to.y),
+  };
+}
+
 /** What the card remembers between looks at the app. */
 export interface Following {
   /** When the app was first seen out of front, since it was last in front. */

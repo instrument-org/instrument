@@ -114,6 +114,12 @@ export function desktopAppSteps(
           text: "Open Settings",
         },
     { after: "in the sidebar", text: "Choose Browser" },
-    { after: `, then ${APP_NAME}`, text: "Click Add Browser" },
+    {
+      after:
+        platform === "mac"
+          ? `, then choose ${APP_NAME} in Applications`
+          : `, then choose ${APP_NAME} where it is installed`,
+      text: "Click Add Browser",
+    },
   ];
 }

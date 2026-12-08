@@ -140,7 +140,11 @@ export function useExtensionActions() {
   };
 }
 
-/** An extension's icon, served by the browser session's `crx:` handler while it runs. */
+/**
+ * An extension's own icon, as the store shows it. One whose manifest names
+ * none gets the icon of its button, which the browser session's `crx:`
+ * handler serves while it runs.
+ */
 export function ExtensionIcon({
   className,
   extension,

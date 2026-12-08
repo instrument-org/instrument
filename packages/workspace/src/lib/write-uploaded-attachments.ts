@@ -22,6 +22,7 @@ import { getMimeType } from "./get-mime-type";
 import { draftsFolderDir } from "./drafts/draft-folder";
 import { pathExists } from "./path-exists";
 import { pathIsWithin } from "./path-is-within";
+import { inWorkspaceFolderChats } from "./record-folders";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 import { inWorkspacePath } from "./workspace-relative-path";
 import { sanitizeFilename } from "./sanitize-filename";
@@ -107,7 +108,7 @@ export async function writeUploadedAttachments({
         );
 
         fileInfos.push({
-          agentPath: shellPath(preparedFile.filePath),
+          agentPath: shellPath(inWorkspaceFolderChats(preparedFile.filePath)),
           filename: preparedFile.filename,
           filePath: preparedFile.storedPath,
           mimeType: preparedFile.mimeType,

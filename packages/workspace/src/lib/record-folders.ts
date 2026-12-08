@@ -5,6 +5,7 @@ import path from "node:path";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import {
   type AbsolutePath,
+  AbsolutePathSchema,
   type ChatDir,
   ChatDirSchema,
 } from "../schemas/paths";
@@ -14,7 +15,9 @@ import { chatIndexReadOnFirstUse } from "./chat-index-first-use";
 import { parseRecordFileName } from "./records/file-names";
 import { TypedError } from "./errors";
 import { recordChanged } from "./record-changes";
+import { shellPath } from "./shell-path";
 import { getWorkspaceConfig } from "./workspace-config";
+import { workspaceLayout } from "./workspace-layout";
 import { keptByNameOnly, readHead, readText } from "./workspace-files";
 
 /** What a read that passes over a file kept by name only answers for one. */
@@ -132,6 +135,49 @@ export function chatOfSession(sessionId: StoreId.Session): ChatId | undefined {
 /** The folder every chat is in. */
 export function chatsDir(): AbsolutePath {
   return getWorkspaceConfig().chatsDir;
+}
+
+/**
+ * Where the chats are in the workspace folder (`.instrument/chats/`) and on
+ * this computer, where it keeps a local copy of them apart: none where the
+ * chats are read in the workspace folder itself.
+ */
+export function chatsCopy():
+  | { folder: AbsolutePath; local: AbsolutePath }
+  | undefined {
+  const config = getWorkspaceConfig();
+  const folder = AbsolutePathSchema.parse(
+    workspaceLayout(config.rootDir).chatsDir,
+  );
+  return path.resolve(folder) === path.resolve(config.chatsDir)
+    ? undefined
+    : { folder, local: config.chatsDir };
+}
+
+/** {@link chatsCopy} as the agent's shell spells it, for the notes the model reads (`ModelNoteOptions.chatsCopy`). */
+export function shellChatsCopy():
+  | { folder: string; local: string }
+  | undefined {
+  const copy = chatsCopy();
+  return (
+    copy && { folder: shellPath(copy.folder), local: shellPath(copy.local) }
+  );
+}
+
+/**
+ * A file in the local copy of the chats at its place in the workspace
+ * folder's `.instrument/chats/`, where the copier sends it; any other path
+ * as it is.
+ */
+export function inWorkspaceFolderChats(file: AbsolutePath): AbsolutePath {
+  const copy = chatsCopy();
+  if (copy === undefined) {
+    return file;
+  }
+  const under = path.relative(copy.local, file);
+  return under.startsWith("..") || path.isAbsolute(under)
+    ? file
+    : AbsolutePathSchema.parse(path.join(copy.folder, under));
 }
 
 /** Drops a chat from the index once its folder is gone. */

@@ -978,6 +978,54 @@ describe("SessionMessage.toModelMessages", () => {
     ).toBe(here);
   });
 
+  // The agent is refused the workspace folder's `.instrument/`, so a copy
+  // kept at its path there (every build writes that spelling, which an
+  // earlier build's agent reads) is named where this computer keeps it.
+  it("names an upload kept in the workspace folder's chats at the local copy", async () => {
+    const { messageMetadata, partMetadata } = baseMetadata();
+    const messages = [
+      {
+        id: StoreId.newMessageId(),
+        metadata: messageMetadata,
+        parts: [
+          { metadata: partMetadata, text: "what is this", type: "text" },
+          SessionMessagePart.coerce({
+            data: {
+              files: [
+                {
+                  agentPath:
+                    "/Users/mac-user/Instrument/.instrument/chats/c/attachments/m/a.png",
+                  filename: "a.png",
+                  filePath: "attachments/m/a.png",
+                  mimeType: "image/png",
+                  modifiedAt: 0,
+                  size: 10,
+                },
+              ],
+            },
+            metadata: partMetadata,
+            type: "data-attachments",
+          }),
+        ],
+        role: "user",
+      },
+    ] satisfies SessionMessage.WithParts[];
+    const rendered = JSON.stringify(
+      await SessionMessage.toModelMessages(messages, TOOLS_FOR_MODEL_OUTPUT, {
+        chatsCopy: {
+          folder: "/Users/mac-user/Instrument/.instrument/chats",
+          local:
+            "/Users/mac-user/Library/Instrument/machine/default/records/chats",
+        },
+        workspaceRoot: "/Users/mac-user/Instrument",
+      }),
+    );
+    expect(rendered).toContain(
+      "/Users/mac-user/Library/Instrument/machine/default/records/chats/c/attachments/m/a.png",
+    );
+    expect(rendered).not.toContain(".instrument/chats");
+  });
+
   // A file in the workspace is kept by its place there, so the note names it
   // under the root of whichever computer the chat is read on, while one kept
   // at its absolute path by an earlier build is named as it was.

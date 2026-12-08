@@ -54,7 +54,7 @@ import { limitModelImages } from "./limit-model-images";
 import { normalizeModelImages } from "./normalize-model-images";
 import { normalizeToolCallIds } from "./normalize-tool-call-ids";
 import { dropRefusedMedia, standingRefusals } from "./refused-media";
-import { chatDir } from "./record-folders";
+import { chatDir, shellChatsCopy } from "./record-folders";
 import { removeCrossModelReasoningDetails } from "./remove-cross-model-reasoning-details";
 import { searchesAsOurOwn } from "./searches-as-our-own";
 import { sanitizeModelText } from "./sanitize-model-text";
@@ -695,6 +695,7 @@ export async function prepareModelMessages({
     TOOLS_FOR_MODEL_OUTPUT,
     {
       attachmentsDir: shellPath(chatAttachmentsDir(chatDir(chatId))),
+      chatsCopy: shellChatsCopy(),
       shellPath,
       workspaceRoot: getWorkspaceConfig().rootDir,
     },

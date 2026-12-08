@@ -85,6 +85,12 @@ export function activityFileOf(
   return path.join(activityDirOf(devicesDir, device), `${month}.jsonl`);
 }
 
+/** When the month a file is named for begins, in UTC. */
+export function monthStartOf(file: string): number {
+  const [year, month] = path.basename(file, ".jsonl").split("-").map(Number);
+  return Date.UTC(year ?? 0, (month ?? 1) - 1);
+}
+
 /** When the month a file is named for ends, in UTC. */
 export function monthEndOf(file: string): number {
   const [year, month] = path.basename(file, ".jsonl").split("-").map(Number);

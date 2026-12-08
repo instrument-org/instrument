@@ -75,6 +75,7 @@ import {
   closeAllAgentBrowserSessions,
   type DeviceId,
   ensurePythonBase,
+  flushRecordsCopies,
   interruptTasksForQuit,
   killAllBackgroundProcesses,
   linkOfficeIfInstalled,
@@ -140,6 +141,8 @@ import {
  * does not spend the watcher's budget as well.
  */
 const QUIT_TEARDOWN_SLACK_MS = ms("2 seconds");
+/** How long a quit gives the workspace's records to reach the workspace folder. */
+const RECORDS_FLUSH_MS = ms("1 second");
 // Killing background processes is the slowest step, and its bound is derived
 // rather than restated here: a hand-picked number would go quietly wrong the
 // next time the termination grace moves. A logout or shutdown waits on it too,
@@ -149,6 +152,7 @@ const QUIT_TEARDOWN_MS =
   FINISH_BEFORE_LEAVING_MS +
   BROWSER_SESSIONS_CLOSE_MS +
   BACKGROUND_PROCESS_TEARDOWN_MS +
+  RECORDS_FLUSH_MS +
   QUIT_TEARDOWN_SLACK_MS;
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
@@ -523,6 +527,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
             .catch((error: unknown) => {
               captureServerException(error);
             });
+          // The workspace's records are on this computer already; sending
+          // them to the workspace folder gets a moment, and the next launch
+          // sends what is left.
+          await flushRecordsCopies(RECORDS_FLUSH_MS).catch(noop);
         }),
       },
       delays: {

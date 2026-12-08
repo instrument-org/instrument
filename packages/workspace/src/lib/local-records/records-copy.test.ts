@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { stuckFile } from "../../test/helpers/stuck-file";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type DeviceId } from "../records/device-id";
-import { DEVICE_A, DEVICE_B } from "../records/test-records";
+import { DEVICE_A, DEVICE_B, DEVICE_C } from "../records/test-records";
 import { SyncedFold } from "../synced-store/synced-fold";
 import {
   isSyncedFileName,
@@ -17,8 +17,12 @@ import {
   type SyncedStore,
 } from "../synced-store/synced-store";
 import { ACTIVITY_KIND, syncedKind } from "./held-copies";
-import { RecordsCopy } from "./records-copy";
-import { positionsInMemory, type SentPosition } from "./sent-positions";
+import { RecordsCopy, type RecordsCopyOptions } from "./records-copy";
+import {
+  rowsInMemory,
+  type SentPosition,
+  type TakenInFile,
+} from "./sent-positions";
 
 const dir = withTempDir("records-copy");
 const T0 = Date.parse("2026-12-01T12:00:00.000Z");
@@ -44,10 +48,11 @@ afterEach(() => {
 function computer({
   evicted = new Set<string>(),
   positions = new Map<string, SentPosition>(),
+  ...options
 }: {
   evicted?: Set<string>;
   positions?: Map<string, SentPosition>;
-} = {}) {
+} & Partial<RecordsCopyOptions> = {}) {
   const downloads: string[] = [];
   const copy = new RecordsCopy({
     device: DEVICE_A,
@@ -61,8 +66,9 @@ function computer({
     kinds: [BOOKMARKS, ACTIVITY_KIND],
     localDevicesDir: local(),
     now: () => T0,
-    positions: positionsInMemory(positions),
+    positions: rowsInMemory(positions),
     sendDelayMs: 0,
+    ...options,
   });
   opened.push(copy);
   return { copy, downloads, evicted, positions };
@@ -262,6 +268,16 @@ describe("sending", () => {
     expect(read(folder(month))).toBe(read(local(month)));
   });
 
+  it("sends what is waiting when a quit flushes", async () => {
+    const { copy } = computer({ sendDelayMs: 60_000 });
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+
+    await copy.flush(1000);
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+  });
+
   it("carries on at the next launch from the positions, the last one having quit without waiting", async () => {
     const positions = new Map<string, SentPosition>();
     const { copy } = computer({ positions });
@@ -284,6 +300,24 @@ describe("sending", () => {
 });
 
 describe("taking in", () => {
+  it("downloads nothing at a launch that the last one took in, whatever the service evicted since", async () => {
+    const theirs = folder(`${DEVICE_B}/bookmarks.jsonl`);
+    write(theirs, line(DEVICE_B, 0, "b"));
+    const takenIn = new Map<string, TakenInFile>();
+    const first = computer({ takenIn: rowsInMemory(takenIn) });
+    await first.copy.takeIn([BOOKMARKS]);
+    first.copy.close();
+    first.evicted.add(theirs);
+
+    const next = computer({
+      evicted: first.evicted,
+      takenIn: rowsInMemory(takenIn),
+    });
+
+    expect(await next.copy.takeIn([BOOKMARKS])).toEqual({ behind: false });
+    expect(next.downloads).toEqual([]);
+  });
+
   it("copies another device's whole lines, and the rest once they are whole", async () => {
     const theirs = `${DEVICE_B}/bookmarks.jsonl`;
     const first = line(DEVICE_B, 0, "x");
@@ -325,6 +359,29 @@ describe("taking in", () => {
 });
 
 describe("seeding", () => {
+  it("opens over this device's file while another device's download never ends", async () => {
+    const theirs = folder(`${DEVICE_B}/bookmarks.jsonl`);
+    write(theirs, line(DEVICE_B, 0, "b"));
+    const evicted = new Set([theirs]);
+    const { copy } = computer({
+      download: (file) => {
+        if (file === theirs) {
+          return new Promise(() => undefined);
+        }
+        evicted.delete(file);
+        return Promise.resolve();
+      },
+      evicted,
+    });
+    expect(await copy.takeIn([BOOKMARKS])).toEqual({ behind: true });
+    write(folder(OWN), line(DEVICE_A, 0, "mine"));
+    evicted.add(folder(OWN));
+
+    await copy.ownReady(OWN, 1000);
+
+    expect(read(local(OWN))).toBe(line(DEVICE_A, 0, "mine"));
+  });
+
   it("clones what the folder has into an empty local copy, and opens from it", async () => {
     write(folder(OWN), line(DEVICE_A, 0, "mine"));
     write(folder(`${DEVICE_B}/bookmarks.jsonl`), line(DEVICE_B, 0, "theirs"));
@@ -362,7 +419,7 @@ describe("seeding", () => {
       isKeptByNameOnly: (file) => evicted.has(file),
       kinds: [BOOKMARKS],
       localDevicesDir: local(),
-      positions: positionsInMemory(),
+      positions: rowsInMemory(),
     });
     opened.push(slow);
 
@@ -437,6 +494,27 @@ describe.skipIf(process.platform === "win32")(
       await store.apply([set("a")]);
 
       expect([...store.entries().keys()].toSorted()).toEqual(["a", "mine"]);
+    });
+
+    it("passes over another device's file whose read is held up, starts no second read of it, and goes on sending and taking in", async () => {
+      fs.mkdirSync(folder(DEVICE_B), { recursive: true });
+      stick(folder(`${DEVICE_B}/bookmarks.jsonl`));
+      write(folder(`${DEVICE_C}/bookmarks.jsonl`), line(DEVICE_C, 0, "c"));
+      const { copy } = computer({ folderMs: 200 });
+      const store = await openStore(copy);
+
+      expect(await copy.takeIn([BOOKMARKS])).toEqual({ behind: true });
+      await store.apply([set("a")]);
+      await copy.settled();
+
+      expect(read(folder(OWN))).toBe(read(local(OWN)));
+      expect(read(local(`${DEVICE_C}/bookmarks.jsonl`))).toBe(
+        line(DEVICE_C, 0, "c"),
+      );
+      // Still held up: passed over at once, where a second read would wait its time out.
+      const started = performance.now();
+      expect(await copy.takeIn([BOOKMARKS])).toEqual({ behind: true });
+      expect(performance.now() - started).toBeLessThan(200);
     });
 
     it("fails opening in time, rather than waiting, when this device's own is all there is", async () => {

@@ -16,6 +16,7 @@ import {
   ACTIVITY_KIND,
   closeRecordsCopies,
   recordsCopyOf,
+  settleRecordsCopies,
 } from "../local-records/held-copies";
 import { DeviceIdSchema } from "../records/device-id";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -52,6 +53,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  await settleRecordsCopies();
   closeRecordsCopies();
   closeWorkspaceDb();
   setWorkspaceConfig(original);
@@ -522,6 +524,8 @@ describe("the log in the workspace", () => {
       ).toHaveLength(1);
     }
     // The index read again from the files says the same.
+    // Sending is done first: it keeps its positions in the database.
+    await settleRecordsCopies();
     closeWorkspaceDb();
     await fs.rm(path.join(dir, "workspace.db"));
     expect(await ids()).toHaveLength(3);
@@ -543,7 +547,9 @@ describe("the log in the workspace", () => {
 
     const left = [`${OTHER}:01THEIRS0000000000000000A`, second].toSorted();
     expect((await ids()).toSorted()).toEqual(left);
-    // The index read again from the files says the same.
+    // The index read again from the files says the same, once sending,
+    // which keeps its positions in the database, is done.
+    await settleRecordsCopies();
     closeWorkspaceDb();
     await fs.rm(path.join(dir, "workspace.db"));
     expect((await ids()).toSorted()).toEqual(left);
@@ -560,5 +566,53 @@ describe("the log in the workspace", () => {
     await writeTheirs("2026-10", line.slice(40));
 
     expect(await ids()).toHaveLength(2);
+  });
+
+  /** One of this device's lines, as the workspace folder has it from an earlier launch or build. */
+  async function writeMineInFolder(month: string, contents: string) {
+    const file = fileOf(DEVICE, month, "folder");
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.appendFile(file, contents);
+  }
+
+  it("clears a month of this device's that only the workspace folder has, and it stays cleared", async () => {
+    await writeMineInFolder("2026-09", theirs("01MINE00000000000000000SEP"));
+    insertActivity(entry({ startedAt: Date.UTC(2026, 9, 10) }));
+
+    await clearOwnActivity();
+    await copy().settled();
+
+    expect(await ids()).toEqual([]);
+    expect(fsSync.existsSync(fileOf(DEVICE, "2026-09", "folder"))).toBe(false);
+  });
+
+  it("clears the lines the workspace folder has of this month, written before this launch took them in", async () => {
+    await writeMineInFolder("2026-10", theirs("01MINE00000000000000000OLD"));
+    // The launch's first request lands in the local copy before the folder's file is taken in.
+    insertActivity(entry({ startedAt: Date.UTC(2026, 9, 20) }));
+
+    await clearOwnActivity();
+    await copy().settled();
+
+    expect(await ids()).toEqual([]);
+    expect(fsSync.existsSync(fileOf(DEVICE, "2026-10", "folder"))).toBe(false);
+  });
+
+  it("follows another device clearing its file: shorter, then gone", async () => {
+    await writeTheirs(
+      "2026-10",
+      theirs("01THEIRS0000000000000000A") + theirs("01THEIRS0000000000000000B"),
+    );
+    expect(await ids()).toHaveLength(2);
+
+    await fs.writeFile(
+      fileOf(OTHER, "2026-10", "folder"),
+      theirs("01THEIRS0000000000000000A"),
+    );
+    expect(await ids()).toEqual([`${OTHER}:01THEIRS0000000000000000A`]);
+
+    await fs.rm(fileOf(OTHER, "2026-10", "folder"));
+    expect(await ids()).toEqual([]);
+    expect(fsSync.existsSync(fileOf(OTHER, "2026-10"))).toBe(false);
   });
 });

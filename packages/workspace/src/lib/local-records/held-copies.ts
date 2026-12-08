@@ -11,7 +11,7 @@ import {
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
 import { type CopiedKind, RecordsCopy } from "./records-copy";
-import { workspacePositions } from "./sent-positions";
+import { workspacePositions, workspaceTakenIn } from "./sent-positions";
 
 /** A synced store's files: its own `<domain>.jsonl`, and the copies set aside beside it. */
 export function syncedKind(domain: SyncedDomain): CopiedKind {
@@ -95,6 +95,7 @@ export function recordsCopyOf({
         }
       },
       positions: workspacePositions(),
+      takenIn: workspaceTakenIn(),
     });
     copies.set(key, copy);
     copy.start();
@@ -108,6 +109,14 @@ export function recordsCopyOf({
  */
 export async function settleRecordsCopies(): Promise<void> {
   await Promise.all([...copies.values()].map((copy) => copy.settled()));
+}
+
+/**
+ * Sends what every copy has waiting, for at most `waitMs`: a quit's last
+ * chance, after which the next launch sends the rest.
+ */
+export async function flushRecordsCopies(waitMs: number): Promise<void> {
+  await Promise.all([...copies.values()].map((copy) => copy.flush(waitMs)));
 }
 
 /** Stops every copy and forgets it; for tests that start a workspace over. */

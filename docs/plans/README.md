@@ -82,7 +82,7 @@ Each entry is the plan's title and the opening of its status.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only;
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
-- [Put Instrument in winget with the first stable release](winget-first-submission.md): Unblocked: stable releases from 3.0 on name Old Habit Software, LLC as the uninstall entry's publisher, as the manifests do.
+- [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.0.4, with the contributor agreement accepted for Old Habit Softw...
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed, nothing built (checked 2026-10-29: no host process, no protocol router, no command line).
 - [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).
 

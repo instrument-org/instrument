@@ -92,6 +92,10 @@ import {
 } from "@/electron-main/windows/app-window-ids";
 import { askBeforeClosing } from "@/electron-main/windows/ask-before-closing";
 import { createPhoneChatGroups } from "@/electron-main/windows/phone-chat-groups";
+import {
+  askToReload,
+  createRendererLossRecovery,
+} from "@/electron-main/windows/renderer-loss";
 import { showWhenReady } from "@/electron-main/windows/show-when-ready";
 import { isStepsWindow } from "@/electron-main/windows/steps-window";
 import {
@@ -1377,10 +1381,15 @@ function createAppWindow(
       }
     },
   );
-  window.webContents.on("render-process-gone", () => {
+  const recoverRenderer = createRendererLossRecovery({ ask: askToReload });
+  window.webContents.on("render-process-gone", (_event, { reason }) => {
     stopListening(webContentsId);
     if (spareOf(webContentsId) && !window.isDestroyed()) {
       window.destroy();
+      return;
+    }
+    if (!isQuitApproved()) {
+      void recoverRenderer(window, reason);
     }
   });
 

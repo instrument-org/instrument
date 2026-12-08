@@ -48,7 +48,9 @@ import {
 } from "./shell-commands/projects";
 import { browserThrough } from "./capabilities/browser";
 import { answerChannel, type ChannelAnswer } from "./capabilities/channel";
+import { unavailableReason } from "./capabilities/admit";
 import { commandRefusal } from "./capabilities/cli";
+import { printersList } from "./capabilities/printers";
 import { type CapabilityScope } from "./capabilities/context";
 import { scriptSurfaceOpen } from "./capabilities/script-surface";
 import { MAX_RUNNING_AGE_MS } from "./shell-commands/background-job-commands";
@@ -778,8 +780,9 @@ function describedCommandNames(): string[] {
 /**
  * What this computer's shell has beyond the bash tool's description: the
  * commands only its platform, or a program of its own, answers (`ps`, `top`,
- * `tasklist`). Told in the session's system information and in a note when
- * it changes, so the tool definition stays the same on every computer.
+ * `tasklist`), and `instrument printers` where this computer prints. Told
+ * in the session's system information and in a note when it changes, so
+ * the tool definition stays the same on every computer.
  * Empty when there are none.
  */
 export function computerCommandsText(): string {
@@ -791,9 +794,16 @@ export function computerCommandsText(): string {
         .filter((name) => !listed.has(name)),
     ),
   ].sort();
-  return added.length > 0
-    ? `Your shell on this computer also has ${added.map((name) => `\`${name}\``).join(", ")}.`
-    : "";
+  return [
+    added.length > 0
+      ? `Your shell on this computer also has ${added.map((name) => `\`${name}\``).join(", ")}.`
+      : "",
+    unavailableReason(printersList, "chat") === undefined
+      ? PRINTERS_COMMAND.computerLine
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function createBashDescription() {

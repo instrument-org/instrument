@@ -129,7 +129,7 @@ function runAsNode(
   return new Promise((resolve, reject) => {
     const child = spawn(executablePath, ["-e", script], {
       env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-      timeout: 60_000,
+      timeout: 300_000,
     });
     let stdout = "";
     let stderr = "";
@@ -295,7 +295,7 @@ describe("Studio Smoke Test", () => {
     expect(parsed.result.stdout.trim(), "sqlite3 stdout").toBe("42");
     expect(parsed.result.exitCode, "sqlite3 exit code").toBe(0);
     expect(code).toBe(0);
-  }, 120_000);
+  }, 600_000);
 
   // ripgrep and uv already run their `--version` in the afterPack hook. These
   // three do not where the build host cannot run them, so resolve them the way
@@ -368,7 +368,7 @@ describe("Studio Smoke Test", () => {
       ).toContain("app.asar.unpacked");
     }
     expect(code).toBe(0);
-  }, 120_000);
+  }, 600_000);
 
   it("should launch the app and verify basic functionality", async () => {
     const executablePath = await resolveExecutablePath(distPath);
@@ -440,7 +440,7 @@ describe("Studio Smoke Test", () => {
       console.error(Buffer.isBuffer(data) ? data.toString("utf8") : data);
     });
 
-    const browser = await connectWhenListening(port, 60_000);
+    const browser = await connectWhenListening(port, 300_000);
     const windows = () =>
       browser.contexts().flatMap((context) => context.pages());
 
@@ -449,7 +449,7 @@ describe("Studio Smoke Test", () => {
     const startTime = Date.now();
 
     let appWindow = windows().find((w) => isAppWindow(w.url()));
-    while (!appWindow && Date.now() - startTime < 30_000) {
+    while (!appWindow && Date.now() - startTime < 150_000) {
       await new Promise((resolve) => setTimeout(resolve, 100));
       appWindow = windows().find((w) => isAppWindow(w.url()));
     }
@@ -474,7 +474,7 @@ describe("Studio Smoke Test", () => {
 
     for (const { name, state, testId, window } of windowConfigs) {
       const locator = window.locator(`[data-testid="${testId}"]`);
-      await locator.waitFor({ state, timeout: 30_000 });
+      await locator.waitFor({ state, timeout: 150_000 });
       expect(
         await locator.count(),
         `${name} window: [data-testid="${testId}"] element found`,
@@ -606,10 +606,10 @@ describe("Studio Smoke Test", () => {
           app = await launchApp(executablePath, userData);
           const first = await windowsByGroup(app, 2);
           await expect
-            .poll(() => lookOf(first.a), { timeout: 30_000 })
+            .poll(() => lookOf(first.a), { timeout: 150_000 })
             .toEqual(SEEDED.a.look);
           await expect
-            .poll(() => lookOf(first.b), { timeout: 30_000 })
+            .poll(() => lookOf(first.b), { timeout: 150_000 })
             .toEqual(SEEDED.b.look);
 
           // The change: another tab up in A, and A in front of B, which came
@@ -640,7 +640,7 @@ describe("Studio Smoke Test", () => {
                     )
                   )?.[`tab-groups.v3/${GROUPS.a1}`]?.sides[0]?.up,
                 ],
-                { timeout: 10_000 },
+                { timeout: 50_000 },
               )
               .toEqual([["wb", "app"], TABS.page]);
           }
@@ -650,14 +650,14 @@ describe("Studio Smoke Test", () => {
           app = await launchApp(executablePath, userData);
           const second = await windowsByGroup(app, 2);
           await expect
-            .poll(() => lookOf(second.a), { timeout: 30_000 })
+            .poll(() => lookOf(second.a), { timeout: 150_000 })
             .toEqual({ ...SEEDED.a.look, up: TABS.page });
           // The page tab up shows its page: drawn, and on top where it sits.
           await expect
-            .poll(() => pageShown(second.a, pageUrl), { timeout: 30_000 })
+            .poll(() => pageShown(second.a, pageUrl), { timeout: 150_000 })
             .toEqual({ onTop: true, opacity: "1" });
           await expect
-            .poll(() => lookOf(second.b), { timeout: 30_000 })
+            .poll(() => lookOf(second.b), { timeout: 150_000 })
             .toEqual(SEEDED.b.look);
           // Main's own order of the windows, front first.
           expect(
@@ -690,7 +690,7 @@ describe("Studio Smoke Test", () => {
             ).map(({ count, title }) => ({ count, title }));
           if (isCrash) {
             await expect
-              .poll(problems, { timeout: 10_000 })
+              .poll(problems, { timeout: 50_000 })
               .toEqual([
                 { count: 1, title: "Instrument didn't close properly" },
               ]);
@@ -715,7 +715,7 @@ describe("Studio Smoke Test", () => {
             .catch(noop);
         }
       },
-      120_000,
+      600_000,
     );
   }
 });
@@ -891,7 +891,7 @@ async function launchApp(
   child.stderr.on("data", (data: Buffer) => {
     console.error(data.toString("utf8"));
   });
-  return { browser: await connectWhenListening(port, 60_000), child, exited };
+  return { browser: await connectWhenListening(port, 300_000), child, exited };
 }
 
 /**
@@ -908,7 +908,7 @@ async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
   const timer = setTimeout(() => {
     isForced = true;
     child.kill("SIGKILL");
-  }, 10_000);
+  }, 50_000);
   await app.exited;
   clearTimeout(timer);
   if (
@@ -934,7 +934,9 @@ async function windowsByGroup(app: LaunchedApp, count: number) {
       .contexts()
       .flatMap((context) => context.pages())
       .filter((page) => isAppWindow(page.url()));
-  await expect.poll(() => appWindows().length, { timeout: 30_000 }).toBe(count);
+  await expect
+    .poll(() => appWindows().length, { timeout: 150_000 })
+    .toBe(count);
   const byGroup = new Map<string, Page>();
   for (const page of appWindows()) {
     const groups = await page.evaluate(

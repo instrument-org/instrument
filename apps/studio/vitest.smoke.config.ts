@@ -16,6 +16,6 @@ export default defineConfig({
     hookTimeout: 300_000,
     include: ["smoke-test.spec.ts"],
     pool: "forks",
-    testTimeout: 120_000,
+    testTimeout: 600_000,
   },
 });

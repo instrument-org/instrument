@@ -503,6 +503,46 @@ describe("the copier, through main's client", () => {
     ).toBe(true);
   });
 
+  it("takes out of the local copy the last chat another device trashed, at a look and at a watch", async () => {
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    const other = "2026-12-01-another-chat-2abc";
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    write(dataDir("chats", other, theirs), theirLine);
+    const { client, copier } = copierAndClient();
+    await client.settled();
+
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeInGroup(CHAT);
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(false);
+    expect(read(path.join(local().removedDir, CHAT, theirs))).toBe(theirLine);
+
+    fs.rmSync(dataDir("chats", other), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    expect(fs.existsSync(path.join(local().chatsDir, other))).toBe(false);
+  });
+
+  it("keeps every chat while the workspace folder's chats folder is missing, and once it is back", async () => {
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    const { client, copier } = copierAndClient();
+    await client.settled();
+
+    fs.rmSync(dataDir("chats"), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await copier()?.chats.takeInGroup(CHAT);
+    expect(read(path.join(local().chatsDir, CHAT, theirs))).toBe(theirLine);
+
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    expect(read(path.join(local().chatsDir, CHAT, theirs))).toBe(theirLine);
+  });
+
   it("keeps the lines this device had not sent of a chat another device trashed, and sends them once it is put back", async () => {
     const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
     const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;

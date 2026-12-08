@@ -190,12 +190,11 @@ export interface RecordsCopyOptions {
   /** Each other file as last taken in; in memory by default. */
   takenIn?: TakenInFiles;
   /**
-   * Where this device's files of a group the folder no longer lists go,
-   * where they hold what was never sent, until the group is back in the
-   * folder (put back from the Trash where it was trashed); with none they
-   * go with the group.
+   * Where the local copy of a group the folder no longer lists is moved,
+   * whole, until the group is back in the folder (put back from the Trash
+   * where it was trashed); with none it goes.
    */
-  unsentDir?: string;
+  removedDir?: string;
 }
 
 const SEND_DELAY_MS = ms("500 milliseconds");
@@ -273,7 +272,7 @@ export class RecordsCopy implements DevicesCopy {
   readonly #takenIn: TakenInFiles;
   readonly #toSend = new Set<string>();
   readonly #stopGate: () => void;
-  readonly #unsentDir: string | undefined;
+  readonly #removedDir: string | undefined;
 
   constructor(options: RecordsCopyOptions) {
     this.device = options.device;
@@ -300,7 +299,7 @@ export class RecordsCopy implements DevicesCopy {
     this.#sendDelayMs = options.sendDelayMs ?? SEND_DELAY_MS;
     this.#steadyMs = options.steadyMs ?? STEADY_MS;
     this.#takenIn = options.takenIn ?? rowsInMemory();
-    this.#unsentDir = options.unsentDir;
+    this.#removedDir = options.removedDir;
     // Once an operation the folder held up ends, the folder is looked at again.
     this.#stopGate = this.#gate.onEnded(() => {
       if (!this.#closed) {
@@ -557,22 +556,11 @@ export class RecordsCopy implements DevicesCopy {
    * of one appended to.
    */
   async #putBackKept(file: string, kept: string): Promise<void> {
-    const to = path.join(this.localDir, file);
-    const theirs = await fs.promises.readFile(kept);
-    const mine = await readIfThere(to);
-    const mode = this.#kindOf(file)?.kind.mode ?? "lines";
-    if (mine === undefined) {
-      await placeNew(to, (temp) => fs.promises.writeFile(temp, theirs));
-    } else if (mode === "whole") {
-      await replaceFile(to, theirs);
-    } else if (mode === "lines") {
-      const missing = startsWith(theirs, mine)
-        ? [theirs.subarray(mine.length)]
-        : linesMissing(wholeLines(theirs), [mine]);
-      if (missing.some((bytes) => bytes.length > 0)) {
-        await fs.promises.appendFile(to, Buffer.concat(missing));
-      }
-    }
+    await mergeFile(
+      kept,
+      path.join(this.localDir, file),
+      this.#kindOf(file)?.kind.mode ?? "lines",
+    );
   }
 
   /**
@@ -974,7 +962,7 @@ export class RecordsCopy implements DevicesCopy {
       if (this.#layout.passesOver?.(group)) {
         continue;
       }
-      await this.#putBackUnsent(group);
+      await this.#putBackRemoved(group);
       let groupBehind = false;
       let recordsBehind = false;
       for (const kind of kinds) {
@@ -1036,7 +1024,7 @@ export class RecordsCopy implements DevicesCopy {
   }
 
   /**
-   * Takes out of the local copy each group the folder no longer lists that
+   * Moves out of the local copy each group the folder no longer lists that
    * was sent or taken in before: another device removed it. A folder that
    * lists none is taken as not yet there rather than emptied.
    */
@@ -1059,71 +1047,76 @@ export class RecordsCopy implements DevicesCopy {
       }
       const prefix = `${group}/`;
       if (
-        !this.#positions.hasUnder(prefix) &&
-        !this.#takenIn.hasUnder(prefix)
+        this.#positions.hasUnder(prefix) ||
+        this.#takenIn.hasUnder(prefix) ||
+        (await this.#wasRemoved(group))
       ) {
-        continue;
-      }
-      await this.#keepUnsent(group);
-      await fs.promises.rm(path.join(this.localDir, group), {
-        force: true,
-        recursive: true,
-      });
-      this.#positions.deleteUnder(prefix);
-      this.#takenIn.deleteUnder(prefix);
-    }
-  }
-
-  /**
-   * Keeps each file of this device's in a group about to go from the local
-   * copy that holds what was never sent, whole, in `unsentDir`: the group
-   * went from the folder on another device before this one sent it.
-   */
-  async #keepUnsent(group: string): Promise<void> {
-    if (this.#unsentDir === undefined) {
-      return;
-    }
-    const unsent = new Set<string>();
-    await this.#listChangedOwn([group], unsent);
-    for (const file of unsent) {
-      for (const name of [file, file + CLEARED_SUFFIX]) {
-        const bytes = await readIfThere(path.join(this.localDir, name));
-        if (bytes !== undefined) {
-          await replaceFile(path.join(this.#unsentDir, name), bytes);
-        }
+        await this.#moveAside(group);
       }
     }
   }
 
+  /** Whether a group's local copy was moved aside once the folder no longer listed it, and is not back. */
+  async #wasRemoved(group: string): Promise<boolean> {
+    return (
+      this.#removedDir !== undefined &&
+      exists(path.join(this.#removedDir, group))
+    );
+  }
+
   /**
-   * Puts back into the local copy what `#keepUnsent` kept of a group the
-   * folder lists again, to be sent with it.
+   * Moves a group's local copy, whole, into `removedDir`, and forgets what
+   * was sent and taken in of it, since the folder has none of it now.
+   * Nothing is deleted: a write here landing as it moves lands in a file
+   * that moved with it, and one that made the group's folder again
+   * afterwards (a writer that had not heard yet) is merged into what moved
+   * by the next look, never sent ({@link #send}).
    */
-  async #putBackUnsent(group: string): Promise<void> {
-    if (this.#unsentDir === undefined) {
-      return;
-    }
-    const kept = path.join(this.#unsentDir, group);
-    const names = await filesUnder(kept);
-    if (!names || names.length === 0) {
-      return;
-    }
-    for (const name of names) {
-      const file = path.posix.join(group, name);
-      if (name.endsWith(CLEARED_SUFFIX)) {
-        await fs.promises.mkdir(path.dirname(path.join(this.localDir, file)), {
-          recursive: true,
-        });
-        await fs.promises.copyFile(
-          path.join(kept, name),
-          path.join(this.localDir, file),
+  async #moveAside(group: string): Promise<void> {
+    const from = this.localPath(group);
+    if (this.#removedDir === undefined) {
+      await fs.promises.rm(from, { force: true, recursive: true });
+    } else {
+      const to = path.join(this.#removedDir, group);
+      if (await exists(to)) {
+        await mergeFolder(from, to, (name) =>
+          this.#kindOf(path.posix.join(group, name)),
         );
       } else {
-        await this.#putBackKept(file, path.join(kept, name));
-        this.#toSend.add(file);
+        await fs.promises.mkdir(this.#removedDir, { recursive: true });
+        await fs.promises.rename(from, to);
+        // When it moved, for how long it is kept.
+        const now = new Date(this.#now());
+        await fs.promises.utimes(to, now, now);
       }
     }
-    await fs.promises.rm(kept, { force: true, recursive: true });
+    this.#positions.deleteUnder(`${group}/`);
+    this.#takenIn.deleteUnder(`${group}/`);
+  }
+
+  /**
+   * Puts back what `#moveAside` moved of a group the folder lists again:
+   * into the local copy whole where it has none of the group, file by file
+   * where it has some (taken in since), to be sent with it.
+   */
+  async #putBackRemoved(group: string): Promise<void> {
+    if (this.#removedDir === undefined) {
+      return;
+    }
+    const moved = path.join(this.#removedDir, group);
+    if (!(await exists(moved))) {
+      return;
+    }
+    const to = this.localPath(group);
+    if (await exists(to)) {
+      await mergeFolder(moved, to, (name) =>
+        this.#kindOf(path.posix.join(group, name)),
+      );
+    } else {
+      await fs.promises.mkdir(path.dirname(to), { recursive: true });
+      await fs.promises.rename(moved, to);
+    }
+    await this.#listOwn([group]);
   }
 
   /** Takes in one file the folder lists, as its kind and owner say. */
@@ -1634,7 +1627,13 @@ export class RecordsCopy implements DevicesCopy {
   /** Brings the folder's copy of one of this device's files up to the local copy. */
   async #send(file: string): Promise<void> {
     const found = this.#kindOf(file);
-    if (!found || this.#layout.passesOver?.(found.group)) {
+    if (
+      !found ||
+      this.#layout.passesOver?.(found.group) ||
+      // Made again by a write after the group moved aside: merged into it
+      // by the next look, and never sent, which would bring the group back.
+      (await this.#wasRemoved(found.group))
+    ) {
       return;
     }
     const mode = found.kind.mode ?? "lines";
@@ -2158,6 +2157,52 @@ async function replaceFile(file: string, bytes: Uint8Array): Promise<void> {
     await fs.promises.rm(temp, { force: true });
     throw error;
   }
+}
+
+/**
+ * Merges one file into another: the whole of it where `to` lacks it or it
+ * is rewritten whole, the lines `to` lacks of one appended to.
+ */
+async function mergeFile(
+  from: string,
+  to: string,
+  mode: "lines" | "once" | "whole",
+): Promise<void> {
+  const theirs = await fs.promises.readFile(from);
+  const mine = await readIfThere(to);
+  if (mine === undefined) {
+    await placeNew(to, (temp) => fs.promises.writeFile(temp, theirs));
+  } else if (mode === "whole") {
+    await replaceFile(to, theirs);
+  } else if (mode === "lines") {
+    const missing = startsWith(theirs, mine)
+      ? [theirs.subarray(mine.length)]
+      : linesMissing(wholeLines(theirs), [mine]);
+    if (missing.some((bytes) => bytes.length > 0)) {
+      await fs.promises.appendFile(to, Buffer.concat(missing));
+    }
+  }
+}
+
+/**
+ * Merges every file of one folder into another ({@link mergeFile}, each
+ * as its kind changes, a note of cleared lines as lines) and removes it.
+ */
+async function mergeFolder(
+  from: string,
+  to: string,
+  kindOf: (name: string) => { kind: CopiedKind } | undefined,
+): Promise<void> {
+  for (const name of (await filesUnder(from)) ?? []) {
+    const found = kindOf(name);
+    const mode = name.endsWith(CLEARED_SUFFIX)
+      ? "lines"
+      : found
+        ? (found.kind.mode ?? "lines")
+        : "once";
+    await mergeFile(path.join(from, name), path.join(to, name), mode);
+  }
+  await fs.promises.rm(from, { force: true, recursive: true });
 }
 
 /** Appends to a file only while it is `size` long, as sending last saw it. */

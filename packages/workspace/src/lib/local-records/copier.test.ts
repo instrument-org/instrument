@@ -28,6 +28,7 @@ const T0 = Date.parse("2026-12-01T12:00:00.000Z");
 
 const closing: { close(): void }[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const each of closing.splice(0)) {
     each.close();
   }
@@ -474,6 +475,74 @@ describe("the copier, through main's client", () => {
       .map((name) => read(path.join(local().chatsDir, CHAT, name)));
     expect(here.some((text) => text.includes(logLine(1)))).toBe(true);
     expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
+  });
+
+  it("sends another device's chat back to the folder once it is put back while the copier restarts", async () => {
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    const { client, connects, crash } = copierAndClient();
+    await client.settled();
+    const putBack = await trashHere(client);
+
+    crash();
+    // Told while no copier runs, so never heard.
+    putBack();
+    await vi.waitFor(() => {
+      expect(connects()).toBe(2);
+    });
+    await client.settled();
+
+    expect(read(dataDir("chats", CHAT, theirs))).toBe(theirLine);
+    expect(fs.readdirSync(local().trashedFromFolderDir)).toEqual([]);
+  });
+
+  it("carries on a put back cut short once its first file reached the folder", async () => {
+    const theirs = (session: number) =>
+      `${sessionId(session)}.${DEVICE_B}.jsonl`;
+    const theirLine = (session: number) =>
+      recordLine(header(0, { device: DEVICE_B, id: sessionId(session) }));
+    write(dataDir("chats", CHAT, theirs(2)), theirLine(2));
+    write(dataDir("chats", CHAT, theirs(3)), theirLine(3));
+    const { client, connects, copier, crash } = copierAndClient();
+    await client.settled();
+    const putBack = await trashHere(client);
+
+    // The folder takes one file of the chat, then is held up.
+    const { rename } = fs.promises;
+    let reached = 0;
+    vi.spyOn(fs.promises, "rename").mockImplementation((from, to) => {
+      if (String(to).startsWith(dataDir("chats", CHAT))) {
+        reached += 1;
+        if (reached > 1) {
+          return Promise.reject(new Error("The folder is held up"));
+        }
+      }
+      return rename(from, to);
+    });
+    crash();
+    putBack();
+    await vi.waitFor(() => {
+      expect(connects()).toBe(2);
+    });
+    expect(
+      await copier()
+        ?.chats.putBackGroup(CHAT)
+        .catch(() => false),
+    ).toBe(false);
+    vi.restoreAllMocks();
+    expect(fs.readdirSync(dataDir("chats", CHAT))).toHaveLength(1);
+
+    crash();
+    await vi.waitFor(() => {
+      expect(connects()).toBe(3);
+    });
+    await client.settled();
+    expect(read(dataDir("chats", CHAT, theirs(2)))).toBe(theirLine(2));
+    expect(read(dataDir("chats", CHAT, theirs(3)))).toBe(theirLine(3));
+    expect(fs.readdirSync(local().trashedFromFolderDir)).toEqual([]);
   });
 
   it("forgets what it kept of a chat trashed here once it has been in the Trash a month", async () => {

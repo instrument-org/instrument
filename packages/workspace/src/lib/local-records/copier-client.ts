@@ -180,7 +180,10 @@ export class CopierClient implements DevicesCopy {
   /**
    * Says a chat `chatTrashing` named is back in the local copy, or never
    * left it: its note goes, and it is sent again whole. Called before the
-   * local copy comes back from the Trash, and again after.
+   * local copy comes back from the Trash, and again after. The message only
+   * makes it sooner: what Trash took out of the workspace folder is on disk
+   * (`trashed-from-folder/`), and the copier puts back any chat it finds
+   * there whose local copy is back, at its start and every pass.
    */
   chatPutBack(chat: string): void {
     fs.rmSync(path.join(this.#layout.trashedDir, chat), { force: true });

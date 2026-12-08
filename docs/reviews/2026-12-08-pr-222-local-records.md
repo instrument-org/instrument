@@ -50,7 +50,7 @@ Two outside readers went over the pull request that moves chat records, the sync
 
 ### H. Put Back while the copier restarts never republishes the chat
 
-- Status: open
+- Status: fixed
 - Where: [trash-chat.ts:224](/packages/workspace/src/lib/trash-chat.ts#L224)
 - What: Put Back after a completed Trash is one message to the copier, dropped while it restarts; what Trash kept is never merged and other devices' files of the chat are never sent back to the workspace folder.
 

@@ -46,6 +46,7 @@ import {
   requestWorkspaceMove,
 } from "@/electron-main/lib/workspace-move";
 import {
+  chatsOnThisComputer,
   DEFAULT_WORKSPACE_ID,
   hasWorkspaceIdentity,
   machineDirOwnedBy,
@@ -418,14 +419,9 @@ const summary = base
     } catch {
       return null;
     }
-    let chats = 0;
-    try {
-      chats = fs.readdirSync(workspaceLayout(input.path).chatsDir).length;
-    } catch {
-      // Not an Instrument folder, or one with no chats yet.
-    }
     return {
-      chats,
+      // Never listed in the folder itself, which a sync engine may hold up.
+      chats: chatsOnThisComputer(getUserDataDir(), input.path),
       items: names.filter(
         (name) => ![".DS_Store", "desktop.ini", "Thumbs.db"].includes(name),
       ).length,

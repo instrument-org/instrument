@@ -231,6 +231,9 @@ export const NOTIFICATION_SOUNDS = {
   done: "notification-done.aiff",
 } as const;
 
+/** The tab groups a computer has open, in its own `.instrument/devices/<device>/`. */
+export const TAB_GROUPS_FILE_NAME = "tab-groups.json";
+
 /** The files the Mac helper build produces, by the names the app loads them under. */
 export const MAC_BRIDGE_FILES = {
   helper: "instrument-mac",

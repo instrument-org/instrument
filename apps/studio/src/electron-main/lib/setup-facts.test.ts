@@ -45,7 +45,7 @@ vi.mock("@/electron-main/lib/workspace-run", () => ({
 }));
 vi.mock("@/electron-main/lib/workspaces", () => ({
   readRegistry: () => ({ workspaces: [] }),
-  workspaceHasChats: () => true,
+  chatsOnThisComputer: () => 1,
 }));
 vi.mock("@/electron-main/lib/tested-before", () => ({
   workspaceTestedBefore: () => true,

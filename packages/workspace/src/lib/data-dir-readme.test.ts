@@ -56,4 +56,19 @@ describe("the workspace guide in .instrument/README.md", () => {
     expect(fs.readFileSync(readme(), "utf8")).toBe(dataDirReadme());
     expect(fs.readdirSync(path.dirname(readme()))).toEqual(["README.md"]);
   });
+
+  // A file truncated to a size has no blocks, as an evicted one has.
+  it.runIf(process.platform === "darwin")(
+    "reads an evicted guide by its size alone",
+    async () => {
+      fs.mkdirSync(path.dirname(readme()));
+      fs.writeFileSync(readme(), "");
+      fs.truncateSync(readme(), Buffer.byteLength(dataDirReadme()));
+      expect(await writeDataDirReadme(rootDir)).toBe(false);
+
+      fs.truncateSync(readme(), 10);
+      expect(await writeDataDirReadme(rootDir)).toBe(true);
+      expect(fs.readFileSync(readme(), "utf8")).toBe(dataDirReadme());
+    },
+  );
 });

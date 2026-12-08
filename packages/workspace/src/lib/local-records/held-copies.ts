@@ -91,6 +91,23 @@ export function recordsCopyOf({
 }
 
 /**
+ * The devices folder of the workspace this process runs, as it reads and
+ * writes it: the local copy, with the copy that sends this device's files
+ * from it, or, with none (a script naming a workspace of its own), the
+ * workspace's own folder.
+ */
+export function runningDevicesFolder(): {
+  copy?: DevicesCopy;
+  devicesDir: string;
+} {
+  const { deviceId, rootDir } = getWorkspaceConfig();
+  const copy = recordsCopyOf({ device: deviceId, rootDir });
+  return copy
+    ? { copy, devicesDir: copy.localDir }
+    : { devicesDir: workspaceLayout(rootDir).devicesDir };
+}
+
+/**
  * Answers once every copy in this process has sent and taken in all it had
  * waiting; for tests where another device reads what this one wrote.
  */

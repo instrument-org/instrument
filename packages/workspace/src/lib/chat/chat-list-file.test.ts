@@ -3,12 +3,16 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { WorkspaceDirSchema } from "../../schemas/paths";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { CHAT_LIST_FILE_NAME } from "../local-records/device-files";
+import {
+  closeRecordsCopies,
+  runningDevicesFolder,
+} from "../local-records/held-copies";
 import { DEVICE_FILE_NAME } from "../records/device-file";
 import { newDeviceId } from "../records/device-id";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { workspaceLayout } from "../workspace-layout";
-import { CHAT_LIST_FILE_NAME, startChatListFile } from "./chat-list-file";
+import { startChatListFile } from "./chat-list-file";
 import { liveChatList } from "./live-chat-list";
 
 vi.mock("./live-chat-list", () => ({
@@ -28,19 +32,21 @@ beforeEach(() => {
     ...previous,
     deviceId: device,
     rootDir: WorkspaceDirSchema.parse(root),
+    workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
   });
   stop = new AbortController();
 });
 
 afterEach(() => {
   stop.abort();
+  closeRecordsCopies();
   setWorkspaceConfig(previous);
   fs.rmSync(root, { force: true, recursive: true });
 });
 
-/** Writes a device's `device.json` as its own app would. */
+/** Puts a device's `device.json` in the local copy, as the copier takes it in. */
 function says(id: string, platform: string) {
-  const dir = path.join(workspaceLayout(root).devicesDir, id);
+  const dir = path.join(runningDevicesFolder().devicesDir, id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
     path.join(dir, DEVICE_FILE_NAME),
@@ -49,7 +55,7 @@ function says(id: string, platform: string) {
 }
 
 const file = () =>
-  path.join(workspaceLayout(root).devicesDir, device, CHAT_LIST_FILE_NAME);
+  path.join(runningDevicesFolder().devicesDir, device, CHAT_LIST_FILE_NAME);
 
 it("reads no chat on a workspace no phone has used", async () => {
   says(device, "darwin");

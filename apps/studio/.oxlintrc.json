@@ -178,7 +178,7 @@
             "src/electron-main/lib/dev-file-logger.ts": 1,
             "src/electron-main/lib/machine-cleanups.ts": 2,
             "src/electron-main/lib/workspace-management.ts": 3,
-            "src/electron-main/rpc/routes/workspaces.ts": 2
+            "src/electron-main/rpc/routes/workspaces.ts": 1
           }
         ]
       }

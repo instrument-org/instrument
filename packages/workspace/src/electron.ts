@@ -261,12 +261,14 @@ export {
   newDeviceId,
 } from "./lib/records/device-id";
 export {
+  DEVICE_FILE_NAME,
   readComputerName,
   readDeviceName,
   whenWorkspaceHasPhone,
   writeDeviceFile,
 } from "./lib/records/device-file";
 export {
+  DEVICE_STATUS_FILE_NAME,
   DEVICE_STATUS_HEARTBEAT_MS,
   type DeviceStatus,
   isSameDeviceStatus,
@@ -288,6 +290,7 @@ export { storeFolders } from "./lib/synced-store/held-stores";
 export {
   installedRecordsCopier,
   installRecordsCopier,
+  runningDevicesFolder,
 } from "./lib/local-records/held-copies";
 export { CopierClient } from "./lib/local-records/copier-client";
 export { type CopyStatus } from "./lib/local-records/copier-protocol";

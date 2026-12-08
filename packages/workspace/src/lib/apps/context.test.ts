@@ -9,9 +9,9 @@ import { buildAppsContextText } from "./context";
 import { createMemoryAppsConfig } from "./memory-config";
 import { registerInstalledApps } from "./step-probes";
 import { loadApp, publishSignIn } from "./store";
+import { runningDevicesFolder } from "../local-records/held-copies";
 import { writeDeviceFile } from "../records/device-file";
 import { DeviceIdSchema } from "../records/device-id";
-import { workspaceLayout } from "../workspace-layout";
 
 const OTHER_COMPUTER = DeviceIdSchema.parse("dev_7Q2M4K9X");
 
@@ -170,7 +170,8 @@ describe("the apps a session starts with", () => {
       status: "connected",
       updatedAt: 1,
     });
-    const devicesDir = workspaceLayout(getWorkspaceConfig().rootDir).devicesDir;
+    // In the local copy, as the copier takes it in.
+    const { devicesDir } = runningDevicesFolder();
     await writeDeviceFile({
       device: OTHER_COMPUTER,
       devicesDir,

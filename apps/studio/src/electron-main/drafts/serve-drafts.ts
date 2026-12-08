@@ -10,9 +10,9 @@ import {
 } from "@/shared/drafts";
 import {
   type DeviceId,
+  runningDevicesFolder,
   whenWorkspaceHasPhone,
 } from "@instrument-org/workspace/electron";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { BrowserWindow, ipcMain, shell } from "electron";
 
 import { logger } from "../lib/electron-logger";
@@ -91,7 +91,7 @@ export function openDrafts(deviceId: DeviceId) {
     {
       hasPhone: (signal) =>
         whenWorkspaceHasPhone({
-          devicesDir: workspaceLayout(getWorkspaceFolder()).devicesDir,
+          devicesDir: runningDevicesFolder().devicesDir,
           signal,
         }),
     },

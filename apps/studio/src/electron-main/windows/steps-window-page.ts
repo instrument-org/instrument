@@ -33,6 +33,8 @@ interface StepLine {
 export type DoneView = {
   button?: { action: string; label: string };
   done: string;
+  /** Whether more of the setup is still to do back in the app, so the two apps' icons stay apart. */
+  isPartway?: boolean;
   title: string;
 };
 
@@ -70,12 +72,19 @@ function pairHead(title: string, mark: string, beside: string) {
   return `<header class="pair"><a href="${ACTION_SCHEME}close" draggable="false" aria-label="Close">×</a><div class="icons">${mark}<span class="between"><svg class="arrows" viewBox="0 0 16 16"><path d="M2.5 5.25h11m-2.75-2.75 2.75 2.75-2.75 2.75M13.5 10.75h-11m2.75-2.75L2.5 10.75l2.75 2.75"/></svg><span class="join"></span><span class="tick"><svg viewBox="0 0 16 16"><path d="M4.4 8.4l2.4 2.4 4.8-5.3"/></svg></span></span><img src="${beside}" alt=""></div><p class="title">${escapeHtml(title)}</p></header>`;
 }
 
-/** What a view's head says: its title, or under the two icons what is done, as a heading with no full stop. */
-function headingOf(view: StepsView, isPaired: boolean) {
-  return isPaired && "done" in view ? view.done.replace(/\.$/, "") : view.title;
+/** Whether a view joins the two apps' icons: a done one with nothing of the setup left to do. */
+function isJoined(view: StepsView) {
+  return "done" in view && !view.isPartway;
 }
 
-/** A view's own part of the card, under its head. `mark` is the app's icon as an image, or nothing; under the two icons a done view is its button alone, the head saying the rest. */
+/** What a view's head says: its title, or under the two joined icons what is done, as a heading with no full stop. */
+function headingOf(view: StepsView, isPaired: boolean) {
+  return isPaired && "done" in view && isJoined(view)
+    ? view.done.replace(/\.$/, "")
+    : view.title;
+}
+
+/** A view's own part of the card, under its head. `mark` is the app's icon as an image, or nothing; under the two joined icons a done view is its button alone, the head saying the rest. */
 function bodyOf(view: StepsView, mark: string, isPaired: boolean) {
   if ("steps" in view) {
     return `<ol>${view.steps
@@ -96,7 +105,7 @@ function bodyOf(view: StepsView, mark: string, isPaired: boolean) {
       `<b>${mark}${escapeHtml(APP_NAME)}</b>`,
     )}</p>`;
   }
-  return `${isPaired ? "" : `<p class="done"><span class="check"><svg viewBox="0 0 16 16"><path d="M4.4 8.4l2.4 2.4 4.8-5.3"/></svg></span>${escapeHtml(view.done)}</p>`}${
+  return `${isPaired && isJoined(view) ? "" : `<p class="done"><span class="check"><svg viewBox="0 0 16 16"><path d="M4.4 8.4l2.4 2.4 4.8-5.3"/></svg></span>${escapeHtml(view.done)}</p>`}${
     view.button
       ? `<a class="button" href="${ACTION_SCHEME}${encodeURIComponent(view.button.action)}" draggable="false">${escapeHtml(view.button.label)}</a>`
       : ""
@@ -182,6 +191,9 @@ header.pair .title { margin-top: 12px; overflow: visible; white-space: normal; f
 .line b { font-weight: 600; white-space: nowrap; }
 .line img { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
 .done { display: flex; align-items: center; gap: 8px; padding: 2px 12px 0; }
+/* Under the two icons a sentence has the box the steps have, and a done line is centered as the title is. */
+.paired .line { margin: 16px 8px 0; padding: 12px; border-radius: 8px; background: rgb(255 255 255 / .035); }
+.paired .done { justify-content: center; padding-top: 12px; }
 .check { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--brand); color: #fff; }
 .check svg { width: 14px; height: 14px; }
 .check path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 11; }
@@ -220,7 +232,7 @@ a, img { -webkit-user-drag: none; }
   .was { display: none; }
 }
 </style></head>
-<body><main${isPaired ? ' class="paired"' : ""}${"done" in view ? " data-done" : ""}>
+<body><main${isPaired ? ' class="paired"' : ""}${isJoined(view) ? " data-done" : ""}>
 ${
   isPaired && beside
     ? pairHead(headingOf(view, true), mark, beside)
@@ -255,7 +267,7 @@ export function turnScript(
   document.body.dataset.arrive = "again";
   main.querySelector(".title").textContent = ${JSON.stringify(heading)};
   document.title = ${JSON.stringify(view.title)};
-  main.toggleAttribute("data-done", ${JSON.stringify("done" in view)});
+  main.toggleAttribute("data-done", ${JSON.stringify(isJoined(view))});
   const body = document.createElement("div");
   body.className = "body turning";
   const now = document.createElement("div");

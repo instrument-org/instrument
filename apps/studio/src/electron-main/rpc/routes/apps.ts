@@ -1891,6 +1891,7 @@ function showStepBeside(
             done: state
               ? `Done. The next step is in ${APP_NAME}.`
               : `${name} is connected.`,
+            ...(state && { isPartway: true }),
             title,
           };
         },

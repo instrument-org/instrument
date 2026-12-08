@@ -7,6 +7,8 @@ import {
   systemPreferences,
 } from "electron";
 
+import { readFileOpenIcon } from "../lib/app-protocol";
+import { getMacAppIconUrl } from "../lib/file-open-target";
 import { macAppWindows, macPreventActivation } from "../lib/mac-native";
 import { isHeldOffScreen } from "./on-screen";
 import {
@@ -81,6 +83,21 @@ function readAppIcon(): Promise<string> {
   return appIcon;
 }
 
+/** How long the card waits on the icon of the app it stands beside before coming up with this app's alone. */
+const BESIDE_ICON_WAIT_MS = 1000;
+
+/** The icon of the Mac app the card stands beside, as a data URL at the size this app's is read at; undefined where there is none to read. */
+async function readBesideIcon(bundleId: string): Promise<string | undefined> {
+  const url = await getMacAppIconUrl(bundleId).catch(() => null);
+  const png = url
+    ? await readFileOpenIcon(new URL(url).pathname.slice(1))
+    : undefined;
+  const image = png && nativeImage.createFromBuffer(png);
+  return image && !image.isEmpty()
+    ? image.resize({ height: 80, width: 80 }).toDataURL()
+    : undefined;
+}
+
 /** Whether a window is a steps card, which is never the window a person is left with. */
 export function isStepsWindow(window: BrowserWindow): boolean {
   return windows.has(window);
@@ -89,8 +106,8 @@ export function isStepsWindow(window: BrowserWindow): boolean {
 /**
  * Puts up the card showing `view`, from the app window `opener`, in place of
  * any card already up. `beside` names the app whose window it stands beside,
- * by bundle id, and `besideIcon` is that app's icon, which the card then
- * shows on top beside this app's. `watch` is asked every so often whether the steps are done,
+ * by bundle id, and the card shows that app's icon on top beside this
+ * app's: `besideIcon` where the caller has one, else the Mac app's own. `watch` is asked every so often whether the steps are done,
  * and the view it answers with once they are is shown until the card closes
  * soon after. `onAction` hears
  * every button but the card's own close; `onClosed` hears it go, however it
@@ -119,6 +136,19 @@ export function openStepsWindow(
     return null;
   }
   up?.close();
+  // Read while the window is made. A read that takes too long, or finds
+  // nothing, leaves the card this app's icon alone.
+  const iconBeside: Promise<string | undefined> =
+    besideIcon !== undefined
+      ? Promise.resolve(besideIcon)
+      : beside
+        ? Promise.race([
+            readBesideIcon(beside.bundleId).catch(() => undefined),
+            new Promise<undefined>((resolve) => {
+              setTimeout(resolve, BESIDE_ICON_WAIT_MS);
+            }),
+          ])
+        : Promise.resolve(undefined);
   const isMac = process.platform === "darwin";
   const window = new BrowserWindow({
     acceptFirstMouse: true,
@@ -375,9 +405,10 @@ export function openStepsWindow(
         return;
       }
       const icon = await readAppIcon();
+      const otherIcon = await iconBeside;
       if (isLoaded) {
         const turned: unknown = await window.webContents
-          .executeJavaScript(turnScript(next, { beside: besideIcon, icon }))
+          .executeJavaScript(turnScript(next, { beside: otherIcon, icon }))
           .catch(() => null);
         if (window.isDestroyed() || typeof turned !== "number") {
           return;
@@ -399,7 +430,7 @@ export function openStepsWindow(
       }
       await window
         .loadURL(
-          `data:text/html;charset=utf-8,${encodeURIComponent(page(next, { beside: besideIcon, icon, isDraggable: !follows }))}`,
+          `data:text/html;charset=utf-8,${encodeURIComponent(page(next, { beside: otherIcon, icon, isDraggable: !follows }))}`,
         )
         .catch(() => undefined);
       if (window.isDestroyed()) {

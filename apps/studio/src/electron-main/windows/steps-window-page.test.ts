@@ -49,6 +49,19 @@ describe("page", () => {
     expect(page(view, OPTIONS)).toContain('<p class="title">Connect Notes</p>');
   });
 
+  it("keeps the two icons apart, under the card's title, for a done view with more setup to do", () => {
+    const view = { done: "Done. One more step.", title: "Connect Notes" };
+    const options = { ...OPTIONS, beside: "data:,b", icon: "data:,a" };
+    const partway = page({ ...view, isPartway: true }, options);
+    expect(partway).toContain('<p class="title">Connect Notes</p>');
+    expect(partway).toContain("Done. One more step.");
+    expect(partway).not.toContain("data-done>");
+    expect(page(view, options)).toContain("data-done>");
+    expect(turnScript({ ...view, isPartway: true }, options)).toContain(
+      'toggleAttribute("data-done", false)',
+    );
+  });
+
   it("writes a button's action so the window reads back the same action", () => {
     const action = 'back "to" the app?&100%';
     const html = page(

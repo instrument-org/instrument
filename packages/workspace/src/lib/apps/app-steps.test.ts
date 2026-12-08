@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { stopwatchEntry } from "../../test/helpers/keyed-app-server";
 import { forgetApps } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { appSteps } from "./app-steps";
+import { appSteps, stepUndoneAfterFailedCall } from "./app-steps";
 import {
   applyServedAppCatalog,
   builtInAppCatalogRevision,
@@ -164,6 +164,34 @@ it("connects an app its own app serves once the app answers, and waits again whe
     "next",
   ]);
   expect(await statusOf("figma")).toBe("needs-steps");
+});
+
+it("puts a connected app back on its steps after a failed call finds one undone, and leaves one whose steps hold", async () => {
+  const address = "http://127.0.0.1:3845/mcp";
+  await setUpFromDirectory({ signal, slug: "figma", way: "app" });
+  // Not connected yet, a failed call has nothing to put back.
+  expect(await stepUndoneAfterFailedCall("figma", signal)).toBeUndefined();
+  expect(await statusOf("figma")).toBe("needs-steps");
+
+  here.installed = ["com.figma.Desktop"];
+  here.answering = [address];
+  vi.mocked(withAppMcpClient).mockResolvedValueOnce(ok([]));
+  await appSteps("figma", signal);
+  vi.mocked(withAppMcpClient).mockClear();
+
+  // The call failed for a reason of its own: the steps still read done.
+  expect(await stepUndoneAfterFailedCall("figma", signal)).toBeUndefined();
+  expect(await statusOf("figma")).toBe("connected");
+  expect(vi.mocked(withAppMcpClient)).not.toHaveBeenCalled();
+
+  here.answering = [];
+  const undone = await stepUndoneAfterFailedCall("figma", signal);
+  expect(await statusOf("figma")).toBe("needs-steps");
+  expect(undone).toBeTypeOf("string");
+  expect(undone).toBe(
+    (await appSteps("figma", signal))?.find((each) => each.state === "next")
+      ?.step.text,
+  );
 });
 
 it("asks for the go-ahead to run a server an app ships once its steps are done", async () => {

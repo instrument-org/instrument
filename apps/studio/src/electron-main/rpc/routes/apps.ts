@@ -87,6 +87,7 @@ import {
   setUpSite,
   switchWayIn,
   appSteps,
+  stepUndoneAfterFailedCall,
   wayOfApp,
   askMacosForBundledApp,
   bundledMacApp,
@@ -897,8 +898,8 @@ const read = base
       text: z.string(),
     }),
   )
-  .handler(async ({ errors, input, signal }) =>
-    withInspectorClient({
+  .handler(async ({ errors, input, signal }) => {
+    const answer = await withInspectorClient({
       errors,
       run: async (client) => {
         const listed = await listMcpTools(client);
@@ -937,8 +938,14 @@ const read = base
       },
       signal,
       slug: input.slug,
-    }),
-  );
+    });
+    if (answer.isError) {
+      // A tool that refuses may be an app no longer serving: a step undone
+      // again puts the app back on its steps, and its page asks for them.
+      await stepUndoneAfterFailedCall(input.slug, signal);
+    }
+    return answer;
+  });
 
 async function withInspectorClient<T>({
   errors,
@@ -1010,6 +1017,10 @@ async function withInspectorClient<T>({
         message: result.error.message,
       });
     }
+    // A server that is not there may be an app whose step is undone again
+    // (the app quit, its setting turned off): the app goes back on its
+    // steps, and its page asks for them.
+    await stepUndoneAfterFailedCall(slug, signal);
     // Carried as the cause so a server that is not there (a desktop app's
     // local server while the app is closed, a service that is down) is
     // known as a network failure: the page offers a retry, and nothing is

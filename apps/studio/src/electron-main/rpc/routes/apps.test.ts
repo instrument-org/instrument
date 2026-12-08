@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
   setUpFromDirectory: vi.fn(),
   /** How an app stands on this computer, by slug, where a test says. */
   standing: new Map<string, "needs-approval" | "needs-steps">(),
+  stepUndoneAfterFailedCall: vi.fn(() => Promise.resolve(undefined)),
   withAppMcpClient: vi.fn(),
 }));
 
@@ -130,6 +131,8 @@ vi.mock(
     setUpAgainIfUnreachable: () => Promise.resolve(false),
     // The directory's set-up, whose own tests are the workspace's.
     setUpFromDirectory: mocks.setUpFromDirectory,
+    // The look at an app's steps, whose own tests are the workspace's.
+    stepUndoneAfterFailedCall: mocks.stepUndoneAfterFailedCall,
     withAppMcpClient: mocks.withAppMcpClient,
   }),
 );
@@ -444,7 +447,7 @@ describe("inspect", () => {
     expect(mocks.recordConnection).not.toHaveBeenCalled();
   });
 
-  it("leaves a server that cannot be reached connected", async () => {
+  it("leaves a server that cannot be reached connected, and has its steps looked at", async () => {
     mocks.withAppMcpClient.mockResolvedValue({
       error: { message: "down", reason: "connect" },
       isErr: () => true,
@@ -454,6 +457,29 @@ describe("inspect", () => {
       call(apps.inspect, { slug: "signed-in" }, options),
     ).rejects.toMatchObject({ code: "API_ERROR" });
     expect(mocks.recordConnection).not.toHaveBeenCalled();
+    expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith(
+      "signed-in",
+      undefined,
+    );
+  });
+
+  it("has an app's steps looked at when a read's tool refuses, and not when it answers", async () => {
+    mocks.withAppMcpClient.mockResolvedValueOnce({
+      isErr: () => false,
+      value: { images: [], isError: false, ms: 1, text: "[]" },
+    });
+    await call(apps.read, { slug: "signed-in", tool: "list" }, options);
+    expect(mocks.stepUndoneAfterFailedCall).not.toHaveBeenCalled();
+
+    mocks.withAppMcpClient.mockResolvedValueOnce({
+      isErr: () => false,
+      value: { images: [], isError: true, ms: 1, text: "Not running" },
+    });
+    await call(apps.read, { slug: "signed-in", tool: "list" }, options);
+    expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith(
+      "signed-in",
+      undefined,
+    );
   });
 });
 

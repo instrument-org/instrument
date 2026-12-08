@@ -49,7 +49,7 @@ export {
   catalogEntriesOnThisMac,
   catalogMacBundleIds,
 } from "./lib/apps/on-this-mac";
-export { appSteps } from "./lib/apps/app-steps";
+export { appSteps, stepUndoneAfterFailedCall } from "./lib/apps/app-steps";
 export { wayOfApp } from "./lib/apps/app-way";
 export { registerInstalledApps } from "./lib/apps/step-probes";
 export { type AppSetting, type AppSettings } from "./lib/app-settings";

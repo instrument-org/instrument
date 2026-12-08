@@ -130,8 +130,8 @@ export function chatsLayout({
     localGroupDir: (chat) =>
       fs.existsSync(placed(chat)) ? placed(chat) : arriving(chat),
     lookedAt: async (chat, behind) => {
-      onLookedAt(chat, behind);
-      if (behind || !(await isDir(arriving(chat)))) {
+      onLookedAt(chat, behind.any);
+      if (behind.records || !(await isDir(arriving(chat)))) {
         return;
       }
       if (await isDir(placed(chat))) {

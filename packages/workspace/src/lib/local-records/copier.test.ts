@@ -287,6 +287,24 @@ describe("the copier, through main's client", () => {
     ).toEqual(["blobs", path.basename(log)]);
   });
 
+  it("lists a chat new to this computer once its log is here, while a picture of it never downloads", async () => {
+    const log = dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`);
+    write(log, logLine(0).replace(DEVICE_A, DEVICE_B));
+    const blob = dataDir("chats", CHAT, "blobs", "sha256-1.png");
+    write(blob, "picture");
+    const { copier, evicted } = copierAndClient({
+      download: () => new Promise(() => undefined),
+    });
+    evicted.add(blob);
+
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+
+    expect(fs.readdirSync(path.join(local().chatsDir, CHAT))).toEqual([
+      path.basename(log),
+    ]);
+    expect((await copier()?.status())?.arriving).toEqual([]);
+  });
+
   it("takes a chat trashed here out of the folder, and never takes it back in", async () => {
     write(
       dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),

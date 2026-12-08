@@ -20,7 +20,7 @@ Two outside readers went over the pull request that moves chat records, the sync
 
 ### C. A chat waits in `arriving/` until every blob and attachment has downloaded
 
-- Status: open
+- Status: fixed
 - Where: [records-copy.ts:993](/packages/workspace/src/lib/local-records/records-copy.ts#L993)
 - What: a look marks the chat behind for a blob or attachment still to come, so an otherwise readable chat stays hidden until all its media is here, and forever when one file never downloads.
 

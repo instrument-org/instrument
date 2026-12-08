@@ -173,6 +173,15 @@ describe("workspaceTestedBefore", () => {
     expect(testedBefore()).toBe(true);
   });
 
+  it("is true for a 1.x task the migration made into a chat this launch, before the copier moves its records", () => {
+    log("chat_a", SESSION, "2.0.0");
+    fs.mkdirSync(
+      path.join(workspacePath, ".instrument", ".pre-chats", "task-records"),
+      { recursive: true },
+    );
+    expect(testedBefore()).toBe(true);
+  });
+
   it("is true for a 1.x task no migration has moved yet", () => {
     write("tasks/task_a/.instrument/settings.json", "{}");
     expect(testedBefore()).toBe(true);

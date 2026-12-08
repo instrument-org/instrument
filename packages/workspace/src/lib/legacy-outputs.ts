@@ -2,11 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { safeName } from "./folder-name";
-import {
-  legacyChatTitle,
-  legacyTaskRecordsDir,
-  legacyTaskRecordsRoot,
-} from "./migrate-legacy-tasks";
+import { legacyChatTitle, legacyTaskRecordsDirs } from "./migrate-legacy-tasks";
 import {
   freeEntryName,
   isDirectorySync,
@@ -16,7 +12,6 @@ import {
 import { LEGACY_OUTPUT_DIR_NAME, recordMovedOutputs } from "./moved-outputs";
 import { type PathMove, rewriteStoredPaths } from "./rewrite-stored-paths";
 import { type ChatRecordsSplit } from "./split-chat-records";
-import { upgradeLeftoversDir } from "./upgrade-leftovers";
 import { workspaceLayout } from "./workspace-layout";
 
 /**
@@ -28,7 +23,7 @@ import { workspaceLayout } from "./workspace-layout";
  * work folder stays where it is.
  *
  * A chat is one made from a 1.x task when the migration kept that task's
- * records for it (`legacyTaskRecordsDir`), which is also where its title is
+ * records for it (`legacyTaskRecordsDirs`), which is also where its title is
  * read from, as the migration chose it. Runs after the split that put the
  * chat's work in its work folder, in the same sweep, so it serves the chats
  * that sweep made and the ones an earlier build made alike.
@@ -54,8 +49,10 @@ export function moveLegacyOutputsToFiles({
   const result: ChatRecordsSplit = { done: [], failed: 0 };
   const { chatsDir } = workspaceLayout(rootDir);
   const moves: PathMove[] = [];
-  const leftoversDir = upgradeLeftoversDir(machineDir);
-  for (const chatId of readDirs(legacyTaskRecordsRoot(leftoversDir))) {
+  for (const [chatId, recordsDir] of legacyTaskRecordsDirs(
+    rootDir,
+    machineDir,
+  )) {
     const outputDir = path.join(workFoldersDir, chatId, LEGACY_OUTPUT_DIR_NAME);
     if (
       !isDirectorySync(path.join(chatsDir, chatId)) ||
@@ -68,7 +65,7 @@ export function moveLegacyOutputsToFiles({
       removeIfEmptySync(outputDir);
       continue;
     }
-    const title = legacyChatTitle(legacyTaskRecordsDir(leftoversDir, chatId));
+    const title = legacyChatTitle(recordsDir);
     const to = path.join(filesDir, safeName(title));
     let count = 0;
     for (const entry of entries) {
@@ -98,15 +95,4 @@ export function moveLegacyOutputsToFiles({
   }
   result.done.push(...rewriteStoredPaths({ machineDir, moves, rootDir }));
   return result;
-}
-
-function readDirs(dir: string): string[] {
-  try {
-    return fs
-      .readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
-  } catch {
-    return [];
-  }
 }

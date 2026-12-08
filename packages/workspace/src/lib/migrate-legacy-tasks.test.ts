@@ -170,16 +170,6 @@ function legacyTask(
   return chatDir;
 }
 
-function readLeftoverJson(...segments: string[]): Record<string, unknown> {
-  // A settings file this suite wrote itself.
-  return JSON.parse(
-    fs.readFileSync(
-      path.join(machineDir, "1.x-upgrade-leftovers", ...segments),
-      "utf8",
-    ),
-  ) as Record<string, unknown>;
-}
-
 function readJson(...segments: string[]): Record<string, unknown> {
   // A settings file this suite wrote itself.
   return JSON.parse(
@@ -329,7 +319,7 @@ describe("migrateLegacyTasks", () => {
     expect(
       fs
         .readdirSync(
-          path.join(machineDir, "1.x-upgrade-leftovers", "task-records", chat),
+          path.join(root, ".instrument", ".pre-chats", "task-records", chat),
         )
         .toSorted(),
     ).toEqual(["settings.json", "task.db"]);
@@ -701,7 +691,7 @@ describe("migrateLegacyTasks", () => {
     expect(fs.existsSync(legacyProjectsDir(root))).toBe(false);
     expect(
       fs
-        .readdirSync(path.join(machineDir, "1.x-upgrade-leftovers", "projects"))
+        .readdirSync(path.join(root, ".instrument", ".pre-chats", "projects"))
         .toSorted(),
     ).toEqual(["Shopping", "🐛 Bug tasks"]);
   });
@@ -790,7 +780,7 @@ describe("migrateLegacyTasks", () => {
     expect(
       fs
         .readdirSync(
-          path.join(machineDir, "1.x-upgrade-leftovers", "empty-tasks"),
+          path.join(root, ".instrument", ".pre-chats", "empty-tasks"),
         )
         .toSorted(),
     ).toEqual(["2026-06-23-empty", "2026-06-23-tutorial"]);
@@ -838,7 +828,7 @@ describe("migrateLegacyTasks", () => {
       fs.readdirSync(path.join(unreadable, ".instrument")).toSorted(),
     ).toEqual(["settings.json", "task.db"]);
     expect(
-      fs.readdirSync(path.join(machineDir, "1.x-upgrade-leftovers")).toSorted(),
+      fs.readdirSync(path.join(root, ".instrument", ".pre-chats")).toSorted(),
     ).toEqual(["task-records"]);
 
     const before = fs.readdirSync(root, { recursive: true }).toSorted();
@@ -1029,8 +1019,9 @@ describe("migrateLegacyTasks", () => {
     );
     const chat = "2026-06-23-rotating-red-square";
     const backup = path.join(
-      machineDir,
-      "1.x-upgrade-leftovers",
+      root,
+      ".instrument",
+      ".pre-chats",
       "task-records",
       chat,
     );
@@ -1071,12 +1062,24 @@ describe("migrateLegacyTasks", () => {
     expect(fs.readFileSync(path.join(backup, "task.db"), "utf8")).toBe(
       "an earlier one's",
     );
-    expect(readLeftoverJson("task-records", chat, "settings.json").name).toBe(
-      "An earlier one",
-    );
-    expect(readLeftoverJson("task-records", chat, "settings.json-2").name).toBe(
-      "Rotating red square video",
-    );
+    expect(
+      readJson(
+        ".instrument",
+        ".pre-chats",
+        "task-records",
+        chat,
+        "settings.json",
+      ).name,
+    ).toBe("An earlier one");
+    expect(
+      readJson(
+        ".instrument",
+        ".pre-chats",
+        "task-records",
+        chat,
+        "settings.json-2",
+      ).name,
+    ).toBe("Rotating red square video");
 
     const before = fs.readdirSync(root, { recursive: true }).toSorted();
     expect(await migrateLegacyTasks(root, machineDir)).toMatchObject({
@@ -1127,8 +1130,14 @@ describe("migrateLegacyTasks", () => {
         )
         .toSorted(),
     ).toEqual(["chat.db", "settings.json"]);
-    expect(readLeftoverJson("task-records", chat, "settings.json").name).toBe(
-      "Rotating red square video",
-    );
+    expect(
+      readJson(
+        ".instrument",
+        ".pre-chats",
+        "task-records",
+        chat,
+        "settings.json",
+      ).name,
+    ).toBe("Rotating red square video");
   });
 });

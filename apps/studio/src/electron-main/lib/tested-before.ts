@@ -5,6 +5,7 @@ import {
   TASKS_DIR_NAME,
   upgradeLeftoversDir,
 } from "@instrument-org/workspace/electron";
+import { workspaceLayout } from "@instrument-org/workspace/layout";
 import {
   PRIVATE_FOLDER_NAME,
   SETTINGS_FILE_NAME,
@@ -41,9 +42,9 @@ export function isTestBuild(version: string): boolean {
 }
 
 /**
- * Where the 1.x layout migration set aside each task it made into a chat,
- * in the machine folder's leftovers (`task-records/<chat>`), where the
- * copier moves what an earlier build set aside in the workspace.
+ * Where the 1.x layout migration set aside each task it made into a chat
+ * (`task-records/<chat>`): in the workspace's `.pre-chats/`, then in the
+ * machine folder's leftovers once the records copier has moved it there.
  */
 const TASK_RECORDS_SET_ASIDE = "task-records";
 
@@ -70,8 +71,9 @@ const HeaderSchema = z.object({
  * set aside on this computer). Reads no further than the first sign, and
  * only the first line of each chat's logs, in the local copy, arriving
  * chats included. Of the workspace folder it reads only the top-level
- * tasks 1.x left in the app's own data, never `.instrument/chats/`, whose
- * listing a sync service can hold up.
+ * tasks 1.x left in the app's own data and whether `.pre-chats/` has task
+ * records, never `.instrument/chats/`, whose listing a sync service can
+ * hold up.
  */
 export function workspaceTestedBefore({
   machineDir,
@@ -83,6 +85,14 @@ export function workspaceTestedBefore({
   if (
     hasEntries(
       path.join(upgradeLeftoversDir(machineDir), TASK_RECORDS_SET_ASIDE),
+    ) ||
+    // A stat alone, which no sync service holds up: the copier removes the
+    // folder once it has moved what is in it.
+    fs.existsSync(
+      path.join(
+        workspaceLayout(workspacePath).setAsideDir,
+        TASK_RECORDS_SET_ASIDE,
+      ),
     ) ||
     hasEntries(path.join(machineDir, SET_ASIDE_CHAT_DB)) ||
     hasLegacyTask(path.join(workspacePath, TASKS_DIR_NAME))

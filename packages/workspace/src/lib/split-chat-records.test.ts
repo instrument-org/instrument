@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { upgradeLeftoversDir } from "./upgrade-leftovers";
 import { workspaceLayout } from "./workspace-layout";
 import { AbsolutePathSchema, RelativePathSchema } from "../schemas/paths";
 import { resolvePathWithinChatDir } from "./resolve-path-within-chat-dir";
@@ -133,7 +132,11 @@ describe("splitChatRecords", () => {
     `);
     expect(
       listing(
-        path.join(upgradeLeftoversDir(machine.path), "chat-task-records", CHAT),
+        path.join(
+          workspaceLayout(workspace.path).setAsideDir,
+          "chat-task-records",
+          CHAT,
+        ),
       ),
     ).toMatchInlineSnapshot(`
       [
@@ -451,7 +454,7 @@ describe("splitChatRecords", () => {
     expect(
       isLink(
         path.join(
-          upgradeLeftoversDir(machine.path),
+          workspaceLayout(workspace.path).setAsideDir,
           "chat-task-records",
           "2026-10-02-other",
           "t2",

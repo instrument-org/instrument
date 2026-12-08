@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 
+import { nameBehindPlaceholder } from "./workspace-files";
+
 /**
  * Where this computer keeps what the 1.x upgrade set aside rather than
  * delete (`WORKSPACE_MACHINE_ENTRIES.upgradeLeftovers`), in the workspace's
@@ -23,7 +25,8 @@ export const LEFT_IN_WORKSPACE_FILE_NAME = "left-in-workspace-folder.txt";
  * `.instrument/.pre-chats/` (`from`) into the machine folder's leftovers
  * (`to`), a file at a time: each copied, cloned where the volume can, then
  * removed from the folder, and each folder removed once empty. A file the
- * sync service keeps by name only is never read: it stays where it is and is
+ * sync service keeps by name only (or as an iCloud Drive placeholder) is
+ * never read: it stays where it is and is
  * listed in {@link LEFT_IN_WORKSPACE_FILE_NAME}. Every operation on the
  * workspace folder goes through `inFolder`, which gives it a time limit;
  * one that throws ends the move, which the next launch carries on.
@@ -57,6 +60,11 @@ export async function moveUpgradeLeftovers({
       const source = path.join(from, name);
       if (entry.isDirectory()) {
         await walk(name);
+        continue;
+      }
+      const behind = nameBehindPlaceholder(entry.name);
+      if (behind !== undefined) {
+        done.left.push(path.join(under, behind));
         continue;
       }
       const stats = await inFolder(source, () => fs.promises.lstat(source));

@@ -68,6 +68,24 @@ it("moves each file here, leaving and listing the ones the service keeps by name
   expect(fs.readdirSync(from())).toEqual(["projects"]);
 });
 
+it("leaves where it is a file iCloud Drive evicted before macOS 14, listed by its own name", async () => {
+  const placeholder = path.join(from(), "projects", ".AGENTS.md.icloud");
+  write(placeholder, "placeholder");
+
+  const moved = await moveUpgradeLeftovers({
+    from: from(),
+    inFolder: run,
+    isKeptByNameOnly: () => false,
+    to: to(),
+  });
+
+  expect(moved).toEqual({
+    left: [path.join("projects", "AGENTS.md")],
+    moved: 0,
+  });
+  expect(fs.existsSync(placeholder)).toBe(true);
+});
+
 it("reads nothing a reader would wait on, and lists it", async () => {
   const stuck = path.join(from(), "task-records", "chat_a", "task.db");
   fs.mkdirSync(path.dirname(stuck), { recursive: true });

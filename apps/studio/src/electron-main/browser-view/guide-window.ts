@@ -38,7 +38,7 @@ export const guideWindow: GuideWindow = {
       url,
     });
   },
-  start(entry, guest, { chat, words }) {
+  start(entry, guest, { chat, files, words }) {
     const window = windowOf(guest);
     next += 1;
     const requestId = String(next);
@@ -58,6 +58,7 @@ export const guideWindow: GuideWindow = {
       });
       commandWindow(window, {
         ...(chat ? { chat: ChatIdSchema.parse(chat) } : {}),
+        ...(files ? { files } : {}),
         requestId,
         tabId: entry.targetId,
         type: "guideStart",

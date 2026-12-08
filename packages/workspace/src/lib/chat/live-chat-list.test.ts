@@ -15,6 +15,11 @@ const reads = vi.hoisted(() => ({ count: 0 }));
  * of rows takes on it.
  */
 const clock = vi.hoisted(() => ({ at: 0, nextReadMs: 0 }));
+/** A chat whose read waits until the test lets it end, as one kept only in the cloud. */
+const stuck = vi.hoisted(() => ({
+  id: undefined as string | undefined,
+  release: undefined as (() => void) | undefined,
+}));
 
 /** The alarm gate, made afresh for each test so a key warns again in the next one. */
 const gate = vi.hoisted(() => ({
@@ -44,14 +49,29 @@ vi.mock("./chat-records", () => ({
 }));
 vi.mock("./chats", () => ({
   knownAppSlugs: vi.fn(async () => new Set(slugs.known)),
-  listedChats: vi.fn(async (read: readonly ChatId[]) => {
-    reads.count += 1;
-    clock.at += clock.nextReadMs;
-    clock.nextReadMs = 0;
-    return new Map(
-      read.map((id) => [id, { id, reads: reads.count, sessionId: id }]),
-    );
-  }),
+  listedChats: vi.fn(
+    async (
+      read: readonly ChatId[],
+      _apps?: Set<string>,
+      onRow?: (id: ChatId, row: { id: ChatId }) => void,
+    ) => {
+      reads.count += 1;
+      const count = reads.count;
+      clock.at += clock.nextReadMs;
+      clock.nextReadMs = 0;
+      const rowOf = (id: ChatId) => ({ id, reads: count, sessionId: id });
+      const stuckId = stuck.id;
+      if (read.some((id) => id === stuckId)) {
+        for (const id of read.filter((each) => each !== stuckId)) {
+          onRow?.(id, rowOf(id));
+        }
+        await new Promise<void>((resolve) => {
+          stuck.release = resolve;
+        });
+      }
+      return new Map(read.map((id) => [id, rowOf(id)]));
+    },
+  ),
 }));
 vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -188,6 +208,52 @@ describe("the live chat list followed twice", () => {
 
     expect(rowsRead()).toEqual([["a"], ["a"]]);
     after.abort();
+  });
+});
+
+/** The ids of the chats a pull of the list gave. */
+function idsIn(result: IteratorResult<{ id: string }[], unknown>) {
+  return result.done ? undefined : result.value.map(({ id }) => id);
+}
+
+describe("the live chat list while a chat's files won't read", () => {
+  afterEach(() => {
+    stuck.id = undefined;
+    stuck.release = undefined;
+    vi.useRealTimers();
+  });
+
+  it("goes out without that chat, which comes when its read ends", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.mocked(listedChats).mockClear();
+    ids.listed = ["a", "b", "c"];
+    stuck.id = "b";
+    const controller = new AbortController();
+    const list = liveChatList(controller.signal);
+    const first = list.next();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(idsIn(await first)).toEqual(["a", "c"]);
+
+    // A change to it meanwhile reads it again once its read ends, and the
+    // others' changes go out without waiting on it.
+    const moved = (id: string) => {
+      publisher.publish("record.changed", {
+        id: ChatIdSchema.parse(id),
+        kind: "messages",
+      });
+    };
+    moved("b");
+    moved("a");
+    expect(idsIn(await list.next())).toEqual(["a", "c"]);
+    expect(rowsRead()).toEqual([["a", "b", "c"], ["a"]]);
+
+    stuck.id = undefined;
+    stuck.release?.();
+    expect(idsIn(await list.next())).toEqual(["a", "b", "c"]);
+    await vi.waitFor(() => {
+      expect(rowsRead()).toEqual([["a", "b", "c"], ["a"], ["b"]]);
+    });
+    controller.abort();
   });
 });
 

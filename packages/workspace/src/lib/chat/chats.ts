@@ -244,21 +244,23 @@ export async function listChats(): Promise<Chat[]> {
  * The rows of the chats named, as `listChats` would list them, read against
  * one load of what every row shares: a chat it would leave out has no row.
  * What the live list reads again for the chats a change moved, handing in
- * the apps it keeps (`knownAppSlugs`) rather than reading them each time.
+ * the apps it keeps (`knownAppSlugs`) rather than reading them each time,
+ * and told of each chat's row as it is read (`onRow`, undefined for a chat
+ * left out), so it need not wait on a chat whose files are slow to read.
  */
 export async function listedChats(
   ids: readonly ChatId[],
   knownApps?: Set<string>,
+  onRow?: (chatId: ChatId, row: Chat | undefined) => void,
 ): Promise<Map<ChatId, Chat>> {
   const shared = knownApps === undefined ? await loadShared() : { knownApps };
   const read = (among: readonly ChatId[]) =>
     parallel({ limit: READ_LIMIT }, among, async (chatId) => {
       const sessionId = sessionOfChat(chatId);
-      if (!sessionId) {
-        return;
-      }
-      const digest = await chatDigest(chatId, sessionId);
-      return digest ? chatFor(digest, chatId, shared) : undefined;
+      const digest = sessionId && (await chatDigest(chatId, sessionId));
+      const row = digest ? await chatFor(digest, chatId, shared) : undefined;
+      onRow?.(chatId, row);
+      return row;
     });
   const listed = new Map(
     (await read(ids)).flatMap((row): [ChatId, Chat][] =>

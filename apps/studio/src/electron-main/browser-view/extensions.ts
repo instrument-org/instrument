@@ -18,6 +18,7 @@ import {
 } from "@/shared/browser-extensions";
 import { APP_NAME } from "@instrument-org/shared";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
+import { shouldUseDarkMode } from "@/electron-main/lib/theme-utils";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { osOf } from "@/shared/os-conventions";
 import {
@@ -34,6 +35,7 @@ import {
   type IpcMainInvokeEvent,
   Menu,
   type NativeImage,
+  nativeTheme,
   session,
   type Session,
   type WebContents,
@@ -83,6 +85,7 @@ import {
   removeOtherVersions,
   writeStorageStandIn,
 } from "./extension-installs";
+import { buttonIconFor } from "./extension-button-icon";
 import { readExtensionIcon } from "./extension-icon";
 import { reloadOpenTabsFor } from "./extension-open-tabs";
 import {
@@ -236,6 +239,9 @@ export function enableBrowserExtensions(
       : session.fromPartition(name),
   );
   extensions = new ElectronChromeExtensions({
+    // A button's picture for the toolbar as the app draws it, light or dark.
+    actionIconPath: (extension, iconPath) =>
+      buttonIconFor(extension.path, iconPath, shouldUseDarkMode()),
     createTab: (details) => openTabAsked(details),
     createWindow: openWindowAsked,
     grantedPermissions: ({ id }) => extensionRecord(id)?.optional,
@@ -266,6 +272,9 @@ export function enableBrowserExtensions(
       }
       return installed;
     },
+  });
+  nativeTheme.on("updated", () => {
+    extensions?.redrawActionIcons();
   });
   guestSession.extensions.on("extension-loaded", (_event, extension) => {
     if (standIns.has(extension.id)) {

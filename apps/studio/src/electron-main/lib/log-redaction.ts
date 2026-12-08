@@ -53,7 +53,16 @@ function redactPart(part: unknown, depth: number): unknown {
       return part;
     }
     Object.defineProperties(copy, Object.getOwnPropertyDescriptors(part));
-    copy.message = redactText(part.message);
+    // Own values, since a platform error's (a DOMException's) are getters on
+    // its prototype that throw for any object but the original.
+    Object.defineProperties(copy, {
+      message: {
+        configurable: true,
+        value: redactText(part.message),
+        writable: true,
+      },
+      name: { configurable: true, value: part.name, writable: true },
+    });
     if (part.stack) {
       // V8's `stack` is an accessor reading the original error's own slot,
       // so the copy gets the text as a plain property instead.

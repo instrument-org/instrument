@@ -312,9 +312,16 @@ export function runCopier(
     const devicesWaiting = devices.waiting;
     const chatsWaiting = chats.waiting;
     return {
-      arriving: (
-        await fs.promises.readdir(local.arrivingDir).catch(() => [])
-      ).toSorted(),
+      // Chats with some file taken in, and those new here with every file
+      // still downloading.
+      arriving: [
+        ...new Set([
+          ...(await fs.promises.readdir(local.arrivingDir).catch(() => [])),
+          ...[...chats.downloadingGroups].filter(
+            (chat) => !fs.existsSync(path.join(local.chatsDir, chat)),
+          ),
+        ]),
+      ].toSorted(),
       downloads: devicesWaiting.downloads + chatsWaiting.downloads,
       failed: [...failed].map(([chat, error]) => ({ chat, error })),
       heldUp: gate.isShut,

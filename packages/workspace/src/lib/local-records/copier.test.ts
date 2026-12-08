@@ -233,6 +233,19 @@ describe("the copier, through main's client", () => {
     expect(read(path.join(local().chatsDir, CHAT, own))).toBe(logLine(0));
   });
 
+  it("says a chat new to this computer is on its way while every file of it is still downloading", async () => {
+    const log = dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`);
+    write(log, logLine(0).replace(DEVICE_A, DEVICE_B));
+    const { copier, evicted } = copierAndClient({
+      download: () => new Promise(() => undefined),
+    });
+    evicted.add(log);
+
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+
+    expect((await copier()?.status())?.arriving).toEqual([CHAT]);
+  });
+
   it("lists a chat new to this computer only once its log is here, and says so meanwhile", async () => {
     const log = dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`);
     write(log, logLine(0).replace(DEVICE_A, DEVICE_B));

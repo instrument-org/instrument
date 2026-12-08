@@ -1856,13 +1856,9 @@ describe("FileSystemRowGlyph", () => {
     ["artwork.psd", "image/vnd.adobe.photoshop"],
     ["artwork.psd", undefined],
   ])(
-    "shows the artwork thumbnail for %s (%s) once on screen a moment",
+    "shows the artwork thumbnail for %s (%s) once on screen",
     (name, contentType) => {
       seeEverything();
-      vi.useFakeTimers();
-      onTestFinished(() => {
-        vi.useRealTimers();
-      });
       const { container } = renderWithProviders(
         <FileSystemRowGlyph
           entry={{
@@ -1874,10 +1870,6 @@ describe("FileSystemRowGlyph", () => {
         />,
       );
 
-      expect(container.querySelector("img")).toBeNull();
-      act(() => {
-        vi.advanceTimersByTime(200);
-      });
       expect(container.querySelector("img")?.getAttribute("src")).toBe(
         `data:image/png;base64,QUJD#${name}-${String(contentType)}`,
       );

@@ -83,6 +83,7 @@ import {
   removeOtherVersions,
   writeStorageStandIn,
 } from "./extension-installs";
+import { readExtensionIcon } from "./extension-icon";
 import { reloadOpenTabsFor } from "./extension-open-tabs";
 import {
   accessOf,
@@ -204,6 +205,7 @@ let commands: ExtensionCommand[] = [];
 
 const ManifestWordsSchema = z.object({
   description: z.string().catch(""),
+  icons: z.record(z.string(), z.string()).catch({}),
 });
 
 /**
@@ -995,14 +997,15 @@ export async function listBrowserExtensions(): Promise<BrowserExtension[]> {
       requiredAccess(id),
     );
     const manifest: unknown = extension?.manifest ?? loadable?.manifest;
-    const shown = extension
-      ? {
-          description: ManifestWordsSchema.parse(extension.manifest)
-            .description,
-          icon: null,
-          name: extension.name,
-        }
-      : loadable && (await describeVersion(loadable));
+    const words = extension && ManifestWordsSchema.parse(extension.manifest);
+    const shown =
+      extension && words
+        ? {
+            description: words.description,
+            icon: await readExtensionIcon(extension.path, words.icons),
+            name: extension.name,
+          }
+        : loadable && (await describeVersion(loadable));
     if (shown) {
       listed.push({
         ...shown,

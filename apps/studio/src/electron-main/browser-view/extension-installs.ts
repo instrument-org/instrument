@@ -8,6 +8,7 @@ import type { ExtensionAccess } from "@/electron-main/stores/workspace/browser-e
 
 import { parseManifest, unpackPackage } from "./extension-package";
 import { accessOf, newAccessLines } from "./extension-permissions";
+import { readExtensionIcon } from "./extension-icon";
 import { compareExtensionVersions } from "./extension-store-updates";
 import { log } from "./log";
 
@@ -282,21 +283,9 @@ export async function describeVersion({
       /__MSG_(\w+?)__/g,
       (whole, key: string) => byKey.get(key.toLowerCase()) ?? whole,
     );
-  const largest = Object.entries(manifest.icons)
-    .toSorted(([a], [b]) => Number(a) - Number(b))
-    .findLast(([size]) => Number(size) <= 128)?.[1];
-  const iconFile = largest && path.resolve(dir, `./${largest}`);
-  const icon =
-    iconFile && iconFile.startsWith(dir + path.sep)
-      ? await fs.readFile(iconFile).then(
-          (bytes) =>
-            `data:image/${iconFile.endsWith(".svg") ? "svg+xml" : "png"};base64,${bytes.toString("base64")}`,
-          () => null,
-        )
-      : null;
   return {
     description: said(manifest.description),
-    icon,
+    icon: await readExtensionIcon(dir, manifest.icons),
     name: said(manifest.name),
   };
 }

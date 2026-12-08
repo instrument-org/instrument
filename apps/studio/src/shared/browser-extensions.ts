@@ -14,7 +14,7 @@ export const BrowserExtensionSchema = z.object({
   desktopApp: z.object({ help: z.string(), name: z.string() }).nullable(),
   /** Whether it runs; one a person turned off stays installed. */
   enabled: z.boolean(),
-  /** Its icon as a data URL, for one that does not run, whose `crx:` icon nothing serves. */
+  /** Its own icon as a data URL, the one its manifest names; null for a manifest that names none. */
   icon: z.string().nullable(),
   id: z.string(),
   name: z.string(),

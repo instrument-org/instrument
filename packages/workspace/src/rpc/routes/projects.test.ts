@@ -264,9 +264,13 @@ it("lists why each project's folder is not here, where it is not", async () => {
   }
   const create = (at: string, name: string) =>
     call(projects.create, { folder: at, name }, { context: createContext() });
+  // All made in one second, which is as finely as a project's start is kept,
+  // so they list by name.
+  vi.useFakeTimers({ now: Date.UTC(2026, 10, 16), toFake: ["Date"] });
   await create(site, "Site");
   await create(notes, "Notes");
   const elsewhere = await create(away, "Away");
+  vi.useRealTimers();
   fs.rmSync(notes, { recursive: true });
   // Another computer's project: none of its folders are on this one.
   await setProjectFolders(elsewhere.id, []);

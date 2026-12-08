@@ -3,15 +3,49 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { checkExtensionConnection } from "./extension-connection";
+import { openPathOnComputer } from "../lib/open-path";
+import {
+  checkExtensionConnection,
+  openDesktopApp,
+} from "./extension-connection";
+
+/** Registry keys and their default values, as `reg query` finds them. */
+const registry = vi.hoisted(() => new Map<string, string>());
 
 vi.mock("./log", () => ({ log: { info: vi.fn(), warn: vi.fn() } }));
 vi.mock("../lib/open-path", () => ({ openPathOnComputer: vi.fn() }));
+vi.mock(import("node:child_process"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  // `reg query <key> /ve`, the one program the module runs this way.
+  execFile: ((
+    _file: string,
+    [, key]: string[],
+    done: (error: Error | null, output?: { stdout: string }) => void,
+  ) => {
+    const value = key === undefined ? undefined : registry.get(key);
+    if (value === undefined) {
+      done(
+        new Error("The system was unable to find the specified registry key"),
+      );
+    } else {
+      done(null, {
+        stdout: `\r\n${key}\r\n    (Default)    REG_SZ    ${value}\r\n`,
+      });
+    }
+  }) as unknown as typeof import("node:child_process").execFile,
+}));
 
 const ONE_PASSWORD = "aeblfdkhhhdcdjpifhhbdiojplfjncoa";
+const originalPlatform = process.platform;
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(openPathOnComputer).mockReset();
+  registry.clear();
+  Object.defineProperty(process, "platform", {
+    configurable: true,
+    value: originalPlatform,
+  });
 });
 
 it.runIf(process.platform === "darwin")(
@@ -45,3 +79,30 @@ it.runIf(process.platform === "darwin")(
     expect(await checkExtensionConnection(ONE_PASSWORD)).toBe("refused");
   },
 );
+
+it("finds a desktop app on Windows from Edge's registry key and a helper named from the manifest's folder", async () => {
+  Object.defineProperty(process, "platform", {
+    configurable: true,
+    value: "win32",
+  });
+  // 1Password's manifest on Windows, which names its helper with no folder.
+  const app = await fs.mkdtemp(path.join(os.tmpdir(), "windows-app-"));
+  const manifest = path.join(app, "browser_support_manifest_chrome.json");
+  await fs.writeFile(
+    manifest,
+    JSON.stringify({
+      allowed_origins: [`chrome-extension://${ONE_PASSWORD}/`],
+      path: "1Password-BrowserSupport.exe",
+    }),
+  );
+  registry.set(
+    "HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.1password.1password",
+    manifest,
+  );
+
+  await openDesktopApp(ONE_PASSWORD);
+
+  expect(vi.mocked(openPathOnComputer).mock.calls).toEqual([
+    [path.join(app, "1Password.exe")],
+  ]);
+});

@@ -142,9 +142,9 @@ type HostManifest = { allowed_origins: string[]; path: string };
 
 /**
  * The native messaging host's manifest, from where Chrome keeps them on
- * this system and, on a Mac, where the other Chromium browsers do (the
- * extension layer reads the same places), or null when the app that writes
- * it is not installed.
+ * this system and, on a Mac and on Windows, where other Chromium browsers
+ * do (the extension layer reads the same places), or null when the app that
+ * writes it is not installed.
  */
 async function readHostManifest(host: string): Promise<HostManifest | null> {
   for (const file of await manifestPaths(host)) {
@@ -162,7 +162,7 @@ async function readHostManifest(host: string): Promise<HostManifest | null> {
           allowed_origins: parsed.allowed_origins.filter(
             (origin): origin is string => typeof origin === "string",
           ),
-          path: parsed.path,
+          path: helperPathIn(file, parsed.path),
         };
       }
     } catch {
@@ -170,6 +170,17 @@ async function readHostManifest(host: string): Promise<HostManifest | null> {
     }
   }
   return null;
+}
+
+/**
+ * The helper a manifest names. On Windows a manifest may name it by a path
+ * from its own folder, which is how Chrome reads one there and what
+ * 1Password writes; on the other systems the path is whole.
+ */
+function helperPathIn(manifestFile: string, helper: string): string {
+  return process.platform === "win32" && !path.isAbsolute(helper)
+    ? path.join(path.dirname(manifestFile), helper)
+    : helper;
 }
 
 /** The other Chromium browsers' data folders on a Mac, under Application Support, in the order they are read. */
@@ -221,9 +232,14 @@ async function manifestPaths(host: string): Promise<string[]> {
         ),
       ];
     case "win32": {
-      const keys = ["HKCU", "HKLM"].map(
-        (root) =>
-          `${root}\\Software\\Google\\Chrome\\NativeMessagingHosts\\${host}`,
+      // Chrome's keys, then Edge's: an app writes its manifest's place for
+      // both, and every Windows computer has Edge. The same list is in the
+      // extension library's patch.
+      const keys = ["Google\\Chrome", "Microsoft\\Edge"].flatMap((browser) =>
+        ["HKCU", "HKLM"].map(
+          (root) =>
+            `${root}\\Software\\${browser}\\NativeMessagingHosts\\${host}`,
+        ),
       );
       const found = await Promise.all(keys.map(readRegistryDefault));
       return found.filter((value): value is string => value !== null);

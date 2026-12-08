@@ -24,7 +24,7 @@ const CPU_TYPES: Record<string, number> = {
  * The CPU types a file's Mach-O header names, or `undefined` when the file is
  * not Mach-O. A fat file names one per slice.
  */
-export function machOCpuTypes(file: string): number[] | undefined {
+function machOCpuTypes(file: string): number[] | undefined {
   const fd = openSync(file, "r");
   try {
     const head = Buffer.alloc(8);

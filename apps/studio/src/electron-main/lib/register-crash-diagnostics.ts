@@ -16,6 +16,7 @@ import {
 } from "./capture-server-exception";
 import { diagnosticsDirOf } from "./diagnostics-dir";
 import { createScopedLogger, stopConsoleLogging } from "./electron-logger";
+import { describeGpuStatus, readGpuFeatures } from "./gpu-status";
 import { storeExceptionEvent } from "./exception-store";
 import {
   describeFreeze,
@@ -208,6 +209,8 @@ export function registerCrashDiagnostics(app: Electron.App) {
       },
     );
   });
+
+  watchGpuFallback(app, gate);
 
   // The app's own windows only: a guest's page is a site that never opted in
   // to handing over its stack.
@@ -432,6 +435,55 @@ function logProcessGone(
       log.error(line);
       recordExceptionEvent(event);
     }
+  });
+}
+
+/**
+ * Record a run that stops drawing on the GPU. Chromium starts a GPU process
+ * again when one ends, and after enough of them draws in software until the
+ * app quits: the app goes on working, slower, and nothing else says why. Read
+ * each time Chromium reports a change to its GPU state once a GPU process
+ * has ended, and recorded once a run. A run in software from its start (a
+ * VM, `disable-hardware-acceleration`) ends no GPU process, and the launch
+ * log's GPU line covers it.
+ */
+function watchGpuFallback(app: Electron.App, gate: FaultGate) {
+  let hasGpuEnded = false;
+  let isRecorded = false;
+  app.on("child-process-gone", (_event, details) => {
+    const isTeardown =
+      details.reason === "clean-exit" ||
+      (details.reason === "killed" && details.exitCode === SIGTERM_EXIT_CODE);
+    if (details.type === "GPU" && !isTeardown) {
+      hasGpuEnded = true;
+    }
+  });
+  app.on("gpu-info-update", () => {
+    if (!hasGpuEnded || isRecorded) {
+      return;
+    }
+    const status = readGpuFeatures(app);
+    if (status.accelerated) {
+      return;
+    }
+    isRecorded = true;
+    const value = "Drawing fell back to software after the GPU process ended";
+    // No stack to show, as for a process that ended.
+    const error = Object.assign(new Error(value), { name: "GpuFallback" });
+    error.stack = `GpuFallback: ${value}`;
+    gate.handle(error, () => {
+      const event = gate.admit(
+        buildMainExceptionEvent(error, {
+          data: { features: status.features },
+          handled: false,
+          mechanism: "gpu-fallback",
+        }),
+      );
+      if (event) {
+        log.error(`gpu-fallback ${describeGpuStatus(status)}`);
+        recordExceptionEvent(event);
+      }
+    });
   });
 }
 

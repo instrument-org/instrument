@@ -424,18 +424,6 @@ function InstrumentFolder() {
   const choose = () => {
     void pick.choose(to ? folderOf(to.path) : folder.suggested);
   };
-  /** The move to the Instrument folder in the home folder, kept on this computer. */
-  const moveToHome = () => {
-    rpcClient.workspaces.checkPick
-      .call({ path: folder.suggested })
-      .then((checked) => {
-        pick.settle(checked, folder.suggested);
-      })
-      .catch((error: unknown) => {
-        toast.error(`${APP_NAME} couldn’t move your folder`, { cause: error });
-      });
-  };
-
   return (
     <section className="space-y-2" {...settingAnchor("instrument-folder")}>
       <h4 className="text-sm font-medium text-muted-foreground">
@@ -470,14 +458,9 @@ function InstrumentFolder() {
         />
       </div>
       {folder.cloud !== undefined && !folder.pinned && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="min-w-0 flex-1 text-sm text-warning-700 dark:text-warning-300">
-            {cloudWorkspaceSentence(folder.cloud)}
-          </p>
-          <Button onClick={moveToHome} size="sm" variant="outline">
-            Move to home folder
-          </Button>
-        </div>
+        <p className="text-sm text-warning-700 dark:text-warning-300">
+          {cloudWorkspaceSentence(folder.cloud)}
+        </p>
       )}
       {!folder.pinned && (
         <Button

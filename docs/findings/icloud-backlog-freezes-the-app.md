@@ -28,4 +28,6 @@ Every read the window waits on (a chat's logs, its blobs, the chat list's first 
 
 Earlier rounds ([async-workspace-file-access.md](../plans/async-workspace-file-access.md), the sandboxd cap) each made one kind of read safe, and the next kind found the gap. An app whose live records sit in a folder a sync service owns depends on that service for every read. The apps that keep a folder of the person's files (Obsidian, Logseq's file graphs) keep their own state outside it, and the ones that sync (Bear, Things, Day One) keep a local database and sync it. Hence [the local records plan](../plans/local-workspace-records.md).
 
+Moving the workspace out of iCloud Drive is no way out while iCloud is behind. A rename out of it, even on the same disk, downloads every evicted file first (a folder holding one evicted 2 MB file took 0.89 s to rename with iCloud healthy, and came out whole), and a workspace move renames `.instrument/` synchronously at launch, before any window, so with iCloud stuck the launch would hang with nothing on screen.
+
 The same Mac's iCloud problem came from developer folders in Documents. iCloud skips a folder with the `com.apple.fileprovider.ignore#P` extended attribute (macOS 12.3 and later), which is how people keep `node_modules` out of it.

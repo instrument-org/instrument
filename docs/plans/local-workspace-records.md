@@ -52,7 +52,7 @@ Drafts stay in `.instrument/drafts/` for now: their folder is the record by desi
 These ship first and stay worthwhile after the copy, since another device's files can always be missing:
 
 1. No part of the window waits forever on one workspace file: the chat list's first update, a message's images, a chat's transcript, folder fingerprints and arrivals pass over files kept by name only and give up on a read past a time limit.
-2. The app knows when the workspace is in a synced folder (iCloud Drive, Desktop & Documents sync, a File Provider service), says so where the workspace folder is shown, offers to move it to the local default, logs it with free disk space at launch, and includes it in problem reports.
+2. The app knows when the workspace is in a synced folder (iCloud Drive, Desktop & Documents sync, a File Provider service), says so where the workspace folder is shown, logs it with free disk space at launch, and includes it in problem reports.
 
 ## Steps
 

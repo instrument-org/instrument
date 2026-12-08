@@ -358,6 +358,10 @@ describe("folderToAskFor in App files", () => {
         "Library/Mobile Documents/iCloud~com~foo",
       ],
       ["Library/Preferences/com.foo.plist", "Library/Preferences"],
+      [
+        "Library/Preferences/.wrangler/config/default.toml",
+        "Library/Preferences/.wrangler",
+      ],
     ],
     linux: [
       [".config/Code/User/settings.json", ".config/Code"],

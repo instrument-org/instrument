@@ -63,6 +63,8 @@ export interface CopierOptions {
   lookEveryMs?: number;
   onError?: (error: unknown) => void;
   sendDelayMs?: number;
+  /** How long a file written once goes unchanged before it is sent. */
+  steadyMs?: number;
   /** Whether to watch the workspace folder and the local copy; off in tests that look by hand. */
   watch?: boolean;
 }
@@ -132,6 +134,7 @@ export function runCopier(
     onError,
     positions: rows.positions,
     sendDelayMs: options.sendDelayMs,
+    steadyMs: options.steadyMs,
     takenIn: rows.takenIn,
   });
   const chatLayout = chatsLayout({
@@ -166,6 +169,7 @@ export function runCopier(
     },
     positions: rowsUnder(rows.positions, "chats/"),
     sendDelayMs: options.sendDelayMs,
+    steadyMs: options.steadyMs,
     takenIn: rowsUnder(rows.takenIn, "chats/"),
   });
   const kindsById = new Map(DEVICES_KINDS.map((kind) => [kind.id, kind]));

@@ -953,7 +953,7 @@ const USER_TURN_NOTES = [
 /**
  * A stored attachment path as the model reads it, for a message written
  * before the path was kept as the shell spelled it (`agentPath`): an upload, stored relative
- * to the chat as `attachments/<name>`, at its full path in the record folder
+ * to the chat as `attachments/<message>/<name>` (`attachments/<name>` before), at its full path in the record folder
  * when that folder is given; a file kept by its place in the workspace, under
  * the workspace's root on this computer; a file attached where it lay in the
  * work folder as stored, relative to where the shell starts.

@@ -23,6 +23,8 @@ const CONTENT = "a photo, as far as the record is concerned";
 
 let root: string;
 let recordDir: ChatDir;
+/** The message each case attaches its files to. */
+let messageId: StoreId.Message;
 let outsideDir: string;
 const held = getWorkspaceConfig();
 
@@ -35,6 +37,7 @@ beforeEach(async () => {
     path.join(os.tmpdir(), "write-uploaded-attachments-"),
   );
   recordDir = ChatDirSchema.parse(path.join(root, "workspace", "chats", "c"));
+  messageId = StoreId.newMessageId();
   // The person's own folder: nothing Instrument made, and nothing it watches.
   outsideDir = path.join(root, "home", "Pictures");
   await fs.mkdir(recordDir, { recursive: true });
@@ -49,7 +52,7 @@ async function attach(files: FileUpload.Type[], { copied = false } = {}) {
   const result = await writeUploadedAttachments({
     copied,
     files,
-    messageId: StoreId.newMessageId(),
+    messageId,
     recordDir,
     sessionId: StoreId.newSessionId(),
   });
@@ -81,8 +84,18 @@ function pastedFile(filename: string, content = CONTENT) {
   });
 }
 
-function attachmentsIn(dir: string) {
-  return fs.readdir(path.join(dir, CHAT_FOLDER_NAMES.attachments));
+/** Every file in the chat's attachments, by its path there. */
+async function attachmentsIn(dir: string): Promise<string[]> {
+  const attachments = path.join(dir, CHAT_FOLDER_NAMES.attachments);
+  const entries = await fs
+    .readdir(attachments, { recursive: true, withFileTypes: true })
+    .catch(() => []);
+  return entries
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      path.relative(attachments, path.join(entry.parentPath, entry.name)),
+    )
+    .toSorted();
 }
 
 describe("writeUploadedAttachments", () => {
@@ -106,12 +119,19 @@ describe("writeUploadedAttachments", () => {
     const [attached] = await attach([file], { copied: true });
 
     expect(attached?.filePath).toBe(
-      `${CHAT_FOLDER_NAMES.attachments}/photo.jpg`,
+      `${CHAT_FOLDER_NAMES.attachments}/${messageId}/photo.jpg`,
     );
-    await expect(attachmentsIn(recordDir)).resolves.toEqual(["photo.jpg"]);
+    await expect(attachmentsIn(recordDir)).resolves.toEqual([
+      path.join(messageId, "photo.jpg"),
+    ]);
     await expect(
       fs.readFile(
-        path.join(recordDir, CHAT_FOLDER_NAMES.attachments, "photo.jpg"),
+        path.join(
+          recordDir,
+          CHAT_FOLDER_NAMES.attachments,
+          messageId,
+          "photo.jpg",
+        ),
         "utf8",
       ),
     ).resolves.toBe(CONTENT);
@@ -197,11 +217,16 @@ describe("writeUploadedAttachments", () => {
     const [attached] = await attach([file]);
 
     expect(attached?.filePath).toBe(
-      `${CHAT_FOLDER_NAMES.attachments}/photo.jpg`,
+      `${CHAT_FOLDER_NAMES.attachments}/${messageId}/photo.jpg`,
     );
     await expect(
       fs.readFile(
-        path.join(recordDir, CHAT_FOLDER_NAMES.attachments, "photo.jpg"),
+        path.join(
+          recordDir,
+          CHAT_FOLDER_NAMES.attachments,
+          messageId,
+          "photo.jpg",
+        ),
         "utf8",
       ),
     ).resolves.toBe(CONTENT);
@@ -226,10 +251,16 @@ describe("writeUploadedAttachments", () => {
 
     const sent = await copyDraftFolders({
       folders: [{ path: inDraft }, { path: outsideDir }],
+      messageId,
       recordDir,
     });
 
-    const copy = path.join(recordDir, CHAT_FOLDER_NAMES.attachments, "Photos");
+    const copy = path.join(
+      recordDir,
+      CHAT_FOLDER_NAMES.attachments,
+      messageId,
+      "Photos",
+    );
     expect(sent).toEqual([{ path: copy }, { path: outsideDir }]);
     await expect(fs.readFile(path.join(copy, "a.jpg"), "utf8")).resolves.toBe(
       CONTENT,
@@ -242,30 +273,47 @@ describe("writeUploadedAttachments", () => {
     const [attached] = await attach([pastedFile("photo.jpg")]);
 
     expect(attached?.filePath).toBe(
-      `${CHAT_FOLDER_NAMES.attachments}/photo.jpg`,
+      `${CHAT_FOLDER_NAMES.attachments}/${messageId}/photo.jpg`,
     );
     await expect(
       fs.readFile(
-        path.join(recordDir, CHAT_FOLDER_NAMES.attachments, "photo.jpg"),
+        path.join(
+          recordDir,
+          CHAT_FOLDER_NAMES.attachments,
+          messageId,
+          "photo.jpg",
+        ),
         "utf8",
       ),
     ).resolves.toBe(CONTENT);
   });
 
-  it("gives pasted bytes their own name when one is already attached", async () => {
-    await writeSourceFile(
-      path.join(recordDir, CHAT_FOLDER_NAMES.attachments, "photo.jpg"),
-      "the one attached earlier",
-    );
-
-    const [attached] = await attach([pastedFile("photo.jpg")]);
-
-    expect(attached?.filePath).toBe(
-      `${CHAT_FOLDER_NAMES.attachments}/photo-1.jpg`,
-    );
-    await expect(attachmentsIn(recordDir)).resolves.toEqual([
-      "photo-1.jpg",
-      "photo.jpg",
+  it("gives pasted bytes their own name when the message has one of that name", async () => {
+    const [first, second] = await attach([
+      pastedFile("photo.jpg"),
+      pastedFile("photo.jpg", "the second one"),
     ]);
+
+    expect([first?.filePath, second?.filePath]).toEqual([
+      `${CHAT_FOLDER_NAMES.attachments}/${messageId}/photo.jpg`,
+      `${CHAT_FOLDER_NAMES.attachments}/${messageId}/photo-1.jpg`,
+    ]);
+  });
+
+  // Two computers attaching a file of one name to the chat before either
+  // has the other's: each message keeps its own file.
+  it("keeps each message's file of one name apart", async () => {
+    const [mine] = await attach([pastedFile("photo.jpg")]);
+    const theirs = messageId;
+    messageId = StoreId.newMessageId();
+    const [later] = await attach([pastedFile("photo.jpg", "another")]);
+
+    expect(mine?.filePath).not.toBe(later?.filePath);
+    await expect(attachmentsIn(recordDir)).resolves.toEqual(
+      [
+        path.join(theirs, "photo.jpg"),
+        path.join(messageId, "photo.jpg"),
+      ].toSorted(),
+    );
   });
 });

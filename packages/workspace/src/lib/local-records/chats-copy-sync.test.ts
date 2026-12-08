@@ -4,12 +4,13 @@ import { describe, expect, it } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type DeviceId } from "../records/device-id";
+import { DEVICE_A } from "../records/test-records";
 import { planDeliveries, simulateChat } from "../records/fake-sync";
 import { parseRecordFileName } from "../records/file-names";
 import { foldChat } from "../records/fold";
 import { createRandom, type Random } from "../records/seeded-random";
 import { chatKinds, chatsLayout } from "./chat-files";
-import { RecordsCopy } from "./records-copy";
+import { RecordsCopy, type RecordsCopyOptions } from "./records-copy";
 import { rowsInMemory } from "./sent-positions";
 
 /**
@@ -40,6 +41,7 @@ function computer(
   name: string,
   device: DeviceId,
   { evicted, folder }: ReturnType<typeof workspaceFolder>,
+  options: Partial<RecordsCopyOptions> = {},
 ) {
   const local = path.join(root, name);
   const chatsDir = path.join(local, "chats");
@@ -61,7 +63,9 @@ function computer(
     localDir: chatsDir,
     positions: rowsInMemory(),
     sendDelayMs: 0,
+    steadyMs: 0,
     takenIn: rowsInMemory(),
+    ...options,
   });
   return {
     chatDir: path.join(chatsDir, CHAT),
@@ -304,3 +308,29 @@ describe(
     });
   },
 );
+
+describe("a chat's files on their way", () => {
+  it("sends a file written once only when it has stopped changing", async () => {
+    const root = path.join(dir.path, "being-written");
+    const shared = workspaceFolder(root);
+    const a = computer(root, "a", DEVICE_A, shared, { steadyMs: 300 });
+    const photo = path.join(a.chatDir, "attachments", "trip", "photo.jpg");
+    const inFolder = path.join(
+      shared.folder,
+      CHAT,
+      "attachments/trip/photo.jpg",
+    );
+
+    // The watch fires partway through a write that goes on.
+    write(photo, Buffer.from("half a "));
+    await a.copy.sendGroup(CHAT);
+    fs.appendFileSync(photo, "photo");
+    await a.copy.settled();
+    expect(fs.existsSync(inFolder)).toBe(false);
+
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await a.copy.settled();
+    expect(fs.readFileSync(inFolder, "utf8")).toBe("half a photo");
+    a.copy.close();
+  });
+});

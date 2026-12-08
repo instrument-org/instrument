@@ -73,6 +73,7 @@ function copierAndClient(options: CopierOptions = {}) {
         },
         isKeptByNameOnly: (file) => evicted.has(file),
         sendDelayMs: 0,
+        steadyMs: 0,
         watch: false,
         ...options,
       },

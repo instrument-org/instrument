@@ -418,17 +418,141 @@ export class RecordsCopy implements DevicesCopy {
   /**
    * Takes a group out of the workspace folder and forgets what was sent
    * and taken in of it: a chat trashed here, whose local copy is already
-   * gone. Removing never downloads a file the service evicted.
+   * gone. First every file of it the local copy did not have as the folder
+   * has it (another device's lines written since the last look, a blob
+   * never taken in) is copied into `keepDir`, so putting the group back
+   * loses nothing. One kept by name only is downloaded, and the group stays
+   * in the folder until a later call finds it here; answers whether the
+   * group was taken out. Removing never downloads a file the service
+   * evicted.
    */
-  removeGroup(group: string): Promise<void> {
+  removeGroup(group: string, keepDir: string): Promise<boolean> {
     return this.#enqueue(async () => {
       const dir = this.folderPath(group);
+      const names = await this.#folderNames(dir, true);
+      if (names === undefined) {
+        return false;
+      }
+      let whole = true;
+      for (const name of names) {
+        const file = path.posix.join(group, name);
+        const from = this.folderPath(file);
+        const stats = await this.#folderStat(from);
+        if (!stats?.isFile() || this.#hadHere(file, stats)) {
+          continue;
+        }
+        if (this.#keptNow(file, stats)) {
+          void this.#fetch(file);
+          whole = false;
+          continue;
+        }
+        await this.#cloneOver(from, path.join(keepDir, file));
+      }
+      if (!whole) {
+        return false;
+      }
       await this.#inFolder(dir, () =>
         fs.promises.rm(dir, { force: true, recursive: true }),
       );
       this.#positions.deleteUnder(`${group}/`);
       this.#takenIn.deleteUnder(`${group}/`);
+      return true;
     });
+  }
+
+  /**
+   * A group `removeGroup` took out of the folder, back in the local copy:
+   * what it kept of the folder's files goes back into the local copy, and
+   * every file of the group goes to the folder, other devices' included.
+   * Does nothing until the group's local copy is back.
+   */
+  putBackGroup(group: string, keepDir: string): Promise<void> {
+    return this.#enqueue(async () => {
+      if (!(await exists(path.join(this.localDir, group)))) {
+        return;
+      }
+      const kept = path.join(keepDir, group);
+      for (const name of (await filesUnder(kept)) ?? []) {
+        const file = path.posix.join(group, name);
+        await this.#putBackKept(file, path.join(kept, name));
+      }
+      await fs.promises.rm(kept, { force: true, recursive: true });
+      await this.#sendOthers(group);
+      await this.#listOwn([group]);
+      await this.#sendWaiting();
+    });
+  }
+
+  /**
+   * One file `removeGroup` kept, into the local copy: whole where the local
+   * copy lacks it or it is rewritten whole, the lines the local copy lacks
+   * of one appended to.
+   */
+  async #putBackKept(file: string, kept: string): Promise<void> {
+    const to = path.join(this.localDir, file);
+    const theirs = await fs.promises.readFile(kept);
+    const mine = await readIfThere(to);
+    const mode = this.#kindOf(file)?.kind.mode ?? "lines";
+    if (mine === undefined) {
+      await placeNew(to, (temp) => fs.promises.writeFile(temp, theirs));
+    } else if (mode === "whole") {
+      await replaceFile(to, theirs);
+    } else if (mode === "lines") {
+      const missing = startsWith(theirs, mine)
+        ? [theirs.subarray(mine.length)]
+        : linesMissing(wholeLines(theirs), [mine]);
+      if (missing.some((bytes) => bytes.length > 0)) {
+        await fs.promises.appendFile(to, Buffer.concat(missing));
+      }
+    }
+  }
+
+  /**
+   * Puts in the folder each file of another device's in a group's local
+   * copy that the folder lacks: a group put back after it was taken out.
+   */
+  async #sendOthers(group: string): Promise<void> {
+    for (const name of (await filesUnder(path.join(this.localDir, group))) ??
+      []) {
+      const file = path.posix.join(group, name);
+      const found = this.#kindOf(file);
+      if (
+        !found ||
+        (found.kind.mode ?? "lines") === "once" ||
+        this.#isOwnFile(found.group, found.kind, found.name)
+      ) {
+        continue;
+      }
+      const to = this.folderPath(file);
+      if (await this.#folderStat(to)) {
+        continue;
+      }
+      const bytes = await fs.promises.readFile(path.join(this.localDir, file));
+      await this.#inFolder(to, () => replaceFile(to, bytes));
+      const stats = await this.#folderStat(to);
+      if (stats) {
+        this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
+      }
+    }
+  }
+
+  /** Whether the local copy had a folder file as the folder has it now: sent from here, or taken in at its size and time. */
+  #hadHere(file: string, stats: fs.Stats): boolean {
+    const found = this.#kindOf(file);
+    if (!found) {
+      return false;
+    }
+    if ((found.kind.mode ?? "lines") === "once") {
+      return (
+        this.#positions.get(file) !== undefined ||
+        this.#takenIn.get(file) !== undefined
+      );
+    }
+    if (this.#isOwnFile(found.group, found.kind, found.name)) {
+      return true;
+    }
+    const last = this.#takenIn.get(file);
+    return last?.size === stats.size && last.mtimeMs === stats.mtimeMs;
   }
 
   /**

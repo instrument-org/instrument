@@ -11,7 +11,11 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
  *   setting of it is here, so a chat is never listed part read;
  * - `trashed/<id>`, an empty file saying a chat trashed here is still to be
  *   taken out of the workspace folder, so the copier neither takes it in
- *   again nor sends it.
+ *   again nor sends it;
+ * - `trashed-from-folder/<id>/`, the files of a chat trashed here that only
+ *   the workspace folder had as it was taken out (another device's lines
+ *   never taken in), put back into the chat if it comes back from the
+ *   Trash.
  */
 export function localRecordsLayout(machineDir: string) {
   const root = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.records);
@@ -21,5 +25,6 @@ export function localRecordsLayout(machineDir: string) {
     devicesDir: path.join(root, "devices"),
     root,
     trashedDir: path.join(root, "trashed"),
+    trashedFromFolderDir: path.join(root, "trashed-from-folder"),
   };
 }

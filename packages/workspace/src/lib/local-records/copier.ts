@@ -85,6 +85,14 @@ const DOWNLOADS_AT_ONCE = 8;
 /** How long a download is waited for before it is asked for again at a later look. */
 const DOWNLOAD_WAIT_MS = ms("50 seconds");
 const DOWNLOAD_POLL_MS = ms("500 milliseconds");
+/**
+ * How long what only the workspace folder had of a chat trashed here is
+ * kept for its Put Back: past the time Undo or a person puts a chat back,
+ * since nothing tells the app when the Trash is emptied.
+ */
+const TRASHED_KEPT_MS = ms("30 days");
+/** How many times in a row taking a trashed chat out of the folder fails before Storage lists it. */
+const REMOVALS_FAILED = 3;
 /** How long one operation of moving the 1.x upgrade's leftovers may take on the workspace folder. */
 const LEFTOVERS_FOLDER_MS = ms("5 seconds");
 
@@ -206,11 +214,32 @@ export function runCopier(
     ]);
   };
 
+  /** Times in a row each trashed chat's removal from the folder failed. */
+  const removalsFailed = new Map<string, number>();
+
+  /** Drops what was kept of each chat trashed here that has been in the Trash past `TRASHED_KEPT_MS`. */
+  const forgetOldKept = async () => {
+    for (const chat of await fs.promises
+      .readdir(local.trashedFromFolderDir)
+      .catch(() => [])) {
+      const kept = path.join(local.trashedFromFolderDir, chat);
+      const stats = await fs.promises.stat(kept).catch(() => undefined);
+      if (
+        stats &&
+        Date.now() - stats.mtimeMs > TRASHED_KEPT_MS &&
+        !fs.existsSync(path.join(local.chatsDir, chat))
+      ) {
+        await fs.promises.rm(kept, { force: true, recursive: true });
+      }
+    }
+  };
+
   /**
    * Takes out of the workspace folder each chat with a note whose local
    * copy is gone; answers whether one stays there, waiting on a download.
    */
   const removeTrashed = async (): Promise<boolean> => {
+    await forgetOldKept();
     let waiting = false;
     for (const chat of await fs.promises
       .readdir(local.trashedDir)
@@ -231,9 +260,19 @@ export function runCopier(
         await fs.promises.rm(path.join(local.trashedDir, chat), {
           force: true,
         });
+        removalsFailed.delete(chat);
+        failed.delete(chat);
       } catch (error) {
         if (!(error instanceof FolderHeldUpError)) {
           onError(error);
+        }
+        const times = (removalsFailed.get(chat) ?? 0) + 1;
+        removalsFailed.set(chat, times);
+        if (times >= REMOVALS_FAILED) {
+          failed.set(
+            chat,
+            error instanceof Error ? error.message : String(error),
+          );
         }
         waiting = true;
       }

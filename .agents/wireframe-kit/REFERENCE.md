@@ -2,7 +2,7 @@
 
 Every file in `kit/` and every function it defines, with what each draws and takes. [`KIT.md`](KIT.md) is how a page is made with these. Search this file for the surface you draw rather than reading it.
 
-The shared scenario is the chat "Help desk pricing against competitors" (`PRICING_TITLE`, `pricing(stage)` for its transcript): someone at a help desk company lining up competitors' list prices against their own plans, filed under the Pricing project. The other `ROWS`, the `PROJECTS`, the Instrument folder's `FOLDER_ROWS`, the competitors' `PAGES` and the `RELEASES` all come from it, prices invented. Keep new data to work people do for a business, and add to it rather than renaming what is there. A third party's logo is inlined in `brands.js`, never a runtime URL.
+The shared scenario is the chat "Help desk pricing against competitors" (`PRICING_TITLE`, `pricing(stage)` for its transcript): someone at a help desk company lining up competitors' list prices against their own plans, filed under the Pricing project. The other `ROWS`, the `PROJECTS`, the Instrument folder's `FOLDER_ROWS`, and the competitors' `PAGES` all come from it, prices invented; the `RELEASES` are the app's own release notes. Keep new data to work people do for a business, and add to it rather than renaming what is there. A third party's logo is inlined in `brands.js`, never a runtime URL.
 
 ## The files
 
@@ -11,7 +11,7 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | `brands.js` | `BRAND_URI`: brand marks as data URIs (`openai`, `claude`, `anthropic`, `googlegemini`, `grok`, `gmail`, `notion`, `figma`, `instrumentglyph`, the Apps directory's `googledrive`, `slack`, `hubspot`, the browsers `googlechrome`, `microsoftedge`, `brave`, `safari`, `safari`, …) |
 | `marks.js` | The small pieces: `brand`, `letterMark`, `fileMark`, `tabMark`, `tabTitle`, `planningDot`, `pulse`, `bars2`, `openIn`, `askButton`, `kbd`, `projectTint` |
 | `controls.js` | Buttons and form controls as `components/ui` draws them |
-| `scenario.js` | The shared, invented data: `SITES`, `FILES`, `ROWS`, `GROUPS`, `PANEL_FILES`, `PROJECTS`, `FOLDER_ROWS`, `PAGES`, `APP_ROWS`, `RELEASES`, `BAR_BOOKMARKS`, `BOOKMARK_ROWS`, `PRICING_TITLE` and `pricing()` |
+| `scenario.js` | The shared, invented data: `SITES`, `FILES`, `ROWS`, `GROUPS`, `PROJECTS`, `FOLDER_ROWS`, `PAGES`, `APP_ROWS`, `RELEASES`, `BAR_BOOKMARKS`, `BOOKMARK_ROWS`, `PRICING_TITLE` and `pricing()` |
 | `window.js` | The window: the ground, the sidebar with its Projects row, project wells and tab group rows, a row's picture, each side's card, the side panel (docked or floating) and its drill-ins, `appWindow`, `tooltip` |
 | `inbox.js` | A project's mark, words and corner badge, a tab group's menu (`groupMenu`) and a project's menu (`projectMenu`) |
 | `chat.js` | A chat as a side of a group: its head, transcript pieces (turns, queued messages, activity rows, the running line, task and live cards, tables), the composer, the cards over it, a task's own tab, and the new tab |

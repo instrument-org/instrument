@@ -1,7 +1,8 @@
 // ---- marks ----------------------------------------------------------------------
 // The small pieces every surface draws with: brand and letter marks, file-type marks,
 // a tab's mark and title, the agent's dot, grey bars for incidental text, the open-in
-// pill and Ask, and a project's tint.
+// pill and Ask, a shortcut's key cap (shortcut-keys.tsx, kbd.tsx, measured 2026-12-08
+// from the components), and a project's tint.
 
 const brand = (key, cls = "size-4") =>
   `<img src="${BRAND_URI[key]}" class="${cls} shrink-0" alt="">`;
@@ -80,7 +81,8 @@ const tabMark = (t, size) =>
                 ? `<i class="ph ph-shapes shrink-0 text-[15px]"></i>`
                 : t.notes
                   ? `<i class="ph ph-file-text shrink-0 text-[15px]"></i>`
-                  : `<i class="ph ph-magnifying-glass shrink-0 text-[15px]"></i>`;
+                  : // A new tab's faint app glyph (screen-presentation.tsx NewTabGlyph).
+                    brand("instrumentglyph", "size-3.5 opacity-30 grayscale");
 const tabTitle = (t) =>
   t.chats
     ? t.title || "Chats"
@@ -130,9 +132,18 @@ const openIn = (kind) =>
 const askButton = (label = true) =>
   `<span class="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-foreground">${brand("instrumentglyph", "size-4")}${label ? "Ask" : ""}</span>`;
 
-/** A key cap, as kbd.tsx draws a chord: `kbd("⌘K")`. */
-const kbd = (keys) =>
-  `<span class="inline-flex h-5 items-center rounded-md bg-foreground/6 px-1.5 text-[11px] font-medium text-muted-foreground ring-1 ring-foreground/8">${keys}</span>`;
+/**
+ * A shortcut as one key cap (shortcut-keys.tsx, ui/kbd.tsx), its keys run together as
+ * macOS menus write them: `kbd("⇧⌘T")`. `held` draws the person holding its modifiers,
+ * every key but the last pressed a step darker in full ink.
+ */
+const kbd = (keys, { held = false } = {}) => {
+  const parts = Array.from(keys);
+  const nudge = { ",": "-translate-y-1", ".": "-translate-y-1", "↩": "translate-y-px" };
+  return `<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-muted px-[3px] font-sans text-xs font-medium text-muted-foreground">${parts
+    .map((k, i) => `<span class="flex h-4 items-center rounded-[3px] px-px ${held && i < parts.length - 1 ? "bg-foreground/14 text-foreground shadow-[inset_0_1px_1.5px_rgb(0_0_0/0.18)]" : ""}"><span class="${nudge[k] ?? ""}">${k}</span></span>`)
+    .join("")}</span>`;
+};
 
 /**
  * A project's tint (project-tint.ts and the `project-tint` utility): put the returned

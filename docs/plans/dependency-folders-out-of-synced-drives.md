@@ -1,6 +1,6 @@
 # Keep the agent's package installs out of synced folders
 
-Status: open. Steps 1 to 3 are built (`dependency-folder-sync.ts`); step 4 waits on whether it is still wanted.
+Status: done. Steps 1 to 3 are built (`dependency-folder-sync.ts`); step 4 was dropped.
 
 ## Problem
 
@@ -10,17 +10,19 @@ What already stays out: a chat's work folder (`~/.instrument/work/`), the pnpm s
 
 ## Decision
 
-When Instrument's own `pnpm` or `uv` is about to make `node_modules` or `.venv` in a folder a cloud service syncs (`cloudServiceOf` in the workspace package's `cloud-service.ts`, which Studio uses too), it makes the folder empty first, marks it so the service skips it, then installs:
+When Instrument's own `pnpm` or `uv` is about to make `node_modules` or `.venv`, it makes the folder empty first, marks it so the sync services skip it, then installs. It marks wherever the folder is, so a project moved into a synced folder later stays covered; the marks do nothing anywhere else. Pi marks its own extension folder the same way (`markPathIgnoredByCloudSync` in its coding agent).
 
 - iCloud Drive: the `com.apple.fileprovider.ignore#P` extended attribute (macOS 12.3 and later; undocumented by Apple).
-- Dropbox: the `com.dropbox.ignored` extended attribute (documented by Dropbox).
-- OneDrive and others with no ignore: nothing to mark; the command's output says the folder syncs.
+- Dropbox: the `com.dropbox.ignored` extended attribute (documented by Dropbox), `user.com.dropbox.ignored` on Linux.
+- OneDrive and others with no ignore: nothing known to work; on a Mac the attributes are set anyway, and the command's output says the folder can upload.
 
 A folder that already has files is never marked: marking a folder the service already holds removes it from the service and from the person's other devices. The exception is a folder that was marked before the command and that the command replaced: uv deletes and remakes `.venv` when it rebuilds one (`--clear`, a new Python), so the new one is marked after the command. A folder made for an install that wrote nothing is taken away again, since `node_modules` alone makes a folder a project to pnpm.
 
-The command's output gets one note to the agent: that the folder was kept out (the first time only), that an existing synced one can be kept out by deleting it and installing again, or, for a service with no attribute or a folder the chat may not write, that it uploads and the install belongs in a copy in the work folder.
+Only where a cloud service syncs the project (`cloudServiceOf` in the workspace package's `cloud-service.ts`, which Studio uses too) does the command's output get a note to the agent: that the folder was kept out (the first time only), or, for a service no mark is known to work for or a folder the chat may not write, that it can upload and the install belongs in a copy in the work folder. A dependency folder that already synced gets no note: removing it would also remove it from the person's other devices, which is not the agent's call.
 
 ## Not doing
+
+- Suggesting a local folder for a new project when the Instrument folder syncs (step 4): with installs kept out wherever they are, a project's own files belong where the person keeps them.
 
 - Moving installs out of the project by default: `node_modules` can't move for Node's resolution, and a `.venv` elsewhere surprises editors.
 - Detecting a backlog after the fact: there is no public API for iCloud's upload queue.
@@ -33,7 +35,7 @@ The command's output gets one note to the agent: that the folder was kept out (t
    - Result: a marked folder and everything in it read `isUbiquitousItem` false and `ubiquitousItemIsExcludedFromSync` true and never reached the second Mac; an unmarked sibling uploaded within seconds. Marking a folder already uploaded kept every local file and removed it from the second Mac. pnpm keeps a pre-made `node_modules` (same inode, attribute kept) through `install`, `add` and a reinstall from another store; uv keeps a pre-made `.venv` through `sync`, `run` and `venv`, and replaces it on `venv --clear` or a Python change. Dropbox was not checked: no account on hand.
 2. Done. The marking helper and its tests (a new folder gets marked; a folder with files never does; a folder not in a synced place never does).
 3. Done. Call it from the pnpm and uv install paths before they write, and add the output line.
-4. Projects: when a new project's suggested folder would be in a synced place, suggest a local one.
+4. Dropped (see Not doing). Projects: when a new project's suggested folder would be in a synced place, suggest a local one.
 
 ## How it is checked
 

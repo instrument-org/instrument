@@ -42,7 +42,6 @@ Each entry is the plan's title and the opening of its status.
 - [Chat stream turn-model refactor](chat-stream-turn-model-refactor.md): Proposed, not started.
 - [The user chooses where Instrument keeps files](choose-where-instrument-keeps-files.md): The step is built, as setup's first step (`9246172a7`, with the Welcome page before it from `b92123c54`).
 - [Context compaction](context-compaction.md): Phases 0 through 2 built, plus the reactive trigger from phase 4.
-- [Keep the agent's package installs out of synced folders](dependency-folders-out-of-synced-drives.md): Steps 1 to 3 are built (`dependency-folder-sync.ts`);
 - [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Two passes landed;
 - [Dependency work behind the PR queue](dependency-work-behind-the-pr-queue.md): Items 1 and 2 done, 3 to 5 partly.
 - [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner landed (`studio-drive.mjs run` over `.agents/skills/studio-chrome-devtools/scripts/studio-app.mjs`), with saved recipes beside it (`sweep-...
@@ -113,6 +112,7 @@ Each entry is the plan's title and the opening of its status.
 - [Chat surface](chat-surface.md): Landed, then partly reshaped.
 - [Chat transcript redesign](chat-transcript-redesign.md): Built as the transcript's map describes, which holds wherever it and this file differ: one card up at a time where this says a card per page, tabs only in th...
 - [Killing a degenerate stream loop](degenerate-stream-loops.md): Both changes are built.
+- [Keep the agent's package installs out of synced folders](dependency-folders-out-of-synced-drives.md): Steps 1 to 3 are built (`dependency-folder-sync.ts`);
 - [Dictation](dictation.md): Landed (`b57a3a2ca`, with mic access in Settings from `bafc2b9b5`): live dictation in the composer, the problem report, topic instructions and the question c...
 - [Document viewers](document-viewers.md): Completed.
 - [Edit a user message in place](edit-user-message-in-place.md): Built as below.

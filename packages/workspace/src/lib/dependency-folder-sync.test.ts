@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { existsSync } from "node:fs";
 import os from "node:os";
@@ -6,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { type CloudService } from "../schemas/cloud-service";
 import {
+  HOST_MARKS,
   keepOutOfSync,
-  MAC_MARKS,
-  SKIP_ATTRIBUTES,
+  markAttributes,
   type SyncMarks,
 } from "./dependency-folder-sync";
 
@@ -28,6 +29,7 @@ afterEach(() => {
 function fakeMarks(service: CloudService | undefined, marked: string[] = []) {
   const held = new Set(marked);
   const marks: SyncMarks = {
+    available: true,
     has: async (folder) => held.has(folder),
     mark: async (folder) => {
       held.add(folder);
@@ -43,12 +45,12 @@ function install() {
 }
 
 describe("keepOutOfSync", () => {
-  it("does nothing for a folder no service syncs", async () => {
-    const { marks } = fakeMarks(undefined);
-    expect(await keepOutOfSync(modules, { marks, mayWrite: true })).toBe(
-      undefined,
-    );
-    expect(existsSync(modules)).toBe(false);
+  it("marks a new folder where no service syncs, and says nothing", async () => {
+    const { held, marks } = fakeMarks(undefined);
+    const kept = await keepOutOfSync(modules, { marks, mayWrite: true });
+    expect(held.has(modules)).toBe(true);
+    install();
+    expect(await kept.finish()).toBe("");
   });
 
   it("makes and marks a new folder before the install, and says so after", async () => {
@@ -56,7 +58,7 @@ describe("keepOutOfSync", () => {
     const kept = await keepOutOfSync(modules, { marks, mayWrite: true });
     expect(held.has(modules)).toBe(true);
     install();
-    expect(await kept?.finish()).toContain(
+    expect(await kept.finish()).toContain(
       "`node_modules` is kept out of iCloud Drive",
     );
   });
@@ -67,39 +69,32 @@ describe("keepOutOfSync", () => {
     const kept = await keepOutOfSync(modules, { marks, mayWrite: true });
     expect(held.has(modules)).toBe(true);
     install();
-    expect(await kept?.finish()).toContain("kept out of Dropbox");
+    expect(await kept.finish()).toContain("kept out of Dropbox");
   });
 
-  it("never marks a folder that has files, and says how to keep it out", async () => {
+  it("never marks a folder that has files, and says nothing of it", async () => {
     install();
     const { held, marks } = fakeMarks("icloud-drive");
     const kept = await keepOutOfSync(modules, { marks, mayWrite: true });
-    expect(await kept?.finish()).toContain("delete it and install again");
+    expect(await kept.finish()).toBe("");
     expect(held.size).toBe(0);
   });
 
-  it("says nothing more for a folder already kept out", async () => {
-    install();
-    const { marks } = fakeMarks("icloud-drive", [modules]);
-    const kept = await keepOutOfSync(modules, { marks, mayWrite: true });
-    expect(await kept?.finish()).toBe("");
-  });
-
-  it("marks again a kept-out folder the install made anew", async () => {
+  it("marks again a marked folder the install made anew", async () => {
     install();
     const { held, marks } = fakeMarks("icloud-drive", [modules]);
     const kept = await keepOutOfSync(modules, { marks, mayWrite: true });
     rmSync(modules, { recursive: true });
     held.delete(modules);
     install();
-    await kept?.finish();
+    expect(await kept.finish()).toBe("");
     expect(held.has(modules)).toBe(true);
   });
 
   it("takes away the folder it made when the install wrote nothing", async () => {
     const { marks } = fakeMarks("icloud-drive");
     const kept = await keepOutOfSync(modules, { marks, mayWrite: true });
-    expect(await kept?.finish()).toBe("");
+    expect(await kept.finish()).toBe("");
     expect(existsSync(modules)).toBe(false);
   });
 
@@ -108,32 +103,44 @@ describe("keepOutOfSync", () => {
     const kept = await keepOutOfSync(modules, { marks, mayWrite: false });
     expect(existsSync(modules)).toBe(false);
     install();
-    expect(await kept?.finish()).toContain("uploads with it");
+    expect(await kept.finish()).toContain("can upload with it");
     expect(held.size).toBe(0);
   });
 
-  it("says the folder uploads for a service with nothing to mark", async () => {
-    const { held, marks } = fakeMarks("onedrive");
+  it("says the folder can upload for a service no mark is known to keep it out of", async () => {
+    const { marks } = fakeMarks("onedrive");
     const kept = await keepOutOfSync(modules, { marks, mayWrite: true });
-    expect(existsSync(modules)).toBe(false);
     install();
-    expect(await kept?.finish()).toContain(
-      "OneDrive syncs this folder, so `node_modules` uploads with it",
+    expect(await kept.finish()).toContain(
+      "OneDrive syncs this folder, so `node_modules` can upload with it",
     );
-    expect(held.size).toBe(0);
+  });
+
+  it("makes nothing where there is no mark to set", async () => {
+    const { marks } = fakeMarks("onedrive");
+    await keepOutOfSync(modules, {
+      marks: { ...marks, available: false },
+      mayWrite: true,
+    });
+    expect(existsSync(modules)).toBe(false);
   });
 
   it.runIf(process.platform === "darwin")(
-    "sets the attribute iCloud skips a folder by",
+    "sets the attributes iCloud Drive and Dropbox skip a folder by",
     async () => {
       const kept = await keepOutOfSync(modules, {
-        marks: { ...MAC_MARKS, serviceOf: async () => "icloud-drive" },
+        marks: { ...HOST_MARKS, serviceOf: async () => undefined },
         mayWrite: true,
       });
-      const attribute = SKIP_ATTRIBUTES["icloud-drive"] ?? "";
-      expect(await MAC_MARKS.has(modules, attribute)).toBe(true);
+      for (const attribute of markAttributes()) {
+        expect(
+          execFileSync("/usr/bin/xattr", ["-p", attribute, modules], {
+            encoding: "utf8",
+          }).trim(),
+        ).toBe("1");
+      }
       install();
-      await kept?.finish();
+      await kept.finish();
     },
   );
 });

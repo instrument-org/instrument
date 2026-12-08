@@ -16,45 +16,78 @@ import {
 
 /**
  * Keeps a dependency folder an install is about to make (`node_modules`,
- * `.venv`) out of the cloud service that syncs its project: tens of
- * thousands of small files that service would otherwise upload, holding up
- * every other file it syncs.
+ * `.venv`) out of cloud sync: tens of thousands of small files a service
+ * would otherwise upload, holding up every other file it syncs.
  *
- * A service that skips a folder by an extended attribute gets the folder
- * made empty and marked before the install writes into it. A folder that
- * already has files is never marked: the service would take a folder it
- * already has off the person's other devices. The install's output says
- * what happened, so the agent knows the folder syncs.
+ * The folder is made empty and marked with the extended attributes the
+ * services skip a folder by before the install writes into it, wherever it
+ * is, so a project moved into a synced folder later stays covered. A folder
+ * that already has files is never marked: a service would take a folder it
+ * already has off the person's other devices. Where a service syncs the
+ * project, the install's output says what happened, so the agent knows.
  */
 
-/** The extended attribute each service skips a folder by. */
-export const SKIP_ATTRIBUTES: Partial<Record<CloudService, string>> = {
-  // macOS 12.3 and later; undocumented by Apple.
-  "icloud-drive": "com.apple.fileprovider.ignore#P",
-  // Documented by Dropbox.
-  dropbox: "com.dropbox.ignored",
-};
+/** The attributes the services skip a folder by, as `platform` names them. */
+export function markAttributes(platform = process.platform): string[] {
+  switch (platform) {
+    case "darwin": {
+      return [
+        // iCloud Drive, macOS 12.3 and later; undocumented by Apple.
+        "com.apple.fileprovider.ignore#P",
+        // Documented by Dropbox.
+        "com.dropbox.ignored",
+      ];
+    }
+    case "linux": {
+      return ["user.com.dropbox.ignored"];
+    }
+    default: {
+      return [];
+    }
+  }
+}
+
+/** The services a mark has been seen to keep a folder out of. */
+const SKIPPED_BY = new Set<CloudService>(["dropbox", "icloud-drive"]);
 
 /** How the folder is looked at and marked, which tests replace. */
 export interface SyncMarks {
-  has: (folder: string, attribute: string) => Promise<boolean>;
-  mark: (folder: string, attribute: string) => Promise<void>;
+  /** Whether this computer has a mark to set. */
+  available: boolean;
+  has: (folder: string) => Promise<boolean>;
+  mark: (folder: string) => Promise<void>;
   serviceOf: (folder: string) => Promise<CloudService | undefined>;
 }
 
-function runXattr(args: string[]): Promise<boolean> {
+function succeeds(program: string, args: string[]): Promise<boolean> {
   return new Promise((resolve) => {
-    execFile("/usr/bin/xattr", args, { timeout: 5000 }, (error) => {
+    execFile(program, args, { timeout: 5000 }, (error) => {
       resolve(error === null);
     });
   });
 }
 
-/** The Mac's own `xattr`; every service with an attribute is a Mac one. */
-export const MAC_MARKS: SyncMarks = {
-  has: (folder, attribute) => runXattr(["-p", attribute, folder]),
-  mark: async (folder, attribute) => {
-    await runXattr(["-w", attribute, "1", folder]);
+/**
+ * This computer's marks: the Mac's own `xattr`, and on Linux `setfattr`
+ * and `getfattr` where they are installed.
+ */
+export const HOST_MARKS: SyncMarks = {
+  available: markAttributes().length > 0,
+  has: (folder) => {
+    const [first] = markAttributes();
+    if (first === undefined) {
+      return Promise.resolve(false);
+    }
+    return process.platform === "darwin"
+      ? succeeds("/usr/bin/xattr", ["-p", first, folder])
+      : succeeds("getfattr", ["-n", first, folder]);
+  },
+  mark: async (folder) => {
+    for (const attribute of markAttributes()) {
+      await (process.platform === "darwin"
+        ? succeeds("/usr/bin/xattr", ["-w", attribute, "1", folder])
+        : succeeds("setfattr", ["-n", attribute, "-v", "1", folder]));
+    }
   },
   serviceOf: findCloudService,
 };
@@ -76,9 +109,9 @@ async function entriesOf(folder: string): Promise<Entries> {
 export interface DependencyFolderGuard {
   /**
    * After the install: marks the folder again where the install replaced
-   * one that was kept out (uv makes a `.venv` anew when it rebuilds one),
-   * takes away the empty folder it made when the install wrote nothing
-   * there, and gives the line for the command's output, or "".
+   * a marked one (uv makes a `.venv` anew when it rebuilds one), takes away
+   * the empty folder it made when the install wrote nothing there, and
+   * gives the note for the command's output, or "".
    */
   finish: () => Promise<string>;
 }
@@ -102,50 +135,35 @@ export function chatMayMake(
 }
 
 /**
- * Readies `folder` for an install that may write it, when a cloud service
- * syncs the folder it is in; undefined where none does. `mayWrite` says
+ * Readies `folder` for an install that may write it. `mayWrite` says
  * whether the chat may make the folder, as the rules decide any write.
  */
 export async function keepOutOfSync(
   folder: string,
-  { marks = MAC_MARKS, mayWrite }: { marks?: SyncMarks; mayWrite: boolean },
-): Promise<DependencyFolderGuard | undefined> {
-  const service = await marks.serviceOf(path.dirname(folder));
-  if (service === undefined) {
-    return undefined;
-  }
-  const attribute = SKIP_ATTRIBUTES[service];
-  const name = path.basename(folder);
-  const serviceName = CLOUD_SERVICE_NAMES[service];
-  const before = await entriesOf(folder);
-
-  if (attribute === undefined) {
-    return {
-      finish: async () =>
-        (await entriesOf(folder)) === "files"
-          ? systemNote`
-              ${serviceName} syncs this folder, so \`${name}\` uploads with it. Install, build and run from a copy in your work folder instead.
-            `
-          : "",
-    };
-  }
-
+  { marks = HOST_MARKS, mayWrite }: { marks?: SyncMarks; mayWrite: boolean },
+): Promise<DependencyFolderGuard> {
+  const [service, before] = await Promise.all([
+    marks.serviceOf(path.dirname(folder)),
+    entriesOf(folder),
+  ]);
   let made = false;
-  let keptOut = false;
-  if (before === "missing" && mayWrite) {
-    try {
-      await mkdir(folder);
-      made = true;
-    } catch {
-      // The install makes it, unmarked, and the line below says so.
+  let marked = false;
+  if (marks.available) {
+    if (before === "missing" && mayWrite) {
+      try {
+        await mkdir(folder);
+        made = true;
+      } catch {
+        // The install makes it, unmarked.
+      }
+    }
+    if (made || before === "empty") {
+      await marks.mark(folder);
+      marked = true;
     }
   }
-  if (made || before === "empty") {
-    await marks.mark(folder, attribute);
-    keptOut = true;
-  }
   const markedBefore =
-    keptOut || (before === "files" && (await marks.has(folder, attribute)));
+    marked || (before === "files" && (await marks.has(folder)));
 
   return {
     finish: async () => {
@@ -157,22 +175,22 @@ export async function keepOutOfSync(
       if (after !== "files") {
         return "";
       }
-      if (markedBefore) {
-        if (!(await marks.has(folder, attribute))) {
-          await marks.mark(folder, attribute);
-        }
-        return keptOut
-          ? systemNote`
-              \`${name}\` is kept out of ${serviceName}, which syncs this folder.
-            `
-          : "";
+      if (markedBefore && !(await marks.has(folder))) {
+        await marks.mark(folder);
       }
-      return before === "files"
+      // A folder with files before the install was synced or kept out
+      // before this command, so there is nothing new to say of it.
+      if (service === undefined || before === "files") {
+        return "";
+      }
+      const name = path.basename(folder);
+      const serviceName = CLOUD_SERVICE_NAMES[service];
+      return marked && SKIPPED_BY.has(service)
         ? systemNote`
-            \`${name}\` here syncs with ${serviceName}. To keep it out, delete it and install again.
+            \`${name}\` is kept out of ${serviceName}, which syncs this folder.
           `
         : systemNote`
-            ${serviceName} syncs this folder, so \`${name}\` uploads with it. Install, build and run from a copy in your work folder instead.
+            ${serviceName} syncs this folder, so \`${name}\` can upload with it. Install, build and run from a copy in your work folder instead.
           `;
     },
   };

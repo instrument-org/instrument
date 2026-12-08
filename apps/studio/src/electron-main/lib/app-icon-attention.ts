@@ -1,8 +1,8 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import {
+  chatAskStatesOf,
   type ChatId,
-  listChats,
   openAsks,
   recordChanges,
 } from "@instrument-org/workspace/electron";
@@ -19,15 +19,20 @@ import { cardToAnswer } from "./agent-completion-notifications";
  * chat waits on such a card, the icon wears a badge: their count in the
  * Dock, a dot over the taskbar button on Windows. Linux desktops draw no
  * badge Electron can reach, so there it only flashes.
+ *
+ * Only a card raised since the app started counts. One already up at
+ * launch was left from an earlier run, often weeks old and never to be
+ * answered; the chat still shows it, but it does not need the person now.
  */
 
 const SUBSCRIPTION_RETRY_DELAY_MS = 1000;
 
 /**
- * Which chats wait on a card this computer can answer, by the card each
- * waits on, and which cards have already had the icon's attention.
+ * Which chats wait on a card this computer can answer, raised at or after
+ * `since`, by the card each waits on, and which cards have already had the
+ * icon's attention.
  */
-export function createWaitingChats() {
+export function createWaitingChats({ since }: { since: number }) {
   const waiting = new Map<ChatId, string>();
   const seen = new Set<string>();
   return {
@@ -35,21 +40,21 @@ export function createWaitingChats() {
       return waiting.size;
     },
     /**
-     * Notes the card a chat waits on now, none once it waits on nothing:
-     * true when it is a card not noted before, which `quiet` notes without
-     * calling for attention (the cards already up as the app starts).
+     * Notes the card a chat waits on now, none once it waits on nothing or
+     * only on a card raised before `since`: true when it is a card not
+     * noted before, which calls for attention.
      */
-    note(id: ChatId, askId: string | undefined, { quiet = false } = {}) {
-      if (askId === undefined) {
+    note(id: ChatId, card: { askedAt: Date; id: string } | undefined) {
+      if (card === undefined || card.askedAt.getTime() < since) {
         waiting.delete(id);
         return false;
       }
-      waiting.set(id, askId);
-      if (seen.has(askId)) {
+      waiting.set(id, card.id);
+      if (seen.has(card.id)) {
         return false;
       }
-      seen.add(askId);
-      return !quiet;
+      seen.add(card.id);
+      return true;
     },
   };
 }
@@ -64,7 +69,8 @@ export function startAppIconAttention({
     return;
   }
   const preferences = getWorkspacePreferences();
-  const chats = createWaitingChats();
+  const since = Date.now();
+  const chats = createWaitingChats({ since });
 
   const showBadge = () => {
     const count = preferences.get("appIconBadge") ? chats.count : 0;
@@ -91,22 +97,20 @@ export function startAppIconAttention({
     }
   };
 
-  const readChat = async (id: ChatId, { quiet = false } = {}) => {
-    const asks = await openAsks(id).catch((error: unknown) => {
+  const readChat = async (id: ChatId) => {
+    const card = await cardRaisedSince(id, since).catch((error: unknown) => {
       logger
         .scope("appIconAttention")
         .warn("Failed to read the chat's cards", error);
       return undefined;
     });
     // A chat that can't be read, a removed one among them, waits on nothing.
-    if (chats.note(id, asks && cardToAnswer(asks)?.id, { quiet })) {
+    if (chats.note(id, card)) {
       callForAttention();
     }
   };
 
   async function watch() {
-    // Subscribed before the first read, so a card that opens during it is
-    // read again after.
     const changes = recordChanges(undefined, {
       // A card and its answers are session records; a question is in the
       // transcript, written once its call is.
@@ -117,12 +121,6 @@ export function startAppIconAttention({
       live: false,
     });
     try {
-      for (const chat of await listChats()) {
-        if (chat.status === "waiting") {
-          await readChat(chat.id, { quiet: true });
-        }
-      }
-      showBadge();
       for await (const batch of changes) {
         for (const id of new Set(batch.map((change) => change.id))) {
           await readChat(id);
@@ -161,6 +159,24 @@ export function startAppIconAttention({
       );
     });
   }
+}
+
+/**
+ * The first card this computer can answer among the chat's raised at or
+ * after `since`. The chat's digest, kept beside the chat list's, says
+ * whether one is up at all, so a change to a chat with none reads no more
+ * of its records.
+ */
+async function cardRaisedSince(id: ChatId, since: number) {
+  const raised = (await chatAskStatesOf(id)).some(
+    ({ ask, live }) => live && ask.askedAt.getTime() >= since,
+  );
+  if (!raised) {
+    return undefined;
+  }
+  return cardToAnswer(
+    (await openAsks(id)).filter((ask) => ask.askedAt.getTime() >= since),
+  );
 }
 
 /** Puts the dot over a window's taskbar button while chats wait, and takes it off after. */

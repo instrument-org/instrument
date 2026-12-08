@@ -2,6 +2,7 @@
 import { isCounting, settled } from "./render-count";
 import { stage } from "@/client/components/transcript/stage/stage";
 import { AppWindow } from "@/client/components/window/app-window";
+import { clearKeptState } from "@/client/lib/kept-state";
 import { initStudioDrive } from "@/client/lib/studio-drive";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
@@ -29,6 +30,9 @@ export async function renderAppWindow() {
     configurable: true,
     value: { getFilePath: () => "", homeDir: "/Users/sam", windowType: "app" },
   });
+  // The setup clears what is kept while the last test's window is still up,
+  // which unmounts only as this test starts: clear again with it gone.
+  clearKeptState();
   MotionGlobalConfig.skipAnimations = true;
   stage.setRate(0);
   // The cache outlives a test: start from only what this one puts there.

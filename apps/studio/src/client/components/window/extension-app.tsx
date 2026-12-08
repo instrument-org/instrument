@@ -272,8 +272,8 @@ function WaitingMark() {
 /**
  * The card for an extension whose desktop app refuses this browser, in the
  * words of its button's popover (`ConnectDesktopApp`): Connect opens the app
- * with the steps beside it and waits until it takes this browser, and Use
- * without the app leaves the extension to be signed in to on its own. Where
+ * with the steps beside it and waits until it takes this browser, and Sign in
+ * instead leaves the extension to be signed in to on its own. Where
  * the app has no screen for adding a browser (Linux), the way to sign in
  * from the extension.
  */
@@ -341,7 +341,7 @@ function ConnectDesktopAppCard({ extension }: { extension: BrowserExtension }) {
             }}
             type="button"
           >
-            Use without the app
+            Sign in instead
           </button>
           <Button onClick={connect} size="sm" variant="brand">
             Connect

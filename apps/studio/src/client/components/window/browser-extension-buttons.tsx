@@ -160,7 +160,7 @@ export function BrowserExtensionButtons({
   }>(null);
   const [noticeId, setNoticeId] = useState<null | string>(null);
   // Extensions let through to their own button while the list still reads
-  // them as refused, after Use without the app.
+  // them as refused, after Sign in instead.
   const passing = useRef(new Set<string>());
   const pointStyle = useWindowPointStyle(buttonMenu ?? { x: 0, y: 0 });
   useCloseOnWindowBlur(buttonMenu !== null, () => {

@@ -1237,7 +1237,11 @@ export function ComputerPage({
               onSortKey={(key) => {
                 sortBy(
                   key === shown.sort.key
-                    ? shown.sort
+                    ? {
+                        direction:
+                          shown.sort.direction === "asc" ? "desc" : "asc",
+                        key,
+                      }
                     : {
                         direction:
                           SORT_BY.find((option) => option.key === key)
@@ -1246,8 +1250,7 @@ export function ComputerPage({
                       },
                 );
               }}
-              // Grouped, the groups are the order, as in the toolbar's menu.
-              {...(shown.group === null ? { sort: shown.sort } : {})}
+              sort={shown.sort}
             />
           </ContextMenu>
           {currentListing?.appFoldersLocked && <ICloudAccessBanner />}

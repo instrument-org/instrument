@@ -18,7 +18,7 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | `omnibar.js` | The toolbar row over a page, file or folder: the address field, its suggestions, and the framed controls around it |
 | `files.js` | Files as a side: its bar, places, the four views, sort and kind menus, and a file alone in its tab |
 | `browser.js` | Pages as a side: the tab strip, the bookmarks bar, the web's start, the Bookmarks page, the star's card and the page's menu |
-| `places.js` | Apps and the release notes as page bodies, and the command menu's rows |
+| `places.js` | Apps, Help, What's new and Extensions as page bodies, Apps' rows, and the command menu's rows |
 | `compose.js` | Around the composer: chips, the model trigger, its problem row, the note over the composer, and the + menu |
 | `picker.js` | The model picker |
 | `overlays.js` | Menus, popovers, dialogs, sheets, toasts, the command menu, a status card, Send feedback |
@@ -104,8 +104,9 @@ Measured 2026-11-29 off tg-page-alone, tg-page-bar, tg-pages-strip-no-sidebar, t
 | `bookmarksBar({ items })` | The bar under the toolbar: Apps, Chats, Files, then bookmarks and All Bookmarks |
 | `webStart({ recent })`, `bookmarksPage({ rows })` | A tab with no page, and the Bookmarks page, each a `body` for pageSide |
 | `starCard({ name, folder, left, top })`, `pageMenu({ left, top, bookmarks })` | The star's card, and the toolbar's ⋮ menu (`bookmarks` opens its submenu) |
-| `appsPlace({ connected, yours })`, `releaseNotes({ versions, yours, ready, fresh })` | Apps and What's new as page bodies |
-| `glyphButton(label, { small })`, `cmdRow(icon, label, keys, { on, h })` | The white button with the mark and a verb; a command menu row |
+| `appsPlace({ columns, ai, yours, ready, more, shelves, connected, focus })`, `helpPlace({ version, status, ask, cards, versions })`, `releaseNotes({ versions, yours, ready, fresh })`, `extensionsPlace({ rows, blocking })` | Apps, Help, What's new (inside Help's tab) and Extensions as page bodies. Measured 2026-12-08 off apps and help |
+| `appRow(mark, name, line, { end, last })`, `appPlate(mark)`, `appColumns(rows, columns)`, `shelfHead(label, all)`, `rowPill(label)`, `iconPile(marks)` | Apps' pieces: a row, an icon on its plate, rows down columns, a list's heading, Open or Set up, the pile for "n more" |
+| `cmdRow(icon, label, keys, { on, where, time })` | A command menu row |
 
 ## Overlays, Settings, controls (`overlays.js`, `settings.js`, `controls.js`)
 
@@ -117,7 +118,7 @@ Pass these as `appWindow`'s `over`, placed in the window's pixels.
 | `popover(inner, { left, top, w, p })`, `statusCard(title, line)` | A popover card; the card a warning pill opens |
 | `dialog({ title, line, body, buttons, close, w })`, `sheet(inner, { w, h })`, `scrim(inner)` | A dialog over the dimmed window, a bare sheet, the dimmed ground |
 | `toast(title, { line, action, keys, icon, stack })` | A toast at the window's bottom left, over the sidebar: a round pill, or a card with `line` and its button under the words |
-| `commandMenu({ q, rows })` | ⌘K over the window: Recent chats, This chat, then New Tab Group, New Tab and Settings under a line; `rows` takes `"rule"` for a line |
+| `commandMenu({ q, rows, top })` | ⌘K over the window, 512px, the list cut off at 448px: Recent chats, This chat, then New Tab Group, New Tab and Settings under a line; `rows` takes `"rule"` for a line. Measured 2026-12-08 off tg-cmdk |
 | `feedbackDialog({ comment, items, picked, preview })` | Send feedback as built |
 | `settingsSide({ on, body, dev, search, extra, toggle, panel })` | Settings as a side, passed as appWindow's `body`: the row naming the page `on`, the search and the pages in ruled groups, and `body` from `settingsGeneral({ notify })`, `settingsProviders({ signedIn, connected, plan, email })`, `settingsPermissions({ answers })`, `settingsMemory()`, or a proposal's own `settingsHead(title) + settingsSection(label, settingsCard([settingsRow(...)]))` |
 | `settingsHead(title, line)`, `settingsSection(label, inner, { right, tight })`, `settingsCard(rows, { divided, apart })`, `settingsRow({ title, line, icon, tile, end, top, divided })`, `zoomStepper` | Settings' pieces |

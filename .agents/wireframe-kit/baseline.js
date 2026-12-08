@@ -178,13 +178,33 @@ const pageStates = [
   },
   {
     title: "Apps",
-    note: "Apps as a page in a tab, opened from the side panel's Apps heading or the bookmarks bar.",
-    body: appWindow({ body: pageSide({ tabs: [{ apps: true }], toggle: true, body: appsPlace(), field: { chip: `<i class="ph ph-shapes text-[14px]"></i>Apps` } }) }),
+    note: "Apps as a tab of the group beside the side panel: the search leads, two across, and the Ready to set up card on its own ground.",
+    measure: "apps",
+    body: appWindow({
+      sidebar: sidebar({ groups: [{ title: "Apps", line: "All", tab: { apps: true } }], up: 0 }),
+      body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { apps: true, title: "Apps" }], active: 1, toggle: true, body: appsPlace(), field: { chip: `<i class="ph ph-shapes text-[14px]"></i>Apps` } }),
+      panel: sidePanel(),
+    }),
+  },
+  {
+    title: "Help",
+    note: "Help as a tab of the group: ask about the app, reach the team, and the latest release notes as cards.",
+    measure: "help",
+    body: appWindow({
+      sidebar: sidebar({ groups: [{ title: "Help", line: "Version 3.0.4", tab: { icon: `<i class="ph ph-question text-[15px]"></i>` } }], up: 0 }),
+      body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], active: 1, toggle: true, body: helpPlace(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help` } }),
+      panel: sidePanel(),
+    }),
   },
   {
     title: "What's new",
-    note: "The release notes as a page in a tab.",
-    body: appWindow({ body: pageSide({ tabs: [{ notes: true }], toggle: true, body: releaseNotes(), field: { chip: `<i class="ph ph-file-text text-[14px]"></i>What's new` } }) }),
+    note: "The release notes, a page inside Help's tab.",
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], active: 1, toggle: true, body: releaseNotes(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help › What’s new` } }) }),
+  },
+  {
+    title: "Extensions",
+    note: "Extensions as a tab: ad blocking built in, then each extension with its pin and switch.",
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Extensions", icon: `<i class="ph ph-puzzle-piece text-[15px]"></i>` }], active: 1, toggle: true, body: extensionsPlace(), field: { chip: `<i class="ph ph-puzzle-piece text-[14px]"></i>Extensions` } }) }),
   },
 ];
 
@@ -227,6 +247,12 @@ const states = [
         dialog({ title: "Delete this chat?", line: "This chat and the tasks it started move to your Trash, where you can restore them. Files they saved to your own folders stay where they are.", buttons: button("Cancel", { tone: "outline" }) + button("Delete", { tone: "destructive" }) }) +
         toast("Archived", { action: "Undo", keys: "⌘Z" }),
     }),
+  },
+  {
+    title: "Command menu",
+    note: "⌘K over the chat: recent chats, what this chat offers, then the window's commands, the list cut off where it scrolls.",
+    measure: "tg-cmdk",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ title: PRICING_TITLE, project: "Pricing", body: pricing(2) }), over: commandMenu() }),
   },
   {
     title: "Task working",

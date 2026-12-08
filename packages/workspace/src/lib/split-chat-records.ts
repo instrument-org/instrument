@@ -24,7 +24,6 @@ import { DEVICE_ID_PATTERN } from "./records/device-id";
 import { COPY_SUFFIXES, parseRecordFileName } from "./records/file-names";
 import { rewriteStoredPaths } from "./rewrite-stored-paths";
 import { workspaceLayout } from "./workspace-layout";
-import { upgradeLeftoversDir } from "./upgrade-leftovers";
 
 // The names earlier builds used, spelled out rather than built from the
 // current ones: they are what is on disk from before.
@@ -107,7 +106,7 @@ export interface ChatRecordsSplit {
  * rest). A `tasks/` folder an earlier
  * build left in a chat goes to the work folder with the rest, but for each
  * old task's own records, which are set aside with what the migrations kept
- * (`upgradeLeftoversDir`).
+ * (`setAsideDir`).
  *
  * Each entry is renamed (copied, then removed, across volumes, and retried
  * for a moment on Windows) only where its new place is free; a folder whose
@@ -169,7 +168,7 @@ export function splitChatRecords({
     splitOne({
       ...folder,
       setAsideDir: path.join(
-        upgradeLeftoversDir(machineDir),
+        layout.setAsideDir,
         TASK_RECORDS_SET_ASIDE_DIR_NAME,
         folder.name,
       ),

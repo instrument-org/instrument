@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { moveLegacyOutputsToFiles } from "./legacy-outputs";
 import { legacyTaskRecordsDir } from "./migrate-legacy-tasks";
-import { upgradeLeftoversDir } from "./upgrade-leftovers";
 import { movedOutputOf } from "./moved-outputs";
+import { upgradeLeftoversDir } from "./upgrade-leftovers";
 import { workspaceLayout } from "./workspace-layout";
 
 let base: string;
@@ -43,10 +43,7 @@ function convertedChat(
   });
   if (name !== undefined) {
     write(
-      path.join(
-        legacyTaskRecordsDir(upgradeLeftoversDir(machineDir), chatId),
-        "settings.json",
-      ),
+      path.join(legacyTaskRecordsDir(rootDir, chatId), "settings.json"),
       JSON.stringify({ name }),
     );
   }
@@ -73,6 +70,23 @@ function move() {
 }
 
 describe("moveLegacyOutputsToFiles", () => {
+  it("finds a task's records the copier moved into the machine folder", () => {
+    convertedChat("squares", undefined, { "output/squares.pdf": "pdf" });
+    write(
+      path.join(
+        upgradeLeftoversDir(machineDir),
+        "task-records",
+        "squares",
+        "settings.json",
+      ),
+      JSON.stringify({ name: "Squares" }),
+    );
+
+    move();
+
+    expect(listed(filesDir)).toEqual(["Squares", "Squares/squares.pdf"]);
+  });
+
   it("moves a 1.x task's output into a Files folder named for its chat", () => {
     convertedChat("squares", "Red and blue squares PDF", {
       "output/charts/one.png": "1",

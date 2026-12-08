@@ -259,7 +259,7 @@ function upgradeWorkspaceDatabase(rootDir: string) {
  */
 function nameChatDatabases(rootDir: string) {
   try {
-    reportChatRecords(renameChatDatabases(rootDir, workspaceMachineDir()));
+    reportChatRecords(renameChatDatabases(rootDir));
   } catch (error) {
     captureServerException(error);
   }

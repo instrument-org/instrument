@@ -23,7 +23,6 @@ import {
 import { readJsonRecordSync, updateJsonRecordSync } from "./json-record-file";
 import { type LayoutMarkStore, WORKSPACE_LAYOUT_VERSION } from "./layout-marks";
 import { moveLegacyOutputsToFiles } from "./legacy-outputs";
-import { upgradeLeftoversDir } from "./upgrade-leftovers";
 import {
   type AppFoldersMove,
   moveAppFoldersIntoDataDir,
@@ -177,13 +176,9 @@ export async function migrateWorkspaceLayout({
   }
 
   const movedIn = moveAppFoldersIntoDataDir({ machineDir, rootDir });
-  const named = renameChatDatabases(rootDir, machineDir);
+  const named = renameChatDatabases(rootDir);
   const normalized: ChatRecordsSplit = { done: [], failed: 0 };
-  const removedBrowserProfileCloneCount = normalizeTasks(
-    rootDir,
-    machineDir,
-    normalized,
-  );
+  const removedBrowserProfileCloneCount = normalizeTasks(rootDir, normalized);
   // After the task sweep, so each task an earlier version ran is in its
   // current shape when it is made into a chat.
   const legacyTasks = await migrateLegacyTasks(rootDir, machineDir, device);
@@ -393,8 +388,7 @@ function migrateLegacyProjectsDir(
  * What 1.x left in the workspace's top-level `projects/` once its tasks
  * moved to `tasks/` and its projects became this build's projects (a file beside them, a
  * task copy whose id another task had), set aside with the projects already
- * in the leftovers' `projects/` (`upgradeLeftoversDir`), and the folder
- * removed once empty.
+ * in `.instrument/.pre-chats/projects/`, and the folder removed once empty.
  * The top level becomes the person's folder, and the output folder once
  * the workspace moves, so it keeps none of 1.x's. An entry whose name is
  * taken there goes beside it under a numbered name; a project still waiting
@@ -415,7 +409,7 @@ function setAsideLegacyProjectsDir({
     return move;
   }
   const asideDir = path.join(
-    upgradeLeftoversDir(machineDir),
+    workspaceLayout(rootDir).setAsideDir,
     LEGACY_TASKS_DIR_NAME,
   );
   const names = fs
@@ -569,14 +563,11 @@ function normalizeTaskPrivateFiles({
  * needs before it is read, and nothing else settles one left opening an empty
  * store. What it reads and renames is in the workspace's own `.instrument/`
  * alone, every path below a chat's record folder, the window's, or
- * the machine folder's leftovers, so the person's own folders are never reached. A record
+ * `.pre-chats/`, so the person's own folders are never reached. A record
  * folder, a folder's own `.instrument/`, or `chats/` itself that is a link is
  * left as it is rather than followed out of there.
  */
-export function renameChatDatabases(
-  rootDir: string,
-  machineDir: string,
-): ChatRecordsSplit {
+export function renameChatDatabases(rootDir: string): ChatRecordsSplit {
   const named: ChatRecordsSplit = { done: [], failed: 0 };
   const layout = workspaceLayout(rootDir);
   const chats = isDirectorySync(layout.chatsDir)
@@ -591,7 +582,7 @@ export function renameChatDatabases(
     const name = path.basename(folder);
     renameChatDatabase({
       asideDir: path.join(
-        upgradeLeftoversDir(machineDir),
+        layout.setAsideDir,
         EMPTY_STORES_SET_ASIDE_DIR_NAME,
         name,
       ),
@@ -748,16 +739,12 @@ function sessionsHeld(sessions: boolean | undefined): string {
 }
 
 // Normalizes every task folder to the current layout.
-function normalizeTasks(
-  rootDir: string,
-  machineDir: string,
-  normalized: ChatRecordsSplit,
-) {
+function normalizeTasks(rootDir: string, normalized: ChatRecordsSplit) {
   const tasksDir = path.join(rootDir, TASKS_DIR_NAME);
   if (!fs.existsSync(tasksDir)) {
     return 0;
   }
-  const setAsideDir = upgradeLeftoversDir(machineDir);
+  const { setAsideDir } = workspaceLayout(rootDir);
   let removedBrowserProfileCloneCount = 0;
   for (const entry of fs.readdirSync(tasksDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) {

@@ -60,20 +60,6 @@ function exists(...segments: string[]): boolean {
   return fs.existsSync(path.join(rootDir, ...segments));
 }
 
-/** Whether the machine folder's leftovers have the path. */
-function inLeftovers(...segments: string[]): boolean {
-  return fs.existsSync(
-    path.join(machineDir, "1.x-upgrade-leftovers", ...segments),
-  );
-}
-
-function readLeftover(...segments: string[]): string {
-  return fs.readFileSync(
-    path.join(machineDir, "1.x-upgrade-leftovers", ...segments),
-    "utf8",
-  );
-}
-
 function read(...segments: string[]): string {
   return fs.readFileSync(path.join(rootDir, ...segments), "utf8");
 }
@@ -122,7 +108,7 @@ function sessionKeys(...segments: string[]): string[] {
 function asideFiles(id: string) {
   return fs
     .readdirSync(
-      path.join(machineDir, "1.x-upgrade-leftovers", EMPTY_STORES, id),
+      path.join(rootDir, ".instrument", ".pre-chats", EMPTY_STORES, id),
     )
     .toSorted();
 }
@@ -250,10 +236,9 @@ describe("migrateWorkspaceLayout", () => {
   // from. Neither is the whole record on its own.
   describe("a task's 1.x settings file beside the one it opens", () => {
     function settingsAside(...segments: string[]): Record<string, unknown> {
-      return JSON.parse(readLeftover("task-settings", ...segments)) as Record<
-        string,
-        unknown
-      >;
+      return JSON.parse(
+        read(".instrument", ".pre-chats", "task-settings", ...segments),
+      ) as Record<string, unknown>;
     }
 
     it("fills in what the task's own does not hold and sets 1.x's aside", async () => {
@@ -267,7 +252,7 @@ describe("migrateWorkspaceLayout", () => {
 
       expect(result.chatRecords.failed).toBe(0);
       expect(result.chatRecords.done).toContain(
-        `abc: took createdAt, projectId from ${path.join(rootDir, "tasks", "abc", "instrument.json")} into ${path.join(rootDir, "tasks", "abc", ".instrument", "settings.json")}, and set it aside in ${path.join(machineDir, "1.x-upgrade-leftovers", "task-settings", "abc", "instrument.json")}`,
+        `abc: took createdAt, projectId from ${path.join(rootDir, "tasks", "abc", "instrument.json")} into ${path.join(rootDir, "tasks", "abc", ".instrument", "settings.json")}, and set it aside in ${path.join(rootDir, ".instrument", ".pre-chats", "task-settings", "abc", "instrument.json")}`,
       );
       // The title the task has now is the one it keeps, and the rest of what
       // 1.x recorded is beside it rather than in a file nothing reads.
@@ -287,8 +272,9 @@ describe("migrateWorkspaceLayout", () => {
       expect(
         fs.readdirSync(
           path.join(
-            machineDir,
-            "1.x-upgrade-leftovers",
+            rootDir,
+            ".instrument",
+            ".pre-chats",
             "task-settings",
             "abc",
           ),
@@ -311,7 +297,7 @@ describe("migrateWorkspaceLayout", () => {
       );
       expect(read("tasks", "abc", "settings.json")).toBe("{ not json");
       expect(readSettings("abc").name).toBe("Abc");
-      expect(inLeftovers("task-settings")).toBe(false);
+      expect(exists(".instrument", ".pre-chats", "task-settings")).toBe(false);
     });
   });
 
@@ -460,7 +446,7 @@ describe("migrateWorkspaceLayout", () => {
 
       expect(result.chatRecords.failed).toBe(0);
       expect(result.chatRecords.done).toContain(
-        `abc: set aside ${path.join(privateDirOf("abc"), "task.db")}, which held no sessions, in ${path.join(machineDir, "1.x-upgrade-leftovers", EMPTY_STORES, "abc")}, and took the sessions.db beside it`,
+        `abc: set aside ${path.join(privateDirOf("abc"), "task.db")}, which held no sessions, in ${path.join(rootDir, ".instrument", ".pre-chats", EMPTY_STORES, "abc")}, and took the sessions.db beside it`,
       );
       expect(read1xMigrationSaw).toEqual([SESSION_KEY]);
       expect(sessionKeys("tasks", "abc", ".instrument", "task.db")).toEqual([
@@ -475,7 +461,9 @@ describe("migrateWorkspaceLayout", () => {
         SESSION_KEY,
       ]);
       expect(asideFiles("abc")).toEqual(["task.db"]);
-      expect(inLeftovers(EMPTY_STORES, "abc-2")).toBe(false);
+      expect(exists(".instrument", ".pre-chats", EMPTY_STORES, "abc-2")).toBe(
+        false,
+      );
     });
 
     it("leaves both databases alone where each holds sessions", async () => {
@@ -498,7 +486,7 @@ describe("migrateWorkspaceLayout", () => {
       expect(sessionKeys("tasks", "abc", ".instrument", "sessions.db")).toEqual(
         [OTHER_SESSION_KEY],
       );
-      expect(inLeftovers(EMPTY_STORES)).toBe(false);
+      expect(exists(".instrument", ".pre-chats", EMPTY_STORES)).toBe(false);
     });
   });
 
@@ -528,9 +516,16 @@ describe("migrateWorkspaceLayout", () => {
     // out of the workspace's top level
     expect(read("tasks", "abc", ".instrument", "task.db")).toBe("current-db");
     expect(exists("projects")).toBe(false);
-    expect(readLeftover("projects", "abc", ".instrument", "sessions.db")).toBe(
-      "legacy-db",
-    );
+    expect(
+      read(
+        ".instrument",
+        ".pre-chats",
+        "projects",
+        "abc",
+        ".instrument",
+        "sessions.db",
+      ),
+    ).toBe("legacy-db");
   });
 
   it("runs the legacy projects/ move at most once (mark gated)", async () => {
@@ -583,11 +578,11 @@ describe("migrateWorkspaceLayout", () => {
     fs.writeFileSync(path.join(rootDir, "projects", "notes.txt"), "mine");
     fs.writeFileSync(path.join(rootDir, "projects", "desktop.ini"), "");
     // One already set aside under the same name.
-    fs.mkdirSync(path.join(machineDir, "1.x-upgrade-leftovers", "projects"), {
+    fs.mkdirSync(path.join(rootDir, ".instrument", ".pre-chats", "projects"), {
       recursive: true,
     });
     fs.writeFileSync(
-      path.join(machineDir, "1.x-upgrade-leftovers", "projects", "notes.txt"),
+      path.join(rootDir, ".instrument", ".pre-chats", "projects", "notes.txt"),
       "earlier",
     );
 
@@ -602,10 +597,14 @@ describe("migrateWorkspaceLayout", () => {
     ).toEqual(["Waiting"]);
     expect(
       fs
-        .readdirSync(path.join(machineDir, "1.x-upgrade-leftovers", "projects"))
+        .readdirSync(
+          path.join(rootDir, ".instrument", ".pre-chats", "projects"),
+        )
         .toSorted(),
     ).toEqual(["desktop.ini", "notes.txt", "notes.txt-2"]);
-    expect(readLeftover("projects", "notes.txt-2")).toBe("mine");
+    expect(read(".instrument", ".pre-chats", "projects", "notes.txt-2")).toBe(
+      "mine",
+    );
     expect(marks.layoutVersion).toBeDefined();
 
     // Once the 1.x project is a project, the folder empties and goes.
@@ -628,7 +627,7 @@ describe("migrateWorkspaceLayout", () => {
 
     expect(read("Projects", "Garden", "AGENTS.md")).toBe("Water on Sundays.\n");
     expect(exists(".instrument", "1x-projects")).toBe(false);
-    expect(inLeftovers("projects")).toBe(false);
+    expect(exists(".instrument", ".pre-chats", "projects")).toBe(false);
   });
 
   it("leaves the runnable package at the task root", async () => {
@@ -823,7 +822,7 @@ describe("migrateWorkspaceLayout", () => {
       expect(
         sessionKeys(".instrument", "chats", "2026-10-01-chat", "chat.db"),
       ).toEqual([SESSION_KEY]);
-      expect(inLeftovers(EMPTY_STORES)).toBe(false);
+      expect(exists(".instrument", ".pre-chats", EMPTY_STORES)).toBe(false);
     });
 
     // The shape a real install was found in: a build opened the chat before
@@ -844,7 +843,7 @@ describe("migrateWorkspaceLayout", () => {
 
       expect(result.chatRecords.failed).toBe(0);
       expect(result.chatRecords.done).toContain(
-        `2026-10-12-chat: set aside ${path.join(privateDirOf("2026-10-12-chat"), "chat.db")}, which held no sessions, in ${path.join(machineDir, "1.x-upgrade-leftovers", EMPTY_STORES, "2026-10-12-chat")}, and took the task.db beside it`,
+        `2026-10-12-chat: set aside ${path.join(privateDirOf("2026-10-12-chat"), "chat.db")}, which held no sessions, in ${path.join(rootDir, ".instrument", ".pre-chats", EMPTY_STORES, "2026-10-12-chat")}, and took the task.db beside it`,
       );
       // The chat's own store under the name the chat opens, its write-ahead
       // log with it, and the empty one set aside with its own, where a
@@ -868,7 +867,9 @@ describe("migrateWorkspaceLayout", () => {
         "chat.db-wal",
       ]);
       expect(asideFiles("2026-10-12-chat")).toEqual(["chat.db", "chat.db-wal"]);
-      expect(inLeftovers(EMPTY_STORES, "2026-10-12-chat-2")).toBe(false);
+      expect(
+        exists(".instrument", ".pre-chats", EMPTY_STORES, "2026-10-12-chat-2"),
+      ).toBe(false);
     });
 
     // The same shadowing in a chat a split already reached: the empty store
@@ -927,7 +928,7 @@ describe("migrateWorkspaceLayout", () => {
           "task.db",
         ),
       ).toEqual([OTHER_SESSION_KEY]);
-      expect(inLeftovers(EMPTY_STORES)).toBe(false);
+      expect(exists(".instrument", ".pre-chats", EMPTY_STORES)).toBe(false);
     });
 
     // A chat the 1.x migration staged and could not finish holds the task's
@@ -996,7 +997,7 @@ describe("migrateWorkspaceLayout", () => {
       it("gives the chat the database holding its conversation, with no marks and no sweep", () => {
         writePickedFolderChat("2026-10-12-chat");
 
-        const named = renameChatDatabases(rootDir, machineDir);
+        const named = renameChatDatabases(rootDir);
 
         expect(named.failed).toBe(0);
         // Where the chat opens it, rather than in the `.instrument/` the
@@ -1015,10 +1016,7 @@ describe("migrateWorkspaceLayout", () => {
         // and nothing marks this one as swept.
         expect(marks).toEqual({});
 
-        expect(renameChatDatabases(rootDir, machineDir)).toEqual({
-          done: [],
-          failed: 0,
-        });
+        expect(renameChatDatabases(rootDir)).toEqual({ done: [], failed: 0 });
         expect(
           sessionKeys(".instrument", "chats", "2026-10-12-chat", "chat.db"),
         ).toEqual([SESSION_KEY]);
@@ -1050,7 +1048,7 @@ describe("migrateWorkspaceLayout", () => {
             path.join(rootDir, ".instrument", "window"),
           );
 
-          expect(renameChatDatabases(rootDir, machineDir)).toEqual({
+          expect(renameChatDatabases(rootDir)).toEqual({
             done: [],
             failed: 0,
           });
@@ -1095,7 +1093,9 @@ describe("migrateWorkspaceLayout", () => {
         false,
       );
       expect(
-        readLeftover(
+        read(
+          ".instrument",
+          ".pre-chats",
           "chat-task-records",
           "2026-10-01-chat",
           "2026-10-01-fork",

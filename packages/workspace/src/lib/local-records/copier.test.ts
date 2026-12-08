@@ -786,7 +786,9 @@ describe("the copier, through main's client", () => {
   });
 
   it("sends a file of this device's that main wrote plainly, with nothing said", async () => {
-    const { client } = copierAndClient({ watch: true });
+    // The system's file watch can miss a write made as it starts, which
+    // the copier's pass over the local copy covers, so either sends it.
+    const { client } = copierAndClient({ passEveryMs: 250, watch: true });
     await client.lookedOnce();
 
     const own = path.join(client.localDir, DEVICE_A, "tab-groups.json");
@@ -798,14 +800,12 @@ describe("the copier, through main's client", () => {
           fs.existsSync(dataDir("devices", DEVICE_A, "tab-groups.json")),
         ).toBe(true);
       },
-      // The system's file watch, not the copier, sets the pace: under a
-      // full suite's load its notice takes seconds.
-      { timeout: 15_000 },
+      { timeout: 5000 },
     );
     expect(read(dataDir("devices", DEVICE_A, "tab-groups.json"))).toBe(
       read(own),
     );
-  }, 20_000);
+  });
 
   it("never brings back the lines a rewrite here took out of this device's file", async () => {
     const { client } = copierAndClient();

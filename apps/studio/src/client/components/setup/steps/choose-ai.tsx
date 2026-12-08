@@ -29,6 +29,7 @@ import {
 } from "@/client/lib/connect-copy";
 import { rpcClient } from "@/client/rpc/client";
 import {
+  type ClaimedInvite,
   type ConnectOutcome,
   type ConnectProvider,
 } from "@/shared/connect-outcome";
@@ -54,6 +55,8 @@ const PLAN_PROVIDERS: PlanProvider[] = ["chatgpt", "claude", "grok"];
 
 /** A page of choosing AI. Kept in the step's own state, never saved. */
 export type ChooseAIPage =
+  /** Signed in to Instrument with an invite the sign-in claimed. */
+  | { invite: ClaimedInvite; kind: "invite" }
   | { kind: "key" }
   /** An OpenRouter key just added, on an account with nothing to spend. */
   | { kind: "no-credits"; providerId: AIProviderConfigId }
@@ -133,6 +136,9 @@ export function ChooseAI({
         setPage(from);
       } else if (outcome.kind === "ready" && outcome.next === "subscriptions") {
         setPage({ kind: "subscriptions" });
+      } else if (outcome.kind === "ready" && outcome.invite) {
+        noteConnection({ kind: "sign-in", provider });
+        setPage({ invite: outcome.invite, kind: "invite" });
       } else if (outcome.kind === "ready") {
         noteConnection({ kind: "sign-in", provider });
         onDone();
@@ -172,6 +178,9 @@ export function ChooseAI({
             signedIn={signedIn}
           />
         );
+      }
+      case "invite": {
+        return <InvitePage invite={page.invite} onContinue={onDone} />;
       }
       case "subscriptions": {
         return (
@@ -305,6 +314,7 @@ export function ChooseAI({
 
 /** How far into choosing AI each page is, so going to a shallower one reads as Back. */
 const PAGE_DEPTH: Record<ChooseAIPage["kind"], number> = {
+  invite: 1,
   key: 1,
   "no-credits": 2,
   outcome: 3,
@@ -393,6 +403,40 @@ function ChoicesPage({
         Or add an API provider manually
       </Button>
     </SetupPage>
+  );
+}
+
+/**
+ * The welcome after a sign-in that claimed an invite: who it's from, what it
+ * gave, and when that ends. Continue goes on with setup.
+ */
+function InvitePage({
+  invite,
+  onContinue,
+}: {
+  invite: ClaimedInvite;
+  onContinue: () => void;
+}) {
+  const { endsAt, from, name, shownAs } = invite;
+  const gift = shownAs
+    ? `${shownAs.months === 1 ? "a month" : `${shownAs.months} months`} of ${shownAs.plan.charAt(0).toUpperCase()}${shownAs.plan.slice(1)}`
+    : "a free trial";
+  const ends = new Date(endsAt).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "long",
+  });
+  return (
+    <SetupPage
+      align="center"
+      footer={<SetupFooter back={false} onContinue={onContinue} />}
+      hero={<BrandMark className="mb-4" size={96} />}
+      subtitle={
+        from
+          ? `${from} gave you ${gift}. It ends ${ends}.`
+          : `You have ${gift}. It ends ${ends}.`
+      }
+      title={name ? `Welcome, ${name}` : `Welcome to ${APP_NAME}`}
+    />
   );
 }
 

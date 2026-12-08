@@ -4,6 +4,7 @@ import {
   finishOnWeb as finishOnWebFn,
   signInSocial as signInSocialFn,
   signOut as signOutFn,
+  takeClaimedInvite,
 } from "@/electron-main/auth/client";
 import { hasToken as hasTokenUtil } from "@/electron-main/platform-api/utils";
 import { base } from "@/electron-main/rpc/base";
@@ -46,6 +47,9 @@ const signInSocial = base.handler(async ({ errors }) => {
  */
 const finishOnWeb = base.handler(() => finishOnWebFn());
 
+/** The invite the last Google sign-in claimed, once. */
+const takeInvite = base.handler(() => takeClaimedInvite() ?? null);
+
 /** The user gave up on the sign-in waiting in their browser. */
 const cancelSignIn = base.handler(() => {
   cancelSignInSocial();
@@ -58,4 +62,5 @@ export const auth = {
   live,
   signInSocial,
   signOut,
+  takeInvite,
 };

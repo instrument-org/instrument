@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 const auth = vi.hoisted(() => ({
   finishOnWeb: { call: vi.fn() },
   signInSocial: { call: vi.fn() },
+  takeInvite: { call: vi.fn(() => Promise.resolve<object | null>(null)) },
 }));
 
 const openWebsite = vi.hoisted(() => vi.fn());
@@ -57,6 +58,17 @@ describe("useInstrumentConnect", () => {
     });
     expect(hook.result.current.outcome).toEqual({ kind: "ready" });
     expect(auth.finishOnWeb.call).not.toHaveBeenCalled();
+  });
+
+  it("answers a sign-in that claimed an invite as ready with the invite", async () => {
+    const invite = { endsAt: 1_799_366_400_000, from: "Jeremy", name: "Sam" };
+    auth.signInSocial.call.mockResolvedValue("signed-in");
+    auth.takeInvite.call.mockResolvedValueOnce(invite);
+    const hook = renderHook(() => useInstrumentConnect());
+    await act(async () => {
+      await hook.result.current.start();
+    });
+    expect(hook.result.current.outcome).toEqual({ invite, kind: "ready" });
   });
 
   it("sends an account already signed in to the website's plans, and waits there", async () => {

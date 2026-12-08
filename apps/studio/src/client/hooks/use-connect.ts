@@ -85,12 +85,15 @@ export function useInstrumentConnect(): ConnectFlow<{
         onPhase("on-web");
         return finishOnWeb(signal);
       }
-      return {
-        outcome:
-          outcome === "signed-in"
-            ? { kind: "ready" }
-            : ({ kind: outcome } satisfies ConnectOutcome),
-      };
+      if (outcome === "signed-in") {
+        const invite = await rpcClient.auth.takeInvite.call().catch(() => {
+          // The sign-in worked; without the invite, setup only skips its
+          // welcome, so nothing is worth telling the person.
+          return null;
+        });
+        return { outcome: { kind: "ready", ...(invite && { invite }) } };
+      }
+      return { outcome: { kind: outcome } satisfies ConnectOutcome };
     },
   });
 }

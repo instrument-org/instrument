@@ -305,6 +305,49 @@ describe("the copier, through main's client", () => {
     expect((await copier()?.status())?.arriving).toEqual([]);
   });
 
+  it("sends and takes in a sent folder's hidden files, and no temporary or system file", async () => {
+    const sent = (...parts: string[]) =>
+      path.join(local().chatsDir, CHAT, "attachments", "m1", "Plan", ...parts);
+    write(
+      path.join(local().chatsDir, CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+      logLine(0),
+    );
+    write(sent(".env"), "KEY=1");
+    write(sent(".config", "settings.json"), "{}");
+    write(sent(".DS_Store"), "finder");
+    write(sent(".notes.md.1a2b3c4d.tmp"), "half");
+    const theirs = dataDir(
+      "chats",
+      CHAT,
+      "attachments",
+      "m2",
+      "Site",
+      ".gitignore",
+    );
+    write(theirs, "node_modules");
+    const { client } = copierAndClient();
+    await client.settled();
+
+    const inFolder = (...parts: string[]) =>
+      dataDir("chats", CHAT, "attachments", "m1", "Plan", ...parts);
+    expect(read(inFolder(".env"))).toBe("KEY=1");
+    expect(read(inFolder(".config", "settings.json"))).toBe("{}");
+    expect(fs.existsSync(inFolder(".DS_Store"))).toBe(false);
+    expect(fs.existsSync(inFolder(".notes.md.1a2b3c4d.tmp"))).toBe(false);
+    expect(
+      read(
+        path.join(
+          local().chatsDir,
+          CHAT,
+          "attachments",
+          "m2",
+          "Site",
+          ".gitignore",
+        ),
+      ),
+    ).toBe("node_modules");
+  });
+
   it("takes a chat trashed here out of the folder, and never takes it back in", async () => {
     write(
       dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),

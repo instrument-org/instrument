@@ -202,9 +202,9 @@ function messageAttachmentsDir(
 }
 
 /**
- * Makes `to` from what `fill` writes under a hidden temporary name beside
- * it, then renames it into place, so the copier, which passes over hidden
- * names, never sends part of it.
+ * Makes `to` from what `fill` writes under a temporary name beside it,
+ * then renames it into place, so the copier, which passes over temporary
+ * names (`isTemporaryOrSystemName`), never sends part of it.
  */
 async function placeWhole(
   to: string,

@@ -788,5 +788,43 @@
         "text": "<PlanAccountsCard"
       }
     ]
+  },
+  {
+    "id": 51,
+    "question": "How do I know if this Mac has caught up with my chats from my other computer?",
+    "answer": "Settings › Storage, the Sync section under Instrument folder. Its line says whether chats and settings on this computer are up to date with the workspace folder, or that it's downloading chats, syncing, or paused because the workspace folder isn't responding; under it are how many files are downloading or waiting to sync, the chats Not downloaded yet, and any that Couldn't sync, each with its error.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
+        "text": "Chats and settings on this computer are up to date with the workspace folder."
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
+        "text": "heading=\"Couldn’t sync\""
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/storage-section.tsx",
+        "text": "<StorageSync />"
+      }
+    ]
+  },
+  {
+    "id": 52,
+    "question": "I set up Instrument on my new laptop and some of my older chats aren't showing. Where can I see which ones are still coming?",
+    "answer": "Settings › Storage › Sync lists them under Not downloaded yet (the first 20, then how many more), and each shows in the chat list once it's downloaded. While chats download, a toast in the corner says Downloading N chats… with Details, which opens Settings › Storage, then Chats downloaded when they're all here.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
+        "text": "heading=\"Not downloaded yet\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/chats-downloading-toast.tsx",
+        "text": "label: \"Details\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/chats-downloading-toast.tsx",
+        "text": "toast.success(\"Chats downloaded\""
+      }
+    ]
   }
 ]

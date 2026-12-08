@@ -6,7 +6,11 @@ import ms from "ms";
 import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
 import { tailHash } from "../records/record-writer";
 import { keptByNameOnly } from "../workspace-files";
-import { type SentPositions } from "./sent-positions";
+import {
+  rowsInMemory,
+  type SentPositions,
+  type TakenInFiles,
+} from "./sent-positions";
 
 /**
  * The local copy of a workspace's device files, and the two jobs that keep
@@ -30,8 +34,11 @@ import { type SentPositions } from "./sent-positions";
  *
  * Both run one file operation at a time, in the background, so a read or
  * write the sync service holds up waits on one thread and never on a path a
- * person waits on. Nothing waits for them at quit; the next launch carries
- * on from the positions.
+ * person waits on. Each operation on the folder has a time limit: one that
+ * outlives it is left to end on its own, its file passed over meanwhile and
+ * no second read of it started, and the queue moves on. A quit gives
+ * sending a moment (`flush`) and no more; the next launch carries on from
+ * the positions.
  */
 
 /** One kind of file the copy keeps, in each device's folder or a folder under it. */
@@ -61,6 +68,10 @@ export interface RecordsCopyOptions {
   device: DeviceId;
   /** Downloads a file kept by name only; a read of it by default. */
   download?: (file: string) => Promise<void>;
+  /** How long a download may take before its place goes to the next. */
+  downloadMs?: number;
+  /** How long any other operation on the folder may take before its file is passed over. */
+  folderMs?: number;
   /** `.instrument/devices` in the workspace folder. */
   folderDevicesDir: string;
   /** Whether a file's contents are only in the cloud (`keptByNameOnly`). */
@@ -73,11 +84,17 @@ export interface RecordsCopyOptions {
   positions: SentPositions;
   /** How long a write here is gathered before it is sent. */
   sendDelayMs?: number;
+  /** Each other file as last taken in; in memory by default. */
+  takenIn?: TakenInFiles;
 }
 
 const SEND_DELAY_MS = ms("500 milliseconds");
 /** How long a file just downloaded is read as here. */
 const FETCHED_MS = ms("1 minute");
+const FOLDER_MS = ms("5 seconds");
+const DOWNLOAD_MS = ms("1 minute");
+/** How many other devices' files download at once. */
+const DOWNLOADS_AT_ONCE = 2;
 const TAIL_BYTES = 4096;
 const NEWLINE = 0x0a;
 const DEVICE_FOLDER = new RegExp(`^${DEVICE_ID_PATTERN}$`);
@@ -95,11 +112,14 @@ export class RecordsCopy {
   readonly localDevicesDir: string;
   #closed = false;
   readonly #download: (file: string) => Promise<void>;
-  /** Files waiting to be downloaded, one at a time, by path in the devices folder. */
-  readonly #fetchQueue = new Set<string>();
+  readonly #downloadMs: number;
+  /** Downloads asked for and not ended or set aside, by path in the devices folder: a second ask joins the first. */
+  readonly #downloads = new Map<string, Promise<void>>();
+  /** How many downloads of other devices' files are taking a place. */
+  #downloading = 0;
   /** When each file was last downloaded, by path in the devices folder. */
   readonly #fetchedAt = new Map<string, number>();
-  #fetching: Promise<void> | undefined;
+  readonly #folderMs: number;
   readonly #isKept: (file: string, stats: fs.Stats) => boolean;
   readonly #kinds: readonly CopiedKind[];
   readonly #listeners = new Set<(files: ReadonlySet<string>) => void>();
@@ -109,11 +129,19 @@ export class RecordsCopy {
   /** The work queue: one file operation at a time. */
   #queue: Promise<unknown> = Promise.resolve();
   readonly #seeding = new Map<string, Promise<boolean>>();
-  /** Each other device's file as last taken in, by path in the devices folder. */
-  readonly #seen = new Map<string, { mtimeMs: number; size: number }>();
   readonly #sendDelayMs: number;
   #sendTimer: NodeJS.Timeout | undefined;
+  /** Downloads waiting for a place, each answered when it has one. */
+  readonly #slotWaiters: (() => void)[] = [];
+  /** Each other file as last taken in, by path in the devices folder. */
+  readonly #takenIn: TakenInFiles;
   readonly #toSend = new Set<string>();
+  /**
+   * Operations on the folder that outlived their time, by the folder path
+   * they work on: the file is passed over until the operation ends, and no
+   * second one is started on it.
+   */
+  readonly #underWay = new Map<string, Promise<unknown>>();
 
   constructor(options: RecordsCopyOptions) {
     this.device = options.device;
@@ -124,6 +152,8 @@ export class RecordsCopy {
       (async (file) => {
         await fs.promises.readFile(file);
       });
+    this.#downloadMs = options.downloadMs ?? DOWNLOAD_MS;
+    this.#folderMs = options.folderMs ?? FOLDER_MS;
     this.#isKept =
       options.isKeptByNameOnly ?? ((_file, stats) => keptByNameOnly(stats));
     this.#kinds = options.kinds;
@@ -131,6 +161,7 @@ export class RecordsCopy {
     this.#onError = options.onError ?? (() => undefined);
     this.#positions = options.positions;
     this.#sendDelayMs = options.sendDelayMs ?? SEND_DELAY_MS;
+    this.#takenIn = options.takenIn ?? rowsInMemory();
   }
 
   /**
@@ -189,20 +220,43 @@ export class RecordsCopy {
       await this.#fetch(file);
       return this.#seedOwn(file);
     };
-    let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<false>((resolve) => {
-      timer = setTimeout(() => resolve(false), waitMs);
-    });
-    try {
-      if (await Promise.race([seeded().catch(() => false), late])) {
-        return;
-      }
-    } finally {
-      clearTimeout(timer);
+    if (
+      await within(
+        seeded().catch(() => false),
+        waitMs,
+      )
+    ) {
+      return;
     }
     throw new Error(
       `This device's ${file} in the workspace folder could not be read`,
     );
+  }
+
+  /**
+   * Takes into the local copy every file of this device's of a kind that
+   * the folder has, as taking in does, and answers whether all of them were
+   * within `waitMs`: for a change that has to see every line this device
+   * wrote, such as clearing them.
+   */
+  async takeInOwn(kind: CopiedKind, waitMs: number): Promise<boolean> {
+    const deadline = Date.now() + waitMs;
+    for (;;) {
+      const taken = await within(
+        this.#enqueue(() => this.#takeIn([kind], this.device)),
+        deadline - Date.now(),
+      );
+      if (taken && !taken.behind) {
+        return true;
+      }
+      if (!taken || this.#downloads.size === 0) {
+        return false;
+      }
+      await within(this.fetched(), deadline - Date.now());
+      if (Date.now() >= deadline) {
+        return false;
+      }
+    }
   }
 
   /** Says this device's file changed in the local copy; it is sent soon. */
@@ -238,17 +292,31 @@ export class RecordsCopy {
    * Takes into the local copy what the folder's files of `kinds` have that
    * it lacks. Answers once the folder was looked at, whether some file is
    * still to come: one kept by name only is downloaded in the background
-   * and taken in once it is here ({@link fetched} answers then).
+   * and taken in once it is here ({@link fetched} answers then), and one
+   * whose read outlives its time is passed over until the read ends.
    */
   takeIn(kinds: readonly CopiedKind[]): Promise<TakenIn> {
     return this.#enqueue(() => this.#takeIn(kinds));
   }
 
-  /** Answers once every download asked for so far has ended. */
+  /** Answers once every download asked for so far has ended or been set aside. */
   async fetched(): Promise<void> {
-    while (this.#fetching) {
-      await this.#fetching;
+    while (this.#downloads.size > 0) {
+      await Promise.allSettled(this.#downloads.values());
     }
+  }
+
+  /**
+   * Sends what is waiting, for at most `waitMs`: a quit gives sending that
+   * long, and what is left is sent by the next launch.
+   */
+  async flush(waitMs: number): Promise<void> {
+    if (this.#sendTimer !== undefined) {
+      clearTimeout(this.#sendTimer);
+      this.#sendTimer = undefined;
+      void this.#enqueue(() => this.#sendWaiting());
+    }
+    await within(this.#queue, waitMs);
   }
 
   /** Answers once nothing is waiting to be sent, taken in or downloaded; for tests. */
@@ -266,7 +334,7 @@ export class RecordsCopy {
       if (
         queue === this.#queue &&
         this.#toSend.size === 0 &&
-        this.#fetching === undefined
+        this.#downloads.size === 0
       ) {
         return;
       }
@@ -280,14 +348,23 @@ export class RecordsCopy {
     this.#sendTimer = undefined;
     this.#toSend.clear();
     this.#listeners.clear();
+    for (const waiter of this.#slotWaiters.splice(0)) {
+      waiter();
+    }
   }
 
   #enqueue<T>(work: () => Promise<T>): Promise<T> {
     const run = this.#queue.then(() => work());
     this.#queue = run.catch((error: unknown) => {
-      this.#onError(error);
+      this.#report(error);
     });
     return run;
+  }
+
+  #report(error: unknown): void {
+    if (!(error instanceof FolderHeldUpError)) {
+      this.#onError(error);
+    }
   }
 
   #tell(files: ReadonlySet<string>): void {
@@ -300,6 +377,67 @@ export class RecordsCopy {
       } catch (error) {
         this.#onError(error);
       }
+    }
+  }
+
+  /**
+   * Runs an operation on a path in the folder for at most `waitMs`. One that
+   * outlives it throws {@link FolderHeldUpError} and is left to end on its
+   * own; until it does, every operation on that path throws at once, so a
+   * read the service holds up holds up one file and starts no second read
+   * of it. Once it ends the folder is looked at again.
+   */
+  async #inFolder<T>(
+    key: string,
+    operation: () => Promise<T>,
+    waitMs = this.#folderMs,
+  ): Promise<T> {
+    if (this.#underWay.has(key)) {
+      throw new FolderHeldUpError(key);
+    }
+    const running = operation();
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<typeof LATE>((resolve) => {
+      timer = setTimeout(() => resolve(LATE), waitMs);
+    });
+    try {
+      const first = await Promise.race([running, late]);
+      if (first === LATE) {
+        this.#underWay.set(key, running);
+        void running
+          .catch(() => undefined)
+          .finally(() => {
+            this.#underWay.delete(key);
+            if (!this.#closed) {
+              this.start();
+            }
+          });
+        throw new FolderHeldUpError(key);
+      }
+      return first;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  #folderStat(file: string): Promise<fs.Stats | undefined> {
+    return this.#inFolder(file, () => statIfThere(file));
+  }
+
+  #folderRead(file: string): Promise<Buffer> {
+    return this.#inFolder(file, () => fs.promises.readFile(file));
+  }
+
+  #folderRange(file: string, start: number, end: number): Promise<Buffer> {
+    return this.#inFolder(file, () => readRange(file, start, end));
+  }
+
+  /** The names in a folder of the workspace's: `undefined` where it could not be listed in time. */
+  async #folderNames(dir: string): Promise<string[] | undefined> {
+    try {
+      return await this.#inFolder(dir, () => namesIn(dir));
+    } catch {
+      return undefined;
     }
   }
 
@@ -326,56 +464,88 @@ export class RecordsCopy {
     return kind && { kind, name };
   }
 
-  /** Downloads a file kept by name only, one at a time, then takes it in. */
+  /**
+   * Downloads a file kept by name only, then takes it in. A file asked for
+   * again while its download is under way joins it. Other devices' files
+   * take one of a few places, each for at most the download time; this
+   * device's go at once, since a store waits to open on them.
+   */
   #fetch(file: string): Promise<void> {
-    this.#fetchQueue.add(file);
-    this.#fetching ??= (async () => {
-      try {
-        for (const next of this.#fetchQueue) {
-          this.#fetchQueue.delete(next);
-          if (this.#closed) {
-            break;
-          }
-          try {
-            await this.#download(this.folderPath(next));
-            this.#fetchedAt.set(next, Date.now());
-          } catch (error) {
-            this.#onError(error);
-            continue;
-          }
-          const kind = this.#kindOf(next);
-          if (kind) {
-            void this.takeIn([kind.kind]);
-          }
-          if (next.startsWith(`${this.device}/`)) {
-            this.wrote(next);
-          }
-        }
-      } finally {
-        this.#fetching = undefined;
-      }
-    })();
-    return this.#fetching;
+    let download = this.#downloads.get(file);
+    if (!download) {
+      download = this.#downloadInTurn(file).finally(() => {
+        this.#downloads.delete(file);
+      });
+      this.#downloads.set(file, download);
+    }
+    return download;
   }
 
-  async #takeIn(kinds: readonly CopiedKind[]): Promise<TakenIn> {
+  async #downloadInTurn(file: string): Promise<void> {
+    const own = file.startsWith(`${this.device}/`);
+    if (!own) {
+      while (this.#downloading >= DOWNLOADS_AT_ONCE && !this.#closed) {
+        await new Promise<void>((resolve) => this.#slotWaiters.push(resolve));
+      }
+      this.#downloading += 1;
+    }
+    try {
+      if (this.#closed) {
+        return;
+      }
+      const from = this.folderPath(file);
+      await this.#inFolder(
+        from,
+        async () => {
+          await this.#download(from);
+          this.#fetchedAt.set(file, Date.now());
+        },
+        this.#downloadMs,
+      );
+    } catch (error) {
+      this.#report(error);
+      return;
+    } finally {
+      if (!own) {
+        this.#downloading -= 1;
+        this.#slotWaiters.shift()?.();
+      }
+    }
+    const kind = this.#kindOf(file);
+    if (kind) {
+      void this.takeIn([kind.kind]);
+    }
+    if (own) {
+      this.wrote(file);
+    }
+  }
+
+  async #takeIn(
+    kinds: readonly CopiedKind[],
+    onlyDevice?: DeviceId,
+  ): Promise<TakenIn> {
     if (this.#closed) {
       return { behind: false };
     }
     let behind = false;
     const changed = new Set<string>();
-    const devices = await namesIn(this.folderDevicesDir);
+    const devices = onlyDevice
+      ? [onlyDevice]
+      : await this.#folderNames(this.folderDevicesDir);
     behind ||= devices === undefined;
     for (const device of devices ?? []) {
       if (!DEVICE_FOLDER.test(device)) {
         continue;
       }
       for (const kind of kinds) {
-        const names = await namesIn(
+        const names = await this.#folderNames(
           path.join(this.folderDevicesDir, device, kind.folder),
         );
-        behind ||= names === undefined;
-        for (const name of names ?? []) {
+        if (names === undefined) {
+          behind = true;
+          continue;
+        }
+        for (const name of names) {
           // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by close() while a file was taken in
           if (this.#closed) {
             return { behind };
@@ -387,7 +557,7 @@ export class RecordsCopy {
           const own = device === this.device && kind.isOwn(name);
           try {
             const result = own
-              ? await this.#takeInOwn(file)
+              ? await this.#takeInOwn(file, kind)
               : await this.#takeInOther(file);
             behind ||= result === "later";
             if (result === "changed") {
@@ -395,8 +565,11 @@ export class RecordsCopy {
             }
           } catch (error) {
             behind = true;
-            this.#onError(error);
+            this.#report(error);
           }
+        }
+        for (const file of await this.#goneFrom(device, kind, names)) {
+          changed.add(file);
         }
       }
     }
@@ -405,34 +578,87 @@ export class RecordsCopy {
   }
 
   /**
-   * This device's file, taken in only where the local copy has none. Past
-   * that, sending settles the two, and is asked for when the folder's copy
-   * is no longer what was last sent (a restore, an older build's write).
+   * Another device's files the folder no longer has: that device removed
+   * them, so the local copy does too. Only a file taken in from the folder
+   * goes; this device's own are settled by sending.
    */
-  async #takeInOwn(file: string): Promise<"changed" | "later" | "same"> {
-    if (
-      (await exists(this.localPath(file))) ||
-      (await exists(this.localPath(file) + CLEARED_SUFFIX))
-    ) {
-      if (!(await this.#folderAsSent(file))) {
-        this.wrote(file);
+  async #goneFrom(
+    device: string,
+    kind: CopiedKind,
+    names: readonly string[],
+  ): Promise<string[]> {
+    const listed = new Set(names);
+    const gone: string[] = [];
+    const dir = path.join(this.localDevicesDir, device, kind.folder);
+    for (const name of (await namesIn(dir)) ?? []) {
+      const file = path.posix.join(device, kind.folder, name);
+      if (
+        listed.has(name) ||
+        !kind.covers(name) ||
+        (device === this.device && kind.isOwn(name)) ||
+        this.#takenIn.get(file) === undefined
+      ) {
+        continue;
       }
+      await fs.promises.rm(this.localPath(file), { force: true });
+      this.#takenIn.delete(file);
+      gone.push(file);
+    }
+    return gone;
+  }
+
+  /**
+   * This device's file, seeded where the local copy has none. Past that,
+   * where the folder's copy is no longer what was last sent (a restore, an
+   * older build's write, a launch that wrote before the seed), a kind whose
+   * lines merge takes in the lines it lacks, and sending settles the rest.
+   */
+  async #takeInOwn(
+    file: string,
+    kind: CopiedKind,
+  ): Promise<"changed" | "later" | "same"> {
+    const local = this.localPath(file);
+    const cleared = await readIfThere(local + CLEARED_SUFFIX);
+    if (!(await exists(local)) && cleared === undefined) {
+      return (await this.#seedOwn(file)) ? "changed" : "later";
+    }
+    if (await this.#folderAsSent(file)) {
       return "same";
     }
-    return (await this.#seedOwn(file)) ? "changed" : "later";
+    this.wrote(file);
+    if (kind.diverged !== "merge") {
+      return "same";
+    }
+    const from = this.folderPath(file);
+    const stats = await this.#folderStat(from);
+    if (!stats) {
+      return "same";
+    }
+    if (this.#keptNow(file, stats)) {
+      void this.#fetch(file);
+      return "later";
+    }
+    const theirs = wholeLines(await this.#folderRead(from));
+    const mine = (await readIfThere(local)) ?? new Uint8Array();
+    const missing = linesMissing(theirs, [mine, cleared ?? new Uint8Array()]);
+    if (missing.length === 0) {
+      return "same";
+    }
+    await fs.promises.appendFile(local, Buffer.concat(missing));
+    return "changed";
   }
 
   /** Whether the folder's copy of this device's file is, by its size and tail, what was last sent. */
   async #folderAsSent(file: string): Promise<boolean> {
     const position = this.#positions.get(file);
-    const stats = await statIfThere(this.folderPath(file));
+    const stats = await this.#folderStat(this.folderPath(file));
     if (!position || !stats || stats.size !== position.size) {
       return false;
     }
     if (this.#keptNow(file, stats)) {
       return true;
     }
-    const sent = await readRange(
+    const sent = await this.#folderRange(
       this.folderPath(file),
       Math.max(0, position.size - TAIL_BYTES),
       position.size,
@@ -451,7 +677,7 @@ export class RecordsCopy {
     if (!seeding) {
       seeding = (async () => {
         const from = this.folderPath(file);
-        const stats = await statIfThere(from);
+        const stats = await this.#folderStat(from);
         if (!stats) {
           // Begun empty, so a folder copy that turns up later (an older
           // build's) is settled by sending, never cloned under a store
@@ -466,7 +692,9 @@ export class RecordsCopy {
           return false;
         }
         await placeNew(this.localPath(file), (temp) =>
-          fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
+          this.#inFolder(from, () =>
+            fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
+          ),
         );
         return true;
       })().finally(() => this.#seeding.delete(file));
@@ -475,45 +703,55 @@ export class RecordsCopy {
     return seeding;
   }
 
-  /** Another device's file (or a sync engine's copy of one of this device's): its whole lines, as the folder has them. */
+  /**
+   * Another device's file (or a sync engine's copy of one of this device's):
+   * its whole lines, as the folder has them. A file that no longer begins
+   * with what the local copy has was rewritten by its device (a clear), and
+   * the local copy follows it, shorter included.
+   */
   async #takeInOther(file: string): Promise<"changed" | "later" | "same"> {
     const from = this.folderPath(file);
-    const stats = await statIfThere(from);
+    const stats = await this.#folderStat(from);
     if (!stats) {
       return "same";
     }
-    const last = this.#seen.get(file);
-    if (last?.size === stats.size && last.mtimeMs === stats.mtimeMs) {
+    const to = this.localPath(file);
+    const last = this.#takenIn.get(file);
+    if (
+      last?.size === stats.size &&
+      last.mtimeMs === stats.mtimeMs &&
+      (await exists(to))
+    ) {
       return "same";
     }
     if (this.#keptNow(file, stats)) {
       void this.#fetch(file);
       return "later";
     }
-    const to = this.localPath(file);
     const mine = await readIfThere(to);
     let result: "changed" | "same" = "same";
     if (mine === undefined) {
       await placeNew(to, async (temp) => {
-        await fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE);
+        await this.#inFolder(from, () =>
+          fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
+        );
         const copied = await fs.promises.readFile(temp);
         await fs.promises.truncate(temp, wholeLength(copied));
       });
       result = "changed";
     } else {
-      const theirs = wholeLines(await fs.promises.readFile(from));
+      const theirs = wholeLines(await this.#folderRead(from));
       if (startsWith(theirs, mine)) {
         if (theirs.length > mine.length) {
           await fs.promises.appendFile(to, theirs.subarray(mine.length));
           result = "changed";
         }
-      } else if (!startsWith(mine, theirs)) {
-        // Rewritten by its device: the local copy follows it.
+      } else {
         await replaceFile(to, theirs);
         result = "changed";
       }
     }
-    this.#seen.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
+    this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
     return result;
   }
 
@@ -527,7 +765,7 @@ export class RecordsCopy {
       try {
         await this.#send(file);
       } catch (error) {
-        this.#onError(error);
+        this.#report(error);
       }
     }
   }
@@ -564,7 +802,7 @@ export class RecordsCopy {
       return;
     }
     const mine = wholeLines(read ?? new Uint8Array());
-    const stats = await statIfThere(to);
+    const stats = await this.#folderStat(to);
     const kept = stats !== undefined && this.#keptNow(file, stats);
 
     if (cleared !== undefined) {
@@ -573,7 +811,7 @@ export class RecordsCopy {
         return;
       }
       const theirs =
-        stats && !kept ? wholeLines(await fs.promises.readFile(to)) : undefined;
+        stats && !kept ? wholeLines(await this.#folderRead(to)) : undefined;
       const missing = theirs ? linesMissing(theirs, [cleared, mine]) : [];
       if (missing.length > 0) {
         await fs.promises.mkdir(path.dirname(local), { recursive: true });
@@ -582,11 +820,11 @@ export class RecordsCopy {
       }
       if (read === undefined) {
         if (stats) {
-          await fs.promises.rm(to, { force: true });
+          await this.#inFolder(to, () => fs.promises.rm(to, { force: true }));
         }
         this.#positions.delete(file);
       } else {
-        await replaceFile(to, mine);
+        await this.#inFolder(to, () => replaceFile(to, mine));
         this.#keep(file, mine);
       }
       await fs.promises.rm(local + CLEARED_SUFFIX, { force: true });
@@ -595,7 +833,7 @@ export class RecordsCopy {
 
     if (!stats) {
       if (mine.length > 0) {
-        await replaceFile(to, mine);
+        await this.#inFolder(to, () => replaceFile(to, mine));
       }
       this.#keep(file, mine);
       return;
@@ -608,25 +846,25 @@ export class RecordsCopy {
       // Holding what was sent, which the local copy carries on from: a
       // rename replaces it without downloading it, where an append would.
       if (mine.length > position.size) {
-        await replaceFile(to, mine);
+        await this.#inFolder(to, () => replaceFile(to, mine));
         this.#keep(file, mine);
       }
       return;
     }
     if (mineKeeps && !kept && stats.size >= position.size) {
-      const sent = await readRange(
+      const sent = await this.#folderRange(
         to,
         Math.max(0, position.size - TAIL_BYTES),
         position.size,
       );
-      const extra = await readRange(to, position.size, stats.size);
+      const extra = await this.#folderRange(to, position.size, stats.size);
       if (
         tailHash(sent) === position.tail &&
         startsWith(mine.subarray(position.size), extra)
       ) {
         const rest = mine.subarray(position.size + extra.length);
         if (rest.length > 0) {
-          await appendExactly(to, rest, stats.size);
+          await this.#inFolder(to, () => appendExactly(to, rest, stats.size));
         }
         this.#keep(file, mine);
         return;
@@ -637,10 +875,12 @@ export class RecordsCopy {
       void this.#fetch(file);
       return;
     }
-    const theirs = await fs.promises.readFile(to);
+    const theirs = await this.#folderRead(to);
     if (startsWith(mine, theirs)) {
       if (mine.length > theirs.length) {
-        await appendExactly(to, mine.subarray(theirs.length), theirs.length);
+        await this.#inFolder(to, () =>
+          appendExactly(to, mine.subarray(theirs.length), theirs.length),
+        );
       }
       this.#keep(file, mine);
       return;
@@ -679,13 +919,17 @@ export class RecordsCopy {
         await placeNew(this.localPath(aside), (temp) =>
           fs.promises.writeFile(temp, whole),
         );
-        await replaceFile(this.folderPath(aside), whole);
+        const asideInFolder = this.folderPath(aside);
+        await this.#inFolder(asideInFolder, () =>
+          replaceFile(asideInFolder, whole),
+        );
         this.#keep(aside, whole);
         this.#tell(new Set([aside]));
       }
     }
     const now = wholeLines((await readIfThere(local)) ?? new Uint8Array());
-    await replaceFile(this.folderPath(file), now);
+    const to = this.folderPath(file);
+    await this.#inFolder(to, () => replaceFile(to, now));
     this.#keep(file, now);
   }
 
@@ -694,6 +938,30 @@ export class RecordsCopy {
   }
 }
 
+/** An operation on the workspace folder that outlived its time, left to end on its own. */
+class FolderHeldUpError extends Error {
+  constructor(key: string) {
+    super(`${key} in the workspace folder is held up`);
+  }
+}
+
+const LATE = Symbol("late");
+
+/** What `promise` answers within `waitMs`, or undefined past it. */
+async function within<T>(
+  promise: Promise<T>,
+  waitMs: number,
+): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), Math.max(0, waitMs));
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 function tailOf(bytes: Uint8Array): string {
   return tailHash(bytes);
 }

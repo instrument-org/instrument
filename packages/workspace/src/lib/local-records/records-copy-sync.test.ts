@@ -19,7 +19,7 @@ import {
 } from "../synced-store/synced-store";
 import { syncedKind } from "./held-copies";
 import { RecordsCopy } from "./records-copy";
-import { positionsInMemory, type SentPosition } from "./sent-positions";
+import { rowsInMemory, type SentPosition } from "./sent-positions";
 
 /**
  * This computer's local copy and a workspace folder a sync engine keeps,
@@ -94,7 +94,7 @@ async function run(seed: number, root: string) {
       kinds: [BOOKMARKS],
       localDevicesDir: local(),
       now: () => clock,
-      positions: positionsInMemory(positions),
+      positions: rowsInMemory(positions),
       sendDelayMs: 0,
     });
     copy.start();

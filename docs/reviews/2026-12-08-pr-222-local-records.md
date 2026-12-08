@@ -32,7 +32,7 @@ Two outside readers went over the pull request that moves chat records, the sync
 
 ### E. The FIFO test for the upgrade leftovers runs on Windows
 
-- Status: open
+- Status: fixed
 - Where: [upgrade-leftovers.test.ts:93](/packages/workspace/src/lib/upgrade-leftovers.test.ts#L93)
 - What: the test calls `mkfifo` unguarded, which Windows does not have.
 

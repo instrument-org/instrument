@@ -27,7 +27,7 @@ import {
   SHELF_SHOWN,
   ShelfGroup,
   ShelfHead,
-  useLayoutWidth,
+  useFromLayoutWidth,
 } from "@/client/components/window/apps-rows";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
@@ -278,8 +278,7 @@ export function AppsHome({
   // The page's column, three rows across where it is wide, two where it is
   // narrower, and one beside a chat.
   const columnRef = useRef<HTMLDivElement>(null);
-  const width = useLayoutWidth(columnRef);
-  const columns = rowColumnsFor(width);
+  const columns = useFromLayoutWidth(columnRef, rowColumnsFor);
   // Three down each column.
   const shelfShown = columns * 3;
 
@@ -1052,13 +1051,13 @@ function OwnLine({
 }) {
   // The line's own width, which leaves out the column's side padding.
   const lineRef = useRef<HTMLElement>(null);
-  const width = useLayoutWidth(lineRef);
-  const tiles = ownTiles(own);
-  const places =
+  const places = useFromLayoutWidth(lineRef, (width) =>
     width > 0
       ? OWN_LINES *
         Math.max(1, Math.floor((width + OWN_LINE_OUTSET) / OWN_CELL_WIDTH))
-      : OWN_SHOWN;
+      : OWN_SHOWN,
+  );
+  const tiles = ownTiles(own);
   const shown = tiles.length > places ? tiles.slice(0, places - 1) : tiles;
   const rest = tiles.slice(shown.length);
   return (

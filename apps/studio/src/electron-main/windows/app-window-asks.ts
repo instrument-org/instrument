@@ -4,17 +4,21 @@ import { isWebAddress } from "@instrument-org/shared";
 /**
  * What something outside the window asks it to put up: a screen by its
  * route, from a link, a file handed to the app, which the window places
- * itself, or a new chat's draft with the words a link brought.
+ * itself, or a new chat's draft with the words a link brought. `fromOutside`
+ * marks one a link or files from outside the app asked for
+ * (`markedFromOutside`), which the window brings in with a motion of its
+ * own; one asked from inside the app (a link clicked in the window, a
+ * notification) has none.
  */
 export type AppWindowAsk =
   /** A file by its path, and the place in its page a link named (`fileHref`). */
-  | { hostPath: string; place?: string; type: "openFile" }
+  | { fromOutside?: true; hostPath: string; place?: string; type: "openFile" }
   /**
    * One thing by its address: a tab already showing it (`tabIdentityOf`) in
    * any group the window lists comes up and lights, and otherwise it opens
    * as a tab group of its own. A chat comes up where it is open.
    */
-  | { href: string; type: "openScreen" }
+  | { fromOutside?: true; href: string; type: "openScreen" }
   /**
    * A new tab group with a tab at each address, in the order given, all on
    * one side with the first up: what several files, folders and pages handed
@@ -28,6 +32,7 @@ export type AppWindowAsk =
    * name the one in it.
    */
   | {
+      fromOutside?: true;
       group?: string;
       hrefs: string[];
       left?: string[];
@@ -50,7 +55,7 @@ export type AppWindowAsk =
    * `shape` is the link without its words (`linkShapeOf`), for a report.
    */
   | { shape: string; type: "linkNotOpened"; unknownNoun: boolean }
-  | { project?: string; type: "newChat"; words: string }
+  | { fromOutside?: true; project?: string; type: "newChat"; words: string }
   /** New Chat pressed with no window open, for the window it opens. */
   | { type: "openNewChat" }
   /** A tab, side or group on the window's closed list, by its entry, reopened. */
@@ -77,6 +82,25 @@ export function tabHrefOfAsk(ask: AppWindowAsk): string | undefined {
     case "pageNotOpened":
     case "reopenClosed": {
       return undefined;
+    }
+  }
+}
+
+/** An ask that puts something up, marked as asked from outside the app. */
+export function markedFromOutside(ask: AppWindowAsk): AppWindowAsk {
+  switch (ask.type) {
+    case "newChat":
+    case "openFile":
+    case "openGroup":
+    case "openScreen": {
+      return { ...ask, fromOutside: true };
+    }
+    case "linkNotOpened":
+    case "notOpened":
+    case "openNewChat":
+    case "pageNotOpened":
+    case "reopenClosed": {
+      return ask;
     }
   }
 }

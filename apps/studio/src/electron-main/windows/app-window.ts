@@ -81,6 +81,7 @@ import {
 import {
   type AppWindowAsk,
   createAppWindowAsks,
+  markedFromOutside,
   outsideOpensOf,
   tabHrefOfAsk,
 } from "@/electron-main/windows/app-window-asks";
@@ -558,7 +559,7 @@ export function showFromOutside(
   asked: readonly AppWindowAsk[],
   comeForward: () => void,
 ) {
-  const [first, ...rest] = outsideOpensOf(asked);
+  const [first, ...rest] = outsideOpensOf(asked).map(markedFromOutside);
   if (first === undefined) {
     return;
   }

@@ -36,6 +36,9 @@ function Commands({
       back: vi.fn(),
       closeTab,
       forward: vi.fn(),
+      fromOutside: (put: () => void) => {
+        put();
+      },
       focusSide: vi.fn(),
       listChat: vi.fn(),
       newChat: vi.fn(),

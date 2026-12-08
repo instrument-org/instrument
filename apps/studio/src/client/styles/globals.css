@@ -1813,6 +1813,34 @@ code:has(> [data-stream-word]) {
   }
 }
 
+/* What a link or files from outside the app brought up: its tab group's row,
+ * the sidebar button while the sidebar is away, or its tab; see
+ * `washArrival`. A brand tint over the element that comes and goes on
+ * opacity alone, so it costs the compositor and no paint, and shows with
+ * reduced motion too. `::before`, since a tab draws its divider on `::after`. */
+[data-arrival-wash]::before {
+  animation: arrival-wash 1.1s ease-out both;
+  background-color: --alpha(var(--brand-500) / 25%);
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+@keyframes arrival-wash {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* A send the composer's model notice refused: the row lights in its own yellow
  * and settles back, so the eye goes to the reason already on screen. Drawn
  * inside the row, so a parent that clips cannot cut it off, and a color rather

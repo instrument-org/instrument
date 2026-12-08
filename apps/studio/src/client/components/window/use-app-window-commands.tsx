@@ -21,7 +21,7 @@ import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useStore } from "jotai";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type useAppTabs, appTabsAtom, groupOfHref } from "./app-tabs";
 import { editField } from "./omnibar-field";
 import { type BrowserTabsHandle } from "./browser-tabs";
@@ -53,7 +53,18 @@ import {
 } from "./tab-groups";
 import { windowTabGroupsAtom } from "./open-groups";
 import { chatOfHref } from "./window-href";
-import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
+import {
+  type useWindowTabs,
+  groupOnScreenAtom,
+  newScreenId,
+  windowTabsAtom,
+} from "./window-tabs";
+import {
+  type GroupArrival,
+  groupArrivalAtom,
+  outsideArrival,
+  washArrival,
+} from "./group-arrival";
 import { stripKeyOf } from "./pane-tabs";
 import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
 import { receiveTab } from "./move-tab";
@@ -85,6 +96,29 @@ function focusField() {
 export function lightTab(tab: undefined | WindowTab) {
   if (tab) {
     flashStripTabOnceDrawn(stripKeyOf(tab));
+  }
+}
+
+/** Whether what is being put up came from outside the app (`putUnlit`). */
+let isPuttingUnlit = false;
+
+/**
+ * Puts up what a link or files from outside the app asked for, which washes
+ * (`washArrival`) in place of the light a tab brought up otherwise takes.
+ */
+function putUnlit(put: () => void) {
+  isPuttingUnlit = true;
+  try {
+    put();
+  } finally {
+    isPuttingUnlit = false;
+  }
+}
+
+/** Lights a tab brought up (`lightTab`), unless it came from outside the app. */
+function light(tab: undefined | WindowTab) {
+  if (!isPuttingUnlit) {
+    lightTab(tab);
   }
 }
 
@@ -177,6 +211,19 @@ export function useAppWindowCommands({
     select: (status) => status?.type,
   });
   const [pinnedCloses] = useState(pinnedGroupCloses);
+  // The group on screen as the window's address names it, which changes as
+  // a group is asked for, before its screen is drawn; undefined while the
+  // address is one the window has yet to place in a group (a new draft).
+  const groupNow = () => {
+    const href = appTabs.activeRouter?.history.location.href;
+    return href === undefined
+      ? store.get(groupOnScreenAtom)
+      : groupOfHref(href);
+  };
+  const lastOutsideAt = useRef<number | undefined>(undefined);
+  const markArrival = (arrival: GroupArrival) => {
+    store.set(groupArrivalAtom, arrival);
+  };
   useWindowCommands(
     {
       back: () => {
@@ -226,10 +273,51 @@ export function useAppWindowCommands({
           windowTabs.focusSide(group, side);
         }
       },
+      // ⌘N's group settles in as one from outside does, and washes nothing:
+      // the person asked for it here.
       newChat: () => {
+        const before = groupNow();
         groups.openNew();
+        markArrival({
+          at: performance.now(),
+          before,
+          group: groupNow(),
+          kind: "new",
+          settles: true,
+        });
       },
       newChatFromLink: draftFromLink,
+      // A group a link or files from outside the app bring up settles in and
+      // its row washes as it comes up (`GroupView`); links in a row only
+      // wash, and one into the group on screen washes its row and the tab it
+      // brought up at once (`outsideArrival`).
+      fromOutside: (put) => {
+        const before = groupNow();
+        putUnlit(put);
+        const after = groupNow();
+        const now = performance.now();
+        const arrival = outsideArrival({
+          after,
+          before,
+          lastAt: lastOutsideAt.current,
+          now,
+        });
+        lastOutsideAt.current = now;
+        if (arrival !== "intoGroupOnScreen") {
+          markArrival({
+            at: now,
+            before,
+            group: after,
+            kind: "outside",
+            settles: arrival === "settles",
+          });
+          return;
+        }
+        if (after !== undefined) {
+          const tab = selectedTabIn(store.get(windowTabsAtom), after);
+          washArrival(after, tab === undefined ? undefined : stripKeyOf(tab));
+        }
+      },
       newTab: () => {
         groups.newTab();
       },
@@ -301,7 +389,7 @@ export function useAppWindowCommands({
       // groups already showing it, lit so the eye lands on it, and otherwise
       // is a tab group of its own at the top of the list.
       openFile: (hostPath, placeInPage) => {
-        lightTab(
+        light(
           groups.showOrMake(
             fileHref(
               hostPath,
@@ -408,7 +496,7 @@ export function useAppWindowCommands({
           const first = placeAll(joined, (side) => side ?? (sides > 1 ? 1 : 0));
           groups.show(joined);
           if (first !== undefined) {
-            lightTab(
+            light(
               store.get(windowTabsAtom).tabs.find((tab) => tab.id === first),
             );
           }
@@ -433,9 +521,9 @@ export function useAppWindowCommands({
         if (chat !== undefined) {
           const open = windowTabs.chatTab(chat);
           groups.revealChat(chat);
-          lightTab(open);
+          light(open);
         } else if (isGroupScreenHref(href)) {
-          lightTab(groups.showOrMake(href));
+          light(groups.showOrMake(href));
         } else {
           openScreen(href);
         }

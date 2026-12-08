@@ -42,6 +42,9 @@ const handlers = {
   back: vi.fn(),
   closeTab: vi.fn(),
   forward: vi.fn(),
+  fromOutside: vi.fn((put: () => void) => {
+    put();
+  }),
   focusSide: vi.fn(),
   listChat: vi.fn(),
   newChat: vi.fn(),
@@ -122,6 +125,23 @@ describe("useWindowCommands", () => {
       },
       { interval: 1 },
     );
+  });
+
+  // Only what main marked as asked from outside the app arrives as such: a
+  // link clicked in the window or a notification brings its screen up plainly.
+  it("brings in only what a link from outside asked for as from outside", async () => {
+    handlers.fromOutside.mockClear();
+    renderWithDefaultStore(<Window />);
+    stream.push({ fromOutside: true, href: "/chats/out", type: "openScreen" });
+    stream.push({ href: "/chats/in", type: "openScreen" });
+    await vi.waitFor(
+      () => {
+        expect(handlers.openScreen).toHaveBeenCalledWith("/chats/in");
+      },
+      { interval: 1 },
+    );
+    expect(handlers.openScreen).toHaveBeenCalledWith("/chats/out");
+    expect(handlers.fromOutside).toHaveBeenCalledTimes(1);
   });
 
   it("says which hosted page a link named did not open", async () => {

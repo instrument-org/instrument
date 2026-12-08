@@ -60,6 +60,13 @@ import {
 } from "./page-press";
 import { tabCarryViewAtom } from "./tab-carry-view";
 import { useWindow } from "./context";
+import {
+  groupArrivalAtom,
+  hasArrivalLapsed,
+  isArrivalOf,
+  settleGroupIn,
+  washArrival,
+} from "./group-arrival";
 import { GroupItem } from "./group-item";
 import { isKeptScreen, keptScreensAtom, withoutClosed } from "./kept-screens";
 import { GroupNameChip } from "./group-name-chip";
@@ -168,8 +175,45 @@ export function GroupView({ group }: { group: string | undefined }) {
         // A count for the log alone; the next change sends a fresh one.
       });
   }, [wanted.length, kept.length]);
+  // A group asked for from outside the window, or by ⌘N, settles in in the
+  // commit that brings it up, before its first frame, and one from outside
+  // washes its row, and its tab where it does not settle. A mark no group
+  // came up for in time lapses unplayed, so a switch made in the window
+  // later never takes it.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [arrival, setArrival] = useAtom(groupArrivalAtom);
+  const store = useStore();
+  useLayoutEffect(() => {
+    if (!isActive || arrival === null) {
+      return;
+    }
+    const now = performance.now();
+    if (!isArrivalOf(arrival, group, now)) {
+      if (hasArrivalLapsed(arrival, now)) {
+        setArrival(null);
+      }
+      return;
+    }
+    setArrival(null);
+    if (group === undefined) {
+      return;
+    }
+    const up = rootRef.current?.querySelector<HTMLElement>(
+      ":scope > [data-group-up]",
+    );
+    if (up && arrival.settles) {
+      settleGroupIn(up, group);
+    }
+    if (arrival.kind === "outside") {
+      const tab = arrival.settles
+        ? undefined
+        : selectedTabIn(store.get(windowTabsAtom), group);
+      washArrival(group, tab === undefined ? undefined : stripKeyOf(tab));
+    }
+  }, [arrival, group, isActive, setArrival, store]);
   return (
     <div
+      ref={rootRef}
       className={
         group === undefined
           ? "relative flex min-h-0 min-w-0 flex-1"

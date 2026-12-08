@@ -133,6 +133,8 @@ export function useWindowCommands(
     openFile: (hostPath: string, place?: string) => void;
     /** A screen by its route, from outside the app, so in no tab yet. */
     openScreen: (href: string) => void;
+    /** Puts up what a link or files from outside the app asked for (`put`), bringing it in as such. */
+    fromOutside: (put: () => void) => void;
     /** Files, folders and pages from outside the app, as one new tab group of a tab each, the first up, with any a link put on a side there, or into the group with the name a link gave. */
     openGroup: (ask: GroupAsk) => void;
     /** The tab up to a window of its own. */
@@ -697,22 +699,42 @@ function commandMenuChordInPage(page: CommandMenuPage) {
  */
 export type GroupAsk = Omit<
   Extract<RPCOutput["window"]["takePending"][number], { type: "openGroup" }>,
-  "type"
+  "fromOutside" | "type"
 >;
 
-/** Puts up what something outside the window asked for: a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, or a close on its closed list reopened. */
+type AskHandlers = {
+  fromOutside: (put: () => void) => void;
+  linkNotOpened: (unknownNoun: boolean, shape: string) => void;
+  notOpened: (count: number) => void;
+  pageNotOpened: (host: string, why: "noAnswer" | "notKept") => void;
+  newChat: () => void;
+  newChatFromLink: (words: string, projectId?: string) => void;
+  openFile: (hostPath: string, place?: string) => void;
+  openGroup: (ask: GroupAsk) => void;
+  openScreen: (href: string) => void;
+  reopenClosed: (entry: string) => void;
+};
+
+/**
+ * Puts up what something outside the window asked for (`put`), through
+ * `fromOutside` where a link or files from outside the app asked for it.
+ */
 function answer(
-  handlers: {
-    linkNotOpened: (unknownNoun: boolean, shape: string) => void;
-    notOpened: (count: number) => void;
-    pageNotOpened: (host: string, why: "noAnswer" | "notKept") => void;
-    newChat: () => void;
-    newChatFromLink: (words: string, projectId?: string) => void;
-    openFile: (hostPath: string, place?: string) => void;
-    openGroup: (ask: GroupAsk) => void;
-    openScreen: (href: string) => void;
-    reopenClosed: (entry: string) => void;
-  },
+  handlers: AskHandlers,
+  ask: RPCOutput["window"]["takePending"][number],
+) {
+  if ("fromOutside" in ask && ask.fromOutside === true) {
+    handlers.fromOutside(() => {
+      put(handlers, ask);
+    });
+  } else {
+    put(handlers, ask);
+  }
+}
+
+/** Puts up a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, or a close on its closed list reopened. */
+function put(
+  handlers: AskHandlers,
   ask: RPCOutput["window"]["takePending"][number],
 ) {
   switch (ask.type) {
@@ -745,7 +767,7 @@ function answer(
       break;
     }
     case "openGroup": {
-      const { type: _type, ...group } = ask;
+      const { fromOutside: _fromOutside, type: _type, ...group } = ask;
       handlers.openGroup(group);
       break;
     }

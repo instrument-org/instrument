@@ -22,10 +22,10 @@ const dir = withTempDir("copier-process");
 const CHAT = "2026-12-01-trip-plans-7k3q";
 const ENTRY = path.join(import.meta.dirname, "copier-main.ts");
 
-const stopping: (() => void)[] = [];
-afterEach(() => {
+const stopping: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
   for (const stop of stopping.splice(0)) {
-    stop();
+    await stop();
   }
 });
 
@@ -36,9 +36,10 @@ const machineDir = () => path.join(dir.path, "machine");
 /** The copier process and main's client, with the connection running now. */
 function startCopier() {
   let current: CopierConnection | undefined;
+  let exited = Promise.resolve();
   const client = new CopierClient({
     connect: () => {
-      current = spawnCopier({
+      const connection = spawnCopier({
         args: ["--import", "tsx", ENTRY],
         command: process.execPath,
         start: {
@@ -48,7 +49,11 @@ function startCopier() {
           workspaceDbFile: path.join(machineDir(), "workspace.db"),
         },
       });
-      return current;
+      exited = new Promise((resolve) => {
+        connection.onExit(resolve);
+      });
+      current = connection;
+      return connection;
     },
     device: DEVICE_A,
     folderDataDir: dataDir(),
@@ -56,8 +61,11 @@ function startCopier() {
     restartDelaysMs: [0],
   });
   client.start();
-  stopping.push(() => {
+  // Windows keeps a killed process's files open until it has exited, and
+  // refuses to remove the temporary folder while workspace.db is open.
+  stopping.push(async () => {
     client.stop();
+    await exited;
   });
   return { client, current: () => current };
 }

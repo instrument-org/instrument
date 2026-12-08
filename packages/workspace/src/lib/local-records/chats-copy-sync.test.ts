@@ -130,7 +130,7 @@ function computer(
   };
 }
 
-/** Every file in a chat folder, by its path there, a temporary one left out. */
+/** Every file in a chat folder, by its path there with `/` between parts on every platform, a temporary one left out. */
 function filesIn(chatDir: string): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
   if (!fs.existsSync(chatDir)) {
@@ -142,7 +142,10 @@ function filesIn(chatDir: string): Map<string, Buffer> {
   })) {
     if (entry.isFile() && !entry.name.startsWith(".")) {
       const file = path.join(entry.parentPath, entry.name);
-      files.set(path.relative(chatDir, file), fs.readFileSync(file));
+      files.set(
+        path.relative(chatDir, file).split(path.sep).join("/"),
+        fs.readFileSync(file),
+      );
     }
   }
   return files;

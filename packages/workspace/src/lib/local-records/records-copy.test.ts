@@ -34,6 +34,9 @@ const OWN = `${DEVICE_A}/bookmarks.jsonl`;
 /** The workspace's devices folder, and the local copy of it. */
 const folder = (file = "") => path.join(dir.path, "folder", file);
 const local = (file = "") => path.join(dir.path, "local", file);
+/** A path in the folder by its name there, as the copy names files: `/` between parts on every platform. */
+const nameInFolder = (file: string) =>
+  path.relative(folder(), file).split(path.sep).join("/");
 
 const opened: { close(): void }[] = [];
 afterEach(() => {
@@ -59,7 +62,7 @@ function computer({
   const copy = new RecordsCopy({
     device: DEVICE_A,
     download: (file) => {
-      downloads.push(path.relative(folder(), file));
+      downloads.push(nameInFolder(file));
       evicted.delete(file);
       return Promise.resolve();
     },
@@ -120,6 +123,18 @@ function write(file: string, text: string) {
 }
 
 const read = (file: string) => fs.readFileSync(file, "utf8");
+
+/**
+ * Rewrites a file at the same size, dated a second after its last change:
+ * the copy tells a change by size and time, and Windows dates two writes
+ * within a clock tick of each other (about 16 ms) the same.
+ */
+function rewriteLater(file: string, text: string) {
+  const { mtime } = fs.statSync(file);
+  write(file, text);
+  const later = new Date(mtime.getTime() + 1000);
+  fs.utimesSync(file, later, later);
+}
 
 /** Evicts a folder file as iCloud Drive did before macOS 14: a placeholder in its place. */
 function evictAsPlaceholder(file: string) {
@@ -409,7 +424,7 @@ describe("taking in", () => {
     expect(read(folder(file))).toBe('{"name":"one"}');
 
     // Written in the folder by a build from before the local copy, at the same size.
-    write(folder(file), '{"name":"two"}');
+    rewriteLater(folder(file), '{"name":"two"}');
     await copy.takeIn(DEVICES_KINDS);
 
     expect(read(local(file))).toBe('{"name":"two"}');
@@ -422,7 +437,7 @@ describe("taking in", () => {
     copy.wrote(file);
     await copy.settled();
 
-    write(folder(file), '{"name":"two"}');
+    rewriteLater(folder(file), '{"name":"two"}');
     write(local(file), '{"name":"three"}');
     copy.wrote(file);
     await copy.settled();
@@ -520,7 +535,7 @@ describe("taking in", () => {
     write(folder(theirs), line(DEVICE_B, 0, "b"));
     const { copy, downloads } = computer({
       download: (file) => {
-        downloads.push(path.relative(folder(), file));
+        downloads.push(nameInFolder(file));
         write(file, line(DEVICE_B, 0, "b") + line(DEVICE_B, 1, "c"));
         fs.rmSync(placeholderOf(file));
         return Promise.resolve();

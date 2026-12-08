@@ -34,7 +34,7 @@ export type PrivacyPane =
   | "Photos"
   | "Reminders";
 
-const SWITCH_LINE = `Find ${APP_NAME} in this list and turn on its switch.`;
+const SWITCH_LINE = `Find ${APP_NAME} in this list and switch it on.`;
 
 const dataAllowed = (kind: DataKind) => async () =>
   (await dataAccess(kind)).status === "allowed";

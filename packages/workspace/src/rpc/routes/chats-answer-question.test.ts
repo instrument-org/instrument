@@ -25,7 +25,7 @@ import {
 } from "../../lib/records/chat-records";
 import { writeDeviceFile } from "../../lib/records/device-file";
 import { newDeviceId } from "../../lib/records/device-id";
-import { workspaceLayout } from "../../lib/workspace-layout";
+import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { type ChatId } from "../../schemas/chat-id";
 import {
   getWorkspaceConfig,
@@ -588,7 +588,8 @@ describe("from another computer", () => {
     const device = newDeviceId();
     await writeDeviceFile({
       device,
-      devicesDir: workspaceLayout(getWorkspaceConfig().rootDir).devicesDir,
+      devicesDir: localRecordsLayout(getWorkspaceConfig().workspaceMachineDir)
+        .devicesDir,
       file: { name, platform: "darwin" },
     });
     const records = new ChatRecords({

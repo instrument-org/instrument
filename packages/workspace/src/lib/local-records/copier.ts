@@ -272,6 +272,22 @@ export function runCopier(
     }
   };
 
+  /**
+   * A call answered once the rows are read, but for what a synced store
+   * needs to open and look while they cannot be (workspace.db will not open
+   * yet): its own file is seeded and fetched without them, and a look
+   * before them is behind.
+   */
+  const answerInTurn = (call: CopierCall): Promise<unknown> => {
+    if (call.op === "ownReady" || call.op === "fetched") {
+      return answer(call);
+    }
+    if (call.op === "takeIn" && !rowsRead) {
+      return Promise.resolve({ behind: true });
+    }
+    return rows.ready.then(() => answer(call));
+  };
+
   channel.onMessage((message) => {
     if (closed) {
       return;
@@ -283,20 +299,18 @@ export function runCopier(
         });
         break;
       case "call":
-        rows.ready
-          .then(() => answer(message.call))
-          .then(
-            (value) => {
-              channel.send({ id: message.id, t: "answer", value });
-            },
-            (error: unknown) => {
-              channel.send({
-                error: error instanceof Error ? error.message : String(error),
-                id: message.id,
-                t: "answer",
-              });
-            },
-          );
+        answerInTurn(message.call).then(
+          (value) => {
+            channel.send({ id: message.id, t: "answer", value });
+          },
+          (error: unknown) => {
+            channel.send({
+              error: error instanceof Error ? error.message : String(error),
+              id: message.id,
+              t: "answer",
+            });
+          },
+        );
         break;
       case "trashed":
         void rows.ready.then(removeTrashed).catch(onError);

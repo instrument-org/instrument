@@ -432,6 +432,55 @@ describe("the copier, through main's client", () => {
     expect(read(dataDir("chats", CHAT, log))).toBe(logLine(0));
   });
 
+  it("seeds a store's file and answers its looks as behind while workspace.db will not open", async () => {
+    const line = syncedLine({
+      at: new Date(T0),
+      device: DEVICE_A,
+      key: "a",
+      seq: 0,
+      t: "set",
+      value: { title: "From before" },
+    });
+    write(dataDir("devices", DEVICE_A, "bookmarks.jsonl"), line);
+    const { client } = copierAndClient({
+      database: () => {
+        throw new Error("unable to open database file");
+      },
+      databaseRetryMs: [60_000],
+    });
+
+    await client.ownReady(`${DEVICE_A}/bookmarks.jsonl`, 500);
+    expect(read(path.join(client.localDir, DEVICE_A, "bookmarks.jsonl"))).toBe(
+      line,
+    );
+    expect(await client.takeIn([kindOfDomain("bookmarks")])).toEqual({
+      behind: true,
+    });
+    await client.fetched();
+  });
+
+  it("reads a look the copier never answers as behind, once its time is up", async () => {
+    const pair = channelPair();
+    const client = new CopierClient({
+      callWaitMs: 50,
+      connect: () => ({
+        ...pair.main,
+        kill: () => undefined,
+        onExit: () => undefined,
+      }),
+      device: DEVICE_A,
+      folderDataDir: dataDir(),
+      machineDir: machineDir(),
+    });
+    client.start();
+    closing.push({ close: () => client.stop() });
+
+    expect(await client.takeIn([kindOfDomain("bookmarks")])).toEqual({
+      behind: true,
+    });
+    await client.fetched();
+  });
+
   it("starts the copier again when it ends, failing what was asked of the one that ended", async () => {
     const { client, connects, crash, evicted } = copierAndClient({
       // A download that never comes, so the call waits on the copier.

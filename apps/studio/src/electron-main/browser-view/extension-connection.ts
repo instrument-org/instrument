@@ -32,6 +32,8 @@ const DESKTOP_APPS: Record<
     /** The program files that are the app, beside its helper, on the systems where the helper is not inside the app's bundle. */
     appBeside: string[];
     ask: unknown;
+    /** The app's bundle id on a Mac, which names the window its steps stand beside. */
+    bundleId: string;
     /** The app's own page on taking a browser it does not know. */
     help: string;
     host: string;
@@ -51,6 +53,7 @@ const DESKTOP_APPS: Record<
         type: "NmRequestAccounts",
       },
     },
+    bundleId: "com.1password.1password",
     help: "https://support.1password.com/additional-browsers/",
     host: "com.1password.1password",
     name: "1Password",
@@ -64,6 +67,11 @@ export function desktopAppOf(
 ): null | { help: string; name: string } {
   const entry = DESKTOP_APPS[extensionId];
   return entry ? { help: entry.help, name: entry.name } : null;
+}
+
+/** The bundle id, on a Mac, of the app an extension talks to. */
+export function desktopAppBundleIdOf(extensionId: string): string | undefined {
+  return DESKTOP_APPS[extensionId]?.bundleId;
 }
 
 /**

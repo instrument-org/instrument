@@ -3,6 +3,8 @@ import {
   getWorkspaceFeatures,
   setWorkspaceFeature,
 } from "@/electron-main/stores/workspace/preferences";
+import { getCallingWindow } from "@/electron-main/windows/calling-window";
+import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import { FeatureNameSchema, FeaturesSchema } from "@/shared/features";
 import { eventIterator } from "@orpc/server";
 import { shell } from "electron";
@@ -43,13 +45,14 @@ const openPrivacySettings = base
     }),
   )
   .output(z.object({ opened: z.boolean() }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     if (process.platform !== "darwin") {
       return { opened: false };
     }
     await shell.openExternal(
       `x-apple.systempreferences:com.apple.preference.security?Privacy_${input.pane}`,
     );
+    showPrivacyPaneSteps(input.pane, getCallingWindow(context.webContentsId));
     return { opened: true };
   });
 

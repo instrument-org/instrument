@@ -13,6 +13,8 @@ import {
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { base } from "@/electron-main/rpc/base";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
+import { getCallingWindow } from "@/electron-main/windows/calling-window";
+import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import {
   DictationLanguageSchema,
   DictationMicrophoneSchema,
@@ -116,7 +118,16 @@ const access = {
   /** The system's prompt when nobody has answered it; the standing answer otherwise. */
   request: base.handler(() => requestMicrophoneAccess()),
   /** The system's microphone privacy settings, where a refusal is undone. */
-  openSettings: base.handler(() => openMicrophoneSettings()),
+  openSettings: base.handler(async ({ context }) => {
+    const answer = await openMicrophoneSettings();
+    if (answer.opened) {
+      showPrivacyPaneSteps(
+        "Microphone",
+        getCallingWindow(context.webContentsId),
+      );
+    }
+    return answer;
+  }),
   /**
    * Quits and starts again, asking about running work first, so macOS's
    * new answer reaches the app.

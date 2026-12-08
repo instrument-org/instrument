@@ -203,6 +203,40 @@ describe("catalogWays", () => {
       { action: { confirm: true }, text: "Register." },
     ]);
   });
+
+  // A newer directory can shape a step's lines in a way this build has not met.
+  it("keeps a step whose lines for the other app it can't read, told by its one sentence", () => {
+    const obsidian = seed.entries.find((entry) => entry.slug === "obsidian");
+    const step = { action: { openApp: "md.obsidian" }, text: "Turn it on." };
+    const lines = [{ detail: "At the bottom.", keys: ["⌘", ","], text: "Go" }];
+    applyServedAppCatalog({
+      entries: [
+        {
+          ...obsidian,
+          ways: [
+            {
+              id: "cli",
+              label: "Use the Obsidian app",
+              line: "Through its command line.",
+              reach: { format: "cli", name: "obsidian" },
+              steps: [
+                { ...step, inApp: lines },
+                { ...step, inApp: [{ text: "Go" }, { picture: "pane.png" }] },
+              ],
+            },
+          ],
+        },
+      ],
+      entriesHash: "",
+      revision: new Date(
+        Date.parse(builtInAppCatalogRevision()) + 1000,
+      ).toISOString(),
+    });
+    expect(getAppCatalog()[0]?.ways?.[0]?.steps).toEqual([
+      { ...step, inApp: lines },
+      step,
+    ]);
+  });
 });
 
 describe("an entry first reached through an app on this computer", () => {

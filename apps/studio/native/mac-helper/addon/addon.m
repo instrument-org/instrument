@@ -14,6 +14,7 @@
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
 #include <node_api.h>
+#include <objc/message.h>
 #include <stdio.h>
 #include <unistd.h>
 
@@ -485,12 +486,105 @@ static napi_value promptOnScreen(napi_env env, napi_callback_info info) {
   });
 }
 
+/// The smallest window taken for one a person works in: a tooltip, a menu or
+/// a status item of the app is smaller, or on another layer.
+static const CGFloat APP_WINDOW_MIN_WIDTH = 200;
+static const CGFloat APP_WINDOW_MIN_HEIGHT = 120;
+
+/// Where an app's windows are on screen, front to back, by its bundle id, and
+/// whether it is the app in front: what a card standing beside the window a
+/// person is working in goes by. The window list gives a window's owner and
+/// frame without the screen recording permission, which only its title and
+/// its picture need. Frames are in the screen's points from the top left of
+/// the main display, as Electron places its own windows.
+static napi_value appWindows(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 1);
+  NSString *bundleId = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  return answer(env, ^(Done done) {
+    if (bundleId == nil) {
+      done(@{@"error" : @"a bundle id is required"});
+      return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      NSMutableSet *pids = [NSMutableSet set];
+      BOOL inFront = NO;
+      for (NSRunningApplication *app in
+           [NSRunningApplication runningApplicationsWithBundleIdentifier:bundleId]) {
+        [pids addObject:@(app.processIdentifier)];
+        inFront = inFront || app.active;
+      }
+      NSMutableArray *frames = [NSMutableArray array];
+      if (pids.count > 0) {
+        CFArrayRef windows = CGWindowListCopyWindowInfo(
+            kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
+        for (NSDictionary *window in (__bridge NSArray *)windows) {
+          NSNumber *owner = window[(__bridge NSString *)kCGWindowOwnerPID];
+          if (owner == nil || ![pids containsObject:owner] ||
+              [window[(__bridge NSString *)kCGWindowLayer] intValue] != 0) {
+            continue;
+          }
+          CGRect bounds;
+          NSDictionary *frame = window[(__bridge NSString *)kCGWindowBounds];
+          if (frame == nil ||
+              !CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)frame, &bounds) ||
+              bounds.size.width < APP_WINDOW_MIN_WIDTH ||
+              bounds.size.height < APP_WINDOW_MIN_HEIGHT) {
+            continue;
+          }
+          [frames addObject:@{
+            @"x" : @(bounds.origin.x),
+            @"y" : @(bounds.origin.y),
+            @"width" : @(bounds.size.width),
+            @"height" : @(bounds.size.height)
+          }];
+        }
+        if (windows != NULL) {
+          CFRelease(windows);
+        }
+      }
+      done(@{
+        @"running" : pids.count > 0 ? @YES : @NO,
+        @"inFront" : inFront ? @YES : @NO,
+        @"windows" : frames
+      });
+    });
+  });
+}
+
+/// Lets one of the app's own windows, named by its window number, take a
+/// click while another app stays in front. AppKit gives a window that only at
+/// its creation, from NSWindowStyleMaskNonactivatingPanel, and Electron's
+/// panel type adds that mask afterward, where the window server never hears
+/// of it; `_setPreventsActivation:` is the call AppKit's own initializer
+/// makes. It is not public, so a macOS without it answers `applied: false`.
+///
+/// On the JS thread, which is AppKit's main thread in Electron.
+static napi_value preventActivation(napi_env env, napi_callback_info info) {
+  napi_value argv[1];
+  size_t argc = 1;
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  int32_t number = 0;
+  BOOL hasNumber = argc > 0 && napi_get_value_int32(env, argv[0], &number) == napi_ok;
+  return answer(env, ^(Done done) {
+    NSWindow *window = hasNumber ? [NSApp windowWithWindowNumber:number] : nil;
+    SEL setPreventsActivation = NSSelectorFromString(@"_setPreventsActivation:");
+    if (window == nil || ![window respondsToSelector:setPreventsActivation]) {
+      done(@{@"applied" : @NO});
+      return;
+    }
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(window, setPreventsActivation, YES);
+    done(@{@"applied" : @YES});
+  });
+}
+
 static const struct {
   const char *name;
   napi_callback fn;
 } FUNCTIONS[] = {
     {"automationStatus", automationStatus},
     {"promptOnScreen", promptOnScreen},
+    {"appWindows", appWindows},
+    {"preventActivation", preventActivation},
     {"fileIcon", fileIcon},
     {"finderEntries", finderEntries},
     {"pasteboardFiles", pasteboardFiles},

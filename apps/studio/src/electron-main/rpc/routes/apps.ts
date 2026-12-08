@@ -110,11 +110,15 @@ import {
 import { call, eventIterator, ORPCError } from "@orpc/server";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
-import { openStepsWindow } from "@/electron-main/windows/steps-window";
+import {
+  openStepsWindow,
+  type StepsWindow,
+} from "@/electron-main/windows/steps-window";
 import { type BrowserWindow } from "electron";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
+import { publisher } from "../publisher";
 import { recordPersonAction } from "../../lib/actions";
 import {
   announceConnected,
@@ -546,6 +550,23 @@ const live = {
         ),
     });
   }),
+  /**
+   * The app step whose card of steps is up beside the other app, for the
+   * card in the window that waits on it; null when none is.
+   */
+  stepsCard: base
+    .output(
+      eventIterator(
+        z.object({ index: z.number(), slug: z.string() }).nullable(),
+      ),
+    )
+    .handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: [publisher.subscribe("apps.steps-card-changed", { signal })],
+        read: () =>
+          stepsCard ? { index: stepsCard.index, slug: stepsCard.slug } : null,
+      });
+    }),
 };
 
 /** The directory, each entry with the icon it is drawn with. */
@@ -1753,6 +1774,14 @@ const takeStep = base
     }
   });
 
+/** The card of steps that is up for a step taken in another app, with the app and the step. */
+let stepsCard: undefined | { card: StepsWindow; index: number; slug: string };
+
+/** Closes the card of steps beside the other app, for Cancel on the card in the window that waits on it. */
+const closeStepsCard = base.handler(() => {
+  stepsCard?.card.close();
+});
+
 /**
  * Puts the step's words beside the window of the app it was just opened in,
  * where the person takes it, until its check passes. Reading the steps is
@@ -1788,6 +1817,12 @@ function showStepBeside(
           focusAppWindow();
         }
       },
+      onClosed: () => {
+        if (stepsCard?.card === card) {
+          stepsCard = undefined;
+          publisher.publish("apps.steps-card-changed", null);
+        }
+      },
       opener,
       ...(step.check && {
         watch: async () => {
@@ -1809,6 +1844,10 @@ function showStepBeside(
       }),
     },
   );
+  if (card) {
+    stepsCard = { card, index, slug };
+    publisher.publish("apps.steps-card-changed", null);
+  }
 }
 
 export const apps = {
@@ -1824,6 +1863,7 @@ export const apps = {
   disconnect,
   dismiss,
   closeReadyToSetUp,
+  closeStepsCard,
   fromBrowser,
   inspect,
   list,

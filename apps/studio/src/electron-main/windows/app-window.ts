@@ -585,12 +585,20 @@ export function showFromOutside(
  * in its strip, or in a tab group it lists (`windowWithGroupTabShowing`).
  * For a group a link names, the window listing the group with that name
  * (`windowWithGroupNamed`).
+ *
+ * With no window up, none holds anything, and the kept state is left
+ * unread: on a launch from outside, this runs before the workspace's
+ * upgrade, which can rewrite those files (`peekWindowKeptState`).
  */
 function windowHolding(ask: AppWindowAsk) {
+  const among = getAppWindows();
+  if (among.length === 0) {
+    return null;
+  }
   if (ask.type === "openGroup" && ask.group !== undefined) {
     return windowWithGroupNamed(
       ask.group,
-      groupListsOf(getAppWindows()),
+      groupListsOf(among),
       keptGroupNames(),
     );
   }
@@ -598,7 +606,6 @@ function windowHolding(ask: AppWindowAsk) {
   if (href === undefined) {
     return null;
   }
-  const among = getAppWindows();
   return (
     appWindowShowing(href, among) ??
     windowWithGroupTabShowing(

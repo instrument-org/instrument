@@ -273,6 +273,16 @@ it("draws a stored width past the box's bounds capped, and restores it once ther
   expect(rendered.store.get(keptAtom)).toBe(460);
 });
 
+it("draws a stored width written outside it at once", async () => {
+  const { rail, store } = renderRail();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  // Another window's write, or a width derived from the box.
+  store.set(widthAtom, 300);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(rail.style.width).toBe("300px");
+});
+
 it("lands an opening slide home when the box resizes during it", async () => {
   // Coming back as a window widens past the room it needs, the panel's
   // bounds move with every frame of the resize while it slides in.

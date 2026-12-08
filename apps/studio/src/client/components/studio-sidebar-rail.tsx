@@ -299,6 +299,23 @@ export function StudioSidebarRail({
     fitWidth();
   }, [bounds.max, bounds.min]);
 
+  // A stored width written outside the rail (by another window, or a width
+  // the caller derives from its box) is drawn at once. The rail's own writes
+  // note the width first, so a reset's spring runs on.
+  const writtenWidthRef = useRef(storedWidth);
+  const drawStoredWidth = useEffectEvent(() => {
+    if (!isOpen || draggingRef.current || collapsingRef.current) return;
+    stopWidthAnimations();
+    layoutWidth.set(isOver ? 0 : shownWidth);
+    panelWidth.set(shownWidth);
+    panelX.set(0);
+  });
+  useEffect(() => {
+    if (storedWidth === writtenWidthRef.current) return;
+    writtenWidthRef.current = storedWidth;
+    drawStoredWidth();
+  }, [storedWidth]);
+
   return (
     <motion.div
       className={cn(
@@ -424,6 +441,7 @@ export function StudioSidebarRail({
               animate(panelWidth, bounds.initial, RAIL_SLIDE_TRANSITION),
               animate(layoutWidth, bounds.initial, RAIL_SLIDE_TRANSITION),
             ];
+            writtenWidthRef.current = bounds.initial;
             setStoredWidth(bounds.initial);
           }}
           onResize={(width) => {
@@ -435,6 +453,7 @@ export function StudioSidebarRail({
             // cancel carries zeroed coordinates.
             const finalWidth = clampWidth(panelWidth.get());
             applyWidth(finalWidth);
+            writtenWidthRef.current = finalWidth;
             setStoredWidth(finalWidth);
           }}
           onResizeStart={() => {

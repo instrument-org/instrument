@@ -269,11 +269,18 @@ export const finderPlacesWidthAtom = keptAtom<number>(
   176,
 );
 
-/** How wide the List's preview is, in CSS px, dragged at its left edge. One width for every Files tab. */
-export const filesPreviewWidthAtom = keptAtom<number>(
+/** How wide a List's rows start beside its preview, and come back to on a double-click of the preview's edge. */
+export const FILES_LIST_WIDTH_INITIAL = 340;
+
+/**
+ * How wide a List's rows are beside its preview, in CSS px, set by dragging
+ * the preview's left edge. The preview takes the rest of the folder, so room
+ * the folder gains goes to the preview. One width for every Files tab.
+ */
+export const filesListWidthAtom = keptAtom<number>(
   "view",
-  "files-preview-width.v1",
-  800,
+  "files-list-width.v1",
+  FILES_LIST_WIDTH_INITIAL,
 );
 
 /**

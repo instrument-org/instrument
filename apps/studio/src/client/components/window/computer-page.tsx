@@ -6,7 +6,6 @@ import {
   computerOpenFoldersAtom,
   computerViewAtom,
   type FileTab,
-  filesPreviewWidthAtom,
   finderPlacesWidthAtom,
 } from "@/client/atoms/window";
 import { FileSystem } from "@/client/components/extend/file-system";
@@ -66,7 +65,11 @@ import { macosAsksFirst, prefixesOf } from "./computer-folder-paths";
 import { type FileInfoItem, TITLED_NAME } from "./file-info";
 import { renderFileStage } from "./file-stage";
 import { type LookTarget } from "./look-at";
-import { FilesPreviewBody, previewBounds } from "./files-preview";
+import {
+  FilesPreviewBody,
+  previewBounds,
+  previewWidthAtomOf,
+} from "./files-preview";
 import { isInside, joinHostPath, segmentsOf } from "./host-path";
 import { ICloudAccessBanner } from "./icloud-access-banner";
 import { FinderPlaces, placeMenuOf } from "./finder-places";
@@ -1115,7 +1118,7 @@ export function ComputerPage({
                             panelClassName="bg-background select-text"
                             side="right"
                             unmountsWhenClosed
-                            widthAtom={filesPreviewWidthAtom}
+                            widthAtom={previewWidthAtomOf(folderWidth ?? 0)}
                           >
                             <div
                               className="flex min-h-0 flex-1 flex-col"

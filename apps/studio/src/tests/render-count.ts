@@ -191,20 +191,14 @@ export async function settled({
   }
 }
 
-/**
- * What `action` renders, from a window quiet for `quietBeforeMs` until it is
- * quiet for `quietMs` again. A wait before as long as the one after keeps
- * the last action's timers out of this one's count.
- */
-export async function rendersOf(
-  action: () => unknown,
-  { quietBeforeMs, quietMs }: { quietBeforeMs?: number; quietMs?: number } = {},
-): Promise<Renders> {
-  await settled(quietBeforeMs === undefined ? {} : { quietMs: quietBeforeMs });
+/** What `action` renders, from a quiet window until it is quiet again. */
+export async function rendersOf(action: () => unknown): Promise<Renders> {
+  await settled();
   commits = 0;
   fibers = 0;
   byComponent = new Map();
   await action();
-  await settled(quietMs === undefined ? {} : { quietMs });
-  return { byComponent, commits, fibers };
+  await settled();
+  // A copy: the live map goes on counting until the next count starts.
+  return { byComponent: new Map(byComponent), commits, fibers };
 }

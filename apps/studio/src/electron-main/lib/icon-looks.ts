@@ -42,7 +42,8 @@ type IconLooks = z.output<typeof IconLooksSchema>;
  * here the first time a window asks, from the bytes this process serves it
  * from, and kept on this computer by its address with its bytes' digest, so
  * the next launch hands it over before any icon is drawn and a site's icon
- * that changed is measured again.
+ * that changed is measured again. Each such look carries that digest, which
+ * tells a row of site icons which sites have the same icon.
  *
  * Only PNG and JPEG are read, which is nearly every site's icon and every Mac
  * app's; an SVG or ICO one has no ink (`ink: null`), drawn as it is.
@@ -134,8 +135,8 @@ function saveSoon() {
 /** Every look known before any icon is drawn: the directory's and those kept here. */
 export async function allIconLooks(): Promise<IconLooks> {
   const looks = { ...(await shippedLooks()) };
-  for (const [key, { look }] of Object.entries(await keptLooks())) {
-    looks[key] = look;
+  for (const [key, { digest, look }] of Object.entries(await keptLooks())) {
+    looks[key] = { ...look, digest };
   }
   return looks;
 }
@@ -179,7 +180,7 @@ async function lookAt(key: string): Promise<IconLook | undefined> {
   const looks = await keptLooks();
   const known = looks[key];
   if (known?.digest === digest) {
-    return known.look;
+    return { ...known.look, digest };
   }
   // Measuring a large icon's cutout takes a few milliseconds of this
   // thread; one at a time, each in a turn of its own.
@@ -187,7 +188,7 @@ async function lookAt(key: string): Promise<IconLook | undefined> {
   const look = await measure(icon);
   looks[key] = { digest, look };
   saveSoon();
-  return look;
+  return { ...look, digest };
 }
 
 /** The bytes this process serves an icon address with. */

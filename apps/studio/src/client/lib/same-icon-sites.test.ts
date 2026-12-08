@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { groupSites, iconRow } from "./same-icon-sites";
+
+// The window's RPC client, which the store under the hooks reads, needs a
+// window; these cases take identities as given.
+vi.mock("@/client/lib/icon-looks", () => ({}));
 
 describe("groupSites", () => {
   it("draws one icon for sites whose icons are the same image", () => {

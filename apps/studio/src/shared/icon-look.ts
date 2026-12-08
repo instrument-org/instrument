@@ -22,6 +22,12 @@ export const IconLookSchema = z.object({
   darkInk: IconInkSchema.nullable().optional(),
   /** The logo of an icon drawn on a white tile, cut from the tile for a dark plate (`whiteTileCutout`). */
   cutout: z.object({ ink: IconInkSchema, url: z.string() }).optional(),
+  /**
+   * The SHA-256 of the bytes the main process serves the icon with, for an
+   * icon it reads: sites whose icons have the same one are drawn once in a
+   * row of icons (`same-icon-sites.ts`).
+   */
+  digest: z.string().optional(),
 });
 
 export type IconLook = z.output<typeof IconLookSchema>;

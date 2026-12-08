@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-08T16:19:20.192Z",
-  "entriesHash": "b88023fb795e8cce",
+  "revision": "2026-12-08T17:33:38.055Z",
+  "entriesHash": "2c7b33d9d9acae17",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -15446,14 +15446,14 @@
               "label": "Get Obsidian"
             },
             {
-              "text": "Turn on Command line interface at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password.",
+              "text": "Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password.",
               "inApp": [
                 {
                   "text": "Open Settings"
                 },
                 {
                   "text": "Turn on Command line interface",
-                  "detail": "It’s at the bottom of General."
+                  "detail": "It’s under Advanced, at the bottom of General."
                 },
                 {
                   "text": "Click Register",

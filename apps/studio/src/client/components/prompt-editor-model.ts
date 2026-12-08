@@ -26,6 +26,7 @@ import {
 import {
   pastedTextToken,
   splitPastedText,
+  utf8ByteLength,
 } from "@instrument-org/shared/pasted-text";
 import {
   Fragment,
@@ -295,13 +296,14 @@ export function pastedOfNode(node: ProseMirrorNode): string | undefined {
     : undefined;
 }
 
-/** The characters a document carries as pastes, all of them together. */
-export function pastedLengthOf(doc: ProseMirrorNode) {
-  let length = 0;
+/** The UTF-8 bytes a document carries as pastes, all of them together. */
+export function pastedBytesOf(doc: ProseMirrorNode) {
+  let bytes = 0;
   doc.descendants((node) => {
-    length += pastedOfNode(node)?.length ?? 0;
+    const pasted = pastedOfNode(node);
+    bytes += pasted === undefined ? 0 : utf8ByteLength(pasted);
   });
-  return length;
+  return bytes;
 }
 
 /** A whole prompt's document: its quotes as cards, then its words. */

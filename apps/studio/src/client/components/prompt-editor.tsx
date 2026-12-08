@@ -113,7 +113,7 @@ import {
   deleteQuoteBackward,
   deleteTokenBackward,
   deleteTokenForward,
-  pastedLengthOf,
+  pastedBytesOf,
   pastedNode,
   pastedOfNode,
   promptDocFromPastedText,
@@ -260,8 +260,8 @@ export interface PromptEditorRef {
   /** Insert at the caret, spaced off from whatever it lands between. */
   insertText: (text: string) => void;
   moveCaretToEnd: () => void;
-  /** The characters the words carry as paste tokens, all of them together. */
-  pastedLength: () => number;
+  /** The UTF-8 bytes the words carry as paste tokens, all of them together. */
+  pastedBytes: () => number;
   /**
    * Replace the whole document with words loaded from elsewhere (a draft, a
    * reply, another window): undo starts again from them.
@@ -1153,8 +1153,8 @@ export function PromptEditor({
       const last = view.coordsAtPos(TextSelection.atEnd(doc).to, -1);
       return last.top < first.bottom;
     },
-    pastedLength: () =>
-      viewRef.current ? pastedLengthOf(viewRef.current.state.doc) : 0,
+    pastedBytes: () =>
+      viewRef.current ? pastedBytesOf(viewRef.current.state.doc) : 0,
     moveCaretToEnd: () => {
       const view = viewRef.current;
       if (!view) {

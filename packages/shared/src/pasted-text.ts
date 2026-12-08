@@ -12,11 +12,20 @@ const CLOSING_TAG = "</pasted_text>";
 export const PASTED_TEXT_MIN_CHARS = 2000;
 export const PASTED_TEXT_MIN_LINES = 12;
 /**
- * The most a message carries as pasted words, every paste in it together.
- * Past it a paste is sent as a file the agent reads, so a long log is not
- * sent again in every later request of the chat.
+ * The most a message carries as pasted words, every paste in it together, in
+ * UTF-8 bytes: about 5k tokens of English, and within about twice that for any
+ * script, where a character count would let CJK text through at three times
+ * the tokens. Past it a paste is sent as a file the agent reads, so a long log
+ * is not sent again in every later request of the chat.
  */
-export const PASTED_TEXT_MAX_CHARS = 50_000;
+export const PASTED_TEXT_MAX_BYTES = 20_000;
+
+const encoder = new TextEncoder();
+
+/** The UTF-8 bytes text takes. */
+export function utf8ByteLength(text: string) {
+  return encoder.encode(text).length;
+}
 
 export type PastedTextSegment = { text: string; type: "pasted" | "text" };
 

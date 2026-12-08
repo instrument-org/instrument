@@ -511,7 +511,7 @@ describe("PromptEditor in a browser", () => {
   describe("a long paste", () => {
     const log = Array.from(
       { length: 30 },
-      (_, index) => `row ${index},failed`,
+      (_, index) => `row ${index},échoué`,
     ).join("\n");
 
     it("folds into one token at the caret, its words never drawn", async () => {
@@ -530,7 +530,7 @@ describe("PromptEditor in a browser", () => {
         .element(editor())
         .toMatchTextContent("Pasted text · 30 lines");
       await expect.element(editor()).not.toMatchTextContent("row 12");
-      expect(ref.current?.pastedLength()).toBe(log.length);
+      expect(ref.current?.pastedBytes()).toBe(log.length + 60);
     });
 
     it("goes whole on one Backspace", async () => {

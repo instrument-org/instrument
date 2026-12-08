@@ -81,7 +81,8 @@ import {
 } from "@instrument-org/ai-gateway/client";
 import {
   foldsIntoToken,
-  PASTED_TEXT_MAX_CHARS,
+  PASTED_TEXT_MAX_BYTES,
+  utf8ByteLength,
 } from "@instrument-org/shared/pasted-text";
 import { skillMentionToken } from "@instrument-org/shared/skill-mention";
 import {
@@ -1192,10 +1193,10 @@ export const PromptInput = ({
 
     // A paste the message can't carry as words goes as a file the agent
     // reads; anything shorter the editor folds into a token itself.
-    const pastedSoFar = promptEditorRef.current?.pastedLength() ?? 0;
+    const pastedSoFar = promptEditorRef.current?.pastedBytes() ?? 0;
     if (
       foldsIntoToken(text) &&
-      pastedSoFar + text.length > PASTED_TEXT_MAX_CHARS
+      pastedSoFar + utf8ByteLength(text) > PASTED_TEXT_MAX_BYTES
     ) {
       e.preventDefault();
 

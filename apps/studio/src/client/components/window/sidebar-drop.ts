@@ -4,17 +4,52 @@ import { atom, getDefaultStore } from "jotai";
 import { type Span, type SteadyPick, steadyPick } from "./drag/landing";
 
 /**
+ * The empty place a whole group held stands over as the pinned rows while
+ * none is pinned, which takes it pinned, ringed rather than opening a room.
+ */
+export const PINNED_SLOT = ":pinned-slot";
+
+/**
+ * The empty well under Projects while no project is pinned, which takes a
+ * well held there pinned, ringed rather than opening a room.
+ */
+export const WELLS_SLOT = ":wells-slot";
+
+/**
+ * Where a well held lands: among the pinned wells, in front of the well of
+ * the project `next` names, or among the rows under New, in front of the
+ * row or well whose first group it names; at the end without one.
+ */
+interface WellPlace {
+  next: string | undefined;
+  pinned: boolean;
+}
+
+/**
  * What letting go over the sidebar's list would do now, which the list
  * shows: a tab into the group of the row under it, which is ringed; a tab
  * or a whole group onto a folded well's head, which is ringed, into that
- * well at its top (`place`), the well staying folded; or a place between
+ * well at its top (`place`), the well staying folded; a place between
  * two rows, where a tab becomes a group of its own, shown by a line between
  * them with every row staying put, and where a whole group lands as it is,
- * in a room opened there, the rows past it moved aside.
+ * in a room opened there, the rows past it moved aside; or a room a well
+ * held opens among the wells or the rows under New (`wellRoom`). A room
+ * before an empty slot (`PINNED_SLOT`, `WELLS_SLOT`) takes no room: the
+ * slot is ringed.
  */
 export type SidebarDrop =
   | { group: string; kind: "into" }
   | { kind: "well"; place: SidebarPlace; project: string }
+  | {
+      /** The list's item the room opens in front of (`data-drop-item`); none at the list's end. */
+      before: string | undefined;
+      /** How tall the room is, in the list's px: the well held, folded; none (0) at an empty slot. */
+      gap: number;
+      kind: "wellRoom";
+      place: WellPlace;
+      /** Where the room starts, from the list's top in its own px. */
+      top: number;
+    }
   | {
       /** The list's item the room opens in front of (`data-drop-item`); none at the list's end. */
       before: string | undefined;
@@ -102,7 +137,107 @@ export type DropCarry =
       carries: "group";
       /** The room it takes. */
       gap: number;
+    }
+  | {
+      /** A well lands among the pinned wells, or among the rows under New. */
+      carries: "well";
+      /** The room it takes. */
+      gap: number;
+      /** Whether it has groups in this window, without which it has nothing to stand for under New. */
+      hasGroups: boolean;
     };
+
+/**
+ * Where a well held with its head's top edge at `at` lands among `items`
+ * (the list's as laid out, the well itself lifted out of them): in the room
+ * between the wells, or between the rows under New for a well with groups,
+ * whose edge is nearest; and with no well pinned, in the empty well under
+ * Projects (`WELLS_SLOT`) when its top is nearest.
+ */
+function wellDropAt(
+  at: number,
+  carry: Extract<DropCarry, { carries: "well" }>,
+  items: readonly HTMLElement[],
+  list: HTMLElement,
+): SidebarDrop | undefined {
+  const top = (each: HTMLElement) => offsetIn(list, each);
+  const bottom = (each: HTMLElement) => top(each) + each.offsetHeight;
+  const keyOf = (each: HTMLElement) => each.dataset.dropItem ?? "";
+  // The first item past `each` that is not inside it.
+  const itemPast = (each: HTMLElement) =>
+    items.find(
+      (other) =>
+        !each.contains(other) &&
+        (each.compareDocumentPosition(other) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
+    );
+  const slots: {
+    before: HTMLElement | undefined;
+    isEmpty?: true;
+    place: WellPlace;
+    y: number;
+  }[] = [];
+  const wells = items.filter((each) => keyOf(each).startsWith("well:"));
+  for (const each of wells) {
+    slots.push({
+      before: each,
+      place: { next: keyOf(each).slice("well:".length), pinned: true },
+      y: top(each),
+    });
+  }
+  const emptyWell = items.find((each) => keyOf(each) === WELLS_SLOT);
+  const projects = items.find((each) => keyOf(each) === ":projects");
+  const lastWell = wells.at(-1) ?? projects;
+  if (emptyWell) {
+    slots.push({
+      before: emptyWell,
+      isEmpty: true,
+      place: { next: undefined, pinned: true },
+      y: top(emptyWell),
+    });
+  } else if (lastWell) {
+    slots.push({
+      before: itemPast(lastWell),
+      place: { next: undefined, pinned: true },
+      y: bottom(lastWell),
+    });
+  }
+  const newRow = items.find((each) => keyOf(each) === ":new");
+  if (carry.hasGroups && newRow) {
+    const loose = items.filter((each) => each.dataset.looseItem !== undefined);
+    for (const each of loose) {
+      slots.push({
+        before: each,
+        place: { next: each.dataset.looseItem, pinned: false },
+        y: top(each),
+      });
+    }
+    slots.push({
+      before: undefined,
+      place: { next: undefined, pinned: false },
+      y: bottom(loose.at(-1) ?? newRow),
+    });
+  }
+  const slot = slots.reduce<(typeof slots)[number] | undefined>(
+    (best, each) =>
+      best === undefined || Math.abs(each.y - at) < Math.abs(best.y - at)
+        ? each
+        : best,
+    undefined,
+  );
+  if (!slot) {
+    return undefined;
+  }
+  const last = items.at(-1);
+  return {
+    before: slot.before?.dataset.dropItem,
+    gap: slot.isEmpty ? 0 : carry.gap,
+    kind: "wellRoom",
+    place: slot.place,
+    top: slot.before ? top(slot.before) : last ? bottom(last) + LIST_GAP_PX : 0,
+  };
+}
 
 /** The gap a point among rows picks with nothing to remember, which never rests on a row. */
 function gapAt(at: number, spans: readonly Span[]): SteadyPick {
@@ -126,7 +261,7 @@ function groupListAt(x: number, y: number): HTMLElement | undefined {
  * Where a thing in the list stands from the list's top, in the list's own
  * px, as laid out: a well's rows are measured from the well's own box.
  */
-export function offsetIn(list: HTMLElement, element: HTMLElement): number {
+function offsetIn(list: HTMLElement, element: HTMLElement): number {
   let top = 0;
   let at: Element | null = element;
   while (at instanceof HTMLElement && at !== list) {
@@ -199,9 +334,11 @@ function placeIn(
  * folded well whose head it rests on. A whole group lands in the room
  * between rows whose edge is nearest, in an open well, the pinned rows or
  * the loose rows; at the top of an open well whose head the point is on;
- * and into a folded well whose head the point is on. A well
- * lands its drop in its project (its box's `data-project`) and the rest at
- * the root. Measured from the list as laid out, so the rows moved aside for
+ * into a folded well whose head the point is on; and with none pinned, in
+ * the empty place the pinned rows show while it is held (`PINNED_SLOT`)
+ * when its top is nearest. A well lands its drop in its project (its
+ * box's `data-project`) and the rest at the root. A well held lands among
+ * the wells or the rows under New (`wellDropAt`). Measured from the list as laid out, so the rows moved aside for
  * a room do not move the room, and in the list's own px, which the window's
  * zoom scales. Over the sidebar but not its list (its search), or over a
  * list showing search, it lands nowhere but is still over the sidebar.
@@ -300,6 +437,10 @@ export function sidebarDropAt(
       isOver: true,
     };
   };
+
+  if (carry.carries === "well") {
+    return { drop: wellDropAt(at, carry, items, list), isOver: true };
+  }
 
   if (carry.carries === "tab") {
     // Over the sidebar above the list, nothing.
@@ -460,13 +601,27 @@ export function sidebarDropAt(
       firstSlots.set(head.element, slot);
     }
   }
-  // With none pinned, the pinned rows' one slot stands at New, whose middle
-  // parts it from the loose rows'.
-  sectionSlots("pinned", pinned, {
-    before:
-      items.find((each) => each.dataset.dropItem === ":divider") ?? newRow,
-    y: top(newRow),
-  });
+  // With none pinned, the pinned rows' one slot is the empty place shown
+  // for them while a group is held (`PINNED_SLOT`), which takes a group
+  // whose edge is nearest its top, ringed; else it stands at New, whose
+  // middle parts it from the loose rows'.
+  const emptyPinned = items.find(
+    (each) => each.dataset.dropItem === PINNED_SLOT,
+  );
+  const emptyPinnedSlot: Slot | undefined = emptyPinned && {
+    before: emptyPinned,
+    place: placeIn("pinned", {}),
+    y: top(emptyPinned),
+  };
+  if (emptyPinnedSlot) {
+    slots.push(emptyPinnedSlot);
+  } else {
+    sectionSlots("pinned", pinned, {
+      before:
+        items.find((each) => each.dataset.dropItem === ":divider") ?? newRow,
+      y: top(newRow),
+    });
+  }
   sectionSlots(
     "loose",
     marks.filter((each) => each.kind === "group" && each.section === "loose"),
@@ -483,5 +638,5 @@ export function sidebarDropAt(
   const nearest = slots.reduce((best, slot) =>
     Math.abs(slot.y - at) < Math.abs(best.y - at) ? slot : best,
   );
-  return room(nearest, carry.gap);
+  return room(nearest, nearest === emptyPinnedSlot ? 0 : carry.gap);
 }

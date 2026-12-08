@@ -38,6 +38,21 @@ export type Held =
       kind: "group";
     }
   | {
+      /** How many of this window's groups are in it, which its head shows while held. */
+      count: number;
+      /** The room it takes in the list while held, folded, and the space under it. */
+      height: number;
+      /** Whether it was lifted from the pinned wells, or from the rows under New. */
+      isPinned: boolean;
+      /**
+       * A project's well by its head, held folded, which moves among the
+       * pinned wells and the rows under New and lands nowhere else
+       * (`DropTarget.takes`).
+       */
+      kind: "well";
+      project: string;
+    }
+  | {
       /** A folder of the bookmarks bar, by id, which moves along the bar, and opens as its bookmarks' tabs where a bookmark opens as its tab. */
       folder: string;
       kind: "folder";
@@ -49,7 +64,7 @@ export type Held =
       /**
        * Rows of the Bookmarks page held together, by id in the page's
        * order: several picked, or a folder. They move among the page's rows
-       * and land nowhere else (`DropTarget.takesRows`).
+       * and land nowhere else (`DropTarget.takes`).
        */
       ids: readonly string[];
       kind: "rows";
@@ -193,7 +208,7 @@ export type Landing =
  * carries a tab or a group.
  */
 export type WindowHeld =
-  | Extract<Held, { kind: "folder" | "group" | "rows" | "tab" }>
+  | Extract<Held, { kind: "folder" | "group" | "rows" | "tab" | "well" }>
   | (Extract<Held, { kind: "link" }> & { bookmark: string })
   | (Extract<Held, { kind: "link" }> & { shortcut: true })
   | (Extract<Held, { kind: "link" }> & {

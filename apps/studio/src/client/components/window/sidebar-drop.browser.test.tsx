@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { REST_MS, type Span, type Steady, steadyPick } from "./drag/landing";
-import { type DropCarry, sidebarDropAt } from "./sidebar-drop";
+import {
+  type DropCarry,
+  PINNED_SLOT,
+  sidebarDropAt,
+  WELLS_SLOT,
+} from "./sidebar-drop";
 
 /** Where the list starts down the window: the sidebar's top row stands above it. */
 const LIST_TOP = 40;
@@ -274,6 +279,38 @@ describe("a whole group over the sidebar", () => {
     },
   );
 
+  it.each([
+    ["its bottom edge, past it", 45, "pinned"],
+    ["the line's bottom, nearer the first loose row", 60, "loose"],
+  ])(
+    "with nothing pinned and the empty pinned place shown, over %s, lands %s",
+    (_, y, where) => {
+      // The empty place 0-40, the line 42-55, New 57-93, b 95-147.
+      const pinned = document.querySelector("[data-drop-item='row:chat-a']");
+      const slot = document.createElement("div");
+      slot.dataset.dropItem = PINNED_SLOT;
+      slot.style.cssText = "height: 40px; flex-shrink: 0;";
+      pinned?.replaceWith(slot);
+      expect(sidebarDropAt(...at(y), GROUP).drop).toEqual(
+        where === "pinned"
+          ? {
+              before: PINNED_SLOT,
+              gap: 0,
+              kind: "between",
+              place: { pinned: true, project: null },
+              top: 0,
+            }
+          : {
+              before: "row:draft:b",
+              gap: 54,
+              kind: "between",
+              place: { before: "draft:b", pinned: false, project: null },
+              top: 95,
+            },
+      );
+    },
+  );
+
   it("takes no measure of a lifted row", () => {
     document
       .querySelector("[data-drop-item='row:draft:c']")
@@ -394,6 +431,82 @@ describe("a list with wells", () => {
     ).toMatchObject({
       kind: "between",
       place: { after: "t1", pinned: false, project: "travel" },
+    });
+  });
+
+  describe("a well held", () => {
+    const WELL: DropCarry = { carries: "well", gap: 42, hasGroups: true };
+    const room = (
+      before: string | undefined,
+      place: { next: string | undefined; pinned: boolean },
+      top: number,
+    ) => ({ before, gap: 42, kind: "wellRoom", place, top });
+
+    beforeEach(() => {
+      const x = document.querySelector<HTMLElement>("[data-drop-item='row:x']");
+      if (x) {
+        x.dataset.looseItem = "x";
+      }
+    });
+
+    it.each([
+      [
+        "the first well's top",
+        20,
+        room("well:travel", { next: "travel", pinned: true }, 30),
+      ],
+      [
+        "the second well's top",
+        130,
+        room("well:garden", { next: "garden", pinned: true }, 126),
+      ],
+      [
+        "the pinned row under the wells",
+        180,
+        room("row:chat-a", { next: undefined, pinned: true }, 168),
+      ],
+      [
+        "New, nearer the row under it",
+        250,
+        room("row:x", { next: "x", pinned: false }, 275),
+      ],
+      [
+        "the empty list",
+        400,
+        room(undefined, { next: undefined, pinned: false }, 329),
+      ],
+    ])("by its top edge over %s lands at %j", (_, y, drop) => {
+      expect(sidebarDropAt(...at(y), WELL).drop).toEqual(drop);
+    });
+
+    it("keeps to the wells with no groups to stand for under New", () => {
+      expect(
+        sidebarDropAt(...at(400), { ...WELL, hasGroups: false }).drop,
+      ).toEqual(room("row:chat-a", { next: undefined, pinned: true }, 168));
+    });
+
+    it("with none pinned, pins one over the empty well under Projects, ringing it", () => {
+      // Projects 0-68 with the empty well 28-68, the line 70-83, New
+      // 85-121, x 123-175.
+      const list = document.querySelector("[data-group-list]");
+      if (list) {
+        list.innerHTML = `
+          <div data-drop-item=":projects" style="flex-shrink: 0;">
+            <div style="height: 28px;"></div>
+            <div data-drop-item="${WELLS_SLOT}" style="height: 40px;"></div>
+          </div>
+          <div data-drop-item=":divider" style="height: 13px; flex-shrink: 0;"></div>
+          <div data-drop-item=":new" style="height: 36px; flex-shrink: 0;"></div>
+          <div data-drop-item="row:x" data-drop-group="x" data-drop-section="rest" data-loose-item="x" style="height: 52px; flex-shrink: 0;"></div>
+        `;
+      }
+      expect(sidebarDropAt(...at(30), WELL).drop).toEqual({
+        ...room(WELLS_SLOT, { next: undefined, pinned: true }, 28),
+        gap: 0,
+      });
+      expect(sidebarDropAt(...at(100), WELL).drop).toEqual(
+        room("row:x", { next: "x", pinned: false }, 123),
+      );
     });
   });
 

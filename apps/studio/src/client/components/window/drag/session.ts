@@ -84,8 +84,12 @@ export interface DropTarget {
   rect: (drag: Pick<Drag, "held">) => Rect | undefined;
   /** A list in it that scrolls while something held nears its ends. */
   scrolls?: { axis: "x" | "y"; element: () => HTMLElement | null | undefined };
-  /** The Bookmarks page's outline, the one place rows of it held together land; every other target is passed over for them. */
-  takesRows?: true;
+  /**
+   * The one place a kind held lands, every other target being passed over
+   * for it: rows of the Bookmarks page held together, on its outline; a
+   * well's head, on the sidebar's list.
+   */
+  takes?: "rows" | "well";
 }
 
 const targets = new Set<DropTarget>();
@@ -104,7 +108,7 @@ export function useDropTarget(target: DropTarget | undefined) {
   const isOn = target !== undefined && !isPicture;
   const scrolls = target?.scrolls !== undefined;
   const lands = target?.land !== undefined;
-  const takesRows = target?.takesRows === true;
+  const takes = target?.takes;
   useEffect(() => {
     if (!isOn) {
       return;
@@ -127,13 +131,13 @@ export function useDropTarget(target: DropTarget | undefined) {
             },
           }
         : {}),
-      ...(takesRows ? { takesRows: true } : {}),
+      ...(takes === undefined ? {} : { takes }),
     };
     targets.add(registered);
     return () => {
       targets.delete(registered);
     };
-  }, [isOn, lands, scrolls, takesRows]);
+  }, [isOn, lands, scrolls, takes]);
 }
 
 const frameListeners = new Set<() => void>();
@@ -262,10 +266,11 @@ function landingOverNothing(held: Held, isPast: boolean): Landing | undefined {
 
 /** Every target under a point for what is held, the innermost first. */
 function targetsAt(point: Point, drag: Pick<Drag, "held">) {
-  const isRows = drag.held.kind === "rows";
+  const { kind } = drag.held;
+  const only = kind === "rows" || kind === "well" ? kind : undefined;
   return [...targets]
     .flatMap((target) => {
-      if (isRows && target.takesRows !== true) {
+      if (only !== undefined && target.takes !== only) {
         return [];
       }
       const rect = target.rect(drag);

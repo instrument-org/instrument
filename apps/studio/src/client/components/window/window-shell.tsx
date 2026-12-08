@@ -625,6 +625,7 @@ export function WindowShell({
             <DragLayer
               chatTitles={chatTitles}
               entries={[...groupList.open, ...groupList.elsewhere]}
+              projects={projects}
             />
             {/* Where the window's page waits while the tab up has none to
               show; hidden, so a guest left over it is parked. */}

@@ -695,6 +695,13 @@ describe("Studio Smoke Test", () => {
           }
           await endApp(app, "SIGTERM");
           app = undefined;
+        } catch (error) {
+          // The app logs to its file alone here, and its userData goes with
+          // the test: the end of the log says what it was busy with.
+          if (app) {
+            console.error(`The end of the app's log:\n${await logEnd(app)}`);
+          }
+          throw error;
         } finally {
           pageServer.close();
           if (app) {
@@ -903,6 +910,14 @@ async function launchApp(
 const QUIT_LIMIT_MS = 30_000;
 const SLOW_QUIT_MS = 10_000;
 
+/** The last lines of the app's log, which it writes to its file alone here. */
+async function logEnd(app: LaunchedApp) {
+  const log = await fs
+    .readFile(path.join(app.userData, "logs", "main.log"), "utf8")
+    .catch(() => "");
+  return log.split("\n").slice(-60).join("\n");
+}
+
 /**
  * Ends the app with a signal and waits for it to go. Fails when it died of a
  * crash of its own, or when a quit had to be forced after `QUIT_LIMIT_MS`.
@@ -936,11 +951,8 @@ async function endApp(app: LaunchedApp, signal: "SIGKILL" | "SIGTERM") {
   if (isForced) {
     // The app logs to its file alone here, and its userData goes with the
     // test, so the end of the log is what says where the quit stood.
-    const log = await fs
-      .readFile(path.join(app.userData, "logs", "main.log"), "utf8")
-      .catch(() => "");
     throw new Error(
-      `The app was still running ${QUIT_LIMIT_MS / 1000} seconds after ${signal}. The end of its log:\n${log.split("\n").slice(-60).join("\n")}`,
+      `The app was still running ${QUIT_LIMIT_MS / 1000} seconds after ${signal}. The end of its log:\n${await logEnd(app)}`,
     );
   }
   if (quitMs > SLOW_QUIT_MS) {

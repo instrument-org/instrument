@@ -88,7 +88,7 @@ export function page(
           )}</p>${waitingLine(view.waiting)}`
         : `<p class="done"><span class="check">✓</span>${escapeHtml(view.done)}</p>${
             view.button
-              ? `<a class="button" href="${ACTION_SCHEME}${encodeURIComponent(view.button.action)}">${escapeHtml(view.button.label)}</a>`
+              ? `<a class="button" href="${ACTION_SCHEME}${encodeURIComponent(view.button.action)}" draggable="false">${escapeHtml(view.button.label)}</a>`
               : ""
           }`;
   return `<!doctype html>
@@ -108,6 +108,7 @@ header img { flex: none; width: 18px; height: 18px; }
 .title { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 header a { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; line-height: 1; -webkit-app-region: no-drag; cursor: default; }
 header a:hover { background: var(--chip); color: var(--fg); }
+header a:active { background: rgb(255 255 255 / .2); }
 p { margin: 0; }
 ol { list-style: none; margin: 0; padding: 2px 12px 0; display: flex; flex-direction: column; gap: 8px; }
 li { display: flex; gap: 10px; }
@@ -128,9 +129,12 @@ kbd { flex: none; padding: 0 5px; border-radius: 4px; background: var(--chip); c
 .check { display: grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1px solid var(--muted); border-radius: 50%; color: var(--muted); font-size: 10px; }
 a.button { display: block; margin: 10px 12px 0; padding: 4px 12px; border-radius: 6px; background: rgb(255 255 255 / .16); color: var(--fg); text-align: center; text-decoration: none; cursor: default; }
 a.button:hover { background: rgb(255 255 255 / .22); }
+a.button:active { background: rgb(255 255 255 / .3); }
+/* A link or picture dragged off the card would leave it as its address. */
+a, img { -webkit-user-drag: none; }
 </style></head>
 <body><main>
-<header>${mark}<p class="title">${escapeHtml(view.title)}</p><a href="${ACTION_SCHEME}close" aria-label="Close">×</a></header>
+<header>${mark}<p class="title">${escapeHtml(view.title)}</p><a href="${ACTION_SCHEME}close" draggable="false" aria-label="Close">×</a></header>
 ${body}
 </main></body></html>`;
 }

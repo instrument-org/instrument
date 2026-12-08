@@ -283,8 +283,8 @@ importers:
         specifier: 'catalog:'
         version: 3.4.1
       '@electron/osx-sign':
-        specifier: 1.3.3
-        version: 1.3.3(supports-color@10.1.0)
+        specifier: 2.7.2
+        version: 2.7.2(supports-color@10.1.0)
       '@embedpdf/core':
         specifier: ^2.14.4
         version: 2.15.0(preact@10.29.2)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(svelte@5.56.7(@typescript-eslint/types@8.40.0))(vue@3.5.40(typescript@7.0.2))
@@ -1648,6 +1648,11 @@ packages:
   '@electron/osx-sign@1.3.3':
     resolution: {integrity: sha512-KZ8mhXvWv2rIEgMbWZ4y33bDHyUKMXnx4M0sTyPNK/vcB81ImdeY9Ggdqy0SWbMDgmbqyQ+phgejh6V3R2QuSg==}
     engines: {node: '>=12.0.0'}
+    hasBin: true
+
+  '@electron/osx-sign@2.7.2':
+    resolution: {integrity: sha512-BD5ZyKDzzC1PLzWQCl1nw+X2/ErRCJGEIPwtjfOnCH+8KRLfBe/Vr9khUuEJC5bbrVACl8uO2Q2O/UqOzrcFgw==}
+    engines: {node: '>=22.12.0'}
     hasBin: true
 
   '@electron/rebuild@4.2.1':
@@ -10695,6 +10700,15 @@ snapshots:
       isbinaryfile: 4.0.10
       minimist: 1.2.8
       plist: 3.1.0
+    transitivePeerDependencies:
+      - supports-color
+
+  '@electron/osx-sign@2.7.2(supports-color@10.1.0)':
+    dependencies:
+      debug: 4.4.3(supports-color@10.1.0)
+      isbinaryfile: 4.0.10
+      plist: 3.1.0
+      semver: 7.8.5
     transitivePeerDependencies:
       - supports-color
 

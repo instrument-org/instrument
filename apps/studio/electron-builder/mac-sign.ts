@@ -10,7 +10,7 @@
 // unsigned file sits beside it, and `Instrument` sorts first.
 
 import { APP_BUNDLE_ID, MAC_KEYCHAIN_CHECK } from "@instrument-org/shared";
-import { signAsync, type SignOptions } from "@electron/osx-sign";
+import { sign as signApp, type SignOptions } from "@electron/osx-sign";
 import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -31,7 +31,10 @@ export function helperSignArgs(
   if (!options.identity) {
     throw new Error("mac-sign: no signing identity");
   }
-  const perFile = options.optionsForFile?.(helper) ?? {};
+  const perFile =
+    options.optionsForFile?.(helper, {
+      platform: options.platform ?? "darwin",
+    }) ?? {};
   const entitlements = Array.isArray(perFile.entitlements)
     ? undefined
     : perFile.entitlements;
@@ -109,11 +112,15 @@ export async function signMacApp(options: SignOptions): Promise<void> {
       `The keychain check helper at ${helper} is wrong: ${problem}.`,
     );
   }
-  // One function: osx-sign 1.3.3 drops an `ignore` given as an array.
+  // One function: osx-sign's `ignore` takes an array of patterns, not of
+  // functions.
   const ignored = [options.ignore ?? []].flat();
   await withRetries(() =>
-    signAsync({
+    signApp({
       ...options,
+      // One codesign call for each set of files signed at the same step with
+      // the same arguments, in place of one call per file.
+      batchCodesignCalls: true,
       ignore: (file) =>
         path.resolve(file) === helper ||
         ignored.some((each) =>

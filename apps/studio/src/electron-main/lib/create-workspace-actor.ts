@@ -42,6 +42,7 @@ import {
   unavailableProviderConfigIds,
 } from "@/electron-main/lib/get-ai-provider-configs";
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
+import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
 import { getSignedInUser } from "@/electron-main/lib/get-signed-in-user";
 import {
   finderEntries,
@@ -470,7 +471,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         exit: () => {
           actor.stop();
           // app.exit skips everything after it, so what the windows wrote in
-          // the last moments goes to disk here.
+          // the last moments goes to disk here: the tab groups and status
+          // too, where the teardown ran out before the copier's last send.
           flushKeptState();
           writeTabGroupsFileNow();
           writeSessionCookiesNow();
@@ -543,9 +545,14 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
             });
           // The workspace's records are on this computer already, and the
           // next launch's copier sends what this one had not, so the copier
-          // gets a moment to send what was just written and is then ended:
-          // a write the sync service holds up never holds up the quit.
-          await recordsCopier.flushThenStop(QUIT_FLUSH_MS);
+          // gets a moment to send what was just written, this device's last
+          // tab groups and closed status among it, and is then ended: a
+          // write the sync service holds up never holds up the quit.
+          await sendRecordsAndStop(
+            recordsCopier,
+            [writeTabGroupsFileNow, writeDeviceStatusClosed],
+            QUIT_FLUSH_MS,
+          );
         }),
       },
       delays: {

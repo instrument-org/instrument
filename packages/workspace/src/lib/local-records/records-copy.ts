@@ -243,6 +243,8 @@ export class RecordsCopy implements DevicesCopy {
   readonly #positions: SentPositions;
   /** The work queue: one file operation at a time. */
   #queue: Promise<unknown> = Promise.resolve();
+  /** Work that goes ahead of the queue's: run before its next work, or between the files of a look under way. */
+  readonly #first: (() => Promise<void>)[] = [];
   readonly #seeding = new Map<string, Promise<boolean>>();
   readonly #sendDelayMs: number;
   #sendTimer: NodeJS.Timeout | undefined;
@@ -444,7 +446,8 @@ export class RecordsCopy implements DevicesCopy {
    * what a quit has just written.
    */
   sendChanged(): Promise<void> {
-    return this.#enqueue(async () => {
+    // Ahead of the looks queued, so a quit's moment goes to sending.
+    return this.#enqueueFirst(async () => {
       await this.#listChangedOwn((await namesIn(this.localDir)) ?? []);
       await this.#sendWaiting();
     });
@@ -678,11 +681,33 @@ export class RecordsCopy implements DevicesCopy {
   }
 
   #enqueue<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.#queue.then(() => work());
+    const run = this.#queue.then(async () => {
+      await this.#runFirst();
+      return work();
+    });
     this.#queue = run.catch((error: unknown) => {
       this.#report(error);
     });
     return run;
+  }
+
+  /** Queues work ahead of what is queued, and of the rest of a look under way. */
+  #enqueueFirst(work: () => Promise<void>): Promise<void> {
+    const done = new Promise<void>((resolve, reject) => {
+      this.#first.push(() => work().then(resolve, reject));
+    });
+    // Run in turn where nothing is under way to run it sooner.
+    void this.#enqueue(() => Promise.resolve());
+    return done;
+  }
+
+  /** Runs the work queued ahead, from inside the queue's own turn. */
+  async #runFirst(): Promise<void> {
+    for (let work = this.#first.shift(); work; work = this.#first.shift()) {
+      await work().catch((error: unknown) => {
+        this.#report(error);
+      });
+    }
   }
 
   #report(error: unknown, file?: string): void {
@@ -929,6 +954,7 @@ export class RecordsCopy implements DevicesCopy {
       }
     }
     for (const group of groups) {
+      await this.#runFirst();
       if (this.#layout.passesOver?.(group)) {
         continue;
       }
@@ -950,6 +976,7 @@ export class RecordsCopy implements DevicesCopy {
           if (!kind.covers(name)) {
             continue;
           }
+          await this.#runFirst();
           const file = path.posix.join(group, kind.folder, name);
           try {
             const result = await this.#takeInFile(file, group, kind, name);

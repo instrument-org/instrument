@@ -290,6 +290,29 @@ describe("sending", () => {
     expect(read(folder(OWN))).toBe(read(local(OWN)));
   });
 
+  it("sends what changed ahead of the looks queued before it, as a quit asks", async () => {
+    write(folder(`${DEVICE_B}/bookmarks.jsonl`), line(DEVICE_B, 0, "b"));
+    write(folder(`${DEVICE_C}/bookmarks.jsonl`), line(DEVICE_C, 0, "c"));
+    const { copy } = computer({
+      layout: {
+        isGroup: (name) =>
+          [DEVICE_A, DEVICE_B, DEVICE_C].some((device) => device === name),
+        // Each group a look goes through takes its while.
+        lookedAt: () => new Promise((resolve) => setTimeout(resolve, 300)),
+        writesIn: (group) => group === DEVICE_A,
+      },
+    });
+    void copy.takeIn([BOOKMARKS]);
+    void copy.takeIn([BOOKMARKS]);
+    write(local(OWN), line(DEVICE_A, 0, "a"));
+
+    const started = performance.now();
+    await copy.sendChanged();
+
+    expect(read(folder(OWN))).toBe(line(DEVICE_A, 0, "a"));
+    expect(performance.now() - started).toBeLessThan(800);
+  });
+
   it("carries on at the next launch from the positions, the last one having quit without waiting", async () => {
     const positions = new Map<string, SentPosition>();
     const { copy } = computer({ positions });

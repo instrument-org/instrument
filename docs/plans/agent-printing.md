@@ -78,6 +78,10 @@ A calibration page (millimeter and inch rulers from the paper's edges, crosshair
 - The print system shrinks a full-size page to fit the printer's printable area (here 12 pt unprintable on every side, so about 96%, centered). It did so through Electron's silent print and through `lp -o print-scaling=none` alike: the fitting happens past this computer and can't be switched off from it.
 - A PDF whose page is exactly the printable area, with the drawing shifted by the unprintable margin, prints at true size: the 100 mm square measured 100 mm and the 1 in crosshair sat at 1 in. Fit-to-page has nothing to shrink.
 - Paper feed moves a sheet by about 1.5 mm between top and bottom margins, which label sheets tolerate.
+- `printToPDF` takes its own margins (`top`, `bottom`, `left`, `right` in inches, 1 cm by default) and ignores `marginType`, which only `print()` reads. A page without `@page { margin: 0 }` comes out shrunk to fit inside 1 cm margins, so every page the agent builds sets its margins in CSS, and `printToPDF` gets numeric zeros as well.
+- On Windows, Electron's silent `print()` to a Microsoft Print to PDF printer comes out at true size (within 0.1%), and `printToPDF` is exact. With default margins and no CSS margin, `print()` adds about 1 cm and shrinks the content to fit (about 91%).
+- Electron's printer list on Windows has only `name`, `displayName`, an empty `description` and empty `options`: no default, no status, no capabilities. .NET's `System.Drawing.Printing.PrinterSettings` reports each printer's default, paper and `PrintableArea` / `HardMarginX` / `HardMarginY` from PowerShell; on virtual printers those margins are 0, and no real Windows printer has been checked yet.
+- Silent printing to the stock Microsoft Print to PDF waits on its Save As dialog, so a Windows check prints to a copy of that printer on a file port.
 
 So printing exact layouts works by building every page at the chosen printer's printable area: the preview, the PDF sent, and the agent's layout all use it. macOS reports the printable area per printer (`*ImageableArea` in the printer's PPD, `media-*-margin` over IPP). The page is sent with `lp` on macOS and Linux, which also gives a job number for `printers jobs`.
 
@@ -97,7 +101,7 @@ The prototype goes first, each step able to stop the work:
 2. The agent builds a layout: from a Word file of addresses and a label product link, graded against the label maker's template across models. If label sizes come out wrong, the app carries a small set of common label templates.
 3. The loop without a card: `printers` commands behind a developer flag; the agent previews, reads the page pictures, fixes its own mistakes, and prints when told to in the chat.
 4. The card and a choice between versions; a plain-paper test page before label stock.
-5. Windows: Electron's print geometry and each printer's printable area there.
+5. Windows: a real printer's printable area through .NET, and whether its driver fits pages the way macOS's print system does. Electron's own geometry there is checked.
 
 Then the build:
 

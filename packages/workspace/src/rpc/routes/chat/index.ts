@@ -4,6 +4,9 @@ import { z } from "zod";
 import { recordChanges } from "../../../lib/record-changes";
 import { changedMessageBatches } from "../../../lib/changed-message-batches";
 import { getChatInfo } from "../../../lib/chat-info";
+import { RECORDS_READ_PROMPTLY_MS } from "../../../lib/chat-reads";
+import { TypedError } from "../../../lib/errors";
+import { readWithin } from "../../../lib/workspace-files";
 import { getChatState } from "../../../lib/chat-record";
 import { chatDir } from "../../../lib/record-folders";
 import {
@@ -36,7 +39,17 @@ const info = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ChatInfoSchema)
   .handler(async ({ errors, input }) => {
-    const result = await getChatInfo(input.id);
+    // The window waits on this to open the chat, so records that won't read
+    // (kept in the cloud by a stuck sync engine) fail it rather than leave
+    // it waiting; trying again waits on the same read.
+    const result = await readWithin(
+      getChatInfo(input.id),
+      RECORDS_READ_PROMPTLY_MS,
+      () =>
+        new TypedError.Storage(
+          `Chat ${input.id}'s records did not read in time`,
+        ),
+    );
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
     }

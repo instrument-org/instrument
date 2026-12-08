@@ -27,7 +27,7 @@ import { recordChanged, recordMessageChanged } from "../record-changes";
 import { chatDir } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { isArriving } from "./arriving";
-import { blobPath, writeBlob } from "./blobs";
+import { blobPath, readBlobPromptly, writeBlob } from "./blobs";
 import { type DeviceId } from "./device-id";
 import { writingChatRecords } from "./installed-records";
 
@@ -131,6 +131,11 @@ export interface ChatRead {
   live: ReadonlyMap<StoreId.Session, LiveTurn>;
   /** Reads a blob the chat's records name. */
   load: LoadBlob;
+  /**
+   * Reads a blob for a reader the person is waiting on, refusing one not on
+   * this computer to read at once (`readBlobPromptly`).
+   */
+  loadPromptly: LoadBlob;
 }
 
 /** Lets go of a chat `open` pinned. */
@@ -164,6 +169,12 @@ export interface ChatRecordsOptions {
    */
   workspaceRoot?: string;
 }
+
+/**
+ * How long a blob read for a reader the person is waiting on may take
+ * before the part shows without it.
+ */
+export const BLOB_READ_PROMPTLY_MS = 3000;
 
 /** How often a turn in memory says it changed, at most. */
 const LIVE_PUBLISH_MS = 100;
@@ -403,6 +414,8 @@ export class ChatRecords {
       chat: withPending(chat.fold.chat(), chat.pending, chat.id, this.device),
       live: this.#liveOf(chatId),
       load: (name) => fs.readFile(blobPath(chat.dir, name)),
+      loadPromptly: (name) =>
+        readBlobPromptly(chat.dir, name, BLOB_READ_PROMPTLY_MS),
     }));
   }
 

@@ -74,6 +74,26 @@ export function keptByNameOnly(
   );
 }
 
+/**
+ * What `read` gives, or a rejection with `late()` once `ms` have passed
+ * first: for a reader the person is waiting on, which would rather show a
+ * file as unavailable than wait on one a stuck sync engine never brings
+ * down. The read itself goes on, since one blocked in the kernel keeps its
+ * thread until it ends, so a caller that can tell a file is kept by name
+ * only ({@link keptByNameOnly}) does better not to start it.
+ */
+export function readWithin<T>(
+  read: Promise<T>,
+  ms: number,
+  late: () => Error,
+): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  return new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => reject(late()), ms);
+    read.then(resolve, reject);
+  }).finally(() => clearTimeout(timer));
+}
+
 /** The whole file as text. */
 export function readText(
   file: string,

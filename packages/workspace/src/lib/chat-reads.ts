@@ -5,6 +5,7 @@ import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
 import { TypedError } from "./errors";
+import { readWithin } from "./workspace-files";
 import { type ChatRead, writingChatRecords } from "./records/chat-records";
 import { type DeviceId } from "./records/device-id";
 import { type FoldedSession, type FoldedSettings } from "./records/fold";
@@ -169,7 +170,10 @@ export namespace ChatReads {
    * not show them spends no read on one. `live: false` leaves the running
    * turn out, for a reader that keeps what it derives as though the records
    * said it. `earlierVersions` finds the messages of those too, for a reader
-   * that names the ones it wants.
+   * that names the ones it wants. `promptly` is for a reader the person is
+   * waiting on: records that don't read within `RECORDS_READ_PROMPTLY_MS`
+   * fail the read, which the reader can try again, and a blob not at hand
+   * leaves its file out as one that could not be read.
    */
   export function transcript({
     bytes = false,
@@ -178,6 +182,7 @@ export namespace ChatReads {
     inherited,
     live = true,
     only,
+    promptly = false,
     sessionId,
   }: {
     bytes?: boolean;
@@ -186,22 +191,24 @@ export namespace ChatReads {
     inherited?: boolean;
     live?: boolean;
     only?: ReadonlySet<StoreId.Message>;
+    promptly?: boolean;
     sessionId: StoreId.Session;
   }): ResultAsync<SessionMessage.WithParts[], Failure> {
-    return read(chatId).andThen((stored) => {
+    return read(chatId, { promptly }).andThen((stored) => {
       const chat = earlierVersions
         ? withEarlierVersions(stored, sessionId)
         : stored;
       const options = { inherited, only };
       return ResultAsync.fromPromise(
-        stepsView(chat, sessionId, { ...options, bytes }).then((steps) =>
-          mergeViews(
-            conversationView(chat, sessionId, options),
-            steps,
-            // The running turn is this process's own memory, and stands over
-            // what has been written.
-            live ? liveView(chat, sessionId, { only }) : [],
-          ),
+        stepsView(chat, sessionId, { ...options, bytes, promptly }).then(
+          (steps) =>
+            mergeViews(
+              conversationView(chat, sessionId, options),
+              steps,
+              // The running turn is this process's own memory, and stands over
+              // what has been written.
+              live ? liveView(chat, sessionId, { only }) : [],
+            ),
         ),
         storageError,
       );
@@ -400,19 +407,45 @@ export namespace ChatReads {
 type Failure = TypedError.NotFound | TypedError.Parse | TypedError.Storage;
 
 /**
+ * How long a read the person is waiting on waits for a chat's records to
+ * read from its folder. A folder a cloud service syncs can keep them by name
+ * only, and they read once they have come down, which can be never while
+ * the service is stuck.
+ */
+export const RECORDS_READ_PROMPTLY_MS = 8000;
+
+/**
  * The chat as its records stand, with the writes still on their way to disk
  * over the fold and the running turn beside it. A process with no records in
  * place holds no chat at all, which every reader here is told rather than
- * left to assume.
+ * left to assume. With `promptly`, records still reading after
+ * `RECORDS_READ_PROMPTLY_MS` fail the read; their read goes on, and the
+ * next read of the chat waits on it rather than starting another.
  */
-function read(chatId: ChatId): ResultAsync<ChatRead, Failure> {
+function read(
+  chatId: ChatId,
+  { promptly = false }: { promptly?: boolean } = {},
+): ResultAsync<ChatRead, Failure> {
   const records = writingChatRecords();
   if (!records) {
     return errAsync(
       new TypedError.Storage(`No records are in place to read chat ${chatId}`),
     );
   }
-  return ResultAsync.fromPromise(records.read(chatId), storageError);
+  const reading = records.read(chatId);
+  return ResultAsync.fromPromise(
+    promptly
+      ? readWithin(
+          reading,
+          RECORDS_READ_PROMPTLY_MS,
+          () =>
+            new Error(
+              `Chat ${chatId}'s records did not read within ${RECORDS_READ_PROMPTLY_MS} ms`,
+            ),
+        )
+      : reading,
+    storageError,
+  );
 }
 
 function missingVersion(

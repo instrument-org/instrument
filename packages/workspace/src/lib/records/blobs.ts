@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import mime from "mime-types";
 
+import { keptByNameOnly, readWithin } from "../workspace-files";
 import { syncDirectory } from "./sync-directory";
 
 /**
@@ -65,6 +66,50 @@ export function writeDerivedBlob(
 ): Promise<void> {
   return writeNamed(dir, name, bytes);
 }
+
+/**
+ * A blob that is not on this computer to read at once: kept by name only by
+ * the service syncing the folder, or not read within the time given.
+ */
+export class BlobNotAtHand extends Error {}
+
+/**
+ * The bytes of a blob for a reader the person is waiting on: refused
+ * without a read when its contents are only in the cloud, and refused once
+ * `withinMs` pass otherwise, either way with {@link BlobNotAtHand}.
+ */
+export async function readBlobPromptly(
+  dir: string,
+  name: string,
+  withinMs: number,
+): Promise<Buffer> {
+  const file = blobPath(dir, name);
+  const late = () =>
+    new BlobNotAtHand(`Blob ${name} did not read within ${withinMs} ms`);
+  const started = Date.now();
+  const stats = await readWithin(fs.stat(file), withinMs, late);
+  if (keptByNameOnly(stats)) {
+    throw new BlobNotAtHand(`Blob ${name} is kept in the cloud only`);
+  }
+  let reading = promptReads.get(file);
+  if (!reading) {
+    const read = fs.readFile(file).finally(() => promptReads.delete(file));
+    promptReads.set(file, read);
+    reading = read;
+  }
+  return readWithin(
+    reading,
+    Math.max(0, withinMs - (Date.now() - started)),
+    late,
+  );
+}
+
+/**
+ * `readBlobPromptly`'s reads still under way, by path: one that outlasted
+ * its reader is joined by the next rather than started again, since each
+ * holds a thread until the file reads.
+ */
+const promptReads = new Map<string, Promise<Buffer>>();
 
 /** The bytes of a blob, or undefined where there is none by that name. */
 export async function readBlob(

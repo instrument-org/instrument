@@ -11,7 +11,9 @@ import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { withTestRecords } from "../test/helpers/with-test-records";
-import { ChatReads } from "./chat-reads";
+import { stuckFile } from "../test/helpers/stuck-file";
+import { ChatReads, RECORDS_READ_PROMPTLY_MS } from "./chat-reads";
+import { BLOB_READ_PROMPTLY_MS } from "./records/chat-records";
 import { ChatWrites } from "./chat-writes";
 import { addChildTask, touchTask } from "./chat/children";
 import { createSession } from "./create-session";
@@ -400,6 +402,85 @@ describe("the transcript a chat is drawn and told from", () => {
     });
   });
 });
+
+describe.skipIf(process.platform === "win32")(
+  "the transcript a window reads promptly while a file won't read",
+  () => {
+    const released: (() => void)[] = [];
+    afterEach(() => {
+      for (const release of released.splice(0)) {
+        release();
+      }
+    });
+    const stuck = (file: string) => {
+      released.push(stuckFile(file).release);
+    };
+
+    it("shows a call's file as unreadable rather than wait on its blob", async () => {
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      vi.setSystemTime(NOW);
+      const { chatId, sessionId } = await startChat();
+      // Bytes of its own, which no earlier read has kept.
+      const base64Data = Buffer.from("a picture in the cloud").toString(
+        "base64",
+      );
+      await writeTurn(chatId, sessionId, { base64Data });
+      const blobs = path.join(records.dirOf(chatId), "blobs");
+      for (const name of await fs.readdir(blobs)) {
+        stuck(path.join(blobs, name));
+      }
+
+      const reading = ChatReads.transcript({
+        bytes: true,
+        chatId,
+        promptly: true,
+        sessionId,
+      });
+      await vi.advanceTimersByTimeAsync(BLOB_READ_PROMPTLY_MS);
+      const transcript = (await reading)._unsafeUnwrap();
+
+      expect(transcript.at(-1)?.parts.at(-1)).toMatchObject({
+        text: "One file.",
+      });
+      const file = transcript
+        .flatMap((message) => message.parts)
+        .find((part) => part.type === "tool-read_file");
+      expect(file).toMatchObject({
+        errorText: "The file this call returned could not be read.",
+        state: "output-error",
+      });
+    });
+
+    it("fails a read of records that won't read, and reads them once they do", async () => {
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      vi.setSystemTime(NOW);
+      const { chatId, sessionId } = await startChat();
+      await writeTurn(chatId, sessionId);
+      await records.service.close(chatId);
+      const dir = records.dirOf(chatId);
+      const [log] = (await fs.readdir(dir)).filter((name) =>
+        name.startsWith(sessionId),
+      );
+      expect(log).toBeDefined();
+      const file = stuckFile(path.join(dir, log ?? ""));
+      released.push(file.release);
+
+      const reading = ChatReads.transcript({
+        chatId,
+        promptly: true,
+        sessionId,
+      });
+      await vi.advanceTimersByTimeAsync(RECORDS_READ_PROMPTLY_MS);
+      expect((await reading).isErr()).toBe(true);
+
+      // Trying again waits on the read already under way, which ends once
+      // the file comes down.
+      const again = ChatReads.transcript({ chatId, promptly: true, sessionId });
+      file.release();
+      expect((await again).isOk()).toBe(true);
+    });
+  },
+);
 
 describe("the sites a session's browser has been on", () => {
   it("reads back the newest list", async () => {

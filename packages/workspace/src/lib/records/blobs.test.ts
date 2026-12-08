@@ -4,7 +4,13 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
-import { blobPath, isBlobName, writeBlob } from "./blobs";
+import {
+  blobPath,
+  BlobNotAtHand,
+  isBlobName,
+  readBlobPromptly,
+  writeBlob,
+} from "./blobs";
 
 const dir = withTempDir("records-blobs");
 
@@ -67,4 +73,23 @@ describe("writeBlob", () => {
       writeBlob(dir.path, PNG_BYTES, "application/x-unheard-of"),
     ).resolves.toMatch(/\.bin$/);
   });
+});
+
+describe("readBlobPromptly", () => {
+  // A file with contents and no blocks on disk is how macOS shows one kept in
+  // the cloud; a sparse file looks the same to `stat`.
+  it.runIf(process.platform === "darwin")(
+    "refuses a blob kept in the cloud without reading it",
+    async () => {
+      const name = await writeBlob(dir.path, PNG_BYTES, "image/png");
+      const file = blobPath(dir.path, name);
+      await fs.rm(file);
+      await fs.writeFile(file, "");
+      await fs.truncate(file, 1 << 20);
+
+      await expect(readBlobPromptly(dir.path, name, 60_000)).rejects.toThrow(
+        BlobNotAtHand,
+      );
+    },
+  );
 });

@@ -1,34 +1,28 @@
 # A workspace in a backed-up iCloud Drive makes the whole app stop loading
 
-**Status:** open. Stop-gaps are in [the local records plan](../plans/local-workspace-records.md#stop-gaps); its main change, keeping the records on this computer, is the fix. Seen on macOS 26.7 with 2.0.13 and 3.0.4, a workspace at `~/Documents/Instrument` with Desktop & Documents sync on.
+**Status:** open, cause found in macOS's hang reports. Stop-gaps are in [the local records plan](../plans/local-workspace-records.md#stop-gaps); its main change, keeping the records on this computer, is the fix. Seen on macOS 26.7 with 2.0.13 and 3.0.4, a workspace at `~/Documents/Instrument` with Desktop & Documents sync on.
 
 ## What happened
 
 The computer had about 11 GB free, and a code repository with its `node_modules` in Documents had left iCloud Drive about 50,000 files behind on uploads, with `bird` busy throughout. On 3.0.4 the window came up, then parts of it never loaded: the chat list or an older chat spun forever, images in a chat never drew, Help and Settings never opened, the tab groups had no previews, and sending feedback failed. Codex, open on the same computer at the same time, worked normally: its state is in the home folder, not in iCloud Drive.
 
-On 2.0.13, Cmd-Q froze the app on exit, so the 3.0.3 install, which waits for the old app to quit before swapping it, never completed: 2.0.13 came back up about a minute later. The log has no quit lines at all for one such Cmd-Q, so the main thread was blocked before its quit handler logged anything.
+On 2.0.13, Cmd-Q froze the app on exit, so the 3.0.3 install, which waits for the old app to quit before swapping it, never completed: 2.0.13 came back up about a minute later. The log has no quit lines at all for one such Cmd-Q; why its earlier lines reached the disk and those did not is not known.
 
 Freeing space to 20 GB brought the app back briefly; it stopped loading again within minutes.
 
-## Why the log looked healthy
+## What the hang reports show
 
-3.0.4's launch upgrade took 217 ms and its main thread reported no stall. Neither clears the workspace:
+macOS recorded three hangs, two on 2.0.13 (one the process the 3.0.3 installer was waiting on) and one on 3.0.4, with 8 to 18.5 GB free. All three are the same:
 
-- Nearly every read of a workspace file is asynchronous, so a read that never returns holds a thread in Node's pool, not the main thread. The stall watchdog sees nothing.
-- A main thread that is blocked and then force quit never gets to log its stall.
+- Every one of Node's 16 file threads (9 of them in the first) sits in `pread` → `apfs_vnop_read` → `apfs_materialize_dataless_file_ext`: reading a file iCloud had evicted, waiting for a download a backed-up iCloud never made. The files were marked Keep Downloaded and were evicted anyway; a count after the computer recovered found none left.
+- The main thread is quitting: `app.exit` → `node::FreeEnvironment` → `Environment::CleanupHandles` → `uv_run`, which waits for every file request under way to end before the process can exit. A read blocked in the kernel never ends and can't be canceled, so the quit never finished (131 s and 417 s before the reports were taken), and the installer, which waits for the old app to exit, never swapped it.
+- The quit watchdog did not end it. It was a worker thread, and `FreeEnvironment` stops a process's worker threads before it waits on its requests. Plain Node does the same on `process.exit`, which `quit-watchdog.test.ts` reproduces with a named pipe in place of the evicted file.
+
+Before the quit, the same 16 threads held were why nothing loaded: every file operation in the main process waited behind them while the main thread itself was idle, so its stall watchdog logged nothing.
 
 ## The mechanism
 
-Every read the window waits on (a chat's logs, its blobs, the chat list's first update, drafts, the synced stores) goes to `.instrument/` in the workspace, through macOS's File Provider when that folder is in iCloud Drive. A read there can wait on the provider: a file it evicted (Optimize Mac Storage evicts more as free space drops), an approval from `sandboxd` ([sandboxd-deadlocks-at-64-approvals.md](sandboxd-deadlocks-at-64-approvals.md)), or a provider too busy to answer. None of those reads had a time limit, and several waited on all of a set: the chat list's first update on every chat, a message's images on every blob it names. A few stuck reads then fill the 8 workspace reads `workspace-files.ts` allows at once and Node's 16 threads, and every file operation in the main process waits behind them.
-
-The files were marked Keep Downloaded and it still happened, so eviction is not the whole cause; which of the three waits dominated is not known.
-
-## What is not known
-
-- Whether files under `.instrument/` were dataless at the time (`find <workspace>/.instrument -flags +dataless | wc -l`).
-- Whether `sandboxd` was wedged (`log show --predicate 'process=="kernel" AND eventMessage CONTAINS "approval"'`), which would also explain other apps failing.
-- What the 2.0.13 quit was blocked on. A `sample` of the frozen process answers that.
-- Why the 3.0.3 install did not take: `instrument-3-install.log` in the app's data folder says.
+Every read the window waits on (a chat's logs, its blobs, the chat list's first update, drafts, the synced stores) goes to `.instrument/` in the workspace, through iCloud when that folder is in iCloud Drive. As free space fell, macOS evicted files there, and with iCloud thousands of uploads behind, a read of one waited in the kernel indefinitely. Several readers waited on all of a set (the list's first update on every chat, a message on every blob it names), so a few evicted files filled the 8 reads `workspace-files.ts` allows at once and Node's 16 threads.
 
 ## What this changes
 

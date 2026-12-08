@@ -984,6 +984,7 @@ export function NewChatView({
               "absolute inset-x-3",
               isCentered ? "top-full mt-2" : "bottom-full mb-2",
             )}
+            isCommandHeld={isSearchHeld}
             isSwitchKeyed={isSwitchKeyed}
             lit={lit}
             onRow={(row) => {

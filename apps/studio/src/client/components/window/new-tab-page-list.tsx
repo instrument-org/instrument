@@ -45,6 +45,7 @@ import {
  */
 export function NewTabPageList({
   className,
+  isCommandHeld,
   isSwitchKeyed,
   lit,
   onRow,
@@ -53,6 +54,8 @@ export function NewTabPageList({
   rows,
 }: {
   className?: string;
+  /** Whether the command key is down, which lights the search line. */
+  isCommandHeld: boolean;
   /** Whether Tab has moved the keyboard onto the lit row's Switch to tab button. */
   isSwitchKeyed: boolean;
   /** The index of the lit row in `rows`. */
@@ -158,7 +161,11 @@ export function NewTabPageList({
                 className="-mx-1 mt-1 border-t border-foreground/6 px-1 pt-1"
                 key="search"
               >
-                <WebSearchLine isLit={isLit} onSearch={onOpen} />
+                <WebSearchLine
+                  isCommandHeld={isCommandHeld}
+                  isLit={isLit}
+                  onSearch={onOpen}
+                />
               </div>
             );
           }
@@ -170,13 +177,17 @@ export function NewTabPageList({
 
 /**
  * Searching the web with the engine Settings chose, as the command key with
- * Return does from the box. Lit, with the engine's icon and the Return key,
- * while the arrows are on it or the command key is down.
+ * Return does from the box. Lit, with the engine's icon, while the arrows
+ * are on it or the command key is down. Its keys are what goes with Return
+ * from here: Return alone when the arrows lit it, and otherwise the command
+ * key and Return, the command key drawn pressed while it is down.
  */
 function WebSearchLine({
+  isCommandHeld,
   isLit,
   onSearch,
 }: {
+  isCommandHeld: boolean;
   isLit: boolean;
   onSearch: () => void;
 }) {
@@ -211,10 +222,10 @@ function WebSearchLine({
         )}
       </span>
       <span className="flex-1 text-left">Search {webSearchEngineName()}</span>
-      {isLit ? (
+      {isLit && !isCommandHeld ? (
         <Kbd aria-hidden>{osConventions().returnKey}</Kbd>
       ) : (
-        <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
+        <ShortcutKeys accelerator="CmdOrCtrl+Enter" isHeld={isCommandHeld} />
       )}
     </button>
   );

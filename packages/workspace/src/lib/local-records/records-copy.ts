@@ -291,6 +291,13 @@ export class RecordsCopy implements DevicesCopy {
     return this.#gate.isShut;
   }
 
+  /** The groups with a file being downloaded. */
+  get downloadingGroups(): Set<string> {
+    return new Set(
+      [...this.#downloads.keys()].map((file) => file.split("/")[0] ?? ""),
+    );
+  }
+
   /** How many of this device's files wait to be sent, and other files to be downloaded. */
   get waiting(): { downloads: number; toSend: number } {
     return { downloads: this.#downloads.size, toSend: this.#toSend.size };

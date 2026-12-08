@@ -131,7 +131,8 @@ export function useSidePanelRoom({
     }
   });
   const sidesWere = useRef({ group: groupUp, sides: groupUpSides });
-  useEffect(() => {
+  // Before the frame a side starts to open or close on, as for the sidebar.
+  useLayoutEffect(() => {
     const before = sidesWere.current;
     sidesWere.current = { group: groupUp, sides: groupUpSides };
     if (groupUp !== undefined && before.group === groupUp) {

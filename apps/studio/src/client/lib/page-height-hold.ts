@@ -19,23 +19,33 @@ function heightOf(element: HTMLElement) {
   return Number.parseFloat(getComputedStyle(element).height);
 }
 
+/** The folds under way over each frame: what lays each one's bar out as its fold leaves it. */
+const folds = new WeakMap<HTMLElement, Set<() => () => void>>();
+
 /**
  * Holds the page in `frame` at one height through a bar's fold, as
  * `holdPageWidths` holds a page's width through a slide: the page takes the
  * height the fold leaves it at on the fold's first frame, against the
  * frame's bottom, so a bar growing in covers the room the page already
  * left and one folding away uncovers the page already laid out. `layOutEnd`
- * lays the bar out as the fold leaves it and returns what puts it back.
- * Returns what lets the page go.
+ * lays the bar out as the fold leaves it and returns what puts it back; the
+ * height is read with the bar of every other fold under way over the frame
+ * at its end as well. Returns what ends the fold's hold, the page let go
+ * with the last one over it.
  */
 function holdPageHeight(frame: HTMLElement, layOutEnd: () => () => void) {
   const page = frame.firstElementChild;
   if (!(page instanceof HTMLElement)) {
     return () => {};
   }
-  const putBack = layOutEnd();
+  const underWay = folds.get(frame) ?? new Set();
+  folds.set(frame, underWay);
+  underWay.add(layOutEnd);
+  const putBack = [...underWay].map((each) => each());
   const end = heightOf(frame);
-  putBack();
+  for (const each of putBack.toReversed()) {
+    each();
+  }
   page.style.height = `${end}px`;
   page.style.flexShrink = "0";
   frame.style.overflow = "hidden";
@@ -45,6 +55,9 @@ function holdPageHeight(frame: HTMLElement, layOutEnd: () => () => void) {
   // A web page in it is cut to the frame as well (`useBrowserSlot`).
   frame.dataset.guestClip = "";
   return () => {
+    if (!underWay.delete(layOutEnd) || underWay.size > 0) {
+      return;
+    }
     page.style.height = "";
     page.style.flexShrink = "";
     frame.style.overflow = "";
@@ -76,6 +89,8 @@ export function usePageHeldThroughFold(isShown: boolean) {
     if (!bar || !frame) {
       return;
     }
+    // A fold turned back before it landed ends there.
+    letGoRef.current?.();
     letGoRef.current = holdPageHeight(frame, () => {
       const { height } = bar.style;
       bar.style.height = isShown ? "auto" : "0px";

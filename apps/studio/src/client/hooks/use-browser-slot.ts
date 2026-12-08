@@ -98,12 +98,37 @@ export function useBrowserSlot({
     const measure = () => {
       const rect = slot.getBoundingClientRect();
       // A slot inside a scroller that moves it sideways is seen only through
-      // the scroller (`data-guest-clip`), so the guest is cut to that. Looked
-      // up at each measure, since the panel around the slot is moved from one
-      // host to another without being drawn again.
-      const seen = slot
-        .closest<HTMLElement>("[data-guest-clip]")
-        ?.getBoundingClientRect();
+      // the scroller (`data-guest-clip`), so the guest is cut to that, and
+      // to every such box around it at once: a frame holding the page's
+      // height stands inside the one holding its width. Looked up at each
+      // measure, since the panel around the slot is moved from one host to
+      // another without being drawn again.
+      let seen: Record<"height" | "width" | "x" | "y", number> | undefined;
+      for (
+        let around = slot.closest<HTMLElement>("[data-guest-clip]");
+        around;
+        around =
+          around.parentElement?.closest<HTMLElement>("[data-guest-clip]") ??
+          null
+      ) {
+        const box = around.getBoundingClientRect();
+        const x = Math.max(box.x, seen?.x ?? box.x);
+        const y = Math.max(box.y, seen?.y ?? box.y);
+        const right = Math.min(
+          box.right,
+          seen ? seen.x + seen.width : box.right,
+        );
+        const bottom = Math.min(
+          box.bottom,
+          seen ? seen.y + seen.height : box.bottom,
+        );
+        seen = {
+          height: Math.max(bottom - y, 0),
+          width: Math.max(right - x, 0),
+          x,
+          y,
+        };
+      }
       if (rect.width > 0 && rect.height > 0) {
         const device =
           emulatedDeviceWidth && emulatedDeviceHeight

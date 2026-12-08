@@ -277,3 +277,177 @@ it("leaves a page inside a held one to follow it", async () => {
   expect(inner.style.width).toBe("");
   expect(inner.offsetWidth).toBe(600);
 });
+
+/** A page beside the rail which the button takes out of the pages a slide holds, as a tab group going behind another does. */
+function PageTakenOut() {
+  const [isOpen, setOpen] = useState(true);
+  const [isOut, setOut] = useState(false);
+  return (
+    <div className="relative flex h-80 w-150">
+      <StudioSidebarRail
+        bounds={BOUNDS}
+        isOpen={isOpen}
+        onCollapse={() => {}}
+        widthAtom={widthAtom}
+      >
+        <nav>Places</nav>
+      </StudioSidebarRail>
+      <div className="flex min-w-0 flex-1" data-testid="frame">
+        <div
+          className="w-full shrink-0"
+          data-testid="page"
+          ref={isOut ? undefined : heldThroughSlides}
+        />
+      </div>
+      <button
+        className="absolute right-0 bottom-0"
+        onClick={() => {
+          setOpen(false);
+        }}
+        type="button"
+      >
+        Close
+      </button>
+      <button
+        className="absolute bottom-0 left-1/2"
+        onClick={() => {
+          setOut(true);
+        }}
+        type="button"
+      >
+        Take out
+      </button>
+    </div>
+  );
+}
+
+it("lets go of a page taken out of the hold before the slide lands", async () => {
+  const screen = await renderInBrowser(<PageTakenOut />);
+  const frame = screen.getByTestId("frame").element();
+  const page = screen.getByTestId("page").element();
+  if (!(frame instanceof HTMLElement) || !(page instanceof HTMLElement)) {
+    throw new TypeError("no page");
+  }
+  await screen.getByRole("button", { name: "Close" }).click();
+  await nextFrame();
+  expect(page.style.width).toBe("600px");
+  await screen.getByRole("button", { name: "Take out" }).click();
+  await expect.poll(() => frame.offsetWidth).toBe(600);
+  await nextFrame();
+  expect([page.style.cssText, frame.style.cssText]).toEqual(["", ""]);
+});
+
+/** A page out of sight beside the rail, as a folder in a tab group behind the one up is. */
+function PageOutOfSight() {
+  const [isOpen, setOpen] = useState(true);
+  return (
+    <div className="relative flex h-80 w-150">
+      <StudioSidebarRail
+        bounds={BOUNDS}
+        isOpen={isOpen}
+        onCollapse={() => {}}
+        widthAtom={widthAtom}
+      >
+        <nav>Places</nav>
+      </StudioSidebarRail>
+      <div className="flex min-w-0 flex-1 [content-visibility:hidden]">
+        <div className="flex min-w-0 flex-1">
+          <div
+            className="w-full shrink-0"
+            data-testid="page"
+            ref={heldThroughSlides}
+          />
+        </div>
+      </div>
+      <button
+        className="absolute right-0 bottom-0"
+        onClick={() => {
+          setOpen(false);
+        }}
+        type="button"
+      >
+        Close
+      </button>
+    </div>
+  );
+}
+
+it("leaves a page out of sight alone", async () => {
+  const screen = await renderInBrowser(<PageOutOfSight />);
+  const page = screen.getByTestId("page").element();
+  if (!(page instanceof HTMLElement)) {
+    throw new TypeError("no page");
+  }
+  await screen.getByRole("button", { name: "Close" }).click();
+  await nextFrame();
+  expect(page.style.width).toBe("");
+});
+
+/** A page beside the rail with a rail and a page of its own inside it, as a folder stands beside its places in a side's page. */
+function RailInPage() {
+  const [isOpen, setOpen] = useState(true);
+  const [isInnerOpen, setInnerOpen] = useState(true);
+  return (
+    <div className="relative flex h-80 w-150">
+      <StudioSidebarRail
+        bounds={BOUNDS}
+        isOpen={isOpen}
+        onCollapse={() => {}}
+        widthAtom={widthAtom}
+      >
+        <nav>Sidebar</nav>
+      </StudioSidebarRail>
+      <div className="flex min-w-0 flex-1">
+        <div className="flex w-full shrink-0" ref={heldThroughSlides}>
+          <StudioSidebarRail
+            bounds={{ ...BOUNDS, initial: RIGHT_WIDTH }}
+            isOpen={isInnerOpen}
+            onCollapse={() => {}}
+            widthAtom={rightWidthAtom}
+          >
+            <nav>Places</nav>
+          </StudioSidebarRail>
+          <div className="flex min-w-0 flex-1">
+            <div
+              className="w-full shrink-0"
+              data-testid="inner"
+              ref={heldThroughSlides}
+            />
+          </div>
+        </div>
+      </div>
+      <button
+        className="absolute right-0 bottom-0"
+        onClick={() => {
+          setInnerOpen(false);
+        }}
+        type="button"
+      >
+        Close places
+      </button>
+      <button
+        className="absolute bottom-0 left-1/2"
+        onClick={() => {
+          setOpen(false);
+        }}
+        type="button"
+      >
+        Close sidebar
+      </button>
+    </div>
+  );
+}
+
+it("moves a page held inside another to where both slides leave it", async () => {
+  const screen = await renderInBrowser(<RailInPage />);
+  const inner = screen.getByTestId("inner").element();
+  if (!(inner instanceof HTMLElement)) {
+    throw new TypeError("no page");
+  }
+  await screen.getByRole("button", { name: "Close places" }).click();
+  await nextFrame();
+  expect(inner.style.width).toBe(`${600 - WIDTH}px`);
+  await screen.getByRole("button", { name: "Close sidebar" }).click();
+  await nextFrame();
+  expect(inner.style.width).toBe("600px");
+});

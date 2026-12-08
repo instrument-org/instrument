@@ -115,6 +115,34 @@ it("follows a scroll of a box around the slot", () => {
   expect(lastShownX()).toBe(626);
 });
 
+it("cuts the guest to every clipping box around the slot at once", () => {
+  // A frame holding the page's height, as wide as the page, inside the one
+  // holding its width, which a rail's slide has narrowed.
+  const boxes: Record<string, DOMRect> = {
+    height: new DOMRect(464, 80, 768, 728),
+    slot: new DOMRect(464, 80, 768, 728),
+    width: new DOMRect(600, 48, 632, 760),
+  };
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: HTMLElement) {
+      return boxes[this.dataset.testid ?? ""] ?? new DOMRect();
+    },
+  );
+  render(
+    <div data-guest-clip="" data-testid="width">
+      <div data-guest-clip="" data-testid="height">
+        <Slot />
+      </div>
+    </div>,
+  );
+  expect(vi.mocked(showOverSlot).mock.lastCall?.[6]).toEqual({
+    height: 728,
+    width: 632,
+    x: 600,
+    y: 80,
+  });
+});
+
 it("tells the pool only of moves", () => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     () => new DOMRect(377, 0, 855, 752),

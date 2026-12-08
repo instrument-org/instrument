@@ -389,8 +389,8 @@ function GroupSides({
       setSidesResizing(false);
     }
   }, [hasGutter, setSidesResizing]);
-  /** How much of the row a side at `at` takes of two. */
-  const growOf = (at: 0 | 1) => (at === 0 ? share : 1 - share);
+  /** How much of the row a side at `at` takes of two, the left one taking `left`. */
+  const growOf = (at: 0 | 1, left = share) => (at === 0 ? left : 1 - left);
   /** A side's width in two, as it stands once the row settles. */
   const widthAt = (at: 0 | 1) => {
     const left = leftWidthAt(share, room);
@@ -542,24 +542,30 @@ function GroupSides({
     };
     letGoOnceDrawn();
   });
-  useEffect(
-    () =>
-      holdThroughSlides({
-        hold: () => {
-          holdSplitThroughSlide();
-        },
-        layOutEnd: () => layOutSplitAtSlideEnd(),
-        letGo: () => {
-          letSplitGo();
-        },
-        start: () => {
-          startSplitSlide();
-        },
-      }),
-    [],
-  );
-  /** Where the place of the side drawn at `index` is going, and what it carries there. */
-  const placeOf = (index: number) => {
+  /** Ends a rail slide's hold on the places at once, for a side that starts to move through it. */
+  const dropSplitSlide = useEffectEvent(() => {
+    const row = rowRef.current;
+    const wasHeld = splitSlide.current ?? splitSlideLanding.current;
+    splitSlide.current = undefined;
+    splitSlideLanding.current = undefined;
+    cancelAnimationFrame(splitLandingFrame.current);
+    if (!wasHeld || !row) {
+      return;
+    }
+    const places = [...row.children].flatMap((each) =>
+      each instanceof HTMLElement ? [each] : [],
+    );
+    for (const place of places) {
+      delete place.dataset.slideHeld;
+      place.style.removeProperty("--slide-basis");
+    }
+    setRowWidth(row.offsetWidth);
+  });
+  /**
+   * Where the place of the side drawn at `index` is going, and what it
+   * carries there, the left of two sides taking `left` of the row.
+   */
+  const placeOf = (index: number, left = share) => {
     const each = drawnSides[index];
     const isEntering = each !== undefined && motionSides.entering.has(each.key);
     const isMovingSide = each?.leaving === true || isEntering;
@@ -586,26 +592,29 @@ function GroupSides({
     if (each === undefined || each.leaving) {
       to = { flexBasis: "0px", flexGrow: 0 };
     } else if (isEntering) {
-      to = { flexBasis: basis, flexGrow: growOf(each.at) };
+      to = { flexBasis: basis, flexGrow: growOf(each.at, left) };
     } else {
-      to = { flexBasis: basis, flexGrow: isTwo ? growOf(each.at) : 1 };
+      to = { flexBasis: basis, flexGrow: isTwo ? growOf(each.at, left) : 1 };
     }
     return { basis, gap, isEntering, isMovingSide, isNeighborMoving, to };
   };
   // A side opening or closing takes the page of the side that stays
   // through at one width, as a rail's slide does (`holdPageWidths`): read
-  // with every place laid out where it is going, and kept against the edge
-  // away from the side that moves.
+  // with every place laid out where it is going, at the shares the row has
+  // as it stands for the read, and kept against the edge away from the
+  // side that moves.
   const layOutSidesAtMoveEnd = useEffectEvent(() => {
-    const places = [...(rowRef.current?.children ?? [])].flatMap((each) =>
+    const row = rowRef.current;
+    const places = [...(row?.children ?? [])].flatMap((each) =>
       each instanceof HTMLElement ? [each] : [],
     );
     const drawn = places.map((place) => ({
       flexBasis: place.style.flexBasis,
       flexGrow: place.style.flexGrow,
     }));
+    const left = row ? leftShareIn(row) : share;
     for (const [index, place] of places.entries()) {
-      const { to } = placeOf(index);
+      const { to } = placeOf(index, left);
       place.style.flexBasis = to.flexBasis;
       place.style.flexGrow = String(to.flexGrow);
     }
@@ -616,6 +625,27 @@ function GroupSides({
       }
     };
   });
+  // The row is a part of every slide, laid out after the rails, so its
+  // shares are read against the row those leave.
+  const layOutRowAtSlideEnd = useEffectEvent(() =>
+    isUp && isMoving ? layOutSidesAtMoveEnd() : layOutSplitAtSlideEnd(),
+  );
+  useEffect(
+    () =>
+      holdThroughSlides({
+        hold: () => {
+          holdSplitThroughSlide();
+        },
+        layOutEnd: () => layOutRowAtSlideEnd(),
+        letGo: () => {
+          letSplitGo();
+        },
+        start: () => {
+          startSplitSlide();
+        },
+      }),
+    [],
+  );
   /** The sides moving, and which: a second move that starts before the first lands is held anew. */
   const move = isUp
     ? drawnSides
@@ -631,8 +661,11 @@ function GroupSides({
     if (move === "" || !row) {
       return;
     }
+    // Motion moves the places from here, a rail sliding or not.
+    dropSplitSlide();
     return holdPageWidths(
-      () => layOutSidesAtMoveEnd(),
+      // The row lays itself out for the read (`layOutRowAtSlideEnd`).
+      () => () => {},
       move.endsWith("@0") ? "left" : "right",
       row,
     );

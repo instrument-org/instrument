@@ -11,6 +11,8 @@
  * milliseconds of frames no render should have to keep up with.
  */
 const pages = new Set<HTMLElement>();
+/** The pages held now, each with the frame it is held in. */
+const heldIn = new Map<HTMLElement, HTMLElement>();
 /** The slides under way: what lays each one's rail out as the slide leaves it. */
 const slides = new Set<() => () => void>();
 
@@ -65,19 +67,27 @@ function letGo() {
   for (const part of parts) {
     part.letGo();
   }
-  for (const page of pages) {
-    if (page.style.width === "") {
-      continue;
-    }
+  // Every page held, one whose side has gone out of sight since included.
+  for (const [page, frame] of heldIn) {
     page.style.width = "";
     page.style.willChange = "";
-    const frame = page.parentElement;
-    if (frame) {
-      frame.style.overflow = "";
-      frame.style.justifyContent = "";
-      delete frame.dataset.guestClip;
-    }
+    frame.style.overflow = "";
+    frame.style.justifyContent = "";
+    delete frame.dataset.guestClip;
   }
+  heldIn.clear();
+}
+
+/** Lays every slide under way out as it leaves the window, reads, and puts it all back. */
+function readAtEnds<T>(read: () => T) {
+  const putBack = [...slides, ...[...parts].map((part) => part.layOutEnd)].map(
+    (each) => each(),
+  );
+  const found = read();
+  for (const each of putBack.toReversed()) {
+    each();
+  }
+  return found;
 }
 
 /**
@@ -90,20 +100,28 @@ function letGo() {
  *
  * `moved` is what the slide moves, the rail or the row of sides. A page it
  * is inside of keeps its width through the slide and is left alone, and so
- * is a page inside one that is held, which follows the one around it.
+ * is a page inside one that is held, which follows the one around it. A
+ * page out of sight is laid out when it comes up, and is left alone too.
  */
 export function holdPageWidths(
   layOutEnd: () => () => void,
   railSide: "left" | "right",
   moved: Element,
 ): () => void {
-  const beside = [...pages].filter((page) => !page.contains(moved));
-  const held = beside.flatMap((page) => {
+  const beside = [...pages].filter(
+    (page) => !page.contains(moved) && page.checkVisibility(),
+  );
+  const isInsideAnother = (page: HTMLElement) =>
+    beside.some((other) => other !== page && other.contains(page));
+  const outer = beside.flatMap((page) => {
     const frame = page.parentElement;
-    const isInsideAnother = beside.some(
-      (other) => other !== page && other.contains(page),
-    );
-    return frame && !isInsideAnother ? [{ frame, page }] : [];
+    return frame && !isInsideAnother(page) ? [{ frame, page }] : [];
+  });
+  // A page inside one of those which a slide of its own still holds: the
+  // width that slide leaves it at moves with the page around it.
+  const inner = beside.flatMap((page) => {
+    const frame = heldIn.get(page);
+    return frame && isInsideAnother(page) ? [{ frame, page }] : [];
   });
   for (const part of parts) {
     part.start();
@@ -111,23 +129,17 @@ export function holdPageWidths(
   // Each page stands at a fixed width before the end is laid out, so that
   // layout moves the frames alone. A page a slide still under way holds
   // keeps the width it has.
-  for (const { frame, page } of held) {
-    if (page.style.width === "") {
+  for (const { frame, page } of outer) {
+    if (!heldIn.has(page)) {
       page.style.width = `${widthOf(frame)}px`;
     }
   }
   slides.add(layOutEnd);
-  const putBack = [...slides, ...[...parts].map((part) => part.layOutEnd)].map(
-    (each) => each(),
-  );
-  const ends = held.map(({ frame }) => widthOf(frame));
-  for (const each of putBack.toReversed()) {
-    each();
-  }
+  const ends = readAtEnds(() => outer.map(({ frame }) => widthOf(frame)));
   for (const part of parts) {
     part.hold();
   }
-  for (const [index, { frame, page }] of held.entries()) {
+  for (const [index, { frame, page }] of outer.entries()) {
     page.style.width = `${ends[index] ?? 0}px`;
     // A layer of its own, which the frame's changing width moves without
     // painting it again.
@@ -137,6 +149,16 @@ export function holdPageWidths(
       railSide === "left" ? "flex-end" : "flex-start";
     // A web page in it is cut to the frame as well (`useBrowserSlot`).
     frame.dataset.guestClip = "";
+    heldIn.set(page, frame);
+  }
+  if (inner.length > 0) {
+    // Read with the pages around them at the widths just set.
+    const innerEnds = readAtEnds(() =>
+      inner.map(({ frame }) => widthOf(frame)),
+    );
+    for (const [index, { page }] of inner.entries()) {
+      page.style.width = `${innerEnds[index] ?? 0}px`;
+    }
   }
   return () => {
     if (!slides.delete(layOutEnd)) {

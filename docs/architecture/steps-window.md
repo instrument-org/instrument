@@ -48,7 +48,7 @@ The card must never bring Instrument forward over the app the person is setting 
 
 A caller passes `watch`, a function asked every two seconds for up to ten minutes that answers with the done view once the steps are done. A step nothing can check has no `watch` and no waiting line, and the card stays until it is closed or the app goes away.
 
-A caller whose own screen says it is waiting on the card hears the card go through `onClosed`, however it went, and tells its window. The extension caller keeps which extension's card is up and lists it as `stepsCardUp`, so the popover, the Extensions page and the app's page show Connect again once the card is closed, and their Cancel closes the card (`browserExtensions.closeDesktopAppSteps`).
+A caller whose own screen says it is waiting on the card hears the card go through `onClosed`, however it went, and tells its window. The extension caller keeps which extension's card is up and lists it as `stepsCardUp`, so the popover, the Extensions page and the app's page show Connect again once the card is closed, and their Cancel closes the card (`browserExtensions.closeDesktopAppSteps`). The app step caller does the same for the card in the window that waits on a step: `apps.live.stepsCard` gives the app and the step whose card is up, or null, and `apps.closeStepsCard` closes it.
 
 ## Adding a step
 

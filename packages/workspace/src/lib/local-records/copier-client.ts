@@ -27,6 +27,8 @@ export interface CopierConnection extends CopierChannel<FromCopier, ToCopier> {
 }
 
 export interface CopierClientOptions {
+  /** How long a look or a wait for downloads is given before it reads as behind. */
+  callWaitMs?: number;
   /** Starts a copier: a process in the app, a pair in memory in tests. */
   connect: () => CopierConnection;
   device: DeviceId;
@@ -39,6 +41,7 @@ export interface CopierClientOptions {
 }
 
 const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("30 seconds")];
+const CALL_WAIT_MS = ms("1 minute");
 /** A copier that ran this long before it ended starts again at the first delay. */
 const RAN_WELL_MS = ms("2 minutes");
 
@@ -57,6 +60,7 @@ export class CopierClient implements DevicesCopy {
   readonly folderDir: string;
   readonly localDir: string;
   readonly watchesFolder = true;
+  readonly #callWaitMs: number;
   #connection: CopierConnection | undefined;
   readonly #changed = new Set<(files: ReadonlySet<string>) => void>();
   readonly #ownChatFiles = new Set<(files: readonly string[]) => void>();
@@ -80,6 +84,7 @@ export class CopierClient implements DevicesCopy {
     this.folderDir = path.join(options.folderDataDir, "devices");
     this.#layout = localRecordsLayout(options.machineDir);
     this.localDir = this.#layout.devicesDir;
+    this.#callWaitMs = options.callWaitMs ?? CALL_WAIT_MS;
     this.#connect = options.connect;
     this.#onError = options.onError ?? (() => undefined);
     this.#restartDelaysMs = options.restartDelaysMs ?? RESTART_DELAYS_MS;
@@ -214,10 +219,10 @@ export class CopierClient implements DevicesCopy {
 
   async takeIn(kinds: readonly CopiedKind[]): Promise<TakenIn> {
     try {
-      const answer = await this.#call({
-        kinds: kinds.map((kind) => kind.id),
-        op: "takeIn",
-      });
+      const answer = await this.#call(
+        { kinds: kinds.map((kind) => kind.id), op: "takeIn" },
+        this.#callWaitMs,
+      );
       return { behind: isRecord(answer) && answer.behind === true };
     } catch {
       return { behind: true };
@@ -238,7 +243,9 @@ export class CopierClient implements DevicesCopy {
   }
 
   async fetched(): Promise<void> {
-    await this.#call({ op: "fetched" }).catch(() => undefined);
+    await this.#call({ op: "fetched" }, this.#callWaitMs).catch(
+      () => undefined,
+    );
   }
 
   /** Answers once the copier has nothing waiting; for tests. */

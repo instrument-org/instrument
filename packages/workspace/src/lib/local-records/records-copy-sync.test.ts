@@ -97,7 +97,7 @@ async function run(seed: number, root: string) {
       positions: rowsInMemory(positions),
       sendDelayMs: 0,
     });
-    copy.start();
+    void copy.start();
     const store = await openSyncedStore({
       copy: { kind: BOOKMARKS, records: copy },
       device: DEVICE_A,

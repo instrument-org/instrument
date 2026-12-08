@@ -176,7 +176,6 @@ export function runCopier(
     ]);
   };
 
-  /** Takes each chat trashed here out of the workspace folder, then its note. */
   /** Takes out of the workspace folder each chat with a note whose local copy is gone. */
   const removeTrashed = async () => {
     for (const chat of await fs.promises

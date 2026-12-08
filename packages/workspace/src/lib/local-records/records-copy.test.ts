@@ -203,7 +203,7 @@ describe("sending", () => {
     store.close();
     copy.close();
     const again = computer();
-    again.copy.start();
+    void again.copy.start();
     store = await openStore(again.copy);
     await store.apply([set("newer")]);
     await again.copy.settled();
@@ -291,7 +291,7 @@ describe("sending", () => {
     expect(read(folder(OWN))).not.toBe(read(local(OWN)));
 
     const next = computer({ positions });
-    next.copy.start();
+    void next.copy.start();
     await next.copy.settled();
 
     expect(read(folder(OWN))).toBe(read(local(OWN)));
@@ -317,7 +317,7 @@ describe("sending", () => {
     fs.appendFileSync(local(OWN), line(DEVICE_A, 2, "c"));
 
     const next = computer({ positions });
-    next.copy.start();
+    void next.copy.start();
     await next.copy.settled();
 
     expect(read(folder(OWN))).toBe(read(local(OWN)));
@@ -412,7 +412,7 @@ describe("seeding", () => {
     write(folder(OWN), line(DEVICE_A, 0, "mine"));
     write(folder(`${DEVICE_B}/bookmarks.jsonl`), line(DEVICE_B, 0, "theirs"));
     const { copy } = computer();
-    copy.start();
+    void copy.start();
     const store = await openStore(copy);
     expect(store.get("mine")).toEqual({ title: "mine" });
     await copy.settled();
@@ -501,7 +501,7 @@ describe.skipIf(process.platform === "win32")(
       fs.mkdirSync(folder(DEVICE_B), { recursive: true });
       stick(folder(`${DEVICE_B}/bookmarks.jsonl`));
       const { copy } = computer();
-      copy.start();
+      void copy.start();
 
       const store = await openStore(copy);
       await store.apply([set("a")]);
@@ -514,7 +514,7 @@ describe.skipIf(process.platform === "win32")(
       fs.mkdirSync(folder(DEVICE_A), { recursive: true });
       stick(folder(OWN));
       const { copy } = computer();
-      copy.start();
+      void copy.start();
 
       const store = await openStore(copy);
       await store.apply([set("a")]);

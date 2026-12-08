@@ -289,6 +289,7 @@ describe(
   { timeout: 60_000 },
   () => {
     it("fold to the same chat on every computer, however the sync engine delivers and evicts", async () => {
+      expect.hasAssertions();
       for (let seed = 1; seed <= SEEDS; seed++) {
         const root = path.join(dir.path, `seed-${seed}`);
         try {

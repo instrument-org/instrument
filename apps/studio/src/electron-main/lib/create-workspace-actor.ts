@@ -118,7 +118,7 @@ import {
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
 import { appDataOutputFolder, workspaceDbFileOf } from "./workspaces";
-import { upgradeWorkspace } from "./upgrade-workspace";
+import { giveBackProjectNames, upgradeWorkspace } from "./upgrade-workspace";
 import { ensureOutputFolderIcon } from "./output-folder-icon";
 import { isRefusedFile } from "./refused-files";
 import { BROWSER_SESSIONS_CLOSE_MS, quitMachine } from "./quit-machine";
@@ -185,9 +185,14 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const recordsCopier = startRecordsCopier({ deviceId, rootDir });
   // What setup reads of the chats waits on the copier's first look, before
   // which a first launch's local copy has none of them.
+  let namesGivenBack = false;
   recordsCopier.onStatus((status) => {
     if (status.lookedOnce) {
       noteRecordsLookedOnce();
+      if (!namesGivenBack) {
+        namesGivenBack = true;
+        void giveBackProjectNames(deviceId, rootDir);
+      }
     }
   });
 

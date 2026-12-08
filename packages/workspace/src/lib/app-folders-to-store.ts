@@ -74,7 +74,10 @@ export async function moveAppFoldersToStore(
 ): Promise<AppFoldersMovedToStore> {
   const taken: AppFoldersMovedToStore = { done: [], left: [] };
   const layout = workspaceLayout(rootDir);
-  const store = await appsStore({ device, rootDir });
+  // Opened only for a folder that holds an app to move, so a launch with
+  // none opens no store before the copier is up.
+  let opened: Promise<SyncedStore> | undefined;
+  const store = () => (opened ??= appsStore({ device, rootDir }));
   const topLevel = path.join(rootDir, APPS_FOLDER_NAME);
   for (const dir of [
     path.join(layout.dataDir, WORKSPACE_DATA_ENTRIES.apps),
@@ -92,7 +95,7 @@ export async function moveAppFoldersToStore(
         if (app === undefined) {
           continue;
         }
-        await store.apply(app.ops);
+        await (await store()).apply(app.ops);
         if (app.legacyHash !== undefined && app.hash !== "") {
           await restampConnection({
             connections,
@@ -131,7 +134,7 @@ export async function moveAppFoldersToStore(
 async function readAppFolder(
   dir: string,
   folder: string,
-  store: SyncedStore,
+  store: () => Promise<SyncedStore>,
 ): Promise<
   | {
       hash: string;
@@ -209,7 +212,7 @@ async function readAppFolder(
       dir,
       name: unusedAppName(
         typeof name === "string" && name.trim() !== "" ? name.trim() : folder,
-        namesBesides(store, read.app.id),
+        namesBesides(await store(), read.app.id),
       ),
     }),
     slug: read.app.id,

@@ -1,6 +1,6 @@
 # Whether CI stays near four minutes a run
 
-**Status:** open · **Check after:** 2026-11-24 · **Last checked:** 2026-11-10
+**Status:** open · **Check after:** 2026-12-21 · **Last checked:** 2026-12-07
 
 ## What we're waiting to learn
 
@@ -33,3 +33,5 @@ The GitHub Actions API for this repo's CI workflow: `actions/workflows/ci.yml/ru
 - **Browser Tests above 6 minutes, or 12-minute runs back:** Browser Tests is the job to split or speed up next; read one slow run's log to see where its time went first.
 
 ## Result
+
+2026-12-07: Browser Tests had grown to 9.5 to 10 minutes of test run on one runner (154 files) and set every run's time; the test shards were 3 to 6 minutes, Check about 3. Per the last bullet above, it is now three shards. Branch runs: 3.3 to 5.7 minutes a shard, so a run's time is set by the slowest of the browser and Linux test shards again. Main had no green run from 12-02 to 12-07, so its medians were read from failed runs. Next check: the medians on main against the 2026-11-10 baseline, and whether Linux shard 2, the slowest of the four at 4 to 6 minutes, now sets the run's time.

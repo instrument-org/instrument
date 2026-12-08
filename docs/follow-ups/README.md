@@ -38,7 +38,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): open · Check after: 2026-12-15, and only once a build that runs these migrations has been the newest release for four weeks · Last checked: never
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): open · Check after: 2026-12-10, after a week on a beta that times reads without the time the computer slept · Last checked: 2026-11-26
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): open · Check after: 2026-11-21 · Last checked: 2026-10-24
-- [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-11-24 · Last checked: 2026-11-10
+- [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-12-21 · Last checked: 2026-12-07
 - [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): open · Check after: a week of real chats on a Claude account · Last checked: 2026-11-08 (no Claude account requests in the inspected activity)
 - [Why reply streams drop partway](dropped-reply-streams.md): open · Check after: 2026-11-22, or when production exception reports are accessible · Last checked: 2026-11-08
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2026-12-18, or at the next Electron upgrade · Last checked: 2026-11-27

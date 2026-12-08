@@ -216,10 +216,27 @@ const StepActionSchema = z.union([
 
 type StepAction = z.output<typeof StepActionSchema>;
 
+/**
+ * One line of a step taken in another app: what to do there, a line more
+ * about it, and the keys of a shortcut for it that the app's maker
+ * documents, held key first.
+ */
+const StepLineSchema = z.object({
+  detail: z.string().optional(),
+  keys: z.array(z.string()).optional(),
+  text: z.string(),
+});
+
 /** One thing the person does on a way. */
 export type AppStep = {
   action?: StepAction;
   check?: StepCheck;
+  /**
+   * The step line by line, in the words of the app it opens, for the card
+   * that stands beside that app's window while the person takes it. `text`
+   * says the same in one sentence.
+   */
+  inApp?: z.output<typeof StepLineSchema>[];
   /** The words on the step's button, where the action's own would not say enough. */
   label?: string;
   /** The platforms the step is for; left out, every platform. */
@@ -238,19 +255,24 @@ const AppStepSchema = z
   .object({
     action: z.unknown().optional(),
     check: z.unknown().optional(),
+    inApp: z.unknown().optional(),
     label: z.string().optional(),
     on: z.array(z.string()).optional(),
     text: z.string(),
   })
-  .transform(({ action, check, label, on, text }): AppStep => {
+  .transform(({ action, check, inApp, label, on, text }): AppStep => {
     const platforms = on?.flatMap((name) => {
       const platform = StepPlatformSchema.safeParse(name);
       return platform.success ? [platform.data] : [];
     });
     const knownCheck = StepCheckSchema.optional().safeParse(check);
     const knownAction = StepActionSchema.optional().safeParse(action);
+    // Lines this build can't read are left out, and the step is told by its
+    // one sentence.
+    const lines = z.array(StepLineSchema).optional().safeParse(inApp);
     const step = {
       text,
+      ...(lines.success && lines.data && { inApp: lines.data }),
       ...(label !== undefined && { label }),
       ...(platforms && { on: platforms }),
     };

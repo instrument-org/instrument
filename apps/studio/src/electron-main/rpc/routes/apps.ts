@@ -110,6 +110,10 @@ import {
   waitInChat,
 } from "@instrument-org/workspace/electron";
 import { call, eventIterator, ORPCError } from "@orpc/server";
+import { getCallingWindow } from "@/electron-main/windows/calling-window";
+import { focusAppWindow } from "@/electron-main/windows/foreground";
+import { openStepsWindow } from "@/electron-main/windows/steps-window";
+import { type BrowserWindow } from "electron";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -1736,22 +1740,87 @@ const steps = base
  */
 const takeStep = base
   .input(z.object({ index: z.number(), slug: AppSlugSchema }))
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     const loaded = await loadApp(input.slug);
     if (loaded.isErr()) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
     const { manifest, name, slug } = loaded.value;
-    const action = wayOfApp(slug, manifest, name)?.steps[input.index]?.action;
-    if (action === undefined) {
+    const step = wayOfApp(slug, manifest, name)?.steps[input.index];
+    const action = step?.action;
+    if (step === undefined || action === undefined) {
       return;
     }
     if ("open" in action) {
       await openExternal(action.open);
     } else if ("openApp" in action && process.platform === "darwin") {
       await execFileAsync("/usr/bin/open", ["-b", action.openApp]);
+      showStepBeside(action.openApp, step, {
+        index: input.index,
+        name,
+        opener: getCallingWindow(context.webContentsId),
+        slug,
+      });
     }
   });
+
+/**
+ * Puts the step's words beside the window of the app it was just opened in,
+ * where the person takes it, until its check passes. Reading the steps is
+ * what connects an app whose last step is done (`appSteps`), so the card
+ * asking is what finishes the setup while the person is still in that app.
+ */
+function showStepBeside(
+  bundleId: string,
+  step: NonNullable<ReturnType<typeof wayOfApp>>["steps"][number],
+  {
+    index,
+    name,
+    opener,
+    slug,
+  }: {
+    index: number;
+    name: string;
+    opener: BrowserWindow | null;
+    slug: string;
+  },
+) {
+  const title = `Connect ${name}`;
+  const waiting = step.check && { waiting: `Waiting for ${name}` };
+  const card = openStepsWindow(
+    step.inApp
+      ? { steps: step.inApp, title, ...waiting }
+      : { line: step.text, title, ...waiting },
+    {
+      beside: { bundleId },
+      onAction: (pressed) => {
+        if (pressed === "back") {
+          card?.close();
+          focusAppWindow();
+        }
+      },
+      opener,
+      ...(step.check && {
+        watch: async () => {
+          const states = await appSteps(slug, AbortSignal.timeout(60_000));
+          const state = states?.find((each) => each.index === index);
+          if (!states || (state && state.state !== "done")) {
+            return undefined;
+          }
+          return {
+            button: { action: "back", label: `Back to ${APP_NAME}` },
+            // A connected app's list leaves out the steps that came before
+            // it connected.
+            done: state
+              ? `Done. The next step is in ${APP_NAME}.`
+              : `${name} is connected.`,
+            title,
+          };
+        },
+      }),
+    },
+  );
+}
 
 export const apps = {
   addSite,

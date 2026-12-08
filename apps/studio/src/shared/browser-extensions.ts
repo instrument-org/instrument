@@ -93,16 +93,32 @@ export function chromeWebStorePageOf(extensionId: string): string {
 export function desktopAppSteps(
   appName: string,
   platform: "linux" | "mac" | "windows",
-): null | string[] {
+): null | { detail?: string; keys?: string[]; text: string }[] {
   if (platform === "linux") {
     return null;
   }
   return [
-    `Open ${appName} and unlock it.`,
-    "Choose Settings, then Browser.",
-    "Press Add Browser.",
+    { text: `Unlock ${appName}` },
     platform === "mac"
-      ? `Pick ${APP_NAME} in your Applications folder.`
-      : `Pick ${APP_NAME} where it is installed.`,
+      ? {
+          detail:
+            "Or click your account at the top of the sidebar, then Settings.",
+          // oxlint-disable-next-line studio/no-os-words -- a Mac's steps only
+          keys: ["⌘", ","],
+          text: "Open Settings",
+        }
+      : {
+          detail:
+            "Click your account at the top of the sidebar, then Settings.",
+          text: "Open Settings",
+        },
+    { detail: "It’s in the sidebar of Settings.", text: "Choose Browser" },
+    {
+      detail:
+        platform === "mac"
+          ? `Then choose ${APP_NAME} in the Applications folder.`
+          : `Then choose ${APP_NAME} where it is installed.`,
+      text: "Click Add Browser",
+    },
   ];
 }

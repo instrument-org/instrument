@@ -95,6 +95,10 @@ interface MacModule {
   requestNotifications: () => Promise<string>;
   automationStatus: (bundleId: string, request: string) => Promise<string>;
   promptOnScreen: () => Promise<string>;
+  /** Missing from a module built before it was added. */
+  appWindows?: (bundleId: string) => Promise<string>;
+  /** Missing from a module built before it was added. */
+  preventActivation?: (windowNumber: number) => Promise<string>;
   bundleIdentifier: () => Promise<string>;
 }
 
@@ -208,6 +212,70 @@ export async function macosPromptOnScreen(): Promise<boolean> {
     ])
     .parse(JSON.parse(await native.promptOnScreen()));
   return "onScreen" in answer && answer.onScreen;
+}
+
+const FrameSchema = z.object({
+  height: z.number(),
+  width: z.number(),
+  x: z.number(),
+  y: z.number(),
+});
+
+/** Where an app stands on screen: whether it is the app in front, and its windows front to back. */
+export type MacAppWindows = {
+  inFront: boolean;
+  running: boolean;
+  windows: z.output<typeof FrameSchema>[];
+};
+
+/**
+ * Where the app with `bundleId` stands on screen now, by the window list,
+ * which names a window's owner and frame with no permission asked. Frames
+ * are in the points Electron places its own windows by. Undefined in a build
+ * without the module, or one built before it answered this.
+ */
+export async function macAppWindows(
+  bundleId: string,
+): Promise<MacAppWindows | undefined> {
+  const native = loadModule();
+  if (!native?.appWindows) {
+    return undefined;
+  }
+  const answer = z
+    .union([
+      z.object({
+        inFront: z.boolean(),
+        running: z.boolean(),
+        windows: z.array(FrameSchema),
+      }),
+      z.object({ error: z.string() }),
+    ])
+    .parse(JSON.parse(await native.appWindows(bundleId)));
+  return "error" in answer ? undefined : answer;
+}
+
+/**
+ * Lets one of the app's own windows take a click while another app stays in
+ * front, which Electron's panel type alone does not do: a click on a panel
+ * still brings the app forward. `windowNumber` is the window's number in the
+ * window server, the middle part of `BrowserWindow.getMediaSourceId()`.
+ * False where it did not take: a build without the module, one built before
+ * it answered this, or a macOS without the call it makes.
+ */
+export async function macPreventActivation(
+  windowNumber: number,
+): Promise<boolean> {
+  const native = loadModule();
+  if (!native?.preventActivation) {
+    return false;
+  }
+  const answer = z
+    .union([
+      z.object({ applied: z.boolean() }),
+      z.object({ error: z.string() }),
+    ])
+    .parse(JSON.parse(await native.preventActivation(windowNumber)));
+  return "applied" in answer && answer.applied;
 }
 
 let macModule: MacModule | null | undefined;

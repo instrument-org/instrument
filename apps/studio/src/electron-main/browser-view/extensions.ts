@@ -49,6 +49,7 @@ import { z } from "zod";
 
 import {
   checkExtensionConnection,
+  desktopAppBundleIdOf,
   desktopAppOf,
   type ExtensionConnection,
   openDesktopApp,
@@ -1079,15 +1080,9 @@ async function recheckConnection(id: string): Promise<boolean> {
   return true;
 }
 
-/** How often the steps card asks the desktop app again while it is up, and for how long. */
-const STEPS_RECHECK_MS = 2000;
-const STEPS_RECHECK_FOR_MS = 10 * 60_000;
-/** How long the card stays up saying the app is connected. */
-const CONNECTED_CARD_MS = 8000;
-
 /**
  * Opens the app an extension talks to, for the person to approve this
- * browser in it, with the steps floating over it until the app takes this
+ * browser in it, with the steps beside its window until the app takes this
  * browser, on the systems where the app has a screen for that.
  */
 export async function openExtensionDesktopApp(
@@ -1118,55 +1113,32 @@ export async function openExtensionDesktopApp(
     return;
   }
   const title = `Connect ${desktopApp.name}`;
-  let timer: NodeJS.Timeout | undefined;
+  const bundleId = desktopAppBundleIdOf(id);
   const card = openStepsWindow(
-    `connect:${id}`,
+    { steps, title, waiting: `Waiting for ${desktopApp.name}` },
     {
-      foot: `This window closes once ${desktopApp.name} is connected.`,
-      steps,
-      title,
-    },
-    {
+      ...(bundleId !== undefined && { beside: { bundleId } }),
       onAction: (action) => {
         if (action === "back") {
           card?.close();
           comeBack();
         }
       },
-      onClosed: () => {
-        clearTimeout(timer);
-      },
       opener,
+      watch: async () => {
+        if (await recheckConnection(id)) {
+          publisher.publish("browser.extensions-changed", null);
+        }
+        return connections.get(id) === "connected"
+          ? {
+              button: { action: "back", label: `Back to ${APP_NAME}` },
+              done: `${desktopApp.name} is connected.`,
+              title,
+            }
+          : undefined;
+      },
     },
   );
-  if (!card) {
-    return;
-  }
-  const until = Date.now() + STEPS_RECHECK_FOR_MS;
-  const recheck = async () => {
-    if (card.isClosed()) {
-      return;
-    }
-    if (await recheckConnection(id)) {
-      publisher.publish("browser.extensions-changed", null);
-    }
-    if (card.isClosed()) {
-      return;
-    }
-    if (connections.get(id) === "connected") {
-      card.show({
-        button: { action: "back", label: `Back to ${APP_NAME}` },
-        done: `${desktopApp.name} is connected to ${APP_NAME}.`,
-        title,
-      });
-      timer = setTimeout(card.close, CONNECTED_CARD_MS);
-      return;
-    }
-    if (Date.now() < until) {
-      timer = setTimeout(() => void recheck(), STEPS_RECHECK_MS);
-    }
-  };
-  timer = setTimeout(() => void recheck(), STEPS_RECHECK_MS);
 }
 
 /**

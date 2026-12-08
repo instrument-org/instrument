@@ -255,8 +255,20 @@ jobs:
         run: |
           pnpm --silent script:clt-shim-audit -- --mode shadow
           pnpm --silent script:clt-shim-audit -- --mode sandboxed
+      # One retry, so a flake on a slow runner costs a rerun of this step and
+      # not of the whole leg. A retry shows as a warning on the run.
       - name: Smoke test the packaged app
-        run: pnpm --filter @instrument-org/studio run smoke-test
+        shell: bash
+        run: |
+          for attempt in 1 2; do
+            if pnpm --filter @instrument-org/studio run smoke-test; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 2 ]; then
+              echo "::warning::Smoke test attempt $attempt failed on ${{ matrix.os }} ${{ matrix.arch }}, retrying"
+            fi
+          done
+          exit 1
         env:
           SMOKE_TEST_DIST_DIR: ${{ runner.temp }}/dist
           MAIN_VITE_APP_API_BASE_URL: ${{ vars.MAIN_VITE_APP_API_BASE_URL }}

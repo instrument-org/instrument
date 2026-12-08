@@ -302,10 +302,12 @@ export type WindowCommand =
   /**
    * A guide in a tab here (`tabId`) asked for a step's chat: send `words` to
    * `chat` and bring it up beside the guide, or start a new chat beside it
-   * with them; then say which chat (`window.guideStarted`).
+   * with them and the `files` the guide carries; then say which chat
+   * (`window.guideStarted`).
    */
   | {
       chat?: ChatId;
+      files?: { content: string; filename: string }[];
       requestId: string;
       tabId: string;
       type: "guideStart";

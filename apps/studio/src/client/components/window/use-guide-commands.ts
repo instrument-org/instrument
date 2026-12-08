@@ -17,6 +17,7 @@ import { ulid } from "ulid";
 import { chatListOptions } from "./chat-list-query";
 import { type WindowShell } from "./shell-context";
 import { chatOfTab } from "./tab-model";
+import { type DraftSend } from "./use-drafts";
 import { type useOpeners } from "./use-openers";
 import { chatHref, newChatHref } from "./window-href";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
@@ -86,8 +87,12 @@ export function useGuideCommands({
       });
   }, [chats]);
 
-  /** Starts a chat with `words` in a new tab beside the guide's. */
-  const startBeside = async (tabId: string, words: string) => {
+  /** Starts a chat with `words`, and the `files` the guide carries, in a new tab beside the guide's. */
+  const startBeside = async (
+    tabId: string,
+    words: string,
+    files: DraftSend["files"],
+  ) => {
     // One model's URI and choice, read together so a change of default
     // while the tab is drawn cannot pair them across two models.
     const { defaultModelChoice: modelChoice, defaultModelURI: modelURI } =
@@ -119,6 +124,7 @@ export function useGuideCommands({
       latest.current.startChat(
         draft.id,
         {
+          ...(files ? { files } : {}),
           modelChoice,
           modelURI,
           prompt: words,
@@ -181,17 +187,21 @@ export function useGuideCommands({
     },
     guideStart: ({
       chat,
+      files,
       requestId,
       tabId: pageTab,
       words,
     }: {
       chat?: ChatId;
+      files?: DraftSend["files"];
       requestId: string;
       tabId: string;
       words: string;
     }) => {
       const tabId = tabOfGuide(pageTab);
-      void (chat ? sendTo(tabId, chat, words) : startBeside(tabId, words))
+      void (
+        chat ? sendTo(tabId, chat, words) : startBeside(tabId, words, files)
+      )
         .catch((error: unknown) => {
           logger.warn("Guide chat did not start", { error });
           return undefined;

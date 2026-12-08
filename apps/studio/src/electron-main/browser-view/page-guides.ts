@@ -1,5 +1,6 @@
 import { type PageDialogs } from "./page-dialogs";
 import { type BrowserEntry } from "./entry";
+import { type GuideFile, guideFilesIn } from "./guide-files";
 import { log } from "./log";
 import {
   getWorkspaceFolder,
@@ -44,15 +45,16 @@ const GRANTS_FILE = "guide-grants.json";
 
 /**
  * What a guide's window does for it: start a step's chat beside the guide,
- * or bring up the one it has (`chat`) and send the words there; open an
- * address beside the guide. Answers the step's chat.
+ * its first message carrying the guide's `files`, or bring up the one it has
+ * (`chat`) and send the words there; open an address beside the guide.
+ * Answers the step's chat.
  */
 export interface GuideWindow {
   open(entry: BrowserEntry, guest: WebContents, url: string): void;
   start(
     entry: BrowserEntry,
     guest: WebContents,
-    ask: { chat?: string; words: string },
+    ask: { chat?: string; files?: GuideFile[]; words: string },
   ): Promise<string>;
   /** Where each of these chats stands, by chat. */
   statusOf(chats: readonly string[]): GuideSteps;
@@ -255,8 +257,14 @@ export function serveGuides({
         const chat = call.continues
           ? kept.steps[call.continues]?.chat
           : undefined;
+        // A new chat is sent the files the guide carries, read from its
+        // file on disk as its declaration is.
+        const files = chat
+          ? []
+          : guideFilesIn(await fs.promises.readFile(file, "utf8"));
         const started = await windows.start(entry, guest, {
           ...(chat ? { chat } : {}),
+          ...(files.length > 0 ? { files } : {}),
           words: call.words,
         });
         await setStep(guide.id, call.step, { chat: started, checked: false });

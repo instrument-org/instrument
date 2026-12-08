@@ -127,6 +127,7 @@ export function useWindowCommands(
     /** A guide in a tab here asked for a step's chat (`useGuideCommands`). */
     guideStart: (ask: {
       chat?: ChatId;
+      files?: { content: string; filename: string }[];
       requestId: string;
       tabId: string;
       words: string;

@@ -284,6 +284,7 @@ export {
   openSyncedStore,
   type SyncedStore,
 } from "./lib/synced-store/synced-store";
+export { storeFolders } from "./lib/synced-store/held-stores";
 export { type SyncedOp } from "./lib/synced-store/synced-record";
 export { runtimeLayout } from "./lib/runtime-dir";
 export { ensurePythonBase } from "./lib/python-base";

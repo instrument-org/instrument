@@ -16,7 +16,6 @@ import {
 } from "./resolve-workspace-file-path";
 import { AbsolutePathSchema } from "../schemas/paths";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
-import { workspaceLayout } from "./workspace-layout";
 
 // A chat that ran on another computer and is read on this one: its messages
 // keep paths as that computer spelled them, under its home and its place for
@@ -30,9 +29,8 @@ async function movedToFiles(name: string, chat: ChatId, file: string) {
   await fs.mkdir(folder, { recursive: true });
   await fs.writeFile(path.join(folder, file), "made");
   await recordChatFolderMoves({
-    device: deviceId,
-    devicesDir: workspaceLayout(rootDir).devicesDir,
     moves: [{ chat, from: name, to: name }],
+    place: { device: deviceId, rootDir },
   });
   return folder;
 }

@@ -8,6 +8,10 @@ import { StoreId } from "../schemas/store-id";
 import { ensureChat } from "./chat/chat-records";
 import { resolveWorkspaceFilePaths } from "./resolve-workspace-file-path";
 import { moveChatFoldersToFiles } from "./chats-folder/move-chat-folders-to-files";
+import {
+  closeRecordsCopies,
+  localDevicesDir,
+} from "./local-records/held-copies";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspaceLayout } from "./workspace-layout";
 
@@ -49,14 +53,19 @@ describe("a path in a chat's folder under Chats/", () => {
 
   afterEach(async () => {
     // The workspace outlives each test; what this one moved and recorded goes.
-    const { devicesDir } = workspaceLayout(rootDir);
+    closeRecordsCopies();
     for (const at of ["Chats", "Files"]) {
       await fs.rm(path.join(rootDir, at), { force: true, recursive: true });
     }
-    for (const device of await fs.readdir(devicesDir)) {
-      await fs.rm(path.join(devicesDir, device, "chatfoldermoves.jsonl"), {
-        force: true,
-      });
+    for (const devicesDir of [
+      workspaceLayout(rootDir).devicesDir,
+      localDevicesDir(getWorkspaceConfig().workspaceMachineDir),
+    ]) {
+      for (const device of await fs.readdir(devicesDir).catch(() => [])) {
+        await fs.rm(path.join(devicesDir, device, "chatfoldermoves.jsonl"), {
+          force: true,
+        });
+      }
     }
   });
 

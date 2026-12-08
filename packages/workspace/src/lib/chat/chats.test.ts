@@ -141,6 +141,7 @@ const freshChat = async () => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
     legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
+    workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, ".machine")),
   });
   return chatId;
 };

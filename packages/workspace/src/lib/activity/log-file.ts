@@ -3,7 +3,6 @@ import path from "node:path";
 import { z } from "zod";
 
 import { DEVICE_ID_PATTERN } from "../records/device-id";
-import { workspaceLayout } from "../workspace-layout";
 import {
   ActivityKindSchema,
   StoredActivityPurposeSchema,
@@ -18,14 +17,19 @@ import {
  * workspace, so it travels with the workspace as the chats do. Only that
  * device appends to its files, so a sync engine never has two versions of
  * one to choose between; every device reads all of them. A month to a file
- * keeps each one small and its name the month it covers, in UTC.
+ * keeps each one small and its name the month it covers, in UTC. The app
+ * reads and writes them in the local copy of the devices folder
+ * (`local-records/records-copy.ts`), which sends them to the workspace and
+ * takes them in from it in the background.
  *
  * A line leaves out what the request did not have, and never carries the
  * connection's id, which names a provider set up on one computer only.
  */
 
-const ACTIVITY_FOLDER = "activity";
-const MONTH_FILE = /^\d{4}-\d{2}\.jsonl$/;
+/** The folder in a device's folder its activity files are in. */
+export const ACTIVITY_FOLDER = "activity";
+/** An activity file's name: the month it covers. */
+export const MONTH_FILE = /^\d{4}-\d{2}\.jsonl$/;
 const DEVICE_FOLDER = new RegExp(`^${DEVICE_ID_PATTERN}$`);
 
 const nullish = <T extends z.ZodType>(schema: T) => schema.nullish();
@@ -66,23 +70,19 @@ const LineSchema = z.object({
   trigger: nullish(z.string()),
 });
 
-/** Where a device's activity files are. */
-function activityDirOf(rootDir: string, device: string): string {
-  return path.join(
-    workspaceLayout(rootDir).devicesDir,
-    device,
-    ACTIVITY_FOLDER,
-  );
+/** Where a device's activity files are, in a devices folder. */
+function activityDirOf(devicesDir: string, device: string): string {
+  return path.join(devicesDir, device, ACTIVITY_FOLDER);
 }
 
-/** The file a request made at `startedAt` goes in. */
+/** The file a request made at `startedAt` goes in, in a devices folder. */
 export function activityFileOf(
-  rootDir: string,
+  devicesDir: string,
   device: string,
   startedAt: number,
 ): string {
   const month = new Date(startedAt).toISOString().slice(0, 7);
-  return path.join(activityDirOf(rootDir, device), `${month}.jsonl`);
+  return path.join(activityDirOf(devicesDir, device), `${month}.jsonl`);
 }
 
 /** When the month a file is named for ends, in UTC. */
@@ -91,17 +91,16 @@ export function monthEndOf(file: string): number {
   return Date.UTC(year ?? 0, month ?? 0);
 }
 
-/** Every device's activity files in the workspace, each with its device. */
+/** Every device's activity files in a devices folder, each with its device. */
 export function activityFiles(
-  rootDir: string,
+  devicesDir: string,
 ): { device: string; file: string }[] {
-  const devicesDir = workspaceLayout(rootDir).devicesDir;
   const found: { device: string; file: string }[] = [];
   for (const device of namesIn(devicesDir)) {
     if (!DEVICE_FOLDER.test(device)) {
       continue;
     }
-    const dir = activityDirOf(rootDir, device);
+    const dir = activityDirOf(devicesDir, device);
     for (const name of namesIn(dir)) {
       if (MONTH_FILE.test(name)) {
         found.push({ device, file: path.join(dir, name) });

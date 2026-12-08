@@ -9,6 +9,7 @@ import {
 import {
   type DeviceId,
   openSyncedStore,
+  storeFolders,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { BrowserWindow, ipcMain } from "electron";
@@ -93,10 +94,11 @@ export function openBookmarks(device: DeviceId): Promise<void> {
 }
 
 async function open(device: DeviceId): Promise<void> {
-  const layout = workspaceLayout(getWorkspaceFolder());
+  const rootDir = getWorkspaceFolder();
+  const layout = workspaceLayout(rootDir);
   const synced = await openSyncedStore({
+    ...storeFolders("bookmarks", { device, rootDir }),
     device,
-    devicesDir: layout.devicesDir,
     domain: "bookmarks",
     onError: (error) => {
       logger.warn("Bookmarks: could not read another device's changes", error);

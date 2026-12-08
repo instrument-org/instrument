@@ -5,6 +5,10 @@ import { isEqual } from "radashi";
 
 import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
 import { RecordWriter } from "../records/record-writer";
+import {
+  type CopiedKind,
+  type RecordsCopy,
+} from "../local-records/records-copy";
 import { readBytes } from "../workspace-files";
 import { type SyncedDomain } from "./domains";
 import { watchSynced } from "./watch-synced";
@@ -79,9 +83,16 @@ export class SyncedStoreBehindError extends Error {
 }
 
 export interface SyncedStoreOptions {
+  /**
+   * The local copy of the workspace's devices folder the store reads and
+   * writes in `devicesDir`, and its files' kind: the store takes in from
+   * the workspace folder through it, and it sends what the store writes.
+   * Without one the store reads and writes `devicesDir` itself.
+   */
+  copy?: { kind: CopiedKind; records: RecordsCopy };
   /** This device, the only writer of its own file. */
   device: DeviceId;
-  /** The workspace's devices folder (`workspaceLayout(…).devicesDir`). */
+  /** The devices folder the store reads and writes: the local copy's, or a folder of this computer's own. */
   devicesDir: string;
   /** What the store is, and its file's name. */
   domain: SyncedDomain;
@@ -103,11 +114,16 @@ const LOOKS = 3;
 const DEVICE_FOLDER = new RegExp(`^${DEVICE_ID_PATTERN}$`);
 
 /**
- * Opens a store, reading every device's file of it as it stands, downloading
- * any a cloud service keeps by name only. One still downloading after a
+ * Opens a store, reading every device's file of it as it stands. With a
+ * local copy, it opens from what the copy has, never waiting on the
+ * workspace folder, and takes in what the folder has in the background;
+ * this device's own file waits only where the copy has none yet (the first
+ * launch, a new computer). Without one it reads the folder, downloading any
+ * file a cloud service keeps by name only; one still downloading after a
  * while is taken in when it arrives.
  */
 export async function openSyncedStore({
+  copy,
   device,
   devicesDir,
   domain,
@@ -138,9 +154,16 @@ export async function openSyncedStore({
     }
   };
 
+  const ownCopied = copy?.records.ownFile(copy.kind, syncedFileName(domain));
+  if (copy && ownCopied) {
+    // The copy has this device's file, or seeds it from the folder: a store
+    // opened over a file it could not read would reuse its seqs.
+    await copy.records.ownReady(ownCopied, WAIT_MS);
+  }
+
   // This device's file is folded from what its writer writes, as it writes
   // it, and from its bytes on disk as the store opens.
-  let ownBytes = await readIfThere(ownFile);
+  let ownBytes = await readIfThere(ownFile, copy !== undefined);
   fold.add(ownFile, ownBytes);
   let written = new Set<string>();
   const writer = new RecordWriter<SyncedRecord>(
@@ -206,7 +229,7 @@ export async function openSyncedStore({
     return { isPartial, unread };
   };
 
-  const lookOnce = async () => {
+  const foldOthers = async () => {
     if (closed) {
       return;
     }
@@ -214,7 +237,9 @@ export async function openSyncedStore({
     for (const { file, stat } of (await unreadFiles()).unread) {
       // Seen only once read, so a read that failed (a cloud file that would
       // not download, one another program holds) is tried again next look.
-      const bytes = await readIfThere(file).catch(() => undefined);
+      const bytes = await readIfThere(file, copy !== undefined).catch(
+        () => undefined,
+      );
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by close() while the file was read
       if (closed) {
         return;
@@ -230,18 +255,38 @@ export async function openSyncedStore({
     tell(changed);
   };
 
+  /** Whether the last look at the workspace folder left some file not taken in. */
+  let behind = false;
+  const lookOnce = async () => {
+    if (copy && !closed) {
+      ({ behind } = await copy.records.takeIn([copy.kind]));
+    }
+    await foldOthers();
+  };
+
   let looking = Promise.resolve();
   const look = (): Promise<void> => {
     looking = looking.then(lookOnce).catch(onError);
     return looking;
   };
+  const foldCopied = (): Promise<void> => {
+    looking = looking.then(foldOthers).catch(onError);
+    return looking;
+  };
+
+  // A file the copy took in or set aside, however the look came about.
+  const stopCopied = copy?.records.subscribe((files) => {
+    if ([...files].some((file) => copy.kind.covers(path.basename(file)))) {
+      void foldCopied();
+    }
+  });
 
   // Watching from before the first look, so a change that lands while it
   // reads is looked at again.
   let stopWatch: (() => void) | undefined;
   if (watch) {
     stopWatch = watchSynced({
-      devicesDir,
+      devicesDir: copy?.records.folderDevicesDir ?? devicesDir,
       domain,
       look: () => void look(),
       onError,
@@ -250,7 +295,12 @@ export async function openSyncedStore({
     });
   }
 
-  await inTime(look(), WAIT_MS);
+  if (copy) {
+    await foldCopied();
+    void look();
+  } else {
+    await inTime(look(), WAIT_MS);
+  }
 
   let running: Promise<unknown> = Promise.resolve();
 
@@ -271,6 +321,9 @@ export async function openSyncedStore({
       try {
         await Promise.all(appended);
         await writer.commit();
+        if (copy && ownCopied) {
+          copy.records.wrote(ownCopied);
+        }
       } finally {
         const keys = written;
         written = new Set();
@@ -284,6 +337,11 @@ export async function openSyncedStore({
         if (!isLooked) {
           break;
         }
+        if (copy && behind) {
+          // A file kept by name only is downloading: looked at again once it is here.
+          await inTime(copy.records.fetched(), until - Date.now());
+          continue;
+        }
         const { isPartial, unread } = await unreadFiles();
         if (unread.length === 0 && !isPartial) {
           return;
@@ -295,6 +353,7 @@ export async function openSyncedStore({
     close: () => {
       closed = true;
       stopWatch?.();
+      stopCopied?.();
       listeners.clear();
     },
     entries: (prefix) => fold.entries(prefix),
@@ -317,10 +376,14 @@ export async function openSyncedStore({
   };
 }
 
-/** A file's bytes, none when it is not there, failing on any other error. */
-async function readIfThere(file: string): Promise<Buffer> {
+/**
+ * A file's bytes, none when it is not there, failing on any other error. A
+ * file of the local copy is on this computer's own disk, so its read takes
+ * no turn among the workspace folder's (`readBytes`).
+ */
+async function readIfThere(file: string, isLocal: boolean): Promise<Buffer> {
   try {
-    return await readBytes(file);
+    return await (isLocal ? fs.promises.readFile(file) : readBytes(file));
   } catch (error) {
     if (isMissing(error)) {
       return Buffer.alloc(0);

@@ -1,0 +1,450 @@
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { stuckFile } from "../../test/helpers/stuck-file";
+import { withTempDir } from "../../test/helpers/temp-dir";
+import { type DeviceId } from "../records/device-id";
+import { DEVICE_A, DEVICE_B } from "../records/test-records";
+import { SyncedFold } from "../synced-store/synced-fold";
+import {
+  isSyncedFileName,
+  type SyncedRecord,
+  syncedLine,
+} from "../synced-store/synced-record";
+import {
+  openSyncedStore,
+  type SyncedStore,
+} from "../synced-store/synced-store";
+import { ACTIVITY_KIND, syncedKind } from "./held-copies";
+import { RecordsCopy } from "./records-copy";
+import { positionsInMemory, type SentPosition } from "./sent-positions";
+
+const dir = withTempDir("records-copy");
+const T0 = Date.parse("2026-12-01T12:00:00.000Z");
+const BOOKMARKS = syncedKind("bookmarks");
+const OWN = `${DEVICE_A}/bookmarks.jsonl`;
+
+/** The workspace's devices folder, and the local copy of it. */
+const folder = (file = "") => path.join(dir.path, "folder", file);
+const local = (file = "") => path.join(dir.path, "local", file);
+
+const opened: { close(): void }[] = [];
+afterEach(() => {
+  for (const each of opened.splice(0)) {
+    each.close();
+  }
+});
+
+/**
+ * A computer's local copy and the sync service between it and the folder:
+ * files the service keeps by name only are in `evicted`, and a download
+ * brings one back.
+ */
+function computer({
+  evicted = new Set<string>(),
+  positions = new Map<string, SentPosition>(),
+}: {
+  evicted?: Set<string>;
+  positions?: Map<string, SentPosition>;
+} = {}) {
+  const downloads: string[] = [];
+  const copy = new RecordsCopy({
+    device: DEVICE_A,
+    download: (file) => {
+      downloads.push(path.relative(folder(), file));
+      evicted.delete(file);
+      return Promise.resolve();
+    },
+    folderDevicesDir: folder(),
+    isKeptByNameOnly: (file) => evicted.has(file),
+    kinds: [BOOKMARKS, ACTIVITY_KIND],
+    localDevicesDir: local(),
+    now: () => T0,
+    positions: positionsInMemory(positions),
+    sendDelayMs: 0,
+  });
+  opened.push(copy);
+  return { copy, downloads, evicted, positions };
+}
+
+async function openStore(copy: RecordsCopy): Promise<SyncedStore> {
+  const store = await openSyncedStore({
+    copy: { kind: BOOKMARKS, records: copy },
+    device: DEVICE_A,
+    devicesDir: local(),
+    domain: "bookmarks",
+    now: () => T0,
+    watch: false,
+  });
+  opened.push(store);
+  return store;
+}
+
+const set = (key: string, title = key) => ({
+  key,
+  t: "set" as const,
+  value: { title },
+});
+
+/** A line as a device writes it, without the store. */
+function line(
+  device: DeviceId,
+  seq: number,
+  key: string,
+  title = key,
+  at = T0,
+): string {
+  const record: SyncedRecord = {
+    at: new Date(at),
+    device,
+    key,
+    seq,
+    t: "set",
+    value: { title },
+  };
+  return syncedLine(record);
+}
+
+function write(file: string, text: string) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+}
+
+const read = (file: string) => fs.readFileSync(file, "utf8");
+
+/** The bookmarks every file of the store in a devices folder says, as any device folds them. */
+function foldOf(devicesDir: string): Map<string, unknown> {
+  const fold = new SyncedFold();
+  for (const device of fs.readdirSync(devicesDir)) {
+    const deviceDir = path.join(devicesDir, device);
+    for (const name of fs.readdirSync(deviceDir)) {
+      if (isSyncedFileName(name, "bookmarks")) {
+        fold.add(
+          path.join(deviceDir, name),
+          fs.readFileSync(path.join(deviceDir, name)),
+        );
+      }
+    }
+  }
+  return fold.entries();
+}
+
+const asides = () =>
+  fs.readdirSync(folder(DEVICE_A)).filter((name) => name.includes("-aside-"));
+
+describe("sending", () => {
+  it("appends only what follows the position to the folder's copy", async () => {
+    const { copy, positions } = computer();
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    const { ino } = fs.statSync(folder(OWN));
+
+    await store.apply([set("b")]);
+    await copy.settled();
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    // The same file, appended to.
+    expect(fs.statSync(folder(OWN)).ino).toBe(ino);
+    expect(positions.get(OWN)?.size).toBe(fs.statSync(local(OWN)).size);
+  });
+
+  it("replaces a copy the service keeps by name only through a rename, downloading nothing", async () => {
+    const { copy, downloads, evicted } = computer();
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    const { ino } = fs.statSync(folder(OWN));
+    evicted.add(folder(OWN));
+
+    await store.apply([set("b")]);
+    await copy.settled();
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    expect(fs.statSync(folder(OWN)).ino).not.toBe(ino);
+    expect(downloads).toEqual([]);
+  });
+
+  it("sends nothing past a position whose bytes in the folder are not the ones it sent, and keeps the folder's lines", async () => {
+    const { copy } = computer();
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    // A backup from another history put back over it, the same length.
+    const sent = read(folder(OWN));
+    const restored = line(DEVICE_A, 0, "z");
+    write(folder(OWN), `${restored.trimEnd().padEnd(sent.length - 1, " ")}\n`);
+    expect(read(folder(OWN))).toHaveLength(sent.length);
+
+    await store.apply([set("b")]);
+    await copy.settled();
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    expect(asides()).toHaveLength(1);
+    expect([...foldOf(folder()).keys()].toSorted()).toEqual(["a", "b", "z"]);
+  });
+
+  it("keeps what an older build wrote in place in the folder, beside the local copy's own, after a downgrade and an upgrade", async () => {
+    const { copy } = computer();
+    let store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    // The older build appends to the folder's copy, carrying on its seqs.
+    fs.appendFileSync(folder(OWN), line(DEVICE_A, 1, "older", "older", T0 + 5));
+    // Upgraded again: the local copy carries on from where it was.
+    store.close();
+    copy.close();
+    const again = computer();
+    again.copy.start();
+    store = await openStore(again.copy);
+    await store.apply([set("newer")]);
+    await again.copy.settled();
+    await store.look();
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    expect(asides()).toHaveLength(1);
+    const keys = ["a", "newer", "older"];
+    expect([...foldOf(folder()).keys()].toSorted()).toEqual(keys);
+    expect([...foldOf(local()).keys()].toSorted()).toEqual(keys);
+    expect([...store.entries().keys()].toSorted()).toEqual(keys);
+  });
+
+  it("sends again what a restore of an older backup took from the folder, setting nothing aside", async () => {
+    const { copy } = computer();
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    const backup = read(folder(OWN));
+    await store.apply([set("b")]);
+    await copy.settled();
+    write(folder(OWN), backup);
+
+    await store.apply([set("c")]);
+    await copy.settled();
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    expect(asides()).toEqual([]);
+  });
+
+  it("sends again what a restore took from the folder once a look sees it, with nothing written here", async () => {
+    const { copy } = computer();
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    const backup = read(folder(OWN));
+    await store.apply([set("b")]);
+    await copy.settled();
+    write(folder(OWN), backup);
+
+    await store.look();
+    await copy.settled();
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+  });
+
+  it("merges the activity lines an older build wrote in place into the local copy", async () => {
+    const month = `${DEVICE_A}/activity/2026-12.jsonl`;
+    const { copy } = computer();
+    write(local(month), '{"id":"mine-1"}\n');
+    copy.wrote(month);
+    await copy.settled();
+    fs.appendFileSync(folder(month), '{"id":"older"}\n');
+    fs.appendFileSync(local(month), '{"id":"mine-2"}\n');
+
+    copy.wrote(month);
+    await copy.settled();
+
+    expect(read(local(month))).toBe(
+      '{"id":"mine-1"}\n{"id":"mine-2"}\n{"id":"older"}\n',
+    );
+    expect(read(folder(month))).toBe(read(local(month)));
+  });
+
+  it("carries on at the next launch from the positions, the last one having quit without waiting", async () => {
+    const positions = new Map<string, SentPosition>();
+    const { copy } = computer({ positions });
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    await store.apply([set("b")]);
+    // Quit before the send.
+    store.close();
+    copy.close();
+    expect(read(folder(OWN))).not.toBe(read(local(OWN)));
+
+    const next = computer({ positions });
+    next.copy.start();
+    await next.copy.settled();
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    expect(asides()).toEqual([]);
+  });
+});
+
+describe("taking in", () => {
+  it("copies another device's whole lines, and the rest once they are whole", async () => {
+    const theirs = `${DEVICE_B}/bookmarks.jsonl`;
+    const first = line(DEVICE_B, 0, "x");
+    const second = line(DEVICE_B, 1, "y");
+    const third = line(DEVICE_B, 2, "z");
+    // Cut short, as it arrives: copied as far as its last whole line.
+    write(folder(theirs), first + second.slice(0, 10));
+    const { copy } = computer();
+    const store = await openStore(copy);
+    await store.look();
+    expect(read(local(theirs))).toBe(first);
+    // Grown, and cut short again: taken in as far as its last whole line.
+    fs.appendFileSync(folder(theirs), second.slice(10) + third.slice(0, 10));
+    await store.look();
+    expect(read(local(theirs))).toBe(first + second);
+    expect([...store.entries().keys()]).toEqual(["x", "y"]);
+
+    fs.appendFileSync(folder(theirs), third.slice(10));
+    await store.look();
+
+    expect(read(local(theirs))).toBe(first + second + third);
+    expect([...store.entries().keys()]).toEqual(["x", "y", "z"]);
+  });
+
+  it("downloads a file the service keeps by name only in the background, and takes it in once it is here", async () => {
+    const theirs = `${DEVICE_B}/bookmarks.jsonl`;
+    write(folder(theirs), line(DEVICE_B, 0, "x"));
+    const { copy, downloads, evicted } = computer();
+    evicted.add(folder(theirs));
+
+    expect(await copy.takeIn([BOOKMARKS])).toEqual({ behind: true });
+    const store = await openStore(copy);
+    await copy.settled();
+    await store.look();
+
+    expect(downloads).toEqual([theirs]);
+    expect([...store.entries().keys()]).toEqual(["x"]);
+  });
+});
+
+describe("seeding", () => {
+  it("clones what the folder has into an empty local copy, and opens from it", async () => {
+    write(folder(OWN), line(DEVICE_A, 0, "mine"));
+    write(folder(`${DEVICE_B}/bookmarks.jsonl`), line(DEVICE_B, 0, "theirs"));
+    const { copy } = computer();
+    copy.start();
+    const store = await openStore(copy);
+    expect(store.get("mine")).toEqual({ title: "mine" });
+    await copy.settled();
+    await store.look();
+
+    expect([...store.entries().keys()].toSorted()).toEqual(["mine", "theirs"]);
+    expect(read(local(OWN))).toBe(read(folder(OWN)));
+    // A store that carries on writes after what the folder had.
+    await store.apply([set("next")]);
+    await copy.settled();
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    expect(read(local(OWN)).split("\n")[1]).toContain('"seq":1');
+  });
+
+  it("refuses to open over this device's file while it is kept by name only, and opens once it is here", async () => {
+    write(folder(OWN), line(DEVICE_A, 0, "mine"));
+    const evicted = new Set([folder(OWN)]);
+    // Its download never ends while the open waits.
+    let arrive = () => undefined as void;
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const slow = new RecordsCopy({
+      device: DEVICE_A,
+      download: async (file) => {
+        await arrived;
+        evicted.delete(file);
+      },
+      folderDevicesDir: folder(),
+      isKeptByNameOnly: (file) => evicted.has(file),
+      kinds: [BOOKMARKS],
+      localDevicesDir: local(),
+      positions: positionsInMemory(),
+    });
+    opened.push(slow);
+
+    await expect(slow.ownReady(OWN, 20)).rejects.toThrow(/could not be read/);
+    expect(fs.existsSync(local(OWN))).toBe(false);
+
+    arrive();
+    await slow.fetched();
+    await slow.ownReady(OWN, 20);
+    expect(read(local(OWN))).toBe(read(folder(OWN)));
+  });
+
+  it("sets aside, rather than clones in, this device's file an older build wrote after a store opened over none", async () => {
+    const { copy } = computer();
+    const store = await openStore(copy);
+    write(folder(OWN), line(DEVICE_A, 0, "older"));
+    await store.look();
+    await store.apply([set("a")]);
+    await copy.settled();
+    await store.look();
+
+    // One seq 0 in the file the store writes: a second would be skipped.
+    expect(read(local(OWN))).toBe(line(DEVICE_A, 0, "a"));
+    expect(asides()).toHaveLength(1);
+    expect([...foldOf(folder()).keys()].toSorted()).toEqual(["a", "older"]);
+    expect([...store.entries().keys()].toSorted()).toEqual(["a", "older"]);
+  });
+});
+
+describe.skipIf(process.platform === "win32")(
+  "a file in the folder whose read never returns",
+  () => {
+    const stuck: { file: string; release: () => void }[] = [];
+    /** A file whose read never returns until the test is done. */
+    const stick = (file: string) => {
+      stuck.push({ file, ...stuckFile(file) });
+    };
+    afterEach(async () => {
+      // Let go, and gone, so what follows the read does not wait on it again.
+      for (const { file, release } of stuck.splice(0)) {
+        release();
+        fs.rmSync(file);
+      }
+      // What waited on it ends before the folder goes.
+      for (const each of opened) {
+        if (each instanceof RecordsCopy) {
+          await each.settled();
+        }
+      }
+    });
+
+    it("holds up neither opening a store nor writing to it, when it is another device's", async () => {
+      fs.mkdirSync(folder(DEVICE_B), { recursive: true });
+      stick(folder(`${DEVICE_B}/bookmarks.jsonl`));
+      const { copy } = computer();
+      copy.start();
+
+      const store = await openStore(copy);
+      await store.apply([set("a")]);
+
+      expect(store.get("a")).toEqual({ title: "a" });
+    });
+
+    it("holds up neither opening a store nor writing to it, when it is this device's own and the copy has it", async () => {
+      write(local(OWN), line(DEVICE_A, 0, "mine"));
+      fs.mkdirSync(folder(DEVICE_A), { recursive: true });
+      stick(folder(OWN));
+      const { copy } = computer();
+      copy.start();
+
+      const store = await openStore(copy);
+      await store.apply([set("a")]);
+
+      expect([...store.entries().keys()].toSorted()).toEqual(["a", "mine"]);
+    });
+
+    it("fails opening in time, rather than waiting, when this device's own is all there is", async () => {
+      fs.mkdirSync(folder(DEVICE_A), { recursive: true });
+      stick(folder(OWN));
+      const { copy } = computer();
+
+      await expect(copy.ownReady(OWN, 50)).rejects.toThrow(/could not be read/);
+    });
+  },
+);

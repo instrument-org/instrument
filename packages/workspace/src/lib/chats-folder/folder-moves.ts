@@ -3,7 +3,8 @@ import path from "node:path";
 import { z } from "zod";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
-import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
+import { DEVICE_ID_PATTERN } from "../records/device-id";
+import { storeFolders, type WorkspacePlace } from "../synced-store/held-stores";
 import { SyncedFold } from "../synced-store/synced-fold";
 import { openSyncedStore } from "../synced-store/synced-store";
 import { isSyncedFileName } from "../synced-store/synced-record";
@@ -38,18 +39,16 @@ const MoveSchema = z.object({
 
 /** Records the folders moved, in this device's file of the store. */
 export async function recordChatFolderMoves({
-  device,
-  devicesDir,
   moves,
+  place,
 }: {
-  device: DeviceId;
-  devicesDir: string;
   moves: readonly ChatFolderMove[];
+  place: WorkspacePlace;
 }): Promise<void> {
   if (moves.length === 0) {
     return;
   }
-  const store = await openChatFolderMoves({ device, devicesDir });
+  const store = await openChatFolderMoves(place);
   try {
     await store.record(moves);
   } finally {
@@ -65,16 +64,12 @@ export interface ChatFolderMovesWriter {
   record(moves: readonly ChatFolderMove[]): Promise<void>;
 }
 
-export async function openChatFolderMoves({
-  device,
-  devicesDir,
-}: {
-  device: DeviceId;
-  devicesDir: string;
-}): Promise<ChatFolderMovesWriter> {
+export async function openChatFolderMoves(
+  place: WorkspacePlace,
+): Promise<ChatFolderMovesWriter> {
   const store = await openSyncedStore({
-    device,
-    devicesDir,
+    ...storeFolders(DOMAIN, place),
+    device: place.device,
     domain: DOMAIN,
     watch: false,
   });
@@ -98,12 +93,15 @@ function keyOf(from: string): string {
 
 /**
  * Every folder moved out of `Chats/`, by its old name, as every device's
- * file of the store says. Empty where none was, which is one listing of the
- * devices folder.
+ * file of the store says in the local copy, which takes in what the
+ * workspace folder has meanwhile. Empty where none was, which is one
+ * listing of the devices folder.
  */
 export async function readChatFolderMoves(
-  devicesDir: string,
+  place: WorkspacePlace,
 ): Promise<Map<string, ChatFolderMove>> {
+  const { copy, devicesDir } = storeFolders(DOMAIN, place);
+  void copy?.records.takeIn([copy.kind]);
   const fold = new SyncedFold();
   const device = new RegExp(`^${DEVICE_ID_PATTERN}$`);
   for (const folder of await namesIn(devicesDir)) {

@@ -4,6 +4,7 @@ import { unique } from "radashi";
 
 import { type StoreId } from "../../schemas/store-id";
 import { lookWhileInFront } from "../in-front";
+import { keptByNameOnly } from "../workspace-files";
 import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
 import { readLog, readSettings } from "./read-records";
@@ -146,7 +147,11 @@ export class RecordArrivals {
       for (const name of await namesIn(path.join(this.#chatsDir, chat))) {
         const stat = await this.#stat(chat, name);
         if (stat && this.#looksAt(name)) {
-          files.set(name, { ...stat, offset: stat.size });
+          files.set(name, {
+            mtimeMs: stat.mtimeMs,
+            offset: stat.size,
+            size: stat.size,
+          });
         }
       }
       this.#files.set(chat, files);
@@ -266,20 +271,28 @@ export class RecordArrivals {
       const seen = files.get(name);
       if (
         !stat ||
-        (seen && seen.size === stat.size && seen.mtimeMs === stat.mtimeMs)
+        (seen && seen.size === stat.size && seen.mtimeMs === stat.mtimeMs) ||
+        // A file whose new bytes are only in the cloud would hold the look
+        // until it came down, which can be never; a look once it has reads it.
+        (!arrival.new && stat.inCloud)
       ) {
         continue;
       }
       changed = true;
       if (arrival.new) {
         // Folded whole when first read, so there is nothing to name.
-        files.set(name, { ...stat, offset: stat.size });
+        files.set(name, {
+          mtimeMs: stat.mtimeMs,
+          offset: stat.size,
+          size: stat.size,
+        });
         continue;
       }
       const from = seen && stat.size >= seen.offset ? seen.offset : 0;
       files.set(name, {
-        ...stat,
+        mtimeMs: stat.mtimeMs,
         offset: await this.#read(dir, name, from, arrival),
+        size: stat.size,
       });
     }
     for (const name of files.keys()) {
@@ -363,15 +376,20 @@ export class RecordArrivals {
     return parsed !== undefined && parsed.device !== this.#device;
   }
 
+  /** A file's size and time, and whether its contents are only in the cloud (`keptByNameOnly`). */
   async #stat(
     chat: string,
     name: string,
-  ): Promise<{ mtimeMs: number; size: number } | undefined> {
+  ): Promise<{ inCloud: boolean; mtimeMs: number; size: number } | undefined> {
     try {
-      const { mtimeMs, size } = await fs.promises.stat(
+      const stats = await fs.promises.stat(
         path.join(this.#chatsDir, chat, name),
       );
-      return { mtimeMs, size };
+      return {
+        inCloud: keptByNameOnly(stats),
+        mtimeMs: stats.mtimeMs,
+        size: stats.size,
+      };
     } catch {
       return undefined;
     }

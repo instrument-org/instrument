@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { SKILL_ARTIFACT_IGNORE } from "./skill-artifact-ignore";
-import { readBytes } from "./workspace-files";
+import { keptByNameOnly, readBytes } from "./workspace-files";
 
 /**
  * What a folder of the person's holds, as one string that changes when what
@@ -16,7 +16,8 @@ import { readBytes } from "./workspace-files";
  * A file's contents are read once per size and time it is seen with, and
  * kept by that: a folder read again where nothing moved costs only the
  * `lstat` of each file. A file past {@link LARGEST_READ} goes by its size and
- * time alone, which is all a build output or a data file needs.
+ * time alone, which is all a build output or a data file needs, and so does
+ * one whose contents are only in the cloud until it is read some other way.
  */
 export async function folderFingerprint(
   dir: string,
@@ -123,6 +124,12 @@ async function contentOf(file: string): Promise<string | undefined> {
   const cached = CONTENT_CACHE.get(file);
   if (cached?.size === stats.size && cached.mtimeMs === stats.mtimeMs) {
     return cached.hash;
+  }
+  // A file only in the cloud goes by its size and time, as a large one
+  // does: a read would wait on its download, holding one of the few reads
+  // of workspace files open at once, which a stuck sync engine never ends.
+  if (keptByNameOnly(stats)) {
+    return `${stats.size}:${stats.mtimeMs}`;
   }
   const bytes = await readBytes(file).catch(() => undefined);
   if (!bytes) {

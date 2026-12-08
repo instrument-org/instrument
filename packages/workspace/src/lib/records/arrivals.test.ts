@@ -111,6 +111,42 @@ describe("another device's records reaching a running app", () => {
     expect(await messageIds(reader)).toEqual([messageId(1), messageId(2)]);
   });
 
+  // A file with contents and no blocks on disk is how macOS shows one kept in
+  // the cloud; a sparse file looks the same to `stat`.
+  it.runIf(process.platform === "darwin")(
+    "passes over a log whose new bytes are only in the cloud until they come down",
+    async () => {
+      await otherDeviceStarted();
+      await reader.read(CHAT);
+      await arrivals.start();
+      const log = path.join(recordsDir(), logFileName(SESSION, DEVICE_B));
+      const grown = lines(
+        header(0, { device: DEVICE_B, id: SESSION }),
+        messageRecord(1, userMessage(SESSION, messageId(1), at(1))),
+        messageRecord(2, assistantMessage(SESSION, messageId(2), at(2))),
+      );
+      await fs.rm(log);
+      await fs.writeFile(log, "");
+      await fs.truncate(log, Buffer.byteLength(grown));
+      const open = vi.spyOn(fs, "open");
+
+      await arrivals.look();
+      expect(arrived).toEqual([]);
+      expect(open).not.toHaveBeenCalled();
+
+      await fs.writeFile(log, grown);
+      await arrivals.look();
+      expect(arrived).toEqual([
+        {
+          chat: CHAT,
+          messages: [{ id: messageId(2), removed: false, sessionId: SESSION }],
+          new: false,
+          session: false,
+        },
+      ]);
+    },
+  );
+
   // Each device's state is its own, read by nothing on this one.
   it("brings nothing for another device's state file", async () => {
     await otherDeviceStarted();

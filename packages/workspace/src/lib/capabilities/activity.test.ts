@@ -20,6 +20,10 @@ import { updatePermissionSettings } from "../permissions/rules";
 import { DeviceIdSchema } from "../records/device-id";
 import { createActivityCommand } from "../shell-commands/activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import {
+  closeRecordsCopies,
+  settleRecordsCopies,
+} from "../local-records/held-copies";
 import { closeWorkspaceDb } from "../workspace-db";
 
 const chatId = ChatIdSchema.parse("activity-test");
@@ -223,6 +227,7 @@ describe("instrument activity", () => {
       deviceId: DeviceIdSchema.parse("dev_A1B2C3D4"),
       rootDir: WorkspaceDirSchema.parse(dir),
       workspaceDbFile: AbsolutePathSchema.parse(path.join(dir, "workspace.db")),
+      workspaceMachineDir: AbsolutePathSchema.parse(path.join(dir, "machine")),
     });
     try {
       await ChatWrites.saveSession(
@@ -269,6 +274,9 @@ describe("instrument activity", () => {
         "
       `);
     } finally {
+      // What the local copy was sending lands before its folders go.
+      await settleRecordsCopies();
+      closeRecordsCopies();
       closeWorkspaceDb();
       setWorkspaceConfig(original);
       await fs.rm(dir, { force: true, recursive: true });

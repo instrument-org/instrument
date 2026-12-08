@@ -4,6 +4,10 @@ inputs:
   token:
     description: GITHUB_TOKEN used for authenticated dependency downloads during install
     required: true
+  cpu:
+    description: Another CPU architecture (x64, arm64) to install platform packages for beside the runner's own, to package for it on this runner
+    required: false
+    default: ""
 
 name: Prepare
 
@@ -62,12 +66,20 @@ runs:
         git config --global --add url."https://github.com/".insteadOf "git@github.com:"
         git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/"
       shell: bash
+    # With `cpu`, pnpm installs that architecture's platform packages
+    # (ripgrep, agent-browser) beside the runner's own, which the build tools
+    # still need; packaging keeps only the target's (prune-foreign-binaries.ts).
     - env:
         GITHUB_TOKEN: ${{ inputs.token }}
+        CPU: ${{ inputs.cpu }}
       name: install-dependencies
       run: |
+        cpu_flags=()
+        if [ -n "$CPU" ]; then
+          cpu_flags=(--cpu=current "--cpu=$CPU")
+        fi
         for attempt in 1 2 3; do
-          pnpm install --frozen-lockfile && break
+          pnpm install --frozen-lockfile "${cpu_flags[@]}" && break
           if [ $attempt -lt 3 ]; then
             echo "Install failed (attempt $attempt/3), retrying in 15s..."
             sleep 15
@@ -75,6 +87,15 @@ runs:
             exit 1
           fi
         done
+      shell: bash
+    # dugite's postinstall downloads Git for the runner's architecture, and
+    # the app ships that copy, so it is downloaded again for `cpu`.
+    - if: inputs.cpu != ''
+      name: download-git-for-cpu
+      env:
+        npm_config_arch: ${{ inputs.cpu }}
+      run: node script/download-git.js
+      working-directory: apps/studio/node_modules/dugite
       shell: bash
     # A store restored from an older lockfile keeps packages nothing uses
     # now; dropped before main saves it, so the cache does not grow forever.

@@ -32,9 +32,11 @@ jobs:
           - os: windows-latest
             arch: x64
             runner: windows-latest
+          # Packaged on Apple silicon, which builds faster than the Intel
+          # runner and smoke tests the app under Rosetta.
           - os: macos
             arch: x64
-            runner: macos-26-intel
+            runner: macos-26
           - os: macos
             arch: arm64
             runner: macos-26
@@ -54,6 +56,7 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          cpu: ${{ matrix.os == 'macos' && matrix.arch == 'x64' && 'x64' || '' }}
 
       # Outside the checkout, so the smoke test below runs the app with no
       # monorepo node_modules above it to resolve a missing package from.
@@ -89,6 +92,7 @@ jobs:
         run: pnpm turbo run build:vite --filter=@instrument-org/studio --log-order=stream
         env:
           MAIN_VITE_APP_API_BASE_URL: ${{ vars.MAIN_VITE_APP_API_BASE_URL }}
+          ARCH: ${{ matrix.arch }}
 
       # Apple's notary service intermittently drops the connection while the
       # signing step polls for submission status, which surfaces as an opaque
@@ -115,6 +119,11 @@ jobs:
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           ARCH: ${{ matrix.arch }}
+
+      # The Intel app runs under Rosetta from here on.
+      - if: matrix.os == 'macos' && runner.arch == 'ARM64' && matrix.arch == 'x64'
+        name: Install Rosetta
+        run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
 
       # A build can be signed and notarized and still be killed on exec. The
       # smoke test below would only time out connecting; this names why.

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { moveLegacyOutputsToFiles } from "./legacy-outputs";
 import { legacyTaskRecordsDir } from "./migrate-legacy-tasks";
@@ -24,6 +24,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   fs.rmSync(base, { force: true, recursive: true });
 });
 
@@ -86,6 +87,68 @@ describe("moveLegacyOutputsToFiles", () => {
 
     expect(listed(filesDir)).toEqual(["Squares", "Squares/squares.pdf"]);
   });
+
+  // The copier moves the set-aside records a file at a time and leaves one
+  // the service keeps by name only, so each copy may hold part of them.
+  it("reads a task's title from the copy that has its file, past one evicted as a placeholder", () => {
+    convertedChat("squares", undefined, { "output/squares.pdf": "pdf" });
+    write(
+      path.join(
+        upgradeLeftoversDir(machineDir),
+        "task-records",
+        "squares",
+        "settings.json",
+      ),
+      JSON.stringify({ name: "Squares" }),
+    );
+    write(
+      path.join(legacyTaskRecordsDir(rootDir, "squares"), ".task.db.icloud"),
+      "a placeholder",
+    );
+
+    move();
+
+    expect(listed(filesDir)).toEqual(["Squares", "Squares/squares.pdf"]);
+  });
+
+  it.runIf(process.platform === "darwin")(
+    "never reads a task's file the service keeps by name only",
+    () => {
+      convertedChat("squares", undefined, { "output/squares.pdf": "pdf" });
+      write(
+        path.join(
+          upgradeLeftoversDir(machineDir),
+          "task-records",
+          "squares",
+          "settings.json",
+        ),
+        JSON.stringify({ name: "Squares" }),
+      );
+      const evicted = path.join(
+        legacyTaskRecordsDir(rootDir, "squares"),
+        "settings.json",
+      );
+      write(evicted, JSON.stringify({ name: "Evicted" }));
+      const statSync = fs.statSync.bind(fs);
+      vi.spyOn(fs, "statSync").mockImplementation(((
+        file: fs.PathLike,
+        options?: fs.StatSyncOptions,
+      ) => {
+        const stats = statSync(file, options);
+        return file === evicted && stats
+          ? Object.assign(stats, { blocks: 0 })
+          : stats;
+      }) as typeof fs.statSync);
+      const readFileSync = vi.spyOn(fs, "readFileSync");
+
+      move();
+
+      expect(listed(filesDir)).toEqual(["Squares", "Squares/squares.pdf"]);
+      expect(readFileSync.mock.calls.map(([file]) => file)).not.toContain(
+        evicted,
+      );
+    },
+  );
 
   it("moves a 1.x task's output into a Files folder named for its chat", () => {
     convertedChat("squares", "Red and blue squares PDF", {

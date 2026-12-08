@@ -38,6 +38,7 @@ import { StorageKey } from "./storage-key";
 import { projectsStore } from "./chat/project-records";
 import { runningPlace, type WorkspacePlace } from "./synced-store/held-stores";
 import { upgradeLeftoversDir } from "./upgrade-leftovers";
+import { keptByNameOnly } from "./workspace-files";
 import { legacyProjectsDir, workspaceLayout } from "./workspace-layout";
 
 // What the move leaves behind is kept in the workspace's set-aside folder, so a
@@ -519,21 +520,23 @@ function legacyTaskRecordsRoot(rootDir: string): string {
 }
 
 /**
- * Each task's records an earlier launch set aside, by its chat: in
- * {@link legacyTaskRecordsRoot}, or in the machine folder's leftovers
- * (`upgradeLeftoversDir`), where the records copier moves them.
+ * Each task's records an earlier launch set aside, by its chat: the folders
+ * holding them, the machine folder's leftovers (`upgradeLeftoversDir`)
+ * first, then {@link legacyTaskRecordsRoot}. The records copier moves them
+ * from the second to the first a file at a time and leaves one the sync
+ * service keeps by name only, so each may hold part of a task's records.
  */
 export function legacyTaskRecordsDirs(
   rootDir: string,
   machineDir: string,
-): Map<string, string> {
-  const dirs = new Map<string, string>();
+): Map<string, string[]> {
+  const dirs = new Map<string, string[]>();
   for (const root of [
     path.join(upgradeLeftoversDir(machineDir), TASK_RECORDS_DIR_NAME),
     legacyTaskRecordsRoot(rootDir),
   ]) {
     for (const chatId of readDirs(root)) {
-      dirs.set(chatId, path.join(root, chatId));
+      dirs.set(chatId, [...(dirs.get(chatId) ?? []), path.join(root, chatId)]);
     }
   }
   return dirs;
@@ -542,15 +545,36 @@ export function legacyTaskRecordsDirs(
 /**
  * The title the chat made from a 1.x task was given, read again from the
  * task's settings and database where they were set aside
- * (`legacyTaskRecordsDir`), or nothing when neither is there.
+ * (`legacyTaskRecordsDirs`), each from the first of `recordsDirs` that has
+ * it here, or nothing when neither is. A copy the sync service keeps by
+ * name only is never read, since a read would wait on its download.
  */
-export function legacyChatTitle(recordsDir: string): string | undefined {
-  const settings = readJson(path.join(recordsDir, SETTINGS_FILE_NAME));
-  const dbPath = path.join(recordsDir, LEGACY_TASK_DB_FILE_NAME);
-  if (settings === undefined && !fs.existsSync(dbPath)) {
+export function legacyChatTitle(
+  recordsDirs: readonly string[],
+): string | undefined {
+  const settingsPath = firstHere(recordsDirs, SETTINGS_FILE_NAME);
+  const settings =
+    settingsPath === undefined ? undefined : readJson(settingsPath);
+  const dbPath = firstHere(recordsDirs, LEGACY_TASK_DB_FILE_NAME);
+  if (settings === undefined && dbPath === undefined) {
     return undefined;
   }
-  return legacyTitle(settings ?? {}, readConversation(dbPath));
+  return legacyTitle(
+    settings ?? {},
+    dbPath === undefined ? { messages: [] } : readConversation(dbPath),
+  );
+}
+
+/** The first of `dirs` holding a file `name` whose contents are on this computer. */
+function firstHere(dirs: readonly string[], name: string): string | undefined {
+  for (const dir of dirs) {
+    const file = path.join(dir, name);
+    const stats = fs.statSync(file, { throwIfNoEntry: false });
+    if (stats?.isFile() && !keptByNameOnly(stats)) {
+      return file;
+    }
+  }
+  return undefined;
 }
 
 function firstLine(text: string): string {

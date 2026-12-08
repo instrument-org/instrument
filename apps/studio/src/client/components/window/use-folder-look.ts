@@ -66,7 +66,10 @@ export function useFolderLook({
   // and one never set is by name, except Downloads, newest first; the recents
   // are a list of their own and open newest first.
   const folderKeyOf = (prefix: string) => folderViewKey(root, prefix, homePath);
-  const currentKey = folderKeyOf(current);
+  // The folder whose look is shown and kept. In the columns that is the last
+  // column's folder, which is where leaving the columns goes, so switching
+  // the layout keeps the same folder's order and grouping.
+  const lookKey = folderKeyOf(view === "columns" ? onScreen : current);
   const downloadsKey = homePath ? joinHostPath(homePath, "Downloads") : null;
   const sortOf = (key: string) =>
     folderViews[key]?.sort ??
@@ -77,34 +80,31 @@ export function useFolderLook({
         : NAME_SORT);
   const groupOf = (key: string) => folderViews[key]?.group ?? null;
   const [shown, setShown] = useState(() => ({
-    at: currentKey,
-    group: groupOf(currentKey),
-    sort: sortOf(currentKey),
+    at: lookKey,
+    group: groupOf(lookKey),
+    sort: sortOf(lookKey),
   }));
   // Set during render rather than in an effect, so the folder is drawn in its
   // own order from its first frame. A new root arrives a render ahead of the
   // folder under it, so nothing is taken until the two agree.
-  if (settled && shown.at !== currentKey) {
+  if (settled && shown.at !== lookKey) {
     setShown({
-      at: currentKey,
-      group: groupOf(currentKey),
-      sort: sortOf(currentKey),
+      at: lookKey,
+      group: groupOf(lookKey),
+      sort: sortOf(lookKey),
     });
   }
-  // A change is kept for the folder the window is showing. In the columns that
-  // is the last column's folder, which is where leaving the columns goes.
   const keepLook = (look: ComputerFolderView) => {
     setShown((previous) => ({
       ...previous,
       group: look.group ?? null,
       sort: look.sort,
     }));
-    const key = folderKeyOf(view === "columns" ? onScreen : current);
     // Newest last, so the oldest are the ones let go of past the cap.
     setFolderViews((previous) => {
       const kept: [string, ComputerFolderView][] = [
-        ...Object.entries(previous).filter(([at]) => at !== key),
-        [key, look],
+        ...Object.entries(previous).filter(([at]) => at !== lookKey),
+        [lookKey, look],
       ];
       return Object.fromEntries(kept.slice(-FOLDER_VIEWS_KEPT));
     });

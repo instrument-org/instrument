@@ -64,6 +64,18 @@ export function venvSitePackages(venvDir: AbsolutePath): AbsolutePath {
 }
 
 /**
+ * The managed Python's own site-packages, from its interpreter's path. The
+ * install is laid out as a virtualenv is, around the folder above `bin/` on
+ * macOS and Linux and around the interpreter's own folder on Windows.
+ */
+export function managedPythonSitePackages(python: string): AbsolutePath {
+  const folder = path.dirname(python);
+  return venvSitePackages(
+    AbsolutePathSchema.parse(isWindows ? folder : path.dirname(folder)),
+  );
+}
+
+/**
  * The virtualenv a Python command run in `cwd` uses: the nearest `.venv`
  * from `cwd` up to the root of the chat's work folder, and for a command run
  * outside that folder, the one at its root. Undefined where there is none.

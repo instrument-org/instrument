@@ -3,7 +3,11 @@ import path from "node:path";
 
 import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
-import { askForPythonBaseRefresh, linkPythonBase } from "./python-base";
+import {
+  askForPythonBaseRefresh,
+  linkPythonBase,
+  linkPythonBaseToManagedPython,
+} from "./python-base";
 import {
   ensureManagedPython,
   managedPythonInterpreter,
@@ -59,9 +63,11 @@ export async function pythonToRun({
   const venv = nearestVenv(chatId, cwd);
   if (venv === undefined) {
     const managed = await managedPythonInterpreter();
-    return "path" in managed
-      ? { python: managed.path, venv }
-      : { error: managed };
+    if (!("path" in managed)) {
+      return { error: managed };
+    }
+    await linkPythonBaseToManagedPython(managed.path);
+    return { python: managed.path, venv };
   }
   const error = await ensureVenv({ chatId, signal, venv });
   return error ? { error } : { python: venvPython(venv), venv };

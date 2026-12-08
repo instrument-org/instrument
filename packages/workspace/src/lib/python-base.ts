@@ -18,9 +18,18 @@ import {
   wrapNativeCommand,
 } from "./native-sandbox";
 import { runtimeLayout } from "./runtime-dir";
-import { ensureManagedPython } from "./run-uv";
+import {
+  ensureManagedPython,
+  foundManagedPython,
+  managedPythonInterpreter,
+} from "./run-uv";
 import { RELEASE_AGE_DAYS, uvToolsEnvFor } from "./tool-isolation-env";
-import { getUvBinPath, MANAGED_PYTHON_VERSION, venvSitePackages } from "./uv";
+import {
+  getUvBinPath,
+  MANAGED_PYTHON_VERSION,
+  managedPythonSitePackages,
+  venvSitePackages,
+} from "./uv";
 import { replaceFileIn } from "./capabilities/runtime-file";
 import { getWorkspaceConfig } from "./workspace-config";
 
@@ -108,7 +117,8 @@ const INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
 const SMOKE_TIMEOUT_MS = 2 * 60 * 1000;
 
 /**
- * The file in a chat's virtualenv that puts the base packages on `sys.path`.
+ * The file in a chat's virtualenv, and in the managed Python's own
+ * site-packages, that puts the base packages on `sys.path`.
  * Python reads every `.pth` in site-packages at startup and appends each
  * line naming a folder that exists, so the base comes after what the
  * virtualenv itself holds, and a version `pip install` put there wins.
@@ -246,16 +256,39 @@ function refresh(): Promise<PythonBaseFailure | undefined> {
  * script from an earlier run is left to need the one it replaced, then
  * installs a set when there is none for this spec, or checks for a newer
  * one when the last check is a week old. Says why when it could not. Nothing
- * waits on it: until a set lands, `python` has what `pip` installed.
+ * waits on it: until a set lands, `python` has what `pip` installed. The
+ * set it leaves chats pointed at is put behind the managed Python itself.
  */
 export async function ensurePythonBase(): Promise<
   PythonBaseFailure | undefined
 > {
   const state = readState();
   await removeSuperseded(new Set(state.set === undefined ? [] : [state.set]));
-  return hasSetForSpec(state) && !refreshDue(state, Date.now())
-    ? undefined
-    : refresh();
+  if (hasSetForSpec(state) && !refreshDue(state, Date.now())) {
+    await linkPythonBaseToFoundManagedPython();
+    return undefined;
+  }
+  return refresh();
+}
+
+/**
+ * Puts the current set behind the managed Python wherever its interpreter
+ * is, asking uv only on a computer that has not kept where: a launch with
+ * nothing to install starts no uv for it. So a Python a wrapper or a script
+ * starts is the managed one, with the set, before the shell's own `python`
+ * has run.
+ */
+async function linkPythonBaseToFoundManagedPython(): Promise<void> {
+  const found = foundManagedPython();
+  const python =
+    found ??
+    (await managedPythonInterpreter().then(
+      (managed) => ("path" in managed ? managed.path : undefined),
+      () => undefined,
+    ));
+  if (python !== undefined) {
+    await linkPythonBaseToManagedPython(python);
+  }
 }
 
 /**
@@ -371,6 +404,7 @@ async function refreshPythonBase(): Promise<PythonBaseFailure | undefined> {
     set,
     spec: specHash(),
   });
+  await linkPythonBaseToFoundManagedPython();
   // The set it replaced stays for a script still running from it; any
   // older one goes, so the disk holds at most one set beside the current.
   await removeSuperseded(
@@ -590,10 +624,26 @@ function processAlive(pid: number) {
  * command it runs for: a chat without it imports what `pip` installed.
  */
 export async function linkPythonBase(venv: AbsolutePath): Promise<void> {
+  await linkPythonBaseIn(venvSitePackages(venv));
+}
+
+/**
+ * Puts the current set behind the managed Python itself, by the same `.pth`
+ * in its own site-packages. The interpreter reads it however it was started,
+ * so a Python that `nohup`, `env` or a script finds on the PATH imports what
+ * the shell's `python` does. Chats cannot write that folder.
+ */
+export async function linkPythonBaseToManagedPython(
+  python: string,
+): Promise<void> {
+  await linkPythonBaseIn(managedPythonSitePackages(python));
+}
+
+async function linkPythonBaseIn(sitePackages: AbsolutePath): Promise<void> {
   const base = pythonBaseDir();
   if (base === undefined) {
     return;
   }
-  const pth = path.join(venvSitePackages(venv), PTH_FILE);
+  const pth = path.join(sitePackages, PTH_FILE);
   await replaceFileIn(pth, `${base}\n`).catch(() => undefined);
 }

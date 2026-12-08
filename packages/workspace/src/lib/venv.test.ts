@@ -6,6 +6,7 @@ import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import { linkPythonBaseToManagedPython } from "./python-base";
 import { workVenvDir } from "./uv";
 import { ensureVenv, pythonToRun, venvToInstallInto } from "./venv";
 import { workDir } from "./work-dir";
@@ -16,6 +17,7 @@ vi.mock(import("node:fs"), () => ({
   readFileSync: vi.fn(),
 }));
 vi.mock(import("./run-uv"));
+vi.mock(import("./python-base"));
 
 describe("ensureVenv", () => {
   it("has the app install the managed Python before the chat's uv makes the venv", async () => {
@@ -216,5 +218,8 @@ describe("pythonToRun", () => {
       venv: undefined,
     });
     expect(runUvCommand).not.toHaveBeenCalled();
+    expect(linkPythonBaseToManagedPython).toHaveBeenCalledWith(
+      "/runtime/python/cpython-3.12/bin/python3.12",
+    );
   });
 });

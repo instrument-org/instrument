@@ -134,10 +134,10 @@ async function runNativePython(
   }
 
   // The base packages every chat is pointed at. A virtualenv is given them by
-  // a `.pth` written inside it (`linkPythonBase`), and the managed Python run
-  // bare has no site-packages of its own to put one in, so the folder goes on
-  // `PYTHONPATH` instead: the same set by the other door, so a chat's first
-  // `python -c "import matplotlib"` works before anything has run `pip`.
+  // a `.pth` written inside it (`linkPythonBase`). The managed Python run bare
+  // has the same `.pth` in its own site-packages, which is what a Python that
+  // `nohup` or a script starts reads, and the folder on `PYTHONPATH` here,
+  // which a skill's layer is handed so it goes in front of the set.
   // `instrument` reaches a script the same two ways: a `.pth` in whichever
   // virtualenv runs, or its folders on `PYTHONPATH`, the `sitecustomize`
   // that takes the channel first.

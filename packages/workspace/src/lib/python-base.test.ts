@@ -18,6 +18,7 @@ import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import {
   ensurePythonBase,
   linkPythonBase,
+  linkPythonBaseToManagedPython,
   PYTHON_BASE_PACKAGES,
   PYTHON_BASE_SPEC,
   pythonBaseDir,
@@ -31,6 +32,10 @@ import { getWorkspaceConfig } from "./workspace-config";
 vi.mock("execa");
 vi.mock(import("./run-uv"), () => ({
   ensureManagedPython: vi.fn(() => Promise.resolve(undefined)),
+  foundManagedPython: vi.fn(() => undefined),
+  managedPythonInterpreter: vi.fn(() =>
+    Promise.resolve({ exitCode: 1, output: "not installed" }),
+  ),
 }));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -171,6 +176,40 @@ describe("ensurePythonBase", () => {
     calls.length = 0;
     await expect(ensurePythonBase()).resolves.toBeUndefined();
     expect(calls).toEqual([]);
+  });
+
+  it("puts the set behind the managed Python once installed, asking uv where, and at a later launch without asking", async () => {
+    const { foundManagedPython, managedPythonInterpreter } =
+      await import("./run-uv");
+    const install = path.join(
+      runtimeLayout(getWorkspaceConfig().runtimeDir).python,
+      "cpython-3.12-test",
+    );
+    const [python, sitePackages] =
+      process.platform === "win32"
+        ? [
+            path.join(install, "python.exe"),
+            path.join(install, "Lib", "site-packages"),
+          ]
+        : [
+            path.join(install, "bin", "python3.12"),
+            path.join(install, "lib", "python3.12", "site-packages"),
+          ];
+    mkdirSync(sitePackages, { recursive: true });
+    const pth = path.join(sitePackages, "_instrument_python_base.pth");
+    rmSync(pth, { force: true });
+    vi.mocked(managedPythonInterpreter).mockClear();
+    vi.mocked(managedPythonInterpreter).mockResolvedValueOnce({ path: python });
+
+    await ensurePythonBase();
+    expect(readFileSync(pth, "utf8")).toBe(`${pythonBaseDir() ?? ""}\n`);
+
+    rmSync(pth);
+    vi.mocked(managedPythonInterpreter).mockClear();
+    vi.mocked(foundManagedPython).mockReturnValueOnce(python);
+    await ensurePythonBase();
+    expect(readFileSync(pth, "utf8")).toBe(`${pythonBaseDir() ?? ""}\n`);
+    expect(managedPythonInterpreter).not.toHaveBeenCalled();
   });
 
   it("keeps only the current set at launch", async () => {
@@ -344,6 +383,35 @@ describe("linkPythonBase", () => {
     expect(pythonBaseText()).toMatchInlineSnapshot(
       `"\`python\` already has pandas, numpy, matplotlib, openpyxl, pypdf, pdfplumber, pypdfium2, Pillow, python-docx, python-pptx, reportlab, and beautifulsoup4 installed, so import them without a \`pip install\`; install only what else a script needs."`,
     );
+  });
+
+  it("names the base in the managed Python's own site-packages, found from its interpreter", async () => {
+    createMockChatConfig(ChatIdSchema.parse("python-base-managed"));
+    const install = path.join(
+      runtimeLayout(getWorkspaceConfig().runtimeDir).python,
+      "cpython-3.12-test",
+    );
+    const [python, sitePackages] =
+      process.platform === "win32"
+        ? [
+            path.join(install, "python.exe"),
+            path.join(install, "Lib", "site-packages"),
+          ]
+        : [
+            path.join(install, "bin", "python3.12"),
+            path.join(install, "lib", "python3.12", "site-packages"),
+          ];
+    mkdirSync(sitePackages, { recursive: true });
+
+    await ensurePythonBase();
+    await linkPythonBaseToManagedPython(python);
+
+    expect(
+      readFileSync(
+        path.join(sitePackages, "_instrument_python_base.pth"),
+        "utf8",
+      ),
+    ).toBe(`${pythonBaseDir() ?? ""}\n`);
   });
 
   it.skipIf(process.platform === "win32")(

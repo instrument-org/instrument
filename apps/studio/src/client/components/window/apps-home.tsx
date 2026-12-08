@@ -1,4 +1,5 @@
 import { useDecisionModelAvailable } from "@/client/hooks/use-decision";
+import { FieldKeys } from "@/client/components/field-keys";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
@@ -48,12 +49,14 @@ import {
 import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import { noteAppHomePage } from "@/client/hooks/use-browser-history";
+import { useFindTarget } from "@/client/hooks/use-find-target";
 import {
   useOpenGestures,
   useShowOpenMenu,
 } from "@/client/hooks/use-open-target";
 import { hasNoPlan, planOfApp } from "@/client/lib/ai-apps";
 import { keptAtom } from "@/client/lib/kept-state";
+import { leaveField } from "@/client/lib/keyboard-home";
 import { SubscriptionMark } from "@/client/components/setup/steps/choose-ai";
 import { CONNECT_PLANS } from "@/client/lib/connect-copy";
 import { cn, osConventions } from "@/client/lib/utils";
@@ -67,13 +70,11 @@ import {
 import { APP_NAME } from "@instrument-org/shared";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { type ReactNode, useDeferredValue, useRef, useState } from "react";
-
-import { BarSearchField } from "./bar-search-field";
-import { InRow } from "./row-slots";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
@@ -564,6 +565,30 @@ export function AppsHome({
     );
 
   const pageRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  // The head has reached the top and the page scrolls beneath it.
+  const [isStuck, setIsStuck] = useState(false);
+  const followScroll = () => {
+    const page = pageRef.current;
+    const head = headRef.current;
+    if (!page || !head) {
+      return;
+    }
+    setIsStuck(
+      page.scrollTop > 0 &&
+        head.getBoundingClientRect().top <=
+          page.getBoundingClientRect().top + 1,
+    );
+  };
+
+  const searchRef = useRef<HTMLInputElement>(null);
+  useFindTarget({
+    anchor: searchRef,
+    openFind: () => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    },
+  });
 
   return (
     <div
@@ -573,6 +598,7 @@ export function AppsHome({
       // app is what the page is for; the page itself is where the keyboard
       // goes back to, so the arrow keys scroll it and no app looks chosen.
       data-keyboard-home
+      onScroll={followScroll}
       ref={pageRef}
       tabIndex={-1}
     >
@@ -592,27 +618,59 @@ export function AppsHome({
           ) : null}
         </header>
 
-        {/* The search is on the tab's bar, and Return there connects a
-            service the directory doesn't list. */}
-        <InRow slot="tail">
-          <BarSearchField
-            anchor={pageRef}
-            autoFocus
-            label="Search apps"
-            onChange={setQuery}
-            onSubmit={() => {
+        {/* Stays at the top as the page scrolls, over the page's own surface. */}
+        <div
+          className="sticky top-0 z-10 -mx-3 mt-3 bg-background px-3 pt-4 pb-3"
+          ref={headRef}
+        >
+          <form
+            className="group/search group/field relative"
+            onSubmit={(event) => {
+              event.preventDefault();
               if (typed !== "" && !isFound) {
                 connectTyped();
               }
             }}
-            placeholder={
-              more.length > 0 ? `Search ${more.length} apps` : "Search apps"
-            }
-            value={query}
-          />
-        </InRow>
+          >
+            <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground group-focus-within/search:text-foreground" />
+            {/* The cards' surface and edge, a size up since it leads the
+                page, with the brand's green as its focus. */}
+            <input
+              aria-label="Search apps"
+              autoFocus
+              ref={searchRef}
+              className="h-11 w-full rounded-xl border-0 bg-card pr-24 pl-11 text-[15px] shadow-xs transition-shadow outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-500/30 dark:bg-input/30"
+              onChange={(event) => {
+                setQuery(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") {
+                  return;
+                }
+                // Clears the search, then hands the keyboard to the page.
+                event.preventDefault();
+                event.stopPropagation();
+                if (query === "") {
+                  leaveField(event.currentTarget);
+                } else {
+                  setQuery("");
+                }
+              }}
+              placeholder={
+                more.length > 0 ? `Search ${more.length} apps` : "Search apps"
+              }
+              value={query}
+            />
+            {query === "" ? <FieldKeys className="right-4" /> : null}
+          </form>
+          {/* Laid over the page below the head, so showing it moves
+              nothing: a fade the page scrolls under. */}
+          {isStuck ? (
+            <div className="pointer-events-none absolute inset-x-0 top-full h-4 bg-linear-to-b from-background" />
+          ) : null}
+        </div>
 
-        <div className="mt-8 space-y-8">
+        <div className="mt-4 space-y-8">
           {typed === "" ? (
             (partPage ?? firstPage)
           ) : catalogData === undefined ? (

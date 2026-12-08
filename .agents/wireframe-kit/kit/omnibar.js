@@ -73,7 +73,7 @@ const placeWords = (t, { chip, crumbs, fold = 0, inFiles = true, star = false, m
   const name = (n) => {
     if (n.length <= 7 || n.startsWith("<")) return n;
     const keep = Math.max(3, Math.floor(n.length * 0.3));
-    return `<span class="truncate">${n.slice(0, n.length - keep)}</span><span class="shrink-0">${n.slice(n.length - keep)}</span>`;
+    return `<span class="truncate whitespace-pre">${n.slice(0, n.length - keep)}</span><span class="shrink-0 whitespace-pre">${n.slice(n.length - keep)}</span>`;
   };
   const word = (w, last, mark = "", at) =>
     `<span ${at === undefined ? "" : `data-part="${at}"`} class="flex min-w-0 items-center gap-1.5 px-1 ${w.length > 7 && !w.startsWith("<") ? (last ? "min-w-14 [flex-shrink:0.001]" : "min-w-14 shrink") : "shrink-0"} ${last ? "font-medium text-foreground" : "text-muted-foreground"}">${mark}<span class="flex min-w-0">${name(w)}</span></span>`;

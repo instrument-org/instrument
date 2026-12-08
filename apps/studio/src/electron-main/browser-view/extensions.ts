@@ -6,7 +6,10 @@ import {
 } from "@/electron-main/stores/workspace/browser-extensions";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
-import { openStepsWindow } from "@/electron-main/windows/steps-window";
+import {
+  openStepsWindow,
+  type StepsWindow,
+} from "@/electron-main/windows/steps-window";
 import {
   BROWSER_EXTENSIONS_SESSION,
   type BrowserExtension,
@@ -1009,6 +1012,7 @@ export async function listBrowserExtensions(): Promise<BrowserExtension[]> {
         id,
         notWorking: knownNotToWork(id),
         pinned: !unpinned.includes(id),
+        stepsCardUp: stepsCard?.id === id,
         unsupported: unsupportedFeatures(manifest),
         update: awaiting && {
           lines: awaiting.lines,
@@ -1080,6 +1084,9 @@ async function recheckConnection(id: string): Promise<boolean> {
   return true;
 }
 
+/** The card of steps that is up for connecting an extension's desktop app, with the extension's id. */
+let stepsCard: undefined | { card: StepsWindow; id: string };
+
 /**
  * Opens the app an extension talks to, for the person to approve this
  * browser in it, with the steps beside its window until the app takes this
@@ -1124,6 +1131,12 @@ export async function openExtensionDesktopApp(
           comeBack();
         }
       },
+      onClosed: () => {
+        if (stepsCard?.card === card) {
+          stepsCard = undefined;
+          publisher.publish("browser.extensions-changed", null);
+        }
+      },
       opener,
       watch: async () => {
         if (await recheckConnection(id)) {
@@ -1139,6 +1152,17 @@ export async function openExtensionDesktopApp(
       },
     },
   );
+  if (card) {
+    stepsCard = { card, id };
+    publisher.publish("browser.extensions-changed", null);
+  }
+}
+
+/** Closes the card of steps for connecting an extension's desktop app, when it is the one up. */
+export function closeExtensionDesktopAppSteps(id: string): void {
+  if (stepsCard?.id === id) {
+    stepsCard.card.close();
+  }
 }
 
 /**

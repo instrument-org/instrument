@@ -199,6 +199,34 @@ export function isRefused(extension: BrowserExtension): boolean {
 }
 
 /**
+ * Connecting an extension to its desktop app, for whatever offers it:
+ * `connect` opens the app with the card of steps beside it, `isWaiting` is
+ * true from that press until the card closes, and `cancel` closes the card.
+ */
+export function useConnectDesktopApp(extension: BrowserExtension) {
+  const actions = useExtensionActions();
+  const { mutate: closeSteps } = useMutation(
+    rpcClient.browserExtensions.closeDesktopAppSteps.mutationOptions(),
+  );
+  // Connect was pressed and the list has yet to say the card is up.
+  const [isOpening, setOpening] = useState(false);
+  if (isOpening && extension.stepsCardUp) {
+    setOpening(false);
+  }
+  return {
+    cancel: () => {
+      setOpening(false);
+      closeSteps({ id: extension.id });
+    },
+    connect: () => {
+      setOpening(true);
+      actions.openDesktopApp(extension);
+    },
+    isWaiting: isOpening || extension.stepsCardUp,
+  };
+}
+
+/**
  * The way to connect an extension to its desktop app, for its button's
  * popover: what connecting gets, and Connect, which opens the app with the
  * steps on a card beside it and waits here until the app takes this
@@ -217,7 +245,7 @@ export function ConnectDesktopApp({
 }) {
   const actions = useExtensionActions();
   const openExternalLink = useOpenExternalLink();
-  const [isWaiting, setWaiting] = useState(false);
+  const { cancel, connect, isWaiting } = useConnectDesktopApp(extension);
   const appName = extension.desktopApp?.name ?? extension.name;
   const help = extension.desktopApp?.help;
   const hasSteps =
@@ -282,16 +310,17 @@ export function ConnectDesktopApp({
             The steps are beside the {appName} window.
           </p>
           <div className="mt-3 flex items-center gap-2">
-            <Button
-              onClick={() => {
-                actions.openDesktopApp(extension);
-              }}
-              size="xs"
-              variant="secondary"
-            >
+            <Button onClick={connect} size="xs" variant="secondary">
               Open {appName}
             </Button>
-            <Button onClick={onDismiss} size="xs" variant="ghost">
+            <Button
+              onClick={() => {
+                cancel();
+                onDismiss();
+              }}
+              size="xs"
+              variant="ghost"
+            >
               Cancel
             </Button>
             <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -307,14 +336,7 @@ export function ConnectDesktopApp({
             Fill passwords from the {appName} app without signing in again.
           </p>
           <div className="mt-3 flex items-center gap-2">
-            <Button
-              onClick={() => {
-                setWaiting(true);
-                actions.openDesktopApp(extension);
-              }}
-              size="xs"
-              variant="brand"
-            >
+            <Button onClick={connect} size="xs" variant="brand">
               Connect
             </Button>
             <Button onClick={onDismiss} size="xs" variant="ghost">
@@ -338,8 +360,7 @@ export function ConnectDesktopAppLine({
 }: {
   extension: BrowserExtension;
 }) {
-  const actions = useExtensionActions();
-  const [isWaiting, setWaiting] = useState(false);
+  const { connect, isWaiting } = useConnectDesktopApp(extension);
   const appName = extension.desktopApp?.name ?? extension.name;
   const hasSteps =
     desktopAppSteps(
@@ -363,14 +384,7 @@ export function ConnectDesktopAppLine({
             Waiting
           </span>
         ) : (
-          <Button
-            onClick={() => {
-              setWaiting(true);
-              actions.openDesktopApp(extension);
-            }}
-            size="xs"
-            variant="brand"
-          >
+          <Button onClick={connect} size="xs" variant="brand">
             Connect
           </Button>
         ))}

@@ -20,13 +20,29 @@ let installed: CopierClient | undefined;
 /** One copy per workspace and device in the process, started on first use. */
 const copies = new Map<string, RecordsCopy>();
 
+/** Told when a copier is installed, so what was opened before it can move onto its local copy. */
+const installListeners = new Set<(client: CopierClient) => void>();
+
+/** Hears each copier installed; answers the stop. */
+export function onRecordsCopierInstalled(
+  listener: (client: CopierClient) => void,
+): () => void {
+  installListeners.add(listener);
+  return () => {
+    installListeners.delete(listener);
+  };
+}
+
 /**
  * Says which copier the workspace this process runs is copied by: the app
- * starts one in a process of its own before anything opens a store, and
- * stops it at quit. Answers the uninstall.
+ * starts one in a process of its own once the launch's upgrades are done,
+ * and stops it at quit. Answers the uninstall.
  */
 export function installRecordsCopier(client: CopierClient): () => void {
   installed = client;
+  for (const listener of installListeners) {
+    listener(client);
+  }
   return () => {
     if (installed === client) {
       installed = undefined;
@@ -54,6 +70,15 @@ export function recordsCopyOf({
   device: DeviceId;
   rootDir: string;
 }): DevicesCopy | undefined {
+  // The installed copier's workspace and device, before the workspace
+  // config is published as after.
+  if (
+    installed?.device === device &&
+    path.resolve(installed.folderDir) ===
+      path.resolve(workspaceLayout(rootDir).devicesDir)
+  ) {
+    return installed;
+  }
   if (!hasWorkspaceConfig()) {
     return undefined;
   }

@@ -3,6 +3,7 @@ import path from "node:path";
 import { kindOfDomain } from "../local-records/device-files";
 import {
   closeRecordsCopies,
+  onRecordsCopierInstalled,
   recordsCopyOf,
 } from "../local-records/held-copies";
 import { type DeviceId } from "../records/device-id";
@@ -21,8 +22,47 @@ export interface WorkspacePlace {
   rootDir: string;
 }
 
-/** One store per workspace, device and domain in this process, opened on first use. */
-const stores = new Map<string, Promise<SyncedStore>>();
+/**
+ * One store per workspace, device and domain in this process, opened on
+ * first use, with the devices folder it reads and writes.
+ */
+const stores = new Map<
+  string,
+  {
+    /** The devices folder it reads and writes: the local copy's, or the workspace folder's. */
+    devicesDir: string;
+    /** The workspace's own devices folder. */
+    folderDevicesDir: string;
+    device: DeviceId;
+    store: Promise<SyncedStore>;
+  }
+>();
+
+/** Closes a held store once it has opened, and forgets it. */
+function letGo(key: string): void {
+  const held = stores.get(key);
+  stores.delete(key);
+  void held?.store.then(
+    (store) => {
+      store.close();
+    },
+    () => undefined,
+  );
+}
+
+// A store opened before the copier (a launch upgrade) reads and writes the
+// workspace folder itself: it goes, so the next caller opens the local copy.
+onRecordsCopierInstalled((client) => {
+  for (const [key, held] of stores) {
+    if (
+      held.device === client.device &&
+      path.resolve(held.folderDevicesDir) === path.resolve(client.folderDir) &&
+      path.resolve(held.devicesDir) !== path.resolve(client.localDir)
+    ) {
+      letGo(key);
+    }
+  }
+});
 
 /**
  * The workspace this process runs. A launch step that runs before the
@@ -54,18 +94,28 @@ export function storeFolders(
 
 /**
  * The store of a domain, held open from its first use on, since a file has
- * one writer in the process.
+ * one writer in the process. One held where its domain is no longer kept
+ * (opened on the workspace folder before the copier was installed) is
+ * closed, and the store is opened again where it is kept now.
  */
 export function heldStore(
   domain: SyncedDomain,
   { device, rootDir }: WorkspacePlace = runningPlace(),
 ): Promise<SyncedStore> {
-  const { devicesDir } = workspaceLayout(rootDir);
-  const key = `${path.resolve(devicesDir)}\0${device}\0${domain}`;
-  let store = stores.get(key);
+  const folderDevicesDir = workspaceLayout(rootDir).devicesDir;
+  const key = `${path.resolve(folderDevicesDir)}\0${device}\0${domain}`;
+  const folders = storeFolders(domain, { device, rootDir });
+  const held = stores.get(key);
+  if (
+    held &&
+    path.resolve(held.devicesDir) !== path.resolve(folders.devicesDir)
+  ) {
+    letGo(key);
+  }
+  let store = stores.get(key)?.store;
   if (!store) {
     store = openSyncedStore({
-      ...storeFolders(domain, { device, rootDir }),
+      ...folders,
       device,
       domain,
       onError: (error) => {
@@ -77,10 +127,15 @@ export function heldStore(
         }
       },
     });
-    stores.set(key, store);
+    stores.set(key, {
+      device,
+      devicesDir: folders.devicesDir,
+      folderDevicesDir,
+      store,
+    });
     // A store that failed to open is opened again by the next caller.
     store.catch(() => {
-      if (stores.get(key) === store) {
+      if (stores.get(key)?.store === store) {
         stores.delete(key);
       }
     });
@@ -90,7 +145,7 @@ export function heldStore(
 
 /** Stops every held store's watch and every local copy, and forgets them; for tests that start a workspace over. */
 export async function closeHeldStores(): Promise<void> {
-  const open = [...stores.values()];
+  const open = [...stores.values()].map((held) => held.store);
   stores.clear();
   closeRecordsCopies();
   for (const store of await Promise.allSettled(open)) {

@@ -346,8 +346,7 @@ function adoptedProjectFolders(): boolean {
 /**
  * Give every project a name and its folder in its record, list its folders
  * on this computer, and take each `.instrument-project` away, once per
- * computer and again while a folder still has one; then give back the name
- * of any project a build before 3.0 wrote over since. A failure must not
+ * computer and again while a folder still has one. A failure must not
  * block boot, and the next launch tries again.
  */
 async function adoptProjects(deviceId: DeviceId, rootDir: string) {
@@ -363,6 +362,21 @@ async function adoptProjects(deviceId: DeviceId, rootDir: string) {
   } catch (error) {
     captureServerException(error);
   }
+}
+
+/**
+ * Give back the name of any project a build before 3.0 wrote over, which
+ * one on another computer can do at any time, so every launch. Run once the
+ * copier has looked at the workspace folder: the projects store is then the
+ * local copy's, with every device's lines the folder had, rather than the
+ * workspace folder read on the main process, or a first launch's local copy
+ * with none yet. A failure must not block anything, and the next launch
+ * tries again.
+ */
+export async function giveBackProjectNames(
+  deviceId: DeviceId,
+  rootDir: string,
+): Promise<void> {
   try {
     const { restored } = await restoreProjectNames({
       device: deviceId,

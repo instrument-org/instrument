@@ -2,7 +2,7 @@
 
 Reviewed: `bc015e73e..1bb8ab907`
 
-Two outside readers went over the pull request that moves chat records, the synced stores and the activity log into a local copy in the machine folder, with a copier in its own process carrying them to and from the workspace folder. Copilot read the whole diff and left five comments (A to E). Codex read the copier, chat file ownership, local writes, remote removal and Put Back, and traced the startup, draft and attachment paths, reproducing each of its four findings (F to I) with a probe against the pinned head.
+Two outside readers went over the pull request that moves chat records, the synced stores and the activity log into a local copy in the machine folder, with a copier in its own process carrying them to and from the workspace folder. Copilot read the whole diff and left five comments (A to E). Codex read the copier, chat file ownership, local writes, remote removal and Put Back, and traced the startup, draft and attachment paths, reproducing each of its four findings (F to I) with a probe against the pinned head. A third reader went over the launch order and found J.
 
 ## Findings
 
@@ -59,6 +59,12 @@ Two outside readers went over the pull request that moves chat records, the sync
 - Status: fixed
 - Where: [records-copy.ts:1029](/packages/workspace/src/lib/local-records/records-copy.ts#L1029)
 - What: removals are followed only when the folder lists some chat, a guard for a missing folder that also skips an empty one, so the last chat trashed on one computer stays on the others.
+
+### J. Synced stores an upgrade step opens stay on the workspace folder for the session
+
+- Status: fixed
+- Where: [held-stores.ts:59](/packages/workspace/src/lib/synced-store/held-stores.ts#L59), [upgrade-workspace.ts](/apps/studio/src/electron-main/lib/upgrade-workspace.ts)
+- What: `upgradeWorkspace` runs before the copier starts, and its every-launch project step opens the projects store while `recordsCopyOf` has no copy to answer, so `heldStore` opens the workspace folder's devices folder and caches it; every later read and write of the projects goes to the synced folder on the main process and past the copier.
 
 ## Not covered
 

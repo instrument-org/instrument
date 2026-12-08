@@ -16,6 +16,7 @@ import {
 import { LEGACY_OUTPUT_DIR_NAME, recordMovedOutputs } from "./moved-outputs";
 import { type PathMove, rewriteStoredPaths } from "./rewrite-stored-paths";
 import { type ChatRecordsSplit } from "./split-chat-records";
+import { upgradeLeftoversDir } from "./upgrade-leftovers";
 import { workspaceLayout } from "./workspace-layout";
 
 /**
@@ -53,7 +54,8 @@ export function moveLegacyOutputsToFiles({
   const result: ChatRecordsSplit = { done: [], failed: 0 };
   const { chatsDir } = workspaceLayout(rootDir);
   const moves: PathMove[] = [];
-  for (const chatId of readDirs(legacyTaskRecordsRoot(rootDir))) {
+  const leftoversDir = upgradeLeftoversDir(machineDir);
+  for (const chatId of readDirs(legacyTaskRecordsRoot(leftoversDir))) {
     const outputDir = path.join(workFoldersDir, chatId, LEGACY_OUTPUT_DIR_NAME);
     if (
       !isDirectorySync(path.join(chatsDir, chatId)) ||
@@ -66,7 +68,7 @@ export function moveLegacyOutputsToFiles({
       removeIfEmptySync(outputDir);
       continue;
     }
-    const title = legacyChatTitle(legacyTaskRecordsDir(rootDir, chatId));
+    const title = legacyChatTitle(legacyTaskRecordsDir(leftoversDir, chatId));
     const to = path.join(filesDir, safeName(title));
     let count = 0;
     for (const entry of entries) {

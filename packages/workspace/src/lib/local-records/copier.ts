@@ -6,7 +6,12 @@ import { promisify } from "node:util";
 import ms from "ms";
 
 import { type DeviceId, DeviceIdSchema } from "../records/device-id";
+import {
+  moveUpgradeLeftovers,
+  upgradeLeftoversDir,
+} from "../upgrade-leftovers";
 import { keptByNameOnly } from "../workspace-files";
+import { WORKSPACE_DATA_ENTRIES } from "../workspace-layout";
 import { chatKinds, chatsLayout } from "./chat-files";
 import {
   type CopierCall,
@@ -41,6 +46,10 @@ import {
  * sends a chat once a watch on the local copy says it changed, and a
  * device's file once main says it wrote it. A file the sync service keeps
  * by name only is asked for, never read, and taken in once it is here.
+ *
+ * Once its first look is done, it moves what an earlier build set aside in
+ * the workspace's `.instrument/.pre-chats/` into the machine folder
+ * (`upgrade-leftovers.ts`).
  */
 
 export interface CopierOptions {
@@ -67,6 +76,8 @@ const DOWNLOADS_AT_ONCE = 8;
 /** How long a download is waited for before it is asked for again at a later look. */
 const DOWNLOAD_WAIT_MS = ms("50 seconds");
 const DOWNLOAD_POLL_MS = ms("500 milliseconds");
+/** How long one operation of moving the 1.x upgrade's leftovers may take on the workspace folder. */
+const LEFTOVERS_FOLDER_MS = ms("5 seconds");
 
 export interface Copier {
   readonly chats: RecordsCopy;
@@ -320,6 +331,18 @@ export function runCopier(
       await Promise.all([devices.start(), chats.start()]);
       lookedOnce = true;
       await sayStatus();
+      await moveUpgradeLeftovers({
+        from: path.join(start.folderDataDir, WORKSPACE_DATA_ENTRIES.setAside),
+        inFolder: (file, operation) =>
+          gate.run(file, operation, LEFTOVERS_FOLDER_MS),
+        isKeptByNameOnly: isKept,
+        to: upgradeLeftoversDir(start.machineDir),
+      }).catch((error: unknown) => {
+        // Held up: the next launch carries on.
+        if (!(error instanceof FolderHeldUpError)) {
+          throw error;
+        }
+      });
     })
     .catch(onError);
 

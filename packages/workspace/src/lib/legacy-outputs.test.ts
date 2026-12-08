@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { moveLegacyOutputsToFiles } from "./legacy-outputs";
 import { legacyTaskRecordsDir } from "./migrate-legacy-tasks";
+import { upgradeLeftoversDir } from "./upgrade-leftovers";
 import { movedOutputOf } from "./moved-outputs";
 import { workspaceLayout } from "./workspace-layout";
 
@@ -42,7 +43,10 @@ function convertedChat(
   });
   if (name !== undefined) {
     write(
-      path.join(legacyTaskRecordsDir(rootDir, chatId), "settings.json"),
+      path.join(
+        legacyTaskRecordsDir(upgradeLeftoversDir(machineDir), chatId),
+        "settings.json",
+      ),
       JSON.stringify({ name }),
     );
   }

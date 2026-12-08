@@ -13,6 +13,7 @@ import {
 import { STORE_TABLE } from "./store-table";
 import { openWorkspaceDb } from "./workspace-db";
 import { WORKSPACE_DATA_ENTRIES, workspaceLayout } from "./workspace-layout";
+import { upgradeLeftoversDir } from "./upgrade-leftovers";
 
 /** A SQLite file's companions, which go wherever it goes. */
 const SQLITE_SIDECARS = ["-wal", "-shm", "-journal"];
@@ -39,7 +40,7 @@ export interface WorkspaceDbSettled {
  * record folder, `.instrument/window/`, goes: the window keeps its scope but
  * no records. Its store goes when it holds only its own bookkeeping;
  * anything else in the folder, such a store included, is set aside in the
- * workspace's `.pre-chats/window/` rather than deleted.
+ * machine folder's `1.x-upgrade-leftovers/window/` rather than deleted.
  *
  * Synchronous, and safe to run on every launch: what is already done is a
  * few stats.
@@ -70,7 +71,10 @@ export function settleWorkspaceDb({
   if (isDirectorySync(layout.windowDir)) {
     removeWindowRecords({
       dir: layout.windowDir,
-      setAsideDir: path.join(layout.setAsideDir, WORKSPACE_DATA_ENTRIES.window),
+      setAsideDir: path.join(
+        upgradeLeftoversDir(machineDir),
+        WORKSPACE_DATA_ENTRIES.window,
+      ),
       settled,
     });
   }

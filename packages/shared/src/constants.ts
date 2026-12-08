@@ -323,6 +323,14 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    */
   records: "records",
   /**
+   * What the 1.x upgrade set aside rather than delete (1.x projects and
+   * empty tasks, the records of the tasks it made into chats, the empty
+   * databases chats held): this computer's alone, since only the upgrade
+   * that set it aside reads it. Earlier builds kept it in the workspace's
+   * `.instrument/.pre-chats/`, which the copier moves here.
+   */
+  upgradeLeftovers: "1.x-upgrade-leftovers",
+  /**
    * The launch making the workspace's pending move, held until it has the
    * workspace open, so a second launch at once waits for it rather than
    * moving the same records.

@@ -4,6 +4,7 @@ import {
   localRecordsLayout,
   parseRecordFileName,
   TASKS_DIR_NAME,
+  upgradeLeftoversDir,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import {
@@ -42,9 +43,9 @@ export function isTestBuild(version: string): boolean {
 }
 
 /**
- * Where the 1.x layout migration set aside each task it made into a chat
- * (`.pre-chats/task-records/<chat>`), inside the workspace, so it travels
- * with it.
+ * Where the 1.x layout migration set aside each task it made into a chat,
+ * in the machine folder's leftovers (`task-records/<chat>`), where the
+ * copier moves what an earlier build set aside in the workspace.
  */
 const TASK_RECORDS_SET_ASIDE = "task-records";
 
@@ -79,9 +80,11 @@ export function workspaceTestedBefore({
   machineDir: string;
   workspacePath: string;
 }): boolean {
-  const { chatsDir, setAsideDir } = workspaceLayout(workspacePath);
+  const { chatsDir } = workspaceLayout(workspacePath);
   if (
-    hasEntries(path.join(setAsideDir, TASK_RECORDS_SET_ASIDE)) ||
+    hasEntries(
+      path.join(upgradeLeftoversDir(machineDir), TASK_RECORDS_SET_ASIDE),
+    ) ||
     hasEntries(path.join(machineDir, SET_ASIDE_CHAT_DB)) ||
     hasLegacyTask(path.join(workspacePath, TASKS_DIR_NAME))
   ) {

@@ -655,7 +655,12 @@ export const PromptInput = ({
           },
         })
       : undefined;
-  const holdsSend = isModelProblem || note?.holdsSend === true;
+  // Having no provider yet is a quiet note, yet a send has nothing to run on
+  // until one is added, so it is held like a problem's.
+  const holdsSend =
+    isModelProblem ||
+    modelStatus.kind === "no-models" ||
+    note?.holdsSend === true;
 
   useEffect(() => {
     const editor = promptEditorRef.current;
@@ -964,11 +969,11 @@ export const PromptInput = ({
   };
 
   const goLabel = goSearches ? "Search" : onGo ? "Go" : "Send";
+  const hasSomethingToSend = Boolean(
+    value.trim() || attachedItems.length > 0 || hasAttachmentsLead,
+  );
   const canSubmit =
-    !isLoading &&
-    (value.trim() || attachedItems.length > 0 || hasAttachmentsLead) &&
-    modelURI &&
-    selectedModel;
+    !isLoading && hasSomethingToSend && modelURI && selectedModel;
 
   const maxHeight =
     autoResizeMaxHeight === undefined ? 400 : autoResizeMaxHeight;
@@ -1393,7 +1398,13 @@ export const PromptInput = ({
                         <Button
                           aria-label={goLabel}
                           className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
-                          disabled={!canSubmit && !onGo}
+                          // A send the note holds back still answers a
+                          // click, by flashing the note.
+                          disabled={
+                            !canSubmit &&
+                            !onGo &&
+                            !(holdsSend && hasSomethingToSend && !isLoading)
+                          }
                           onClick={
                             onGo ??
                             (() => {

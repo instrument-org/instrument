@@ -72,7 +72,10 @@ jobs:
             exit 1
           fi
           echo "slug=$slug" >> "$GITHUB_OUTPUT"
-          mac='{"os":"mac","arch":"arm64","runner":"macos-26"}'
+          # EXPERIMENT: the Intel app on the Apple silicon runner, with the
+          # Intel runner beside it as a control, both running the release
+          # job's Mac steps. Not for main.
+          mac='{"os":"mac","arch":"x64","runner":"macos-26","cpu":"x64"},{"os":"mac","arch":"x64","runner":"macos-26-intel","cpu":""}'
           windows='{"os":"windows","arch":"x64","runner":"windows-latest"}'
           linux='{"os":"linux","arch":"x64","runner":"ubuntu-latest"},{"os":"linux","arch":"arm64","runner":"ubuntu-24.04-arm"}'
           case "$PREVIEW_OS" in
@@ -84,7 +87,7 @@ jobs:
           echo "matrix={\"include\":[$legs]}" >> "$GITHUB_OUTPUT"
 
   build:
-    name: Preview (${{ needs.plan.outputs.slug }}, ${{ matrix.os }} ${{ matrix.arch }})
+    name: Preview (${{ needs.plan.outputs.slug }}, ${{ matrix.os }} ${{ matrix.arch }} on ${{ matrix.runner }})
     needs: plan
     runs-on: ${{ matrix.runner }}
     permissions:
@@ -108,6 +111,10 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          cpu: ${{ matrix.cpu }}
+      - if: matrix.os == 'mac'
+        name: Package outside the checkout
+        run: echo "ELECTRON_BUILDER_OUTPUT_DIR=$RUNNER_TEMP/dist" >> "$GITHUB_ENV"
 
       - if: matrix.os == 'mac'
         name: setup-signing
@@ -160,9 +167,10 @@ jobs:
           WIN_EV_CERT_PEM: ${{ secrets.WIN_EV_CERT_PEM }}
 
       - name: Build (vite)
-        run: pnpm turbo run build:vite --filter=@instrument-org/studio
+        run: pnpm turbo run build:vite --filter=@instrument-org/studio --log-order=stream
         env:
           MAIN_VITE_APP_API_BASE_URL: ${{ vars.MAIN_VITE_APP_API_BASE_URL }}
+          ARCH: ${{ matrix.arch }}
 
       # Retried for the same reason as the release job's Package Mac step: the
       # notary service drops the connection now and then.
@@ -170,7 +178,7 @@ jobs:
         name: Package Mac
         run: |
           for attempt in 1 2 3; do
-            if pnpm --filter @instrument-org/studio exec electron-builder --mac zip --arm64 --publish never; then
+            if pnpm --filter @instrument-org/studio exec electron-builder --mac --${{ matrix.arch }} --publish never; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -186,11 +194,40 @@ jobs:
           APPLE_NOTARIZATION_ENABLED: ${{ vars.APPLE_NOTARIZATION_ENABLED }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
-          ARCH: arm64
+          ARCH: ${{ matrix.arch }}
+
+      - if: matrix.os == 'mac' && runner.arch == 'ARM64' && matrix.arch == 'x64'
+        name: Install Rosetta
+        run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
 
       - if: matrix.os == 'mac'
         name: Verify the signed app starts
         run: pnpm --filter @instrument-org/studio run verify-packaged-app
+
+      - if: matrix.os == 'mac'
+        name: Verify the DMGs and zips are notarized
+        run: node apps/studio/scripts/verify-mac-notarization.ts
+
+      - if: matrix.os == 'mac'
+        name: Audit macOS Command Line Tools stubs
+        working-directory: packages/workspace
+        run: |
+          pnpm --silent script:clt-shim-audit -- --mode shadow
+          pnpm --silent script:clt-shim-audit -- --mode sandboxed
+      - if: matrix.os == 'mac'
+        name: Smoke test the packaged app
+        run: pnpm --filter @instrument-org/studio run smoke-test
+        env:
+          SMOKE_TEST_DIST_DIR: ${{ runner.temp }}/dist
+          MAIN_VITE_APP_API_BASE_URL: ${{ vars.MAIN_VITE_APP_API_BASE_URL }}
+          DO_NOT_TRACK: "1"
+      - if: always() && matrix.os == 'mac'
+        name: Upload smoke test screenshots
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: smoke-test-screenshots-${{ matrix.runner }}
+          path: apps/studio/smoke-test-screenshots/*.png
+          if-no-files-found: ignore
 
       # TEST SEAM: the same preview packaged again at a higher version. Both
       # builds share one identity and signature, which Squirrel.Mac requires
@@ -293,12 +330,12 @@ jobs:
       # Each file is uploaded as itself rather than wrapped in another zip, so
       # a download is the app, its installer, or its archive. The file names
       # the artifact.
-      - if: matrix.os == 'mac'
+      - if: matrix.os == 'mac' && matrix.runner == 'macos-26'
         name: Upload Mac preview
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           archive: false
-          path: apps/studio/dist/*.zip
+          path: ${{ runner.temp }}/dist/*.zip
           retention-days: 30
           if-no-files-found: error
       - if: matrix.os == 'mac' && inputs.update_test_version

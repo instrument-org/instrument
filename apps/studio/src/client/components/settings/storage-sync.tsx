@@ -1,3 +1,4 @@
+import { settingAnchor } from "@/client/components/settings/settings-index";
 import { rpcClient } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
 
@@ -18,7 +19,7 @@ export function StorageSync() {
   }
   const arrivingMore = sync.arriving.length - ARRIVING_SHOWN;
   return (
-    <section className="space-y-2">
+    <section className="space-y-2" {...settingAnchor("sync")}>
       <h4 className="text-sm font-medium text-muted-foreground">Sync</h4>
       <p className="text-sm text-muted-foreground">{syncSentence(sync)}</p>
       {(sync.downloads > 0 || sync.toSend > 0) && (

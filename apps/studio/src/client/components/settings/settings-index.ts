@@ -258,6 +258,13 @@ export const SETTINGS_INDEX = [
     title: "Instrument folder",
   },
   {
+    detail:
+      "Whether chats and settings on this computer are up to date with your Instrument folder, chats not downloaded yet, and chats that couldn’t sync",
+    id: "sync",
+    tab: "Storage",
+    title: "Sync",
+  },
+  {
     detail: "Switch between, make, and delete workspaces.",
     developerOnly: true,
     id: "workspaces",
@@ -405,7 +412,7 @@ export const SETTINGS_PAGES: Record<
   },
   Storage: {
     detail:
-      "Where your Instrument folder is, and chats in it that can’t be opened.",
+      "Where your Instrument folder is, how this computer’s chats sync with it, and chats in it that can’t be opened.",
   },
   Support: {
     detail: `Sending feedback, what ${APP_NAME} sends when something goes wrong, and the diagnostic log.`,

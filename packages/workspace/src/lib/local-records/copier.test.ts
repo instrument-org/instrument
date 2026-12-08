@@ -418,6 +418,64 @@ describe("the copier, through main's client", () => {
     expect(read(dataDir("chats", CHAT, "blobs", "sha256-2.png"))).toBe("later");
   });
 
+  /** Moves the local copy of the chat to the Trash as the app does, and answers what puts it back. */
+  async function trashHere(client: CopierClient) {
+    client.chatTrashing(CHAT);
+    const trash = path.join(dir.path, "Trash");
+    fs.mkdirSync(trash, { recursive: true });
+    fs.renameSync(path.join(local().chatsDir, CHAT), path.join(trash, CHAT));
+    client.chatTrashed(CHAT);
+    await client.settled();
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+    return () => {
+      client.chatPutBack(CHAT);
+      fs.renameSync(path.join(trash, CHAT), path.join(local().chatsDir, CHAT));
+      client.chatPutBack(CHAT);
+    };
+  }
+
+  it("puts back from the Trash a newer state of this device's that another build wrote to the folder, evicted", async () => {
+    const state = `state.${DEVICE_A}.json`;
+    write(
+      path.join(local().chatsDir, CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+      logLine(0),
+    );
+    write(path.join(local().chatsDir, CHAT, state), '{"revision":1}');
+    const { client, evicted } = copierAndClient();
+    await client.settled();
+    expect(read(dataDir("chats", CHAT, state))).toBe('{"revision":1}');
+    // Written there by an older build on this computer after the last look.
+    write(dataDir("chats", CHAT, state), '{"revision":22}');
+    evicted.add(dataDir("chats", CHAT, state));
+
+    const putBack = await trashHere(client);
+    putBack();
+    await client.settled();
+
+    expect(read(path.join(local().chatsDir, CHAT, state))).toBe(
+      '{"revision":22}',
+    );
+    expect(read(dataDir("chats", CHAT, state))).toBe('{"revision":22}');
+  });
+
+  it("keeps the lines another build added to this device's log in the folder once the chat is put back", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    const { client } = copierAndClient();
+    await client.settled();
+    fs.appendFileSync(dataDir("chats", CHAT, mine), logLine(1));
+
+    const putBack = await trashHere(client);
+    putBack();
+    await client.settled();
+
+    const here = fs
+      .readdirSync(path.join(local().chatsDir, CHAT))
+      .map((name) => read(path.join(local().chatsDir, CHAT, name)));
+    expect(here.some((text) => text.includes(logLine(1)))).toBe(true);
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
+  });
+
   it("forgets what it kept of a chat trashed here once it has been in the Trash a month", async () => {
     const kept = (chat: string) =>
       path.join(local().trashedFromFolderDir, chat);

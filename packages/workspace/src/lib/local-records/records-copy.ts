@@ -484,13 +484,15 @@ export class RecordsCopy implements DevicesCopy {
   /**
    * Takes a group out of the workspace folder and forgets what was sent
    * and taken in of it: a chat trashed here, whose local copy is already
-   * gone. First every file of it the local copy did not have as the folder
-   * has it (another device's lines written since the last look, a blob
-   * never taken in) is copied into `keepDir`, so putting the group back
-   * loses nothing. One kept by name only is downloaded, and the group stays
-   * in the folder until a later call finds it here; answers whether the
-   * group was taken out. Removing never downloads a file the service
-   * evicted.
+   * gone. First every file of it the local copy is not known to have as
+   * the folder has it (another device's lines written since the last look,
+   * a blob never taken in, a version of this device's own file another
+   * build wrote there) is copied into `keepDir`, so putting the group back
+   * loses nothing; a file of this device's keeps its sent position, which
+   * putting it back reads. One kept by name only is downloaded, and the
+   * group stays in the folder until a later call finds it here; answers
+   * whether the group was taken out. Removing downloads only a file it
+   * cannot tell it has.
    */
   removeGroup(group: string, keepDir: string): Promise<boolean> {
     return this.#enqueue(async () => {
@@ -500,11 +502,12 @@ export class RecordsCopy implements DevicesCopy {
         return false;
       }
       let whole = true;
+      const keptOwn = new Map<string, SentPosition>();
       for (const name of names) {
         const file = path.posix.join(group, name);
         const from = this.folderPath(file);
         const stats = await this.#folderStat(from);
-        if (!stats?.isFile() || this.#hadHere(file, stats)) {
+        if (!stats?.isFile() || (await this.#hadHere(file, stats))) {
           continue;
         }
         if (this.#keptNow(file, stats)) {
@@ -513,6 +516,10 @@ export class RecordsCopy implements DevicesCopy {
           continue;
         }
         await this.#cloneOver(from, path.join(keepDir, file));
+        const position = this.#positions.get(file);
+        if (position !== undefined) {
+          keptOwn.set(file, position);
+        }
       }
       if (!whole) {
         return false;
@@ -522,6 +529,9 @@ export class RecordsCopy implements DevicesCopy {
       );
       this.#positions.deleteUnder(`${group}/`);
       this.#takenIn.deleteUnder(`${group}/`);
+      for (const [file, position] of keptOwn) {
+        this.#positions.set(file, position);
+      }
       this.#forgetNotDownloaded(group);
       return true;
     });
@@ -541,9 +551,26 @@ export class RecordsCopy implements DevicesCopy {
       const kept = path.join(keepDir, group);
       for (const name of (await filesUnder(kept)) ?? []) {
         const file = path.posix.join(group, name);
-        await this.#putBackKept(file, path.join(kept, name));
+        const found = this.#kindOf(file);
+        if (
+          found &&
+          (found.kind.mode ?? "lines") !== "once" &&
+          this.#isOwnFile(found.group, found.kind, found.name)
+        ) {
+          await this.#putBackOwnKept(
+            file,
+            found.kind,
+            found.name,
+            path.join(kept, name),
+          );
+        } else {
+          await this.#putBackKept(file, path.join(kept, name));
+        }
       }
       await fs.promises.rm(kept, { force: true, recursive: true });
+      // The folder has none of the group: every file of it is sent anew.
+      this.#positions.deleteUnder(`${group}/`);
+      this.#takenIn.deleteUnder(`${group}/`);
       await this.#sendOthers(group);
       await this.#listOwn([group]);
       await this.#sendWaiting();
@@ -561,6 +588,45 @@ export class RecordsCopy implements DevicesCopy {
       path.join(this.localDir, file),
       this.#kindOf(file)?.kind.mode ?? "lines",
     );
+  }
+
+  /**
+   * A version of this device's own file `removeGroup` kept, the local copy
+   * being back: a whole file is taken where the local copy is as it was
+   * last sent and kept aside where it changed here too, and a log's lines
+   * the local copy lacks go where a diverged log's go, as sending settles
+   * one an older build wrote to (`#diverged`).
+   */
+  async #putBackOwnKept(
+    file: string,
+    kind: CopiedKind,
+    name: string,
+    kept: string,
+  ): Promise<void> {
+    const local = this.localPath(file);
+    const theirs = await fs.promises.readFile(kept);
+    const mine = await readIfThere(local);
+    if (mine === undefined) {
+      await placeNew(local, (temp) => fs.promises.writeFile(temp, theirs));
+      this.#tell(new Set([file]));
+      return;
+    }
+    if ((kind.mode ?? "lines") === "whole") {
+      if (theirs.equals(mine)) {
+        return;
+      }
+      const position = this.#positions.get(file);
+      if (position !== undefined && wholeHash(mine) === position.tail) {
+        await replaceFile(local, theirs);
+        this.#tell(new Set([file]));
+      } else {
+        await this.#keepAside(file, theirs);
+      }
+      return;
+    }
+    if (linesMissing(wholeLines(theirs), [mine]).length > 0) {
+      await this.#diverged(file, kind, name, mine, theirs);
+    }
   }
 
   /**
@@ -592,23 +658,45 @@ export class RecordsCopy implements DevicesCopy {
     }
   }
 
-  /** Whether the local copy had a folder file as the folder has it now: sent from here, or taken in at its size and time. */
-  #hadHere(file: string, stats: fs.Stats): boolean {
+  /**
+   * Whether the local copy had a folder file as the folder has it now:
+   * taken in at its size and time, or, for one of this device's, what was
+   * last sent from here, by its size and the hash of its tail (a log) or
+   * of the whole (a file rewritten whole). One of this device's kept by
+   * name only reads as had at the size it was sent at, as sending reads it.
+   */
+  async #hadHere(file: string, stats: fs.Stats): Promise<boolean> {
     const found = this.#kindOf(file);
     if (!found) {
       return false;
     }
-    if ((found.kind.mode ?? "lines") === "once") {
+    const mode = found.kind.mode ?? "lines";
+    if (mode === "once") {
       return (
         this.#positions.get(file) !== undefined ||
         this.#takenIn.get(file) !== undefined
       );
     }
-    if (this.#isOwnFile(found.group, found.kind, found.name)) {
+    const last = this.#takenIn.get(file);
+    if (last?.size === stats.size && last.mtimeMs === stats.mtimeMs) {
       return true;
     }
-    const last = this.#takenIn.get(file);
-    return last?.size === stats.size && last.mtimeMs === stats.mtimeMs;
+    if (!this.#isOwnFile(found.group, found.kind, found.name)) {
+      return false;
+    }
+    if (mode === "lines") {
+      return this.#folderAsSent(file);
+    }
+    const position = this.#positions.get(file);
+    if (position === undefined) {
+      return false;
+    }
+    if (this.#keptNow(file, stats)) {
+      return last === undefined && stats.size === position.size;
+    }
+    return (
+      wholeHash(await this.#folderRead(this.folderPath(file))) === position.tail
+    );
   }
 
   /**
@@ -1350,22 +1438,30 @@ export class RecordsCopy implements DevicesCopy {
     const local = this.localPath(file);
     const mine = await readIfThere(local);
     if (mine !== undefined && wholeHash(mine) !== position.tail) {
-      // Outside the local copy, since a reader of the folder it would be
-      // in (the agent reading a chat's notes) would meet it there.
-      const aside = path.join(
-        path.dirname(this.localDir),
-        "asides",
-        path.basename(this.localDir),
-        path.dirname(file),
-        `${path.basename(file)}.aside-${this.#now().toString(36)}`,
-      );
-      await placeNew(aside, (temp) => fs.promises.writeFile(temp, theirs));
-      this.wrote(file);
+      await this.#keepAside(file, theirs);
       return "same";
     }
     await replaceFile(local, theirs);
     this.#positions.set(file, { size: theirs.length, tail: wholeHash(theirs) });
     return "changed";
+  }
+
+  /**
+   * Keeps the folder's version of one of this device's whole files in the
+   * machine folder's `records/asides/`, the local copy's being sent over it.
+   */
+  async #keepAside(file: string, theirs: Uint8Array): Promise<void> {
+    // Outside the local copy, since a reader of the folder it would be
+    // in (the agent reading a chat's notes) would meet it there.
+    const aside = path.join(
+      path.dirname(this.localDir),
+      "asides",
+      path.basename(this.localDir),
+      path.dirname(file),
+      `${path.basename(file)}.aside-${this.#now().toString(36)}`,
+    );
+    await placeNew(aside, (temp) => fs.promises.writeFile(temp, theirs));
+    this.wrote(file);
   }
 
   /** Puts a folder file in the local copy whole, over what is there, cloned where the volume can. */

@@ -44,7 +44,7 @@ Two outside readers went over the pull request that moves chat records, the sync
 
 ### G. Trash deletes a newer folder version of this device's own file
 
-- Status: open
+- Status: fixed
 - Where: [records-copy.ts:501](/packages/workspace/src/lib/local-records/records-copy.ts#L501)
 - What: `removeGroup` takes every one of this device's files in the folder as already in the local copy, so a newer version written there by an older build or a restore is deleted with the chat and Put Back cannot bring it back.
 

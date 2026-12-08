@@ -2,7 +2,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import {
   CLOUD_SERVICE_NAMES,
   type CloudService,
-} from "@instrument-org/workspace/client";
+} from "@instrument-org/workspace/cloud-service-names";
 import { z } from "zod";
 
 /**

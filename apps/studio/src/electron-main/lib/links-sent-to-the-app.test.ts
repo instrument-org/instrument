@@ -58,6 +58,8 @@ const SENT: [string, string][] = [
     "a page with its link token",
     "instrument://page/q3-board-update-abcdefghijkl/linktokenlinktok",
   ],
+  // apps/web open page (newChatLinkFor), which emails link to
+  ["a new chat's words", "instrument://new?text=Set%20up%20my%20apps"],
   // the open-in-instrument skill
   ["a file from home", "instrument://file/~/Projects/plan.html"],
   ["a folder from home", "instrument://file/~/My%20Pages/"],

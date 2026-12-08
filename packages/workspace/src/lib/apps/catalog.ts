@@ -16,6 +16,11 @@ import { APP_PROGRAM_PATH, isLoopbackHost } from "./manifest";
 
 import catalogSeed from "./catalog-seed.json";
 
+/** The variable an interface's `auth` of `env:<VAR>` names. */
+function authVariable(auth: string | undefined): string | undefined {
+  return /^env:([a-z_]\w*)$/i.exec(auth ?? "")?.[1];
+}
+
 /** One way the directory knows of reaching a service, by its `format`. */
 const CatalogInterfaceSchema = z.object({
   /**
@@ -350,6 +355,10 @@ const AppCatalogEntryFieldsSchema = z.object({
    * scripts for it (`format: "app-scripts"`): builds before that format do
    * not know the type and skip the entry the same way, so an entry with
    * such an interface has to name it, and is not read without it.
+   * `app_key` is a key the app on this computer shows the person, which its
+   * server on this machine reads from its environment (`auth: "env:<VAR>"`):
+   * builds before that would set the server up with no key, so an entry
+   * with such an interface names it the same way.
    */
   authMethods: z
     .array(
@@ -359,6 +368,7 @@ const AppCatalogEntryFieldsSchema = z.object({
         type: z.enum([
           "api_key",
           "app",
+          "app_key",
           "automation",
           "oauth2",
           "pat",
@@ -490,9 +500,10 @@ const AppCatalogEntryFieldsSchema = z.object({
 });
 
 /**
- * An entry as a build reads it: its fields, and for one with a Mac app's
- * scripts (`format: "app-scripts"`), the `automation` auth method that
- * keeps it from builds before the format.
+ * An entry as a build reads it: its fields, and the auth method that keeps
+ * it from builds that would set it up wrong: `automation` for one with a Mac
+ * app's scripts (`format: "app-scripts"`), `app_key` for one whose server on
+ * this machine reads a key from its environment.
  */
 const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
   (entry) =>
@@ -501,6 +512,16 @@ const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
     ) || entry.authMethods.some((method) => method.type === "automation"),
   {
     error: `an entry with an "${APP_SCRIPTS_FORMAT}" interface names an "automation" auth method, so builds before the format skip it`,
+    path: ["authMethods"],
+  },
+).refine(
+  (entry) =>
+    entry.interfaces.every(
+      (surface) => authVariable(surface.auth) === undefined,
+    ) || entry.authMethods.some((method) => method.type === "app_key"),
+  {
+    error:
+      'an entry with an "env:" key names an "app_key" auth method, so builds that would start its server without the key skip it',
     path: ["authMethods"],
   },
 );
@@ -679,7 +700,7 @@ export type CatalogInterface = AppCatalogEntry["interfaces"][number];
  * its interface says it takes one (`auth: "env:<VAR>"`).
  */
 export function keyVariableOf(surface: CatalogInterface): { envVar?: string } {
-  const envVar = /^env:([a-z_]\w*)$/i.exec(surface.auth ?? "")?.[1];
+  const envVar = authVariable(surface.auth);
   return envVar === undefined ? {} : { envVar };
 }
 

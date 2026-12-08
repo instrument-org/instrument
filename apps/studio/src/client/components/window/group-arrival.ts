@@ -1,5 +1,4 @@
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
-import { zoomAtom } from "@/client/atoms/zoom";
 import { pageOfSide } from "@/client/lib/keyboard-place";
 import { atom, getDefaultStore } from "jotai";
 
@@ -13,8 +12,8 @@ import { atom, getDefaultStore } from "jotai";
  */
 type ArrivalKind = "new" | "outside";
 
-/** How far the content comes from toward its row (layout px), how small, and how long. */
-const SETTLE = { ms: 240, reach: 16, scale: 0.975 } as const;
+/** How far the content comes from toward its row (layout px), and how long. */
+const SETTLE = { ms: 240, reach: 16 } as const;
 
 const SETTLE_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
@@ -161,8 +160,11 @@ function shown(selector: string): HTMLElement | null {
 
 /**
  * Settles the content of `group` in as it comes up (`ArrivalKind`): from a
- * few pixels toward its row, slightly small, and transparent, on transform
- * and opacity alone. Run before the frame the group is first drawn in. None
+ * few pixels toward its row, and transparent, on translate and opacity
+ * alone. Never a scale: every rect read inside the group during the settle
+ * would come back scaled, and a bar fitted to such reads (the omnibar's
+ * path) would keep the smaller fit once the settle ends, its head scrolled
+ * out of view. Run before the frame the group is first drawn in. None
  * with reduced motion, and none for a group showing a web page, which is
  * drawn over the window by its slot's measure and would be moved and sized
  * again on every frame of the settle.
@@ -176,7 +178,7 @@ export function settleGroupIn(element: HTMLElement, group: string) {
   ) {
     return;
   }
-  const { ms, reach, scale } = SETTLE;
+  const { ms, reach } = SETTLE;
   const box = element.getBoundingClientRect();
   const source = arrivalSource(group)?.getBoundingClientRect();
   // Toward the top of the sidebar, where a new group's row goes, while its
@@ -188,20 +190,16 @@ export function settleGroupIn(element: HTMLElement, group: string) {
   const length = Math.hypot(from.x - middle.x, from.y - middle.y) || 1;
   const dx = ((from.x - middle.x) / length) * reach;
   const dy = ((from.y - middle.y) / length) * reach;
-  // On-screen px from the rects, layout px for the origin inside the zoom.
-  const zoom = getDefaultStore().get(zoomAtom);
-  const origin = `${(from.x - box.left) / zoom}px ${(from.y - box.top) / zoom}px`;
   element.animate(
     [
       {
         easing: SETTLE_EASE,
         offset: 0,
         opacity: 0,
-        transform: `translate(${dx}px, ${dy}px) scale(${scale})`,
-        transformOrigin: origin,
+        transform: `translate(${dx}px, ${dy}px)`,
       },
       { offset: 0.7, opacity: 1 },
-      { offset: 1, opacity: 1, transform: "none", transformOrigin: origin },
+      { offset: 1, opacity: 1, transform: "none" },
     ],
     { duration: ms },
   );

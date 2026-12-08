@@ -3,7 +3,7 @@ import {
   diskSpaceOf,
 } from "@instrument-org/workspace/disk-space";
 
-import { type CloudService } from "../../shared/workspace-folder-refusal";
+import { type CloudService } from "@instrument-org/workspace/cloud-service";
 import { logger } from "./electron-logger";
 import { getWorkspaceFolder } from "./get-workspace-folder";
 import { cloudServiceHere } from "./workspace-folder-check";

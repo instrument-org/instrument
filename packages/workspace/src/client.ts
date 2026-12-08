@@ -21,6 +21,11 @@ export {
   SKILLS_FOLDER_NAME,
   TOOL_EXPLANATION_PARAM_NAME,
 } from "./constants";
+export {
+  CLOUD_SERVICE_NAMES,
+  type CloudService,
+  CloudServiceSchema,
+} from "./schemas/cloud-service";
 export { appEventModelNote } from "./model-text/notes/app-event-model-text";
 export {
   askedOnCard,

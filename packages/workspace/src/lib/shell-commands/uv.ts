@@ -1,8 +1,11 @@
 import { type CommandContext, defineCommand } from "just-bash";
+import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { type AbsolutePath } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
+import { chatMayMake, keepOutOfSync } from "../dependency-folder-sync";
+import { reachOf } from "../permissions/rules";
 import { filterShellOutput } from "../filter-shell-output";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { ensureManagedPython } from "../run-uv";
@@ -25,7 +28,7 @@ export const UV_COMMAND = {
   name: "uv",
 } as const;
 
-export function createUvCommand(chatId: ChatId, _layout: WorkspaceFsLayout) {
+export function createUvCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
   const command = defineCommand(UV_COMMAND.name, async (args, ctx) => {
     const blocked = blockedSelfUpdate(args);
     if (blocked) {
@@ -59,6 +62,13 @@ export function createUvCommand(chatId: ChatId, _layout: WorkspaceFsLayout) {
     if (skill && "error" in skill) {
       return { exitCode: 1, stderr: skill.error, stdout: "" };
     }
+    const venv = skill
+      ? undefined
+      : projectVenv({ args: finalArgs, cwd: hostCwd, layout });
+    const kept =
+      venv === undefined
+        ? undefined
+        : await keepOutOfSync(venv, { mayWrite: chatMayMake(layout, venv) });
     const result = await runUv({
       args: finalArgs,
       ctx,
@@ -76,9 +86,83 @@ export function createUvCommand(chatId: ChatId, _layout: WorkspaceFsLayout) {
         : env,
       hostCwd,
     });
-    return result;
+    const syncNote = (await kept?.finish()) ?? "";
+    return syncNote === ""
+      ? result
+      : { ...result, stderr: result.stderr + syncNote };
   });
   return { ...command, acceptsPipeHandoff: true };
+}
+
+/** The subcommands that make or sync a project's `.venv`. */
+const VENV_SUBCOMMANDS = new Set(["add", "remove", "run", "sync", "venv"]);
+
+/** Options that point uv away from the project's own `.venv`. */
+const NO_PROJECT_FLAGS = new Set([
+  "--active",
+  "--isolated",
+  "--no-project",
+  "--no-sync",
+  "--script",
+]);
+
+/** `uv venv`'s options that take a value, so the value is no path. */
+const VENV_VALUE_FLAGS = new Set([
+  "-i",
+  "--index",
+  "--index-url",
+  "--extra-index-url",
+  "-p",
+  "--prompt",
+  "--python",
+]);
+
+/**
+ * The `.venv` a uv command run in `cwd` may make or sync: the folder `uv
+ * venv` names, or the project's, found as uv finds it (`--project`, or the
+ * nearest `pyproject.toml` up from the folder it runs in, looked for only in
+ * folders the agent may read). Undefined for a command that makes none.
+ */
+export function projectVenv({
+  args,
+  cwd,
+  layout,
+}: {
+  args: string[];
+  cwd: string;
+  layout: WorkspaceFsLayout;
+}): string | undefined {
+  const [subcommand, ...rest] = args;
+  if (
+    subcommand === undefined ||
+    !VENV_SUBCOMMANDS.has(subcommand) ||
+    rest.some((arg) => NO_PROJECT_FLAGS.has(arg.split("=")[0] ?? arg))
+  ) {
+    return undefined;
+  }
+  const named = projectArg(args);
+  const start = named === undefined ? cwd : path.resolve(cwd, named);
+  if (subcommand === "venv") {
+    const target = rest.find(
+      (arg, index) =>
+        !arg.startsWith("-") && !VENV_VALUE_FLAGS.has(rest[index - 1] ?? ""),
+    );
+    if (target !== undefined) {
+      return path.resolve(cwd, target);
+    }
+  }
+  for (let dir = start; ; dir = path.dirname(dir)) {
+    if (reachOf(layout.rules, dir, "read").level !== "allow") {
+      break;
+    }
+    if (existsSync(path.join(dir, "pyproject.toml"))) {
+      return path.join(dir, ".venv");
+    }
+    if (dir === path.dirname(dir)) {
+      break;
+    }
+  }
+  return subcommand === "venv" ? path.join(start, ".venv") : undefined;
 }
 
 export const UVX_COMMAND = {

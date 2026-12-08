@@ -4,6 +4,7 @@ import {
   type ExecResult,
   latin1FromBytes,
 } from "just-bash";
+import path from "node:path";
 import { dedent } from "radashi";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -17,6 +18,7 @@ import {
 } from "../pnpm-outside";
 import { PNPM_NAME, runPnpmCommand } from "../run-pnpm";
 import { systemNote } from "../../model-text/notes/system-note";
+import { chatMayMake, keepOutOfSync } from "../dependency-folder-sync";
 import { dlxInstall, dlxPlan, dlxProgram } from "../dlx-outside";
 import { mxcState } from "../native-sandbox/mxc";
 import { execNode } from "./node";
@@ -44,6 +46,30 @@ export const PNX_COMMAND = {
 } as const;
 
 const GLOBAL_FLAGS = new Set(["--global", "-g"]);
+
+/**
+ * Options that move where an install writes `node_modules`, or install into
+ * more than one project: the folder this command's project would get is
+ * not known, so none is readied.
+ */
+const ELSEWHERE_FLAGS = [
+  "-C",
+  "--dir",
+  "--prefix",
+  "-F",
+  "--filter",
+  "-r",
+  "--recursive",
+  "-w",
+  "--workspace-root",
+  "--modules-dir",
+];
+
+function installsElsewhere(args: readonly string[]): boolean {
+  return args.some((arg) =>
+    ELSEWHERE_FLAGS.some((flag) => arg === flag || arg.startsWith(`${flag}=`)),
+  );
+}
 
 /** Subcommands that run install scripts in an installed project. */
 const BUILD_SUBCOMMANDS = new Set(["approve-builds", "rb", "rebuild"]);
@@ -125,6 +151,16 @@ export function createPnpmCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
     // An install from the registry runs outside the sandbox, which refuses
     // the links it makes on Windows; anything else runs inside it.
     const plan = outsidePlan({ args: filteredArgs, cwd, layout });
+    const modules =
+      installsPackages(filteredArgs) && !installsElsewhere(filteredArgs)
+        ? path.join(plan?.project ?? projectFolder(layout, cwd), "node_modules")
+        : undefined;
+    const kept =
+      modules === undefined
+        ? undefined
+        : await keepOutOfSync(modules, {
+            mayWrite: chatMayMake(layout, modules),
+          });
     const result = plan
       ? await installOutside({ chatId, env, plan, signal: ctx.signal })
       : await runPnpmCommand({
@@ -139,6 +175,8 @@ export function createPnpmCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
           stdin: subprocessStdin(ctx.stdin),
           chatId,
         });
+
+    const syncNote = (await kept?.finish()) ?? "";
 
     let globalNote = "";
     if (hasGlobalFlag) {
@@ -163,9 +201,9 @@ export function createPnpmCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
 
     return {
       exitCode: result.exitCode,
-      // The stripped-flag and link notes are this wrapper's own diagnostics,
-      // so they join the command's stderr rather than its output.
-      stderr: result.stderr + globalNote + linkNote,
+      // The stripped-flag, link and sync notes are this wrapper's own
+      // diagnostics, so they join the command's stderr rather than its output.
+      stderr: result.stderr + globalNote + linkNote + syncNote,
       stdout: result.stdout,
     };
   });

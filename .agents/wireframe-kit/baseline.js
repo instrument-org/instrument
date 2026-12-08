@@ -401,7 +401,7 @@ const pageStates = [
   {
     title: "What's new",
     note: "The release notes, a page inside Help's tab.",
-    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], active: 1, toggle: true, body: releaseNotes(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help › What’s new` } }) }),
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], active: 1, toggle: true, body: releaseNotes(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help`, crumbs: ["What’s new"] } }) }),
   },
   {
     title: "Extensions",
@@ -449,6 +449,12 @@ const states = [
         dialog({ title: "Delete this chat?", line: "This chat and the tasks it started move to your Trash, where you can restore them. Files they saved to your own folders stay where they are.", buttons: button("Cancel", { tone: "outline" }) + button("Delete", { tone: "destructive" }) }) +
         toast("Archived", { action: "Undo", keys: "⌘Z" }),
     }),
+  },
+  {
+    title: "Command menu",
+    note: "⌘K over the chat: recent chats, what this chat offers, then the window's commands, the list cut off where it scrolls.",
+    measure: "tg-cmdk",
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ title: PRICING_TITLE, project: "Pricing", body: pricing(2) }), over: commandMenu() }),
   },
   {
     title: "Task working",

@@ -1,6 +1,6 @@
 # Keep a workspace's records on this computer, and copy them to the workspace folder
 
-Status: open. Stop-gaps in progress; the local copy itself is not built.
+Status: open. Both stop-gaps are built ("workspace: send the chat list without chats whose reads run past 2s" and the two after it; "studio: tell which cloud service syncs a workspace folder" and the three after it); the local copy itself is not built.
 
 ## Problem
 

@@ -17,7 +17,7 @@ import { describePrinter, listPrinters } from "./printers";
 const CARD_DPI = 40;
 
 /** The most pages the card draws; past it the strip says how many more. */
-export const CARD_PAGE_LIMIT = 60;
+const CARD_PAGE_LIMIT = 60;
 
 /** A page picture for the card, with the page's size. */
 export interface CardPage {

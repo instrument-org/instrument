@@ -16,7 +16,7 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | `inbox.js` | A project's mark, words and corner badge, a tab group's menu (`groupMenu`) and a project's menu (`projectMenu`) |
 | `chat.js` | A chat as a side of a group: its head, transcript pieces (turns, queued messages, activity rows, the running line, task and live cards, tables), the composer, the cards over it, a task's own tab, and the new tab |
 | `omnibar.js` | The toolbar row over a page, file or folder: its plain 28px controls, the address field and its suggestions, the words a folder, file or app page reads as, the extensions and Chat |
-| `files.js` | Files as a side: its bar, places, the four views, sort and kind menus, and a file alone in its tab |
+| `files.js` | Files as a side: its controls on the tab's row, places, the four views, This Mac, its menus and Info, and a file or picture alone in its tab |
 | `browser.js` | Pages as a side: the tab strip, the bookmarks bar, the web's start, the Bookmarks page, the star's and ad blocking's cards, the page's menu, and what lies over a page (its question, the hang card, the agent's glow) |
 | `places.js` | Apps and the release notes as page bodies, and the command menu's rows |
 | `compose.js` | Around the composer: chips, the model trigger, the note over the composer, and the + menu |
@@ -95,15 +95,18 @@ Measured 2026-12-08 off tg-page-alone, tg-page-beside-chat, tg-two-pages, tg-web
 
 ## Files (`files.js`)
 
-Measured 2026-12-01 off tg-files-in-place, tg-files-beside-chat, tg-files-beside-chat-opened and file-in-tab.
+Measured 2026-12-08 off tg-files-in-place, tg-files-wide, tg-files-wide-search(-open), tg-files-narrow(-searched), tg-files-more-menu, tg-files-no-sidebar, tg-files-beside-chat, tg-files-opened, tg-files-this-mac, files-table, files-list, files-grid, files-info, files-context-menu and image-fit. Files has no bar of its own: its view, sort and search go at the end of the tab's toolbar row (toolbarRow's `controls`), folding by the row's width. One tab alone in a side draws no strip.
 
 | Function | Draws |
 | --- | --- |
-| `filesSide({ crumbs, rows, view, pick, side, search, toggle, end, narrow, body, field })` | Files as a side: the toolbar row on `crumbs`, Files' bar, the places beside the folder in `view` (`columns`, `table`, `list`, `icons`), the count at the foot. `narrow` is the version beside a chat; `end` is "panel", "close" or HTML |
-| `fileSide({ file, crumbs, body, toggle, end, field })` | A file in its own tab: the toolbar row, then the file. A double-clicked file opens as one, on the group's other side or after Files on the right; draw it with `pageSide` when its side has a strip |
-| `filesBar({ view, side, narrow, search, ph })`, `finderSidebar({ on, places, disks })`, `filesFoot(n, { picked })`, `fileThumb(name, { w })` | The pieces, for a proposal that rearranges them |
-| `finderTable(rows, { pick, cols, fill })`, `finderList(rows, { pick })`, `finderGrid(rows, { pick })`, `finderColumns(cols, { preview })` | The four views |
-| `sortMenu({ sort, group, left, top })`, `kindMenu({ kinds, left, top })` | Sort and group, and the search's Show only |
+| `filesSide({ crumbs, rows, view, pick, places, search, searched, results, open, preview, w, tabs, active, toggle, end, chat, controls, body, foot, field, row })` | Files as a side `w` px wide (680 by default): the toolbar row on `crumbs` with Files' controls, the places (from 576px; `places` false hides them) beside the folder in `view` (`table`, `list`, `icons`, `columns`), the status bar with the disk's free space. `search` (true or the words) is a search with the caret, `searched` one the caret left; `preview` a FILES key for the List's preview; `chat: false` beside a chat; `end` as sideEnd's |
+| `fileSide({ file, crumbs, body, tabs, active, toggle, end, chat, field, row })` | A file in its own tab: the toolbar row, then the file (`body`; `imageView()` for a picture). `row: { arrows: false }` for a file on its own address |
+| `filesControls({ view, row, search, searched, open })` | Files' view, sort and search for a row `row` px wide: four view buttons from 800px, a view menu below, the search field from 672px, its icon below, view and sort gone below 512px |
+| `thisMacView({ folders, drives, clouds })` | This Mac, as filesSide's `body`: Folders, Drives with their free space, Cloud storage |
+| `finderSidebar({ on, places, disks })`, `filesFoot(n, { picked, free })`, `fileThumb(name, { w })`, `filesPreview({ file, body })` | The pieces, for a proposal that rearranges them |
+| `finderTable(rows, { pick, w, fill, results })`, `finderList(rows, { pick })`, `finderGrid(rows, { pick })`, `finderColumns(cols, { preview })` | The four views; Table keeps the columns a folder `w` px wide fits, and `results` lists search results with their Folder |
+| `sortMenu({ sort, up, group, left, top })`, `kindMenu({ kinds, left, top })`, `folderMenu({ places, left, top })`, `fileMenu({ app, left, top })`, `fileInfoCard({ file, title, size, where, app, left, top })` | Sort By and Group By, the search's Show only, Files' ⋯, a file's right-click menu, and Info |
+| `imageView({ body, size, zoom, at })`, `imageZoomMenu({ fit, left, top })` | A picture fitted in its tab over its size and zoom, and the zoom's menu |
 
 ## Pages and the other places (`browser.js`, `places.js`)
 

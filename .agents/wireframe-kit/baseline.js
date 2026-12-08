@@ -341,13 +341,13 @@ const pageStates = [
     title: "Files beside the chat",
     note: "Beside a chat, Files has no Chat, and its row folds the search to its icon.",
     measure: "tg-files-beside-chat",
-    body: appWindow({ sides: [[chatSide(), { w: 362 }], [filesSide({ view: "columns", end: "close", chat: false, w: 578 }), { w: 578 }]] }),
+    body: appWindow({ sides: [[chatSide(), { w: 362 }], [filesSide({ view: "columns", end: "close", chat: false, w: 578, field: { fold: 1 } }), { w: 578 }]] }),
   },
   {
     title: "Files narrow, searched",
     note: "A search the caret left, in a row too narrow for the field, folds to a button that names it while its results stay.",
     measure: "tg-files-narrow-searched",
-    body: appWindow({ sides: [[filesSide({ toggle: true, searched: "pricing", end: "close", chat: false, w: 577 }), { w: 577 }], [newTabSide({ toggle: false }), { w: 362 }]] }),
+    body: appWindow({ sides: [[filesSide({ toggle: true, searched: "pricing", end: "close", chat: false, w: 577, field: { fold: 1 } }), { w: 577 }], [newTabSide({ toggle: false }), { w: 362 }]] }),
   },
   {
     title: "File opened from Files",
@@ -355,7 +355,7 @@ const pageStates = [
     measure: "tg-files-opened",
     body: appWindow({
       sides: [
-        [filesSide({ toggle: true, pick: 6, end: "close", chat: false, w: 470 }), { w: 470 }],
+        [filesSide({ toggle: true, pick: 6, end: "close", chat: false, w: 470, field: { fold: 1 } }), { w: 470 }],
         [fileSide({ file: "comparison", crumbs: ["Instrument", "pricing-comparison.html"], end: "close", chat: false }), { w: 470 }],
       ],
     }),

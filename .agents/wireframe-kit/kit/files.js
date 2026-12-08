@@ -1,25 +1,28 @@
 // ---- Files ------------------------------------------------------------------------
 // Files as a tab in a tab group (files-screen.tsx, computer-page.tsx, file-system.tsx),
-// measured off tg-files-wide, tg-files-wide-search, tg-files-wide-search-open,
-// tg-files-narrow, tg-files-narrow-search, tg-files-narrow-searched, tg-files-more-menu,
-// tg-files-no-sidebar, tg-files-this-mac, files-table, files-list, files-grid,
-// files-info, files-context-menu and image-fit (2026-12-08).
+// measured off tg-files-in-place, tg-files-wide, tg-files-wide-search,
+// tg-files-wide-search-open, tg-files-narrow, tg-files-narrow-searched,
+// tg-files-more-menu, tg-files-no-sidebar, tg-files-beside-chat, tg-files-opened,
+// tg-files-this-mac, files-table, files-list, files-grid, files-info,
+// files-context-menu and image-fit (2026-12-08).
 // Files has no bar of its own: its view, sort and search stand at the end of the tab's
 // toolbar row (toolbarRow's `controls`, omnibar.js), after the path, the star and ⋯ and
 // before Chat, and the row is ruled under. How many show is the row's width
 // (tab-row-folds.ts): from 800px the four views as buttons in a well, below it one view
 // button with a menu, below 672px the search folds to its icon, below 512px the view and
-// sort go into ⋯. The 175px places (finder-places.tsx) run down the left, the folder
-// beside them in one of four views (file-system-table-view.tsx,
-// file-system-list-view.tsx, file-system-icons-view.tsx, file-system-columns-view.tsx),
-// and the status bar (file-system-status-bar.tsx) says the count and the disk's free
-// space. Table drops the columns its width can't fit (file-system-list-columns.tsx).
-// List keeps its rows 340px beside a preview of the selection once the folder is 640px
-// wide (files-preview.tsx). This Mac is computer-overview.tsx; the search field and its
-// Show only list file-system-search-field.tsx; sort file-system-sort-menu.tsx; ⋯
-// folder-menu.tsx; a picture image-viewer.tsx. One tab alone in its side draws no
-// strip, as group-view.tsx has it. An iCloud app's folder reads "iCloud Drive /
-// Obsidian / Personal" in `crumbs`, and Downloads opens newest first.
+// sort go into ⋯. The 175px places (finder-places.tsx) run down the left of a side
+// 576px wide or more (use-places-sidebar.ts), the folder beside them in one of four
+// views (file-system-table-view.tsx, file-system-list-view.tsx,
+// file-system-icons-view.tsx, file-system-columns-view.tsx), and the status bar
+// (file-system-status-bar.tsx) says the count and the disk's free space. Table drops
+// the columns its width can't fit (file-system-list-columns.tsx). List keeps its rows
+// 340px beside a preview of the selection once the folder is 640px wide
+// (files-preview.tsx). This Mac is computer-overview.tsx; the search field and its Show
+// only list file-system-search-field.tsx; sort file-system-sort-menu.tsx; ⋯
+// folder-menu.tsx; a file's right-click menu use-finder-file-actions.ts; Info
+// file-info.tsx; a picture image-viewer.tsx. One tab alone in its side draws no strip
+// (group-view.tsx). An iCloud app's folder reads "iCloud Drive / Obsidian / Personal"
+// in `crumbs`, and Downloads opens newest first.
 
 /** The views as Files names them, in its menu's order: [key, label, icon]. */
 const FILE_VIEWS = [
@@ -289,7 +292,8 @@ const sideTop = ({ tabs, active, toggle, end }) => {
  * Files as a side of a tab group, inside its card, `w` px wide (680, Files alone beside
  * the side panel in a 1280px window): the toolbar row on `crumbs` (the folder last) with
  * Files' controls at its end and a rule under it, then the places (`places` false hides
- * them, as ⋯'s Hide Sidebar does) beside the folder in `view` (columns | table | list |
+ * them, as ⋯'s Hide Sidebar does; a side under 576px keeps them put away,
+ * use-places-sidebar.ts) beside the folder in `view` (columns | table | list |
  * icons), and the status bar. `rows` another folder's rows; `pick` a row picked;
  * `search` and `searched` as filesControls' (a search lists `results`, SEARCH_ROWS by
  * default, in Table); `open` a control whose menu is down. `preview` (a FILES key) puts
@@ -305,7 +309,7 @@ const filesSide = ({
   rows = FOLDER_ROWS,
   view = "table",
   pick = -1,
-  places = true,
+  places,
   search,
   searched = "",
   results,
@@ -326,7 +330,8 @@ const filesSide = ({
   const folder = crumbs[crumbs.length - 1];
   const t = { folder, title: folder };
   const top = sideTop({ tabs: tabs ?? [t], active, toggle, end });
-  const room = w - (places ? PLACES_W : 0);
+  const hasPlaces = places ?? w >= 576;
+  const room = w - (hasPlaces ? PLACES_W : 0);
   const searching = Boolean((search && search !== true) || searched);
   const list = searching ? (results ?? SEARCH_ROWS) : rows;
   const withPreview = view === "list" && preview && room >= 640;
@@ -348,7 +353,7 @@ const filesSide = ({
     ${top.strip}
     ${toolbarRow(t, { lead: top.lead, trail: top.trail, chat, field: { crumbs, ...field }, controls: controls ? filesControls({ view, row: top.strip ? w - 12 : w, search, searched, open }) : "", ...row })}
     <div class="flex min-h-0 flex-1">
-      ${places ? finderSidebar({ on: folder }) : ""}
+      ${hasPlaces ? finderSidebar({ on: folder }) : ""}
       <div class="relative flex min-w-0 flex-1 flex-col"><div class="relative min-h-0 flex-1 overflow-hidden">${shown}</div>${foot ?? filesFoot(list.length, { picked: pick >= 0 ? 1 : 0, free: searching ? false : undefined })}</div>
     </div>
   </div>`;

@@ -451,7 +451,10 @@ export function AppFront({
                 </Button>
               ) : null
             ) : isSeveral ? null : macApp !== undefined ||
-              (home && browser && (isConnected || !isOnAiSite)) ? (
+              (home &&
+                browser &&
+                entry?.desktopAppOnly !== true &&
+                (isConnected || !isOnAiSite)) ? (
               <Button
                 className="text-foreground"
                 onClick={openHome}

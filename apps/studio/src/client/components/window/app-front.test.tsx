@@ -407,6 +407,18 @@ describe("a service reached by a server on this computer, not yet connected", ()
     });
   });
 
+  it("offers its site before it is set up, unless it is reached only through an app on this computer", async () => {
+    const first = render(stopwatch);
+    expect(
+      await screen.findByRole("button", { name: "Open Stopwatch" }),
+    ).toBeTruthy();
+    first.unmount();
+
+    render({ ...stopwatch, desktopAppOnly: true });
+    await screen.findByText("Connect Stopwatch");
+    expect(screen.queryByRole("button", { name: "Open Stopwatch" })).toBeNull();
+  });
+
   it("sends no go-ahead for a service with nothing to run here", async () => {
     render(stopwatch);
 

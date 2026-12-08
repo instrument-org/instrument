@@ -4,7 +4,6 @@ import {
 } from "@/client/components/extend/file-system-icons";
 import { Favicon, PageFavicon } from "@/client/components/favicon";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
-import { Kbd } from "@/client/components/ui/kbd";
 import { shownTypedPath } from "@/client/lib/locate-typed-path";
 import {
   webSearchEngineName,
@@ -12,7 +11,7 @@ import {
 } from "@/client/lib/resolve-url-or-search";
 import { typedAddress } from "@/client/lib/typed-address";
 import { typedFileName } from "@/client/lib/typed-path";
-import { cn, osConventions } from "@/client/lib/utils";
+import { cn } from "@/client/lib/utils";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 
@@ -223,7 +222,7 @@ function WebSearchLine({
       </span>
       <span className="flex-1 text-left">Search {webSearchEngineName()}</span>
       {isLit && !isCommandHeld ? (
-        <Kbd aria-hidden>{osConventions().returnKey}</Kbd>
+        <ShortcutKeys accelerator="Enter" aria-hidden />
       ) : (
         <ShortcutKeys accelerator="CmdOrCtrl+Enter" isHeld={isCommandHeld} />
       )}

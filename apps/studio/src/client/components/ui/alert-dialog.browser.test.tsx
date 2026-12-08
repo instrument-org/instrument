@@ -90,7 +90,7 @@ describe("AlertDialog keys", () => {
       page
         .getByRole("button", { name })
         .element()
-        .querySelector("[data-slot=kbd-group]")?.textContent;
+        .querySelector("[data-slot=kbd]")?.textContent;
 
     expect(keysOf("Remove")).toBeTruthy();
     expect(keysOf("Cancel")).toBe("Esc");

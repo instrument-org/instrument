@@ -6,6 +6,7 @@ import {
   OUTSIDE_FILES_MAX,
 } from "@instrument-org/shared";
 import { type WindowTab } from "@/client/atoms/window";
+import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { SCREENS } from "@/shared/instrument-screens";
 import { isUpdateOnItsWay } from "@/client/hooks/use-sidebar-alert";
@@ -62,6 +63,8 @@ import {
 import {
   type GroupArrival,
   groupArrivalAtom,
+  groupLeftAfter,
+  groupLeftAtom,
   outsideArrival,
   washArrival,
 } from "./group-arrival";
@@ -290,7 +293,8 @@ export function useAppWindowCommands({
       // A group a link or files from outside the app bring up settles in and
       // its row washes as it comes up (`GroupView`); links in a row only
       // wash, and one into the group on screen washes its row and the tab it
-      // brought up at once (`outsideArrival`).
+      // brought up at once (`outsideArrival`). The group the person was on
+      // keeps a ring on its row (`groupLeftAfter`).
       fromOutside: (put) => {
         const before = groupNow();
         putUnlit(put);
@@ -303,6 +307,15 @@ export function useAppWindowCommands({
           now,
         });
         lastOutsideAt.current = now;
+        store.set(
+          groupLeftAtom,
+          groupLeftAfter({
+            arrival,
+            before,
+            isSidebarOpen: store.get(sidebarOpenAtom),
+            ringed: store.get(groupLeftAtom),
+          }),
+        );
         if (arrival !== "intoGroupOnScreen") {
           markArrival({
             at: now,

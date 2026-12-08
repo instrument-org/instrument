@@ -22,6 +22,7 @@ import {
 import { appZoomAfter, zoomAtom } from "@/client/atoms/zoom";
 import { requestBookmarkTab } from "@/client/components/window/bookmark-star";
 import { requestBookmarkAllTabs } from "./bookmark-all-tabs";
+import { forgetGroupLeft } from "./group-arrival";
 import { openExtensionPopup } from "./browser-extension-buttons";
 import {
   holdPageKey,
@@ -521,6 +522,15 @@ export function useWindowCommands(
             holdGroupChord();
           } else {
             interruptHeldHints();
+          }
+          // A chord is a key in the window too, which takes the ring off the
+          // group a link from outside took the person away from.
+          if (
+            typeof command === "string" ||
+            command.type === "selectTab" ||
+            command.type === "selectGroup"
+          ) {
+            forgetGroupLeft();
           }
           if (typeof command === "object") {
             if (

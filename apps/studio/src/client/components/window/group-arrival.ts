@@ -54,6 +54,42 @@ export interface GroupArrival {
 export const groupArrivalAtom = atom<GroupArrival | null>(null);
 
 /**
+ * The group the person was on when a link or files from outside the app
+ * took them away, whose sidebar row keeps a faint ring until their first
+ * click or key in the window, so they can see the way back.
+ */
+export const groupLeftAtom = atom<string | null>(null);
+
+/**
+ * The group to ring after an arrival from outside (`groupLeftAtom`): the one
+ * the person was on, or, over links in a row, the one from before the first
+ * of them. One into the group on screen leaves the ring as it is, and none
+ * rings while the sidebar is away.
+ */
+export function groupLeftAfter({
+  arrival,
+  before,
+  isSidebarOpen,
+  ringed,
+}: {
+  arrival: ReturnType<typeof outsideArrival>;
+  before: string | undefined;
+  isSidebarOpen: boolean;
+  ringed: string | null;
+}): string | null {
+  if (!isSidebarOpen) {
+    return null;
+  }
+  if (
+    arrival === "intoGroupOnScreen" ||
+    (arrival === "inARow" && ringed !== null)
+  ) {
+    return ringed;
+  }
+  return before ?? null;
+}
+
+/**
  * Whether `group`, coming up at `now`, is the one an arrival asked for: a
  * group other than the one it was asked from, the one it named where it
  * named one, before the mark lapses. A switch made in the window later
@@ -226,4 +262,13 @@ function wash(element: HTMLElement) {
     }
   };
   element.addEventListener("animationend", done);
+}
+
+/**
+ * Takes the ring off the group a link from outside took the person away from
+ * (`groupLeftAtom`), for a chord main answered, which the window never sees
+ * as a key.
+ */
+export function forgetGroupLeft() {
+  getDefaultStore().set(groupLeftAtom, null);
 }

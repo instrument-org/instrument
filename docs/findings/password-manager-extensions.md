@@ -72,6 +72,14 @@ Every one of them asks for `webRequest`, so each is affected by [extension-reque
 
 On this evidence the install dialog stays quiet about a gap unless the extension's main job is known not to work; the Extensions page lists the rest under a folded line.
 
+### 1Password on a Mac, signed in
+
+Seen on a Mac with 1Password 8.12.48 signed in and unlocked, on a Developer ID preview build:
+
+- A browser added under Settings › Browser covers every build from the same signer. With Instrument already added, a preview build with a bundle id of its own read as connected with no steps, and its helper stayed up. With that entry removed, the same build read as refused.
+- From refused, Connect put the steps card up beside 1Password, and it followed each window 1Password opened. After Add Browser with the preview chosen, the build read as connected within a minute.
+- Not checked: unlock and fill from the extension afterward, and whether an entry still works once the app it was added from is gone.
+
 ### 1Password on Linux
 
 Seen on the Linux test host (Ubuntu 26.04, arm64, no Chrome installed) with 1Password 8.12.48 from its archive, signed out:

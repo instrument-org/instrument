@@ -31,9 +31,9 @@ import {
   rendererDir,
 } from "./renderer-host";
 
-const FILE_OPEN_ICON_HOST = "file-open-icon";
+export const FILE_OPEN_ICON_HOST = "file-open-icon";
 const PAGE_ICON_HOST = "page-icon";
-const SITE_ICON_HOST = "site-icon";
+export const SITE_ICON_HOST = "site-icon";
 // The document viewers load their wasm engines from here rather than from the
 // renderer's bundle (see `client/lib/document-viewers.ts`).
 const VENDOR_HOST = "vendor";
@@ -227,6 +227,18 @@ export async function storeFileOpenSvgIcon(svg: Buffer) {
   return svg.length === 0 ? null : storeIcon(svg, "svg");
 }
 
+/** A stored app icon's bytes by its file name; undefined for a name no icon is stored under. */
+export async function readFileOpenIcon(
+  filename: string,
+): Promise<Buffer | undefined> {
+  if (!ICON_FILENAME_PATTERN.test(filename)) {
+    return undefined;
+  }
+  return fs
+    .readFile(path.join(iconDirectory(), filename))
+    .catch(() => undefined);
+}
+
 async function handleFileOpenIconRequest({
   request,
   url,
@@ -243,9 +255,6 @@ async function handleFileOpenIconRequest({
     const icon = await fs.readFile(path.join(iconDirectory(), filename));
     return new Response(icon, {
       headers: {
-        // The window reads an app icon's pixels to fit it to its box
-        // (`icon-fit.ts`), from the renderer's own origin.
-        "Access-Control-Allow-Origin": "*",
         // The URL hashes the response bytes, so changed icons get a new URL.
         // This finite lifetime only bounds retention of unchanged content.
         "Cache-Control": `public, max-age=${IMMUTABLE_CACHE_SECONDS}, immutable`,
@@ -457,6 +466,6 @@ async function storeIcon(png: Buffer, extension: "png" | "svg") {
   return `${APP_PROTOCOL}://${FILE_OPEN_ICON_HOST}/${filename}`;
 }
 
-async function storePng(png: Buffer) {
+export async function storePng(png: Buffer) {
   return storeIcon(png, "png");
 }

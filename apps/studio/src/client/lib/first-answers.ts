@@ -1,4 +1,5 @@
 import { chatListOptions } from "@/client/components/window/chat-list-query";
+import { loadIconLooks } from "@/client/lib/icon-looks";
 import { storageLocationQueryOptions } from "@/client/lib/output-folder";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { rpcClient } from "@/client/rpc/client";
@@ -55,6 +56,8 @@ export function firstAnswers(): Promise<void> {
   });
   void client.prefetchQuery(rpcClient.workspace.computer.places.queryOptions());
   void client.prefetchQuery(storageLocationQueryOptions());
+  // How app icons sit on their plates, so each is fitted the first time it draws.
+  void loadIconLooks();
   const answered = Promise.allSettled([
     client.prefetchQuery(
       rpcClient.workspace.window.ensure.queryOptions({

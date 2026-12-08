@@ -34,6 +34,7 @@
     "check:lint": "oxlint --type-aware",
     "check:types": "tsc --noEmit",
     "dmg-background:generate": "node scripts/generate-dmg-background.ts",
+    "directory-icons:measure": "node scripts/measure-directory-icons.ts",
     "dev": "cross-env NODE_OPTIONS=--enable-source-maps node scripts/dev-supervisor.ts dev --sourcemap",
     "fix:lint": "oxlint --type-aware --fix",
     "icons:check": "node scripts/generate-icons.ts --check",

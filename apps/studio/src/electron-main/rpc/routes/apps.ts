@@ -14,6 +14,8 @@ import {
   getMacAppIconUrl,
 } from "@/electron-main/lib/file-open-target";
 import { directoryIconFor } from "@/electron-main/lib/directory-icons";
+import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
+import { IconLooksSchema } from "@/shared/icon-look";
 import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
 import { base } from "@/electron-main/rpc/base";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
@@ -573,6 +575,15 @@ const catalogByMeaning = base
 const fromBrowser = base
   .output(z.array(z.object({ host: z.string(), slug: z.string() })))
   .handler(() => catalogEntriesFromBrowser(usedInBrowser()));
+
+/** How each app icon known before any is drawn sits on its plate (`icon-looks.ts`). */
+const iconLooks = base.output(IconLooksSchema).handler(() => allIconLooks());
+
+/** How the icons at these addresses sit on their plates, measured where none is known (`icon-looks.ts`). */
+const measureIcons = base
+  .input(z.object({ keys: z.array(z.string()).max(500) }))
+  .output(IconLooksSchema)
+  .handler(({ input }) => measureIconLooks(input.keys));
 
 /**
  * The directory's services whose app for macOS is installed here, most used
@@ -1756,10 +1767,12 @@ export const apps = {
   dismiss,
   closeReadyToSetUp,
   fromBrowser,
+  iconLooks,
   inspect,
   list,
   live,
   markWebSignedIn,
+  measureIcons,
   onThisMac,
   readyToSetUpClosed,
   read,

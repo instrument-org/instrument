@@ -15,6 +15,9 @@
  * sizes the app uses, so a review approves pictures rather than paths. It is
  * written wherever `--sheet` says, never into the repository.
  *
+ * A run that changes an icon is followed by Studio's
+ * `directory-icons:measure`, which writes how each one sits on its plate.
+ *
  * Usage:
  *   pnpm --filter @instrument-org/workspace script:refresh-directory-icons --sheet <file.html> [--only <slug>,<slug>]
  */

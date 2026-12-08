@@ -7,7 +7,7 @@
 // it is written.
 
 /** The extensions Obsidian shows as a picture. */
-export const EMBED_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
+const EMBED_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
   "avif",
   "bmp",
   "gif",

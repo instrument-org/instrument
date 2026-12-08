@@ -12,10 +12,12 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
  * - `trashed/<id>`, an empty file saying a chat trashed here is still to be
  *   taken out of the workspace folder, so the copier neither takes it in
  *   again nor sends it;
- * - `trashed-from-folder/<id>/`, the files of a chat trashed here that only
- *   the workspace folder had as it was taken out (another device's lines
- *   never taken in), put back into the chat if it comes back from the
- *   Trash, and dropped a month after it went there;
+ * - `trashed-from-folder/<id>/`, made when a chat trashed here is taken
+ *   out of the workspace folder, with the files of it only the folder had
+ *   (another device's lines never taken in, a version of this device's own
+ *   file it did not send): once the chat is back from the Trash, by the
+ *   app or by a person, they are put back into it and the chat is sent
+ *   whole, and the folder goes; it is dropped a month after it was made;
  * - `asides/devices/` and `asides/chats/`, laid out as the local copy, the
  *   folder's copy of one of this device's whole files that another build
  *   changed in the workspace folder while this one changed it too;

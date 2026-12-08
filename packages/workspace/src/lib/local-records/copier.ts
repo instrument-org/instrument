@@ -191,6 +191,7 @@ export function runCopier(
     steadyMs: options.steadyMs,
     takenIn: rowsUnder(rows.takenIn, "chats/"),
     removedDir: local.removedDir,
+    trashedFromFolderDir: local.trashedFromFolderDir,
   });
   const kindsById = new Map(DEVICES_KINDS.map((kind) => [kind.id, kind]));
   const kindOf = (id: string): CopiedKind => {
@@ -209,6 +210,7 @@ export function runCopier(
   const lookAtAll = async () => {
     lastLook = Date.now();
     await removeTrashed();
+    await chats.putBackWaiting();
     await Promise.all([
       devices.takeIn(DEVICES_KINDS),
       chats.takeIn(chatKinds(device)),
@@ -254,7 +256,7 @@ export function runCopier(
         continue;
       }
       try {
-        if (!(await chats.removeGroup(chat, local.trashedFromFolderDir))) {
+        if (!(await chats.removeGroup(chat))) {
           waiting = true;
           continue;
         }
@@ -308,6 +310,7 @@ export function runCopier(
         // A chat whose removal waited on a download is taken out once it is here.
         for (let tries = 0; tries < 3; tries++) {
           const waiting = await removeTrashed();
+          await chats.putBackWaiting();
           await Promise.all([devices.settled(), chats.settled()]);
           if (!waiting) {
             break;
@@ -361,10 +364,10 @@ export function runCopier(
         void rows.ready.then(removeTrashed).catch(onError);
         break;
       case "putBack":
+        // Only sooner: a put back the copier never heard of is found by
+        // its start and every pass (`putBackWaiting`).
         void rows.ready
-          .then(() =>
-            chats.putBackGroup(message.chat, local.trashedFromFolderDir),
-          )
+          .then(() => chats.putBackGroup(message.chat))
           .catch(onError);
         break;
       case "look":
@@ -420,6 +423,7 @@ export function runCopier(
   const passing = setInterval(() => {
     if (rowsRead) {
       void devices.sendChanged().catch(onError);
+      void chats.putBackWaiting().catch(onError);
       void chats.sendChanged().catch(onError);
     }
   }, options.passEveryMs ?? PASS_EVERY_MS);
@@ -461,9 +465,10 @@ export function runCopier(
   statusTimer.unref();
 
   started = rows.ready
-    .then(() => {
+    .then(async () => {
       rowsRead = true;
-      return removeTrashed();
+      await removeTrashed();
+      await chats.putBackWaiting();
     })
     .then(async () => {
       lastLook = Date.now();

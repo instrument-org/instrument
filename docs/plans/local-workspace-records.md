@@ -23,6 +23,8 @@ The records live on this computer. The workspace folder carries them between com
 - Sending never appends to a file the service evicted, since an append makes the service download it first. Its local copy is the whole truth, so it replaces that file through a rename, which downloads nothing.
 - A device's own file in `.instrument/` that is longer than its local copy (restored from a backup, or a seed that missed lines) is taken in before anything is sent past it, so no line is lost and none is sent twice.
 - A synced store opens from the local copy. Its own file not being readable still fails the open, as now.
+- Taking a chat out deletes nothing of the local copy. A chat trashed on another device is moved whole into `records/removed/` and moved back if it returns, so a line written as it moves lands in the moved file; one trashed here keeps in `records/trashed-from-folder/` every file of the folder's copy it can't tell the local copy has, this device's own included where another build wrote it, and is put back from there. Each is dropped a month after.
+- Put Back is kept on disk: `records/trashed-from-folder/<id>/` is made as Trash takes the chat out of the workspace folder, and the copier puts back any chat there whose local copy is back, at its start and every pass, until the workspace folder has every file of it. A chats folder that is there and empty is followed like any listing; one that is missing is not.
 
 ## Seeding
 

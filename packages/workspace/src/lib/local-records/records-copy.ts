@@ -195,6 +195,11 @@ export interface RecordsCopyOptions {
    * where it was trashed); with none it goes.
    */
   removedDir?: string;
+  /**
+   * Where `removeGroup` keeps what only the folder had of a group it takes
+   * out, until `putBackGroup` has put the group back.
+   */
+  trashedFromFolderDir?: string;
 }
 
 const SEND_DELAY_MS = ms("500 milliseconds");
@@ -273,6 +278,9 @@ export class RecordsCopy implements DevicesCopy {
   readonly #toSend = new Set<string>();
   readonly #stopGate: () => void;
   readonly #removedDir: string | undefined;
+  readonly #trashedFromFolderDir: string | undefined;
+  /** Groups `putBackGroup` is sending, which send while their kept folder is still there. */
+  readonly #puttingBack = new Set<string>();
 
   constructor(options: RecordsCopyOptions) {
     this.device = options.device;
@@ -300,6 +308,7 @@ export class RecordsCopy implements DevicesCopy {
     this.#steadyMs = options.steadyMs ?? STEADY_MS;
     this.#takenIn = options.takenIn ?? rowsInMemory();
     this.#removedDir = options.removedDir;
+    this.#trashedFromFolderDir = options.trashedFromFolderDir;
     // Once an operation the folder held up ends, the folder is looked at again.
     this.#stopGate = this.#gate.onEnded(() => {
       if (!this.#closed) {
@@ -487,14 +496,16 @@ export class RecordsCopy implements DevicesCopy {
    * gone. First every file of it the local copy is not known to have as
    * the folder has it (another device's lines written since the last look,
    * a blob never taken in, a version of this device's own file another
-   * build wrote there) is copied into `keepDir`, so putting the group back
-   * loses nothing; a file of this device's keeps its sent position, which
-   * putting it back reads. One kept by name only is downloaded, and the
+   * build wrote there) is copied into `trashedFromFolderDir`, so putting
+   * the group back loses nothing; a file of this device's keeps its sent
+   * position, which putting it back reads. The group's folder there is
+   * made even with nothing in it: it says the group waits to be put back
+   * ({@link putBackGroup}). One kept by name only is downloaded, and the
    * group stays in the folder until a later call finds it here; answers
    * whether the group was taken out. Removing downloads only a file it
    * cannot tell it has.
    */
-  removeGroup(group: string, keepDir: string): Promise<boolean> {
+  removeGroup(group: string): Promise<boolean> {
     return this.#enqueue(async () => {
       const dir = this.folderPath(group);
       const names = await this.#folderNames(dir, true);
@@ -515,7 +526,7 @@ export class RecordsCopy implements DevicesCopy {
           whole = false;
           continue;
         }
-        await this.#cloneOver(from, path.join(keepDir, file));
+        await this.#cloneOver(from, path.join(this.#keptDir(), file));
         const position = this.#positions.get(file);
         if (position !== undefined) {
           keptOwn.set(file, position);
@@ -524,6 +535,9 @@ export class RecordsCopy implements DevicesCopy {
       if (!whole) {
         return false;
       }
+      await fs.promises.mkdir(path.join(this.#keptDir(), group), {
+        recursive: true,
+      });
       await this.#inFolder(dir, () =>
         fs.promises.rm(dir, { force: true, recursive: true }),
       );
@@ -538,43 +552,117 @@ export class RecordsCopy implements DevicesCopy {
   }
 
   /**
-   * A group `removeGroup` took out of the folder, back in the local copy:
-   * what it kept of the folder's files goes back into the local copy, and
-   * every file of the group goes to the folder, other devices' included.
-   * Does nothing until the group's local copy is back.
+   * A group `removeGroup` took out of the folder, back in the local copy
+   * (put back from the Trash, by the app or by a person): what it kept of
+   * the folder's files goes into the local copy, each file leaving
+   * `trashedFromFolderDir` once it is in, and every file of the group goes
+   * to the folder, other devices' included. Until then the group sends
+   * nothing on its own. The group's folder in `trashedFromFolderDir` goes
+   * once the workspace folder has every file of it, so a put back cut
+   * short (the copier ended, the folder held up) carries on at the next
+   * call. Does nothing until the group's local copy is back, or while it
+   * is going to the Trash again; answers whether it is done.
    */
-  putBackGroup(group: string, keepDir: string): Promise<void> {
+  putBackGroup(group: string): Promise<boolean> {
     return this.#enqueue(async () => {
-      if (!(await exists(path.join(this.localDir, group)))) {
-        return;
+      const kept = path.join(this.#keptDir(), group);
+      if (
+        !(await exists(kept)) ||
+        !(await exists(path.join(this.localDir, group))) ||
+        this.#layout.passesOver?.(group)
+      ) {
+        return false;
       }
-      const kept = path.join(keepDir, group);
-      for (const name of (await filesUnder(kept)) ?? []) {
-        const file = path.posix.join(group, name);
-        const found = this.#kindOf(file);
-        if (
-          found &&
-          (found.kind.mode ?? "lines") !== "once" &&
-          this.#isOwnFile(found.group, found.kind, found.name)
-        ) {
-          await this.#putBackOwnKept(
-            file,
-            found.kind,
-            found.name,
-            path.join(kept, name),
-          );
-        } else {
-          await this.#putBackKept(file, path.join(kept, name));
-        }
+      this.#puttingBack.add(group);
+      try {
+        return await this.#putBack(group, kept);
+      } finally {
+        this.#puttingBack.delete(group);
       }
-      await fs.promises.rm(kept, { force: true, recursive: true });
+    });
+  }
+
+  /** Puts back every group `removeGroup` took out whose local copy is back; see {@link putBackGroup}. */
+  async putBackWaiting(): Promise<void> {
+    for (const group of (await namesIn(this.#keptDir())) ?? []) {
+      if (this.#layout.isGroup(group)) {
+        // The queue reports a failure, and the next call tries again.
+        await this.putBackGroup(group).catch(() => undefined);
+      }
+    }
+  }
+
+  async #putBack(group: string, kept: string): Promise<boolean> {
+    const names = (await filesUnder(kept)) ?? [];
+    for (const name of names) {
+      const file = path.posix.join(group, name);
+      const found = this.#kindOf(file);
+      if (
+        found &&
+        (found.kind.mode ?? "lines") !== "once" &&
+        this.#isOwnFile(found.group, found.kind, found.name)
+      ) {
+        await this.#putBackOwnKept(
+          file,
+          found.kind,
+          found.name,
+          path.join(kept, name),
+        );
+      } else {
+        await this.#putBackKept(file, path.join(kept, name));
+      }
+      await fs.promises.rm(path.join(kept, name), { force: true });
+    }
+    if (names.length > 0) {
       // The folder has none of the group: every file of it is sent anew.
       this.#positions.deleteUnder(`${group}/`);
       this.#takenIn.deleteUnder(`${group}/`);
-      await this.#sendOthers(group);
-      await this.#listOwn([group]);
-      await this.#sendWaiting();
-    });
+    }
+    await this.#sendOthers(group);
+    await this.#listOwn([group]);
+    await this.#sendWaiting();
+    if (!(await this.#inFolderWhole(group))) {
+      return false;
+    }
+    await fs.promises.rm(kept, { force: true, recursive: true });
+    return true;
+  }
+
+  /** Whether the folder has every file of a group's local copy it is sent, an empty log aside. */
+  async #inFolderWhole(group: string): Promise<boolean> {
+    for (const name of (await filesUnder(this.localPath(group))) ?? []) {
+      const file = path.posix.join(group, name);
+      const found = this.#kindOf(file);
+      if (
+        !found ||
+        (found.kind.ownOnly === true &&
+          !this.#isOwnFile(found.group, found.kind, found.name)) ||
+        (await statIfThere(this.localPath(file)))?.size === 0
+      ) {
+        continue;
+      }
+      if (!(await this.#folderStat(this.folderPath(file)))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Where `removeGroup` keeps what only the folder had of a group it took out. */
+  #keptDir(): string {
+    if (this.#trashedFromFolderDir === undefined) {
+      throw new Error("This copy keeps nothing of a group it takes out");
+    }
+    return this.#trashedFromFolderDir;
+  }
+
+  /** Whether a group `removeGroup` took out waits to be put back, so sends nothing until it is. */
+  async #waitsToBePutBack(group: string): Promise<boolean> {
+    return (
+      this.#trashedFromFolderDir !== undefined &&
+      !this.#puttingBack.has(group) &&
+      exists(path.join(this.#trashedFromFolderDir, group))
+    );
   }
 
   /**
@@ -1164,6 +1252,9 @@ export class RecordsCopy implements DevicesCopy {
       if (
         listed.has(group) ||
         !(await exists(this.localPath(group))) ||
+        // Taken out here, and back from the Trash: sent again, not followed.
+        (this.#trashedFromFolderDir !== undefined &&
+          (await exists(path.join(this.#trashedFromFolderDir, group)))) ||
         !this.#layout.isGroup(group) ||
         this.#layout.passesOver?.(group)
       ) {
@@ -1764,7 +1855,8 @@ export class RecordsCopy implements DevicesCopy {
       this.#layout.passesOver?.(found.group) ||
       // Made again by a write after the group moved aside: merged into it
       // by the next look, and never sent, which would bring the group back.
-      (await this.#wasRemoved(found.group))
+      (await this.#wasRemoved(found.group)) ||
+      (await this.#waitsToBePutBack(found.group))
     ) {
       return;
     }

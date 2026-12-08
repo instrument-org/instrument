@@ -8,6 +8,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 
@@ -27,7 +28,12 @@ import { chatTaskFor } from "../../test/helpers/chat-task";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { seedApp } from "../../test/helpers/seed-app";
-import { chatRecords } from "../records/chat-records";
+import {
+  ChatRecords,
+  chatRecords,
+  installChatRecords,
+  writingChatRecords,
+} from "../records/chat-records";
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import {
   recordAsk,
@@ -78,6 +84,12 @@ import { startChatListFile } from "./chat-list-file";
 import { bumpChatGeneration } from "../chat-generation";
 import { closeWorkspaceDb } from "../workspace-db";
 import { createProject } from "./projects";
+import { stuckFile } from "../../test/helpers/stuck-file";
+import { CopierClient } from "../local-records/copier-client";
+import { spawnCopier } from "../local-records/copier-process";
+import { localRecordsLayout } from "../local-records/local-layout";
+import { blobPath, readBlobPromptly, writeBlob } from "../records/blobs";
+import { workspaceLayout } from "../workspace-layout";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -2598,3 +2610,128 @@ describe("startChatListFile", () => {
     }
   });
 });
+
+describe.skipIf(process.platform === "win32")(
+  "with every record in the workspace folder stuck",
+  { timeout: 60_000 },
+  () => {
+    it("lists chats, opens one and reads its image from this computer's copy, main never waiting", async () => {
+      const placeholder = await freshChat();
+      const config = getWorkspaceConfig();
+      const machineDir = config.workspaceMachineDir;
+      // Where the app reads a chat from: this computer's copy of the records.
+      setWorkspaceConfig({
+        ...config,
+        chatsDir: AbsolutePathSchema.parse(
+          localRecordsLayout(machineDir).chatsDir,
+        ),
+      });
+      const sessionId = await session(placeholder, "Trip photos");
+      const chatId = await chatFor(sessionId);
+      await userSays(chatId, sessionId, "what is in this picture", 1);
+      const local = chatDir(chatId);
+      const image = await writeBlob(local, Buffer.from("png"), "image/png");
+      const written = writingChatRecords();
+      if (!written) {
+        throw new Error("No records are in place");
+      }
+      await written.landed(chatId);
+      const device = written.device;
+      // As at a launch: records that have read no chat yet.
+      const launched = new ChatRecords({
+        app: "0.0.0-test",
+        device,
+        dirOf: chatDir,
+        fsync: false,
+      });
+      installChatRecords(launched);
+      onTestFinished(async () => {
+        installChatRecords(written);
+        await launched.dispose();
+      });
+
+      // The same chat in the workspace folder, each file one a read waits on
+      // for good, as a stuck sync service leaves what it keeps in the cloud.
+      const folderDataDir = workspaceLayout(config.rootDir).dataDir;
+      const folderChat = path.join(
+        folderDataDir,
+        "chats",
+        path.basename(local),
+      );
+      const stuck = [
+        ...fs
+          .readdirSync(local)
+          .filter((name) => name.endsWith(".jsonl") || name.endsWith(".json")),
+        path.join("blobs", image),
+      ].map((name) => {
+        const file = path.join(folderChat, name);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        return stuckFile(file);
+      });
+
+      const copier = new CopierClient({
+        connect: () =>
+          spawnCopier({
+            args: [
+              "--import",
+              "tsx",
+              path.join(import.meta.dirname, "../local-records/copier-main.ts"),
+            ],
+            command: process.execPath,
+            start: {
+              device,
+              folderDataDir,
+              machineDir,
+              workspaceDbFile: path.join(machineDir, "workspace.db"),
+            },
+          }),
+        device,
+        folderDataDir,
+        machineDir,
+        restartDelaysMs: [0],
+      });
+      // Main's own loop keeps time throughout.
+      let latest = 0;
+      let last = Date.now();
+      const ticker = setInterval(() => {
+        const now = Date.now();
+        latest = Math.max(latest, now - last);
+        last = now;
+      }, 20);
+      try {
+        copier.start();
+        await vi.waitFor(
+          () => {
+            expect(copier.status).toBeDefined();
+          },
+          { timeout: 20_000 },
+        );
+
+        expect((await listChats()).map((chat) => chat.id)).toEqual([chatId]);
+        const history = await ChatReads.history({ chatId, sessionId });
+        expect(
+          history
+            ._unsafeUnwrap()
+            .flatMap((message) =>
+              message.parts.flatMap((part) =>
+                part.type === "text" ? [part.text] : [],
+              ),
+            ),
+        ).toEqual(["what is in this picture"]);
+        expect((await readBlobPromptly(local, image, 1000)).toString()).toBe(
+          "png",
+        );
+        expect(blobPath(local, image).startsWith(machineDir)).toBe(true);
+
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        expect(latest).toBeLessThan(200);
+      } finally {
+        clearInterval(ticker);
+        copier.stop();
+        for (const file of stuck) {
+          file.release();
+        }
+      }
+    });
+  },
+);

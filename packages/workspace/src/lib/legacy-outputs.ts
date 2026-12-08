@@ -49,7 +49,7 @@ export function moveLegacyOutputsToFiles({
   const result: ChatRecordsSplit = { done: [], failed: 0 };
   const { chatsDir } = workspaceLayout(rootDir);
   const moves: PathMove[] = [];
-  for (const [chatId, recordsDir] of legacyTaskRecordsDirs(
+  for (const [chatId, recordsDirs] of legacyTaskRecordsDirs(
     rootDir,
     machineDir,
   )) {
@@ -65,7 +65,7 @@ export function moveLegacyOutputsToFiles({
       removeIfEmptySync(outputDir);
       continue;
     }
-    const title = legacyChatTitle(recordsDir);
+    const title = legacyChatTitle(recordsDirs);
     const to = path.join(filesDir, safeName(title));
     let count = 0;
     for (const entry of entries) {

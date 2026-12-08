@@ -71,7 +71,7 @@ These ship first and stay worthwhile after the copy, since another device's file
 
 - `records/fake-sync.ts` already plays a sync engine that delays, evicts and makes conflict copies; sending and taking in are tested against it, with the fold coming to the same chat on every device.
 - A read that never returns is reproduced on any machine with a FIFO at the path a reader opens: it blocks in the kernel on a pool thread until a writer opens it. Each stop-gap and the utility process are tested with one.
-- On a real Mac: a workspace in iCloud Drive with `.instrument/` evicted (Finder's Remove Download) and `bird` stopped, then launch, open the list and a chat with images, and quit.
+- On a real Mac: a workspace in iCloud Drive with `.instrument/` evicted (Finder's Remove Download or `brctl evict`), then launch, open the list and a chat with images, and quit. A stuck service is played by a FIFO, never by stopping `bird`: that stalls every app on the Mac using iCloud, the person's own Instrument included, and once left processes started before it unable to reach macOS's per-user services until the person logged out.
 
 ## Open questions
 

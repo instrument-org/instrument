@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import ms from "ms";
 
 import { type DeviceId, DeviceIdSchema } from "../records/device-id";
+import { parseRecordFileName } from "../records/file-names";
 import {
   moveUpgradeLeftovers,
   upgradeLeftoversDir,
@@ -271,8 +272,18 @@ export function runCopier(
   const stopChanged = devices.subscribe((files) => {
     channel.send({ files: [...files], t: "changed" });
   });
+  // Main leaves this device's files of a chat to its own writes, so it is
+  // told of one it did not write.
+  const stopChatsChanged = chats.subscribe((files) => {
+    const own = [...files].filter(
+      (file) => parseRecordFileName(path.basename(file))?.device === device,
+    );
+    if (own.length > 0) {
+      channel.send({ files: own, t: "ownChatFiles" });
+    }
+  });
 
-  const stops: (() => void)[] = [stopChanged];
+  const stops: (() => void)[] = [stopChanged, stopChatsChanged];
   if (options.watch ?? true) {
     stops.push(
       watchGroups(folderDevices, (groups) => {

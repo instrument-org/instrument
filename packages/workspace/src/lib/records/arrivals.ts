@@ -29,8 +29,10 @@ import { readLog, readSettings } from "./read-records";
  * - Each look stats a chat's files against what the last one saw and reads
  *   only the bytes a file gained, for which messages they name.
  *
- * This device's own files are never looked at: its writes keep its fold
- * current and say what they changed. An arrival only says what moved; it
+ * This device's own files are left to its writes, which keep its fold
+ * current and say what they changed, but for one the copier took into a
+ * chat already here (`ownArrived`): a log the local copy lacked, as after a
+ * restore, or a copy of one set aside. An arrival only says what moved; it
  * never starts a turn. A chat's folder found gone, whoever took it, is said
  * apart from an arrival (`onGone`).
  */
@@ -105,6 +107,8 @@ export class RecordArrivals {
   readonly #onArrival: RecordArrivalsOptions["onArrival"];
   readonly #onGone: NonNullable<RecordArrivalsOptions["onGone"]>;
   readonly #onError: (error: unknown) => void;
+  /** This device's files the copier took in, by chat, which the next look at the chat reads. */
+  readonly #ownArrived = new Map<string, Set<string>>();
   readonly #platform: NodeJS.Platform;
   readonly #settleMs: number;
   #settleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -217,6 +221,34 @@ export class RecordArrivals {
   }
 
   /**
+   * Looks at this device's files the copier took into chats a look already
+   * knows (`chat/name`), which a look otherwise leaves to this device's
+   * writes. A chat no look has seen is folded whole when first read.
+   */
+  ownArrived(files: Iterable<string>): void {
+    const chats = new Set<string>();
+    for (const file of files) {
+      const [chat, name, ...deeper] = file.split("/");
+      if (
+        chat === undefined ||
+        name === undefined ||
+        deeper.length > 0 ||
+        !this.#files.has(chat) ||
+        parseRecordFileName(name)?.device !== this.#device
+      ) {
+        continue;
+      }
+      const names = this.#ownArrived.get(chat) ?? new Set<string>();
+      names.add(name);
+      this.#ownArrived.set(chat, names);
+      chats.add(chat);
+    }
+    if (chats.size > 0) {
+      void this.look([...chats]);
+    }
+  }
+
+  /**
    * Looks at the chats named, or at every chat, behind any look under way,
    * and tells of each one whose folder changed or went. Every chat is the
    * folders there now and the ones the last look saw, so a folder that went
@@ -263,8 +295,10 @@ export class RecordArrivals {
     const files = known ?? new Map<string, Seen>();
     this.#files.set(chat, files);
     let changed = arrival.new;
+    const ownArrived = this.#ownArrived.get(chat);
+    this.#ownArrived.delete(chat);
     for (const name of names) {
-      if (!this.#looksAt(name)) {
+      if (!this.#looksAt(name) && !ownArrived?.has(name)) {
         continue;
       }
       const stat = await this.#stat(chat, name);

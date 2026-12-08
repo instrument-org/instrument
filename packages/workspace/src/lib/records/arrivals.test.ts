@@ -23,6 +23,7 @@ import {
 } from "./test-records";
 
 const SESSION = sessionId(1);
+const SESSION_2 = sessionId(2);
 
 let chatsDir = "";
 let reader: ChatRecords;
@@ -109,6 +110,40 @@ describe("another device's records reaching a running app", () => {
     expect(held).toBe(true);
     expect(readFile).not.toHaveBeenCalled();
     expect(await messageIds(reader)).toEqual([messageId(1), messageId(2)]);
+  });
+
+  it("folds a log of this device's that the copier took into a chat already here, and only once it says so", async () => {
+    await otherDeviceStarted();
+    await reader.read(CHAT);
+    await arrivals.start();
+    const own = logFileName(SESSION_2, DEVICE_A);
+    // As a restore brings it back to the workspace folder and the copier
+    // takes it into the local copy, behind this device's writes.
+    await fs.writeFile(
+      path.join(recordsDir(), own),
+      lines(
+        header(0, { device: DEVICE_A, id: SESSION_2 }),
+        messageRecord(1, userMessage(SESSION_2, messageId(3), at(3))),
+      ),
+    );
+
+    await arrivals.look();
+    expect(arrived).toEqual([]);
+
+    arrivals.ownArrived([`${CHAT}/${own}`, `another-chat/${own}`]);
+    await arrivals.look([]);
+    const held = await reader.catchUp(CHAT);
+
+    expect(arrived).toEqual([
+      {
+        chat: CHAT,
+        messages: [{ id: messageId(3), removed: false, sessionId: SESSION_2 }],
+        new: false,
+        session: true,
+      },
+    ]);
+    expect(held).toBe(true);
+    expect(await messageIds(reader, SESSION_2)).toEqual([messageId(3)]);
   });
 
   // A file with contents and no blocks on disk is how macOS shows one kept in

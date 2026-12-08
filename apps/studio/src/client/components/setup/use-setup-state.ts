@@ -1,7 +1,7 @@
 import { rpcClient } from "@/client/rpc/client";
 import { type SetupState, type SetupStep } from "@/shared/setup";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { atom, useSetAtom } from "jotai";
+import { atom, useAtomValue, useSetAtom } from "jotai";
 
 /**
  * Where setup is, from the window's first render: the preload's read as the
@@ -16,9 +16,19 @@ export function useSetupState(): null | SetupState {
   return data ?? null;
 }
 
+/**
+ * The step setup draws over the window: a page held on screen past the
+ * moment its facts settle it, else main's step. Null when setup is down.
+ */
+export function useSetupStepOnScreen(): null | SetupStep {
+  const state = useSetupState();
+  const held = useAtomValue(heldSetupStepAtom);
+  return held?.step ?? state?.step ?? null;
+}
+
 /** Whether setup is drawn over the window. */
 export function useIsSetupUp() {
-  return (useSetupState()?.step ?? null) !== null;
+  return useSetupStepOnScreen() !== null;
 }
 
 /**

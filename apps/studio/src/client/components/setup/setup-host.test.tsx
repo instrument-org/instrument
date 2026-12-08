@@ -6,7 +6,11 @@ import { getDefaultStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SetupHost } from "./setup-host";
-import { heldSetupStepAtom, useFinishSetup } from "./use-setup-state";
+import {
+  heldSetupStepAtom,
+  useFinishSetup,
+  useIsSetupUp,
+} from "./use-setup-state";
 
 // Setup's toaster reads the theme, which is not under test.
 vi.mock("@/client/components/ui/sonner", () => ({ Toaster: () => null }));
@@ -112,6 +116,21 @@ afterEach(() => {
   rpc.answer.mockClear();
   rpc.back.mockClear();
   rpc.finish.mockClear();
+});
+
+describe("useIsSetupUp", () => {
+  it("counts a page held on screen after main has finished setup", () => {
+    // Main's step is null once macOS answers the notification prompt, while
+    // the page stays up until Continue: the window behind stays held.
+    loadedWith(null);
+    getDefaultStore().set(heldSetupStepAtom, {
+      isNewStepOnly: true,
+      step: "notifications",
+    });
+    const Probe = () => <p>{useIsSetupUp() ? "up" : "down"}</p>;
+    renderWithDefaultStore(<Probe />);
+    expect(screen.getByText("up")).toBeDefined();
+  });
 });
 
 describe("SetupHost", () => {

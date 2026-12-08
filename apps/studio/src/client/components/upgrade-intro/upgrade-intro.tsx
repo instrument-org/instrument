@@ -62,7 +62,9 @@ export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
       },
     );
   }, [claim, due, isSetupUp]);
-  if (shown === undefined) {
+  // Setup can come back over an intro already claimed (a notification
+  // answer that lands late), and the intro waits under it.
+  if (shown === undefined || isSetupUp) {
     return null;
   }
   const done = () => {

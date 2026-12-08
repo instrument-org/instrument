@@ -15,6 +15,7 @@ import {
   heldSetupStepAtom,
   useFinishSetup,
   useSetupState,
+  useSetupStepOnScreen,
 } from "./use-setup-state";
 
 /**
@@ -27,7 +28,7 @@ import {
 export function SetupHost() {
   const state = useSetupState();
   const [held, setHeld] = useAtom(heldSetupStepAtom);
-  const step = held?.step ?? state?.step ?? null;
+  const step = useSetupStepOnScreen();
   useHoldWindow(step !== null);
   const { mutate: answer } = useMutation(
     rpcClient.setup.answer.mutationOptions(),

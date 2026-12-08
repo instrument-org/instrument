@@ -419,7 +419,7 @@ export function cloudServiceHere(
       process.env.OneDriveConsumer,
       process.env.OneDriveCommercial,
     ]
-      .filter((dir) => dir !== undefined && dir !== "")
+      .filter((dir): dir is string => dir !== undefined && dir !== "")
       .map(pathKey),
     platform: platformHere(),
     syncsToICloud: finderSyncsToICloud,

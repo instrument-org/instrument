@@ -59,7 +59,11 @@ import {
   workspacePlaceConcern,
 } from "@/electron-main/lib/workspaces";
 import { LostReasonSchema } from "@/shared/setup";
-import { FolderRefusalSchema } from "@/shared/workspace-folder-refusal";
+import {
+  CloudServiceSchema,
+  FolderRefusalSchema,
+} from "@/shared/workspace-folder-refusal";
+import { cloudServiceHere } from "@/electron-main/lib/workspace-folder-check";
 import { samePath } from "@/electron-main/lib/path-identity";
 import { base, devOnly } from "@/electron-main/rpc/base";
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
@@ -377,6 +381,8 @@ const offered = base
 const folder = base
   .output(
     z.object({
+      /** The cloud service that syncs the folder (`cloudServiceOf`). */
+      cloud: CloudServiceSchema.optional(),
       inAppData: z.boolean(),
       path: z.string(),
       /** Set by `INSTRUMENT_WORKSPACE`, which keeps it where it is. */
@@ -387,6 +393,7 @@ const folder = base
   .handler(() => {
     const workspace = getResolvedWorkspace();
     return {
+      cloud: cloudServiceHere(workspace.path),
       inAppData: workspaceInAppData(),
       path: workspace.path,
       pinned: workspace.pinned,

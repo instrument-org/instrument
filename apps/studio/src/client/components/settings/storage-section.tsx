@@ -36,7 +36,10 @@ import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "@/client/lib/toast";
-import { folderRefusalSentence } from "@/shared/workspace-folder-refusal";
+import {
+  cloudWorkspaceSentence,
+  folderRefusalSentence,
+} from "@/shared/workspace-folder-refusal";
 import {
   DestinationRow,
   showRefusal,
@@ -421,6 +424,15 @@ function InstrumentFolder() {
   const choose = () => {
     void pick.choose(to ? folderOf(to.path) : folder.suggested);
   };
+  /** The move to the Instrument folder in the home folder, kept on this computer. */
+  const moveToHome = () => {
+    void (async () => {
+      pick.settle(
+        await rpcClient.workspaces.checkPick.call({ path: folder.suggested }),
+        folder.suggested,
+      );
+    })();
+  };
 
   return (
     <section className="space-y-2" {...settingAnchor("instrument-folder")}>
@@ -455,6 +467,16 @@ function InstrumentFolder() {
           path={folder.path}
         />
       </div>
+      {folder.cloud !== undefined && !folder.pinned && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="min-w-0 flex-1 text-sm text-warning-700 dark:text-warning-300">
+            {cloudWorkspaceSentence(folder.cloud)}
+          </p>
+          <Button onClick={moveToHome} size="sm" variant="outline">
+            Move to home folder
+          </Button>
+        </div>
+      )}
       {!folder.pinned && (
         <Button
           className="h-auto px-0 text-muted-foreground"

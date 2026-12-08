@@ -142,6 +142,59 @@ describe("InstrumentFolder", () => {
     expect(await screen.findByText(madeBy)).toBeDefined();
   });
 
+  it("offers to move a folder iCloud syncs to the home folder", async () => {
+    const icloud =
+      "/Users/sam/Library/Mobile Documents/com~apple~CloudDocs/Instrument";
+    data.set("workspaces.folder", {
+      cloud: "icloud-drive",
+      inAppData: false,
+      path: icloud,
+      pinned: false,
+      suggested: "/Users/sam/Instrument",
+    });
+    const checkPick = vi.fn<(input: unknown) => unknown>(() => ({
+      folder: {
+        contents: "new",
+        path: "/Users/sam/Instrument",
+        verdict: { kind: "movable" },
+      },
+    }));
+    calls.set("workspaces.checkPick", checkPick);
+    renderWithProviders(<StorageSection />);
+
+    expect(
+      await screen.findByText(
+        `Your Instrument folder is in iCloud Drive. Syncing can slow ${APP_NAME} down or keep your chats from opening.`,
+      ),
+    ).toBeDefined();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Move to home folder" }),
+    );
+
+    expect(
+      await screen.findByText("Move your Instrument folder?"),
+    ).toBeDefined();
+    expect(checkPick).toHaveBeenCalledWith({ path: "/Users/sam/Instrument" });
+    expect(screen.getByLabelText("sam › Instrument")).toBeDefined();
+  });
+
+  it("warns of a pick in iCloud Drive", async () => {
+    calls.set("workspaces.checkPick", () => ({
+      folder: {
+        contents: "new",
+        path: `${NOTES}/Instrument`,
+        verdict: { cloud: "icloud-drive", kind: "movable" },
+      },
+    }));
+    await pickNotes();
+
+    expect(
+      await screen.findByText(
+        `This is in iCloud Drive. Syncing can slow ${APP_NAME} down or keep your chats from opening.`,
+      ),
+    ).toBeDefined();
+  });
+
   it("won't move into another Instrument folder, and says why", async () => {
     calls.set("workspaces.checkPick", () => ({
       folder: {

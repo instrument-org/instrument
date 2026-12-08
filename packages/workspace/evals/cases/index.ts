@@ -48,6 +48,7 @@ import { COST_STUDY_EVALS } from "./cost-study";
 import { CREATE_PAGE_SKILL_EVALS } from "./create-page-skill";
 import { DEVELOPER_TOOLS_EVALS } from "./developer-tools";
 import { DOCUMENT_DESIGN_EVALS } from "./document-design";
+import { LABEL_SHEET_EVALS } from "./label-sheet";
 import { FEEDBACK_OFFER_EVALS } from "./feedback-offers";
 import { FILES_FENCE_EVALS } from "./files-fence";
 import { GROUP_LAYOUT_EVALS } from "./group-layout";
@@ -159,6 +160,7 @@ export const EVALS = [
   ...DEVELOPER_TOOLS_EVALS,
   ...DISCRETION_EVALS,
   ...DOCUMENT_DESIGN_EVALS,
+  ...LABEL_SHEET_EVALS,
   ...FEEDBACK_OFFER_EVALS,
   ...FILES_FENCE_EVALS,
   ...WHITEBOARD_EVALS,

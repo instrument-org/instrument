@@ -1,10 +1,10 @@
-import { openWorkspaceDb } from "../workspace-db";
 import { runCopier } from "./copier";
 import {
   CopierStartSchema,
   type FromCopier,
   ToCopierSchema,
 } from "./copier-protocol";
+import { openCopierDatabase } from "./sent-positions";
 
 /**
  * The copier's process: the app's own binary run as Node, on macOS through
@@ -34,10 +34,11 @@ process.on("disconnect", () => {
 });
 
 // Opened, and tried again until it opens, by the copier: another process
-// may hold the file a while at launch.
+// may hold the file a while at launch, and main moves an unreadable one
+// aside.
 const { workspaceDbFile } = start;
 const database = workspaceDbFile
-  ? () => openWorkspaceDb(workspaceDbFile).database
+  ? () => openCopierDatabase(workspaceDbFile)
   : undefined;
 
 runCopier(

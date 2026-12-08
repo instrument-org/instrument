@@ -1,7 +1,11 @@
 import { type DatabaseSync } from "node:sqlite";
 
 import { getWorkspaceConfig } from "../workspace-config";
-import { versionMatches, workspaceTables } from "../workspace-db";
+import {
+  openWorkspaceDb,
+  versionMatches,
+  workspaceTables,
+} from "../workspace-db";
 
 /**
  * What the local copy (`records-copy.ts`) keeps about the workspace folder,
@@ -339,4 +343,14 @@ export function rowsInDatabase(
       TAKEN_IN.toValues,
     ),
   };
+}
+
+/**
+ * Opens `workspace.db` in the copier's process. One SQLite cannot read is
+ * left where it is, failing the open, which `rowsInDatabase` tries again:
+ * only main moves it aside and makes it again, and the copier doing the
+ * same could move aside the file main has just made.
+ */
+export function openCopierDatabase(file: string): DatabaseSync {
+  return openWorkspaceDb(file, { moveAside: false }).database;
 }

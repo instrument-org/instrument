@@ -19,6 +19,7 @@ import {
 } from "./copier-protocol";
 import { chatKinds } from "./chat-files";
 import { kindOfDomain } from "./device-files";
+import { openCopierDatabase } from "./sent-positions";
 import { localRecordsLayout } from "./local-layout";
 
 const dir = withTempDir("copier");
@@ -555,6 +556,16 @@ describe("the copier, through main's client", () => {
       behind: true,
     });
     await client.fetched();
+  });
+
+  // Main moves an unreadable workspace.db aside and makes it again; the
+  // copier doing so too could move aside the file main just made.
+  it("leaves an unreadable workspace.db where it is for main to move aside", () => {
+    const file = path.join(machineDir(), "workspace.db");
+    write(file, "not a database, and long enough to be read as one's header");
+
+    expect(() => openCopierDatabase(file)).toThrow();
+    expect(fs.readdirSync(machineDir())).toEqual(["workspace.db"]);
   });
 
   it("starts the copier again when it ends, failing what was asked of the one that ended", async () => {

@@ -58,6 +58,7 @@ import { z } from "zod";
 
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
 import { getWorkspaceFolder } from "./get-workspace-folder";
+import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeFreeze, type Freeze } from "./main-thread-freezes";
 import {
@@ -333,6 +334,7 @@ export function describeProblem({
     `appVersion: ${version}`,
     `platform: ${process.platform} ${process.getSystemVersion()} ${process.arch}`,
     `surface: ${surface}`,
+    ...workspaceCloudLine(),
     ...(ended ? [`ended: ${ended}`] : []),
     ...found,
   ].join("\n");
@@ -411,6 +413,24 @@ function reportRedactor({
     login,
     people,
   });
+}
+
+/** The report's line naming the cloud service that syncs the workspace's folder; none before a workspace is open. */
+function workspaceCloudLine(): string[] {
+  const { workspace } = workspaceCloudField();
+  return workspace === undefined
+    ? []
+    : [`workspaceSyncedBy: ${workspace.syncedBy}`];
+}
+
+/** The cloud service that syncs the workspace's folder, for feedback's about file; none before a workspace is open. */
+function workspaceCloudField(): { workspace?: { syncedBy: string } } {
+  try {
+    return { workspace: { syncedBy: workspaceCloudService() ?? "none" } };
+  } catch {
+    // No workspace open yet, as on a report from setup.
+    return {};
+  }
 }
 
 /**
@@ -1104,6 +1124,7 @@ function diagnosticsItem(
     }),
     locale: app.getLocale(),
     ...(onScreen && { onScreen }),
+    ...workspaceCloudField(),
     os: {
       arch: process.arch,
       platform: process.platform,

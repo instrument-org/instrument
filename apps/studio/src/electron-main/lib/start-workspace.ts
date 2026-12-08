@@ -37,6 +37,7 @@ import { getWorkspaceFolder } from "./get-workspace-folder";
 import { chooseLaunchDeviceId, describeLaunchDevice } from "./launch-device-id";
 import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
+import { logWorkspacePlace } from "./workspace-cloud";
 import { startRun } from "./workspace-run";
 
 let starting: Promise<void> | undefined;
@@ -54,6 +55,7 @@ export function startWorkspace(): Promise<void> {
     // under it.
     const deviceId = await timeBootStep("chooseDeviceId", chooseLaunchDeviceId);
     void describeLaunchDevice(deviceId);
+    void logWorkspacePlace();
     const { actor: workspaceRef, workspaceConfig } = await timeBootStep(
       "createWorkspaceActor",
       () => createWorkspaceActor(deviceId),

@@ -1,12 +1,14 @@
 import { APP_NAME } from "@instrument-org/shared";
 import {
   BrowserWindow,
+  type NativeImage,
   nativeImage,
   type Rectangle,
   screen,
   systemPreferences,
 } from "electron";
 
+import { artworkSquare } from "../browser-view/extension-icon";
 import { readFileOpenIcon } from "../lib/app-protocol";
 import { getMacAppIconUrl } from "../lib/file-open-target";
 import { macAppWindows, macPreventActivation } from "../lib/mac-native";
@@ -69,15 +71,35 @@ export interface StepsWindow {
 let up: StepsWindow | undefined;
 const windows = new Set<BrowserWindow>();
 
-/** The app's icon as a data URL for the card's head, read once at twice the 40px it is drawn at most; empty when it can't be read. */
+/**
+ * An icon as a data URL for the card's head, at twice the 40px it is drawn
+ * at most, without the room around its artwork: a Mac app's icon is drawn
+ * with more of it than this app's, and the two stand side by side.
+ */
+function headIcon(image: NativeImage): string {
+  const { height, width } = image.getSize();
+  const square = artworkSquare(image.toBitmap(), width, height);
+  return (
+    square
+      ? image.crop({
+          height: square.size,
+          width: square.size,
+          x: square.x,
+          y: square.y,
+        })
+      : image
+  )
+    .resize({ height: 80, width: 80 })
+    .toDataURL();
+}
+
+/** The app's icon for the card's head, read once; empty when it can't be read. */
 let appIcon: Promise<string> | undefined;
 function readAppIcon(): Promise<string> {
   appIcon ??= import("../../../resources/icon.png?asset")
     .then((icon) => {
       const image = nativeImage.createFromPath(icon.default);
-      return image.isEmpty()
-        ? ""
-        : image.resize({ height: 80, width: 80 }).toDataURL();
+      return image.isEmpty() ? "" : headIcon(image);
     })
     .catch(() => "");
   return appIcon;
@@ -86,16 +108,14 @@ function readAppIcon(): Promise<string> {
 /** How long the card waits on the icon of the app it stands beside before coming up with this app's alone. */
 const BESIDE_ICON_WAIT_MS = 1000;
 
-/** The icon of the Mac app the card stands beside, as a data URL at the size this app's is read at; undefined where there is none to read. */
+/** The icon of the Mac app the card stands beside, for the card's head; undefined where there is none to read. */
 async function readBesideIcon(bundleId: string): Promise<string | undefined> {
   const url = await getMacAppIconUrl(bundleId).catch(() => null);
   const png = url
     ? await readFileOpenIcon(new URL(url).pathname.slice(1))
     : undefined;
   const image = png && nativeImage.createFromBuffer(png);
-  return image && !image.isEmpty()
-    ? image.resize({ height: 80, width: 80 }).toDataURL()
-    : undefined;
+  return image && !image.isEmpty() ? headIcon(image) : undefined;
 }
 
 /** Whether a window is a steps card, which is never the window a person is left with. */

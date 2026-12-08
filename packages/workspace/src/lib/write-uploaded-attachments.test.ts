@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CHAT_FOLDER_NAMES } from "../constants";
 import { FileUpload } from "../schemas/file-upload";
 import {
+  AbsolutePathSchema,
   type ChatDir,
   ChatDirSchema,
   WorkspaceDirSchema,
@@ -286,6 +287,35 @@ describe("writeUploadedAttachments", () => {
         "utf8",
       ),
     ).resolves.toBe(CONTENT);
+  });
+
+  // An earlier build reads the chat in the workspace folder and its agent
+  // may not reach this computer's local copy, so the path the model is told
+  // is the copy's place there; this build names it at the local copy.
+  it("keeps pasted bytes' path as the workspace folder spells it where chats are kept apart", async () => {
+    const workspaceRoot = path.join(root, "folder");
+    const local = path.join(root, "workspace", "chats");
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      chatsDir: AbsolutePathSchema.parse(local),
+      rootDir: WorkspaceDirSchema.parse(workspaceRoot),
+    });
+
+    const [attached] = await attach([pastedFile("photo.jpg")]);
+
+    expect(attached?.agentPath).toBe(
+      shellPath(
+        path.join(
+          workspaceRoot,
+          ".instrument",
+          "chats",
+          "c",
+          CHAT_FOLDER_NAMES.attachments,
+          messageId,
+          "photo.jpg",
+        ),
+      ),
+    );
   });
 
   it("gives pasted bytes their own name when the message has one of that name", async () => {

@@ -86,7 +86,7 @@ type NoteOptions = {
   sessionId: StoreId.Session;
 } & Pick<
   SessionMessage.ModelNoteOptions,
-  "attachmentsDir" | "shellPath" | "workspaceRoot"
+  "attachmentsDir" | "chatsCopy" | "shellPath" | "workspaceRoot"
 >;
 
 /** Parts the app reads to draw a row, which say nothing of their own. */

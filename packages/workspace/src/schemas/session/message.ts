@@ -417,6 +417,14 @@ export namespace SessionMessage {
   export interface ModelNoteOptions {
     attachmentsDir?: string;
     /**
+     * Where this computer keeps the chats apart from the workspace folder,
+     * as the agent spells each: `folder` is the workspace's `.instrument/chats/`,
+     * which the agent is refused, and `local` the local copy it reads. A
+     * kept path under `folder` (every upload's, so an earlier build's agent
+     * reads it there) is named under `local`.
+     */
+    chatsCopy?: { folder: string; local: string };
+    /**
      * Told each note as it goes onto a user turn, for a reader that shows what
      * the model read of a part. Changes nothing about the messages.
      */
@@ -503,7 +511,13 @@ export namespace SessionMessage {
    */
   export function toUIMessages(
     messages: WithParts[],
-    { attachmentsDir, onNote, shellPath, workspaceRoot }: ModelNoteOptions = {},
+    {
+      attachmentsDir,
+      chatsCopy,
+      onNote,
+      shellPath,
+      workspaceRoot,
+    }: ModelNoteOptions = {},
   ): UIMessage[] {
     const stateNote = stateNotes({ shellPath });
     // A max-steps stop is recorded on the assistant message where the run
@@ -718,6 +732,7 @@ export namespace SessionMessage {
         for (const note of USER_TURN_NOTES) {
           const said = note(message.parts, {
             attachmentsDir,
+            chatsCopy,
             shellPath,
             stateNote,
             workspaceRoot,
@@ -889,7 +904,7 @@ const USER_TURN_NOTES = [
     const attachmentDescriptions = data.files
       .map(
         (file) =>
-          `- \`${neutralizeTags(file.agentPath ?? attachmentPathForModel(file.filePath, options), ["uploaded_files"])}\` (${formatBytes(file.size)})`,
+          `- \`${neutralizeTags(file.agentPath === undefined ? attachmentPathForModel(file.filePath, options) : inLocalCopy(file.agentPath, options), ["uploaded_files"])}\` (${formatBytes(file.size)})`,
       )
       .join("\n");
     const intro = data.picked
@@ -949,6 +964,16 @@ const USER_TURN_NOTES = [
     branchedFromModelNote(data, shellPath),
   ),
 ];
+
+/** A kept path in the workspace folder's chats, named where this computer keeps them (`chatsCopy`). */
+function inLocalCopy(
+  agentPath: string,
+  { chatsCopy }: SessionMessage.ModelNoteOptions,
+): string {
+  return chatsCopy !== undefined && agentPath.startsWith(`${chatsCopy.folder}/`)
+    ? chatsCopy.local + agentPath.slice(chatsCopy.folder.length)
+    : agentPath;
+}
 
 /**
  * A stored attachment path as the model reads it, for a message written

@@ -215,6 +215,9 @@ importers:
       hono:
         specifier: 'catalog:'
         version: 4.13.13
+      image-size:
+        specifier: ^2.0.2
+        version: 2.0.2
       isbinaryfile:
         specifier: ^6.0.0
         version: 6.0.0

@@ -273,7 +273,7 @@ export const finderPlacesWidthAtom = keptAtom<number>(
 export const filesPreviewWidthAtom = keptAtom<number>(
   "view",
   "files-preview-width.v1",
-  440,
+  800,
 );
 
 /**

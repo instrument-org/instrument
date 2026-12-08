@@ -353,6 +353,11 @@ const config: Configuration = {
         from: `native/mac-helper/.build/bridge/${MAC_BRIDGE_FILES.seatbelt}`,
         to: `${PACKAGED_RESOURCES.bin}/${MAC_BRIDGE_FILES.seatbelt}`,
       },
+      // The launcher of the process that copies the workspace's records.
+      {
+        from: `native/mac-helper/.build/bridge/${MAC_BRIDGE_FILES.recordsCopier}`,
+        to: `${PACKAGED_RESOURCES.bin}/${MAC_BRIDGE_FILES.recordsCopier}`,
+      },
       // The notification sounds, at the top of the resources folder, where
       // macOS finds one by its file name.
       ...Object.values(NOTIFICATION_SOUNDS).map((file) => ({

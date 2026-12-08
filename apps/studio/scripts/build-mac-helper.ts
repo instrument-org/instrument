@@ -5,6 +5,9 @@
 // - instrument-seatbelt, which starts every native command the agent runs
 //   under its Seatbelt profile, compiled once per set of rules
 //   (native/mac-helper/seatbelt);
+// - instrument-records-copier, which starts the process that copies a
+//   workspace's records with downloading on read turned off, and asks for a
+//   file's download without reading it (native/mac-helper/records-copier);
 // - instrument-mac, the helper process behind the Calendar, Reminders and
 //   Contacts apps' MCP server (Swift, native/mac-helper/Sources);
 // - instrument-mac.node, the module main loads for what macOS keys to the
@@ -59,6 +62,7 @@ const PRODUCTS = [
   "instrument-mac",
   "instrument-mac.node",
   "instrument-seatbelt",
+  "instrument-records-copier",
   "instrument-keychain-check",
 ];
 
@@ -173,6 +177,24 @@ function build(archs: string[], headersPackage: string) {
       "-lsandbox",
       "-o",
       path.join(outDir, "instrument-seatbelt"),
+    ],
+    { stdio: "inherit" },
+  );
+  // The launcher of the records copier
+  // (local-records/copier-main.ts in the workspace package).
+  execFileSync(
+    "clang",
+    [
+      "-O2",
+      "-Wall",
+      "-fobjc-arc",
+      ...archs.flatMap((arch) => ["-arch", arch]),
+      "-mmacosx-version-min=13.0",
+      "-framework",
+      "Foundation",
+      path.join(helperDir, "records-copier/instrument-records-copier.m"),
+      "-o",
+      path.join(outDir, "instrument-records-copier"),
     ],
     { stdio: "inherit" },
   );

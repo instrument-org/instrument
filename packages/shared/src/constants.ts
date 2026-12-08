@@ -236,6 +236,8 @@ export const MAC_BRIDGE_FILES = {
   helper: "instrument-mac",
   module: "instrument-mac.node",
   seatbelt: "instrument-seatbelt",
+  /** Starts the records copier with downloading on read off (`native/mac-helper/records-copier`). */
+  recordsCopier: "instrument-records-copier",
 } as const;
 /**
  * The helper a Mac build runs at launch, before anything reads the

@@ -10,19 +10,42 @@ name: Prepare
 runs:
   steps:
     - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
-    # pnpm-workspace.yaml included so allowBuilds/ignoredOptionalDependencies
-    # changes bust the cache (setup-node only hashes pnpm-lock.yaml by default).
     - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
       with:
-        cache: pnpm
-        cache-dependency-path: |
-          pnpm-lock.yaml
-          pnpm-workspace.yaml
         node-version: "24"
+    - name: find-pnpm-store
+      run: echo "CACHE_PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      shell: bash
+    # Saved only on main; see setup-binary-caches. pnpm-workspace.yaml is in
+    # the key so allowBuilds/ignoredOptionalDependencies changes bust it. A
+    # store from an older lockfile still has most of the packages, so pnpm
+    # fetches only the difference.
+    - if: github.ref == 'refs/heads/main'
+      name: cache-pnpm-store
+      uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+        path: ${{ env.CACHE_PNPM_STORE }}
+        restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+    - if: github.ref != 'refs/heads/main'
+      name: cache-pnpm-store
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+        path: ${{ env.CACHE_PNPM_STORE }}
+        restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+    # Windows paths, since Node reads Git Bash's /c/Users/... as a folder on
+    # the current drive.
     - name: set-cache-dirs
       run: |
-        mkdir -p "$HOME/.cache/dugite"
-        echo "DUGITE_CACHE_DIR=$HOME/.cache/dugite" >> "$GITHUB_ENV"
+        cache_home="$HOME/.cache"
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          cache_home="$(cygpath -m "$HOME")/.cache"
+        fi
+        mkdir -p "$cache_home/dugite" "$cache_home/electron"
+        echo "DUGITE_CACHE_DIR=$cache_home/dugite" >> "$GITHUB_ENV"
+        echo "electron_config_cache=$cache_home/electron" >> "$GITHUB_ENV"
+        echo "ELECTRON_CACHE=$cache_home/electron" >> "$GITHUB_ENV"
         if [ "$RUNNER_OS" = "Windows" ]; then
           echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
           echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -52,6 +75,12 @@ runs:
             exit 1
           fi
         done
+      shell: bash
+    # A store restored from an older lockfile keeps packages nothing uses
+    # now; dropped before main saves it, so the cache does not grow forever.
+    - if: github.ref == 'refs/heads/main'
+      name: prune-pnpm-store
+      run: pnpm store prune
       shell: bash
     - name: verify-electron-install
       run: pnpm --filter @instrument-org/studio exec install-electron

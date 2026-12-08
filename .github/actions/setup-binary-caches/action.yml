@@ -1,32 +1,95 @@
-description: "Cache large binary downloads (electron, dugite, ffmpeg, uutils) to skip re-downloading on repeated runs"
+description: "Cache large binary downloads (electron, dugite, ffmpeg, uutils) and the built Mac bridge to skip redoing them on repeated runs"
 name: "Setup binary caches"
+
+# Every cache here and in prepare is saved only on main, and only restored
+# anywhere else. A cache saved on a tag or a pull request can be read back only
+# by later runs of that same ref, which for a tag means never, yet it counts
+# against the repository's cache limit and pushes out main's, which every ref
+# reads. Each is a pair of steps rather than one local action taking the key
+# and path as inputs, because actions/cache's save runs as a post step, and a
+# post step inside a composite action cannot read that action's inputs.
+
 runs:
   steps:
-    - name: Cache electron binary
+    # Keyed on the Electron version the lockfile resolves, so a change
+    # elsewhere in the lockfile or a version bump of the app keeps the hit.
+    # Read through env, which the post step that saves can see.
+    - name: Read the Electron version
+      run: echo "CACHE_ELECTRON_VERSION=$(grep -m1 -oE '^  electron@[0-9][^:(]*' pnpm-lock.yaml | cut -d@ -f2)" >> "$GITHUB_ENV"
+      shell: bash
+
+    # prepare points electron's own installer and electron-builder here
+    # (electron_config_cache, ELECTRON_CACHE), which on macOS and Windows
+    # would otherwise download into a folder of their own.
+    - if: github.ref == 'refs/heads/main'
+      name: Cache electron binary
       uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
       with:
-        key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'apps/studio/package.json') }}
+        key: electron-${{ runner.os }}-${{ runner.arch }}-${{ env.CACHE_ELECTRON_VERSION }}
+        path: ~/.cache/electron/
+    - if: github.ref != 'refs/heads/main'
+      name: Cache electron binary
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: electron-${{ runner.os }}-${{ runner.arch }}-${{ env.CACHE_ELECTRON_VERSION }}
         path: ~/.cache/electron/
 
-    - name: Cache dugite git binary
+    - if: github.ref == 'refs/heads/main'
+      name: Cache dugite git binary
       uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: dugite-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        path: ~/.cache/dugite/
+    - if: github.ref != 'refs/heads/main'
+      name: Cache dugite git binary
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
       with:
         key: dugite-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
         path: ~/.cache/dugite/
 
     # download-ffmpeg.ts pins every archive by sha256 and skips when the
     # vendored folder's marker matches, so the folder itself is the cache.
-    - name: Cache ffmpeg/ffprobe binaries
+    - if: github.ref == 'refs/heads/main'
+      name: Cache ffmpeg/ffprobe binaries
       uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/electron-builder/ffmpeg-release.ts') }}
+        path: apps/studio/resources/ffmpeg
+    - if: github.ref != 'refs/heads/main'
+      name: Cache ffmpeg/ffprobe binaries
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
       with:
         key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/electron-builder/ffmpeg-release.ts') }}
         path: apps/studio/resources/ffmpeg
 
     # download-uutils.ts pins every archive by sha256 and skips when the
     # vendored folder's marker matches, so the folder itself is the cache.
-    - name: Cache uutils binaries
+    - if: github.ref == 'refs/heads/main'
+      name: Cache uutils binaries
       uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
       with:
         key: uutils-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-uutils.ts') }}
         path: apps/studio/resources/uutils
+    - if: github.ref != 'refs/heads/main'
+      name: Cache uutils binaries
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: uutils-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-uutils.ts') }}
+        path: apps/studio/resources/uutils
+
+    # The Mac bridge's built products. build-mac-helper.ts skips the build
+    # when their fingerprint matches what they would be built from, toolchain
+    # included, so a stale restore only costs the build it would have run.
+    - if: runner.os == 'macOS' && github.ref == 'refs/heads/main'
+      name: Cache Mac bridge
+      uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: mac-helper-${{ runner.arch }}-${{ hashFiles('apps/studio/native/mac-helper/**', '!apps/studio/native/mac-helper/.build/**', 'apps/studio/scripts/build-mac-helper.ts') }}
+        path: apps/studio/native/mac-helper/.build/bridge
+    - if: runner.os == 'macOS' && github.ref != 'refs/heads/main'
+      name: Cache Mac bridge
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: mac-helper-${{ runner.arch }}-${{ hashFiles('apps/studio/native/mac-helper/**', '!apps/studio/native/mac-helper/.build/**', 'apps/studio/scripts/build-mac-helper.ts') }}
+        path: apps/studio/native/mac-helper/.build/bridge
   using: "composite"

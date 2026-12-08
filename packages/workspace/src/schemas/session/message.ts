@@ -23,6 +23,7 @@ import { appEventModelNote } from "../../model-text/notes/app-event-model-text";
 import { tabGroupModelNote } from "../../model-text/notes/group-layout-model-text";
 import { permissionAnswerModelNote } from "../../model-text/notes/permission-answer-model-text";
 import { projectMentionsModelNote } from "../../model-text/notes/project-model-text";
+import { printAnswerModelNote } from "../../model-text/notes/print-answer-model-text";
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
 import { signedInModelNote } from "../../model-text/notes/signed-in-model-text";
@@ -959,6 +960,7 @@ const USER_TURN_NOTES = [
   noted("appEvent", ({ data }) => appEventModelNote(data)),
   noted("permissionAnswer", ({ data }) => permissionAnswerModelNote(data)),
   noted("pageTakeover", ({ data }) => pageTakeoverModelNote(data)),
+  noted("printAnswer", ({ data }) => printAnswerModelNote(data)),
   noted("questionAnswer", ({ data }) => questionAnswerModelNote(data)),
   noted("messageSend", ({ data }) => messageSendModelNote(data)),
   noted("signedIn", ({ data }) => signedInModelNote(data)),

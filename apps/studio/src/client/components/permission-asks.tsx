@@ -33,6 +33,7 @@ import { ShieldSlashIcon } from "@phosphor-icons/react/ShieldSlash";
 import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 
 import { ButtonRow } from "./button-row";
+import { PrintAskCard } from "./print-ask-card";
 import { BashCommandPreview } from "./message-part/bash-command-section";
 import { ComposerDock } from "./composer-dock";
 import { CopyButton } from "./copy-button";
@@ -65,14 +66,18 @@ function useAskTargetName(
 
 type Ask = Exclude<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
-  { kind: "pick" | "question" | "sign-in" }
+  { kind: "pick" | "print" | "question" | "sign-in" }
 >;
 type PickAsk = Extract<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
   { kind: "pick" }
 >;
-/** A card the dock draws: a permission card, or one asking the person to choose files. */
-type DockAsk = Ask | PickAsk;
+type PrintAsk = Extract<
+  NonNullable<ReturnType<typeof useChatAsks>>[number],
+  { kind: "print" }
+>;
+/** A card the dock draws: a permission card, one asking the person to choose files, or one to print. */
+type DockAsk = Ask | PickAsk | PrintAsk;
 
 /**
  * What a card sends once the person chose files on it: the files, and the
@@ -92,16 +97,18 @@ function useChatAsks(chatId: ChatId) {
   ).data;
 }
 
-/** The chat's open permission cards and cards asking to choose files; its questions and sign-ins are drawn apart. */
+/** The chat's open permission, pick and print cards; its questions and sign-ins are drawn apart. */
 function useAsks(chatId: ChatId) {
   return useChatAsks(chatId)?.filter(
     (ask): ask is DockAsk => ask.kind !== "question" && ask.kind !== "sign-in",
   );
 }
 
-/** Whether this device can answer a card: a card asking to choose files only on its own computer. */
+/** Whether this device can answer a card: one asking to choose files or to print only on its own computer. */
 function answerableHere(ask: DockAsk): boolean {
-  return ask.kind === "pick" ? ask.here : ask.answerable;
+  return ask.kind === "pick" || ask.kind === "print"
+    ? ask.here
+    : ask.answerable;
 }
 
 const onAnswerError = {
@@ -182,7 +189,20 @@ export function PermissionAsksFoot({
             {waiting > 0 ? (
               <div className="absolute inset-x-3 bottom-1 h-6 rounded-b-2xl border border-border bg-card shadow-xs" />
             ) : null}
-            {first.kind === "pick" ? (
+            {first.kind === "print" ? (
+              <PrintAskCard
+                ask={first}
+                chatId={chatId}
+                key={first.id}
+                stackControls={
+                  stack.length > 1 ? (
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {`1 of ${stack.length}`}
+                    </span>
+                  ) : null
+                }
+              />
+            ) : first.kind === "pick" ? (
               <PickAskCard
                 ask={first}
                 chatId={chatId}

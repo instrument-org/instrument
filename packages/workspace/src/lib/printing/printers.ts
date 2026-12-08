@@ -186,3 +186,8 @@ export async function sendToPrinter(
   }
   return id;
 }
+
+/** Cancels a job with `cancel`, by the id `lp` answered. */
+export async function cancelJob(job: string): Promise<void> {
+  await run("/usr/bin/cancel", [job]);
+}

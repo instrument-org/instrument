@@ -3,17 +3,21 @@ import path from "node:path";
 import { z } from "zod";
 
 import { PRINTERS_COMMAND } from "../../model-text/commands/printers-command";
-import { type Box, type Paper, type Sides } from "../printing/cups";
-import { fitToPrintableArea, pageSizes } from "../printing/fit-printable-area";
+import { ABOVE_REPLY_BOX } from "../screen-words";
+import { recordPrint } from "../chat/asks";
 import {
-  describePrinter,
-  listPrinters,
-  type PrinterDetail,
-  printJobs,
-  sendToPrinter,
-} from "../printing/printers";
+  inches,
+  pickedPages,
+  prepare,
+  printing,
+  printingBridge,
+  settingsLine,
+  sizeName,
+  SLACK,
+} from "../printing/prepare";
+import { describePrinter, listPrinters, printJobs } from "../printing/printers";
+import { recordRaisedAsk } from "../shell-commands/raised-asks";
 import { workDir } from "../work-dir";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import { type CapabilityContext, defineCapability, type Where } from "./define";
 
 const NAME = PRINTERS_COMMAND.name;
@@ -26,12 +30,6 @@ const WHERE: Where = {
 
 /** Pictures of the pages, at a size a model reads a label's text at. */
 const PREVIEW_DPI = 100;
-
-/** Points per inch, for saying margins as a person measures them. */
-const POINTS = 72;
-
-/** Half a millimeter, the slack a page size or a margin is compared with. */
-const SLACK = 1.42;
 
 const PrinterField = z
   .string()
@@ -71,206 +69,10 @@ const JobFields = {
 };
 
 const JobInput = z.object(JobFields);
-type JobOptions = z.output<typeof JobInput>;
-
-/** The PDF a job sends, built the same way for a preview and a print. */
-interface PreparedJob {
-  fitted: boolean;
-  margins?: Box;
-  notes: string[];
-  paper?: Paper;
-  pdf: Uint8Array;
-  printer: PrinterDetail;
-  /** The page sizes of the file as given, before any cut. */
-  sizes: { height: number; width: number }[];
-}
-
-/**
- * The app's side of printing, where the config has it: the bash worker's
- * config leaves it out (the `instrument` command runs on the main thread,
- * where it is), and reading a key the worker's config lacks throws.
- */
-function printingBridge() {
-  if (!hasWorkspaceConfig()) {
-    return undefined;
-  }
-  const config = getWorkspaceConfig();
-  return "printing" in config ? config.printing : undefined;
-}
-
-function printing() {
-  const bridge = printingBridge();
-  if (!bridge) {
-    throw new Error(`${NAME} needs the app.`);
-  }
-  return bridge;
-}
-
-function inches(points: number): string {
-  return `${(points / POINTS).toFixed(2)} in`;
-}
-
-function sizeName(size: { height: number; width: number }): string {
-  return `${inches(size.width)} × ${inches(size.height)}`;
-}
-
-function sameSize(
-  a: { height: number; width: number },
-  b: { height: number; width: number },
-): boolean {
-  return (
-    Math.abs(a.width - b.width) <= SLACK &&
-    Math.abs(a.height - b.height) <= SLACK
-  );
-}
-
-async function prepare(
-  options: JobOptions,
-  ctx: CapabilityContext,
-): Promise<PreparedJob> {
-  const file = await ctx.readableFile(options.file);
-  const extension = path.extname(file).toLowerCase();
-  const source =
-    extension === ".pdf"
-      ? new Uint8Array(await fs.readFile(file))
-      : extension === ".html" || extension === ".htm"
-        ? await printing().pdfOfPage(file)
-        : undefined;
-  if (!source) {
-    throw new Error(
-      `${options.file}: ${NAME} prints a PDF or an HTML page. Make one from it first.`,
-    );
-  }
-  const printer = await describePrinter(options.printer);
-  const notes: string[] = [];
-  const paperName = options.paper ?? printer.defaultPaper;
-  const paper =
-    printer.papers.find(
-      (each) => each.name.toLowerCase() === paperName?.toLowerCase(),
-    ) ?? (options.paper ? undefined : printer.papers[0]);
-  if (options.paper && !paper && printer.papers.length > 0) {
-    throw new Error(
-      `${printer.label} has no paper named ${options.paper}; it has ${printer.papers.map((each) => each.name).join(", ")}.`,
-    );
-  }
-  const sizes = pageSizes(source);
-  const allPaperSized =
-    paper !== undefined &&
-    sizes.length > 0 &&
-    sizes.every((size) => sameSize(size, paper));
-  if (paper && sizes.length > 0 && !allPaperSized) {
-    const odd = sizes.find((size) => !sameSize(size, paper));
-    if (odd) {
-      notes.push(
-        `a page is ${sizeName(odd)}, not ${paper.name} (${sizeName(paper)}): the printer scales it to fit, so nothing on it prints at true size.`,
-      );
-    }
-  }
-  const area = paper?.printable;
-  const wantsFit =
-    options.fit ?? (allPaperSized && area ? "printable-area" : "none");
-  let pdf = source;
-  let fitted = false;
-  if (wantsFit === "printable-area") {
-    if (area) {
-      try {
-        pdf = fitToPrintableArea(source, area);
-        fitted = true;
-      } catch (error) {
-        notes.push(
-          `couldn't cut the pages to the printable area (${error instanceof Error ? error.message : String(error)}), so the printer shrinks them slightly to fit.`,
-        );
-      }
-    } else {
-      notes.push(
-        `${printer.label} doesn't say what part of the paper it prints on, so the page goes whole and the printer may shrink it slightly.`,
-      );
-    }
-  }
-  const margins =
-    paper?.printable === undefined
-      ? undefined
-      : {
-          bottom: paper.printable.bottom,
-          left: paper.printable.left,
-          right: paper.width - paper.printable.right,
-          top: paper.height - paper.printable.top,
-        };
-  if (fitted && margins) {
-    notes.push(
-      `pages cut to what ${printer.label} prints on (${inches(margins.left)} left, ${inches(margins.top)} top, ${inches(margins.right)} right, ${inches(margins.bottom)} bottom), so they print at true size; anything in those margins doesn't print.`,
-    );
-  } else if (paper?.printable && wantsFit === "none") {
-    const scale = Math.min(
-      (paper.printable.right - paper.printable.left) / paper.width,
-      (paper.printable.top - paper.printable.bottom) / paper.height,
-    );
-    notes.push(
-      `sent whole: ${printer.label} shrinks each page to about ${Math.round(scale * 1000) / 10}% to fit what it prints on.`,
-    );
-  }
-  if (
-    !options.sides &&
-    printer.defaultSides &&
-    printer.defaultSides !== "one"
-  ) {
-    notes.push(
-      `${printer.label} prints two-sided unless told otherwise; --sides one prints one side only.`,
-    );
-  }
-  if (
-    options.sides &&
-    options.sides !== "one" &&
-    !printer.sides.includes(options.sides)
-  ) {
-    notes.push(`${printer.label} can't print two-sided.`);
-  }
-  if (printer.state === "stopped" || !printer.accepting) {
-    notes.push(
-      `${printer.label} is stopped${printer.detail ? `: ${printer.detail}` : ""}.`,
-    );
-  }
-  if (printer.reasons.length > 0) {
-    notes.push(`${printer.label} reports ${printer.reasons.join(", ")}.`);
-  }
-  return {
-    fitted,
-    ...(margins ? { margins } : {}),
-    notes,
-    ...(paper ? { paper } : {}),
-    pdf,
-    printer,
-    sizes,
-  };
-}
-
-/** The pages a `--pages` range picks, 1-based, out of `count`. */
-function pickedPages(pages: string | undefined, count: number): Set<number> {
-  if (!pages) {
-    return new Set(Array.from({ length: count }, (_, index) => index + 1));
-  }
-  const picked = new Set<number>();
-  for (const part of pages.split(",")) {
-    const [from = 0, to = from] = part.split("-").map(Number);
-    for (let page = from; page <= Math.min(to, count); page++) picked.add(page);
-  }
-  return picked;
-}
 
 /** The folder a chat's print previews go in, in its work folder. */
 function previewFolder(ctx: CapabilityContext): string {
   return path.join(workDir(ctx.chatId), "print-preview");
-}
-
-function settingsLine(prepared: PreparedJob, options: JobOptions): string {
-  const sides = options.sides ?? prepared.printer.defaultSides ?? "one";
-  return [
-    prepared.printer.label,
-    prepared.paper?.name ?? "paper unknown",
-    `${options.copies} ${options.copies === 1 ? "copy" : "copies"}`,
-    sides === "one" ? "one-sided" : `two-sided (${sides} edge)`,
-    prepared.fitted ? "true size" : "scaled to fit",
-  ].join(" · ");
 }
 
 const PrinterLine = z.object({
@@ -411,7 +213,10 @@ export const printersPreview = defineCapability({
   name: "printers.preview",
   output: Previewed,
   async run(options, ctx) {
-    const prepared = await prepare(options, ctx);
+    const prepared = await prepare(
+      options,
+      await ctx.readableFile(options.file),
+    );
     const pictures = await printing().pagePictures(prepared.pdf, PREVIEW_DPI);
     const folder = previewFolder(ctx);
     await fs.rm(folder, { force: true, recursive: true });
@@ -514,42 +319,35 @@ export const printersPreview = defineCapability({
 export const printersPrint = defineCapability({
   input: JobInput,
   name: "printers.print",
-  output: z.object({
-    job: z.string(),
-    notes: z.array(z.string()),
-    settings: z.string(),
-  }),
+  output: z.string(),
   async run(options, ctx) {
-    const prepared = await prepare(options, ctx);
-    const folder = previewFolder(ctx);
-    await fs.mkdir(folder, { recursive: true });
-    const pdf = path.join(folder, "printed.pdf");
-    await fs.writeFile(pdf, prepared.pdf);
-    const job = await sendToPrinter(pdf, {
-      copies: options.copies,
-      ...(options.pages ? { pages: options.pages } : {}),
-      ...(prepared.paper ? { paper: prepared.paper.name } : {}),
-      printer: prepared.printer.name,
-      ...(options.sides ? { sides: options.sides satisfies Sides } : {}),
+    const file = await ctx.readableFile(options.file);
+    // Made now, so a file that can't print says so to the agent rather than on the card.
+    const prepared = await prepare(options, file);
+    const askId = await recordPrint(ctx.asker, {
+      file,
+      pageCount: prepared.sizes.length,
+      settings: {
+        copies: options.copies,
+        ...(options.fit ? { fit: options.fit } : {}),
+        ...(options.pages ? { pages: options.pages } : {}),
+        ...(prepared.paper ? { paper: prepared.paper.name } : {}),
+        printer: prepared.printer.name,
+        ...(options.sides ? { sides: options.sides } : {}),
+      },
     });
-    return {
-      job,
-      notes: prepared.notes,
-      settings: settingsLine(prepared, options),
-    };
+    recordRaisedAsk(askId);
+    return [
+      `Nothing printed yet. The user now sees a print card ${ABOVE_REPLY_BOX} with a picture of each page and these settings: ${settingsLine(prepared, options)}. They can change them there, then Print or Don't print. Your turn ends here; their answer wakes you with what printed.`,
+      ...prepared.notes.map((note) => `  ${note}`),
+    ].join("\n");
   },
   summary:
-    "Prints a PDF or HTML page with the same settings preview takes, and answers the job; preview it first. Only when the user asked for paper.",
+    "Puts up a card for the user to print a PDF or HTML page with the same settings preview takes; preview it first. The user presses Print on the card, your turn ends, and their answer wakes you. Only when the user asked for paper.",
   surfaces: {
     cli: { help: "", positional: ["file"], words: ["printers", "print"] },
-    script: { positional: ["file"] },
   },
-  text: (printed) =>
-    [
-      `sent: ${printed.job} · ${printed.settings}`,
-      ...printed.notes.map((note) => `  ${note}`),
-      `${NAME} jobs says when it has printed.`,
-    ].join("\n"),
+  text: (said) => said,
   where: {
     ...WHERE,
     roleRefusal:

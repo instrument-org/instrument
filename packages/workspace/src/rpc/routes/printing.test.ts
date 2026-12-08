@@ -1,0 +1,195 @@
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { call } from "@orpc/server";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { setChatModel } from "../../lib/chat-settings";
+import { recordPrint } from "../../lib/chat/asks";
+import { openAsks } from "../../lib/chat/open-asks";
+import { sessionOfChat } from "../../lib/record-folders";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../../lib/workspace-config";
+import { type WorkspaceActorRef } from "../../machines/workspace";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { type SessionMessage } from "../../schemas/session/message";
+import { StoreId } from "../../schemas/store-id";
+import { chatFor } from "../../test/helpers/chat-record";
+import { printing } from "./printing";
+
+// What the printer does with a job, which a test sets: no paper is sent.
+const printer = vi.hoisted(() => ({
+  sendFails: undefined as string | undefined,
+  sent: [] as { copies: number; pages?: string; sides?: string }[],
+}));
+vi.mock(import("../../lib/printing/print-job"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  jobDone: () => Promise.resolve("printed" as const),
+  sendPrint: (_chatId, _askId, _file, settings) => {
+    if (printer.sendFails) {
+      return Promise.reject(new Error(printer.sendFails));
+    }
+    printer.sent.push(settings);
+    return Promise.resolve({
+      id: "Office_Laser-12",
+      line: "Office Laser · Letter · 1 copy · two-sided (long edge) · true size",
+      printerLabel: "Office Laser",
+    });
+  },
+}));
+
+vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchModel: () => Promise.resolve({ ok: true, value: {} } as never),
+}));
+
+beforeEach(() => {
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "printing-route-"));
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    rootDir: WorkspaceDirSchema.parse(rootDir),
+    workspaceMachineDir: AbsolutePathSchema.parse(`${rootDir}-machine`),
+  });
+  printer.sendFails = undefined;
+  printer.sent = [];
+});
+
+describe("the print card", () => {
+  const sent: {
+    type: string;
+    value: { message?: SessionMessage.UserWithParts; sessionId?: string };
+  }[] = [];
+  const context = () => ({
+    workspaceConfig: getWorkspaceConfig(),
+    // A wake reads only `send`, which hands a session its note.
+    workspaceRef: {
+      send: (event: (typeof sent)[number]) => {
+        sent.push(event);
+      },
+    } as unknown as WorkspaceActorRef,
+  });
+
+  /** The print answers the chat's session was woken with since the `before`th event. */
+  function printAnswersSince(before: number) {
+    return sent
+      .slice(before)
+      .filter((event) => event.type === "addMessage")
+      .flatMap((event) =>
+        (event.value.message?.parts ?? []).flatMap((part) =>
+          part.type === "data-printAnswer" ? [part.data] : [],
+        ),
+      );
+  }
+
+  async function chatWithCard() {
+    const chatId = await chatFor(StoreId.newSessionId());
+    const written = await setChatModel(
+      chatId,
+      AIGatewayModelURI.Schema.parse(
+        "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
+      ),
+    );
+    if (written.isErr()) {
+      throw written.error;
+    }
+    const own = sessionOfChat(chatId);
+    if (!own) {
+      throw new Error("expected the chat's session");
+    }
+    const askId = await recordPrint(
+      { chatId, sessionId: own },
+      {
+        file: "/work/labels.pdf",
+        pageCount: 3,
+        settings: { copies: 1, pages: "1-2", printer: "Office_Laser" },
+      },
+    );
+    return { askId, chatId };
+  }
+
+  it("prints with what the person changed and tells the agent so", async () => {
+    const { askId, chatId } = await chatWithCard();
+    const before = sent.length;
+
+    await call(
+      printing.answer,
+      {
+        askId,
+        decision: "print",
+        id: chatId,
+        settings: {
+          copies: 1,
+          pages: "1-3",
+          printer: "Office_Laser",
+          sides: "long",
+        },
+      },
+      { context: context() },
+    );
+
+    await vi.waitFor(() => {
+      expect(printAnswersSince(before)).toHaveLength(1);
+    });
+    expect(printer.sent).toEqual([
+      { copies: 1, pages: "1-3", printer: "Office_Laser", sides: "long" },
+    ]);
+    expect(printAnswersSince(before)[0]).toEqual({
+      ask: askId,
+      changed: ["pages 1-3", "two-sided"],
+      file: "/work/labels.pdf",
+      job: "Office_Laser-12",
+      result: "printed",
+      settings:
+        "Office Laser · Letter · 1 copy · two-sided (long edge) · true size",
+    });
+    expect(await openAsks(chatId)).toEqual([]);
+  });
+
+  it("sends nothing on Don’t print", async () => {
+    const { askId, chatId } = await chatWithCard();
+    const before = sent.length;
+
+    await call(
+      printing.answer,
+      { askId, decision: "declined", id: chatId },
+      { context: context() },
+    );
+
+    await vi.waitFor(() => {
+      expect(printAnswersSince(before)).toHaveLength(1);
+    });
+    expect(printer.sent).toEqual([]);
+    expect(printAnswersSince(before)[0]?.result).toBe("declined");
+  });
+
+  it("keeps the card up, saying why, when the job can't be sent", async () => {
+    const { askId, chatId } = await chatWithCard();
+    printer.sendFails = "Office Laser is not accepting jobs";
+
+    await call(
+      printing.answer,
+      { askId, decision: "print", id: chatId },
+      { context: context() },
+    );
+
+    await vi.waitFor(async () => {
+      const [card] = await openAsks(chatId);
+      expect(card?.kind === "print" ? card.failed : undefined).toEqual({
+        message: "Office Laser is not accepting jobs",
+      });
+    });
+    // Answerable again: a second Print is taken.
+    printer.sendFails = undefined;
+    await call(
+      printing.answer,
+      { askId, decision: "print", id: chatId },
+      { context: context() },
+    );
+    await vi.waitFor(async () => {
+      expect(await openAsks(chatId)).toEqual([]);
+    });
+  });
+});

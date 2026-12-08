@@ -422,7 +422,9 @@ describe("session.stop", () => {
             ? ask.question
             : ask.kind === "sign-in" || ask.kind === "pick"
               ? ask.partId
-              : ask.target,
+              : ask.kind === "print"
+                ? ask.file
+                : ask.target,
       })),
     ).toMatchInlineSnapshot(`
       [

@@ -1,6 +1,6 @@
 # Plan: the agent prints for the person
 
-Status: open. Prototyping: paper tests show a page sized to the printer's printable area prints at true size, and the agent lays out label sheets exactly from an old Word file and a product name; the loop without a card and a real Windows printer are still to prove. The card is wireframed (two shapes, choice parked). What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
+Status: open. Steps 1 to 4 are built on macOS: `printers print` puts up a print card (page strip, printer, pages, copies and sides set in place, Print, Don’t print, Options…) and the agent hears what printed. A choice between versions on the card and Windows (step 5) are still to build. What it builds on has landed: Print… and ⌘P print a PDF or picture from its file tab through a window no one sees (`apps/studio/src/electron-main/lib/print-file.ts`, 7139b62bc).
 
 ## What this is for
 
@@ -15,8 +15,9 @@ A planned print behind a card:
 1. The agent learns the printers and what each can do (`printers list`, `printers show`).
 2. It previews the job with the settings it chose (`printers preview`) and looks at the pages, as it reads a screenshot in the browser.
 3. It asks to print (`printers print`), which puts up a card and ends the turn, as every card does (exit code 2 from a capability command).
-4. The card shows a page picture and one line of settings, with **Print** and **Options…**. Print sends the job with no dialog; Options… opens the system print dialog.
-5. On its next turn the agent can read how the job went (`printers jobs`).
+4. The card shows every page, dimming those left out, and the printer, pages, copies and sides as controls the person can change, with **Print**, **Don’t print** and **Options…**. Print sends the job with no dialog; Options… opens the system print dialog on the same PDF.
+5. The card follows the job (printing, Cancel Printing, a stuck printer's reason) and folds to one line; the agent is woken with what printed and any setting the person changed.
+6. On a later turn the agent can read how other jobs went (`printers jobs`).
 
 Ruled out:
 
@@ -100,7 +101,7 @@ The prototype goes first, each step able to stop the work:
 1. Paper geometry (done on macOS): exact sizes on paper via a page sized to the printable area.
 2. The agent builds a layout (done): the `label-sheet-avery-5160` eval gives it last year's labels as a Word 97 file and the product's name. On Claude Haiku 5.5, every run so far put every address inside a true 5160 label on the 5160 pitch, so the app needs no label templates. Its layouts are built on the whole Letter page; sizing them to the printable area is the `printers` commands' job.
 3. The loop without a card: `printers` commands behind a developer flag; the agent previews, reads the page pictures, fixes its own mistakes, and prints when told to in the chat.
-4. The card and a choice between versions; a plain-paper test page before label stock.
+4. The card and a choice between versions; a plain-paper test page before label stock. The card is built (no choice between versions yet): it shows every page, dims those left out, sets printer, pages, copies and sides in place, follows the job until it prints, and tells the agent what changed on it.
 5. Windows: a real printer's printable area through .NET, and whether its driver fits pages the way macOS's print system does. Electron's own geometry there is checked.
 
 Then the build:
@@ -115,6 +116,5 @@ Then the build:
 ## Open questions
 
 - Whether the system dialog that Options… opens comes up with the agent's printer and settings already set. Chromium may open it on its own defaults, which would make Options… a fresh start.
-- Whether Print on the card prints at once or the card is the confirmation for a print the agent already chose. The plan assumes the card is the confirmation.
 - On a printer that truly honors no scaling, whether a page smaller than the paper is centered or placed at a corner. Centered prints true; a corner shifts everything by the unprintable margin. Needs a second printer.
 - Formats the app draws itself (Word, PowerPoint, Excel, CSV, Markdown) have nothing of Chromium's to print yet; printing them means printing what the viewer drew, a separate piece of work.

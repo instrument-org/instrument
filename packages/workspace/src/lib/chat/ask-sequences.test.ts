@@ -66,6 +66,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
       "question" as const,
       "sign-in" as const,
       "pick" as const,
+      "print" as const,
     ),
     newSet: fc.boolean(),
     t: fc.constant("raise" as const),
@@ -200,6 +201,16 @@ class World {
       this.asks.push({ ...base, kind, on: "folder", target: `/f/${base.id}` });
       return;
     }
+    if (kind === "print") {
+      this.asks.push({
+        ...base,
+        file: `/f/${base.id}.pdf`,
+        kind,
+        pageCount: 1,
+        settings: { copies: 1, printer: "Office_Laser" },
+      });
+      return;
+    }
     const messageId = StoreId.newMessageId();
     if (kind === "question") {
       const set = newSet || this.lastSet === undefined ? base.id : this.lastSet;
@@ -260,6 +271,12 @@ class World {
           replies: [action.yes ? { picked: ["A"] } : { skipped: true }],
         },
         kind: "question",
+      };
+    } else if (ask.kind === "print") {
+      given = {
+        decision: action.yes ? "print" : "declined",
+        kind: "print",
+        settings: ask.settings,
       };
     } else {
       given = { decision: "declined", kind: "sign-in" };

@@ -1317,7 +1317,9 @@ describe("permissions.answer", () => {
       await owner().catchUp(chatId);
       const [given] = await openAsks(chatId);
       const taken =
-        given?.kind === "question" || given?.kind === "pick"
+        given?.kind === "question" ||
+        given?.kind === "pick" ||
+        given?.kind === "print"
           ? undefined
           : given?.answered?.taken;
       expect(taken).toBe(false);

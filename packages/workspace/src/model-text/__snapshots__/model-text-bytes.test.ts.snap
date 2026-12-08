@@ -3025,6 +3025,21 @@ The person allowed the folder /work in this chat. Run again what needed it.
 ]
 `;
 
+exports[`the notes a stored data part renders > printAnswer 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-printAnswer",
+    "</user_message>",
+    "
+<instrument-system-note>
+The user pressed Print: /work/labels.pdf printed (Office Laser · Letter · 1 copy · one-sided · true size). Tell them what came out.
+</instrument-system-note>",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > project 1`] = `
 [
   [

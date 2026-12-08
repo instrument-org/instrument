@@ -34,6 +34,7 @@ export namespace SessionMessageDataPart {
     "folderChanges",
     "permissionAnswer",
     "pageTakeover",
+    "printAnswer",
     "questionAnswer",
     "attachments",
     "backgroundProcesses",
@@ -238,6 +239,8 @@ export namespace SessionMessageDataPart {
     // Take over draws the paused line with Continue; Continue draws nothing.
     pageTakeover: { author: "app", cadence: "event", shown: "always" },
     permissionAnswer: { author: "app", cadence: "event", shown: "always" },
+    // The line the print card folds to once it is answered.
+    printAnswer: { author: "app", cadence: "event", shown: "always" },
     project: { author: "any", cadence: "state", shown: "dev" },
     // The card the question was asked on shows the answer.
     questionAnswer: { author: "app", cadence: "event", shown: "hidden" },
@@ -1586,6 +1589,30 @@ export namespace SessionMessageDataPart {
   >;
 
   /**
+   * How a print card the agent put up with `instrument printers print`
+   * ended: printed with the settings the person left or changed on it, Don’t
+   * print, printed from the system Print dialog with settings of their own,
+   * canceled while it printed, or failed. Wakes the session that asked.
+   */
+  export const PrintAnswerDataPartSchema = z.object({
+    /** The ask it answers, by id: a session holds one note per ask. */
+    ask: z.string(),
+    /** What the person changed on the card, in the card's words ("pages 1–3", "two-sided"). */
+    changed: z.array(z.string()).optional(),
+    /** The file asked to print, as an absolute path. */
+    file: z.string(),
+    /** The print job the card sent, as the printer names it. */
+    job: z.string().optional(),
+    /** Why it failed. */
+    message: z.string().optional(),
+    result: z.enum(["canceled", "declined", "failed", "in-dialog", "printed"]),
+    /** The settings it printed with, as one line. */
+    settings: z.string().optional(),
+  });
+
+  export type PrintAnswerDataPart = z.output<typeof PrintAnswerDataPartSchema>;
+
+  /**
    * The person took a page the chat was working in away from it with Take
    * over, which stopped the chat (`taken`, a note that starts no turn), or
    * gave it back with Continue (`returned`, which wakes the chat), or closed
@@ -2311,6 +2338,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.pageTakeover]: PageTakeoverDataPartSchema,
     [NameSchema.enum.adminAskOpen]: AdminAskOpenDataPartSchema,
     [NameSchema.enum.permissionAnswer]: PermissionAnswerDataPartSchema,
+    [NameSchema.enum.printAnswer]: PrintAnswerDataPartSchema,
     [NameSchema.enum.questionAnswer]: QuestionAnswerDataPartSchema,
     [NameSchema.enum.attachments]: FileAttachmentsDataPartSchema,
     [NameSchema.enum.backgroundProcesses]: BackgroundProcessesDataPartSchema,

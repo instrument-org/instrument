@@ -62,6 +62,7 @@ const VISIBLE = new Set<string>([
   "data-attachments",
   "data-modelChange",
   "data-permissionAnswer",
+  "data-printAnswer",
   "data-questionAnswer",
   "data-bookmarkChanges",
   "data-settingChanges",
@@ -298,6 +299,21 @@ function visibleBlock(part: SessionMessagePart.Type): string | undefined {
     case "data-modelChange": {
       const { from, to } = part.data;
       return `Switched the model from ${from.name ?? from.modelId} to ${to.name ?? to.modelId}.`;
+    }
+    case "data-printAnswer": {
+      const name = part.data.file.split(/[\\/]/).pop() ?? part.data.file;
+      switch (part.data.result) {
+        case "printed":
+          return `Printed “${name}”${part.data.settings ? ` (${part.data.settings})` : ""}.`;
+        case "in-dialog":
+          return `You printed “${name}” from the Print dialog.`;
+        case "declined":
+          return `You chose not to print “${name}”.`;
+        case "canceled":
+          return `You canceled printing “${name}”.`;
+        case "failed":
+          return `Couldn’t print “${name}”${part.data.message ? `: ${part.data.message}` : ""}.`;
+      }
     }
     case "data-permissionAnswer": {
       const { answer, kind, page, target } = part.data;

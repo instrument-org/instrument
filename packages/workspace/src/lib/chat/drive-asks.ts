@@ -12,7 +12,9 @@ import {
   type Outcome,
   type PermissionAskRecord,
   type PermissionDecision,
+  type PrintAskRecord,
   type SystemWait,
+  type Taken,
 } from "../../schemas/ask";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -44,6 +46,13 @@ import {
 } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
+import {
+  cancelPrint,
+  changedOnCard,
+  jobDone,
+  sendPrint,
+} from "../printing/print-job";
+import { type PrintSettings } from "../../schemas/print-settings";
 import { type AskState } from "./ask-states";
 import {
   answerableElsewhere,
@@ -250,6 +259,29 @@ async function step(
       }),
       stage.answer,
     );
+  }
+  if (
+    stage.is === "taken" &&
+    ask.kind === "print" &&
+    stage.answer.kind === "print"
+  ) {
+    const { answer } = stage;
+    if (looks.has(ask.id)) {
+      return false;
+    }
+    if (answer.decision !== "print") {
+      return close(
+        chatId,
+        ask.id,
+        printOutcome(
+          ask,
+          answer.decision === "declined" ? "declined" : "in-dialog",
+        ),
+        answer,
+      );
+    }
+    started.push(startPrint(chatId, ask, answer, workspaceRef));
+    return false;
   }
   if (stage.is === "taken" && ask.kind === "permission") {
     const { answer } = stage;
@@ -638,6 +670,83 @@ function startAdminRun(
   return run.then(() => driveAsks(chatId, workspaceRef));
 }
 
+/** What a print card closes with. */
+function printOutcome(
+  ask: PrintAskRecord,
+  result: SessionMessageDataPart.PrintAnswerDataPart["result"],
+  extra: Partial<SessionMessageDataPart.PrintAnswerDataPart> = {},
+): Outcome {
+  return {
+    data: { ask: ask.id, file: ask.file, result, ...extra },
+    kind: "print",
+  };
+}
+
+/**
+ * Sends a print card's job, unless an earlier run of the app already did,
+ * and follows it until the printer is done with it, then closes the card
+ * with what printed. A job that could not be sent opens the card again,
+ * saying why.
+ */
+function startPrint(
+  chatId: ChatId,
+  ask: PrintAskRecord,
+  answer: Extract<Taken, { kind: "print" }>,
+  workspaceRef: WorkspaceActorRef,
+): Promise<void> {
+  const running = looks.get(ask.id);
+  if (running) {
+    return running;
+  }
+  const given = { at: answer.at, device: answer.device };
+  const run = (async () => {
+    let job = ask.job;
+    if (job === undefined) {
+      const settings = answer.settings ?? ask.settings;
+      let sent: Awaited<ReturnType<typeof sendPrint>>;
+      try {
+        sent = await sendPrint(chatId, ask.id, ask.file, settings);
+      } catch (error) {
+        await failTaken(chatId, ask.id, answer, error);
+        return;
+      }
+      job = {
+        changed: changedOnCard(ask.settings, settings, sent.printerLabel),
+        id: sent.id,
+        line: sent.line,
+        settings,
+      };
+      const sentJob = job;
+      await changeAsk(chatId, ask.id, (now) =>
+        now.ask.stage.is === "taken" && now.ask.kind === "print"
+          ? { ...now.ask, job: sentJob }
+          : undefined,
+      );
+    }
+    const done = await jobDone(ask.id, job.id, job.settings.printer);
+    const { changed, id, line } = job;
+    await changeAsk(chatId, ask.id, (now) =>
+      now.ask.stage.is === "taken"
+        ? {
+            ...now.ask,
+            stage: closedStage(
+              printOutcome(ask, done, {
+                ...(changed.length > 0 && { changed }),
+                job: id,
+                settings: line,
+              }),
+              given,
+            ),
+          }
+        : undefined,
+    );
+  })().finally(() => {
+    looks.delete(ask.id);
+  });
+  looks.set(ask.id, run);
+  return run.then(() => driveAsks(chatId, workspaceRef));
+}
+
 /** What a run as administrator closes its ask with: a canceled prompt is a no. */
 function adminOutcome(command: string, run: AdminRun): Outcome {
   return permissionOutcome({
@@ -799,6 +908,8 @@ function wakePartOf(
         data: { ...outcome.data, ask: ask.id },
         type: "data-permissionAnswer",
       };
+    case "print":
+      return { data: outcome.data, type: "data-printAnswer" };
     case "question":
       return ask.kind === "question"
         ? {
@@ -1046,6 +1157,64 @@ export async function answerQuestionAsk(
   }
 }
 
+/**
+ * The person's answer to a print card, given on the computer that asked,
+ * the only one that prints: Print with the settings the card shows, Don’t
+ * print, or printed from the system Print dialog. Settles once the answer
+ * is recorded; the job is sent and followed after it, which the card shows.
+ */
+export async function answerPrintAsk(
+  chatId: ChatId,
+  askId: string,
+  given: {
+    decision: "declined" | "in-dialog" | "print";
+    settings?: PrintSettings;
+  },
+  workspaceRef: WorkspaceActorRef,
+): Promise<void> {
+  const state = (await chatAskStates(chatId)).find(
+    ({ ask, live }) => live && ask.id === askId,
+  );
+  if (
+    !state ||
+    state.ask.kind !== "print" ||
+    state.ask.stage.is !== "open" ||
+    state.pending !== undefined
+  ) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "That print card was already answered.",
+    });
+  }
+  if (state.ask.device !== thisDevice()) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Only ${await computerName(state.ask.device)} can print this.`,
+    });
+  }
+  await appendAnswer(chatId, askId, { kind: "print", ...given });
+  driveAsks(chatId, workspaceRef).catch(getWorkspaceConfig().captureException);
+}
+
+/** Cancels the job a print card is printing; the card closes once the printer lets it go. */
+export async function cancelPrintAsk(
+  chatId: ChatId,
+  askId: string,
+): Promise<void> {
+  const state = (await chatAskStates(chatId)).find(
+    ({ ask, live }) => live && ask.id === askId,
+  );
+  if (state?.ask.kind !== "print" || state.ask.device !== thisDevice()) {
+    throw new ORPCError("NOT_FOUND", {
+      message: "That print card isn’t printing.",
+    });
+  }
+  if (state.ask.job === undefined) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "The job is still on its way to the printer.",
+    });
+  }
+  await cancelPrint(askId, state.ask.job.id);
+}
+
 /** Whether a session already holds the note for an ask. */
 async function holdsNote(
   chatId: ChatId,
@@ -1061,6 +1230,7 @@ async function holdsNote(
         message.parts.some(
           (part) =>
             (part.type === "data-permissionAnswer" ||
+              part.type === "data-printAnswer" ||
               part.type === "data-questionAnswer" ||
               part.type === "data-appEvent") &&
             part.data.ask === askId,

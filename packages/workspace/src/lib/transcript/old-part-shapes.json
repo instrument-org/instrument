@@ -389,6 +389,17 @@
   },
   {
     "data": {
+      "ask": "ask-1",
+      "file": "/work/labels.pdf",
+      "result": "printed",
+      "settings": "Office Laser · Letter · 1 copy · one-sided · true size"
+    },
+    "note": "as written on 2026-12-08",
+    "reads": "data-printAnswer",
+    "type": "data-printAnswer"
+  },
+  {
+    "data": {
       "project": {
         "instructions": "Sample words.",
         "name": "Pricing"

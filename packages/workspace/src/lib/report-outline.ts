@@ -805,6 +805,7 @@ const NOTES_KEPT = new Set([
   "data-modelChange",
   "data-outputFormat",
   "data-permissionAnswer",
+  "data-printAnswer",
   "data-questionAnswer",
   "data-setupChanges",
   "data-skillMentions",

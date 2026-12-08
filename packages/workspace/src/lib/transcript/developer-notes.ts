@@ -142,6 +142,7 @@ const MARK_OF_PART: Record<
   "data-outputLimit": "limit",
   "data-pageTakeover": "tabs",
   "data-permissionAnswer": "permission",
+  "data-printAnswer": "file",
   "data-project": "project",
   "data-questionAnswer": "question",
   "data-ratingCard": "note",
@@ -376,6 +377,9 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-permissionAnswer": {
       return named(`Permission ${part.data.answer}`, part.data.target);
+    }
+    case "data-printAnswer": {
+      return named(`Print ${part.data.result}`, part.data.file);
     }
     case "data-project": {
       return named("Project", part.data.project?.name ?? "None");

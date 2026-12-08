@@ -48,7 +48,7 @@ describe("KINDS", () => {
           .join(" "),
       ).toBe(
         {
-          app: "appEvent branchedFrom jobEvent pageTakeover permissionAnswer questionAnswer signedIn taskEvent",
+          app: "appEvent branchedFrom jobEvent pageTakeover permissionAnswer printAnswer questionAnswer signedIn taskEvent",
           chat: "fromChat",
           person:
             "asks attachments messageSend projectMentions skillMentions suggestions",

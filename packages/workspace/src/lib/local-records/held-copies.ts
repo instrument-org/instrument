@@ -8,6 +8,7 @@ import { DEVICES_KINDS } from "./device-files";
 import { localRecordsLayout } from "./local-layout";
 import { type DevicesCopy, RecordsCopy } from "./records-copy";
 import { workspacePositions, workspaceTakenIn } from "./sent-positions";
+import { watchGroups } from "./watch-groups";
 
 /** The local copy's devices folder, in a workspace's machine folder. */
 export function localDevicesDir(machineDir: string): string {
@@ -17,8 +18,8 @@ export function localDevicesDir(machineDir: string): string {
 /** The copier the app started for the workspace it runs (`installRecordsCopier`). */
 let installed: CopierClient | undefined;
 
-/** One copy per workspace and device in the process, started on first use. */
-const copies = new Map<string, RecordsCopy>();
+/** One copy per workspace and device in the process, started on first use, with its watch's stop. */
+const copies = new Map<string, { copy: RecordsCopy; stopWatch: () => void }>();
 
 /**
  * Says which copier the workspace this process runs is copied by: the app
@@ -75,9 +76,9 @@ export function recordsCopyOf({
   }
   const local = localDevicesDir(config.workspaceMachineDir);
   const key = `${path.resolve(rootDir)}\0${local}\0${device}`;
-  let copy = copies.get(key);
-  if (!copy) {
-    copy = new RecordsCopy({
+  let held = copies.get(key);
+  if (!held) {
+    const copy = new RecordsCopy({
       device,
       folderDir: workspaceLayout(rootDir).devicesDir,
       kinds: DEVICES_KINDS,
@@ -90,10 +91,17 @@ export function recordsCopyOf({
       positions: workspacePositions(),
       takenIn: workspaceTakenIn(),
     });
-    copies.set(key, copy);
+    // Sends what this device writes in the local copy, as the copier does.
+    const stopWatch = watchGroups(local, (groups) => {
+      for (const group of groups) {
+        void copy.sendGroup(group).catch(() => undefined);
+      }
+    });
+    held = { copy, stopWatch };
+    copies.set(key, held);
     void copy.start();
   }
-  return copy;
+  return held.copy;
 }
 
 /**
@@ -118,12 +126,13 @@ export function runningDevicesFolder(): {
  * waiting; for tests where another device reads what this one wrote.
  */
 export async function settleRecordsCopies(): Promise<void> {
-  await Promise.all([...copies.values()].map((copy) => copy.settled()));
+  await Promise.all([...copies.values()].map(({ copy }) => copy.settled()));
 }
 
 /** Stops every copy in this process and forgets it; for tests that start a workspace over. */
 export function closeRecordsCopies(): void {
-  for (const copy of copies.values()) {
+  for (const { copy, stopWatch } of copies.values()) {
+    stopWatch();
     copy.close();
   }
   copies.clear();

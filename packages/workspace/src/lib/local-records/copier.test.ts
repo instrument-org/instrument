@@ -20,6 +20,7 @@ import {
 import { chatKinds } from "./chat-files";
 import { kindOfDomain } from "./device-files";
 import { openCopierDatabase } from "./sent-positions";
+import { rewriteOwnFile } from "./records-copy";
 import { localRecordsLayout } from "./local-layout";
 
 const dir = withTempDir("copier");
@@ -123,9 +124,9 @@ function copierAndClient(options: CopierOptions = {}) {
 
 describe("the copier's messages", () => {
   it("read what each side sends and nothing else", () => {
-    expect(
-      ToCopierSchema.safeParse({ file: "a/b.jsonl", t: "wrote" }).success,
-    ).toBe(true);
+    expect(ToCopierSchema.safeParse({ chat: "c", t: "trashed" }).success).toBe(
+      true,
+    );
     expect(
       ToCopierSchema.safeParse({ call: { op: "fetched" }, id: 1, t: "call" })
         .success,
@@ -135,8 +136,8 @@ describe("the copier's messages", () => {
     ).toBe(true);
     for (const garbage of [
       undefined,
-      "wrote",
-      { t: "wrote" },
+      "look",
+      { t: "trashed" },
       { call: { op: "rm -rf" }, id: 1, t: "call" },
       { t: "exit" },
     ]) {
@@ -782,6 +783,51 @@ describe("the copier, through main's client", () => {
     await client.flushThenStop(1000);
 
     expect(read(dataDir("chats", CHAT, log))).toBe(logLine(0) + logLine(1));
+  });
+
+  it("sends a file of this device's that main wrote plainly, with nothing said", async () => {
+    const { client } = copierAndClient({ watch: true });
+    await client.lookedOnce();
+
+    const own = path.join(client.localDir, DEVICE_A, "tab-groups.json");
+    write(own, '{"groups":[]}\n');
+
+    await vi.waitFor(
+      () => {
+        expect(
+          fs.existsSync(dataDir("devices", DEVICE_A, "tab-groups.json")),
+        ).toBe(true);
+      },
+      { timeout: 5000 },
+    );
+    expect(read(dataDir("devices", DEVICE_A, "tab-groups.json"))).toBe(
+      read(own),
+    );
+  });
+
+  it("never brings back the lines a rewrite here took out of this device's file", async () => {
+    const { client } = copierAndClient();
+    const own = path.join(
+      client.localDir,
+      DEVICE_A,
+      "activity",
+      "2026-12.jsonl",
+    );
+    write(own, "kept\ngone\n");
+    await client.settled();
+    expect(
+      read(dataDir("devices", DEVICE_A, "activity", "2026-12.jsonl")),
+    ).toBe("kept\ngone\n");
+
+    rewriteOwnFile(own, "kept\n");
+    await client.settled();
+    client.look();
+    await client.settled();
+
+    expect(read(own)).toBe("kept\n");
+    expect(
+      read(dataDir("devices", DEVICE_A, "activity", "2026-12.jsonl")),
+    ).toBe("kept\n");
   });
 
   it("sends and takes in nothing until its rows can be read", async () => {

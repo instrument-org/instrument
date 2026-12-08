@@ -14,7 +14,6 @@ import { localRecordsLayout } from "./local-layout";
 import {
   type CopiedKind,
   type DevicesCopy,
-  noteRewriting,
   type TakenIn,
 } from "./records-copy";
 
@@ -273,14 +272,6 @@ export class CopierClient implements DevicesCopy {
   /** Answers once the copier has nothing waiting; for tests. */
   async settled(): Promise<void> {
     await this.#call({ op: "settled" });
-  }
-
-  wrote(file: string): void {
-    this.#send({ file, t: "wrote" });
-  }
-
-  rewriting(file: string, before: Uint8Array): void {
-    noteRewriting(this.localPath(file), before);
   }
 
   subscribe(listener: (files: ReadonlySet<string>) => void): () => void {

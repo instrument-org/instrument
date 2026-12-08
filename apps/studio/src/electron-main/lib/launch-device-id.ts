@@ -95,7 +95,6 @@ async function describeDevice(deviceId: DeviceId): Promise<void> {
       devicesDir,
       file: { name: await readComputerName(), platform: process.platform },
     });
-    copy?.wrote(file);
   } catch (error) {
     logger.error(`Could not describe device ${deviceId}`, error);
   }

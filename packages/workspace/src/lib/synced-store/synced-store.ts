@@ -322,9 +322,6 @@ export async function openSyncedStore({
       try {
         await Promise.all(appended);
         await writer.commit();
-        if (copy && ownCopied) {
-          copy.records.wrote(ownCopied);
-        }
       } finally {
         const keys = written;
         written = new Set();

@@ -5,7 +5,10 @@ import { ulid } from "ulid";
 
 import { ACTIVITY_KIND } from "../local-records/device-files";
 import { recordsCopyOf } from "../local-records/held-copies";
-import { type DevicesCopy } from "../local-records/records-copy";
+import {
+  type DevicesCopy,
+  rewriteOwnFile,
+} from "../local-records/records-copy";
 import { runningPlace } from "../synced-store/held-stores";
 import { getWorkspaceConfig } from "../workspace-config";
 import { versionMatches, workspaceTables } from "../workspace-db";
@@ -13,7 +16,6 @@ import { tailHash } from "../records/record-writer";
 import { type LinesRead, readLinesFrom } from "../workspace-files";
 import { workspaceLayout } from "../workspace-layout";
 import {
-  ACTIVITY_FOLDER,
   activityFileOf,
   activityFiles,
   lineOf,
@@ -53,15 +55,6 @@ function activityFolders(): { copy?: DevicesCopy; devicesDir: string } {
   return copy
     ? { copy, devicesDir: copy.localDir }
     : { devicesDir: workspaceLayout(getWorkspaceConfig().rootDir).devicesDir };
-}
-
-/** A file of this device's in the devices folder, as the copy names it. */
-function ownActivityFile(file: string): string {
-  return path.posix.join(
-    getWorkspaceConfig().deviceId,
-    ACTIVITY_FOLDER,
-    path.basename(file),
-  );
 }
 
 const COLUMNS = {
@@ -394,35 +387,23 @@ export function insertActivity(entry: ActivityEntry): void {
     trigger: entry.trigger ?? null,
   };
   try {
-    const { copy, devicesDir } = activityFolders();
+    const { devicesDir } = activityFolders();
     const file = activityFileOf(devicesDir, deviceId, row.startedAt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     // oxlint-disable-next-line studio/no-sync-content-read -- synchronous on purpose: an async append needs a queue and a flush the quit waits for, and the file is in the local copy, on this computer's own disk.
     fs.appendFileSync(file, lineOf(row));
     db.prepare(INSERT_ROW).run(...KEYS.map((key) => row[key]));
-    copy?.wrote(ownActivityFile(file));
   } catch (error) {
     report(error);
   }
 }
 
-/**
- * Writes this device's file again with only the `kept` lines, or removes it
- * when none are, saying so to the local copy first with what it held, so
- * sending replaces the workspace's copy rather than taking the lines back.
- */
-function rewriteOwn(file: string, before: string, kept: string[]): void {
-  const { copy } = activityFolders();
-  const name = ownActivityFile(file);
-  copy?.rewriting(name, Buffer.from(before));
-  if (kept.length === 0) {
-    fs.rmSync(file, { force: true });
-  } else {
-    const temp = `${file}.clearing`;
-    fs.writeFileSync(temp, kept.map((line) => `${line}\n`).join(""));
-    fs.renameSync(temp, file);
-  }
-  copy?.wrote(name);
+/** Writes this device's file again with only the `kept` lines, or removes it when none are. */
+function rewriteOwn(file: string, kept: string[]): void {
+  rewriteOwnFile(
+    file,
+    kept.length === 0 ? undefined : kept.map((line) => `${line}\n`).join(""),
+  );
 }
 
 /** How long a clear waits for this device's files in the workspace folder to be taken in. */
@@ -485,7 +466,7 @@ export async function clearOwnActivity(
     const kept = text
       .split("\n")
       .filter((line) => (startOf(line) ?? Number.POSITIVE_INFINITY) < from);
-    rewriteOwn(file, text, kept);
+    rewriteOwn(file, kept);
   }
   const db = openStore();
   if (!db) {
@@ -552,7 +533,7 @@ export async function removeOwnActivity(
     if (kept.length === lines.length) {
       continue;
     }
-    rewriteOwn(file, text, kept);
+    rewriteOwn(file, kept);
     db?.prepare("DELETE FROM activity_files WHERE path = ?").run(file);
   }
   if (!db) {

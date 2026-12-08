@@ -144,16 +144,12 @@ export interface DevicesCopy {
    * read within `waitMs`.
    */
   ownReady(file: string, waitMs: number): Promise<void>;
-  /** Says this device's file is about to be rewritten or removed here, with the bytes it has now. */
-  rewriting(file: string, before: Uint8Array): void;
   /** Hears of files of the local copy that taking in or a set-aside changed; answers the stop. */
   subscribe(listener: (files: ReadonlySet<string>) => void): () => void;
   /** Takes into the local copy what the folder's files of `kinds` have that it lacks. */
   takeIn(kinds: readonly CopiedKind[]): Promise<TakenIn>;
   /** Takes in every file of this device's of a kind, answering whether all were within `waitMs`. */
   takeInOwn(kind: CopiedKind, waitMs: number): Promise<boolean>;
-  /** Says this device's file changed in the local copy; it is sent soon. */
-  wrote(file: string): void;
 }
 
 export interface RecordsCopyOptions {
@@ -450,17 +446,6 @@ export class RecordsCopy implements DevicesCopy {
       }, this.#sendDelayMs);
       this.#sendTimer.unref();
     }
-  }
-
-  /**
-   * Says this device's file is about to be rewritten or removed here, with
-   * the bytes it has now, so sending replaces the folder's copy rather than
-   * taking back the lines it held. Call it before the rewrite, then `wrote`;
-   * synchronous, as the rewrite is, so sending never sees the rewritten
-   * file without it. The note is in the local copy, on this computer's disk.
-   */
-  rewriting(file: string, before: Uint8Array): void {
-    noteRewriting(this.localPath(file), before);
   }
 
   /**
@@ -818,8 +803,12 @@ export class RecordsCopy implements DevicesCopy {
     await within(this.#queue, waitMs);
   }
 
-  /** Answers once nothing is waiting to be sent, taken in or downloaded; for tests. */
+  /**
+   * Answers once everything this device wrote in the local copy is sent, and
+   * nothing is waiting to be taken in or downloaded; for tests.
+   */
   async settled(): Promise<void> {
+    await this.sendChanged();
     for (;;) {
       if (this.#sendTimer !== undefined) {
         clearTimeout(this.#sendTimer);
@@ -2128,18 +2117,43 @@ async function within<T>(
     clearTimeout(timer);
   }
 }
+
 /**
- * Writes beside this device's file in the local copy, before it is
- * rewritten or removed, the lines it holds now, so sending replaces the
- * folder's copy rather than taking those lines back. Synchronous, as the
- * rewrite is, so sending never sees the rewritten file without it; the note
- * is in the local copy, on this computer's disk.
+ * Rewrites this device's file of lines in the local copy with `contents`,
+ * or removes it given none, first writing beside it (a `.cleared` note) the
+ * lines it holds now, so sending replaces the folder's copy rather than
+ * taking those lines back. The one way to rewrite such a file: the copier
+ * sees an append and a rewrite alike, and only this note tells lines meant
+ * to be gone from lines the local copy lost. Synchronous, so sending never
+ * sees the rewritten file without its note; both are in the local copy, on
+ * this computer's disk.
  */
-export function noteRewriting(localFile: string, before: Uint8Array): void {
-  const cleared = localFile + CLEARED_SUFFIX;
-  fs.mkdirSync(path.dirname(cleared), { recursive: true });
-  // oxlint-disable-next-line studio/no-sync-content-read -- the note is in the local copy, on this computer's disk, and has to land before the rewrite
-  fs.appendFileSync(cleared, wholeLines(before));
+export function rewriteOwnFile(
+  localFile: string,
+  contents: string | undefined,
+): void {
+  let before: Uint8Array | undefined;
+  try {
+    // oxlint-disable-next-line studio/no-sync-content-read -- the file is in the local copy, on this computer's disk, and the note has to land before the rewrite
+    before = fs.readFileSync(localFile);
+  } catch (error) {
+    if (!isMissing(error)) {
+      throw error;
+    }
+  }
+  if (before !== undefined) {
+    const cleared = localFile + CLEARED_SUFFIX;
+    // oxlint-disable-next-line studio/no-sync-content-read -- the note is in the local copy, on this computer's disk, and has to land before the rewrite
+    fs.appendFileSync(cleared, wholeLines(before));
+  }
+  if (contents === undefined) {
+    fs.rmSync(localFile, { force: true });
+    return;
+  }
+  fs.mkdirSync(path.dirname(localFile), { recursive: true });
+  const temp = `${localFile}.rewriting`;
+  fs.writeFileSync(temp, contents);
+  fs.renameSync(temp, localFile);
 }
 
 function tailOf(bytes: Uint8Array): string {

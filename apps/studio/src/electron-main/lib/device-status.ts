@@ -1,5 +1,4 @@
 import {
-  DEVICE_STATUS_FILE_NAME,
   DEVICE_STATUS_HEARTBEAT_MS,
   type DeviceId,
   type DeviceStatus,
@@ -11,7 +10,6 @@ import {
   writeDeviceStatusFileSync,
 } from "@instrument-org/workspace/electron";
 import { app, powerMonitor } from "electron";
-import path from "node:path";
 
 import { createScopedLogger } from "./electron-logger";
 
@@ -45,8 +43,7 @@ export function startDeviceStatus({
   countBusy: () => Promise<number>;
   deviceId: DeviceId;
 }): void {
-  const { copy, devicesDir } = runningDevicesFolder();
-  const ownFile = path.posix.join(deviceId, DEVICE_STATUS_FILE_NAME);
+  const { devicesDir } = runningDevicesFolder();
   let status: DeviceStatus = {
     app: app.getVersion(),
     busy: 0,
@@ -99,7 +96,6 @@ export function startDeviceStatus({
           devicesDir,
           status,
         });
-        copy?.wrote(ownFile);
         written = next;
       } catch (error) {
         log.warn(`Could not write the device status (${reason})`, error);
@@ -170,7 +166,6 @@ export function startDeviceStatus({
         written: writtenFile,
       });
       // The copier may be gone by now; the next launch sends the file.
-      copy?.wrote(ownFile);
     } catch (error) {
       log.warn("Could not write the device status (quit)", error);
     }

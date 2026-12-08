@@ -26,6 +26,7 @@ import { FolderGate, FolderHeldUpError } from "./folder-gate";
 import { DEVICES_KINDS } from "./device-files";
 import { localRecordsLayout } from "./local-layout";
 import { type CopiedKind, RecordsCopy } from "./records-copy";
+import { watchGroups } from "./watch-groups";
 import {
   rowsInDatabase,
   rowsInMemory,
@@ -44,8 +45,9 @@ import {
  * It looks at the workspace folder when it starts, when a watch there says
  * a chat or a device's file changed (only that chat), when main asks (a
  * window came forward), and every few minutes for what a watch missed. It
- * sends a chat once a watch on the local copy says it changed, and a
- * device's file once main says it wrote it. A file the sync service keeps
+ * sends a chat or a device's file once a watch on the local copy says it
+ * changed, however main wrote it, and every 30 seconds whatever a watch
+ * missed. A file the sync service keeps
  * by name only is asked for, never read, and taken in once it is here.
  *
  * Once its first look is done, it moves what an earlier build set aside in
@@ -78,7 +80,6 @@ const LOOK_EVERY_MS = ms("5 minutes");
 const PASS_EVERY_MS = ms("30 seconds");
 /** A look main asks for comes at most this often. */
 const ASKED_LOOK_MS = ms("10 seconds");
-const WATCH_SETTLE_MS = ms("1 second");
 const STATUS_EVERY_MS = ms("1 second");
 /** How many downloads of other devices' files are asked for at once: each costs a request and a stat a second. */
 const DOWNLOADS_AT_ONCE = 8;
@@ -341,11 +342,6 @@ export function runCopier(
       return;
     }
     switch (message.t) {
-      case "wrote":
-        void rows.ready.then(() => {
-          devices.wrote(message.file);
-        });
-        break;
       case "call":
         answerInTurn(message.call).then(
           (value) => {
@@ -408,6 +404,14 @@ export function runCopier(
       watchGroups(local.chatsDir, (groups) => {
         for (const chat of rowsRead ? groups : []) {
           void chats.sendGroup(chat).catch(() => undefined);
+        }
+      }),
+      // Every write of this device's files in the local copy, a synced
+      // store's, the activity log's or a whole file's, is sent from here:
+      // no writer has to say it wrote.
+      watchGroups(local.devicesDir, (groups) => {
+        for (const group of rowsRead ? groups : []) {
+          void devices.sendGroup(group).catch(() => undefined);
         }
       }),
     );
@@ -509,43 +513,6 @@ export function runCopier(
       await sayStatus();
       return statusNow();
     },
-  };
-}
-
-/**
- * Watches a folder and everything under it, telling which groups (the
- * folders at its top: a device's, a chat's) changed, a burst at a time. A
- * folder that cannot be watched is looked at by the copier's own timer.
- */
-function watchGroups(
-  dir: string,
-  onGroups: (groups: ReadonlySet<string>) => void,
-): () => void {
-  let waiting = new Set<string>();
-  let timer: NodeJS.Timeout | undefined;
-  let watcher: fs.FSWatcher | undefined;
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-    watcher = fs.watch(dir, { recursive: true }, (_event, filename) => {
-      const group = filename?.toString().split(/[\\/]/)[0];
-      if (!group) {
-        return;
-      }
-      waiting.add(group);
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        const groups = waiting;
-        waiting = new Set();
-        onGroups(groups);
-      }, WATCH_SETTLE_MS);
-    });
-    watcher.on("error", () => undefined);
-  } catch {
-    // Left to the timer.
-  }
-  return () => {
-    clearTimeout(timer);
-    watcher?.close();
   };
 }
 

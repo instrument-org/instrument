@@ -115,7 +115,7 @@ export function startChatListFile({
   writeAfterMs?: number;
 } = {}): void {
   const config = getWorkspaceConfig();
-  const { copy, devicesDir } = runningDevicesFolder();
+  const { devicesDir } = runningDevicesFolder();
   const ownFile = path.posix.join(config.deviceId, CHAT_LIST_FILE_NAME);
   const file = path.join(devicesDir, ownFile);
   // Unread until the live list first answers, which it is followed for only
@@ -148,7 +148,6 @@ export function startChatListFile({
     }
     try {
       await updateJsonRecord(file, () => contents);
-      copy?.wrote(ownFile);
       written = contents.chats;
     } catch (error) {
       config.captureException(error);

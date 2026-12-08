@@ -299,6 +299,7 @@ describe("sending", () => {
     const { copy } = computer({ sendDelayMs: 60_000 });
     const store = await openStore(copy);
     await store.apply([set("a")]);
+    copy.wrote(OWN);
 
     await copy.flush(1000);
 

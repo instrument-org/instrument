@@ -144,7 +144,7 @@ let thisDevice: DeviceId | undefined;
 export function startTabGroupsFile(device: DeviceId): void {
   stop?.();
   thisDevice = device;
-  const { copy, devicesDir } = runningDevicesFolder();
+  const { devicesDir } = runningDevicesFolder();
   const ownFile = path.posix.join(device, TAB_GROUPS_FILE_NAME);
   const file = path.join(devicesDir, ownFile);
   let written: FileGroup[] | undefined;
@@ -177,7 +177,6 @@ export function startTabGroupsFile(device: DeviceId): void {
       await fs.promises.mkdir(path.dirname(file), { recursive: true });
       await fs.promises.writeFile(temporary, `${JSON.stringify(contents)}\n`);
       await fs.promises.rename(temporary, file);
-      copy?.wrote(ownFile);
     } catch (error) {
       written = undefined;
       log.warn(`Could not write ${file}`, error);
@@ -200,7 +199,6 @@ export function startTabGroupsFile(device: DeviceId): void {
       fs.writeFileSync(temporary, `${JSON.stringify(contents)}\n`);
       fs.renameSync(temporary, file);
       // The copier may be gone by now; the next launch sends the file.
-      copy?.wrote(ownFile);
     } catch (error) {
       log.warn(`Could not write ${file}`, error);
     }

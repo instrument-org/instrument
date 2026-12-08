@@ -41,8 +41,6 @@ const CallSchema = z.discriminatedUnion("op", [
 export type CopierCall = z.output<typeof CallSchema>;
 
 export const ToCopierSchema = z.discriminatedUnion("t", [
-  /** This device's file of the devices folder changed in the local copy. */
-  z.object({ file: z.string(), t: z.literal("wrote") }),
   z.object({ call: CallSchema, id: z.number(), t: z.literal("call") }),
   /** A chat was trashed here: its `trashed/` note is written and its local copy gone. */
   z.object({ chat: z.string(), t: z.literal("trashed") }),

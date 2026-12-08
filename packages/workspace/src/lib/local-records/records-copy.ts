@@ -8,6 +8,7 @@ import { tailHash } from "../records/record-writer";
 import {
   keptByNameOnly,
   nameBehindPlaceholder,
+  placeholderFileSize,
   placeholderOf,
 } from "../workspace-files";
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
@@ -714,20 +715,40 @@ export class RecordsCopy implements DevicesCopy {
 
   /**
    * A file's stats in the folder, or its placeholder's where iCloud Drive
-   * evicted it before macOS 14, which `#keptNow` then reads as kept.
+   * evicted it before macOS 14, which `#keptNow` then reads as kept. A
+   * placeholder's own size and time say nothing of the file's, so it reads
+   * at the size it gives for the file, and where that is the size the file
+   * was sent or taken in at, as the file was then: unchanged, and never
+   * downloaded for it. One whose size cannot be read is taken as unchanged.
    */
   #folderStat(file: string): Promise<fs.Stats | undefined> {
     return this.#inFolder(file, async () => {
       const stats = await statIfThere(file);
-      const placeholder = stats
-        ? undefined
-        : await statIfThere(placeholderOf(file));
-      if (placeholder) {
-        this.#placeholders.add(file);
-      } else {
+      const placeholder = stats ? undefined : placeholderOf(file);
+      const placeholderStats = placeholder && (await statIfThere(placeholder));
+      if (!placeholder || !placeholderStats) {
         this.#placeholders.delete(file);
+        return stats;
       }
-      return stats ?? placeholder;
+      this.#placeholders.add(file);
+      const name = path
+        .relative(this.folderDir, file)
+        .split(path.sep)
+        .join("/");
+      const last = this.#takenIn.get(name);
+      const lastSize = last?.size ?? this.#positions.get(name)?.size;
+      const size =
+        placeholderFileSize(
+          (await readIfThere(placeholder)) ?? Buffer.alloc(0),
+        ) ?? lastSize;
+      if (size !== undefined) {
+        // The stats are this read's own, so they are the file's to say.
+        placeholderStats.size = size;
+        if (size === lastSize && last !== undefined) {
+          placeholderStats.mtimeMs = last.mtimeMs;
+        }
+      }
+      return placeholderStats;
     });
   }
 
@@ -1566,16 +1587,14 @@ export class RecordsCopy implements DevicesCopy {
       position !== undefined &&
       mine.length >= position.size &&
       tailOf(mine.subarray(0, position.size)) === position.tail;
-    if (
-      mineKeeps &&
-      kept &&
-      !this.#placeholders.has(to) &&
-      stats.size === position.size
-    ) {
+    if (mineKeeps && kept && stats.size === position.size) {
       // Holding what was sent, which the local copy carries on from: a
       // rename replaces it without downloading it, where an append would.
       if (mine.length > position.size) {
-        await this.#inFolder(to, () => replaceFile(to, mine));
+        await this.#inFolder(to, async () => {
+          await replaceFile(to, mine);
+          await fs.promises.rm(placeholderOf(to), { force: true });
+        });
         this.#keep(file, mine);
       }
       return;

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { icloudPlaceholder } from "../../test/helpers/icloud-placeholder";
 import { stuckFile } from "../../test/helpers/stuck-file";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type DeviceId } from "../records/device-id";
@@ -16,6 +17,7 @@ import {
   openSyncedStore,
   type SyncedStore,
 } from "../synced-store/synced-store";
+import { placeholderOf } from "../workspace-files";
 import { ACTIVITY_KIND, DEVICES_KINDS, syncedKind } from "./device-files";
 import { RecordsCopy, type RecordsCopyOptions } from "./records-copy";
 import {
@@ -118,6 +120,16 @@ function write(file: string, text: string) {
 }
 
 const read = (file: string) => fs.readFileSync(file, "utf8");
+
+/** Evicts a folder file as iCloud Drive did before macOS 14: a placeholder in its place. */
+function evictAsPlaceholder(file: string) {
+  const { size } = fs.statSync(file);
+  fs.rmSync(file);
+  fs.writeFileSync(
+    placeholderOf(file),
+    icloudPlaceholder(path.basename(file), size),
+  );
+}
 
 /** The bookmarks every file of the store in a devices folder says, as any device folds them. */
 function foldOf(devicesDir: string): Map<string, unknown> {
@@ -451,6 +463,57 @@ describe("taking in", () => {
 
     expect(await next.copy.takeIn([BOOKMARKS])).toEqual({ behind: false });
     expect(next.downloads).toEqual([]);
+  });
+
+  // Before macOS 14 iCloud Drive evicts a file by renaming it to a
+  // placeholder, whose own size and time say nothing of the file's.
+  it("downloads nothing the service evicted as a placeholder since it was sent or taken in", async () => {
+    const theirs = `${DEVICE_B}/bookmarks.jsonl`;
+    const theirsWhole = `${DEVICE_B}/device.json`;
+    const ownWhole = `${DEVICE_A}/device.json`;
+    write(folder(theirs), line(DEVICE_B, 0, "b"));
+    write(folder(theirsWhole), '{"name":"b"}');
+    const { copy, downloads } = computer({ kinds: DEVICES_KINDS });
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    write(local(ownWhole), '{"name":"a"}');
+    copy.wrote(ownWhole);
+    await copy.takeIn(DEVICES_KINDS);
+    await copy.settled();
+
+    for (const file of [theirs, theirsWhole, OWN, ownWhole]) {
+      evictAsPlaceholder(folder(file));
+    }
+    await copy.takeIn(DEVICES_KINDS);
+    await copy.sendChanged();
+    await copy.settled();
+
+    expect(downloads).toEqual([]);
+  });
+
+  it("downloads a file evicted as a placeholder that grew since it was taken in", async () => {
+    const theirs = `${DEVICE_B}/bookmarks.jsonl`;
+    write(folder(theirs), line(DEVICE_B, 0, "b"));
+    const { copy, downloads } = computer({
+      download: (file) => {
+        downloads.push(path.relative(folder(), file));
+        write(file, line(DEVICE_B, 0, "b") + line(DEVICE_B, 1, "c"));
+        fs.rmSync(placeholderOf(file));
+        return Promise.resolve();
+      },
+    });
+    await copy.takeIn([BOOKMARKS]);
+
+    // Appended to on its computer while this one keeps it evicted.
+    fs.appendFileSync(folder(theirs), line(DEVICE_B, 1, "c"));
+    evictAsPlaceholder(folder(theirs));
+    await copy.takeIn([BOOKMARKS]);
+    await copy.settled();
+
+    expect(downloads).toEqual([theirs]);
+    expect(read(local(theirs))).toBe(
+      line(DEVICE_B, 0, "b") + line(DEVICE_B, 1, "c"),
+    );
   });
 
   it("copies another device's whole lines, and the rest once they are whole", async () => {

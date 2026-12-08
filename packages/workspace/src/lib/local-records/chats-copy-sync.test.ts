@@ -9,6 +9,7 @@ import { planDeliveries, simulateChat } from "../records/fake-sync";
 import { parseRecordFileName } from "../records/file-names";
 import { foldChat } from "../records/fold";
 import { createRandom, type Random } from "../records/seeded-random";
+import { icloudPlaceholder } from "../../test/helpers/icloud-placeholder";
 import { placeholderOf } from "../workspace-files";
 import { chatKinds, chatsLayout } from "./chat-files";
 import { RecordsCopy, type RecordsCopyOptions } from "./records-copy";
@@ -38,10 +39,18 @@ function workspaceFolder(root: string, placeholders = false) {
   const folder = path.join(root, "folder");
   fs.mkdirSync(path.join(folder, CHAT), { recursive: true });
   const evicted = new Set<string>();
+  /** What each file evicted as a placeholder holds, for its download. */
+  const kept = new Map<string, Buffer>();
   return {
     evict: (file: string) => {
       if (placeholders && fs.existsSync(file)) {
-        fs.renameSync(file, placeholderOf(file));
+        const bytes = fs.readFileSync(file);
+        kept.set(file, bytes);
+        fs.rmSync(file);
+        fs.writeFileSync(
+          placeholderOf(file),
+          icloudPlaceholder(path.basename(file), bytes.length),
+        );
       }
       evicted.add(file);
     },
@@ -54,11 +63,11 @@ function workspaceFolder(root: string, placeholders = false) {
       if (!placeholders || !fs.existsSync(placeholderOf(file))) {
         return;
       }
-      if (fs.existsSync(file)) {
-        fs.rmSync(placeholderOf(file));
-      } else {
-        fs.renameSync(placeholderOf(file), file);
+      if (!fs.existsSync(file)) {
+        fs.writeFileSync(file, kept.get(file) ?? Buffer.alloc(0));
       }
+      fs.rmSync(placeholderOf(file));
+      kept.delete(file);
     },
   };
 }

@@ -181,12 +181,14 @@ function attribute(tag: string, name: string): number {
 }
 
 async function layOut(file: string): Promise<Laid> {
+  // Scratch stays out of the run's folders, where a later report would take
+  // it for the run's newest page.
+  const scratch = await fs.promises.mkdtemp(
+    path.join(os.tmpdir(), "label-sheet-"),
+  );
   let pdf = file;
   if (!file.toLowerCase().endsWith(".pdf")) {
-    pdf = path.join(
-      await fs.promises.mkdtemp(path.join(os.tmpdir(), "label-sheet-")),
-      "printed.pdf",
-    );
+    pdf = path.join(scratch, "printed.pdf");
     await run(CHROME, [
       "--headless",
       "--disable-gpu",
@@ -195,7 +197,7 @@ async function layOut(file: string): Promise<Laid> {
       `file://${file}`,
     ]);
   }
-  const html = path.join(path.dirname(pdf), `${path.basename(pdf)}.bbox.html`);
+  const html = path.join(scratch, "bbox.html");
   await run("pdftotext", ["-bbox-layout", pdf, html]);
   const xml = await fs.promises.readFile(html, "utf8");
   const pages: Laid["pages"] = [];
@@ -212,7 +214,16 @@ async function layOut(file: string): Promise<Laid> {
       const text = [...match[2].matchAll(/<word[^>]*>([^<]*)<\/word>/g)]
         .map((word) => word[1])
         .join(" ")
-        .replaceAll("&amp;", "&");
+        .replaceAll(/&(amp|apos|quot|lt|gt);/g, (_, name: string) => {
+          const entities: Record<string, string> = {
+            amp: "&",
+            apos: "'",
+            gt: ">",
+            lt: "<",
+            quot: '"',
+          };
+          return entities[name] ?? "";
+        });
       lines.push({
         page: index,
         text,

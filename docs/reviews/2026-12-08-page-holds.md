@@ -59,10 +59,10 @@ A bug hunt over the work that holds a page at one size while something beside it
 
 ### I. Escape leaves the floating side panel up while the caret is in the composer
 
-- Status: open
+- Status: fixed
 - Where: [side-panel.tsx:343](/apps/studio/src/client/components/window/side-panel.tsx#L343), [prompt-editor.tsx:710](/apps/studio/src/client/components/prompt-editor.tsx#L710)
 - What: The floating panel closes on an Escape nothing has taken, and the composer takes Escape for the chat's own use before it gets there.
-- Note: Older than the work reviewed, by history: the panel's listener and the composer's handler both predate it. Which of the two Escape goes to first is a product choice.
+- Note: Older than the work reviewed, by history: the panel's listener and the composer's handler both predate it. The panel takes the press first, unless a menu or dialog is up over both.
 
 ## Not covered
 

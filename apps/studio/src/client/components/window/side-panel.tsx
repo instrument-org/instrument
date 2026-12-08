@@ -1,6 +1,7 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/client/bookmarks/address";
+import { isLayerUp } from "@/client/lib/keyboard-place";
 import {
   bookmarksToOpen,
   hrefOfTarget,
@@ -309,8 +310,9 @@ export function SidePanelRail({
 /**
  * The side panel floating over the group's far edge, in a window with no
  * room for it beside the group: shown by the person all the same, by its
- * chord or a chat's crumb. Escape puts it away, and a pick that changes the
- * tab up or another group coming up takes it off the group.
+ * chord or a chat's crumb. Escape puts it away, wherever the caret is, and a
+ * pick that changes the tab up or another group coming up takes it off the
+ * group.
  */
 export function SidePanelFloat({
   group,
@@ -340,6 +342,7 @@ export function SidePanelFloat({
     }
   }, [where]);
   const close = useEffectEvent(onClose);
+  const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
     // Whatever in the panel takes Escape first (the search, a menu) keeps it.
     const keyDown = (event: KeyboardEvent) => {
@@ -347,9 +350,28 @@ export function SidePanelFloat({
         close();
       }
     };
+    // Pressed anywhere else, Escape is the panel's ahead of what it floats
+    // over (a chat's Stop, the caret's own), which never hears it. A menu
+    // or dialog up over both keeps the press.
+    const keyDownOutside = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Escape" ||
+        event.isComposing ||
+        (event.target instanceof Node &&
+          panelRef.current?.contains(event.target) === true) ||
+        isLayerUp()
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    };
     window.addEventListener("keydown", keyDown);
+    window.addEventListener("keydown", keyDownOutside, { capture: true });
     return () => {
       window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keydown", keyDownOutside, { capture: true });
     };
   }, []);
   return (
@@ -362,8 +384,10 @@ export function SidePanelFloat({
       // The slot stays this one's through its slide out, and is given up
       // only if nothing has taken it since.
       ref={(node) => {
+        panelRef.current = node;
         setSlot(node);
         return () => {
+          panelRef.current = null;
           setSlot((slot) => (slot === node ? null : slot));
         };
       }}

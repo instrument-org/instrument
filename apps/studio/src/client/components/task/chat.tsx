@@ -25,7 +25,7 @@ import { ProjectOffer } from "@/client/components/window/project-offer";
 import { ShellContext } from "@/client/components/window/shell-context";
 import { useStagedAskActions } from "@/client/components/window/staged-asks";
 import { projectCommand } from "@/client/lib/app-commands";
-import { keyboardPlace } from "@/client/lib/keyboard-place";
+import { isLayerUp, keyboardPlace } from "@/client/lib/keyboard-place";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import {
   beginReplySendAtom,
@@ -185,18 +185,6 @@ const SEND_THIS: Record<
 
 // Layout px: the composer's whole box, notes inside it and buttons included.
 const CONVERSATION_COMPOSER_MAX_HEIGHT = 280;
-
-/**
- * Whether a menu, dialog or list is up, which takes a press ahead of the
- * chat. Read as the press begins, before that layer's own listener closes it.
- */
-function isLayerUp() {
-  return (
-    document.querySelector(
-      ':is([role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"])[data-state="open"], [data-radix-focus-guard]',
-    ) !== null
-  );
-}
 
 /**
  * A chat's conversation: its transcript and its composer.

@@ -65,7 +65,7 @@ What the last part says:
 - `no stack taken`: the worker's own check came a second or more late, which is the whole process held, or it was still waiting on an earlier question.
 - `no stack (<reason>)`: the session could not be opened or answered with an error. The worker stops asking for the rest of the launch, and main logs `Could not take the main thread's stack: <reason>` once.
 
-Each stall line is followed, a minute apart at most, by the load line ([`load-note.ts`](../../apps/studio/src/electron-main/lib/load-note.ts)), which otherwise appears when what the windows draw changes. After its counts it carries the app's memory in megabytes: resident memory summed by process type (`mainMB`, `gpuMB`, `renderersMB`, `utilityMB`), `mainFootprintMB`, which also counts what the system compressed or swapped out of the main process, the system's `freeMB` and `swapUsedMB`, and on macOS `memoryPressure` (1 normal, 2 warning, 4 critical), read with `sysctl`.
+Each stall line is followed, a minute apart at most, by the load line ([`load-note.ts`](../../apps/studio/src/electron-main/lib/load-note.ts)), which otherwise appears when what the windows draw changes. After its counts it carries the app's memory in megabytes: resident memory summed by process type (`mainMB`, `gpuMB`, `renderersMB`, `utilityMB`), `windowRenderersMB`, the part of `renderersMB` that draws the app's own windows rather than pages, `mainFootprintMB`, which also counts what the system compressed or swapped out of the main process, the system's `freeMB` and `swapUsedMB`, and on macOS `memoryPressure` (1 normal, 2 warning, 4 critical), read with `sysctl`.
 
 ## At the next launch
 

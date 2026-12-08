@@ -1,4 +1,4 @@
-import { app, webContents } from "electron";
+import { app, BrowserWindow, webContents } from "electron";
 import { execFile } from "node:child_process";
 
 import { createScopedLogger } from "./electron-logger";
@@ -89,8 +89,12 @@ export function noteLoadAfterStall() {
   noteLoad();
 }
 
-/** One of the app's processes: Electron's type for it and its resident memory. */
-type ProcessMemory = { residentKb: number; type: string };
+/**
+ * One of the app's processes: Electron's type for it, its resident memory,
+ * and for a renderer, whether it draws one of the app's windows rather than
+ * a page.
+ */
+type ProcessMemory = { residentKb: number; type: string; window?: boolean };
 
 /** The memory key each of Electron's process types is summed under. */
 const MEMORY_KEYS: Record<string, string> = {
@@ -102,7 +106,8 @@ const MEMORY_KEYS: Record<string, string> = {
 
 /**
  * The app's memory as `key=value` words, in megabytes: resident memory summed
- * by process type, the main process's footprint, which also counts what the
+ * by process type, the share of the renderers' that draws the app's own
+ * windows (`windowRenderersMB`, the rest being pages), the main process's footprint, which also counts what the
  * system compressed or swapped out (so a footprint well above `mainMB` is
  * main memory that has to be brought back before it is used), the system's
  * free memory and used swap, and on macOS its memory pressure level (1
@@ -117,15 +122,26 @@ export function describeMemory(read: {
   swapUsedKb?: number;
 }) {
   const residentKb = new Map<string, number>();
-  for (const { residentKb: resident, type } of read.processes) {
+  let windowsKb: number | undefined;
+  for (const { residentKb: resident, type, window } of read.processes) {
     const key = MEMORY_KEYS[type] ?? "otherMB";
     residentKb.set(key, (residentKb.get(key) ?? 0) + resident);
+    if (type === "Tab" && window) {
+      windowsKb = (windowsKb ?? 0) + resident;
+    }
   }
   const megabytes = (kb: number) => String(Math.round(kb / 1024));
   const words = [...Object.values(MEMORY_KEYS), "otherMB"].flatMap((key) => {
     const kb = residentKb.get(key);
     return kb === undefined ? [] : [`${key}=${megabytes(kb)}`];
   });
+  if (windowsKb !== undefined) {
+    words.splice(
+      words.findIndex((word) => word.startsWith("renderersMB=")) + 1,
+      0,
+      `windowRenderersMB=${megabytes(windowsKb)}`,
+    );
+  }
   if (read.mainFootprintKb !== undefined) {
     words.push(`mainFootprintMB=${megabytes(read.mainFootprintKb)}`);
   }
@@ -172,6 +188,13 @@ async function readMemory() {
     process.getProcessMemoryInfo().catch(() => undefined),
     process.platform === "darwin" ? readMacMemory() : undefined,
   ]);
+  // A page's guest is a view inside a window, so only the windows' own web
+  // contents draw the app.
+  const windowPids = new Set(
+    BrowserWindow.getAllWindows().flatMap((window) =>
+      window.isDestroyed() ? [] : [window.webContents.getOSProcessId()],
+    ),
+  );
   return describeMemory({
     freeKb: system.free,
     mainFootprintKb: main?.private,
@@ -179,6 +202,7 @@ async function readMemory() {
     processes: app.getAppMetrics().map((metric) => ({
       residentKb: metric.memory.workingSetSize,
       type: metric.type,
+      window: windowPids.has(metric.pid),
     })),
     swapUsedKb: mac ? mac.swapUsedKb : system.swapTotal - system.swapFree,
   });

@@ -19,13 +19,13 @@ it("sums resident memory by process type and names what the system gave", () => 
         { residentKb: 92_816, type: "GPU" },
         { residentKb: 92_256, type: "Utility" },
         { residentKb: 30_100, type: "Utility" },
-        { residentKb: 685_920, type: "Tab" },
-        { residentKb: 210_000, type: "Tab" },
+        { residentKb: 685_920, type: "Tab", window: true },
+        { residentKb: 210_000, type: "Tab", window: false },
       ],
       swapUsedKb: 11_151_554,
     }),
   ).toBe(
-    "mainMB=368 gpuMB=91 renderersMB=875 utilityMB=119 mainFootprintMB=531 freeMB=196 swapUsedMB=10890 memoryPressure=2",
+    "mainMB=368 gpuMB=91 renderersMB=875 windowRenderersMB=670 utilityMB=119 mainFootprintMB=531 freeMB=196 swapUsedMB=10890 memoryPressure=2",
   );
 });
 

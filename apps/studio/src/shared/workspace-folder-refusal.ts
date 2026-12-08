@@ -86,3 +86,39 @@ export function folderWarningSentence(
 ): string | undefined {
   return FOLDER_WARNING_COPY[warning];
 }
+
+/**
+ * The cloud service that syncs a folder (`cloudServiceOf`): iCloud Drive
+ * (Desktop and Documents when iCloud syncs them too), a service in the
+ * Mac's cloud storage, or OneDrive on Windows. `other` is a service the
+ * app has no name for.
+ */
+export const CloudServiceSchema = z.enum([
+  "icloud-drive",
+  "dropbox",
+  "google-drive",
+  "onedrive",
+  "box",
+  "other",
+]);
+
+export type CloudService = z.output<typeof CloudServiceSchema>;
+
+const CLOUD_SERVICE_NAMES: Record<CloudService, string> = {
+  box: "Box",
+  dropbox: "Dropbox",
+  "google-drive": "Google Drive",
+  "icloud-drive": "iCloud Drive",
+  onedrive: "OneDrive",
+  other: "a synced cloud folder",
+};
+
+/** The warning for a picked folder a cloud service syncs. */
+export function cloudFolderSentence(service: CloudService): string {
+  return `This is in ${CLOUD_SERVICE_NAMES[service]}. Syncing can slow ${APP_NAME} down or keep your chats from opening.`;
+}
+
+/** What Settings says of an Instrument folder a cloud service syncs. */
+export function cloudWorkspaceSentence(service: CloudService): string {
+  return `Your Instrument folder is in ${CLOUD_SERVICE_NAMES[service]}. Syncing can slow ${APP_NAME} down or keep your chats from opening.`;
+}

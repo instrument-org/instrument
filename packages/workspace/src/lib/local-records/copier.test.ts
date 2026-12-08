@@ -1,0 +1,301 @@
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { withTempDir } from "../../test/helpers/temp-dir";
+import { recordLine } from "../records/record";
+import { DEVICE_A, DEVICE_B, header, sessionId } from "../records/test-records";
+import { openSyncedStore } from "../synced-store/synced-store";
+import { syncedLine } from "../synced-store/synced-record";
+import { type Copier, type CopierOptions, runCopier } from "./copier";
+import { type CopierConnection, CopierClient } from "./copier-client";
+import {
+  channelPair,
+  FromCopierSchema,
+  ToCopierSchema,
+} from "./copier-protocol";
+import { chatKinds } from "./chat-files";
+import { kindOfDomain } from "./device-files";
+import { localRecordsLayout } from "./local-layout";
+
+const dir = withTempDir("copier");
+const CHAT = "2026-12-01-trip-plans-7k3q";
+const T0 = Date.parse("2026-12-01T12:00:00.000Z");
+
+const closing: { close(): void }[] = [];
+afterEach(() => {
+  for (const each of closing.splice(0)) {
+    each.close();
+  }
+});
+
+/** The workspace's `.instrument/` and this computer's machine folder. */
+const dataDir = (...parts: string[]) =>
+  path.join(dir.path, "workspace", ".instrument", ...parts);
+const machineDir = () => path.join(dir.path, "machine");
+const local = () => localRecordsLayout(machineDir());
+
+function write(file: string, text: string) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+}
+const read = (file: string) => fs.readFileSync(file, "utf8");
+
+const logLine = (seq: number) =>
+  recordLine(header(seq, { device: DEVICE_A, id: sessionId(1) }));
+
+/**
+ * The copier and main's client, joined in memory as a process would join
+ * them, with a sync service that keeps the files in `evicted` by name only.
+ * Each start of the copier is a new one over the same folders.
+ */
+function copierAndClient(options: CopierOptions = {}) {
+  const evicted = new Set<string>();
+  const copiers: Copier[] = [];
+  /** Ends the copier running now, as a process that crashed or was killed ends. */
+  let crash = () => undefined as void;
+  let connects = 0;
+  const connect = (): CopierConnection => {
+    connects += 1;
+    const pair = channelPair();
+    const exited = new Set<() => void>();
+    const copier = runCopier(
+      {
+        device: DEVICE_A,
+        folderDataDir: dataDir(),
+        machineDir: machineDir(),
+      },
+      pair.copier,
+      {
+        download: (file) => {
+          evicted.delete(file);
+          return Promise.resolve();
+        },
+        isKeptByNameOnly: (file) => evicted.has(file),
+        sendDelayMs: 0,
+        watch: false,
+        ...options,
+      },
+    );
+    copiers.push(copier);
+    const end = () => {
+      copier.close();
+      pair.main.close();
+      for (const listener of exited) {
+        listener();
+      }
+      exited.clear();
+    };
+    crash = end;
+    return {
+      ...pair.main,
+      kill: end,
+      onExit: (listener) => {
+        exited.add(listener);
+      },
+    };
+  };
+  const client = new CopierClient({
+    connect,
+    device: DEVICE_A,
+    folderDataDir: dataDir(),
+    machineDir: machineDir(),
+    restartDelaysMs: [0],
+  });
+  client.start();
+  closing.push({ close: () => client.stop() });
+  return {
+    client,
+    connects: () => connects,
+    copier: () => copiers.at(-1),
+    crash: () => {
+      crash();
+    },
+    evicted,
+  };
+}
+
+describe("the copier's messages", () => {
+  it("read what each side sends and nothing else", () => {
+    expect(
+      ToCopierSchema.safeParse({ file: "a/b.jsonl", t: "wrote" }).success,
+    ).toBe(true);
+    expect(
+      ToCopierSchema.safeParse({ call: { op: "fetched" }, id: 1, t: "call" })
+        .success,
+    ).toBe(true);
+    expect(
+      FromCopierSchema.safeParse({ files: ["x"], t: "changed" }).success,
+    ).toBe(true);
+    for (const garbage of [
+      undefined,
+      "wrote",
+      { t: "wrote" },
+      { call: { op: "rm -rf" }, id: 1, t: "call" },
+      { t: "exit" },
+    ]) {
+      expect(ToCopierSchema.safeParse(garbage).success).toBe(false);
+      expect(FromCopierSchema.safeParse(garbage).success).toBe(false);
+    }
+  });
+});
+
+describe("the copier, through main's client", () => {
+  it("sends what a store here writes, and takes in another device's", async () => {
+    const { client } = copierAndClient();
+    const store = await openSyncedStore({
+      copy: { kind: kindOfDomain("bookmarks"), records: client },
+      device: DEVICE_A,
+      devicesDir: client.localDir,
+      domain: "bookmarks",
+      now: () => T0,
+    });
+    closing.push(store);
+    await store.apply([{ key: "a", t: "set", value: { title: "A" } }]);
+    await client.settled();
+    expect(read(dataDir("devices", DEVICE_A, "bookmarks.jsonl"))).toBe(
+      read(path.join(client.localDir, DEVICE_A, "bookmarks.jsonl")),
+    );
+
+    write(
+      dataDir("devices", DEVICE_B, "bookmarks.jsonl"),
+      syncedLine({
+        at: new Date(T0),
+        device: DEVICE_B,
+        key: "b",
+        seq: 0,
+        t: "set",
+        value: { title: "B" },
+      }),
+    );
+    await store.caughtUp();
+    expect(store.get("b")).toEqual({ title: "B" });
+  });
+
+  it("seeds this device's file from the folder before a store opens over it", async () => {
+    const line = syncedLine({
+      at: new Date(T0),
+      device: DEVICE_A,
+      key: "a",
+      seq: 0,
+      t: "set",
+      value: { title: "From before" },
+    });
+    write(dataDir("devices", DEVICE_A, "bookmarks.jsonl"), line);
+    const { client } = copierAndClient();
+    await client.ownReady(`${DEVICE_A}/bookmarks.jsonl`, 5000);
+    expect(read(path.join(client.localDir, DEVICE_A, "bookmarks.jsonl"))).toBe(
+      line,
+    );
+  });
+
+  it("lists a chat new to this computer only once its log is here, and says so meanwhile", async () => {
+    const log = dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`);
+    write(log, logLine(0).replace(DEVICE_A, DEVICE_B));
+    write(dataDir("chats", CHAT, "blobs", "sha256-1.png"), "picture");
+    const { copier, evicted } = copierAndClient({
+      // Downloads that never come, until let through.
+      download: () => new Promise(() => undefined),
+    });
+    evicted.add(log);
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    const status = await copier()?.status();
+    expect(status?.arriving).toEqual([CHAT]);
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(false);
+
+    evicted.delete(log);
+    await copier()?.chats.takeInGroup(CHAT);
+    expect((await copier()?.status())?.arriving).toEqual([]);
+    expect(
+      fs.readdirSync(path.join(local().chatsDir, CHAT)).toSorted(),
+    ).toEqual(["blobs", path.basename(log)]);
+  });
+
+  it("takes a chat trashed here out of the folder, and never takes it back in", async () => {
+    write(
+      dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+      logLine(0),
+    );
+    const { client } = copierAndClient();
+    await client.settled();
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(true);
+
+    client.chatTrashing(CHAT);
+    const trash = path.join(dir.path, "Trash");
+    fs.mkdirSync(trash);
+    fs.renameSync(path.join(local().chatsDir, CHAT), path.join(trash, CHAT));
+    client.chatTrashed(CHAT);
+    await client.settled();
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(false);
+    expect(fs.readdirSync(local().trashedDir)).toEqual([]);
+
+    // Put back from the Trash: in the folder again, whole.
+    client.chatPutBack(CHAT);
+    fs.renameSync(path.join(trash, CHAT), path.join(local().chatsDir, CHAT));
+    client.chatPutBack(CHAT);
+    await client.settled();
+    expect(
+      read(dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`)),
+    ).toBe(logLine(0));
+  });
+
+  it("leaves a chat in the folder whose local copy would not go to the Trash", async () => {
+    write(
+      dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+      logLine(0),
+    );
+    const { client } = copierAndClient();
+    await client.settled();
+
+    client.chatTrashing(CHAT);
+    client.chatTrashed(CHAT);
+    await client.settled();
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(true);
+  });
+
+  it("takes out of the local copy a chat another device trashed", async () => {
+    write(
+      dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`),
+      logLine(0),
+    );
+    write(
+      dataDir(
+        "chats",
+        "2026-12-01-another-chat-2abc",
+        `${sessionId(2)}.${DEVICE_B}.jsonl`,
+      ),
+      logLine(0),
+    );
+    const { client, copier } = copierAndClient();
+    await client.settled();
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(true);
+
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(local().chatsDir, "2026-12-01-another-chat-2abc"),
+      ),
+    ).toBe(true);
+  });
+
+  it("starts the copier again when it ends, failing what was asked of the one that ended", async () => {
+    const { client, connects, crash, evicted } = copierAndClient({
+      // A download that never comes, so the call waits on the copier.
+      download: () => new Promise(() => undefined),
+    });
+    const apps = dataDir("devices", DEVICE_A, "apps.jsonl");
+    write(apps, "{}\n");
+    evicted.add(apps);
+    const asked = client.ownReady(`${DEVICE_A}/apps.jsonl`, 60_000).then(
+      () => "ready",
+      (error: unknown) => (error instanceof Error ? error.message : "failed"),
+    );
+    crash();
+    expect(await asked).toMatch(/could not be read/);
+    await expect.poll(connects).toBe(2);
+    expect(await client.takeIn([])).toEqual({ behind: false });
+  });
+});

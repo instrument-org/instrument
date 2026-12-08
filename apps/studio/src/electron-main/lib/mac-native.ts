@@ -74,6 +74,15 @@ export function macAppsServerPath(): string {
 }
 
 /**
+ * The launcher the copier of the workspace's records starts through
+ * (`native/mac-helper/records-copier`), which keeps its reads from
+ * downloading a file iCloud evicted, when this build carries it.
+ */
+export function recordsCopierLauncherPath(): string | undefined {
+  return bridgeFile(MAC_BRIDGE_FILES.recordsCopier);
+}
+
+/**
  * The launcher every native command starts through under Seatbelt
  * (`native/mac-helper/seatbelt`), when this build carries it.
  */

@@ -12,8 +12,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { ACTIVITY_KIND } from "../local-records/device-files";
 import {
-  ACTIVITY_KIND,
   closeRecordsCopies,
   recordsCopyOf,
   settleRecordsCopies,
@@ -406,7 +406,7 @@ describe("the log in the workspace", () => {
     expect(line).not.toContain("connectionId");
     expect(line).not.toContain("null");
 
-    await copy().settled();
+    await settleRecordsCopies();
     expect(await fs.readFile(fileOf(DEVICE, "2026-10", "folder"))).toEqual(
       await fs.readFile(fileOf(DEVICE, "2026-10")),
     );
@@ -502,7 +502,7 @@ describe("the log in the workspace", () => {
       theirs("01THEIRS0000000000000000A", Date.UTC(2026, 9, 25)),
     );
     expect(await countOwnActivity(Date.UTC(2026, 9, 15))).toBe(2);
-    await copy().settled();
+    await settleRecordsCopies();
 
     expect(await clearOwnActivity(Date.UTC(2026, 9, 15))).toEqual({
       removed: 2,
@@ -510,7 +510,7 @@ describe("the log in the workspace", () => {
 
     expect(await countOwnActivity()).toBe(2);
     expect(await ids()).toHaveLength(3);
-    await copy().settled();
+    await settleRecordsCopies();
     // The workspace's copies say what the local ones do: sending replaced
     // them rather than taking the cleared lines back.
     for (const where of ["local", "folder"]) {
@@ -580,7 +580,7 @@ describe("the log in the workspace", () => {
     insertActivity(entry({ startedAt: Date.UTC(2026, 9, 10) }));
 
     await clearOwnActivity();
-    await copy().settled();
+    await settleRecordsCopies();
 
     expect(await ids()).toEqual([]);
     expect(fsSync.existsSync(fileOf(DEVICE, "2026-09", "folder"))).toBe(false);
@@ -592,7 +592,7 @@ describe("the log in the workspace", () => {
     insertActivity(entry({ startedAt: Date.UTC(2026, 9, 20) }));
 
     await clearOwnActivity();
-    await copy().settled();
+    await settleRecordsCopies();
 
     expect(await ids()).toEqual([]);
     expect(fsSync.existsSync(fileOf(DEVICE, "2026-10", "folder"))).toBe(false);

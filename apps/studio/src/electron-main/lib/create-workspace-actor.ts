@@ -75,11 +75,11 @@ import {
   closeAllAgentBrowserSessions,
   type DeviceId,
   ensurePythonBase,
-  flushRecordsCopies,
   interruptTasksForQuit,
   killAllBackgroundProcesses,
   linkOfficeIfInstalled,
   loadChatIndex,
+  localRecordsLayout,
   lookAgainAtBundledMacApps,
   prepareBundledSkills,
   setBashWorkerFactory,
@@ -92,7 +92,6 @@ import {
   workspaceRouter,
   registerInstalledApps,
 } from "@instrument-org/workspace/electron";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { call } from "@orpc/server";
 import { app, BrowserWindow, dialog, shell } from "electron";
 import ms from "ms";
@@ -125,6 +124,7 @@ import { BROWSER_SESSIONS_CLOSE_MS, quitMachine } from "./quit-machine";
 import { quitPrompt, runningJobNames } from "./quit-prompt";
 import { getRegistryDir } from "./registry-dir";
 import { armQuitWatchdog } from "./quit-watchdog";
+import { startRecordsCopier } from "./records-copier";
 import { quitExitCode } from "./relaunch";
 import { getRuntimeDir, removeFormerRuntime } from "./runtime-dir";
 import { windowsDriveNames } from "./windows-drives";
@@ -141,8 +141,6 @@ import {
  * does not spend the watcher's budget as well.
  */
 const QUIT_TEARDOWN_SLACK_MS = ms("2 seconds");
-/** How long a quit gives the workspace's records to reach the workspace folder. */
-const RECORDS_FLUSH_MS = ms("1 second");
 // Killing background processes is the slowest step, and its bound is derived
 // rather than restated here: a hand-picked number would go quietly wrong the
 // next time the termination grace moves. A logout or shutdown waits on it too,
@@ -152,7 +150,6 @@ const QUIT_TEARDOWN_MS =
   FINISH_BEFORE_LEAVING_MS +
   BROWSER_SESSIONS_CLOSE_MS +
   BACKGROUND_PROCESS_TEARDOWN_MS +
-  RECORDS_FLUSH_MS +
   QUIT_TEARDOWN_SLACK_MS;
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
@@ -177,10 +174,15 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   warmBashWorker();
   registerInstalledApps(findInstalledMacApps);
 
+  // Before anything opens a chat or a synced store: the workspace's records
+  // are read and written in the local copy, which the copier keeps in step
+  // with the workspace folder.
+  const recordsCopier = startRecordsCopier({ deviceId, rootDir });
+
   // Read before the actor publishes the workspace config, which every use of
   // the chat index needs, so each one after it answers from memory.
   await timeBootStep("loadChatIndex", () =>
-    loadChatIndex(workspaceLayout(rootDir).chatsDir),
+    loadChatIndex(localRecordsLayout(workspaceMachineDir()).chatsDir),
   );
 
   const browserViewManager = getBrowserViewManager();
@@ -324,6 +326,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   setWorkspaceInFront(BrowserWindow.getFocusedWindow() !== null);
   app.on("browser-window-focus", () => {
     setWorkspaceInFront(true);
+    recordsCopier.look();
     // The person may have come back from System Settings.
     void lookAgainAtBundledMacApps();
   });
@@ -527,10 +530,11 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
             .catch((error: unknown) => {
               captureServerException(error);
             });
-          // The workspace's records are on this computer already; sending
-          // them to the workspace folder gets a moment, and the next launch
-          // sends what is left.
-          await flushRecordsCopies(RECORDS_FLUSH_MS).catch(noop);
+          // The workspace's records are on this computer already, and the
+          // next launch's copier sends what this one had not: it is never
+          // waited on, since a read the sync service holds up would hold
+          // up the quit.
+          recordsCopier.stop();
         }),
       },
       delays: {

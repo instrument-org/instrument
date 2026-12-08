@@ -441,9 +441,8 @@ function recordInBetaFront(
 
 /** Each session's chat, read from the names of the chats' log files. */
 async function sessionChats(
-  rootDir: string,
+  chatsDir: string,
 ): Promise<(session: string) => string | undefined> {
-  const chatsDir = workspaceLayout(rootDir).chatsDir;
   const map = new Map<string, string>();
   for (const chat of await fs.readdir(chatsDir).catch(() => [])) {
     for (const name of await fs
@@ -492,6 +491,8 @@ export interface MemoryFrontMatterMoved {
 export async function moveMemoryFrontMatterToStore(
   rootDir: string,
   device: DeviceId,
+  /** Where the chats are read: the local copy in the app. */
+  chatsDir: string = workspaceLayout(rootDir).chatsDir,
 ): Promise<MemoryFrontMatterMoved> {
   const settled: MemoryFrontMatterMoved = { done: [], left: [] };
   const dir = path.join(rootDir, MEMORY_FOLDER_NAME);
@@ -517,7 +518,7 @@ export async function moveMemoryFrontMatterToStore(
       const record = recordInFront(front) ??
         recordInBetaFront(
           front,
-          (chatOfSession ??= await sessionChats(rootDir)),
+          (chatOfSession ??= await sessionChats(chatsDir)),
         ) ?? {
           updated: utcStamp(stat.mtime),
         };

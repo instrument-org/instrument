@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { getCurrentDate } from "../../lib/get-current-date";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
-import { homeDataLayout, workspaceLayout } from "../../lib/workspace-layout";
+import { homeDataLayout } from "../../lib/workspace-layout";
 import { nativeSandboxOff, type SandboxOff } from "../../lib/native-sandbox";
 import {
   LevelSchema,
@@ -98,7 +98,7 @@ function view(
     alwaysOpen: {
       caches:
         places.find((place) => place.id === "appFiles")?.openUnlessClosed ?? [],
-      chats: workspaceLayout(getWorkspaceConfig().rootDir).chatsDir,
+      chats: getWorkspaceConfig().chatsDir,
       programs: process.platform === "win32" ? windowsProgramFolders(home) : [],
       workFolders: homeDataLayout(home).workDir,
     },

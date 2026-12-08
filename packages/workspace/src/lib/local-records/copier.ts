@@ -1,0 +1,410 @@
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { type DatabaseSync } from "node:sqlite";
+import { promisify } from "node:util";
+import ms from "ms";
+
+import { type DeviceId, DeviceIdSchema } from "../records/device-id";
+import { keptByNameOnly } from "../workspace-files";
+import { chatKinds, chatsLayout } from "./chat-files";
+import {
+  type CopierCall,
+  type CopierChannel,
+  type CopierStart,
+  type CopyStatus,
+  type FromCopier,
+  type ToCopier,
+} from "./copier-protocol";
+import { FolderGate, FolderHeldUpError } from "./folder-gate";
+import { DEVICES_KINDS } from "./device-files";
+import { localRecordsLayout } from "./local-layout";
+import { type CopiedKind, RecordsCopy } from "./records-copy";
+import {
+  rowsInDatabase,
+  rowsInMemory,
+  rowsUnder,
+  type SentPosition,
+  type TakenInFile,
+} from "./sent-positions";
+
+/**
+ * The copier: the program that keeps the local copy of a workspace's records
+ * and the workspace folder in step, in a process of its own
+ * (`copier-main.ts`), so nothing the main process does waits on the
+ * workspace folder. It runs two copies through one gate: the devices folder
+ * (the synced stores and the activity log) and the chats.
+ *
+ * It looks at the workspace folder when it starts, when a watch there says
+ * a chat or a device's file changed (only that chat), when main asks (a
+ * window came forward), and every few minutes for what a watch missed. It
+ * sends a chat once a watch on the local copy says it changed, and a
+ * device's file once main says it wrote it. A file the sync service keeps
+ * by name only is asked for, never read, and taken in once it is here.
+ */
+
+export interface CopierOptions {
+  /** The workspace's own `workspace.db`, opened by this process; none keeps the rows in memory. */
+  database?: DatabaseSync;
+  /** Downloads a file kept by name only; by the start's `downloader` or a read by default. */
+  download?: (file: string) => Promise<void>;
+  isKeptByNameOnly?: (file: string, stats: fs.Stats) => boolean;
+  /** How often the whole workspace folder is looked at for what a watch missed. */
+  lookEveryMs?: number;
+  onError?: (error: unknown) => void;
+  sendDelayMs?: number;
+  /** Whether to watch the workspace folder and the local copy; off in tests that look by hand. */
+  watch?: boolean;
+}
+
+const LOOK_EVERY_MS = ms("5 minutes");
+/** A look main asks for comes at most this often. */
+const ASKED_LOOK_MS = ms("10 seconds");
+const WATCH_SETTLE_MS = ms("1 second");
+const STATUS_EVERY_MS = ms("1 second");
+/** How many downloads of other devices' files are asked for at once: each costs a request and a stat a second. */
+const DOWNLOADS_AT_ONCE = 8;
+/** How long a download is waited for before it is asked for again at a later look. */
+const DOWNLOAD_WAIT_MS = ms("50 seconds");
+const DOWNLOAD_POLL_MS = ms("500 milliseconds");
+
+export interface Copier {
+  readonly chats: RecordsCopy;
+  readonly devices: RecordsCopy;
+  close(): void;
+  /** Answers once the status said is what it is now; for tests. */
+  status(): Promise<CopyStatus>;
+}
+
+export function runCopier(
+  start: CopierStart,
+  channel: CopierChannel<ToCopier, FromCopier>,
+  options: CopierOptions = {},
+): Copier {
+  const device: DeviceId = DeviceIdSchema.parse(start.device);
+  const local = localRecordsLayout(start.machineDir);
+  const folderDevices = path.join(start.folderDataDir, "devices");
+  const folderChats = path.join(start.folderDataDir, "chats");
+  const onError = options.onError ?? (() => undefined);
+  const rows = options.database
+    ? rowsInDatabase(options.database, onError)
+    : {
+        positions: rowsInMemory<SentPosition>(),
+        takenIn: rowsInMemory<TakenInFile>(),
+      };
+  const gate = new FolderGate();
+  const isKept =
+    options.isKeptByNameOnly ??
+    ((_file: string, stats: fs.Stats) => keptByNameOnly(stats));
+  const download =
+    options.download ??
+    (start.downloader
+      ? requestDownload(start.downloader, isKept)
+      : async (file: string) => {
+          await fs.promises.readFile(file);
+        });
+
+  /** Chats a file of which could not be copied, with why, until a look at the chat goes through. */
+  const failed = new Map<string, string>();
+  const chatOf = (file: string | undefined) => file?.split("/")[0];
+
+  const devices = new RecordsCopy({
+    device,
+    download,
+    downloadsAtOnce: DOWNLOADS_AT_ONCE,
+    folderDir: folderDevices,
+    gate,
+    isKeptByNameOnly: isKept,
+    kinds: DEVICES_KINDS,
+    localDir: local.devicesDir,
+    onError,
+    positions: rows.positions,
+    sendDelayMs: options.sendDelayMs,
+    takenIn: rows.takenIn,
+  });
+  const chatLayout = chatsLayout({
+    arrivingDir: local.arrivingDir,
+    chatsDir: local.chatsDir,
+    onLookedAt: (chat, behind) => {
+      if (!behind) {
+        failed.delete(chat);
+      }
+    },
+    trashedDir: local.trashedDir,
+  });
+  const chats = new RecordsCopy({
+    device,
+    download,
+    downloadsAtOnce: DOWNLOADS_AT_ONCE,
+    folderDir: folderChats,
+    gate,
+    isKeptByNameOnly: isKept,
+    kinds: chatKinds(device),
+    layout: chatLayout,
+    localDir: local.chatsDir,
+    onError: (error, file) => {
+      const chat = chatOf(file);
+      if (chat) {
+        failed.set(
+          chat,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+      onError(error);
+    },
+    positions: rowsUnder(rows.positions, "chats/"),
+    sendDelayMs: options.sendDelayMs,
+    takenIn: rowsUnder(rows.takenIn, "chats/"),
+  });
+  const kindsById = new Map(DEVICES_KINDS.map((kind) => [kind.id, kind]));
+  const kindOf = (id: string): CopiedKind => {
+    const kind = kindsById.get(id);
+    if (!kind) {
+      throw new Error(`No kind of file is called ${id}`);
+    }
+    return kind;
+  };
+
+  let closed = false;
+  let lookedOnce = false;
+  let lastLook = 0;
+  const lookAtAll = async () => {
+    lastLook = Date.now();
+    await Promise.all([
+      devices.takeIn(DEVICES_KINDS),
+      chats.takeIn(chatKinds(device)),
+    ]);
+  };
+
+  /** Takes each chat trashed here out of the workspace folder, then its note. */
+  /** Takes out of the workspace folder each chat with a note whose local copy is gone. */
+  const removeTrashed = async () => {
+    for (const chat of await fs.promises
+      .readdir(local.trashedDir)
+      .catch(() => [])) {
+      if (fs.existsSync(path.join(local.chatsDir, chat))) {
+        // Its local copy is still going to the Trash, or would not go.
+        continue;
+      }
+      try {
+        await chats.removeGroup(chat);
+        await fs.promises.rm(path.join(local.arrivingDir, chat), {
+          force: true,
+          recursive: true,
+        });
+        await fs.promises.rm(path.join(local.trashedDir, chat), {
+          force: true,
+        });
+      } catch (error) {
+        if (!(error instanceof FolderHeldUpError)) {
+          onError(error);
+        }
+      }
+    }
+  };
+
+  const answer = async (call: CopierCall): Promise<unknown> => {
+    switch (call.op) {
+      case "ownReady":
+        await devices.ownReady(call.file, call.waitMs);
+        return undefined;
+      case "takeIn":
+        return devices.takeIn(call.kinds.map(kindOf));
+      case "takeInOwn":
+        return devices.takeInOwn(kindOf(call.kind), call.waitMs);
+      case "fetched":
+        await devices.fetched();
+        return undefined;
+      case "settled":
+        await removeTrashed();
+        await Promise.all([devices.settled(), chats.settled()]);
+        return undefined;
+    }
+  };
+
+  channel.onMessage((message) => {
+    if (closed) {
+      return;
+    }
+    switch (message.t) {
+      case "wrote":
+        devices.wrote(message.file);
+        break;
+      case "call":
+        answer(message.call).then(
+          (value) => {
+            channel.send({ id: message.id, t: "answer", value });
+          },
+          (error: unknown) => {
+            channel.send({
+              error: error instanceof Error ? error.message : String(error),
+              id: message.id,
+              t: "answer",
+            });
+          },
+        );
+        break;
+      case "trashed":
+        void removeTrashed();
+        break;
+      case "putBack":
+        void chats.sendGroup(message.chat).catch(onError);
+        break;
+      case "look":
+        if (Date.now() - lastLook >= ASKED_LOOK_MS) {
+          void lookAtAll().catch(onError);
+        }
+        break;
+    }
+  });
+
+  const stopChanged = devices.subscribe((files) => {
+    channel.send({ files: [...files], t: "changed" });
+  });
+
+  const stops: (() => void)[] = [stopChanged];
+  if (options.watch ?? true) {
+    stops.push(
+      watchGroups(folderDevices, (groups) => {
+        if (groups.size > 0) {
+          void devices.takeIn(DEVICES_KINDS).catch(() => undefined);
+        }
+      }),
+      watchGroups(folderChats, (groups) => {
+        for (const chat of groups) {
+          void chats.takeInGroup(chat).catch(() => undefined);
+        }
+      }),
+      watchGroups(local.chatsDir, (groups) => {
+        for (const chat of groups) {
+          void chats.sendGroup(chat).catch(() => undefined);
+        }
+      }),
+    );
+  }
+  const looking = setInterval(() => {
+    void lookAtAll().catch(onError);
+  }, options.lookEveryMs ?? LOOK_EVERY_MS);
+  looking.unref();
+
+  const statusNow = async (): Promise<CopyStatus> => {
+    const devicesWaiting = devices.waiting;
+    const chatsWaiting = chats.waiting;
+    return {
+      arriving: (
+        await fs.promises.readdir(local.arrivingDir).catch(() => [])
+      ).toSorted(),
+      downloads: devicesWaiting.downloads + chatsWaiting.downloads,
+      failed: [...failed].map(([chat, error]) => ({ chat, error })),
+      heldUp: gate.isShut,
+      lookedOnce,
+      toSend: devicesWaiting.toSend + chatsWaiting.toSend,
+    };
+  };
+  let said = "";
+  const sayStatus = async () => {
+    const status = await statusNow();
+    const text = JSON.stringify(status);
+    if (text !== said && !closed) {
+      said = text;
+      channel.send({ status, t: "status" });
+    }
+  };
+  const statusTimer = setInterval(() => {
+    void sayStatus().catch(onError);
+  }, STATUS_EVERY_MS);
+  statusTimer.unref();
+
+  void removeTrashed()
+    .then(async () => {
+      lastLook = Date.now();
+      await Promise.all([devices.start(), chats.start()]);
+      lookedOnce = true;
+      await sayStatus();
+    })
+    .catch(onError);
+
+  return {
+    chats,
+    close: () => {
+      closed = true;
+      clearInterval(looking);
+      clearInterval(statusTimer);
+      for (const stop of stops) {
+        stop();
+      }
+      devices.close();
+      chats.close();
+    },
+    devices,
+    status: async () => {
+      await sayStatus();
+      return statusNow();
+    },
+  };
+}
+
+/**
+ * Watches a folder and everything under it, telling which groups (the
+ * folders at its top: a device's, a chat's) changed, a burst at a time. A
+ * folder that cannot be watched is looked at by the copier's own timer.
+ */
+function watchGroups(
+  dir: string,
+  onGroups: (groups: ReadonlySet<string>) => void,
+): () => void {
+  let waiting = new Set<string>();
+  let timer: NodeJS.Timeout | undefined;
+  let watcher: fs.FSWatcher | undefined;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    watcher = fs.watch(dir, { recursive: true }, (_event, filename) => {
+      const group = filename?.toString().split(/[\\/]/)[0];
+      if (!group) {
+        return;
+      }
+      waiting.add(group);
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        const groups = waiting;
+        waiting = new Set();
+        onGroups(groups);
+      }, WATCH_SETTLE_MS);
+    });
+    watcher.on("error", () => undefined);
+  } catch {
+    // Left to the timer.
+  }
+  return () => {
+    clearTimeout(timer);
+    watcher?.close();
+  };
+}
+
+const run = promisify(execFile);
+
+/**
+ * Downloads a file kept by name only without reading it: asks the sync
+ * service for it through the launcher, then waits for it to be here, a
+ * stat at a time. One not here in time is held up, and asked for again by
+ * a later look.
+ */
+function requestDownload(
+  downloader: string,
+  isKept: (file: string, stats: fs.Stats) => boolean,
+): (file: string) => Promise<void> {
+  return async (file) => {
+    await run(downloader, ["download", file]);
+    const until = Date.now() + DOWNLOAD_WAIT_MS;
+    for (;;) {
+      const stats = await fs.promises.stat(file).catch(() => undefined);
+      if (!stats || !isKept(file, stats)) {
+        return;
+      }
+      if (Date.now() >= until) {
+        throw new FolderHeldUpError(file);
+      }
+      await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_POLL_MS));
+    }
+  };
+}

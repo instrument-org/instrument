@@ -3,8 +3,9 @@ import path from "node:path";
 import { type DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { ulid } from "ulid";
 
-import { ACTIVITY_KIND, recordsCopyOf } from "../local-records/held-copies";
-import { type RecordsCopy } from "../local-records/records-copy";
+import { ACTIVITY_KIND } from "../local-records/device-files";
+import { recordsCopyOf } from "../local-records/held-copies";
+import { type DevicesCopy } from "../local-records/records-copy";
 import { runningPlace } from "../synced-store/held-stores";
 import { getWorkspaceConfig } from "../workspace-config";
 import { versionMatches, workspaceTables } from "../workspace-db";
@@ -47,10 +48,10 @@ const ACTIVITY_VERSION = 6;
  * running workspace's devices folder, or, with no copy (a script naming a
  * workspace of its own), the workspace's own.
  */
-function activityFolders(): { copy?: RecordsCopy; devicesDir: string } {
+function activityFolders(): { copy?: DevicesCopy; devicesDir: string } {
   const copy = recordsCopyOf(runningPlace());
   return copy
-    ? { copy, devicesDir: copy.localDevicesDir }
+    ? { copy, devicesDir: copy.localDir }
     : { devicesDir: workspaceLayout(getWorkspaceConfig().rootDir).devicesDir };
 }
 

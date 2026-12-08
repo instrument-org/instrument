@@ -1,0 +1,128 @@
+import { z } from "zod";
+
+/**
+ * The messages between the main process and the copier
+ * (`copier-main.ts`), as JSON over the copier's IPC channel. Each side reads
+ * what the other sends through these schemas and drops anything else, so a
+ * copier and a main process of different builds (a restart mid-update)
+ * never act on a message they misread.
+ *
+ * Main tells the copier what changed here and asks it to look; the copier
+ * answers each call by its id, tells main which of the devices' files it
+ * took in, and says how far behind it is.
+ */
+
+/** What the copier is started with, as its one argument. */
+export const CopierStartSchema = z.object({
+  device: z.string(),
+  /** Asks for a file's download without reading it: the launcher's `download`; reads it where there is none. */
+  downloader: z.string().optional(),
+  /** The workspace's `.instrument/`. */
+  folderDataDir: z.string(),
+  /** The workspace's machine folder, whose `records/` is the local copy. */
+  machineDir: z.string(),
+  workspaceDbFile: z.string().optional(),
+});
+export type CopierStart = z.output<typeof CopierStartSchema>;
+
+const CallSchema = z.discriminatedUnion("op", [
+  z.object({ file: z.string(), op: z.literal("ownReady"), waitMs: z.number() }),
+  z.object({ kinds: z.array(z.string()), op: z.literal("takeIn") }),
+  z.object({
+    kind: z.string(),
+    op: z.literal("takeInOwn"),
+    waitMs: z.number(),
+  }),
+  z.object({ op: z.literal("fetched") }),
+  z.object({ op: z.literal("settled") }),
+]);
+export type CopierCall = z.output<typeof CallSchema>;
+
+export const ToCopierSchema = z.discriminatedUnion("t", [
+  /** This device's file of the devices folder changed in the local copy. */
+  z.object({ file: z.string(), t: z.literal("wrote") }),
+  z.object({ call: CallSchema, id: z.number(), t: z.literal("call") }),
+  /** A chat was trashed here: its `trashed/` note is written and its local copy gone. */
+  z.object({ chat: z.string(), t: z.literal("trashed") }),
+  /** A chat trashed here is back in the local copy, its note gone: send it whole. */
+  z.object({ chat: z.string(), t: z.literal("putBack") }),
+  /** A window came forward: look at the workspace folder. */
+  z.object({ t: z.literal("look") }),
+]);
+export type ToCopier = z.output<typeof ToCopierSchema>;
+
+export const CopyStatusSchema = z.object({
+  /** Chats whose logs and settings are still coming in, on a first launch above all. */
+  arriving: z.array(z.string()),
+  /** Files kept by name only that are downloading or waiting to. */
+  downloads: z.number(),
+  /** Chats a file of which could not be copied, with why. */
+  failed: z.array(z.object({ chat: z.string(), error: z.string() })),
+  /** Whether the copier has looked through the whole workspace folder once. */
+  lookedOnce: z.boolean(),
+  /** Whether two operations on the workspace folder are past their time, so the copier waits on it. */
+  heldUp: z.boolean(),
+  /** This device's files waiting to be sent. */
+  toSend: z.number(),
+});
+export type CopyStatus = z.output<typeof CopyStatusSchema>;
+
+export const FromCopierSchema = z.discriminatedUnion("t", [
+  /** The answer to a call: its value, or why it failed. */
+  z.object({
+    error: z.string().optional(),
+    id: z.number(),
+    t: z.literal("answer"),
+    value: z.unknown().optional(),
+  }),
+  /** Files of the devices folder the copier took in or set aside. */
+  z.object({ files: z.array(z.string()), t: z.literal("changed") }),
+  z.object({ status: CopyStatusSchema, t: z.literal("status") }),
+  /** A failure the copier met, for main's log. */
+  z.object({ message: z.string(), t: z.literal("error") }),
+]);
+export type FromCopier = z.output<typeof FromCopierSchema>;
+
+/** One end of the channel between main and the copier: a process's IPC, or a pair in memory for tests. */
+export interface CopierChannel<In, Out> {
+  close(): void;
+  /** Hears each message. */
+  onMessage(listener: (message: In) => void): void;
+  send(message: Out): void;
+}
+
+/** Two ends joined in memory, each message passed on in a later task as a process's would be. */
+export function channelPair(): {
+  copier: CopierChannel<ToCopier, FromCopier>;
+  main: CopierChannel<FromCopier, ToCopier>;
+} {
+  const toCopier = new Set<(message: ToCopier) => void>();
+  const toMain = new Set<(message: FromCopier) => void>();
+  let closed = false;
+  const pass = <T>(listeners: Set<(message: T) => void>, message: T) => {
+    const copy = structuredClone(message);
+    setImmediate(() => {
+      if (closed) {
+        return;
+      }
+      for (const listener of listeners) {
+        listener(copy);
+      }
+    });
+  };
+  const close = () => {
+    closed = true;
+  };
+  return {
+    copier: {
+      close,
+      onMessage: (listener) => toCopier.add(listener),
+      send: (message) => pass(toMain, message),
+    },
+    main: {
+      close,
+      onMessage: (listener) => toMain.add(listener),
+      send: (message) => pass(toCopier, message),
+    },
+  };
+}

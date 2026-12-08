@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -62,12 +63,19 @@ export interface DraftsFinished {
 export async function finishSentDrafts({
   chatsDir,
   deviceId,
+  folderChatsDir,
   moveToTrash,
   now = Date.now(),
   rootDir,
 }: {
-  /** The workspace's record folders, `.instrument/chats/`. */
+  /** The chats' record folders: the local copy in the app. */
   chatsDir: string;
+  /**
+   * The workspace folder's `.instrument/chats/`, where `chatsDir` is the
+   * local copy: a chat there and not yet in the local copy is still on its
+   * way, and its drafts are left for a later launch.
+   */
+  folderChatsDir?: string;
   /** This computer's device id, which a draft it is sending names as its `sender`. */
   deviceId: string;
   /** Moves a file or folder to the system's Trash. */
@@ -95,7 +103,10 @@ export async function finishSentDrafts({
     }
     let read = sentInto.get(chat);
     if (read === undefined) {
-      read = draftsSentInto(path.join(chatsDir, chat));
+      read = draftsSentInto(
+        path.join(chatsDir, chat),
+        folderChatsDir && path.join(folderChatsDir, chat),
+      );
       sentInto.set(chat, read);
     }
     const sent = await read;
@@ -153,7 +164,14 @@ export async function finishSentDrafts({
  * which is what a draft pointed at a chat whose send never reached the
  * records looks like: it is left to be sent again.
  */
-async function draftsSentInto(dir: string): Promise<Set<string> | string> {
+async function draftsSentInto(
+  dir: string,
+  inFolder: string | undefined,
+): Promise<Set<string> | string> {
+  // A folder's entry is looked at, never a file in it.
+  if (inFolder && !fs.existsSync(dir) && fs.existsSync(inFolder)) {
+    return "its chat is not on this computer yet";
+  }
   try {
     return new Set((await draftMessagesInFolder(dir)).keys());
   } catch (error) {

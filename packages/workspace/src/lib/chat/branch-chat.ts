@@ -280,10 +280,10 @@ async function copyFilesNamed(
   }
   const sentFrom = chatAttachmentsDir(source);
   for (const name of sent) {
-    await copyIfThere(
-      path.join(sentFrom, name),
-      path.join(target, CHAT_FOLDER_NAMES.attachments, name),
-    );
+    const copy = path.join(target, CHAT_FOLDER_NAMES.attachments, name);
+    // A message's own folder of them.
+    await fs.mkdir(path.dirname(copy), { recursive: true });
+    await copyIfThere(path.join(sentFrom, name), copy);
   }
 }
 

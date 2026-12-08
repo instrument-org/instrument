@@ -121,7 +121,7 @@ it("sends files chosen on a card as copies, grants nothing, and says which card"
     (part) => part.type === "data-attachments",
   );
   expect(attachments?.data).toMatchObject({
-    files: [{ filePath: "attachments/lease.pdf" }],
+    files: [{ filePath: `attachments/${message.id}/lease.pdf` }],
     picked: { ask: "part-1", card: "pick", of: "files" },
   });
   expect(await chatGrants(chatId)).toEqual([]);

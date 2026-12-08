@@ -170,11 +170,14 @@ export interface RecordsCopyOptions {
   positions: SentPositions;
   /** How long a write here is gathered before it is sent. */
   sendDelayMs?: number;
+  /** How long a file written once goes unchanged before it is sent, so one still being written is not sent in part. */
+  steadyMs?: number;
   /** Each other file as last taken in; in memory by default. */
   takenIn?: TakenInFiles;
 }
 
 const SEND_DELAY_MS = ms("500 milliseconds");
+const STEADY_MS = ms("2 seconds");
 /** How long a file just downloaded is read as here. */
 const FETCHED_MS = ms("1 minute");
 const FOLDER_MS = ms("5 seconds");
@@ -221,6 +224,9 @@ export class RecordsCopy implements DevicesCopy {
   readonly #seeding = new Map<string, Promise<boolean>>();
   readonly #sendDelayMs: number;
   #sendTimer: NodeJS.Timeout | undefined;
+  readonly #steadyMs: number;
+  /** Files written once that were still changing, each sent again once it may have stopped. */
+  readonly #steadyTimers = new Map<string, NodeJS.Timeout>();
   /** Downloads waiting for a place, each answered when it has one. */
   readonly #slotWaiters: (() => void)[] = [];
   /** Each other file as last taken in, by path in the devices folder. */
@@ -249,6 +255,7 @@ export class RecordsCopy implements DevicesCopy {
     this.#onError = options.onError ?? (() => undefined);
     this.#positions = options.positions;
     this.#sendDelayMs = options.sendDelayMs ?? SEND_DELAY_MS;
+    this.#steadyMs = options.steadyMs ?? STEADY_MS;
     this.#takenIn = options.takenIn ?? rowsInMemory();
     // Once an operation the folder held up ends, the folder is looked at again.
     this.#stopGate = this.#gate.onEnded(() => {
@@ -614,6 +621,10 @@ export class RecordsCopy implements DevicesCopy {
     this.#stopGate();
     clearTimeout(this.#sendTimer);
     this.#sendTimer = undefined;
+    for (const timer of this.#steadyTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.#steadyTimers.clear();
     this.#toSend.clear();
     this.#listeners.clear();
     for (const waiter of this.#slotWaiters.splice(0)) {
@@ -1441,6 +1452,19 @@ export class RecordsCopy implements DevicesCopy {
     const local = this.localPath(file);
     const mine = await statIfThere(local);
     if (!mine?.isFile()) {
+      return;
+    }
+    if (Date.now() - mine.mtimeMs < this.#steadyMs) {
+      // Still being written, as far as this side can tell: sent once it
+      // has gone unchanged that long.
+      if (!this.#steadyTimers.has(file)) {
+        const timer = setTimeout(() => {
+          this.#steadyTimers.delete(file);
+          this.wrote(file);
+        }, this.#steadyMs);
+        timer.unref();
+        this.#steadyTimers.set(file, timer);
+      }
       return;
     }
     const to = this.folderPath(file);

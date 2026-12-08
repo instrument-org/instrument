@@ -1,4 +1,5 @@
 import { err, ok, ResultAsync, safeTry } from "neverthrow";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -60,6 +61,7 @@ export async function writeUploadedAttachments({
       const preparedFiles = yield* await prepareUploadedFiles({
         copied,
         files,
+        messageId,
         recordDir,
       });
 
@@ -69,7 +71,9 @@ export async function writeUploadedAttachments({
         if (!preparedFile.inPlace && "content" in preparedFile.input) {
           const buffer = Buffer.from(preparedFile.input.content, "base64");
           yield* ResultAsync.fromPromise(
-            fs.writeFile(preparedFile.filePath, buffer),
+            placeWhole(preparedFile.filePath, (temp) =>
+              fs.writeFile(temp, buffer),
+            ),
             (error) =>
               new TypedError.FileSystem(
                 error instanceof Error ? error.message : "Unknown error",
@@ -82,7 +86,9 @@ export async function writeUploadedAttachments({
         if (!preparedFile.inPlace && "path" in preparedFile.input) {
           const from = preparedFile.input.path;
           yield* ResultAsync.fromPromise(
-            fs.copyFile(from, preparedFile.filePath),
+            placeWhole(preparedFile.filePath, (temp) =>
+              fs.copyFile(from, temp),
+            ),
             (error) =>
               new TypedError.FileSystem(
                 error instanceof Error ? error.message : "Unknown error",
@@ -138,15 +144,17 @@ export async function writeUploadedAttachments({
  */
 export async function copyDraftFolders({
   folders,
+  messageId,
   recordDir,
 }: {
   folders: { path: string }[];
+  messageId: StoreId.Message;
   recordDir: ChatDir;
 }): Promise<{ path: string }[]> {
   if (!folders.some((folder) => pastedIntoADraft(folder.path))) {
     return folders;
   }
-  const inputDir = absolutePathJoin(recordDir, CHAT_FOLDER_NAMES.attachments);
+  const inputDir = messageAttachmentsDir(recordDir, messageId);
   const takenIn = [inputDir];
   await fs.mkdir(inputDir, { recursive: true });
   const reserved = new Set<string>();
@@ -164,15 +172,55 @@ export async function copyDraftFolders({
     reserved.add(name);
     const to = path.join(inputDir, name);
     // Links inside are copied as links rather than followed out of the folder.
-    await fs.cp(folder.path, to, {
-      errorOnExist: true,
-      force: false,
-      recursive: true,
-      verbatimSymlinks: true,
-    });
+    await placeWhole(to, (temp) =>
+      fs.cp(folder.path, temp, {
+        errorOnExist: true,
+        force: false,
+        recursive: true,
+        verbatimSymlinks: true,
+      }),
+    );
     copied.push({ path: to });
   }
   return copied;
+}
+
+/**
+ * Where a message's files are copied: a folder of its own in the chat's
+ * `attachments/`, so two computers attaching a file of one name to the
+ * chat at once each keep their own, and each message names its own.
+ */
+function messageAttachmentsDir(
+  recordDir: ChatDir,
+  messageId: StoreId.Message,
+): AbsolutePath {
+  return absolutePathJoin(
+    recordDir,
+    `${CHAT_FOLDER_NAMES.attachments}/${messageId}`,
+  );
+}
+
+/**
+ * Makes `to` from what `fill` writes under a hidden temporary name beside
+ * it, then renames it into place, so the copier, which passes over hidden
+ * names, never sends part of it.
+ */
+async function placeWhole(
+  to: string,
+  fill: (temp: string) => Promise<void>,
+): Promise<void> {
+  await fs.mkdir(path.dirname(to), { recursive: true });
+  const temp = path.join(
+    path.dirname(to),
+    `.${path.basename(to)}.${randomBytes(4).toString("hex")}.tmp`,
+  );
+  try {
+    await fill(temp);
+    await fs.rename(temp, to);
+  } catch (error) {
+    await fs.rm(temp, { force: true, recursive: true });
+    throw error;
+  }
 }
 
 function fileSystemError(error: unknown) {
@@ -205,21 +253,20 @@ async function getUniqueFilename(
 function prepareUploadedFiles({
   copied,
   files,
+  messageId,
   recordDir,
 }: {
   copied: boolean;
   files: FileUpload.Type[];
+  messageId: StoreId.Message;
   recordDir: ChatDir;
 }) {
   return safeTry(async function* () {
     // Into the chat's record folder, which the rules open for reading, and
-    // which the stored path `attachments/<name>` is resolved against.
-    const inputDir = absolutePathJoin(recordDir, CHAT_FOLDER_NAMES.attachments);
+    // which the stored path `attachments/<message>/<name>` is resolved
+    // against.
+    const inputDir = messageAttachmentsDir(recordDir, messageId);
     const takenIn = [inputDir];
-    yield* ResultAsync.fromPromise(
-      fs.mkdir(inputDir, { recursive: true }),
-      fileSystemError,
-    );
 
     const preparedFiles: PreparedUploadedFile[] = [];
     const reservedFilenames = new Set<string>();
@@ -262,7 +309,7 @@ function prepareUploadedFiles({
       reservedFilenames.add(uniqueFilename);
 
       const relativePath = RelativePathSchema.parse(
-        `${CHAT_FOLDER_NAMES.attachments}/${uniqueFilename}`,
+        `${CHAT_FOLDER_NAMES.attachments}/${messageId}/${uniqueFilename}`,
       );
 
       preparedFiles.push({

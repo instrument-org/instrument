@@ -260,7 +260,11 @@ export async function newMessage({
       return uploadResult;
     }
     const sentFolders = await ResultAsync.fromPromise(
-      copyDraftFolders({ folders: folders ?? [], recordDir: chatDir(chatId) }),
+      copyDraftFolders({
+        folders: folders ?? [],
+        messageId,
+        recordDir: chatDir(chatId),
+      }),
       (error) =>
         new TypedError.FileSystem(
           error instanceof Error ? error.message : "Unknown error",

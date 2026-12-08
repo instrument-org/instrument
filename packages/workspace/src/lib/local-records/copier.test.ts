@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { recordLine } from "../records/record";
@@ -187,6 +187,29 @@ describe("the copier, through main's client", () => {
     expect(read(path.join(client.localDir, DEVICE_A, "bookmarks.jsonl"))).toBe(
       line,
     );
+  });
+
+  it("moves what an earlier build set aside in the workspace into the machine folder", async () => {
+    write(dataDir(".pre-chats", "task-records", "chat_a", "task.db"), "a");
+    write(dataDir(".pre-chats", "empty-tasks", "t", "settings.json"), "{}");
+    const evicted = dataDir(".pre-chats", "empty-tasks", "t", "settings.json");
+    const moved = path.join(
+      machineDir(),
+      "1.x-upgrade-leftovers",
+      "task-records",
+      "chat_a",
+      "task.db",
+    );
+    copierAndClient().evicted.add(evicted);
+
+    await vi.waitFor(() => {
+      expect(fs.existsSync(moved)).toBe(true);
+    });
+    expect(read(moved)).toBe("a");
+    await vi.waitFor(() => {
+      expect(fs.existsSync(dataDir(".pre-chats", "task-records"))).toBe(false);
+    });
+    expect(fs.existsSync(evicted)).toBe(true);
   });
 
   it("lists a chat new to this computer only once its log is here, and says so meanwhile", async () => {

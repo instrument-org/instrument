@@ -37,9 +37,10 @@ import { STORE_TABLE, writeStoreRowsSync } from "./store-table";
 import { StorageKey } from "./storage-key";
 import { projectsStore } from "./chat/project-records";
 import { runningPlace, type WorkspacePlace } from "./synced-store/held-stores";
+import { upgradeLeftoversDir } from "./upgrade-leftovers";
 import { legacyProjectsDir, workspaceLayout } from "./workspace-layout";
 
-// What the move leaves behind is kept in the workspace's set-aside folder, so a
+// What the move leaves behind is kept in the machine folder's leftovers, so a
 // migration that went wrong can be undone by hand: the 1.x projects, once
 // the projects they become are written, the tasks with nothing the user said in them, each
 // chat's 1.x settings and database as the task had them, and anything found
@@ -155,7 +156,8 @@ export async function migrateLegacyTasks(
   };
   const tasksDir = path.join(rootDir, TASKS_DIR_NAME);
   const { chatsDir } = workspaceLayout(rootDir);
-  const staged = finishStagedChats(chatsDir, rootDir);
+  const leftoversDir = upgradeLeftoversDir(machineDir);
+  const staged = finishStagedChats(chatsDir, leftoversDir);
   migration.leftOver += staged.left;
   const legacy = readDirs(tasksDir).filter((name) =>
     isLegacyTask(path.join(tasksDir, name)),
@@ -172,7 +174,7 @@ export async function migrateLegacyTasks(
     return migration;
   }
 
-  const legacyProjects = readLegacyProjects(rootDir);
+  const legacyProjects = readLegacyProjects(rootDir, leftoversDir);
   const projectOf = new Map<string, string>();
   const projects = await readProjects(place);
   const legacyIds = new Set(legacyProjects.map((each) => each.id));
@@ -215,7 +217,7 @@ export async function migrateLegacyTasks(
     try {
       const adopted = adoptTask({
         chatsDir,
-        rootDir,
+        leftoversDir,
         taken,
         chatDir: path.join(tasksDir, name),
         projectOf,
@@ -235,7 +237,7 @@ export async function migrateLegacyTasks(
 
   for (const stagingDir of stagedDirs) {
     try {
-      finishStagedChat(stagingDir, rootDir);
+      finishStagedChat(stagingDir, leftoversDir);
     } catch {
       // Left staged, and finished by the next boot.
       migration.leftOver += 1;
@@ -254,11 +256,7 @@ export async function migrateLegacyTasks(
     try {
       moveAside(
         legacyProject.source,
-        path.join(
-          workspaceLayout(rootDir).setAsideDir,
-          LEGACY_PROJECTS_DIR_NAME,
-          name,
-        ),
+        path.join(leftoversDir, LEGACY_PROJECTS_DIR_NAME, name),
       );
     } catch {
       migration.leftOver += 1;
@@ -283,13 +281,14 @@ export async function migrateLegacyTasks(
  */
 function adoptTask({
   chatsDir,
-  rootDir,
+  leftoversDir,
   taken,
   chatDir,
   projectOf,
 }: {
   chatsDir: string;
-  rootDir: string;
+  /** Where what the migration sets aside goes (`upgradeLeftoversDir`). */
+  leftoversDir: string;
   taken: Set<string>;
   chatDir: string;
   projectOf: Map<string, string>;
@@ -317,14 +316,7 @@ function adoptTask({
     conversation.tutorial ||
     !conversation.messages.some((message) => message.role === "user")
   ) {
-    moveAside(
-      chatDir,
-      path.join(
-        workspaceLayout(rootDir).setAsideDir,
-        EMPTY_TASKS_DIR_NAME,
-        taskName,
-      ),
-    );
+    moveAside(chatDir, path.join(leftoversDir, EMPTY_TASKS_DIR_NAME, taskName));
     return { kind: "empty" };
   }
 
@@ -379,11 +371,7 @@ function adoptTask({
   if (present(stagingDir)) {
     moveAside(
       stagingDir,
-      path.join(
-        workspaceLayout(rootDir).setAsideDir,
-        STAGED_CHATS_DIR_NAME,
-        chatName,
-      ),
+      path.join(leftoversDir, STAGED_CHATS_DIR_NAME, chatName),
     );
   }
   try {
@@ -428,20 +416,19 @@ function adoptTask({
 
 /**
  * Gives a staged chat its name once its database and settings are in place:
- * the task's own set aside under `.pre-chats/task-records/<chat>` in the
- * workspace's `.instrument/`, and the
- * chat's written in that staging put where they were. Each step is skipped
+ * the task's own set aside under `task-records/<chat>` in the leftovers
+ * (`upgradeLeftoversDir`), and the chat's written in that staging put where they were. Each step is skipped
  * once done, so a boot cut short part way picks up where it stopped.
  *
  * Nothing in the staging is written over: anything already under the name
  * the chat's own database or settings take is set aside with the task's own
  * first, since a rename over it would leave no copy of whatever it held.
  */
-function finishStagedChat(stagingDir: string, rootDir: string) {
+function finishStagedChat(stagingDir: string, leftoversDir: string) {
   const chatName =
     stagedChatName(path.basename(stagingDir)) ?? path.basename(stagingDir);
   const privateDir = path.join(stagingDir, PRIVATE_FOLDER_NAME);
-  const backup = legacyTaskRecordsDir(rootDir, chatName);
+  const backup = legacyTaskRecordsDir(leftoversDir, chatName);
   const chatDb = path.join(privateDir, STAGED_CHAT_DB_FILE_NAME);
   if (present(chatDb)) {
     for (const suffix of DB_FILE_SUFFIXES) {
@@ -471,7 +458,7 @@ function finishStagedChat(stagingDir: string, rootDir: string) {
  */
 function finishStagedChats(
   chatsDir: string,
-  rootDir: string,
+  leftoversDir: string,
 ): { left: number; staged: number } {
   const staged = readDirs(chatsDir).filter(
     (name) => stagedChatName(name) !== undefined,
@@ -479,7 +466,7 @@ function finishStagedChats(
   let left = 0;
   for (const name of staged) {
     try {
-      finishStagedChat(path.join(chatsDir, name), rootDir);
+      finishStagedChat(path.join(chatsDir, name), leftoversDir);
     } catch {
       left += 1;
     }
@@ -508,13 +495,16 @@ function legacyTitle(
  * kept once the chat has its own (`finishStagedChat`): there for every chat
  * this migration made, and for no other.
  */
-export function legacyTaskRecordsDir(rootDir: string, chatId: string): string {
-  return path.join(legacyTaskRecordsRoot(rootDir), chatId);
+export function legacyTaskRecordsDir(
+  leftoversDir: string,
+  chatId: string,
+): string {
+  return path.join(legacyTaskRecordsRoot(leftoversDir), chatId);
 }
 
 /** The folder holding every {@link legacyTaskRecordsDir}, a folder per chat. */
-export function legacyTaskRecordsRoot(rootDir: string): string {
-  return path.join(workspaceLayout(rootDir).setAsideDir, TASK_RECORDS_DIR_NAME);
+export function legacyTaskRecordsRoot(leftoversDir: string): string {
+  return path.join(leftoversDir, TASK_RECORDS_DIR_NAME);
 }
 
 /**
@@ -830,10 +820,13 @@ function readJson(file: string): Record<string, unknown> | undefined {
  * Every 1.x project, waiting in the staged `projects/` or already set aside
  * by an earlier boot, so a task a later boot adopts still finds its project.
  */
-function readLegacyProjects(rootDir: string): LegacyProject[] {
+function readLegacyProjects(
+  rootDir: string,
+  leftoversDir: string,
+): LegacyProject[] {
   const dirs = [
     legacyProjectsDir(rootDir),
-    path.join(workspaceLayout(rootDir).setAsideDir, LEGACY_PROJECTS_DIR_NAME),
+    path.join(leftoversDir, LEGACY_PROJECTS_DIR_NAME),
   ];
   return dirs.flatMap((dir) =>
     readDirs(dir).flatMap((name): LegacyProject[] => {

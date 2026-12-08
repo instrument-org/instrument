@@ -143,7 +143,10 @@ describe("workspaceTestedBefore", () => {
 
   it("is true for a 1.x task the migration made into a chat", () => {
     log("chat_a", SESSION, "2.0.0");
-    write(".instrument/.pre-chats/task-records/chat_a/task.db");
+    fs.mkdirSync(
+      path.join(machineDir, "1.x-upgrade-leftovers", "task-records", "chat_a"),
+      { recursive: true },
+    );
     expect(testedBefore()).toBe(true);
   });
 

@@ -52,9 +52,10 @@ export const WORKSPACE_DATA_ENTRIES = {
    */
   drafts: "drafts",
   /**
-   * What the migrations set aside rather than delete: 1.x projects and empty
-   * tasks, the records of tasks an earlier build kept in a chat, and the
-   * empty database a chat held while its sessions were in another file.
+   * What earlier builds' migrations set aside rather than delete, which the
+   * copier moves into the machine folder
+   * (`WORKSPACE_MACHINE_ENTRIES.upgradeLeftovers`), where the migrations set
+   * aside what they do now.
    */
   setAside: ".pre-chats",
 

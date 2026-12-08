@@ -16,7 +16,7 @@ function dirs() {
     databaseFile: path.join(machineDir, "workspace.db"),
     machineDir,
     rootDir,
-    setAsideDir: path.join(rootDir, ".instrument", ".pre-chats", "window"),
+    setAsideDir: path.join(machineDir, "1.x-upgrade-leftovers", "window"),
     windowDir: path.join(rootDir, ".instrument", "window"),
   };
 }

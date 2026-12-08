@@ -467,7 +467,8 @@ describe("seeding", () => {
 
     arrive();
     await slow.fetched();
-    await slow.ownReady(OWN, 20);
+    // Here now, so only a loaded machine makes the seed slow.
+    await slow.ownReady(OWN, 5000);
     expect(read(local(OWN))).toBe(read(folder(OWN)));
   });
 

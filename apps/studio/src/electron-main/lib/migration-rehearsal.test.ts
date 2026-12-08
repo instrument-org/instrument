@@ -157,9 +157,9 @@ describe.skipIf(!SOURCE)("the launch migrations on a real workspace", () => {
   );
 
   it("sets every store it converted aside, with none left where a chat is read", () => {
-    // The workspace keeps one place for a store it is done with: the chats
-    // an earlier build left empty, parked under `.pre-chats/`. A store
-    // anywhere else is a chat still on its database.
+    // A store an earlier build was done with is parked under `.pre-chats/`
+    // (the launch's migrations park theirs in the machine folder). A store
+    // anywhere else in the workspace is a chat still on its database.
     const parked = (where: string) =>
       where.startsWith(path.join(".instrument", ".pre-chats"));
     const were = [...before.keys()].filter(
@@ -173,8 +173,8 @@ describe.skipIf(!SOURCE)("the launch migrations on a real workspace", () => {
     );
     // How many were set aside is not the count of stores that were there: a
     // 1.x task's store is converted by the 1.x migration, and a beta chat's
-    // task folders keep their own stores, which the split sets aside under
-    // `.pre-chats/` without converting them. That nothing was lost on the way
+    // task folders keep their own stores, which the split sets aside in the
+    // machine folder's leftovers without converting them. That nothing was lost on the way
     // is the assertion above.
     expect({ left, setAside: setAside.length > 0 }).toEqual({
       left: [],
@@ -317,7 +317,7 @@ describe.skipIf(!SOURCE)("the launch migrations on a real workspace", () => {
  * chat permissions move) is left out and is covered by driving the app.
  */
 async function runLaunchMigrations(): Promise<void> {
-  renameChatDatabases(clone);
+  renameChatDatabases(clone, machineDir);
   const deviceId = newDeviceId();
   await migrateWorkspaceLayout({
     device: deviceId,

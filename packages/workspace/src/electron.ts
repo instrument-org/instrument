@@ -294,6 +294,7 @@ export { CopierClient } from "./lib/local-records/copier-client";
 export { type CopyStatus } from "./lib/local-records/copier-protocol";
 export { spawnCopier } from "./lib/local-records/copier-process";
 export { localRecordsLayout } from "./lib/local-records/local-layout";
+export { upgradeLeftoversDir } from "./lib/upgrade-leftovers";
 export { type SyncedOp } from "./lib/synced-store/synced-record";
 export { runtimeLayout } from "./lib/runtime-dir";
 export { ensurePythonBase } from "./lib/python-base";

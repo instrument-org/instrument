@@ -16,7 +16,7 @@ import {
   openSyncedStore,
   type SyncedStore,
 } from "../synced-store/synced-store";
-import { ACTIVITY_KIND, syncedKind } from "./held-copies";
+import { ACTIVITY_KIND, syncedKind } from "./device-files";
 import { RecordsCopy, type RecordsCopyOptions } from "./records-copy";
 import {
   rowsInMemory,
@@ -52,7 +52,7 @@ function computer({
 }: {
   evicted?: Set<string>;
   positions?: Map<string, SentPosition>;
-} & Partial<RecordsCopyOptions> = {}) {
+} & Omit<Partial<RecordsCopyOptions>, "positions"> = {}) {
   const downloads: string[] = [];
   const copy = new RecordsCopy({
     device: DEVICE_A,
@@ -61,10 +61,10 @@ function computer({
       evicted.delete(file);
       return Promise.resolve();
     },
-    folderDevicesDir: folder(),
+    folderDir: folder(),
     isKeptByNameOnly: (file) => evicted.has(file),
     kinds: [BOOKMARKS, ACTIVITY_KIND],
-    localDevicesDir: local(),
+    localDir: local(),
     now: () => T0,
     positions: rowsInMemory(positions),
     sendDelayMs: 0,
@@ -297,6 +297,32 @@ describe("sending", () => {
     expect(read(folder(OWN))).toBe(read(local(OWN)));
     expect(asides()).toEqual([]);
   });
+
+  it("sends no line twice when the copier was killed after an append and before keeping its position", async () => {
+    const positions = new Map<string, SentPosition>();
+    const { copy } = computer({ positions });
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    const before = new Map(positions);
+    await store.apply([set("b")]);
+    await copy.settled();
+    store.close();
+    copy.close();
+    // Killed once the append landed: workspace.db still has the position before it.
+    positions.clear();
+    for (const [file, position] of before) {
+      positions.set(file, position);
+    }
+    fs.appendFileSync(local(OWN), line(DEVICE_A, 2, "c"));
+
+    const next = computer({ positions });
+    next.copy.start();
+    await next.copy.settled();
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    expect(asides()).toEqual([]);
+  });
 });
 
 describe("taking in", () => {
@@ -415,10 +441,10 @@ describe("seeding", () => {
         await arrived;
         evicted.delete(file);
       },
-      folderDevicesDir: folder(),
+      folderDir: folder(),
       isKeptByNameOnly: (file) => evicted.has(file),
       kinds: [BOOKMARKS],
-      localDevicesDir: local(),
+      localDir: local(),
       positions: rowsInMemory(),
     });
     opened.push(slow);

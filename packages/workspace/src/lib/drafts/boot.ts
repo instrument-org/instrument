@@ -1,3 +1,4 @@
+import { localRecordsLayout } from "../local-records/local-layout";
 import { workspaceLayout } from "../workspace-layout";
 import { type DraftsFinished, finishSentDrafts } from "./send";
 import { convertBetaDrafts, type DraftsMigration } from "./migrate";
@@ -48,8 +49,9 @@ export async function settleDrafts(
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
   const finished = await finishSentDrafts({
-    chatsDir: workspaceLayout(rootDir).chatsDir,
+    chatsDir: localRecordsLayout(machineDir).chatsDir,
     deviceId,
+    folderChatsDir: workspaceLayout(rootDir).chatsDir,
     moveToTrash,
     rootDir,
   });

@@ -312,9 +312,11 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   keys: "keys",
   /**
    * The local copy of the workspace's records, laid out like its
-   * `.instrument/` (`records/devices/<device>/…`): what the app reads and
-   * writes, sent to the workspace folder and taken in from it in the
-   * background (`local-records/records-copy.ts`).
+   * `.instrument/` (`records/chats/<id>/…`, `records/devices/<device>/…`):
+   * what the app reads and writes, sent to the workspace folder and taken
+   * in from it by the copier (`local-records/copier.ts`), with the chats it
+   * is still bringing in (`arriving/`) and the ones trashed here it has yet
+   * to take out of the folder (`trashed/`).
    */
   records: "records",
   /**

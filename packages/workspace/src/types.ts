@@ -624,7 +624,12 @@ export interface WorkspaceConfig {
    * its folders.
    */
   runtimeDir: AbsolutePath;
-  // Where every chat's folder is, `chats/` under the root.
+  /**
+   * Where every chat's folder is read and written: the local copy in the
+   * workspace's machine folder (`records/chats/`) where the app's copier
+   * runs, which copies it to and from `.instrument/chats/`; that folder
+   * itself where there is no copier (tests, scripts).
+   */
   chatsDir: AbsolutePath;
   systemSkillsDir: AbsolutePath;
   /**

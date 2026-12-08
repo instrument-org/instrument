@@ -17,7 +17,7 @@ import {
   openSyncedStore,
   type SyncedStore,
 } from "../synced-store/synced-store";
-import { syncedKind } from "./held-copies";
+import { syncedKind } from "./device-files";
 import { RecordsCopy } from "./records-copy";
 import { rowsInMemory, type SentPosition } from "./sent-positions";
 
@@ -89,10 +89,10 @@ async function run(seed: number, root: string) {
         evicted.delete(file);
         return Promise.resolve();
       },
-      folderDevicesDir: folder(),
+      folderDir: folder(),
       isKeptByNameOnly: (file) => evicted.has(file),
       kinds: [BOOKMARKS],
-      localDevicesDir: local(),
+      localDir: local(),
       now: () => clock,
       positions: rowsInMemory(positions),
       sendDelayMs: 0,

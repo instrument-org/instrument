@@ -1,6 +1,6 @@
 # Keep a workspace's records on this computer, and copy them to the workspace folder
 
-Status: open. Both stop-gaps are built ("workspace: send the chat list without chats whose reads run past 2s" and the two after it; "studio: tell which cloud service syncs a workspace folder" and the three after it); step 2 is built for the synced stores and the activity log, in the main process: the utility process is not built, and sending and taking in run one file operation at a time behind `RecordsCopy`, off every path a person waits on but the first open's seed, `caughtUp` and an activity clear, each bounded at ten seconds; each operation on the folder is bounded too. Writes not yet sent when a quit's one second runs out are missing from the folder for an older build run before the next launch. Steps 3 to 8 are not built, apart from `synced-stores.md` in step 8.
+Status: open. Steps 1 to 4 and 8 are built: the copier runs in a process of its own (`local-records/copier.ts`, started by Studio's `records-copier.ts`, through the `instrument-records-copier` launcher on macOS) and copies the chats, the synced stores and the activity log, and Settings › Storage shows how far it is behind, with a toast while chats are downloading; the local copy's size is not shown yet. A blob not in the local copy yet shows as unavailable rather than being read through from `.instrument/`, so the main process opens nothing there. `device.json`, `chat-list.json` and `status.json` are still read and written by the main process in `.instrument/devices/`, and the chats-folder listings of other workspaces (`workspaces.ts`) and the migrations still read the workspace folder. Steps 5 to 7 are not built: step 7 waits on what still reads `.pre-chats/` in place (`legacy-outputs.ts`, `tested-before.ts`, `readLegacyProjects`).
 
 ## Problem
 
@@ -29,8 +29,8 @@ The records live on this computer. The workspace folder carries them between com
 The first launch of a build with this, for each workspace, copies `.instrument/` into the local copy, `clonefile` first, and reads nothing it doesn't have to:
 
 - A file kept by name only goes on a list to take in later, not read on the spot.
-- Chats show up in the list as their logs arrive in the local copy, from `workspace.db`'s last row where it has one.
-- A blob not in the local copy yet is read through from `.instrument/` with a time limit, and shows as unavailable when it misses.
+- A chat shows up in the list once its logs, settings, state and notes are all in the local copy: until then it waits in `records/arriving/`.
+- A blob not in the local copy yet shows as unavailable until the copier brings it, since a read through from `.instrument/` would be the main process opening a file there.
 
 A computer that loses its local copy (a new Mac, a cleared app data folder) seeds again the same way.
 

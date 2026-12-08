@@ -1,8 +1,8 @@
 import path from "node:path";
 
+import { kindOfDomain } from "../local-records/device-files";
 import {
   closeRecordsCopies,
-  kindOfDomain,
   recordsCopyOf,
 } from "../local-records/held-copies";
 import { type DeviceId } from "../records/device-id";
@@ -47,7 +47,7 @@ export function storeFolders(
   return records
     ? {
         copy: { kind: kindOfDomain(domain), records },
-        devicesDir: records.localDevicesDir,
+        devicesDir: records.localDir,
       }
     : { devicesDir: workspaceLayout(rootDir).devicesDir };
 }

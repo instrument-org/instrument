@@ -7,7 +7,7 @@ import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
 import { RecordWriter } from "../records/record-writer";
 import {
   type CopiedKind,
-  type RecordsCopy,
+  type DevicesCopy,
 } from "../local-records/records-copy";
 import { readBytes } from "../workspace-files";
 import { type SyncedDomain } from "./domains";
@@ -89,7 +89,7 @@ export interface SyncedStoreOptions {
    * the workspace folder through it, and it sends what the store writes.
    * Without one the store reads and writes `devicesDir` itself.
    */
-  copy?: { kind: CopiedKind; records: RecordsCopy };
+  copy?: { kind: CopiedKind; records: DevicesCopy };
   /** This device, the only writer of its own file. */
   device: DeviceId;
   /** The devices folder the store reads and writes: the local copy's, or a folder of this computer's own. */
@@ -282,11 +282,12 @@ export async function openSyncedStore({
   });
 
   // Watching from before the first look, so a change that lands while it
-  // reads is looked at again.
+  // reads is looked at again. A copy that watches the workspace folder
+  // itself says what it took in instead.
   let stopWatch: (() => void) | undefined;
-  if (watch) {
+  if (watch && !copy?.records.watchesFolder) {
     stopWatch = watchSynced({
-      devicesDir: copy?.records.folderDevicesDir ?? devicesDir,
+      devicesDir: copy?.records.folderDir ?? devicesDir,
       domain,
       look: () => void look(),
       onError,

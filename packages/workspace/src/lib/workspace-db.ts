@@ -11,6 +11,10 @@ import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
  * each rebuilt from what the workspace keeps (the chats' records, every
  * device's activity log) whenever its tables' version changes.
  *
+ * The copier's process opens it too, for its own tables
+ * (`local-records/sent-positions.ts`); a write waits up to two seconds for
+ * the other process's to end.
+ *
  * Each module that keeps tables here makes them on first use
  * (`workspaceTables`), and keeps the version they were made under in `meta`
  * by its own name (`versionMatches`), so a change to one module's tables
@@ -167,6 +171,7 @@ function open(file: string): DatabaseSync {
     database.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
+      PRAGMA busy_timeout = 2000;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
     `);
   } catch (error) {

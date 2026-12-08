@@ -1,0 +1,25 @@
+import path from "node:path";
+import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
+
+/**
+ * Where the local copy of a workspace's records is, in its machine folder:
+ *
+ * - `devices/` and `chats/`, laid out like `.instrument/devices/` and
+ *   `.instrument/chats/`, which every reader and writer in the app uses;
+ * - `arriving/<id>/`, a chat the copier is taking in from the workspace
+ *   folder for the first time, moved into `chats/` once every log and
+ *   setting of it is here, so a chat is never listed part read;
+ * - `trashed/<id>`, an empty file saying a chat trashed here is still to be
+ *   taken out of the workspace folder, so the copier neither takes it in
+ *   again nor sends it.
+ */
+export function localRecordsLayout(machineDir: string) {
+  const root = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.records);
+  return {
+    arrivingDir: path.join(root, "arriving"),
+    chatsDir: path.join(root, "chats"),
+    devicesDir: path.join(root, "devices"),
+    root,
+    trashedDir: path.join(root, "trashed"),
+  };
+}

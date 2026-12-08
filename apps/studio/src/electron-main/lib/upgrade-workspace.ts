@@ -10,6 +10,7 @@ import {
   convertProjectsToProjectFiles,
   type DeviceId,
   FILES_FOLDER_NAME,
+  localRecordsLayout,
   type FolderMoved,
   markedWhereNoSettings,
   migrateWorkspaceLayout,
@@ -638,7 +639,11 @@ async function moveProjectFrontMatter(deviceId: DeviceId, rootDir: string) {
  */
 async function moveMemoryFrontMatter(deviceId: DeviceId, rootDir: string) {
   try {
-    const settled = await moveMemoryFrontMatterToStore(rootDir, deviceId);
+    const settled = await moveMemoryFrontMatterToStore(
+      rootDir,
+      deviceId,
+      localRecordsLayout(workspaceMachineDir()).chatsDir,
+    );
     logDone("Memory", settled.done);
     for (const each of settled.left) {
       logger.warn(

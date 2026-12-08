@@ -12,6 +12,7 @@ import { TypedError } from "./errors";
 import { pathExists } from "./path-exists";
 import { forgetChatPermissions } from "./permissions/rules";
 import { chatGone } from "./chat-gone";
+import { installedRecordsCopier } from "./local-records/held-copies";
 import { chatDir, resolveChat, sessionOfChat } from "./record-folders";
 import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
@@ -147,8 +148,18 @@ export async function trashChat({
         releaseRecords = await writingChatRecords()?.refuse(id);
 
         // The records first: once they are gone the chat is, and a work
-        // folder that would not follow is only files left behind.
-        const recordsBack = await toTrash(workspaceConfig, records);
+        // folder that would not follow is only files left behind. The
+        // copier takes them out of the workspace folder once the local
+        // copy is gone, and leaves them there while it is not.
+        const copier = installedRecordsCopier();
+        copier?.chatTrashing(chatId);
+        const recordsBack = await toTrash(workspaceConfig, records).catch(
+          (error: unknown) => {
+            copier?.chatPutBack(chatId);
+            throw error;
+          },
+        );
+        copier?.chatTrashed(chatId);
         // What it was allowed and refused goes with it: its grants would
         // only pile up in the file, and a chat put back asks again.
         await forgetChatPermissions(chatId).catch((error: unknown) => {
@@ -208,7 +219,11 @@ export async function putBackChat({
   if (records === undefined || !putBackFromTrash) {
     throw new Error("That chat can't be put back.");
   }
+  // Sent whole to the workspace folder once its local copy is back.
+  const copier = installedRecordsCopier();
+  copier?.chatPutBack(id);
   await putBackFromTrash(records);
+  copier?.chatPutBack(id);
   for (const each of rest) {
     await putBackFromTrash(each).catch((error: unknown) => {
       workspaceConfig.captureException(error);

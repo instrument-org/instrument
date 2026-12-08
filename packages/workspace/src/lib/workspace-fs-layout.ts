@@ -396,7 +396,7 @@ export function buildWorkspaceFsLayout({
   /** The chat's record folder; none for the window. */
   recordHostRoot?: ChatDir;
 }): WorkspaceFsLayout {
-  const chatsHostRoot = workspaceLayout(getWorkspaceConfig().rootDir).chatsDir;
+  const chatsHostRoot = getWorkspaceConfig().chatsDir;
   const mounts: WorkspaceFsMount[] = Object.values(folders ?? {}).map(
     (folder) => ({
       hostRoot: folder.path,

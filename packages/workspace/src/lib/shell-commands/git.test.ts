@@ -338,7 +338,8 @@ describe("createGitCommand", () => {
 // where git can reach and what it prints.
 describe("createGitCommand over folder mounts", () => {
   const root = mkdtempSync(path.join(tmpdir(), "instrument-git-mounts-"));
-  const chatRoot = path.join(root, "task");
+  // A folder of its own, so the chats folder, its parent, holds no other.
+  const chatRoot = path.join(root, "chats", "task");
   const repoDir = path.join(root, "Repo");
   const workDir = path.join(root, "Work");
   mkdirSync(chatRoot, { recursive: true });

@@ -1,10 +1,14 @@
+import { type DatabaseSync } from "node:sqlite";
+
 import { getWorkspaceConfig } from "../workspace-config";
 import { versionMatches, workspaceTables } from "../workspace-db";
 
 /**
  * What the local copy (`records-copy.ts`) keeps about the workspace folder,
- * in `workspace.db` on this computer, by a file's path in the devices
- * folder (`<device>/bookmarks.jsonl`).
+ * in `workspace.db` on this computer, by a file's path in the copied folder
+ * (`<device>/bookmarks.jsonl` in the devices folder; a chat's files under
+ * `chats/`, `chats/<id>/settings.<device>.jsonl`). Only the copier writes
+ * them, from its own process, which opens the database itself.
  *
  * **Sent positions**, for this device's files: how many bytes the folder's
  * copy was last left holding, and a hash of the last of them (`tailHash`).
@@ -29,10 +33,14 @@ export interface TakenInFile {
   size: number;
 }
 
-/** Rows by a file's path in the devices folder. */
+/** Rows by a file's path in the copied folder. */
 interface FileRows<T> {
   delete(file: string): void;
+  /** Drops every row of a file whose path begins with `prefix`. */
+  deleteUnder(prefix: string): void;
   get(file: string): T | undefined;
+  /** Whether some file whose path begins with `prefix` has a row. */
+  hasUnder(prefix: string): boolean;
   set(file: string, row: T): void;
 }
 
@@ -43,15 +51,41 @@ export type TakenInFiles = FileRows<TakenInFile>;
 export function rowsInMemory<T>(kept = new Map<string, T>()): FileRows<T> {
   return {
     delete: (file) => kept.delete(file),
+    deleteUnder: (prefix) => {
+      for (const file of [...kept.keys()]) {
+        if (file.startsWith(prefix)) {
+          kept.delete(file);
+        }
+      }
+    },
     get: (file) => kept.get(file),
+    hasUnder: (prefix) =>
+      [...kept.keys()].some((file) => file.startsWith(prefix)),
     set: (file, row) => kept.set(file, row),
+  };
+}
+
+/** The rows of a copy of another folder, kept beside the devices folder's under a prefix of their own. */
+export function rowsUnder<T>(rows: FileRows<T>, prefix: string): FileRows<T> {
+  return {
+    delete: (file) => rows.delete(prefix + file),
+    deleteUnder: (under) => rows.deleteUnder(prefix + under),
+    get: (file) => rows.get(prefix + file),
+    hasUnder: (under) => rows.hasUnder(prefix + under),
+    set: (file, row) => rows.set(prefix + file, row),
   };
 }
 
 /** The shape of the tables. A change drops the rows, which costs one whole comparison and one read per file. */
 const VERSION = 2;
 
-const tables = workspaceTables((database) => {
+/** The upper end of a range of paths that begin with `prefix`: past every one of them. */
+function pastPrefix(prefix: string): string {
+  const last = prefix.charCodeAt(prefix.length - 1);
+  return prefix.slice(0, -1) + String.fromCharCode(last + 1);
+}
+
+function setUpTables(database: DatabaseSync) {
   database.exec("BEGIN");
   try {
     if (!versionMatches(database, "sent-positions", VERSION)) {
@@ -75,6 +109,12 @@ const tables = workspaceTables((database) => {
   return {
     sent: {
       delete: database.prepare("DELETE FROM sent_positions WHERE file = ?"),
+      deleteRange: database.prepare(
+        "DELETE FROM sent_positions WHERE file >= ? AND file < ?",
+      ),
+      anyInRange: database.prepare(
+        "SELECT 1 FROM sent_positions WHERE file >= ? AND file < ? LIMIT 1",
+      ),
       read: database.prepare(
         "SELECT size, tail FROM sent_positions WHERE file = ?",
       ),
@@ -84,6 +124,12 @@ const tables = workspaceTables((database) => {
     },
     takenIn: {
       delete: database.prepare("DELETE FROM taken_in WHERE file = ?"),
+      deleteRange: database.prepare(
+        "DELETE FROM taken_in WHERE file >= ? AND file < ?",
+      ),
+      anyInRange: database.prepare(
+        "SELECT 1 FROM taken_in WHERE file >= ? AND file < ? LIMIT 1",
+      ),
       read: database.prepare(
         "SELECT size, mtime_ms FROM taken_in WHERE file = ?",
       ),
@@ -92,33 +138,32 @@ const tables = workspaceTables((database) => {
       ),
     },
   };
-});
+}
+
+type Tables = ReturnType<typeof setUpTables>;
+
+const tables = workspaceTables(setUpTables);
 
 /**
- * Rows of the served workspace's `workspace.db`, as it was when they were
- * asked for, or in memory where it has none or another workspace is served
- * since. A read or write that fails is reported once and reads as no row,
+ * Rows of one of the tables, through `table`, or in memory where it has
+ * none. A read or write that fails is reported once and reads as no row,
  * which costs a whole comparison or a read again and loses nothing.
  */
-function workspaceRows<T>(
-  which: "sent" | "takenIn",
+function rowsOf<T>(
+  table: () => Tables["sent"] | Tables["takenIn"] | undefined,
+  report: (error: Error) => void,
   toRow: (row: Record<string, unknown>) => T | undefined,
   toValues: (row: T) => (number | string)[],
 ): FileRows<T> {
   const fallback = rowsInMemory<T>();
-  const dbFile = getWorkspaceConfig().workspaceDbFile;
   let reported = false;
-  const table = () =>
-    getWorkspaceConfig().workspaceDbFile === dbFile
-      ? tables()?.[which]
-      : undefined;
   const guarded = <R>(operation: () => R): R | undefined => {
     try {
       return operation();
     } catch (error) {
       if (!reported) {
         reported = true;
-        getWorkspaceConfig().captureException(
+        report(
           new Error("The local copy's rows could not be read or kept", {
             cause: error,
           }),
@@ -136,6 +181,14 @@ function workspaceRows<T>(
       }
       guarded(() => rows.delete.run(file));
     },
+    deleteUnder: (prefix) => {
+      const rows = table();
+      if (!rows) {
+        fallback.deleteUnder(prefix);
+        return;
+      }
+      guarded(() => rows.deleteRange.run(prefix, pastPrefix(prefix)));
+    },
     get: (file) => {
       const rows = table();
       if (!rows) {
@@ -143,6 +196,16 @@ function workspaceRows<T>(
       }
       const row = guarded(() => rows.read.get(file));
       return row ? toRow(row) : undefined;
+    },
+    hasUnder: (prefix) => {
+      const rows = table();
+      if (!rows) {
+        return fallback.hasUnder(prefix);
+      }
+      return (
+        guarded(() => rows.anyInRange.get(prefix, pastPrefix(prefix))) !==
+        undefined
+      );
     },
     set: (file, row) => {
       const rows = table();
@@ -155,26 +218,88 @@ function workspaceRows<T>(
   };
 }
 
+const POSITION = {
+  toRow: (row: Record<string, unknown>): SentPosition | undefined =>
+    typeof row.size === "number" && typeof row.tail === "string"
+      ? { size: row.size, tail: row.tail }
+      : undefined,
+  toValues: (row: SentPosition) => [row.size, row.tail],
+};
+
+const TAKEN_IN = {
+  toRow: (row: Record<string, unknown>): TakenInFile | undefined =>
+    typeof row.size === "number" && typeof row.mtime_ms === "number"
+      ? { mtimeMs: row.mtime_ms, size: row.size }
+      : undefined,
+  toValues: (row: TakenInFile) => [row.size, row.mtimeMs],
+};
+
+/**
+ * The rows of the served workspace's `workspace.db`, as it was when they
+ * were asked for, or in memory where it has none or another workspace is
+ * served since: for a copy in the process the workspace runs in (tests,
+ * scripts).
+ */
+function servedTable(which: "sent" | "takenIn") {
+  const dbFile = getWorkspaceConfig().workspaceDbFile;
+  return () =>
+    getWorkspaceConfig().workspaceDbFile === dbFile
+      ? tables()?.[which]
+      : undefined;
+}
+
+const reportToWorkspace = (error: Error) => {
+  getWorkspaceConfig().captureException(error);
+};
+
 /** The served workspace's sent positions. */
 export function workspacePositions(): SentPositions {
-  return workspaceRows(
-    "sent",
-    (row) =>
-      typeof row.size === "number" && typeof row.tail === "string"
-        ? { size: row.size, tail: row.tail }
-        : undefined,
-    (row) => [row.size, row.tail],
+  return rowsOf(
+    servedTable("sent"),
+    reportToWorkspace,
+    POSITION.toRow,
+    POSITION.toValues,
   );
 }
 
 /** The served workspace's files taken in. */
 export function workspaceTakenIn(): TakenInFiles {
-  return workspaceRows(
-    "takenIn",
-    (row) =>
-      typeof row.size === "number" && typeof row.mtime_ms === "number"
-        ? { mtimeMs: row.mtime_ms, size: row.size }
-        : undefined,
-    (row) => [row.size, row.mtimeMs],
+  return rowsOf(
+    servedTable("takenIn"),
+    reportToWorkspace,
+    TAKEN_IN.toRow,
+    TAKEN_IN.toValues,
   );
+}
+
+/**
+ * The rows of a `workspace.db` the copier opened itself, in its own
+ * process: none kept (in memory only) where the tables could not be made.
+ */
+export function rowsInDatabase(
+  database: DatabaseSync,
+  report: (error: Error) => void,
+): { positions: SentPositions; takenIn: TakenInFiles } {
+  let made: Tables | undefined;
+  try {
+    made = setUpTables(database);
+  } catch (error) {
+    report(
+      new Error("The local copy's tables could not be made", { cause: error }),
+    );
+  }
+  return {
+    positions: rowsOf(
+      () => made?.sent,
+      report,
+      POSITION.toRow,
+      POSITION.toValues,
+    ),
+    takenIn: rowsOf(
+      () => made?.takenIn,
+      report,
+      TAKEN_IN.toRow,
+      TAKEN_IN.toValues,
+    ),
+  };
 }

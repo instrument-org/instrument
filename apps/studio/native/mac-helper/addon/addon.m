@@ -577,6 +577,43 @@ static napi_value preventActivation(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Hands a press that has started to move over to the window server, which
+/// moves the window, named by its window number, as a drag on its title bar
+/// does: tiling, Spaces and the screen's edges included. The press reaches
+/// main over IPC, so the event AppKit is handling then is rarely the mouse's;
+/// one is made at the pointer in its place.
+///
+/// On the JS thread, which is AppKit's main thread in Electron.
+static napi_value startWindowDrag(napi_env env, napi_callback_info info) {
+  napi_value argv[1];
+  size_t argc = 1;
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  int32_t number = 0;
+  BOOL hasNumber = argc > 0 && napi_get_value_int32(env, argv[0], &number) == napi_ok;
+  return answer(env, ^(Done done) {
+    NSWindow *window = hasNumber ? [NSApp windowWithWindowNumber:number] : nil;
+    if (window == nil || NSEvent.pressedMouseButtons == 0) {
+      done(@{@"started" : @NO});
+      return;
+    }
+    NSEvent *event = NSApp.currentEvent;
+    if (event == nil || event.window != window ||
+        (event.type != NSEventTypeLeftMouseDown && event.type != NSEventTypeLeftMouseDragged)) {
+      event = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
+                                 location:[window convertPointFromScreen:NSEvent.mouseLocation]
+                            modifierFlags:0
+                                timestamp:NSProcessInfo.processInfo.systemUptime
+                             windowNumber:window.windowNumber
+                                  context:nil
+                              eventNumber:0
+                               clickCount:1
+                                 pressure:1];
+    }
+    [window performWindowDragWithEvent:event];
+    done(@{@"started" : @YES});
+  });
+}
+
 static const struct {
   const char *name;
   napi_callback fn;
@@ -585,6 +622,7 @@ static const struct {
     {"promptOnScreen", promptOnScreen},
     {"appWindows", appWindows},
     {"preventActivation", preventActivation},
+    {"startWindowDrag", startWindowDrag},
     {"fileIcon", fileIcon},
     {"finderEntries", finderEntries},
     {"pasteboardFiles", pasteboardFiles},

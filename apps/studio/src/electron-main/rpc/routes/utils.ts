@@ -42,6 +42,7 @@ import {
 } from "@/electron-main/windows/app-window";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
+import { macStartWindowDrag } from "@/electron-main/lib/mac-native";
 import { syncCaptionOverlay } from "@/electron-main/windows/caption-buttons";
 import {
   setTrafficLightForZoom,
@@ -497,6 +498,17 @@ const showTrafficLights = base
     );
   });
 
+// Moves the window that asked with the pointer, for a control that takes a
+// click and is dragged as well (the sidebar's Search). macOS only; false
+// where the window did not move.
+const startWindowDrag = base.input(z.void()).handler(({ context }) => {
+  const window = getCallingWindow(context.webContentsId);
+  if (process.platform !== "darwin" || !window) {
+    return false;
+  }
+  return macStartWindowDrag(Number(window.getMediaSourceId().split(":")[1]));
+});
+
 const closeWindow = base.input(z.void()).handler(({ context }) => {
   getCallingWindow(context.webContentsId)?.close();
 });
@@ -803,6 +815,7 @@ export const utils = {
   showFilesPicker,
   showFolderPicker,
   showTrafficLights,
+  startWindowDrag,
   syncZoom,
   chatWorkFolderPath,
 };

@@ -1,9 +1,13 @@
 import { keptAtom } from "@/client/lib/kept-state";
+import { BAR_MOTION } from "@/client/lib/motion";
+import { toast } from "@/client/lib/toast";
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 
 import { chatListOptions } from "./chat-list-query";
@@ -68,7 +72,9 @@ export function offeredProject({
  * A slim row over a chat's box offering to file the chat under the project
  * whose well its group sits in (`offeredProject`): Add for a chat with no
  * project, Move for one filed elsewhere. It goes when the person answers,
- * presses ×, or sends, which leaves the chat where it is.
+ * presses ×, or sends, which leaves the chat where it is, folding away
+ * (`BAR_MOTION`). An answer shows a toast whose Undo puts the chat back
+ * where it was and turns the offer down, so it does not come straight back.
  */
 export function ProjectOffer({ chatId }: { chatId: ChatId }) {
   const projects =
@@ -81,6 +87,7 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
   );
   const [declined, setDeclined] = useAtom(declinedOffersAtom);
   const setChatProject = useSetChatProject();
+  const isReduced = useReducedMotion() === true;
   const project =
     chat === undefined
       ? undefined
@@ -116,38 +123,63 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
       setDeclined((was) => ({ ...was, [chatId]: offered }));
     }
   }, [chatId, offered, sentAt, setDeclined]);
-  if (project === undefined || chat === undefined) {
-    return null;
-  }
-  const verb = chat.project === undefined ? "Add" : "Move";
+  const verb = chat?.project === undefined ? "Add" : "Move";
+  const accept = () => {
+    if (project === undefined || chat === undefined) {
+      return;
+    }
+    const was = chat.project ?? null;
+    const offeredId = project.id;
+    setChatProject(chatId, offeredId);
+    toast(`${verb === "Add" ? "Added" : "Moved"} to “${project.name}”`, {
+      action: {
+        label: UNDO_LABEL,
+        onClick: () => {
+          setDeclined((then) => ({ ...then, [chatId]: offeredId }));
+          setChatProject(chatId, was);
+        },
+      },
+    });
+  };
   return (
-    <div
-      className="mx-3 -mb-px flex h-9 items-center gap-2 rounded-t-xl border border-b-0 border-(--project-tint-edge) bg-(--project-tint-surface)/50 pr-1.5 pl-3 text-[13px] project-tint"
-      role="group"
-      aria-label={`${verb} to ${project.name}`}
-      style={projectTint(projectColor(project))}
-    >
-      <ProjectMark project={project} />
-      <span className="min-w-0 flex-1 truncate text-foreground/80">
-        {verb} this chat to {project.name}?
-      </span>
-      <button
-        className="rounded-md bg-background px-2 py-0.5 text-[12.5px] font-medium text-(--project-tint-ink) shadow-xs ring-1 ring-black/[0.06] hover:bg-background/80"
-        onClick={() => {
-          setChatProject(chatId, project.id);
-        }}
-        type="button"
-      >
-        {verb}
-      </button>
-      <button
-        aria-label="Dismiss"
-        className="grid size-6 place-items-center rounded-md text-foreground/45 hover:bg-foreground/5 hover:text-foreground/70"
-        onClick={decline}
-        type="button"
-      >
-        <XIcon className="size-3" />
-      </button>
-    </div>
+    <AnimatePresence initial={false}>
+      {project !== undefined && chat !== undefined && (
+        <motion.div
+          animate={{ height: "auto", opacity: 1 }}
+          className="mx-3 -mb-px overflow-hidden"
+          exit={{ height: 0, opacity: 0 }}
+          initial={{ height: 0, opacity: 0 }}
+          key={project.id}
+          transition={isReduced ? { duration: 0 } : BAR_MOTION}
+        >
+          <div
+            className="flex h-9 items-center gap-2 rounded-t-xl border border-b-0 border-(--project-tint-edge) bg-(--project-tint-surface)/50 pr-1.5 pl-3 text-[13px] project-tint"
+            role="group"
+            aria-label={`${verb} to ${project.name}`}
+            style={projectTint(projectColor(project))}
+          >
+            <ProjectMark project={project} />
+            <span className="min-w-0 flex-1 truncate text-foreground/80">
+              {verb} this chat to {project.name}?
+            </span>
+            <button
+              className="rounded-md bg-background px-2 py-0.5 text-[12.5px] font-medium text-(--project-tint-ink) shadow-xs ring-1 ring-black/[0.06] hover:bg-background/80"
+              onClick={accept}
+              type="button"
+            >
+              {verb}
+            </button>
+            <button
+              aria-label="Dismiss"
+              className="grid size-6 place-items-center rounded-md text-foreground/45 hover:bg-foreground/5 hover:text-foreground/70"
+              onClick={decline}
+              type="button"
+            >
+              <XIcon className="size-3" />
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

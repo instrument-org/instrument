@@ -30,6 +30,7 @@ import {
   installProxyDispatcher,
   type ProxyRoute,
 } from "../system-proxy";
+import { lookUpNativeCommandProxy } from "../native-env";
 import { setWorkspaceConfig } from "../workspace-config";
 import { setMacosForwarder } from "../permissions/macos";
 import { setProtectionForwarder } from "../permissions/windows-protection";
@@ -192,6 +193,8 @@ installProxyDispatcher({
       }),
   }),
 });
+// Native programs the shell starts take the same proxy in their environment.
+lookUpNativeCommandProxy();
 
 port.on("message", (message: ToWorker) => {
   switch (message.type) {

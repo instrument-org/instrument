@@ -5,7 +5,7 @@ import { statSync } from "node:fs";
 import path from "node:path";
 
 import { commandLineToolsNote } from "../command-line-tools-env";
-import { inheritedEnv } from "../native-env";
+import { inheritedEnv, withSystemProxy } from "../native-env";
 import { SCRIPT_CHANNEL_FD, type ScriptChannel } from "../capabilities/channel";
 
 import {
@@ -55,8 +55,9 @@ type ShimOptions = Omit<
 
 /**
  * What a native launch starts with, given the program's environment and
- * its script channel: the launch itself, the environment to spawn it with,
- * and the token's line for descriptor 3 where the token travels on one.
+ * its script channel: the launch itself, the environment to spawn it with
+ * (the system proxy's added, `withSystemProxy`), and the token's line for
+ * descriptor 3 where the token travels on one.
  * Under MXC the program's environment, the token's included, goes in a
  * request file deleted once the program connects, and the launcher's own
  * environment leaves the channel out.
@@ -84,7 +85,7 @@ export function launchWithChannel(
 } {
   const { stderrToStdout, ...launchContext } = context;
   const handOver = channel?.handOver;
-  const programEnv = { ...env, ...handOver?.env };
+  const programEnv = { ...withSystemProxy(env), ...handOver?.env };
   const launch = launchNative(spawned, {
     ...launchContext,
     env: programEnv,

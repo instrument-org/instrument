@@ -457,3 +457,12 @@ export function installProxyDispatcher({
 export function installedRoute(origin: string): Promise<ProxyRoute> {
   return installedRoutes?.route(origin) ?? Promise.resolve(DIRECT);
 }
+
+/**
+ * The proxy this thread's `fetch` last knew for `url`, without waiting, or
+ * `undefined` when it goes direct, no answer has come yet, or no routes were
+ * installed.
+ */
+export function lastKnownInstalledProxyFor(url: string): string | undefined {
+  return installedRoutes && lastKnownProxyFor(installedRoutes, url);
+}

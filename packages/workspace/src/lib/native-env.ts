@@ -1,4 +1,5 @@
 import { type NativeReach, reachesSshKeys } from "./native-sandbox";
+import { lastKnownInstalledProxyFor } from "./system-proxy";
 
 /**
  * What a native command inherits from the app's own environment: the
@@ -99,4 +100,56 @@ export function inheritedEnv(
     kept.SSH_AUTH_SOCK = env.SSH_AUTH_SOCK;
   }
   return kept;
+}
+
+/**
+ * The site whose route names the proxy a native command is given: a public
+ * HTTPS host (Python's package index), sent wherever the system sends the
+ * outside web. One variable can't carry a PAC file's answer per site, so
+ * every site the command reaches goes the way this one does.
+ */
+const PROXY_LOOKUP_URL = "https://pypi.org/";
+
+/** Variables that already tell a program which proxy to use, in any case. */
+const PROXY_VARIABLES = new Set(["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"]);
+
+const LOOPBACK = "localhost,127.0.0.1,::1";
+
+/**
+ * `env` with the system's proxy in the variables native programs read
+ * (python, pip, uv, git, curl, npm, pnpm), when the system names one and
+ * `env` names none: whatever the person or the agent set is used as it is.
+ * Loopback goes direct, as it does for the app's own requests. The answer is
+ * the last one this thread's `fetch` knows, since a launch can't wait; the
+ * first command after the system's setting changes starts with the old one.
+ */
+export function withSystemProxy(
+  env: Record<string, string | undefined>,
+  proxyFor: (url: string) => string | undefined = lastKnownInstalledProxyFor,
+): Record<string, string | undefined> {
+  const names = Object.entries(env)
+    .filter(([, value]) => value !== undefined)
+    .map(([name]) => name.toUpperCase());
+  if (names.some((name) => PROXY_VARIABLES.has(name))) {
+    return env;
+  }
+  const proxy = proxyFor(PROXY_LOOKUP_URL);
+  if (proxy === undefined) {
+    return env;
+  }
+  return {
+    ...env,
+    HTTPS_PROXY: proxy,
+    HTTP_PROXY: proxy,
+    https_proxy: proxy,
+    http_proxy: proxy,
+    ...(names.includes("NO_PROXY")
+      ? {}
+      : { NO_PROXY: LOOPBACK, no_proxy: LOOPBACK }),
+  };
+}
+
+/** Starts the lookup `withSystemProxy` reads, so the first command has an answer. */
+export function lookUpNativeCommandProxy() {
+  lastKnownInstalledProxyFor(PROXY_LOOKUP_URL);
 }

@@ -599,6 +599,39 @@ describe("the copier, through main's client", () => {
     );
   });
 
+  it("puts back from the Trash a sent folder's system files and links that were only in the workspace folder", async () => {
+    const sent = (...parts: string[]) =>
+      dataDir("chats", CHAT, "attachments", "m1", "Plan", ...parts);
+    write(
+      dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`),
+      logLine(0),
+    );
+    // As an earlier build kept an upload, in the workspace folder alone.
+    write(sent("photo.jpg"), "photo");
+    write(sent("._photo.jpg"), "apple double");
+    write(sent("._lone"), "a person's file");
+    write(sent(".DS_Store"), "finder");
+    fs.symlinkSync("photo.jpg", sent("link"));
+    write(dataDir("chats", CHAT, ".DS_Store"), "finder at the top");
+    const { client } = copierAndClient();
+    await client.settled();
+
+    const putBack = await trashHere(client);
+    putBack();
+    await client.settled();
+
+    const here = (...parts: string[]) =>
+      path.join(local().chatsDir, CHAT, "attachments", "m1", "Plan", ...parts);
+    expect(read(here("photo.jpg"))).toBe("photo");
+    expect(read(here("._photo.jpg"))).toBe("apple double");
+    expect(read(here("._lone"))).toBe("a person's file");
+    expect(read(here(".DS_Store"))).toBe("finder");
+    expect(fs.readlinkSync(here("link"))).toBe("photo.jpg");
+    expect(read(path.join(local().chatsDir, CHAT, ".DS_Store"))).toBe(
+      "finder at the top",
+    );
+  });
+
   it("puts back from the Trash a newer state of this device's that another build wrote to the folder, evicted", async () => {
     const state = `state.${DEVICE_A}.json`;
     write(

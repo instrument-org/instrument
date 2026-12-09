@@ -547,9 +547,11 @@ export class RecordsCopy implements DevicesCopy {
    * a blob never taken in, a version of this device's own file another
    * build wrote there) is copied into `trashedFromFolderDir`, so putting
    * the group back loses nothing; a file of this device's keeps its sent
-   * position, which putting it back reads. The group's folder there is
-   * made even with nothing in it: it says the group waits to be put back
-   * ({@link putBackGroup}). One kept by name only is downloaded, and the
+   * position, which putting it back reads. So is everything else in the
+   * group's folder but temporary files (a system file, a link, a file of no
+   * kind), which putting it back moves into the local copy as it is. The
+   * group's folder there is made even with nothing in it: it says the
+   * group waits to be put back ({@link putBackGroup}). One kept by name only is downloaded, and the
    * group stays in the folder until a later call finds it here; answers
    * whether the group was taken out. Removing downloads only a file it
    * cannot tell it has. A group already taken out is left as it is, so a
@@ -588,6 +590,7 @@ export class RecordsCopy implements DevicesCopy {
           keptOwn.set(file, position);
         }
       }
+      whole &&= await this.#keepLeftovers(group, new Set(names));
       if (!whole) {
         return false;
       }
@@ -646,6 +649,51 @@ export class RecordsCopy implements DevicesCopy {
       );
       return true;
     });
+  }
+
+  /**
+   * Copies into what `removeGroup` keeps every entry of a group's folder in
+   * the workspace folder that is not one of `listed` (a system file, a
+   * link, a file of no kind), so removing the folder deletes nothing a
+   * person put there; a link is copied as a link, and a temporary file is
+   * left to go. Answers false where one is kept by name only, whose
+   * download is asked for.
+   */
+  async #keepLeftovers(
+    group: string,
+    listed: ReadonlySet<string>,
+  ): Promise<boolean> {
+    const dir = this.folderPath(group);
+    const entries = await this.#inFolder(dir, () => entriesUnder(dir));
+    let whole = true;
+    for (const { link, name } of entries) {
+      if (listed.has(name) || name.split("/").some(isTemporaryName)) {
+        continue;
+      }
+      const file = path.posix.join(group, name);
+      const from = this.folderPath(file);
+      const to = path.join(this.#keptDir(), file);
+      if (link) {
+        const target = await this.#inFolder(from, () =>
+          fs.promises.readlink(from),
+        );
+        await makeDirs(path.dirname(to));
+        await fs.promises.rm(to, { force: true });
+        await fs.promises.symlink(target, to);
+        continue;
+      }
+      const stats = await this.#folderStat(from);
+      if (!stats?.isFile()) {
+        continue;
+      }
+      if (this.#keptNow(file, stats)) {
+        void this.#fetch(file);
+        whole = false;
+        continue;
+      }
+      await this.#cloneOver(from, to, makeDirs);
+    }
+    return whole;
   }
 
   /** Whether the folder has every line of every file of a group's in `dir`, named by `names`. */
@@ -750,6 +798,8 @@ export class RecordsCopy implements DevicesCopy {
     if (!(await this.#inFolderWhole(group))) {
       return false;
     }
+    // What `#keepLeftovers` kept, which sending leaves alone.
+    await moveLeftovers(kept, this.localPath(group), this.#makeLocalDir);
     await fs.promises.rm(kept, { force: true, recursive: true });
     return true;
   }
@@ -2522,12 +2572,12 @@ async function readRange(
  * name, a person's `.env` among them, is a file like any.
  */
 export function isTemporaryOrSystemName(name: string): boolean {
-  return (
-    /^\..+\.[0-9a-f]{8}\.tmp$/.test(name) ||
-    /^\.~.+\.tmp$/.test(name) ||
-    name === ".DS_Store" ||
-    name.startsWith("._")
-  );
+  return isTemporaryName(name) || name === ".DS_Store" || name.startsWith("._");
+}
+
+/** Whether a name is one the app writes a file under while it is still writing it: `.<name>.<8 hex>.tmp`, a blob's `.~<name>.tmp`. */
+function isTemporaryName(name: string): boolean {
+  return /^\..+\.[0-9a-f]{8}\.tmp$/.test(name) || /^\.~.+\.tmp$/.test(name);
 }
 
 /**
@@ -2709,7 +2759,65 @@ async function mergeFolder(
         : "once";
     await mergeFile(path.join(from, name), path.join(to, name), mode);
   }
+  await moveLeftovers(from, to);
   await fs.promises.rm(from, { force: true, recursive: true });
+}
+
+/**
+ * Moves into `to` every entry under `from` that is not a folder and that
+ * `to` has nothing at, links as links: what a listing of files left out
+ * (a system file, a link), so removing `from` deletes none of it. One `to`
+ * has already goes with `from`. `makeDir` makes a folder in `to`.
+ */
+async function moveLeftovers(
+  from: string,
+  to: string,
+  makeDir: (dir: string) => Promise<void> = makeDirs,
+): Promise<void> {
+  for (const { name } of await entriesUnder(from)) {
+    const target = path.join(to, name);
+    if (await fs.promises.lstat(target).catch(() => undefined)) {
+      continue;
+    }
+    await makeDir(path.dirname(target));
+    await fs.promises.rename(path.join(from, name), target);
+  }
+}
+
+/**
+ * Every entry in `dir` and the folders under it that is not a folder, by
+ * its path there, iCloud Drive placeholders by the name they stand for:
+ * none when `dir` is not there.
+ */
+async function entriesUnder(
+  dir: string,
+): Promise<{ link: boolean; name: string }[]> {
+  try {
+    const entries = await fs.promises.readdir(dir, {
+      recursive: true,
+      withFileTypes: true,
+    });
+    return entries
+      .filter((entry) => !entry.isDirectory())
+      .map((entry) => ({
+        link: entry.isSymbolicLink(),
+        name: path
+          .relative(
+            dir,
+            path.join(
+              entry.parentPath,
+              nameBehindPlaceholder(entry.name) ?? entry.name,
+            ),
+          )
+          .split(path.sep)
+          .join("/"),
+      }));
+  } catch (error) {
+    if (isMissing(error)) {
+      return [];
+    }
+    throw error;
+  }
 }
 
 /**

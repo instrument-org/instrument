@@ -20,7 +20,7 @@ The page guest preload (`page-editor-guest/guide.ts`) asks main at document star
 
 - `start(step, words, { choice, continues, title })` writes `words` into a chat's box as a request for the person to send: a new chat's, in a tab beside the guide, or with `continues` the box of the chat that step was sent to. `title` is the step's name as the page shows it ("Step 2 · Make the comparison"), and `choice` names one of several requests a step offers. Answers the step as `steps()` gives it, or null when the call was refused.
 - `check(step, done)` marks a step the person does themselves.
-- `steps()` and `on("steps", fn)` give each step's `{ chat?, status, choices? }`: `not-started`, `unsent` (its request is in the box and not sent), `working`, `waiting` (on the person), `done`, or `stopped`. `choices` has the same `{ chat?, status }` for each choice the step was started with, and the step itself then stands where the furthest along of them does. A page written before `unsent` draws it as it draws a status it does not know.
+- `steps()` and `on("steps", fn)` give each step's `{ chat?, status, sentOrder?, choices? }`: `not-started`, `unsent` (its request is in the box and not sent), `working`, `waiting` (on the person), `done`, or `stopped`. `choices` has the same `{ chat?, status, sentOrder? }` for each choice the step was started with, and the step itself then stands where the furthest along of them does. `sentOrder` counts the guide's sent requests from 1, so a page can tell which choice of a step was sent last, and whether a later step was sent before or after it. A page written before `unsent` draws it as it draws a status it does not know.
 - `id` is the guide's id.
 
 Every call goes to main over `guide:call` (`electron-main/browser-view/page-guides.ts`), which reads it through `guideCallOf` and decides it. Nothing a guide does is sent without the person, so a guide asks for no permission. Writing a request or marking a step takes a press of the person's in the page within the two seconds before it, so a page can do nothing on load, or a chat at work in the guide's tab (`chatWorkingIn`), so the agent that wrote a guide can try it. Reading the steps needs neither.
@@ -46,7 +46,7 @@ Main then waits for the draft to open with the quote, since the window writes dr
 Each guide keeps one value in the `guides` synced store, by its id, so progress follows the workspace to its other computers:
 
 ```
-{ steps: { [step]: { chat?, checked?, request?, choices?: { [choice]: { chat?, checked?, request? } } } } }
+{ steps: { [step]: { chat?, checked?, request?, sentOrder?, choices?: { [choice]: { chat?, checked?, request?, sentOrder? } } } } }
 ```
 
 `request` is `{ draft, quote, digest, chat? }`: the draft the request was written into, the quote it was written under, and a digest of the page's words, which tells a second press of a button from another button of the step. Where a step stands is never stored; `stepsOf` reads it from this value, the drafts, and where the window's chat list says each chat stands (`window.guideChatStatuses`), and main tells every open guide its steps whenever any of the three changes (`guide:steps`).
@@ -55,7 +55,7 @@ A draft is still a step's request while it opens with the request's quote and ha
 
 - While that draft is unsent, the step is `unsent`. The person may edit the words; an edited request still starts the step.
 - Taking out the words or the quote, or undoing back to what was there before, makes the draft the person's alone: the request is forgotten and the step is `not-started`. So is a draft that is gone.
-- Once the draft is sent under its quote, the step is given the chat it went to (`settle`, run over every guide at each change to the drafts) and stands where that chat does. Every other step or choice that chat was for is done, since the chat is this one's from here. A request sent while its chat is at work is queued as any message is.
+- Once the draft is sent under its quote, the step is given the chat it went to and its place among the guide's sent requests (`settle`, run over every guide at each change to the drafts) and stands where that chat does. Every other step or choice that chat was for is done, since the chat is this one's from here. A request sent while its chat is at work is queued as any message is.
 - The request is kept until its draft is gone, which is when the turn it started ends. A Stop before any answer gives the draft back to the box, and the step is `unsent` again.
 - `check` sets `checked`, which reads `done`.
 

@@ -102,7 +102,12 @@ function markOf(
   drafts: readonly Draft[],
   statuses: Readonly<Record<string, GuideMark | undefined>>,
 ): GuideMark {
-  const chat = kept.chat === undefined ? {} : { chat: kept.chat };
+  const sentOrder =
+    kept.sentOrder === undefined ? {} : { sentOrder: kept.sentOrder };
+  const chat = {
+    ...(kept.chat === undefined ? {} : { chat: kept.chat }),
+    ...sentOrder,
+  };
   const { request } = kept;
   const draft = request && drafts.find((each) => each.id === request.draft);
   if (request && draft) {
@@ -119,6 +124,7 @@ function markOf(
       const heard = statuses[draft.send.chatId]?.status;
       return {
         chat: draft.send.chatId,
+        ...sentOrder,
         status: heard === undefined || heard === "done" ? "working" : heard,
       };
     }
@@ -127,7 +133,7 @@ function markOf(
     return { ...chat, status: "done" };
   }
   return kept.chat === undefined
-    ? { status: "not-started" }
+    ? { ...chat, status: "not-started" }
     : { ...chat, status: statuses[kept.chat]?.status ?? "working" };
 }
 
@@ -161,17 +167,19 @@ export function stepsOf(
       continue;
     }
     const marks = [own, ...choices.map(([, mark]) => mark)];
-    const status =
-      own.status === "unsent"
-        ? "unsent"
-        : each.checked
-          ? "done"
-          : (FURTHEST_FIRST.find((one) =>
-              marks.some((mark) => mark.status === one),
-            ) ?? "not-started");
+    // A request waiting in the box comes before a step marked done, as it
+    // does for a step with no choices.
+    const status = marks.some((mark) => mark.status === "unsent")
+      ? "unsent"
+      : each.checked
+        ? "done"
+        : (FURTHEST_FIRST.find((one) =>
+            marks.some((mark) => mark.status === one),
+          ) ?? "not-started");
     steps[step] = {
       ...(each.chat === undefined ? {} : { chat: each.chat }),
       choices: named(Object.fromEntries(choices)),
+      ...(each.sentOrder === undefined ? {} : { sentOrder: each.sentOrder }),
       status,
     };
   }
@@ -189,9 +197,10 @@ export function chatsOf(progress: GuideProgress): string[] {
  * Brings a guide's progress up to the drafts, changing `progress` in place:
  * a request the person sent gives its step the chat it went to, and makes
  * every other step and choice that chat was for done, since the chat is
- * this one's from here; a request whose draft is gone, as it is once the
- * turn it started ends, or no longer has it, is forgotten. Answers what was
- * sent, or undefined when nothing changed.
+ * this one's from here, and counts it among the guide's sent requests; a
+ * request whose draft is gone, as it is once the turn it started ends, or
+ * no longer has it, is forgotten. Answers what was sent, or undefined when
+ * nothing changed.
  */
 export function settle(
   progress: GuideProgress,
@@ -211,7 +220,9 @@ export function settle(
         continue;
       }
       const step = progress.steps[place.step];
+      let sentOrder = 1;
       for (const other of keptIn(progress)) {
+        sentOrder = Math.max(sentOrder, (other.kept.sentOrder ?? 0) + 1);
         if (other.kept.chat === chat && other.kept !== step) {
           other.kept.checked = true;
         }
@@ -219,9 +230,11 @@ export function settle(
       if (step) {
         step.chat = chat;
         step.checked = false;
+        step.sentOrder = sentOrder;
       }
       kept.chat = chat;
       kept.checked = false;
+      kept.sentOrder = sentOrder;
       request.chat = chat;
       sent.push({ ...place, chat });
       isChanged = true;

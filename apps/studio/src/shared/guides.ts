@@ -108,6 +108,12 @@ export type GuideStepStatus =
 /** Where a step, or one choice of a step, stands, and the chat it was sent to. */
 export interface GuideMark {
   chat?: string;
+  /**
+   * Where its request came among the requests the guide's steps have sent,
+   * counted from 1, once it was sent: of two, the larger was sent later.
+   * A step with choices has its latest choice's.
+   */
+  sentOrder?: number;
   status: GuideStepStatus;
 }
 
@@ -139,6 +145,8 @@ export interface GuideKept {
   chat?: string;
   checked?: boolean;
   request?: GuideRequest;
+  /** `GuideMark.sentOrder`, kept. */
+  sentOrder?: number;
 }
 
 /** What a guide keeps of each step in the synced store, keyed by the guide's id. */

@@ -121,22 +121,23 @@ describe("a request the person sent", () => {
       chat: CHAT,
       checked: false,
       request: { ...one, chat: CHAT },
+      sentOrder: 1,
     });
     expect(settle(progress, [message])).toBeUndefined();
     // The chat's list still says where the turn before this one stood.
     expect(
       stepsOf(progress, [message], { [CHAT]: { chat: CHAT, status: "done" } }),
-    ).toEqual({ collect: { chat: CHAT, status: "working" } });
+    ).toEqual({ collect: { chat: CHAT, sentOrder: 1, status: "working" } });
     expect(
       stepsOf(progress, [message], {
         [CHAT]: { chat: CHAT, status: "waiting" },
       }),
-    ).toEqual({ collect: { chat: CHAT, status: "waiting" } });
+    ).toEqual({ collect: { chat: CHAT, sentOrder: 1, status: "waiting" } });
 
     expect(settle(progress, [])).toEqual({ sent: [] });
     expect(
       stepsOf(progress, [], { [CHAT]: { chat: CHAT, status: "done" } }),
-    ).toEqual({ collect: { chat: CHAT, status: "done" } });
+    ).toEqual({ collect: { chat: CHAT, sentOrder: 1, status: "done" } });
   });
 
   it("waits in the box again when a Stop before any answer gives it back", () => {
@@ -147,7 +148,7 @@ describe("a request the person sent", () => {
     expect(settle(progress, back)).toBeUndefined();
     expect(
       stepsOf(progress, back, { [CHAT]: { chat: CHAT, status: "stopped" } }),
-    ).toEqual({ collect: { chat: CHAT, status: "unsent" } });
+    ).toEqual({ collect: { chat: CHAT, sentOrder: 1, status: "unsent" } });
   });
 
   it("starts nothing when it was sent without its quote", () => {
@@ -174,7 +175,7 @@ describe("a request the person sent", () => {
       stepsOf(progress, [], { [CHAT]: { chat: CHAT, status: "working" } }),
     ).toEqual({
       collect: { chat: CHAT, status: "done" },
-      table: { chat: CHAT, status: "working" },
+      table: { chat: CHAT, sentOrder: 1, status: "working" },
     });
   });
 });
@@ -286,15 +287,17 @@ describe("a step with choices", () => {
       draw: {
         chat: CHAT,
         choices: {
-          cat: { chat: CHAT, status: "working" },
+          cat: { chat: CHAT, sentOrder: 1, status: "working" },
           dog: { status: "unsent" },
         },
+        sentOrder: 1,
         status: "unsent",
       },
     });
 
     // Sent while the cat is drawn, the dog is queued in the same chat, which
     // is its from here: the cat's turn is still running, and the cat is done.
+    // The step has the order of the dog, the later sent.
     const both = [
       sent("a", requestText(CAT, "Draw a cat")),
       sent("b", requestText(DOG, "Draw a dog")),
@@ -304,12 +307,24 @@ describe("a step with choices", () => {
       draw: {
         chat: CHAT,
         choices: {
-          cat: { chat: CHAT, status: "done" },
-          dog: { chat: CHAT, status: "working" },
+          cat: { chat: CHAT, sentOrder: 1, status: "done" },
+          dog: { chat: CHAT, sentOrder: 2, status: "working" },
         },
+        sentOrder: 2,
         status: "working",
       },
     });
+  });
+
+  it("reads unsent for a choice waiting in the box under a step marked done", () => {
+    const progress = progressFrom({
+      steps: { draw: { chat: CHAT, checked: true, choices: { cat: {} } } },
+    });
+    keepRequest(progress, dog, { digest: "d", draft: "b", quote: DOG });
+    expect(
+      stepsOf(progress, [draft("b", requestText(DOG, "Draw a dog"))], {}).draw
+        ?.status,
+    ).toBe("unsent");
   });
 
   it("swaps one choice's waiting request for another's, under the same name too", () => {

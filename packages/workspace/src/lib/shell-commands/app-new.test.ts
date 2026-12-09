@@ -301,8 +301,8 @@ describe("app new --mac-app", () => {
     [
       "a hosted server",
       ["--mcp", "https://mcp.example.com/mcp"],
-      "Drafts",
-      "--mac-app goes with --local",
+      "com.agiletortoise.Drafts-OSX",
+      "macApp goes only with a localhost address",
     ],
     [
       "an app name",
@@ -322,6 +322,46 @@ describe("app new --mac-app", () => {
     );
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain(message);
+  });
+});
+
+describe("app new for an app with no icon to take", () => {
+  const localApi = [
+    "--name",
+    "Shelfnote",
+    "--api",
+    "http://localhost:9500/api/v1",
+    "--test",
+    "/notes",
+  ];
+
+  it("says it shows as its initial, and how to give it an icon", async () => {
+    const result = await app("new", "shelfnote", ...localApi);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("shows as its initial");
+    expect(result.stdout).toContain("--mac-app");
+    expect(result.stdout).toContain("app icon shelfnote <file>");
+  });
+
+  it("draws a local API with the Mac app serving it, saying nothing of an icon", async () => {
+    const result = await app(
+      "new",
+      "shelfnote-mac",
+      ...localApi,
+      "--mac-app",
+      "com.example.shelfnote",
+    );
+    expect(result.exitCode).toBe(0);
+    expect(await manifestOf("shelfnote-mac")).toMatchObject({
+      macApp: "com.example.shelfnote",
+      type: "api",
+    });
+    expect(result.stdout).not.toContain("shows as its initial");
+  });
+
+  it("says nothing of an icon for an app with a site", async () => {
+    const result = await newApiApp("wakatime-site");
+    expect(result.stdout).not.toContain("shows as its initial");
   });
 });
 

@@ -278,49 +278,82 @@ const AccountSchema = z.string().trim().min(1).max(120).optional();
 // app of one service, whatever its own slug, is known as that service.
 const ServiceSchema = z.string().min(1).optional();
 
-const ApiAppManifestSchema = z.strictObject({
-  account: AccountSchema,
-  auth: ApiAuthSchema,
-  // Static, non-secret headers sent with every request (e.g. Notion-Version).
-  // The auth binding wins on conflicts. Secrets never belong here; the secret
-  // scan the test runs is what catches one.
-  headers: z.record(z.string(), z.string()).optional(),
-  // Canary the test uses to verify auth and connectivity. Defaults to GET;
-  // set method and body for APIs whose only cheap auth check is a POST (e.g.
-  // a GraphQL `viewer` query). A 2xx is a pass.
-  test: z
-    .strictObject({
-      body: z.string().optional(),
-      method: z.enum(["GET", "POST"]).optional(),
-      path: z.string().min(1),
-    })
-    .refine((value) => value.body === undefined || value.method === "POST", {
-      message:
-        'test.body requires "method": "POST" (a GET canary cannot have a body)',
-    }),
-  service: ServiceSchema,
-  type: z.literal("api"),
-  // The base every request's path is relative to.
-  url: z.string().refine(isAllowedBaseUrl, {
+// The bundle identifier of a Mac app ("com.agiletortoise.Drafts-OSX"), whose
+// icon the app is drawn with.
+const MacAppSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/, {
     message:
-      "url must be a valid https:// base URL (http:// is allowed only for loopback hosts) with no embedded credentials",
-  }),
-});
+      'macApp must be a bundle identifier, like "com.apple.Notes"; `plutil -extract CFBundleIdentifier raw /Applications/<App>.app/Contents/Info.plist` prints one.',
+  })
+  .optional();
+
+/** Whether a Mac app the setup names can be the one serving its address: only one on localhost. */
+function macAppOnLoopback(value: { macApp?: string | undefined; url: string }) {
+  if (value.macApp === undefined) {
+    return true;
+  }
+  const url = URL.parse(value.url);
+  return url !== null && isLoopbackHost(url.hostname);
+}
+
+const MAC_APP_ON_LOOPBACK = {
+  message:
+    "macApp goes only with a localhost address: a Mac app serves only this computer.",
+  path: ["macApp"],
+};
+
+const ApiAppManifestSchema = z
+  .strictObject({
+    account: AccountSchema,
+    auth: ApiAuthSchema,
+    // Static, non-secret headers sent with every request (e.g. Notion-Version).
+    // The auth binding wins on conflicts. Secrets never belong here; the secret
+    // scan the test runs is what catches one.
+    headers: z.record(z.string(), z.string()).optional(),
+    // The Mac app serving the API, for one on this computer's loopback.
+    macApp: MacAppSchema,
+    // Canary the test uses to verify auth and connectivity. Defaults to GET;
+    // set method and body for APIs whose only cheap auth check is a POST (e.g.
+    // a GraphQL `viewer` query). A 2xx is a pass.
+    test: z
+      .strictObject({
+        body: z.string().optional(),
+        method: z.enum(["GET", "POST"]).optional(),
+        path: z.string().min(1),
+      })
+      .refine((value) => value.body === undefined || value.method === "POST", {
+        message:
+          'test.body requires "method": "POST" (a GET canary cannot have a body)',
+      }),
+    service: ServiceSchema,
+    type: z.literal("api"),
+    // The base every request's path is relative to.
+    url: z.string().refine(isAllowedBaseUrl, {
+      message:
+        "url must be a valid https:// base URL (http:// is allowed only for loopback hosts) with no embedded credentials",
+    }),
+  })
+  .refine(macAppOnLoopback, MAC_APP_ON_LOOPBACK);
 
 export type ApiAppManifest = z.output<typeof ApiAppManifestSchema>;
 
 // An "mcp" app: tools discovered and called on a hosted MCP server
 // (Streamable HTTP) through `instrument app tools` and `instrument app call`.
-const McpAppManifestSchema = z.strictObject({
-  account: AccountSchema,
-  auth: McpAuthSchema,
-  service: ServiceSchema,
-  type: z.literal("mcp"),
-  url: z.string().refine(isAllowedBaseUrl, {
-    message:
-      "url must be a valid https:// MCP server URL (http:// is allowed only for loopback hosts)",
-  }),
-});
+const McpAppManifestSchema = z
+  .strictObject({
+    account: AccountSchema,
+    auth: McpAuthSchema,
+    // The Mac app serving the server, for one on this computer's loopback.
+    macApp: MacAppSchema,
+    service: ServiceSchema,
+    type: z.literal("mcp"),
+    url: z.string().refine(isAllowedBaseUrl, {
+      message:
+        "url must be a valid https:// MCP server URL (http:// is allowed only for loopback hosts)",
+    }),
+  })
+  .refine(macAppOnLoopback, MAC_APP_ON_LOOPBACK);
 
 export type McpAppManifest = z.output<typeof McpAppManifestSchema>;
 
@@ -342,13 +375,7 @@ const LocalMcpAppManifestSchema = z
     // The bundle identifier of the Mac app the server drives, when it drives
     // one ("com.agiletortoise.Drafts-OSX"). A server that runs here has no
     // site to draw, so the app is drawn with that app's own icon.
-    macApp: z
-      .string()
-      .regex(/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/, {
-        message:
-          'macApp must be a bundle identifier, like "com.apple.Notes"; `plutil -extract CFBundleIdentifier raw /Applications/<App>.app/Contents/Info.plist` prints one.',
-      })
-      .optional(),
+    macApp: MacAppSchema,
     package: z.string().min(1),
     runtime: z.enum(["app", "bundled", "node", "python"]),
     service: ServiceSchema,
@@ -565,7 +592,7 @@ export function setupHash(manifest: Record<string, unknown>): string {
   return digest(
     manifest.type === "mcp-local"
       ? omit(manifest, ["account", "env", "macApp", "service"])
-      : omit(manifest, ["account", "service", "webChosen"]),
+      : omit(manifest, ["account", "macApp", "service", "webChosen"]),
   );
 }
 

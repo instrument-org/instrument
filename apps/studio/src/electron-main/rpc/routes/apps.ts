@@ -328,8 +328,7 @@ async function iconFor(app: {
   const own = await findAppIcon(app.slug).catch(() => undefined);
   const url = own
     ? await storedOwnIcon(own)
-    : (app.manifest.type === "mcp-local" || app.manifest.type === "cli") &&
-        app.manifest.macApp
+    : app.manifest.type !== "web" && app.manifest.macApp
       ? await getMacAppIconUrl(app.manifest.macApp).catch(() => null)
       : null;
   if (url) {

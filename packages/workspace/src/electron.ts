@@ -308,7 +308,10 @@ export {
 } from "./lib/local-records/copier-process";
 export { localRecordsLayout } from "./lib/local-records/local-layout";
 export { upgradeLeftoversDir } from "./lib/upgrade-leftovers";
-export { type SyncedOp } from "./lib/synced-store/synced-record";
+export {
+  isSyncedFileName,
+  type SyncedOp,
+} from "./lib/synced-store/synced-record";
 export { runtimeLayout } from "./lib/runtime-dir";
 export { ensurePythonBase } from "./lib/python-base";
 export { linkOfficeIfInstalled } from "./lib/office/run";

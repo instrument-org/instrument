@@ -69,6 +69,11 @@ function keptIn(
   ]);
 }
 
+/** Whether a guide keeps a request of a step's, which the drafts settle (`settle`). */
+export function keepsARequest(progress: GuideProgress): boolean {
+  return keptIn(progress).some(({ kept }) => kept.request !== undefined);
+}
+
 /** What is kept of a step or a choice, made where there is nothing yet. */
 function keptAt(progress: GuideProgress, { choice, step }: GuidePlace) {
   const each = (progress.steps[step] ??= {});

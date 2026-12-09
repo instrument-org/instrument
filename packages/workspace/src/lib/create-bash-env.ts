@@ -96,7 +96,18 @@ import {
   nativeTextRoutes,
   routeProgram,
 } from "./shell-commands/native-text";
-import { withNativeReach } from "./native-sandbox";
+import {
+  hearSeatbeltRefusals,
+  SeatbeltRefusals,
+  seatbeltAvailable,
+  settleCommand,
+  withNativeReach,
+  withSeatbeltRefusals,
+} from "./native-sandbox";
+import {
+  pathsNamedIn,
+  seatbeltRefusalNotes,
+} from "./permissions/sandbox-refusal-notes";
 import { SHELL_PATH, shellPath } from "./workspace-fs-layout";
 import { chatRules, nativeReachFor } from "./permissions/chat-rules";
 import { closedAppServices } from "./permissions/apps";
@@ -1201,9 +1212,21 @@ export async function createLocalBashEnv({
     // they write (`setup-changes.ts`).
     const setupBefore = await snapshotSetup(projects.folders);
     const startedAt = new Date();
+    // What Seatbelt refuses a native program is reported to the system log,
+    // not to the program in words it passes on, so the call hears the log.
+    const programRefusals =
+      seatbeltAvailable() && (await hearSeatbeltRefusals(settleCommand))
+        ? new SeatbeltRefusals()
+        : undefined;
     let result: Awaited<ReturnType<typeof exec>>;
     try {
-      result = await withNativeReach(reach, () => exec(...execArgs));
+      const run = () => withNativeReach(reach, () => exec(...execArgs));
+      result = await (programRefusals
+        ? withSeatbeltRefusals(programRefusals, run)
+        : run());
+      if (result.exitCode !== 0) {
+        await programRefusals?.settle(settleCommand);
+      }
     } catch (error) {
       // An error that escapes the shell ends the whole call; what the rules
       // said still goes with it.
@@ -1212,7 +1235,31 @@ export async function createLocalBashEnv({
       }
       throw error;
     } finally {
+      programRefusals?.close();
       await recordProgramSetupChanges(setupBefore, projects.folders);
+    }
+    // A program's refusals are told only when the call failed: a successful
+    // one got past them on its own, as a program does looking for optional
+    // settings. What Seatbelt's log reported, and what the call's output
+    // names, since the log can drop a report and bubblewrap reports nothing
+    // (a closed folder is missing to the program); a note the output already
+    // has is not said again.
+    const heldBySandbox =
+      result.exitCode !== 0 &&
+      (programRefusals?.ranTagged === true ||
+        (currentCommandRuns()?.rows() ?? []).some(
+          (run) => run.sandbox === "seatbelt" || run.sandbox === "bwrap",
+        ));
+    if (heldBySandbox) {
+      for (const note of seatbeltRefusalNotes(
+        [...(programRefusals?.refused ?? []), ...pathsNamedIn(result.stderr)],
+        layout.rules,
+        shellPath,
+      )) {
+        if (!result.stderr.includes(note)) {
+          refusals.add(note);
+        }
+      }
     }
     // A write Windows' ransomware protection blocked fails as a missing
     // file, whatever wrote it: a call that failed while it blocks is asked

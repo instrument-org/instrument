@@ -108,33 +108,33 @@ describe.skipIf(onWindows)("seatbeltProfile", () => {
             !/\/\.(npm|local|config|gitconfig)/.test(line),
         ),
       ).toMatchInlineSnapshot(`
-      [
-        "(version 1)",
-        "(allow default)",
-        "(deny file-write* (subpath "/"))",
-        "(allow file-write* (subpath "/dev"))",
-        "(deny file-write* (subpath "/nope/home"))",
-        "(deny file-read* file-write* (regex #"^/nope/home/\\.[^/]+(/|$)"))",
-        "(deny file-read* file-write* (subpath "/nope/home/Documents"))",
-        "(deny file-read* file-write* network-outbound (subpath "/nope/home/with \\"quote\\""))",
-        "(allow file-read* file-write* network-outbound (subpath "/nope/home/Documents/Acme"))",
-        "(allow file-read-metadata (literal "/nope"))",
-        "(allow file-read-metadata (literal "/nope/home"))",
-        "(allow file-read-metadata (literal "/nope/home/Documents"))",
-        "(allow file-read-metadata (literal "/private"))",
-        "(allow file-read-metadata (literal "/private/var"))",
-        "(deny file-write* (literal "/nope"))",
-        "(deny file-write* (literal "/nope/home"))",
-        "(deny appleevent-send)",
-        "(deny lsopen)",
-        "(deny mach-lookup (global-name "com.apple.coreservices.appleevents"))",
-        "(deny mach-lookup (global-name "com.apple.dt.CommandLineTools.installondemand"))",
-        "(deny job-creation)",
-        "(deny mach-lookup (global-name "com.apple.siri.VoiceShortcuts.xpc") (global-name "com.apple.siriactionsd.xpc") (global-name "com.apple.shortcuts.systemshortcutservice.runner") (xpc-service-name "com.apple.WorkflowKit.BackgroundShortcutRunner"))",
-        "(deny signal)",
-        "(allow signal (target same-sandbox))",
-      ]
-    `);
+        [
+          "(version 1)",
+          "(allow default)",
+          "(deny file-write* (subpath "/") (with message "instrument-run-0000000000000000"))",
+          "(allow file-write* (subpath "/dev"))",
+          "(deny file-write* (subpath "/nope/home") (with message "instrument-run-0000000000000000"))",
+          "(deny file-read* file-write* (regex #"^/nope/home/\\.[^/]+(/|$)") (with message "instrument-run-0000000000000000"))",
+          "(deny file-read* file-write* (subpath "/nope/home/Documents") (with message "instrument-run-0000000000000000"))",
+          "(deny file-read* file-write* network-outbound (subpath "/nope/home/with \\"quote\\"") (with message "instrument-run-0000000000000000"))",
+          "(allow file-read* file-write* network-outbound (subpath "/nope/home/Documents/Acme"))",
+          "(allow file-read-metadata (literal "/nope"))",
+          "(allow file-read-metadata (literal "/nope/home"))",
+          "(allow file-read-metadata (literal "/nope/home/Documents"))",
+          "(allow file-read-metadata (literal "/private"))",
+          "(allow file-read-metadata (literal "/private/var"))",
+          "(deny file-write* (literal "/nope") (with message "instrument-run-0000000000000000"))",
+          "(deny file-write* (literal "/nope/home") (with message "instrument-run-0000000000000000"))",
+          "(deny appleevent-send)",
+          "(deny lsopen)",
+          "(deny mach-lookup (global-name "com.apple.coreservices.appleevents"))",
+          "(deny mach-lookup (global-name "com.apple.dt.CommandLineTools.installondemand"))",
+          "(deny job-creation)",
+          "(deny mach-lookup (global-name "com.apple.siri.VoiceShortcuts.xpc") (global-name "com.apple.siriactionsd.xpc") (global-name "com.apple.shortcuts.systemshortcutservice.runner") (xpc-service-name "com.apple.WorkflowKit.BackgroundShortcutRunner"))",
+          "(deny signal)",
+          "(allow signal (target same-sandbox))",
+        ]
+      `);
     },
   );
 });
@@ -158,16 +158,16 @@ describe.skipIf(onWindows)(
         .split("\n")
         .filter((line) => line.includes("Library"));
       expect(lines).toMatchInlineSnapshot(`
-      [
-        "(allow file-read* file-write* network-outbound (subpath "/nope/home/Library"))",
-        "(allow file-read* (subpath "/nope/home/Library/App/uv"))",
-        "(deny file-write* (subpath "/nope/home/Library/App/uv"))",
-        "(allow file-read* file-write* (subpath "/nope/home/Library/App/uv/cache"))",
-        "(allow file-read-metadata (literal "/nope/home/Library"))",
-        "(allow file-read-metadata (literal "/nope/home/Library/App"))",
-        "(allow file-read-metadata (literal "/nope/home/Library/App/uv"))",
-      ]
-    `);
+        [
+          "(allow file-read* file-write* network-outbound (subpath "/nope/home/Library"))",
+          "(allow file-read* (subpath "/nope/home/Library/App/uv"))",
+          "(deny file-write* (subpath "/nope/home/Library/App/uv") (with message "instrument-run-0000000000000000"))",
+          "(allow file-read* file-write* (subpath "/nope/home/Library/App/uv/cache"))",
+          "(allow file-read-metadata (literal "/nope/home/Library"))",
+          "(allow file-read-metadata (literal "/nope/home/Library/App"))",
+          "(allow file-read-metadata (literal "/nope/home/Library/App/uv"))",
+        ]
+      `);
     });
 
     it("binds the closed-file stand-in's folder read-only under bubblewrap", () => {
@@ -242,20 +242,20 @@ describe.skipIf(onWindows)("a listed place in a profile", () => {
   it("lists folders and metadata, and says the same of every rule inside", () => {
     expect(lines(listedLibrary(home))).toMatchInlineSnapshot(`
       [
-        "(deny file-read* file-write* (subpath "/nope/home/Library"))",
+        "(deny file-read* file-write* (subpath "/nope/home/Library") (with message "instrument-run-0000000000000000"))",
         "(allow file-read-data (require-all (subpath "/nope/home/Library") (vnode-type DIRECTORY)))",
         "(allow file-read-metadata (subpath "/nope/home/Library"))",
-        "(deny file-read* file-write* network-outbound (subpath "/nope/home/Library/Keychains"))",
-        "(deny file-read-data file-read-metadata (subpath "/nope/home/Library/Keychains"))",
+        "(deny file-read* file-write* network-outbound (subpath "/nope/home/Library/Keychains") (with message "instrument-run-0000000000000000"))",
+        "(deny file-read-data file-read-metadata (subpath "/nope/home/Library/Keychains") (with message "instrument-run-0000000000000000"))",
         "(allow file-read* file-write* network-outbound (subpath "/nope/home/Library/Caches"))",
         "(allow file-read-data file-read-metadata (subpath "/nope/home/Library/Caches"))",
         "(allow file-read* file-write* network-outbound (subpath "/nope/home/Library/Application Support/Code"))",
         "(allow file-read-data file-read-metadata (subpath "/nope/home/Library/Application Support/Code"))",
-        "(deny file-read* file-write* network-outbound (subpath "/nope/home/Library/Application Support/Instrument"))",
-        "(deny file-read-data file-read-metadata (subpath "/nope/home/Library/Application Support/Instrument"))",
+        "(deny file-read* file-write* network-outbound (subpath "/nope/home/Library/Application Support/Instrument") (with message "instrument-run-0000000000000000"))",
+        "(deny file-read-data file-read-metadata (subpath "/nope/home/Library/Application Support/Instrument") (with message "instrument-run-0000000000000000"))",
         "(allow file-read* (subpath "/nope/home/Library/Application Support/Instrument/skills"))",
         "(allow file-read-data file-read-metadata (subpath "/nope/home/Library/Application Support/Instrument/skills"))",
-        "(deny file-write* (subpath "/nope/home/Library/Application Support/Instrument/skills"))",
+        "(deny file-write* (subpath "/nope/home/Library/Application Support/Instrument/skills") (with message "instrument-run-0000000000000000"))",
       ]
     `);
   });

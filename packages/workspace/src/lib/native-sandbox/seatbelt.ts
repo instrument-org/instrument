@@ -9,6 +9,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { appEnv, depthOf, resolveReal, spellings, toolCaches } from "./host";
 import { probeSandbox, type ProbeResult } from "./probe";
 import { type NativeReach, reachesSshKeys } from "./reach";
+import { RUN_TAG_PLACEHOLDER, runTagFor } from "./seatbelt-refusals";
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
 
@@ -296,7 +297,18 @@ export function seatbeltProfile(
   // command left running, are out of reach; the agent stops its own through
   // `kill`, which runs in the app and checks the pid is one it started.
   texts.push("(deny signal)", "(allow signal (target same-sandbox))");
-  return ["(version 1)", "(allow default)", ...texts].join("\n");
+  return ["(version 1)", "(allow default)", ...texts.map(tagged)].join("\n");
+}
+
+/**
+ * A rule that refuses a file operation, with the message the kernel's report
+ * of each refusal carries, which a run's own tag replaces
+ * (`seatbelt-refusals.ts`).
+ */
+function tagged(text: string): string {
+  return text.startsWith("(deny file-")
+    ? `${text.slice(0, -1)} (with message "${RUN_TAG_PLACEHOLDER}"))`
+    : text;
 }
 
 function sbplString(value: string): string {
@@ -422,12 +434,61 @@ function underProfile(
   profile: string,
   file: string,
   args: readonly string[],
+  /** Replaces the profile's `RUN_TAG_PLACEHOLDER`, so its refusals name this run. */
+  tag?: string,
 ): { args: string[]; file: string } {
   const helper = getWorkspaceConfig().seatbeltHelperPath;
   const bytecode = helper ? compiledProfile(helper, profile) : undefined;
   return helper && bytecode
-    ? { args: ["run", bytecode, file, ...args], file: helper }
-    : { args: ["-p", profile, file, ...args], file: SANDBOX_EXEC };
+    ? {
+        args: ["run", withTag(bytecode, tag), file, ...args],
+        file: helper,
+      }
+    : {
+        args: [
+          "-p",
+          tag ? profile.replaceAll(RUN_TAG_PLACEHOLDER, tag) : profile,
+          file,
+          ...args,
+        ],
+        file: SANDBOX_EXEC,
+      };
+}
+
+/**
+ * Compiled bytecode, base64, with its one copy of `RUN_TAG_PLACEHOLDER`
+ * written over by `tag`, which is the same length: Seatbelt keeps a rule's
+ * message as its bytes, once however many rules share it. Bytecode that does
+ * not hold the placeholder exactly once is left as it is, and its refusals
+ * name no run.
+ */
+export function withTag(bytecode: string, tag: string | undefined): string {
+  if (tag === undefined || tag.length !== RUN_TAG_PLACEHOLDER.length) {
+    return bytecode;
+  }
+  const bytes = Buffer.from(bytecode, "base64");
+  const at = bytes.indexOf(RUN_TAG_PLACEHOLDER);
+  if (at < 0 || bytes.indexOf(RUN_TAG_PLACEHOLDER, at + 1) >= 0) {
+    return bytecode;
+  }
+  bytes.write(tag, at, "latin1");
+  return bytes.toString("base64");
+}
+
+/**
+ * A file every Mac has, which `SETTLE_PROFILE` refuses one look at: a
+ * refusal is reported only for a path that is there.
+ */
+const SETTLE_PATH = "/System/Library/CoreServices/SystemVersion.plist";
+
+const SETTLE_PROFILE = `(version 1)(allow default)(deny file-read-metadata (literal "${SETTLE_PATH}") (with message "${RUN_TAG_PLACEHOLDER}"))`;
+
+/**
+ * A program refused one look at a file under a profile tagged `tag`, whose
+ * report `SeatbeltRefusals.settle` waits for.
+ */
+export function settleCommand(tag: string): { args: string[]; file: string } {
+  return underProfile(SETTLE_PROFILE, "/bin/test", ["-e", SETTLE_PATH], tag);
 }
 
 /** `file` run under the reach's profile. */
@@ -436,7 +497,7 @@ export function seatbeltCommand(
   file: string,
   args: readonly string[],
 ): { args: string[]; file: string } {
-  return underProfile(profileOf(reach), file, args);
+  return underProfile(profileOf(reach), file, args, runTagFor(file));
 }
 
 /**

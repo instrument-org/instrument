@@ -1006,8 +1006,10 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
         );
         expect(opened).not.toBe(-1);
         expect(opened).toBeLessThan(
-          lines.indexOf(
-            `(deny file-read* file-write* network-outbound (subpath "${paths.userData}"))`,
+          lines.findIndex((line) =>
+            line.startsWith(
+              `(deny file-read* file-write* network-outbound (subpath "${paths.userData}")`,
+            ),
           ),
         );
       },

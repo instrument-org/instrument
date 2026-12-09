@@ -33,8 +33,14 @@ export {
 } from "./reach";
 export { packageScopeNote } from "../../model-text/commands/package-scope-note";
 export {
+  hearSeatbeltRefusals,
+  SeatbeltRefusals,
+  withSeatbeltRefusals,
+} from "./seatbelt-refusals";
+export {
   seatbeltAvailable,
   seatbeltProfile,
+  settleCommand,
   withInstallerClosed,
   withTcpListenerClosed,
 } from "./seatbelt";

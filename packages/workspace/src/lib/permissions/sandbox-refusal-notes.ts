@@ -1,0 +1,95 @@
+import { statSync } from "node:fs";
+import path from "node:path";
+
+import { type SeatbeltRefusal } from "../native-sandbox/seatbelt-refusals";
+import { type Rules } from "./rules";
+import { ruleRefusal } from "./rules-fs";
+
+/** The most refused paths one call's notes name. */
+const MAX_NOTED = 3;
+
+/**
+ * The notes for what a call's programs were refused, as the shell's own
+ * commands get them: what to ask for, or why no card can open it. Only reads
+ * of a file's contents or a folder's listing and writes: a refused look at a
+ * path's metadata is how a program checks whether something is there, which
+ * it gets past on its own. Each path once, the first few named and the rest
+ * counted.
+ */
+export function seatbeltRefusalNotes(
+  refused: readonly SeatbeltRefusal[],
+  rules: Rules,
+  spell: (hostPath: string) => string,
+): string[] {
+  const notes = new Map<string, string>();
+  for (const { operation, path: hostPath } of refused) {
+    const write = operation.startsWith("file-write");
+    // Node's look for a package.json above a script has a note of its own
+    // (`packageScopeNote`), which says to get past it rather than ask.
+    if (
+      (!write && operation !== "file-read-data") ||
+      notes.has(hostPath) ||
+      path.basename(hostPath) === "package.json"
+    ) {
+      continue;
+    }
+    const op = write ? "write" : isDirectory(hostPath) ? "list" : "read";
+    const note = ruleRefusal({ hostPath, op, rules, spell });
+    if (note !== undefined) {
+      notes.set(hostPath, note);
+    }
+  }
+  const all = [...notes.values()];
+  const more = all.length - MAX_NOTED;
+  return more > 0
+    ? [
+        ...all.slice(0, MAX_NOTED),
+        `The sandbox refused ${more} more ${more === 1 ? "path" : "paths"} as well.`,
+      ]
+    : all;
+}
+
+/**
+ * An absolute path in a program's output: after the start of a line, a
+ * space, a quote, a bracket or `=`, up to a space, a quote or a bracket. A
+ * path with a space in it is cut there, and so is not found on disk.
+ */
+const NAMED_PATH = /(?<=^|[\s'"`(=[])\/[^\s'"`()[\]]+/gm;
+
+/**
+ * The files and folders a failed program's output names, as refusals to
+ * check against the rules. The system log can drop the sandbox's reports
+ * when it is busy, and a program that names what it could not open ("Could
+ * not read file: <path>") still gets its note. Only paths on disk, and each
+ * one as a read.
+ */
+export function pathsNamedIn(output: string): SeatbeltRefusal[] {
+  const named = new Set<string>();
+  for (const [match] of output.matchAll(NAMED_PATH)) {
+    const trimmed = match.replace(/[.,;:]+$/, "");
+    if (trimmed.length > 1 && exists(trimmed)) {
+      named.add(trimmed);
+    }
+  }
+  return [...named].map((hostPath) => ({
+    operation: "file-read-data",
+    path: hostPath,
+  }));
+}
+
+function exists(hostPath: string): boolean {
+  try {
+    statSync(hostPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isDirectory(hostPath: string): boolean {
+  try {
+    return statSync(hostPath).isDirectory();
+  } catch {
+    return false;
+  }
+}

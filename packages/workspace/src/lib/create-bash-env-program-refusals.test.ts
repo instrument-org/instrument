@@ -1,0 +1,122 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  hearSeatbeltRefusals,
+  seatbeltAvailable,
+  settleCommand,
+} from "./native-sandbox";
+import {
+  AbsolutePathSchema,
+  ChatDirSchema,
+  WorkspaceDirSchema,
+} from "../schemas/paths";
+import { StoreId } from "../schemas/store-id";
+import { type ChatId } from "../schemas/chat-id";
+import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
+import { createBashEnv } from "./create-bash-env";
+import { updatePermissionSettings } from "./permissions/rules";
+import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+
+/**
+ * Whether Seatbelt holds programs here and its reports can be read, which
+ * the log allows an administrator's account, as a CI runner's is.
+ */
+const heardHere =
+  process.platform === "darwin" &&
+  seatbeltAvailable() &&
+  (await hearSeatbeltRefusals(settleCommand));
+
+const model = createMockAIGatewayModel();
+const sessionId = StoreId.newSessionId();
+
+let tmpDir: string;
+let asked: string;
+let chatId: ChatId;
+
+/**
+ * A program that reads a file in a folder that asks first, and reports a
+ * failure in its own words, which name neither the refusal nor what to ask
+ * for, as wrangler's "Could not read file: <path>" does; `named` says
+ * whether those words include the path.
+ */
+function readInAsked(exitCode: number, { named }: { named: boolean }) {
+  const file = settingsFile();
+  const said = named ? `Could not read file: ${file}` : "Could not read file";
+  return `node -e 'try { require("fs").readFileSync(${JSON.stringify(file)}) } catch { console.error(${JSON.stringify(said)}); process.exit(${exitCode}) }'`;
+}
+
+const settingsFile = () => path.join(asked, ".tool", "config.toml");
+
+beforeEach(async () => {
+  tmpDir = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), "program-refusals-")),
+  );
+  const chatRoot = path.join(tmpDir, "chats", "test");
+  asked = path.join(tmpDir, "Preferences");
+  await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
+  await fs.mkdir(path.join(asked, ".tool"), { recursive: true });
+  await fs.writeFile(path.join(asked, ".tool", "config.toml"), "key = 1\n");
+  chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot), { model });
+  // The rules live in the workspace's machine folder, which the mock chats
+  // share across test files, so this file keeps a workspace of its own.
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    rootDir: WorkspaceDirSchema.parse(path.join(tmpDir, "workspace")),
+    workspaceMachineDir: AbsolutePathSchema.parse(path.join(tmpDir, "machine")),
+  });
+  await updatePermissionSettings((settings) => ({
+    ...settings,
+    folders: [
+      {
+        addedAt: new Date(),
+        level: "ask",
+        path: AbsolutePathSchema.parse(asked),
+      },
+    ],
+  }));
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { force: true, recursive: true });
+});
+
+describe.runIf(heardHere)("a native program Seatbelt refused", () => {
+  async function run(command: string) {
+    const bash = await createBashEnv({ chatId, sessionId });
+    return bash.exec(command, { signal: AbortSignal.timeout(30_000) });
+  }
+
+  const told = () =>
+    `${JSON.stringify(settingsFile())} needs the person's yes. If the work needs it, ask for`;
+
+  it("is told what to ask for when its error names the path", async () => {
+    const result = await run(readInAsked(1, { named: true }));
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(told());
+  });
+
+  // Heard from the system log alone, which drops a report now and then when
+  // the computer is busy logging.
+  it(
+    "is told what to ask for when its error names nothing",
+    { retry: 2 },
+    async () => {
+      const result = await run(readInAsked(1, { named: false }));
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(told());
+    },
+  );
+
+  it("is told nothing when it got past the refusal", async () => {
+    const result = await run(readInAsked(0, { named: true }));
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).not.toContain("needs the person's yes");
+  });
+});

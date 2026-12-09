@@ -9,7 +9,7 @@ import { createContext, type ReactNode, use } from "react";
  * menu can put the tab heads the page's ⋮ menu. Absent where the pane has a
  * strip, which holds them itself.
  */
-interface PaneTop {
+export interface PaneTop {
   corner: ReactNode;
   lead: ReactNode;
   /** Where the tab's menu can put the tab, for the top of the page's ⋮ menu (`OneTabPlaceItems`). */
@@ -19,6 +19,27 @@ interface PaneTop {
 }
 
 export const PaneTopContext = createContext<null | PaneTop>(null);
+
+/**
+ * Each pane top by its row's element: a page's controls are drawn into the
+ * row from the window's browser, outside the pane's context, so the page's
+ * ⋮ menu finds the pane's top by the row it opens from (`useFoldedRowItems`).
+ */
+const topsOfRows = new WeakMap<Element, PaneTop>();
+
+/** The pane top whose row `row` is, as the row last drew. */
+export function paneTopOfRow(row: Element): PaneTop | undefined {
+  return topsOfRows.get(row);
+}
+
+/** Keeps `top` as the pane top whose row `row` is, for `paneTopOfRow`. */
+export function keepPaneTopOfRow(row: Element, top: null | PaneTop) {
+  if (top) {
+    topsOfRows.set(row, top);
+  } else {
+    topsOfRows.delete(row);
+  }
+}
 
 /** The pane's top row ends, where the tab's row is the pane's top (`PaneTop`). */
 export function usePaneTop(): null | PaneTop {

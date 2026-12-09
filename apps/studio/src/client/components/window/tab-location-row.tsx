@@ -48,7 +48,13 @@ import { CodeIcon } from "@phosphor-icons/react/Code";
 import { LinkBreakIcon } from "@phosphor-icons/react/LinkBreak";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useContext, useState } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { showChatsInPanel } from "./chats-ask";
 import {
@@ -69,7 +75,7 @@ import {
   locationSeparator,
   type TabLocation,
 } from "./tab-location";
-import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
+import { keepPaneTopOfRow, PANE_TOP_ROW, usePaneTop } from "./pane-top";
 import { TabMenuAtPoint } from "./tab-menu-items";
 import { rowFold, type RowFold } from "./tab-row-folds";
 
@@ -162,6 +168,12 @@ export function TabLocationRow({
   trailing?: ReactNode;
 }) {
   const top = usePaneTop();
+  const rowRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (rowRef.current) {
+      keepPaneTopOfRow(rowRef.current, top);
+    }
+  });
   // The web's start is where an address is typed: its field is empty and
   // takes the caret, as a new tab's does, with nothing to star.
   const isWebStart =
@@ -230,6 +242,7 @@ export function TabLocationRow({
         className,
       )}
       data-tab-location=""
+      ref={rowRef}
     >
       {top?.lead}
       {/* Back, forward and a page's reload together, the way a browser

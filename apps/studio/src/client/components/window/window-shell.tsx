@@ -639,7 +639,12 @@ export function WindowShell({
               entries={[...groupList.open, ...groupList.elsewhere]}
               projects={projects}
             />
-            <WindowPage ref={setBrowser} />
+            {/* A page's ⋮ menu over a side of one tab lists the window's
+              groups to move the tab to, which it reads from the shell
+              (`useFoldedRowItems`). */}
+            <ShellContext value={shell}>
+              <WindowPage ref={setBrowser} />
+            </ShellContext>
             <KeptComposerReads />
             <SeedProjectWells projects={projectsQuery.data} />
             <KeepUnpinnedWells

@@ -1,10 +1,13 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
+import { StoreId } from "@instrument-org/workspace/client";
+import { getDefaultStore } from "jotai";
 import { MotionGlobalConfig } from "motion/react";
 import { afterEach, expect, it } from "vitest";
 
 import { runWindowCommand } from "./use-window-commands";
+import { tabsChangeAtom, windowTabsAtom } from "./window-tabs";
 
 afterEach(() => {
   MotionGlobalConfig.skipAnimations = true;
@@ -118,4 +121,63 @@ it("fills the row with the side that stays once the other has closed through a s
   await landed(page, 1);
   observer.disconnect();
   expect(shortOfRow).toBe(0);
+});
+
+it("slides a web page opened beside a chat in whole, laid out at the width it lands at", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/chats/a-chat");
+  await settled();
+  const store = getDefaultStore();
+  const chatTab = store
+    .get(windowTabsAtom)
+    .tabs.find((tab) => tab.kind === "screen" && tab.href.includes("a-chat"));
+  if (!chatTab) {
+    throw new TypeError("no chat tab");
+  }
+  MotionGlobalConfig.skipAnimations = false;
+  /** The widths the opening side's card lays its page's frame out at, and whether it ever stood as an empty card. */
+  const widths: number[] = [];
+  let wasEmpty = false;
+  const observer = new ResizeObserver(([entry]) => {
+    if (entry) {
+      widths.push(entry.contentRect.width);
+    }
+  });
+  let watched: Element | undefined;
+  const watch = () => {
+    wasEmpty ||= document.querySelector("[data-side-empty]") !== null;
+    const page = document.querySelector('[data-group-up] [data-side-page="1"]');
+    if (page && !watched) {
+      watched = page;
+      observer.observe(page);
+    }
+  };
+  const mutations = new MutationObserver(watch);
+  mutations.observe(document.body, { childList: true, subtree: true });
+
+  store.set(tabsChangeAtom, {
+    args: [
+      {
+        ask: { chatTab: chatTab.id, gesture: "click" },
+        id: StoreId.newTabId(),
+        openedAt: Date.now(),
+        url: "https://example.com/",
+      },
+    ],
+    op: "openPageBesideChat",
+  });
+  // The opening side's place cuts what it shows until it lands.
+  const moving = () =>
+    document.querySelector(
+      "[data-group-up] [data-group-sides] [data-guest-clip]",
+    );
+  await expect.poll(moving).not.toBe(null);
+  await expect.poll(moving, { timeout: 2000 }).toBe(null);
+  await nextFrame();
+  mutations.disconnect();
+  observer.disconnect();
+  expect({ wasEmpty, widths: widths.length }).toEqual({
+    wasEmpty: false,
+    widths: 1,
+  });
 });

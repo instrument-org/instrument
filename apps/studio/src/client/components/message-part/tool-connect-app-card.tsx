@@ -32,6 +32,7 @@ import {
   type ConnectAppResult,
   type SignInAsk,
 } from "@instrument-org/workspace/client";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
@@ -107,6 +108,7 @@ export function ConnectAppCard({
   // The row the user pressed, up for as long as it has anything to press.
   const [picked, setPicked] = useState<string>();
   const dismiss = useMutation(rpcClient.apps.dismiss.mutationOptions());
+  const appWindow = useContext(WindowContext);
 
   const appOf = (slug: string) =>
     apps.data?.apps.find((entry) => entry.slug === slug);
@@ -198,51 +200,78 @@ export function ConnectAppCard({
     const [only] = rows;
     const onlyAlone = rows.length === 1 ? only : undefined;
     const removed = onlyAlone !== undefined && statuses[0] === "removed";
-    const note = removed
-      ? undefined
-      : skipped.length > 0
+    const note =
+      !removed && skipped.length > 0
         ? `You skipped ${LIST.format(skipped.map((row) => (row.plan === undefined ? row.name : "the Grok plan")))}.`
-        : onlyAlone && statuses[0] === "stale"
-          ? rowLine("stale", onlyAlone, appOf)
-          : // The account a plan row's app names is its site's.
-            onlyAlone?.plan === undefined &&
-              onlyAlone &&
-              appOf(onlyAlone.slug)?.connection?.account
-            ? rowLine("connected", onlyAlone, appOf)
-            : undefined;
+        : undefined;
+    const nameOf = (row: Row) =>
+      row.plan === undefined ? row.name : "Grok plan";
+    // How each app connected: the account it signed in as, or the key it
+    // was given.
+    const connectedLine = (row: Row) => {
+      if (statuses[rows.indexOf(row)] === "stale") {
+        return rowLine("stale", row, appOf);
+      }
+      const account = appOf(row.slug)?.connection?.account;
+      return account !== undefined
+        ? `Signed in as ${account}`
+        : kindOf(row) === "key"
+          ? "Using your API key"
+          : undefined;
+    };
+    const openApp = (slug: string) => {
+      appWindow?.openScreen(`/apps/${slug}`, {
+        gesture: "split",
+        ...(appWindow.chatId !== undefined && {
+          from: { chat: appWindow.chatId, kind: "chat" },
+        }),
+      });
+    };
+    const connectedRow = (row: Row, title: string) => (
+      <ConnectedRow
+        icon={
+          <AppIcon
+            icon={drawn.get(row.slug)?.icon}
+            name={row.name}
+            site={drawn.get(row.slug)?.site ?? row.site}
+            size="md"
+          />
+        }
+        key={row.slug}
+        line={connectedLine(row)}
+        onOpen={() => {
+          openApp(row.slug);
+        }}
+        title={title}
+      />
+    );
+    // One app and nothing else to say: the card is that app's row.
+    if (onlyAlone && connected.length === 1 && offered.length === 0) {
+      return (
+        <ToolCard>
+          {connectedRow(onlyAlone, `${nameOf(onlyAlone)} connected`)}
+        </ToolCard>
+      );
+    }
     return (
       <ToolCard>
-        <div className="flex items-center gap-3 px-4 py-3">
-          {connected.length > 0 ? (
-            <span className="flex shrink-0 items-center">
-              {connected.map((row) => (
-                <AppIcon
-                  icon={drawn.get(row.slug)?.icon}
-                  key={row.slug}
-                  name={row.name}
-                  site={drawn.get(row.slug)?.site ?? row.site}
-                  size="md"
-                />
-              ))}
-            </span>
+        <div className="px-4 pt-3 pb-1">
+          <p className="text-sm font-medium">
+            {removed
+              ? `${onlyAlone.name} was removed`
+              : connected.length === 0
+                ? "No apps connected"
+                : connected.length > 1
+                  ? `${connected.length} apps connected`
+                  : `${connected.map(nameOf).join("")} connected`}
+          </p>
+          {note ? (
+            <p className="text-xs leading-5 text-muted-foreground">{note}</p>
           ) : null}
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">
-              {removed
-                ? `${onlyAlone.name} was removed`
-                : connected.length === 0
-                  ? "No apps connected"
-                  : connected.length === 1
-                    ? `${connected[0]?.plan === undefined ? (connected[0]?.name ?? "One app") : "Grok plan"} connected`
-                    : `${connected.length} apps connected`}
-            </p>
-            {note ? (
-              <p className="text-xs leading-5 text-muted-foreground">{note}</p>
-            ) : null}
-          </div>
         </div>
+        {connected.map((row) => connectedRow(row, nameOf(row)))}
         {offered.length > 0 ? (
-          <div className="flex flex-col gap-1.5 px-3 pb-3">
+          <div className="flex flex-col gap-1.5 px-3 pt-1.5 pb-3">
             {offered.map(({ row, status }) => (
               <ConnectRow
                 key={row.slug}
@@ -254,7 +283,9 @@ export function ConnectAppCard({
               />
             ))}
           </div>
-        ) : null}
+        ) : (
+          <div className="h-1.5" />
+        )}
       </ToolCard>
     );
   }
@@ -343,6 +374,44 @@ function kindNow(row: Row, app: ListedApp | undefined): Row["kind"] {
         : app?.type === "mcp-local" && app.status === "needs-approval"
           ? "run"
           : row.kind;
+}
+
+/**
+ * An app the card connected, as one press that opens its page beside the
+ * chat: its mark, `title`, how it connected, and Open at the end.
+ */
+function ConnectedRow({
+  icon,
+  line,
+  onOpen,
+  title,
+}: {
+  icon: ReactNode;
+  line: string | undefined;
+  onOpen: () => void;
+  title: string;
+}) {
+  return (
+    <button
+      className="group/open flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04]"
+      onClick={onOpen}
+      type="button"
+    >
+      <span className="flex shrink-0">{icon}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-medium">{title}</span>
+        {line ? (
+          <span className="truncate text-xs leading-5 text-muted-foreground">
+            {line}
+          </span>
+        ) : null}
+      </span>
+      <span className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground group-hover/open:text-foreground">
+        Open
+        <CaretRightIcon className="size-3" />
+      </span>
+    </button>
+  );
 }
 
 /** The line under a row's name, saying where it stands. */

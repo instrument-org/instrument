@@ -193,7 +193,7 @@ function renderCard(
       />
     </WindowContext.Provider>,
   );
-  return { ...rendered, ask: window.ask };
+  return { ...rendered, ask: window.ask, openScreen: window.openScreen };
 }
 
 const PART_ID = StoreId.newPartId();
@@ -514,7 +514,7 @@ describe("the card for one app", () => {
     expect(screen.queryByRole("button", { name: /Sign in/ })).toBeNull();
   });
 
-  it("folds to the account once connected", async () => {
+  it("folds to the account once connected, and opens the app's page beside the chat", async () => {
     mocks.apps.mockResolvedValue({
       apps: [
         {
@@ -528,11 +528,37 @@ describe("the card for one app", () => {
         },
       ],
     });
-    renderCard();
+    const { openScreen } = renderCard("2026-10-29-connect");
 
     expect(await screen.findByText("Outlook connected")).toBeTruthy();
-    expect(screen.getByText("Connected as you@example.com")).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("Signed in as you@example.com")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Outlook connected/ }));
+    expect(openScreen).toHaveBeenCalledWith("/apps/outlook", {
+      from: { chat: "2026-10-29-connect", kind: "chat" },
+      gesture: "split",
+    });
+  });
+});
+
+describe("a key app's folded card", () => {
+  it("says the key is in use", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          ...outlook({ status: "needs-sign-in" }).apps[0],
+          connection: { status: "connected", updatedAt: 1 },
+          status: "connected",
+        },
+      ],
+    });
+    renderCard(undefined, {
+      kind: "key",
+      name: "Outlook",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    expect(await screen.findByText("Using your API key")).toBeTruthy();
   });
 });
 
@@ -943,7 +969,13 @@ describe("the card asking for several apps", () => {
       [
         "2 apps connected",
         "You skipped Google Docs.",
+        "Google Drive",
+        "Signed in as you@example.com",
+        "Gmail",
+        "Signed in as you@example.com",
         "Google Docs",
+        "[GGoogle DriveSigned in as you@example.comOpen]",
+        "[GGmailSigned in as you@example.comOpen]",
         "[Sign in]",
         "[]",
       ]

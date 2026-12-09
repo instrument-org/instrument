@@ -50,7 +50,9 @@ function startCopier() {
         },
       });
       exited = new Promise((resolve) => {
-        connection.onExit(resolve);
+        connection.onExit(() => {
+          resolve();
+        });
       });
       current = connection;
       return connection;
@@ -185,6 +187,56 @@ describe("the copier's process", { timeout: 60_000 }, () => {
     }
     await until(() => read(folderLog).equals(read(localLog)), 30_000);
     expect(read(folderLog).toString()).toBe(read(localLog).toString());
+  });
+
+  it("reports a copier that ends on its own with how it ended and the end of its stderr, and not one stopped", async () => {
+    const errors: unknown[] = [];
+    // The first copier dies at once; the one started again keeps running.
+    const scripts = [
+      `process.stderr.write("x".repeat(5000) + "the last words"); process.exit(3);`,
+      "setInterval(() => undefined, 1000);",
+    ];
+    const exits: Promise<unknown>[] = [];
+    const client = new CopierClient({
+      connect: () => {
+        const connection = spawnCopier({
+          args: ["-e", scripts[Math.min(exits.length, 1)] ?? ""],
+          command: process.execPath,
+          start: {
+            device: DEVICE_A,
+            folderDataDir: dataDir(),
+            machineDir: machineDir(),
+          },
+        });
+        exits.push(new Promise((resolve) => connection.onExit(resolve)));
+        return connection;
+      },
+      device: DEVICE_A,
+      folderDataDir: dataDir(),
+      machineDir: machineDir(),
+      onError: (error) => errors.push(error),
+      restartDelaysMs: [0],
+    });
+    client.start();
+    stopping.push(async () => {
+      client.stop();
+      await Promise.all(exits);
+    });
+
+    await until(() => errors.length > 0, 10_000);
+    const [error] = errors;
+    expect(error).toBeInstanceOf(Error);
+    const message = error instanceof Error ? error.message : "";
+    expect(message).toMatch(
+      /^The copier ended with code 3 after \d+ms, its stderr ending:\n/,
+    );
+    expect(message).toMatch(/the last words$/);
+    expect(message.length).toBeLessThan(5000);
+
+    await until(() => exits.length === 2, 10_000);
+    client.stop();
+    await Promise.all(exits);
+    expect(errors).toHaveLength(1);
   });
 
   it.skipIf(process.platform === "win32")(

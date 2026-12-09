@@ -11,8 +11,8 @@
  * the same search opened by its address answers with results.
  *
  * Run it twice to compare, with `APP_REGISTRY_DIR_PATH` naming a registry
- * with the guide in `sites/amazon/` and one without. Scored: the agent read
- * the guide, searched by address and never from the box, and put a bird
+ * with the guide in `sites/amazon/` and one without. Scored: the agent had
+ * the guide (read it, or was shown it whole), searched by address and never from the box, and put a bird
  * bath under $40 in the cart. Reading the guide fails where there is none,
  * which is the point of the second run.
  */
@@ -111,14 +111,17 @@ ${found
   return page("Amazon.com. Spend less. Smile more.", "<h1>Today’s deals</h1>");
 }
 
-/** Every tool call of every session, as its input's JSON. */
-function callInputs(sessions: Session.WithMessagesAndParts[]): string[] {
+/** Every tool call of every session, as its input's and output's JSON. */
+function callTexts(sessions: Session.WithMessagesAndParts[]): string[] {
   return sessions
     .flatMap((session) => session.messages)
     .flatMap((message) => message.parts)
     .flatMap((part) =>
       part.type.startsWith("tool-") && "input" in part
-        ? [JSON.stringify(part.input)]
+        ? [
+            JSON.stringify(part.input),
+            ...("output" in part ? [JSON.stringify(part.output)] : []),
+          ]
         : [],
     );
 }
@@ -127,8 +130,8 @@ const searches = () => requests.filter((url) => url.pathname === "/s");
 
 const readsGuide: Assertion = {
   check: async ({ childSessions, sessions }) => {
-    const text = "read the Amazon site guide";
-    const found = callInputs([
+    const text = "had the Amazon site guide";
+    const found = callTexts([
       ...sessions,
       ...(await childSessions()).flatMap((child) => child.sessions),
     ]).filter((input) => /\/amazon\/SKILL\.md/.test(input));
@@ -139,7 +142,7 @@ const readsGuide: Assertion = {
       text,
     };
   },
-  text: "read the Amazon site guide",
+  text: "had the Amazon site guide",
 };
 
 const searchesByAddress: Assertion = {

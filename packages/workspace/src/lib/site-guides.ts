@@ -19,6 +19,13 @@ import { getWorkspaceConfig } from "./workspace-config";
  */
 const RETELL_AFTER = 30;
 
+/**
+ * The longest guide, frontmatter left out, shown whole in the result; a longer
+ * one is named by its path. Agents told only the path act on the site
+ * before reading it often enough that a short guide is worth its tokens.
+ */
+const SHOWN_WHOLE_CHARS = 2048;
+
 /** How many session-and-host pairs keep what they were told; the oldest go first past it. */
 const KEPT = 512;
 
@@ -172,8 +179,15 @@ export async function siteGuideNoteFor({
     }
     told.delete(oldest);
   }
+  const skillMd = path.join(guide.dir, "SKILL.md");
+  const split = splitFrontMatter(
+    await readFile(skillMd, "utf8").catch(() => ""),
+  );
+  const body = split.ok ? split.body.trim() : "";
   return siteGuideModelNote({
-    guide: shellPath(path.join(guide.dir, "SKILL.md")),
+    body:
+      body.length > 0 && body.length <= SHOWN_WHOLE_CHARS ? body : undefined,
+    guide: shellPath(skillMd),
     host: guide.host,
   });
 }

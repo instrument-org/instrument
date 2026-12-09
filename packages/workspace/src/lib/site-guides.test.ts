@@ -96,9 +96,26 @@ describe("guideForHost", () => {
 });
 
 describe("siteGuideNote", () => {
-  it("points at the guide for the tab's site", async () => {
+  it("shows a short guide for the tab's site whole", async () => {
     const { note, page } = driven();
     page.address = "https://www.amazon.com/s?k=bird+bath";
+
+    expect((await note())?.replace(shellPath(sitesDir()), "<sites>"))
+      .toMatchInlineSnapshot(`
+      "The guide to amazon.com (\`<sites>/amazon/SKILL.md\`), for working on the site:
+
+      # amazon
+      "
+    `);
+  });
+
+  it("points at a long guide", async () => {
+    fs.writeFileSync(
+      path.join(sitesDir(), "amazon", "SKILL.md"),
+      `${guide("amazon", "amazon.com")}${"Search by address.\n".repeat(200)}`,
+    );
+    const { note, page } = driven();
+    page.address = "https://www.amazon.com/";
 
     expect((await note())?.replace(shellPath(sitesDir()), "<sites>"))
       .toMatchInlineSnapshot(`

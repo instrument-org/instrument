@@ -76,7 +76,6 @@ Each entry is the plan's title and the opening of its status.
 - [One shortcut table: in-app menu bar and a shortcut guide](shortcut-table-menu-bar-and-guide.md): Phases 1-3 landed, phase 4 not started (the Radix menubar primitive went with the developer panel that was its only user, so phase 4 adds it back;
 - [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in through the API is built on both sides (`922527fee`), and the production build no longer requires any variable.
 - [Sign in with Apple](sign-in-with-apple.md): Planned, not started.
-- [Skills from attached folders](skills-from-attached-folders.md): Proposed, not started (checked 2026-10-29: `getSkillSources` reads no attached folders).
 - [Structure after the chat rework](structure-after-the-chat-rework.md): In progress.
 - [Inference through the user's Claude and ChatGPT subscriptions](subscription-inference.md): ChatGPT direct route landed (`ca68bb66d`, `8b3b27b53`, first shipped in v2.0.0-beta.37).
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
@@ -156,6 +155,7 @@ Each entry is the plan's title and the opening of its status.
 - [Weight the skill catalog so a named skill keeps its trigger](skill-catalog-weighting.md): Complete for the code half.
 - [Skill creation flow](skill-creation-flow.md): Complete.
 - [Skills browser and invocation](skills-browser-and-invocation.md): Complete.
+- [Skills from attached folders](skills-from-attached-folders.md): A chat lists, autocompletes and loads the skills in its project's folders and the folders attached to it, read from `<folder>/.agents/skills` and `<folder>/....
 - [Skills in Studio](skills-in-studio.md): Completed.
 - [Skills mount instead of copy, and a task installs once](skills-mount-instead-of-copy.md): Landed, with a different answer for Node dependencies.
 - [Switchable workspaces](switchable-workspaces.md): Landed.

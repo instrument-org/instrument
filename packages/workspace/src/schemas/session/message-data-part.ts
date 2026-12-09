@@ -32,6 +32,7 @@ export namespace SessionMessageDataPart {
     "appEvent",
     "asks",
     "folderChanges",
+    "folderSkills",
     "permissionAnswer",
     "pageTakeover",
     "printAnswer",
@@ -193,6 +194,7 @@ export namespace SessionMessageDataPart {
     // cards are drawn from once a later turn changes one.
     fileVersions: { author: "any", cadence: "event", shown: "hidden" },
     folderChanges: { author: "any", cadence: "diff", shown: "always" },
+    folderSkills: { author: "any", cadence: "state", shown: "dev" },
     // Words the chat wrote to one of its tasks: the assignment a fork starts
     // on, and what it sent later. Shown in the task's transcript, where they
     // are the reason for everything that follows.
@@ -2289,6 +2291,27 @@ export namespace SessionMessageDataPart {
 
   export type UnknownDataPart = z.output<typeof UnknownDataPartSchema>;
 
+  /**
+   * The skills in the chat's folders, its project's and the ones attached to
+   * it, as the note lists them: within the catalog's budget, so the part
+   * stays bounded however many a folder has. State cadence, so they are told
+   * again when a folder or its skills change.
+   */
+  const FolderSkillsDataPartSchema = z.object({
+    /** Each skill listed, by the name `load_skill` takes, with its description as shown. */
+    skills: z.array(z.object({ description: z.string(), name: z.string() })),
+    /** Each folder some of whose skills were left out of `skills` to fit, as the shell spells it, and how many. */
+    more: z
+      .array(z.object({ count: z.number(), folder: z.string() }))
+      .optional(),
+    /** How many listed descriptions were shortened to fit. */
+    shortened: z.number().optional(),
+  });
+
+  export type FolderSkillsDataPart = z.output<
+    typeof FolderSkillsDataPartSchema
+  >;
+
   /** The root AGENTS.md snapshot for this turn, bounded before it is stored. */
   const WorkspaceInstructionsDataPartSchema = z.object({
     file: z.string(),
@@ -2351,6 +2374,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.appEvent]: AppEventDataPartSchema,
     [NameSchema.enum.asks]: AsksDataPartSchema,
     [NameSchema.enum.folderChanges]: FolderChangesDataPartSchema,
+    [NameSchema.enum.folderSkills]: FolderSkillsDataPartSchema,
     [NameSchema.enum.pageTakeover]: PageTakeoverDataPartSchema,
     [NameSchema.enum.adminAskOpen]: AdminAskOpenDataPartSchema,
     [NameSchema.enum.permissionAnswer]: PermissionAnswerDataPartSchema,

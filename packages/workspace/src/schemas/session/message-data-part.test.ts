@@ -17,6 +17,7 @@ describe("KINDS", () => {
     expect(state).toMatchInlineSnapshot(`
       [
         "browserStatus",
+        "folderSkills",
         "project",
         "viewContext",
         "workspaceInstructions",

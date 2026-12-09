@@ -1,7 +1,9 @@
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
+import { chatSkills } from "../../lib/chat/chat-skills";
 import { listFolder } from "../../lib/chat/folder-look";
+import { ChatIdSchema } from "../../schemas/chat-id";
 import {
   setSkillFolderLoaded,
   skippedSkillFolders,
@@ -28,8 +30,7 @@ const SkillSummarySchema = z.object({
   /**
    * True when the skill lives in the one workspace directory the agent can
    * write to: the skills the person installed or made, which the UI offers
-   * to delete. The other workspace source (`.agents/skills`) is listed but
-   * sits outside the writable skills directory.
+   * to delete.
    */
   editable: z.boolean(),
   id: z.string(),
@@ -46,11 +47,12 @@ const SkillSummarySchema = z.object({
   userInvocable: z.boolean(),
 });
 
-/** Every skill the workspace has. */
+/** Every skill the workspace has, and with a chat, the skills in its folders. */
 const list = base
+  .input(z.object({ chatId: ChatIdSchema.optional() }).optional())
   .output(SkillSummarySchema.array())
-  .handler(async ({ context }) => {
-    const skills = await findSkills(getSkillSources(context.workspaceConfig));
+  .handler(async ({ context, input }) => {
+    const skills = await chatSkills(input?.chatId, context.workspaceConfig);
     const writableRoot = await getWritableSkillsRoot(
       context.workspaceConfig.rootDir,
     );

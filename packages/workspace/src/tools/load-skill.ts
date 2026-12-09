@@ -25,11 +25,10 @@ import {
   SKILL_ORIGINS,
 } from "../lib/skill-provenance";
 import { getSkillRuntime } from "../lib/skill-runtime";
+import { chatSkills } from "../lib/chat/chat-skills";
 import {
   BUNDLED_SOURCE_IDS,
   FILE_LIST_LIMIT,
-  findSkills,
-  getSkillSources,
   listSkillFiles,
   resolveSkillName,
   SKILL_CONTENT_LIMIT,
@@ -95,7 +94,7 @@ const loadSkillCapability = defineCapability({
   `.trim(),
       execute: async ({ input, sessionId, signal, chatId }) => {
         const workspaceConfig = getWorkspaceConfig();
-        const all = await findSkills(getSkillSources(workspaceConfig));
+        const all = await chatSkills(chatId, workspaceConfig);
         const resolved = resolveSkillName(all, input.name);
 
         if (!("skill" in resolved)) {
@@ -228,7 +227,9 @@ const loadSkillCapability = defineCapability({
               ? `\n\nThis skill lives in this project at \`.agents/skills/${output.skillName}\`, outside the workspace's skills folder (\`${workspaceSkillsPath}/\`), so you cannot edit it in place from here. ${customizeHint}`
               : output.origin === "instrument"
                 ? `\n\nThis skill is provided by ${APP_NAME} and is read-only. ${customizeHint}`
-                : `\n\nThis skill comes from a skills folder elsewhere on this machine and is read-only. ${customizeHint}`;
+                : output.origin === "folder"
+                  ? `\n\nThis skill belongs to one of this chat's folders rather than the workspace, so change it in place only when the user asks for that folder's skills to change. ${customizeHint}`
+                  : `\n\nThis skill comes from a skills folder elsewhere on this machine and is read-only. ${customizeHint}`;
 
         let installSection = "";
         if (output.installResults) {
@@ -241,7 +242,7 @@ const loadSkillCapability = defineCapability({
                   ? `run \`${PNPM_COMMAND.name} install\` there`
                   : `install the packages its \`pyproject.toml\` lists with \`pip install\``;
               return [
-                `This skill declares ${runtimeName} dependencies, but ${APP_NAME} did not set them up because the skill comes from a third-party skills folder on this machine.`,
+                `This skill declares ${runtimeName} dependencies, but ${APP_NAME} did not set them up because the skill comes from ${output.origin === "folder" ? "one of this chat's folders" : "a third-party skills folder on this machine"}.`,
                 `Review the skill first; if you trust it, copy it into a folder in your work folder, ${installHint}, and run the copy's scripts.`,
               ].join(" ");
             }

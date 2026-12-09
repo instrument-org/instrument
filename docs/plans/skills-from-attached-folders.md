@@ -1,69 +1,74 @@
 # Skills from attached folders
 
-Status: open. Proposed, not started (checked 2026-10-29: `getSkillSources` reads no attached folders). Step 3 of [skills mount instead of copy](skills-mount-instead-of-copy.md), which it waited on, has landed: a skill is read where it is. A folder the person attaches is reached at its own path ([the decision](../decisions/2026-10-11-the-agent-works-at-real-paths.md)), so read the plan's `/mnt` mount paths as that path.
+Status: done. A chat lists, autocompletes and loads the skills in its project's folders and the folders attached to it, read from `<folder>/.agents/skills` and `<folder>/.claude/skills` (`folderSkillSources` in `skills.ts`, `chatSkills` and `chatFolderSkills` in `lib/chat/chat-skills.ts`). Four things differ from the proposal below, each for a reason given under [What landed](#what-landed): a project's folders count as well as attached ones; the model hears of them in a state note of their own (`data-folderSkills`), not in the session's catalog, which had moved to the context message and so lost the freshness the proposal counted on; `load_skill` names their origin `folder` rather than `external`; and only the two conventions above are read. A folder the chat may not read contributes nothing. The real-agent run under Verification was not done.
+
+A folder the person attaches is reached at its own path ([the decision](../decisions/2026-10-11-the-agent-works-at-real-paths.md)), so read the `/mnt` mount paths below as that path.
 
 ## Problem
 
-A folder the user attaches is often a code repository, and a code repository is the one place the skills directory conventions mean what they claim. Today such a folder contributes nothing to the catalog: its `.agents/skills/` is readable if the agent thinks to look there, but it is not listed, not autocompletable, and `load_skill` cannot resolve a name in it.
+A folder the user attaches is often a code repository, and a code repository is the one place the skills directory conventions mean what they claim. Such a folder contributed nothing to the catalog: its `.agents/skills/` was readable if the agent thought to look there, but it was not listed, not autocompletable, and `load_skill` could not resolve a name in it. The same held for a project's folder, which is often a repository too: a chat whose project was a repository with `.agents/skills/friend-invite/SKILL.md` never saw that skill and improvised from the repository's other docs, while the project's `AGENTS.md` reached it.
 
-This is also the case that makes the sibling plan's removal of `<workspace root>/.agents/skills` a correction rather than a loss. That source claimed to hold skills belonging to a code repository while sitting beside the workspace's own skills folder, which is not one. Read inside an attached folder, the same convention says something true.
+This is also the case that makes the sibling plan's removal of `<workspace root>/.agents/skills` a correction rather than a loss. That source claimed to hold skills belonging to a code repository while sitting beside the workspace's own skills folder, which is not one. Read inside a chat's folder, the same convention says something true.
+
+## What landed
+
+**Which folders.** The folders of the project the chat is filed under (its primary folder first, then its other folders, those on disk: `projectFolderPaths`) and the folders granted to the chat, attached or allowed on a card, that are still on disk. Not the folders every chat reaches (the home folder, the Instrument folder, folders Settings allows everywhere): those are places, not a body of work with skills of its own, and the home folder's conventions are already machine sources. A folder anywhere counts, the Instrument folder and Documents included; a project's folder in `Projects/<name>` is read like any other.
+
+**Which conventions.** `.agents/skills`, which most agents read from a repository, and `.claude/skills`, Claude Code's. The vendor-private ones the proposal listed (`.codex`, `.cursor`, `.gemini`, `.opencode`) are left out until a real folder carries one; adding one is a line in `FOLDER_SKILL_DIRS`. Only the folder's top level is read, as proposed.
+
+**Reach.** A skills folder is read only where the chat's rules let it read (`reachOf(..., "read")` is `allow`), and a skill whose real directory, past a link, is somewhere the chat may not read is dropped. So a folder rule of Not allowed inside a project, or a skill linked in from a closed folder, lists nothing and loads nothing. These folders skip the macOS guarded-folder wait the machine sources have (`skillFolderToSkip`): the chat reaches them already, and the app reads a project's `AGENTS.md` there anyway.
+
+**Names.** A folder's sources take its name as their id, numbered where another source or an earlier folder has the name (`claude-2`), so a skill reads as `my-repo:friend-invite`. A folder's skill ranks last (`SOURCE_RANK`): it never takes the plain name from a workspace, bundled or other agent's skill, and is then qualified by its folder's id. Two conventions in one folder defining one name collapse to the first scanned (`.agents`). Identical copies still collapse into the higher-ranked one, keeping the folder's id as an alias.
+
+**Read-only.** To the app, yes: `editable` is false, Settings offers no delete, and nothing the app does writes there. To the agent, the folder is what it is: a project's folder or an attached one is read and write, and a skill in it is a file in it. `load_skill` says the skill belongs to one of the chat's folders and to change it in place only when the user asks for that folder's skills to change, else copy it into the workspace's `Skills/`. Making the skills folder read-only inside a writable folder would be a second access rule with no visible cause, the same objection as under [Running a skill's scripts](#running-a-skills-scripts).
+
+**Origin.** `folder`, not `external`. Both mean the same trust (no dependencies set up), but `external` tells the agent the skill is in "a skills folder elsewhere on this machine", which is wrong for a skill in the repository it is working in. The `in-repo` origin stays only for an earlier build's stored results and the leftover case of a workspace skill linked out of `Skills/`.
+
+**Dependencies.** Not installed, as proposed: a repository cloned an hour ago is not ours to run `pnpm install` or `uv` for. `load_skill` says they were not set up because the skill comes from one of the chat's folders, and to review it and install in a copy if it trusts it.
+
+**What the model hears.** The proposal relied on the catalog living in `load_skill`'s description and being rebuilt per request. It no longer does: the catalog is in the session's context message, written once (`available-skills-context.ts`). Adding the chat's folders there would miss a folder attached, or a project set, after the session began, and folder skills are not machine-wide, so setup news (`setup-news.ts`) is the wrong channel too. They ride instead as a `state` part, `data-folderSkills`, on every message, as the project and its instructions do (`createFolderSkillsPart`), and the note is said when it differs from the last one: when a folder is attached, the project changes, or a skill in them changes. The note uses the catalog's markup (`catalogXml`) and the catalog's budget and degradation (`renderSkillCatalog`, 8,000 characters), applied before the part is stored so the part is bounded too. What does not fit is named the way a project's cut instructions name their file: each folder with skills left out, how many, and that `load_skill` takes each by the name of its own folder.
+
+**Studio.** `skill.list` takes an optional chat; the composer passes its chat, so a slash offers the chat's folder skills. Settings and other surfaces list the machine's skills alone.
 
 ## Discovery
 
-`getSkillSources` takes the task's attached folders and appends a source per convention each one contains:
+`folderSkillSources` takes the chat's folders and appends a source per convention each one has that the chat may read:
 
 ```
-<folder>/.agents/skills    <folder>/.claude/skills    <folder>/.codex/skills
-<folder>/.cursor/skills    <folder>/.gemini/skills    <folder>/.opencode/skills
+<folder>/.agents/skills    <folder>/.claude/skills
 ```
 
-Not the home table re-rooted. Several agents put user-level skills under XDG paths (`~/.config/agents/skills`, `~/.config/goose/skills`, `~/.config/opencode/skills`) with no project-local equivalent, so this is a second, shorter list. `.agents/skills` carries most of the weight, being what the majority of co-installed agents read from a repository.
+Only the folder root is scanned. At least one agent walks every directory between its working directory and the project root looking for `.agents/skills`, which is a sensible answer to a question we do not have: a chat has no working directory inside one of its folders, so there is no ancestor chain to walk and no reason to prefer one subdirectory's skills over another's.
 
-Only the folder root is scanned. At least one agent walks every directory between its working directory and the project root looking for `.agents/skills`, which is a sensible answer to a question we do not have: a task has no working directory inside an attached folder, so there is no ancestor chain to walk and no reason to prefer one subdirectory's skills over another's.
-
-The source id is the folder's mount name, so a skill that needs qualifying reads as the folder the user attached (`Repo:pdf`). Two conventions inside one folder that both define a skill of the same name collapse to whichever is scanned first. Where those are the same package, the existing canonical-directory and fingerprint dedupe already merges them; where they genuinely differ, a repository is describing one name two ways and either answer is arbitrary.
-
-Two type edits fall out. `SkillSourceKind` gains `attached`, which the compiler then demands in `SOURCE_RANK` and the catalog's `SOURCE_PRIORITY`. `SkillSourceId` is a closed union and has to admit a member derived from a mount name.
-
-The id does not reach the filesystem. `buildSkillMounts` derives `/skills/<source>/` from `getSkillSources(config)` called without folders, so attached sources never become mount segments, and the `work/skills/<sourceId>/` copy destination is gone by then. The id survives only in `skill.id`, `qualifiedName`, and the catalog, all of which are identifiers the agent reads rather than paths anything resolves.
+The id does not reach the filesystem. `skillSourceRoots`, which the shell's skill mounts and the chat's read-only rules come from, is built from the machine sources alone; a folder's skills are read where the chat already reaches them. The id survives only in `skill.id`, `qualifiedName`, and the note, all of which are identifiers the agent reads rather than paths anything resolves.
 
 ## What `load_skill` returns
 
-Nothing new. After step 3 it reports instructions, a base directory, and a file list instead of copying, and an attached-folder skill's base directory is the path it already sits at: `/mnt/<name>/.agents/skills/<skill>`. The agent can read it at whatever access the folder was granted. No mount, no copy, no relocation.
-
-That is the whole reason this is cheap, and the reason it waits. While `load_skill` still copies, an attached-folder skill would be the only source that does not, needing a special case step 3 then deletes.
-
-`getSkillProvenance` needs no new branch either. An attached folder is outside the writable skills root and its source is not one of ours, so it resolves to `origin: "external"`, which already means not editable and `installDependencies: false`. We do not run `pnpm install` or `uv` for a skill we did not ship, and the existing external-origin note already tells the agent to review it and install dependencies itself if it trusts it.
+Instructions, the skill's folder, and a file list, as for every other skill: an attached-folder skill's folder is the path it already sits at. The agent can read it at whatever access the folder was granted. No mount, no copy, no relocation.
 
 ## Running a skill's scripts
 
 The folder's access level decides nothing about reading. A read-only folder's skills are discovered, listed, autocompletable, and loadable exactly like any other, and its instructions are most of what a skill is.
 
-What access would decide, if we let it, is whether a native binary can run the skill's scripts where they sit. `resolveNativeHostPath` bridges the task mount and, after step 3, the skills mounts. Everything under `/mnt` quarantines to a nonexistent path, and deliberately so: a host path is read and write to the operating system with no symlink check and no path masking, which is true of a folder granted write access just as much as a read-only one. So `node /mnt/Repo/.agents/skills/foo/scripts/bar.ts` fails with not-found.
+What access would decide, if we let it, is whether a native binary can run the skill's scripts where they sit. A skill's scripts run where they are when the chat's rules let it read them; its dependencies are what is missing, since the app sets none up. The agent copies the skill into its work folder and installs there, which is already the pattern for a third-party skill and costs one bash line. Read-only and read-write folders behave identically.
 
-**Decided: bridge nothing new. The agent copies a script into the task and runs it from there.**
-
-This is already the prescribed pattern for every other file under `/mnt`, and it costs one bash line. What it buys is that read-only and read-write folders behave identically: both contribute skills, and both run those skills' scripts the same way. The alternative below is the one that splits the feature in two, and a user has no way to predict from the folder picker that the access toggle also decides whether a skill works properly.
-
-Recorded and rejected for now: add the skills subdirectories of read-write folders to the list `resolveNativeHostPath` bridges. It is nearly free, since `relativeWithin` already handles a nested mount prefix and no new machinery is needed, and it saves the copy. It costs a second access rule, a behavior difference with no visible cause, and a decision about whether a read-only marking survives a subprocess that we would rather not have to make. Revisit if the copy step shows up as friction in real transcripts rather than in argument.
+Recorded and rejected for now: set up dependencies for a folder granted write access. It costs a second trust rule tied to an access toggle a user has no reason to connect with whether a skill's packages are installed.
 
 ## Trust
 
-An attached folder is a different trust class from every source that exists today. The others are either ours or something the user installed into their own home directory for an agent they run; this one can be a repository they cloned an hour ago to look at. Its `SKILL.md` descriptions enter `load_skill`'s tool description, which the model reads before the user has looked at any of it.
+A chat's folder is a different trust class from every machine source. The others are either ours or something the user installed into their own home directory for an agent they run; this one can be a repository they cloned an hour ago to look at. Its `SKILL.md` descriptions reach the model in the folder skills note before the user has looked at any of it.
 
-Two things already hold. `escapeXml` stops a description breaking out of the catalog's markup, and `origin: "external"` stops us installing its dependencies. Neither addresses instructions that are merely persuasive, and no rendering change would.
+Two things hold. `escapeXml` stops a description breaking out of the note's markup, and the `folder` origin stops us installing its dependencies. Neither addresses instructions that are merely persuasive, and no rendering change would.
 
-What the catalog can do is refuse to crowd out what it ships: rank `attached` last in `SOURCE_PRIORITY`, so a repository with forty skills loses its descriptions before ours do under the 8000-character budget, and last in `SOURCE_RANK`, so it never takes a plain name from a skill the user authored.
+What the note can do is refuse to crowd out what the app ships: folder skills have a budget of their own, so a repository with hundreds of skills costs what the catalog does and no machine skill loses its description to it, and they rank last, so they never take a plain name from a skill the user authored.
 
 ## Free
 
 - Deduplication, by canonical directory and then package fingerprint, so a folder that is also a checkout of something already indexed collapses on its own.
-- Freshness. The catalog lives in `load_skill`'s description, an async function re-evaluated on every model request, so a folder attached mid-session is reflected on the next one with no invalidation to write. This is the one place attached folders do not have the session-context staleness problem.
 - Name collisions, through `qualifySkillNames`.
-- Studio's skill list and the composer's autocomplete, which read the same RPC route.
 
 ## Verification
 
-Attach a fixture repository carrying one skill per convention and confirm each appears in the catalog, resolves by name, and loads with `external` provenance. Attach the same repository twice by different paths and confirm one entry. Attach it read-only and confirm the skill is fully usable, scripts included, by the copy-then-run path.
+`lib/chat/chat-skills.test.ts` covers the folders read, both conventions, a closed skills folder, a skill linked from a closed folder, and folder ids. `tools/load-skill.test.ts` loads a skill from an attached folder with no dependencies set up and keeps the plain name with a workspace namesake. `lib/folder-skills.test.ts` covers the budget and spillover, and the note.
 
-Then a real agent run: a prompt that only succeeds by using a skill that exists solely in an attached folder, across the model set, checking that the skill is found without being named in the prompt.
+Still to do: a real agent run, a prompt that only succeeds by using a skill that exists solely in a project's folder, across the model set, checking that the skill is found without being named in the prompt.

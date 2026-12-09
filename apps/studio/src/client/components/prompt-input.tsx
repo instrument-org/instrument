@@ -495,6 +495,8 @@ export const PromptInput = ({
   const { errors: modelsErrors, models } = modelsData ?? {};
   const { data: skills = [] } = useQuery(
     rpcClient.workspace.skill.list.queryOptions({
+      // A chat's own folders have skills of their own.
+      input: id === undefined ? undefined : { chatId: id },
       staleTime: SKILL_LIST_STALE_TIME_MS,
     }),
   );

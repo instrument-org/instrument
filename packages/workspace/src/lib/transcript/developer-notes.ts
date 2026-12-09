@@ -144,6 +144,7 @@ const MARK_OF_PART: Record<
   "data-permissionAnswer": "permission",
   "data-printAnswer": "file",
   "data-project": "project",
+  "data-folderSkills": "skill",
   "data-questionAnswer": "question",
   "data-ratingCard": "note",
   "data-requestFailure": "error",
@@ -383,6 +384,12 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-project": {
       return named("Project", part.data.project?.name ?? "None");
+    }
+    case "data-folderSkills": {
+      return named(
+        "Folder skills",
+        part.data.skills.map((skill) => skill.name).join(", ") || "None",
+      );
     }
     case "data-questionAnswer": {
       return named("Answer", part.data.questions[0] ?? "");

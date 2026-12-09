@@ -65,6 +65,9 @@ export const DATA_PART_SAMPLES = {
   environmentChange: { computer: "A test computer" },
   fileChanges: { files: [] },
   folderChanges: { added: [{ path: "/work/notes" }], removed: [] },
+  folderSkills: {
+    skills: [{ description: "Sends a friend an invite.", name: "app:invite" }],
+  },
   fromChat: { kind: "assignment", text: "Compare the two." },
   intent: { text: "Words from a sample." },
   jobEvent: {

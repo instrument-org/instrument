@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SKILLS_FOLDER_NAME } from "../constants";
 import { REGISTRY_FOLDER_NAMES } from "../constants";
+import { grantFolder } from "../lib/chat/grants";
 import { lastLoadedSkillDir } from "../lib/loaded-skill";
 import { runtimeLayout } from "../lib/runtime-dir";
 import { SKILL_CONTENT_LIMIT } from "../lib/skills";
@@ -816,6 +817,108 @@ describe("LoadSkill", () => {
       This skill declares Python dependencies, but Instrument did not set them up because the skill comes from a third-party skills folder on this machine. Review the skill first; if you trust it, copy it into a folder in your work folder, install the packages its \`pyproject.toml\` lists with \`pip install\`, and run the copy's scripts.
 
       Everything below is the text of the skill "third-party".
+
+      # Body"
+    `);
+  });
+});
+
+describe("LoadSkill, a skill in a folder attached to the chat", () => {
+  /** A repository under the home folder with one skill in its `.agents/skills`, attached to the chat. */
+  async function attachedRepo(
+    chatId: ReturnType<typeof createTaskConfigWithDirs>,
+  ) {
+    const repo = path.join(tmpDir, "home", "code", "app");
+    const skillDir = path.join(repo, ".agents", "skills", "friend-invite");
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, "SKILL.md"),
+      `---\nname: friend-invite\ndescription: "Invites a friend"\n---\n\nInvite steps.`,
+    );
+    await fs.writeFile(
+      path.join(skillDir, "package.json"),
+      JSON.stringify({ dependencies: { example: "1.0.0" } }),
+    );
+    await grantFolder({ chatId, path: repo, source: "attached" });
+    return { repo, skillDir };
+  }
+
+  it("loads it by name where it is, setting none of its dependencies up", async () => {
+    const args = baseExecuteArgs();
+    const { skillDir } = await attachedRepo(args.chatId);
+    const { ensureNodeEnvironment } = await import("../lib/skill-environments");
+
+    const result = (
+      await runTool(LoadSkill, {
+        ...args,
+        input: { explanation: "loading", name: "friend-invite" },
+      })
+    )._unsafeUnwrap();
+
+    expect(ensureNodeEnvironment).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      installResults: [{ runtime: "node", state: "skipped" }],
+      name: "app:friend-invite",
+      origin: "folder",
+      skillDir,
+      state: "success",
+    });
+  });
+
+  it("leaves the plain name to a workspace skill of the same name", async () => {
+    const args = baseExecuteArgs();
+    await attachedRepo(args.chatId);
+    const workspaceRoot = path.join(tmpDir, "workspace");
+    const mine = path.join(workspaceRoot, SKILLS_FOLDER_NAME, "friend-invite");
+    await fs.mkdir(mine, { recursive: true });
+    await fs.writeFile(
+      path.join(mine, "SKILL.md"),
+      `---\nname: friend-invite\ndescription: "Mine"\n---\n\nMine.`,
+    );
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      rootDir: WorkspaceDirSchema.parse(workspaceRoot),
+    });
+    const loaded = async (name: string) =>
+      (
+        await runTool(LoadSkill, {
+          ...args,
+          input: { explanation: "loading", name },
+        })
+      )._unsafeUnwrap();
+
+    expect(await loaded("friend-invite")).toMatchObject({
+      origin: "workspace",
+    });
+    expect(await loaded("app:friend-invite")).toMatchObject({
+      origin: "folder",
+    });
+  });
+
+  // A snapshot so review shows a change to what the model reads.
+  it("tells the model whose skill it is and why its dependencies were not set up", () => {
+    expect(
+      modelText(
+        LoadSkill.toModelOutput({
+          input: { name: "app:friend-invite" },
+          output: successOutput({
+            installResults: [{ runtime: "node", state: "skipped" }],
+            name: "app:friend-invite",
+            origin: "folder",
+            skillDir: "/home/code/app/.agents/skills/friend-invite",
+            skillName: "friend-invite",
+          }),
+          toolCallId: "test",
+        }),
+      ),
+    ).toMatchInlineSnapshot(`
+      "This skill's folder is \`/home/code/app/.agents/skills/friend-invite\`, which the shell names \`$INSTRUMENT_SKILL_DIR\` until you load another skill.
+
+      This skill belongs to one of this chat's folders rather than the workspace, so change it in place only when the user asks for that folder's skills to change. Copy it into \`$INSTRUMENT_WORKSPACE_SKILLS/\` to change it.
+
+      This skill declares Node.js dependencies, but Instrument did not set them up because the skill comes from one of this chat's folders. Review the skill first; if you trust it, copy it into a folder in your work folder, run \`pnpm install\` there, and run the copy's scripts.
+
+      Everything below is the text of the skill "app:friend-invite".
 
       # Body"
     `);

@@ -14,6 +14,7 @@ import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { detectFolderChanges } from "./folder-changes";
+import { createFolderSkillsPart } from "./folder-skills";
 import { detectChatAppChanges } from "./chat-app-changes";
 import { createBackgroundProcessesPart } from "./create-background-processes-part";
 import { createBrowserStatusPart } from "./create-browser-status-part";
@@ -477,6 +478,19 @@ export async function newMessage({
   });
   if (folderChanges) {
     parts.push(folderChanges);
+  }
+
+  // The skills in the chat's folders ride on every message, after the
+  // grants above, so a folder sent with this message has its skills told
+  // here; see the `state` cadence for what the model hears of them.
+  const folderSkills = await createFolderSkillsPart({
+    chatId,
+    createdAt,
+    messageId,
+    sessionId,
+  });
+  if (folderSkills) {
+    parts.push(folderSkills);
   }
 
   // An empty picture the session never had anything in says nothing to any

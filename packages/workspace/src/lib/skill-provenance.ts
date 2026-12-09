@@ -10,6 +10,7 @@ import { type SkillInfo } from "./skills";
 
 export const SKILL_ORIGINS = [
   "external",
+  "folder",
   "in-repo",
   "workspace",
   APP_NAME_SLUG,
@@ -23,7 +24,9 @@ export interface SkillProvenance {
 
 /**
  * Resolves editability, user-facing origin, and dependency trust from the same
- * canonical writable-root boundary.
+ * canonical writable-root boundary. A skill in one of the chat's folders
+ * (`folder`) is that folder's, which can be a repository nobody here
+ * vetted, so it is trusted no more than another agent's.
  */
 export function getSkillProvenance(
   skill: Pick<SkillInfo, "skillDir" | "source">,
@@ -32,14 +35,16 @@ export function getSkillProvenance(
   const editable = pathIsWithin(skill.skillDir, writableRoot);
   const origin = editable
     ? "workspace"
-    : skill.source === "workspace"
-      ? "in-repo"
-      : skill.source === APP_NAME_SLUG || skill.source === "system"
-        ? APP_NAME_SLUG
-        : "external";
+    : skill.source === "folder"
+      ? "folder"
+      : skill.source === "workspace"
+        ? "in-repo"
+        : skill.source === APP_NAME_SLUG || skill.source === "system"
+          ? APP_NAME_SLUG
+          : "external";
   return {
     editable,
-    installDependencies: origin !== "external",
+    installDependencies: origin !== "external" && origin !== "folder",
     origin,
   };
 }

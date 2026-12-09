@@ -162,6 +162,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-project": {
       return `<data-project>${part.data.project?.name ?? ""}</data-project>`;
     }
+    case "data-folderSkills": {
+      return `<data-folderSkills>${part.data.skills.map((skill) => skill.name).join(",")}</data-folderSkills>`;
+    }
     case "data-contextRollover": {
       const retained = ` retainedUserMessages="${part.data.retainedUserMessages}"`;
       const dropped = ` droppedMessages="${part.data.droppedMessages}"`;

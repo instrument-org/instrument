@@ -136,7 +136,9 @@ export type SkillSourceId =
   | "system"
   | "windsurf"
   | "workspace"
-  | typeof APP_NAME_SLUG;
+  | typeof APP_NAME_SLUG
+  // A folder of the chat's, by its name (`folderSkillSources`).
+  | (string & {});
 
 // The single source of truth for the source kinds. The RPC schema's Zod enum
 // and every exhaustive `Record<SkillSourceKind>` derive from this, so adding a
@@ -148,6 +150,7 @@ export const SKILL_SOURCE_KINDS = [
   "codex",
   "copilot",
   "cursor",
+  "folder",
   "gemini",
   "goose",
   "kiro",
@@ -183,6 +186,9 @@ const SOURCE_RANK: Record<SkillSourceKind, number> = {
   codex: 3,
   copilot: 3,
   cursor: 3,
+  // A folder the chat reaches can be a repository cloned an hour ago, so it
+  // never takes a name from a skill the person or another agent put here.
+  folder: 4,
   gemini: 3,
   goose: 3,
   kiro: 3,
@@ -213,6 +219,11 @@ const APP_SKILL_SOURCES = new Set<SkillSourceKind>([
   "workspace",
 ]);
 
+/** Whether a source's folder waits for the person to load it where macOS guards it (`findSkills`). */
+function isGuardedSource(source: SkillSourceKind): boolean {
+  return !APP_SKILL_SOURCES.has(source) && source !== "folder";
+}
+
 /** Skills for agents outside Instrument, left out unless the workspace's own `Skills/` has them. */
 const OUTSIDE_AGENT_SKILLS = new Set(["open-in-instrument"]);
 
@@ -221,6 +232,12 @@ export const BUNDLED_SOURCE_IDS = new Set<SkillSourceId>([
   APP_NAME_SLUG,
   "system",
 ]);
+
+/** The ids of the sources on every computer, which a folder's name never takes. */
+const FIXED_SOURCE_IDS = [
+  "agents-config",
+  ...SKILL_SOURCE_KINDS.filter((kind) => kind !== "folder"),
+];
 
 /** A skill as its own directory describes it, before aliases are made unique. */
 type DiscoveredSkill = Omit<SkillInfo, "qualifiedName">;
@@ -264,8 +281,8 @@ export async function findSkills(sources: SkillSource[]): Promise<SkillInfo[]> {
     // read only once the person loads it in Settings: reading it unasked
     // would put the system's prompt up over a chat that never asked for it.
     // The app's own and the workspace's skills are never in one it hasn't
-    // been let into.
-    const guarded = !APP_SKILL_SOURCES.has(source);
+    // been let into, and a chat's folders are ones it reads already.
+    const guarded = isGuardedSource(source);
     const skip = guarded ? await skillFolderToSkip(dir) : undefined;
     if (skip !== undefined) {
       skipped.set(skip.folder, skip);
@@ -288,6 +305,11 @@ export async function findSkills(sources: SkillSource[]): Promise<SkillInfo[]> {
             aliases: mergeSkillAliases(existing, skill),
           });
         }
+        continue;
+      }
+      // Two conventions in one folder share its id; the first one scanned
+      // keeps a name both define.
+      if (skillMap.has(skill.id)) {
         continue;
       }
       canonicalIds.set(canonical, skill.id);
@@ -313,7 +335,11 @@ export async function findSkills(sources: SkillSource[]): Promise<SkillInfo[]> {
       ),
     ),
   );
-  noteSkippedSkillFolders(skipped);
+  // Only a pass over the sources Settings offers to load says what they
+  // skipped: one over a chat's folders alone would clear that list.
+  if (sources.some((each) => isGuardedSource(each.source))) {
+    noteSkippedSkillFolders(skipped);
+  }
   return skills.map((skill) =>
     BUNDLED_SOURCES.has(skill.source)
       ? { ...skill, userInvocable: false }
@@ -368,6 +394,48 @@ export function getSkillSources(
       source: "workspace",
     },
   ];
+}
+
+/**
+ * Where a folder keeps skills of its own, as a code repository does: the
+ * convention most agents read from a repository, and Claude Code's.
+ */
+const FOLDER_SKILL_DIRS = [
+  [".agents", "skills"],
+  [".claude", "skills"],
+] as const;
+
+/**
+ * The skill sources in a chat's folders, its project's and the ones
+ * attached to it (`chatSkillSources`), each convention in each folder it
+ * may read. Only the folder's own top level: a chat works in no folder
+ * inside one, so there is no path to walk up from.
+ *
+ * Each folder's sources take its name as their id, so a skill reads as the
+ * folder it is in (`my-repo:deploy`); a name another source or an earlier
+ * folder has taken gets a number.
+ */
+export function folderSkillSources(
+  folders: readonly AbsolutePath[],
+  canRead: (dir: AbsolutePath) => boolean,
+): SkillSource[] {
+  const taken = new Set<string>(FIXED_SOURCE_IDS);
+  const sources: SkillSource[] = [];
+  for (const folder of new Set(folders)) {
+    const name = path.basename(folder) || "folder";
+    let id = name;
+    for (let count = 2; taken.has(id.toLowerCase()); count++) {
+      id = `${name}-${count}`;
+    }
+    taken.add(id.toLowerCase());
+    for (const parts of FOLDER_SKILL_DIRS) {
+      const dir = absolutePathJoin(folder, ...parts);
+      if (canRead(dir)) {
+        sources.push({ dir, id, source: "folder" });
+      }
+    }
+  }
+  return sources;
 }
 
 /**
@@ -940,11 +1008,13 @@ function qualifySkillNames(skills: DiscoveredSkill[]): SkillInfo[] {
     );
     const keepsPlainName =
       claimants.length === 1 && SOURCE_RANK[skill.source] === bestRank;
+    // A folder's skill is qualified by the folder's id, since several
+    // folders can each have one by this name.
     return {
       ...skill,
       qualifiedName: keepsPlainName
         ? skill.name
-        : `${skill.source}:${skill.name}`,
+        : `${skill.source === "folder" ? skill.sourceId : skill.source}:${skill.name}`,
     };
   });
 }

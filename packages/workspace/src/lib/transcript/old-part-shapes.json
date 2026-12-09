@@ -1,5 +1,15 @@
 [
   {
+    "data": {
+      "skills": [
+        { "description": "Sends a friend an invite.", "name": "app:invite" }
+      ]
+    },
+    "note": "as written on 2026-12-08",
+    "reads": "data-folderSkills",
+    "type": "data-folderSkills"
+  },
+  {
     "data": { "commands": ["systemsetup -settimezone America/New_York"] },
     "note": "as written on 2026-11-27",
     "reads": "data-adminAskOpen",

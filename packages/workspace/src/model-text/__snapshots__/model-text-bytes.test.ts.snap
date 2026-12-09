@@ -2780,6 +2780,25 @@ You have been given these folders since your last activity. They are ready to re
 ]
 `;
 
+exports[`the notes a stored data part renders > folderSkills 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-folderSkills",
+    "</user_message>",
+    "
+<instrument-system-note>
+Skills in this chat's folders (its project's and the ones attached), beside the ones listed at its start. Load one with \`load_skill\` by the exact name shown.
+
+<available_skills>
+  <skill name="app:invite">Sends a friend an invite.</skill>
+</available_skills>
+</instrument-system-note>",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > fromChat 1`] = `
 [
   [

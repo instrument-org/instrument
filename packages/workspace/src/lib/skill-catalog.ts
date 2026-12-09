@@ -81,6 +81,9 @@ const SOURCE_PRIORITY: Record<SkillSourceKind, number> = {
   codex: 3,
   copilot: 3,
   cursor: 3,
+  // Last, so a folder with many skills loses its descriptions before anyone
+  // else does; its skills have a note of their own besides (`folder-skills.ts`).
+  folder: 4,
   gemini: 3,
   goose: 3,
   kiro: 3,
@@ -219,12 +222,21 @@ function build(
     omitted,
     shortened: entries.filter((entry) => entry.shown !== entry.description)
       .length,
-    xml: [
-      `<${CATALOG_TAGS.availableSkills}>`,
-      ...entries.map((entry) => renderEntry(entry.name, entry.shown)),
-      `</${CATALOG_TAGS.availableSkills}>`,
-    ].join("\n"),
+    xml: catalogXml(
+      entries.map((entry) => ({ description: entry.shown, name: entry.name })),
+    ),
   };
+}
+
+/** Catalog entries as rendered, `<available_skills>` around them. */
+export function catalogXml(
+  entries: readonly { description: string; name: string }[],
+): string {
+  return [
+    `<${CATALOG_TAGS.availableSkills}>`,
+    ...entries.map((entry) => renderEntry(entry.name, entry.description)),
+    `</${CATALOG_TAGS.availableSkills}>`,
+  ].join("\n");
 }
 
 function escapedLength(value: string) {

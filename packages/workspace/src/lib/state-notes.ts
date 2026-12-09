@@ -5,6 +5,7 @@ import {
   browserStatusChangesModelNote,
   browserStatusModelNote,
 } from "../model-text/notes/browser-status-model-text";
+import { folderSkillsModelNote } from "../model-text/notes/folder-skills-model-text";
 import { projectModelNote } from "../model-text/notes/project-model-text";
 import { viewContextModelNote } from "../model-text/notes/view-context-model-text";
 import { workspaceInstructionsModelNote } from "../model-text/notes/workspace-instructions-model-text";
@@ -34,6 +35,10 @@ const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
   browserStatus: {
     isEmpty: (data) => data.tabs.length === 0,
     note: browserStatusModelNote,
+  },
+  folderSkills: {
+    isEmpty: (data) => data.skills.length === 0 && !data.more?.length,
+    note: folderSkillsModelNote,
   },
   project: {
     isEmpty: (data) => data.project === null,
@@ -136,6 +141,9 @@ function stateOf(part: SessionMessagePart.Type):
             ? browserStatusChangesModelNote(before.data, part.data)
             : undefined,
       };
+    }
+    case "data-folderSkills": {
+      return entry("folderSkills", part.data);
     }
     case "data-project": {
       return entry("project", part.data);

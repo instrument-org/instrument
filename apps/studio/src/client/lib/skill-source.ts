@@ -18,6 +18,7 @@ const SOURCE_LABELS: Record<SkillSource, string> = {
   codex: "Codex",
   copilot: "GitHub Copilot",
   cursor: "Cursor",
+  folder: "Chat folder",
   gemini: "Gemini",
   goose: "Goose",
   kiro: "Kiro",

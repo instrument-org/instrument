@@ -11,7 +11,10 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/client/components/ui/tabs";
-import { PROJECT_COLORS } from "@/client/components/window/project-colors";
+import {
+  isPaleProjectColor,
+  PROJECT_COLORS,
+} from "@/client/components/window/project-colors";
 import {
   PROJECT_ICON_GROUPS,
   type ProjectIcon,
@@ -39,30 +42,41 @@ export function ColorRow({
   value?: string;
 }) {
   return (
-    // Eight to a row, spread across the width from its left edge, so the
-    // pale row sits square over the deep one and the two read as two families.
-    <div className="grid grid-cols-[repeat(8,auto)] justify-between gap-2">
+    // Eight to a row on a faint tray, the pale row square over the deep one
+    // so the two read as two families. The one picked wears a check.
+    <div className="grid grid-cols-8 justify-items-center gap-y-2.5 rounded-xl bg-foreground/4 py-4">
       {PROJECT_COLORS.map((color) => (
         <button
           aria-label={`Color ${color}`}
+          aria-pressed={color === value}
           className={cn(
-            "size-7 rounded-full transition project-tint",
-            color === value
-              ? // Outside the swatch, so choosing one does not shrink it: an
-                // inset ring eats into the color it is meant to be marking.
-                "ring-2 ring-foreground ring-offset-2 ring-offset-popover"
-              : "ring-1 ring-black/10 ring-inset hover:scale-110",
+            "grid size-7 place-items-center rounded-full bg-(--project-tint-base) ring-1 ring-black/10 transition-transform project-tint ring-inset not-aria-pressed:hover:scale-110 focus-visible:outline-offset-2",
+            isPaleProjectColor(color) ? "text-black/70" : "text-white",
           )}
           key={color}
           onClick={() => {
             onPick(color);
           }}
-          style={{
-            background: "var(--project-tint-base)",
-            ...projectTint(color),
-          }}
+          style={projectTint(color)}
           type="button"
-        />
+        >
+          {color === value && (
+            // Drawn here rather than taken from the icon set, whose
+            // boldest check is still thin at this size.
+            <svg
+              aria-hidden
+              className="size-4 animate-in duration-200 zoom-in-50"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2.5"
+              viewBox="0 0 16 16"
+            >
+              <path d="M3.5 8.5l3 3 6-7" />
+            </svg>
+          )}
+        </button>
       ))}
     </div>
   );

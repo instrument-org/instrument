@@ -16,6 +16,9 @@ import { serveGuides, writeGuidesAs } from "./page-guides";
 
 vi.mock("electron", () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock("./log", () => ({ log: { info: vi.fn(), warn: vi.fn() } }));
+vi.mock("@/electron-main/stores/workspace/preferences", () => ({
+  getWorkspaceFeatures: () => ({ context_ring: false, guides: true }),
+}));
 const workspace = vi.hoisted(() => ({ dir: "" }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   getWorkspaceFolder: () => workspace.dir,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const FeatureNameSchema = z.enum(["context_ring"]);
+export const FeatureNameSchema = z.enum(["context_ring", "guides"]);
 export type FeatureName = z.output<typeof FeatureNameSchema>;
 
 export const FeaturesSchema = z.record(FeatureNameSchema, z.boolean());
@@ -15,5 +15,10 @@ export const FEATURE_METADATA: Record<
     description:
       "Show a context window usage ring in the prompt input for the active session.",
     title: "Context Ring",
+  },
+  guides: {
+    description:
+      "Let local pages that declare themselves a guide write each step's request into a chat's box.",
+    title: "Guides",
   },
 };

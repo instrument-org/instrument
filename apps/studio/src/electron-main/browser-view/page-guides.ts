@@ -15,6 +15,7 @@ import {
 } from "./guide-progress";
 import { log } from "./log";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
+import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import { splitLeadingQuotes } from "@/client/lib/leading-quotes";
 import {
   type Draft,
@@ -223,7 +224,7 @@ export function serveGuides({
    * takes back the files a guide gave a draft its request is no longer in.
    */
   const settleAll = async (now: readonly Draft[]) => {
-    if (!(await mayKeepRequests())) {
+    if (!getWorkspaceFeatures().guides || !(await mayKeepRequests())) {
       return;
     }
     const store = await progressStore();
@@ -440,8 +441,11 @@ export function serveGuides({
   });
 }
 
-/** The guide a guest's page declares in its file, when it is a local file. */
+/** The guide a guest's page declares in its file, when guides are on and it is a local file. */
 function guideOf(guest: WebContents): GuideBoot | null {
+  if (!getWorkspaceFeatures().guides) {
+    return null;
+  }
   const file = filePathOf(guest);
   if (!file) {
     return null;

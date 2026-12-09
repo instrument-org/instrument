@@ -257,6 +257,7 @@ export function runCopier(
    * into it, where the workspace folder has every line of it.
    */
   const removeTrashed = async (): Promise<boolean> => {
+    await chats.finishInterruptedMoves();
     await forgetOldKept();
     let waiting = false;
     for (const chat of await fs.promises

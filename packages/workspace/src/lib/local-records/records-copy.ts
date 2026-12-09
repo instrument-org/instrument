@@ -633,6 +633,8 @@ export class RecordsCopy implements DevicesCopy {
     onlyCopies = false,
   ): Promise<boolean> {
     return this.#enqueue(async () => {
+      // A move into what removals keep that was cut short, still beside where it was going.
+      await this.#mergeInterruptedMoves(this.#keptDir());
       const names = await filesUnder(dir, (name) =>
         this.#keepsSystemFile(group, name),
       );
@@ -764,6 +766,16 @@ export class RecordsCopy implements DevicesCopy {
         this.#puttingBack.delete(group);
       }
     });
+  }
+
+  /**
+   * Finishes a move into `removedDir` or `trashedFromFolderDir` that stopped
+   * after its folder was renamed aside (`.<group>.<hex>.tmp`) and before
+   * the merge. The next removal would otherwise take the source as already
+   * gone and drop the only copy.
+   */
+  finishInterruptedMoves(): Promise<void> {
+    return this.#enqueue(() => this.#mergeInterruptedMoves());
   }
 
   /** Puts back every group `removeGroup` took out whose local copy is back; see {@link putBackGroup}. */
@@ -1057,6 +1069,48 @@ export class RecordsCopy implements DevicesCopy {
       ...this.#ownSlotWaiters.splice(0),
     ]) {
       waiter();
+    }
+  }
+
+  /**
+   * Merges each `.<group>.<hex>.tmp` directory in `only`, or in both
+   * directories a removal moves into, into the group's own folder there.
+   */
+  async #mergeInterruptedMoves(only?: string): Promise<void> {
+    const dirs =
+      only === undefined
+        ? [this.#trashedFromFolderDir, this.#removedDir]
+        : [only];
+    for (const parent of dirs) {
+      if (parent === undefined) {
+        continue;
+      }
+      let names: string[];
+      try {
+        names = await fs.promises.readdir(parent);
+      } catch (error) {
+        if (isMissing(error)) {
+          continue;
+        }
+        throw error;
+      }
+      for (const name of names) {
+        const group = groupOfInterruptedMove(name);
+        if (group === undefined) {
+          continue;
+        }
+        const from = path.join(parent, name);
+        if (
+          !(await fs.promises.stat(from).catch(() => undefined))?.isDirectory()
+        ) {
+          continue;
+        }
+        const to = path.join(parent, group);
+        await fs.promises.mkdir(to, { recursive: true });
+        await mergeFolder(from, to, (each) =>
+          this.#kindOf(path.posix.join(group, each)),
+        );
+      }
     }
   }
 
@@ -1551,6 +1605,7 @@ export class RecordsCopy implements DevicesCopy {
     if (this.#removedDir === undefined) {
       return;
     }
+    await this.#mergeInterruptedMoves(this.#removedDir);
     const moved = path.join(this.#removedDir, group);
     if (!(await exists(moved))) {
       return;
@@ -2604,6 +2659,11 @@ function isTemporaryOrSystemName(name: string): boolean {
 /** Whether a name is one the app writes a file under while it is still writing it: `.<name>.<8 hex>.tmp`, a blob's `.~<name>.tmp`. */
 export function isTemporaryName(name: string): boolean {
   return /^\..+\.[0-9a-f]{8}\.tmp$/.test(name) || /^\.~.+\.tmp$/.test(name);
+}
+
+/** The group a folder `tempBeside` renamed aside while a merge of it was cut short, from that temporary name. */
+function groupOfInterruptedMove(name: string): string | undefined {
+  return /^\.(.+)\.[0-9a-f]{8}\.tmp$/.exec(name)?.[1];
 }
 
 /**

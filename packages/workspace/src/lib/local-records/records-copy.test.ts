@@ -806,3 +806,22 @@ describe.skipIf(process.platform === "win32")(
     });
   },
 );
+
+describe("a move cut short", () => {
+  it("merges a folder left under a temporary name into what the removal keeps", async () => {
+    const kept = path.join(dir.path, "kept");
+    const temp = path.join(kept, `.${DEVICE_A}.abcd1234.tmp`);
+    const text = "kept aside\n";
+    fs.mkdirSync(temp, { recursive: true });
+    fs.writeFileSync(path.join(temp, "bookmarks.jsonl"), text);
+    const { copy } = computer({ trashedFromFolderDir: kept });
+
+    expect(
+      await copy.keepTakenInAfterTrash(DEVICE_A, path.join(dir.path, "gone")),
+    ).toBe(true);
+    expect(
+      fs.readFileSync(path.join(kept, DEVICE_A, "bookmarks.jsonl"), "utf8"),
+    ).toBe(text);
+    expect(fs.existsSync(temp)).toBe(false);
+  });
+});

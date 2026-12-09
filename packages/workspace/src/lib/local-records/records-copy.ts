@@ -489,11 +489,18 @@ export class RecordsCopy implements DevicesCopy {
    * ({@link putBackGroup}). One kept by name only is downloaded, and the
    * group stays in the folder until a later call finds it here; answers
    * whether the group was taken out. Removing downloads only a file it
-   * cannot tell it has.
+   * cannot tell it has. A group already taken out is left as it is, so a
+   * second removal that read the same note keeps what putting it back reads.
    */
   removeGroup(group: string): Promise<boolean> {
     return this.#enqueue(async () => {
       const dir = this.folderPath(group);
+      if (
+        (await exists(path.join(this.#keptDir(), group))) &&
+        !(await this.#inFolder(dir, () => exists(dir)))
+      ) {
+        return true;
+      }
       const names = await this.#folderNames(dir, true);
       if (names === undefined) {
         return false;

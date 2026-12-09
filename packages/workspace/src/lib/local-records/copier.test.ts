@@ -443,7 +443,7 @@ describe("the copier, through main's client", () => {
       logLine(0),
     );
     write(path.join(local().chatsDir, CHAT, state), '{"revision":1}');
-    const { client, evicted } = copierAndClient();
+    const { client, copier, evicted } = copierAndClient();
     await client.settled();
     expect(read(dataDir("chats", CHAT, state))).toBe('{"revision":1}');
     // Written there by an older build on this computer after the last look.
@@ -451,6 +451,9 @@ describe("the copier, through main's client", () => {
     evicted.add(dataDir("chats", CHAT, state));
 
     const putBack = await trashHere(client);
+    // A second removal that read the chat's note before the first took it
+    // away, as the Trash's message and a look each remove.
+    expect(await copier()?.chats.removeGroup(CHAT)).toBe(true);
     putBack();
     await client.settled();
 

@@ -162,6 +162,7 @@ export function useOpeners({
     ids: readonly string[],
     group: string,
     placing?: {
+      isOnScreen?: boolean;
       place?: { anchor: string; where: "after" | "before" };
       side?: 0 | 1;
     },
@@ -1034,11 +1035,28 @@ export function useOpeners({
     showReopened();
   }, [windowTabs.allTabs]);
   /**
+   * Whether some open window shows a tab group: this one, or another, as
+   * main says (`tabGroupsByWindow`). Main's own reading of it is
+   * `isGroupUpOpen`.
+   */
+  const isGroupOnScreen = async (group: string): Promise<boolean> => {
+    if (group === windowTabs.groupOnScreen) {
+      return true;
+    }
+    const [, windows] = await safe(rpcClient.window.tabGroupsByWindow.call());
+    return (
+      windows?.some(
+        (window) => !window.isThisWindow && window.shown === group,
+      ) === true
+    );
+  };
+  /**
    * Opens a screen an agent asked for in a tab group it named, not the one
    * its chat is in: after the tab up on the side with the keyboard, up there
-   * unless the group is on screen, where it waits behind, or comes up all
-   * the same when asked to (`front`). The window stays on the group it
-   * shows. A page main opens (`agentPageInNamedGroup`).
+   * unless a window shows the group (`isGroupOnScreen`), where it waits
+   * behind, or comes up all the same when asked to (`front`). The window
+   * stays on the group it shows. A page main opens
+   * (`agentPageInNamedGroup`).
    */
   const openInNamedGroup = async (
     group: string,
@@ -1053,7 +1071,7 @@ export function useOpeners({
     }
     const layout = windowTabs.layoutOf(group);
     const after = layout.sides[layout.focused]?.up;
-    const behind = group === windowTabs.groupOnScreen && !front;
+    const behind = !front && (await isGroupOnScreen(group));
     const href =
       target.kind === "app"
         ? tabHrefOfAppAddress(target.address)
@@ -1398,7 +1416,8 @@ export function useOpeners({
   /**
    * Moves tabs where an agent asked: into a group, onto a side, or beside a
    * tab. A move onto a side that would leave nothing on the other is refused
-   * rather than joining the two, so each split asked for is one.
+   * rather than joining the two, so each split asked for is one. A group
+   * some window shows (`isOnScreen`) keeps its keyboard where it is.
    */
   const moveAsked = (
     {
@@ -1410,6 +1429,7 @@ export function useOpeners({
       "group" | "place" | "side"
     >,
     moving: readonly WindowTab[],
+    { isOnScreen }: { isOnScreen: boolean | undefined },
   ): Omit<WindowTabAnswer, "requestId"> => {
     const ids = [...new Set(moving.map((tab) => tab.id))];
     const anchor = place && namedTab(place.anchor);
@@ -1448,7 +1468,7 @@ export function useOpeners({
       return {};
     }
     if (side === undefined) {
-      moveTabs(ids, into);
+      moveTabs(ids, into, isOnScreen === undefined ? {} : { isOnScreen });
       return {};
     }
     const at = side === "left" ? 0 : 1;
@@ -1573,6 +1593,11 @@ export function useOpeners({
         : { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) };
     }
     if (action.kind === "groupTabs" || action.kind === "moveTabs") {
+      // Read before the tabs are, which another change may close meanwhile.
+      const isOnScreen =
+        action.kind === "moveTabs" && action.group !== undefined
+          ? await isGroupOnScreen(action.group)
+          : undefined;
       const missing = action.tabIds.filter(
         (id) => namedTab(id)?.group === undefined,
       );
@@ -1589,7 +1614,7 @@ export function useOpeners({
       if (action.kind === "groupTabs") {
         return { group: groupTabs(moving.map(({ id }) => id)) };
       }
-      return moveAsked(action, moving);
+      return moveAsked(action, moving, { isOnScreen });
     }
     if (action.kind === "newWindow") {
       if (action.group !== undefined) {
@@ -1786,12 +1811,12 @@ export function useOpeners({
         // group: a background chat would take the screen from the person.
         // A tab behind the chat comes up across from it, never over it.
         const behind = groupTabOf(tab.id);
-        // Nor over the tab the person is working in, in a group on screen,
-        // unless asked to.
+        // Nor over the tab the person is working in, in a group some window
+        // shows, unless asked to.
         if (
           behind?.group !== undefined &&
           action.front !== true &&
-          behind.group === windowTabs.groupOnScreen &&
+          (await isGroupOnScreen(behind.group)) &&
           comesUpOverWorkedIn(windowTabs.layoutOf(behind.group), behind.id, {
             chatTab: chatTabBeside(request, behind)?.id,
           })

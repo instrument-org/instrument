@@ -114,6 +114,8 @@ const spies = vi.hoisted(() => ({
     }[],
   },
   closedEntry: { current: undefined as string | undefined },
+  /** The tab group another open window shows, where one does. */
+  shownElsewhere: { current: undefined as string | undefined },
   reopenClosed: vi.fn((_entry: string) => {}),
   /** The tasks a chat's list has, as the workspace reads them. */
   tasks: [] as unknown[],
@@ -173,6 +175,15 @@ vi.mock("@/client/rpc/client", () => ({
       tabGroupsByWindow: {
         call: async () => [
           { groups: [GROUP, OTHER_GROUP], isThisWindow: true, shown: GROUP },
+          ...(spies.shownElsewhere.current === undefined
+            ? []
+            : [
+                {
+                  groups: [spies.shownElsewhere.current],
+                  isThisWindow: false,
+                  shown: spies.shownElsewhere.current,
+                },
+              ]),
         ],
       },
     },
@@ -678,6 +689,7 @@ describe("an app asked for in a tab of its own", () => {
 beforeEach(() => {
   vi.clearAllMocks();
   spies.closedEntry.current = undefined;
+  spies.shownElsewhere.current = undefined;
 });
 
 /** Sends an ask down the tab stream and waits for the window's answer to it. */
@@ -853,6 +865,17 @@ describe("an agent and the window's other tab groups", () => {
     );
   });
 
+  it("leaves a tab behind the tab the person is working in, in a group another window shows", async () => {
+    const { result } = windowOnTwoSides();
+    spies.shownElsewhere.current = OTHER_GROUP;
+    expect(await answerTo({ kind: "show", tabId: OTHER_BEHIND }, "t3")).toEqual(
+      { requestId: "t3", tabId: OTHER_BEHIND, unshown: true },
+    );
+    expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
+      OTHER_UP,
+    );
+  });
+
   it("leaves the group on screen for a tab in it", async () => {
     windowOnTwoSides();
     await answerTo({ kind: "show", tabId: RIGHT_BEHIND }, "t2");
@@ -879,6 +902,24 @@ describe("an agent and the window's other tab groups", () => {
       opened?.id,
     );
     expect(spies.showGroup).not.toHaveBeenCalled();
+  });
+
+  it("opens into a named group another window shows behind what is up there", async () => {
+    const { result } = windowOnTwoSides();
+    spies.shownElsewhere.current = OTHER_GROUP;
+    const answer = await answerTo(
+      {
+        group: OTHER_GROUP,
+        kind: "open",
+        show: true,
+        target: { address: "instrument://app/github", kind: "app" },
+      },
+      "o4",
+    );
+    expect(answer).toMatchObject({ behind: true });
+    expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
+      OTHER_UP,
+    );
   });
 
   it("opens into a named group on screen behind what is up there, or up when asked to", async () => {
@@ -1084,14 +1125,22 @@ describe("an agent tidying tabs and reading History", () => {
     ).toEqual({ error: "no tab tab_gone is open.", requestId: "m2" });
   });
 
-  it("moves tabs into a group", async () => {
-    windowOnTwoSides();
-    await answerTo(
-      { group: OTHER_GROUP, kind: "moveTabs", tabIds: [LEFT_PAGE] },
-      "v1",
-    );
-    expect(spies.moveTabs).toHaveBeenCalledWith([LEFT_PAGE], OTHER_GROUP);
-  });
+  it.each([
+    ["no window shows", OTHER_GROUP, undefined, false],
+    ["this window shows", GROUP, undefined, true],
+    ["another window shows", OTHER_GROUP, OTHER_GROUP, true],
+  ])(
+    "moves tabs into a group %s, saying whether it is on screen",
+    async (_label, group, shownElsewhere, isOnScreen) => {
+      windowOnTwoSides();
+      spies.shownElsewhere.current = shownElsewhere;
+      const moving = group === GROUP ? OTHER_BEHIND : LEFT_PAGE;
+      await answerTo({ group, kind: "moveTabs", tabIds: [moving] }, "v1");
+      expect(spies.moveTabs).toHaveBeenCalledWith([moving], group, {
+        isOnScreen,
+      });
+    },
+  );
 
   it("puts a group, or tabs, in a window of their own", async () => {
     windowOnTwoSides();
@@ -1127,7 +1176,9 @@ describe("an agent tidying tabs and reading History", () => {
       { group: OTHER_GROUP, kind: "moveTabs", tabIds: [page] },
       "h1",
     );
-    expect(spies.moveTabs).toHaveBeenCalledWith([LEFT_PAGE], OTHER_GROUP);
+    expect(spies.moveTabs).toHaveBeenCalledWith([LEFT_PAGE], OTHER_GROUP, {
+      isOnScreen: false,
+    });
   });
 
   it("moves tabs onto a side and beside a tab", async () => {

@@ -703,6 +703,7 @@ describe("an agent placing tabs", () => {
       keyboard: layout.focused,
       listed: store.get(windowTabGroupsAtom),
       other: tabsIn(state, OTHER).length,
+      otherUp: groupLayoutOf(state, OTHER).sides[0]?.up,
       sides: layout.sides.map(({ tabs, up }) =>
         tabs.map(({ id }) => (id === up ? `*${id}` : id)).join(" "),
       ),
@@ -802,6 +803,20 @@ describe("an agent placing tabs", () => {
     expect(placed({ ids: [...ids], placing, split })).toMatchObject({
       keyboard,
       sides,
+    });
+  });
+
+  it.each([
+    ["up there, in a group no window shows", {}, "one"],
+    [
+      "behind the tab up there, in a group another window shows",
+      { isOnScreen: true },
+      "far",
+    ],
+  ])("into the group behind comes %s", (_case, placing, otherUp) => {
+    expect(placed({ group: OTHER, ids: ["one"], placing })).toMatchObject({
+      other: 2,
+      otherUp,
     });
   });
 

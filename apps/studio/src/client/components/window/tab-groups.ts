@@ -600,17 +600,20 @@ export function useTabGroupActions() {
   /**
    * Moves tabs as an agent asks, in the order given (`moveTab`): into a
    * group, onto a side of one, or to a place beside a tab. The tab the
-   * person has the keyboard in, in a group on screen here or one the tabs are
-   * placed in, keeps it, and the window goes where its tabs went when the
-   * group it shows is left none.
+   * person has the keyboard in, in a group on screen (`isOnScreen`, by
+   * default whether this window shows it) or one the tabs are placed in,
+   * keeps it, and the window goes where its tabs went when the group it
+   * shows is left none.
    */
   const moveTabs = (
     ids: readonly string[],
     group: string,
     {
+      isOnScreen,
       place,
       side,
     }: {
+      isOnScreen?: boolean;
       place?: { anchor: string; where: "after" | "before" };
       side?: 0 | 1;
     } = {},
@@ -618,7 +621,9 @@ export function useTabGroupActions() {
     const onScreen = groupUp();
     const keeps = {
       keepsKeyboard:
-        place !== undefined || side !== undefined || group === onScreen,
+        place !== undefined ||
+        side !== undefined ||
+        (isOnScreen ?? group === onScreen),
       keepsPinned: true,
     };
     let anchor = place?.anchor;

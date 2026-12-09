@@ -130,6 +130,49 @@ describe("chatFolderSkills", () => {
     expect(await ids()).toEqual([]);
   });
 
+  it("leaves out a skill file linked in from a folder the chat may not read", async () => {
+    const closed = await folderWithSkill("closed", "secret");
+    const repo = path.join(root, "repo");
+    const skillDir = path.join(repo, ".agents", "skills", "secret");
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.symlink(
+      path.join(closed, ".agents", "skills", "secret", "SKILL.md"),
+      path.join(skillDir, "SKILL.md"),
+    );
+    world.project = [repo];
+    world.closed = [closed];
+
+    expect(await ids()).toEqual([]);
+  });
+
+  it("reads a skill file linked in from another folder the chat may read", async () => {
+    const other = await folderWithSkill("other", "shared");
+    const repo = path.join(root, "repo");
+    const skillDir = path.join(repo, ".agents", "skills", "linked");
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.symlink(
+      path.join(other, ".agents", "skills", "shared", "SKILL.md"),
+      path.join(skillDir, "SKILL.md"),
+    );
+    world.project = [repo, other];
+
+    expect(await ids()).toEqual(["repo:linked", "other:shared"]);
+  });
+
+  it("reads a skill file linked from another file in its own folder", async () => {
+    const repo = path.join(root, "repo");
+    const skillDir = path.join(repo, ".agents", "skills", "local");
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, "notes.md"),
+      "---\nname: local\ndescription: local from repo\n---\n\nBody.",
+    );
+    await fs.symlink("notes.md", path.join(skillDir, "SKILL.md"));
+    world.project = [repo];
+
+    expect(await ids()).toEqual(["repo:local"]);
+  });
+
   it("gives a folder named like another skill source an id of its own", async () => {
     world.project = [
       await folderWithSkill("claude", "one"),

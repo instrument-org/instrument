@@ -10,6 +10,7 @@ import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
 import { type WorkspaceConfig } from "../types";
 import { absolutePathJoin } from "./absolute-path-join";
 import { getIgnore } from "./get-ignore";
+import { hostPathWithin, withoutDataVolume } from "./host-path";
 import { pathExists } from "./path-exists";
 import { SKILL_ARTIFACT_IGNORE } from "./skill-artifact-ignore";
 import { AGENT_BROWSER_GUIDE_NAME } from "../model-text/guides/agent-browser-guide";
@@ -119,6 +120,12 @@ export interface SkillSource {
   dir: AbsolutePath;
   id: SkillSourceId;
   source: SkillSourceKind;
+  /**
+   * Whether a skill file that is a link out of its skill's folder may be
+   * read, by the directory it leads to. With none, it is read wherever it
+   * leads.
+   */
+  mayRead?: (dir: AbsolutePath) => boolean;
 }
 
 export type SkillSourceId =
@@ -276,7 +283,7 @@ export async function findSkills(sources: SkillSource[]): Promise<SkillInfo[]> {
   const canonicalIds = new Map<string, string>();
   const skipped = new Map<string, SkippedSkillFolder>();
 
-  for (const { dir, id, source } of sources) {
+  for (const { dir, id, mayRead, source } of sources) {
     // A home folder's skills folder linked into a place macOS guards is
     // read only once the person loads it in Settings: reading it unasked
     // would put the system's prompt up over a chat that never asked for it.
@@ -293,6 +300,7 @@ export async function findSkills(sources: SkillSource[]): Promise<SkillInfo[]> {
       id,
       source,
       guarded ? skipped : undefined,
+      mayRead,
     );
     for (const skill of skills) {
       const canonical = await canonicalDir(skill.skillDir);
@@ -431,7 +439,7 @@ export function folderSkillSources(
     for (const parts of FOLDER_SKILL_DIRS) {
       const dir = absolutePathJoin(folder, ...parts);
       if (canRead(dir)) {
-        sources.push({ dir, id, source: "folder" });
+        sources.push({ dir, id, mayRead: canRead, source: "folder" });
       }
     }
   }
@@ -645,6 +653,29 @@ export function truncateSkillContent(content: string): {
   };
 }
 
+/**
+ * The directory `skillFile` really is in, where that is outside
+ * `skillDir`: a link out of the skill's folder. Undefined when it is
+ * inside, or where it leads cannot be told.
+ */
+async function linkedOutside(
+  skillDir: string,
+  skillFile: string,
+): Promise<string | undefined> {
+  try {
+    const [dir, file] = await Promise.all([
+      fs.realpath(skillDir),
+      fs.realpath(skillFile),
+    ]);
+    const realFile = withoutDataVolume(file);
+    return hostPathWithin(withoutDataVolume(dir), realFile) === null
+      ? path.dirname(realFile)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Real location of a skill dir, falling back to the path itself if unresolvable. */
 async function canonicalDir(skillDir: AbsolutePath): Promise<string> {
   try {
@@ -730,6 +761,7 @@ async function findSkillsInDir(
   id: SkillSourceId,
   source: SkillSourceKind,
   skipped?: Map<string, SkippedSkillFolder>,
+  mayRead?: (dir: AbsolutePath) => boolean,
 ): Promise<DiscoveredSkill[]> {
   const exists = await pathExists(dir);
   if (!exists) {
@@ -757,6 +789,15 @@ async function findSkillsInDir(
     }
 
     const skillFile = path.join(skillDir, "SKILL.md");
+    if (mayRead !== undefined) {
+      // A link is judged where it leads, not by the folder it sits in.
+      const outside = AbsolutePathSchema.safeParse(
+        await linkedOutside(skillDir, skillFile),
+      );
+      if (outside.success && !mayRead(outside.data)) {
+        continue;
+      }
+    }
 
     let raw: string;
     try {

@@ -73,13 +73,18 @@ const FOLDER_BUTTONS = [
   { decision: "declined", label: "Don’t allow" },
 ] as const;
 
+const LIST = new Intl.ListFormat("en", { type: "conjunction" });
+
 /**
  * The card a notification says a chat waits on, as the person reads it, and
  * whether it gets Allow and Don’t allow: only a folder card open for this
  * computer to answer, the one answer a notification is the place for, and
  * not one for a folder of sign-ins, whose warning only the card shows. None
  * for a card this computer can't answer or one waiting on the system.
- * A print card is named, without buttons: what prints is on the card.
+ * A print card is named, without buttons: what prints is on the card. A
+ * question's line is its own words, and a sign-in or pick card's is its
+ * title, each of those two only on the computer that asked, where the
+ * signing in and the choosing happen.
  */
 export function cardNotice(
   ask: Ask,
@@ -92,14 +97,28 @@ export function cardNotice(
         }
       : undefined;
   }
-  if (
-    ask.kind === "question" ||
-    ask.kind === "sign-in" ||
-    ask.kind === "pick" ||
-    !ask.answerable ||
-    ask.status !== "open" ||
-    ask.answered
-  ) {
+  if (ask.kind === "question") {
+    const line = truncated(notificationText(ask.question));
+    return ask.answerable && line ? { buttons: false, line } : undefined;
+  }
+  if (ask.kind === "sign-in") {
+    const names = ask.apps.map(({ name }) => name);
+    return ask.here && ask.answerable
+      ? {
+          buttons: false,
+          line:
+            names.length <= 2
+              ? `Connect ${LIST.format(names)}`
+              : `Connect ${names.length} apps`,
+        }
+      : undefined;
+  }
+  if (ask.kind === "pick") {
+    return ask.here
+      ? { buttons: false, line: `Choose ${ask.what}` }
+      : undefined;
+  }
+  if (!ask.answerable || ask.status !== "open" || ask.answered) {
     return undefined;
   }
   switch (ask.kind) {
@@ -132,19 +151,53 @@ export function cardToAnswer(asks: readonly Ask[]): Ask | undefined {
 }
 
 /**
- * The folder card a settled chat's notification offers buttons for: the
- * first card this computer can answer, when it is a folder card none of
- * the chat's notifications offered them for already.
+ * A settled chat's cards as the person finds them. A question is held,
+ * answerable by nobody, while the turn that asked it runs, and its computer
+ * writes it again without that as the turn ends, which may come after the
+ * chat's settling is read: this computer's held questions read as let go.
  */
-export function folderCardToAnswer(
-  asks: readonly Ask[],
-  offered: ReadonlySet<string>,
-): { id: string; line: string } | undefined {
+export function cardsAtRest(asks: readonly Ask[]): Ask[] {
+  return asks.map((ask) => {
+    if (ask.kind !== "question" || !ask.held || !ask.here) {
+      return ask;
+    }
+    const { held: _held, ...shown } = ask;
+    return { ...shown, answerable: ask.answered === undefined };
+  });
+}
+
+/**
+ * What a settled chat's notification says: what its turn ended on, under
+ * the line of the first card this computer can answer when none of the
+ * chat's notifications told of that card already, with whether the card
+ * gets its buttons. The card's line alone for a turn that said nothing, and
+ * nothing at all for one that also left no such card (a task steered, a
+ * note read): that is not a reply, and the person was not waiting on it.
+ */
+export function settledNotice({
+  asks,
+  body,
+  offered,
+  platform,
+}: {
+  asks: readonly Ask[];
+  /** The turn's last words. */
+  body: string | undefined;
+  offered: ReadonlySet<string>;
+  platform: NodeJS.Platform;
+}):
+  | { body: string; card?: { buttons: boolean; id: string }; subtitle?: string }
+  | undefined {
   const ask = cardToAnswer(asks);
-  const notice = ask && cardNotice(ask);
-  return ask && notice?.buttons && !offered.has(ask.id)
-    ? { id: ask.id, line: notice.line }
-    : undefined;
+  const notice = ask && !offered.has(ask.id) ? cardNotice(ask) : undefined;
+  if (!ask || !notice) {
+    return body === undefined ? undefined : { body };
+  }
+  const card = { buttons: notice.buttons, id: ask.id };
+  // macOS puts the card's line over the reply; elsewhere it is the body.
+  return platform === "darwin" && body !== undefined
+    ? { body, card, subtitle: notice.line }
+    : { body: notice.line, card };
 }
 
 export function shouldShowAgentCompletionNotification({
@@ -218,7 +271,8 @@ export function startAgentCompletionNotifications({
    * reply while anything of the chat's still moved never gets here (the line
    * said before a hand-off, a task sent back), and nor does a task's own end:
    * the chat settling is when the reply is news, even with a card waiting on
-   * the user beside it. A folder card it waits on gets Allow and Don’t allow.
+   * the user beside it. A card it waits on is told by its line, whether or
+   * not the turn said anything, and a folder card gets Allow and Don’t allow.
    */
   async function showNotification(settle: {
     by?: Parameters<typeof settleIsNews>[0]["by"];
@@ -254,17 +308,20 @@ export function startAgentCompletionNotifications({
         .scope("agentCompletionNotifications")
         .warn("Failed to read agent response for notification", error);
     }
-    const asks = await asksOf(id);
+    const asks = cardsAtRest(await asksOf(id));
     if (fromPhone && cardToAnswer(asks) === undefined) {
       return;
     }
-    const card = folderCardToAnswer(asks, offered);
-    // A chat's turn that said nothing (a task steered, a note read) is not
-    // a reply, and the user was not waiting on it, unless it left a folder
-    // card for them to answer.
-    if (body === undefined && card === undefined) {
+    const notice = settledNotice({
+      asks,
+      body,
+      offered,
+      platform: process.platform,
+    });
+    if (notice === undefined) {
       return;
     }
+    const { card } = notice;
     const chat = await chatOf({ context, id });
 
     const inFront = await isAppInFront();
@@ -278,18 +335,16 @@ export function startAgentCompletionNotifications({
       offered.add(card.id);
     }
     presentNotification({
-      // macOS puts the card's line over the reply; elsewhere it is the body.
-      ...(card === undefined
-        ? { body }
-        : process.platform === "darwin" && body !== undefined
-          ? { body, subtitle: card.line }
-          : { body: card.line }),
-      ...(card && { actions: folderActions({ askId: card.id, context, id }) }),
+      ...(card?.buttons && {
+        actions: folderActions({ askId: card.id, context, id }),
+      }),
+      body: notice.body,
       chat: { id, overApp: inFront },
       onClick: () => {
         revealChat(id);
       },
       sound: cardToAnswer(asks) ? "ask" : "done",
+      ...(notice.subtitle !== undefined && { subtitle: notice.subtitle }),
       title: chat?.title ?? "Task complete",
     });
   }
@@ -481,10 +536,11 @@ export function startAgentCompletionNotifications({
 export function finalReplyText(texts: string[]): string | undefined {
   const text = texts.map(notificationText).findLast((said) => said.length > 0);
 
-  if (text === undefined) {
-    return undefined;
-  }
+  return text === undefined ? undefined : truncated(text);
+}
 
+/** Text cut to the length a notification's body runs to, ending in an ellipsis when cut. */
+function truncated(text: string): string {
   return text.length > MAX_NOTIFICATION_BODY_LENGTH
     ? `${text.slice(0, MAX_NOTIFICATION_BODY_LENGTH).trimEnd()}…`
     : text;

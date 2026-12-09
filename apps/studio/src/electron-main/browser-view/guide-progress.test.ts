@@ -8,6 +8,7 @@ import {
   keepRequest,
   placeFor,
   progressFrom,
+  requestIn,
   requestText,
   settle,
   stepsOf,
@@ -81,14 +82,34 @@ describe("a request waiting in a box", () => {
     expect(stepsOf(progress, drafts, {})).toEqual({
       collect: { status: "not-started" },
     });
-    expect(settle(progress, drafts)).toEqual({ sent: [] });
+    expect(settle(progress, drafts)).toEqual({ emptied: [], sent: [] });
     expect(progress.steps.collect).toEqual({});
   });
 
   it("is forgotten once its draft is gone", () => {
     const progress = asked([{ step: "collect" }, one]);
-    expect(settle(progress, [])).toEqual({ sent: [] });
+    expect(settle(progress, [])).toEqual({ emptied: [], sent: [] });
     expect(progress.steps.collect).toEqual({});
+  });
+
+  it("is answered as emptied only when its draft is left with no words at all", () => {
+    const given = { ...one, files: [{ name: "prices.py", sha256: "ab" }] };
+    const empty = asked([{ step: "collect" }, given]);
+    expect(settle(empty, [draft("a", " \n")])).toEqual({
+      emptied: [given],
+      sent: [],
+    });
+    const own = asked([{ step: "collect" }, given]);
+    expect(settle(own, [draft("a", "Find the plans")])).toEqual({
+      emptied: [],
+      sent: [],
+    });
+  });
+
+  it("is found by the draft it waits in", () => {
+    const progress = asked([{ step: "collect" }, one]);
+    expect(requestIn(progress, "a")).toEqual(one);
+    expect(requestIn(progress, "b")).toBeUndefined();
   });
 
   it("is left alone while nothing about it changed", () => {
@@ -115,6 +136,7 @@ describe("a request the person sent", () => {
     const progress = asked([{ step: "collect" }, one]);
     const message = sent("a", requestText(COMPARE, "Only the yearly plans"));
     expect(settle(progress, [message])).toEqual({
+      emptied: [],
       sent: [{ chat: CHAT, step: "collect" }],
     });
     expect(progress.steps.collect).toEqual({
@@ -134,7 +156,7 @@ describe("a request the person sent", () => {
       }),
     ).toEqual({ collect: { chat: CHAT, sentOrder: 1, status: "waiting" } });
 
-    expect(settle(progress, [])).toEqual({ sent: [] });
+    expect(settle(progress, [])).toEqual({ emptied: [], sent: [] });
     expect(
       stepsOf(progress, [], { [CHAT]: { chat: CHAT, status: "done" } }),
     ).toEqual({ collect: { chat: CHAT, sentOrder: 1, status: "done" } });
@@ -154,6 +176,7 @@ describe("a request the person sent", () => {
   it("starts nothing when it was sent without its quote", () => {
     const progress = asked([{ step: "collect" }, one]);
     expect(settle(progress, [sent("a", "Something else entirely")])).toEqual({
+      emptied: [],
       sent: [],
     });
     expect(progress.steps.collect).toEqual({});

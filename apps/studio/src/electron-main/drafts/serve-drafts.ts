@@ -8,6 +8,7 @@ import {
   type DraftOp,
   type DraftsSnapshot,
   type DraftStageRequest,
+  type DraftUnstageRequest,
 } from "@/shared/drafts";
 import {
   type DeviceId,
@@ -172,6 +173,16 @@ export async function stageIntoDraft(
   const written = await store.stage(request);
   await store.reconcile().catch(couldNotRead);
   return written;
+}
+
+/**
+ * Takes back a file main wrote into a draft's folder (a guide's file),
+ * where it is still as written; answers whether it went.
+ */
+export function unstageFromDraft(
+  request: DraftUnstageRequest,
+): Promise<boolean> {
+  return getStore().unstage(request);
 }
 
 /**

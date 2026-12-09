@@ -36,7 +36,7 @@ Main decides where it goes (`placeFor`, `electron-main/browser-view/guide-progre
 - Words of the person's own that were in the box are replaced, as one edit the box's undo takes back, and a toast, "Unsent message replaced", has an Undo that puts them back. The toast goes once they are back, by either undo (`whenPutBack`).
 - A request of this guide already waiting in that box is replaced without a toast, whichever step or button wrote it, and the step it was for is not started again.
 - The same button pressed again while its request waits changes nothing in the box, however the person edited it: the keyboard goes back to the box, the box is lit again and shows the request from its first word.
-- A request of this guide waiting in any other box (`waitingElsewhere`) is taken out of it, so a guide has one request waiting. Only the words go: a file the guide gave that draft stays in it.
+- A request of this guide waiting in any other box (`waitingElsewhere`) is taken out of it, so a guide has one request waiting. The words go, and with them the files the guide gave that draft ([Files](#files)).
 
 The words write in over `WRITE_IN_MS` (`prompt-editor-write-in.ts`) and the box is lit once (`[data-box-flash]`); the text is in the editor and the draft from the start, and only its reveal is drawn. A request longer than the box is shown from its first word, under its quote card, with the keyboard after its last. Reduced motion shows the words at once; the light is a color that comes and goes, and shows as the app's other arrival lights do.
 
@@ -50,7 +50,7 @@ Each guide keeps one value in the `guides` synced store, by its id, so progress 
 { steps: { [step]: { chat?, checked?, request?, sentOrder?, choices?: { [choice]: { chat?, checked?, request?, sentOrder? } } } } }
 ```
 
-`request` is `{ draft, quote, digest, chat? }`: the draft the request was written into, the quote it was written under, and a digest of the page's words, which tells a second press of a button from another button of the step. Where a step stands is never stored; `stepsOf` reads it from this value, the drafts, and where the window's chat list says each chat stands (`window.guideChatStatuses`), and main tells every open guide its steps whenever any of the three changes (`guide:steps`).
+`request` is `{ draft, quote, digest, chat?, files? }`: the draft the request was written into, the quote it was written under, a digest of the page's words, which tells a second press of a button from another button of the step, and the guide's files written into the draft's folder for it, each as `{ name, sha256 }`. A request kept without `files` gave its draft none. Where a step stands is never stored; `stepsOf` reads it from this value, the drafts, and where the window's chat list says each chat stands (`window.guideChatStatuses`), and main tells every open guide its steps whenever any of the three changes (`guide:steps`).
 
 A draft is still a step's request while it opens with the request's quote and has words under it. So:
 
@@ -73,6 +73,10 @@ A guide carries the files its steps need inside its own HTML, each in a script b
 
 `data-guide-file` is a plain file name, `data-encoding` is `base64` (the default) or `gzip-base64`, and `data-sha256`, when given, is the hash of the file as unpacked. A guide carries at most 20 files and 8 MB of them unpacked.
 
-When a request is written into a new chat's box, main reads the blocks from the file on disk (`guideFilesIn`, `electron-main/browser-view/guide-files.ts`) and gives them to the draft as a file the person adds is (`stageIntoDraft`): they sit in the draft's folder, show as file chips the person can remove, and go with the message when it is sent. Main reads the folder as soon as they are written, ahead of the folder's watch, so the chips show with the words. A request written into a chat that already began adds none. A block that cannot be unpacked, or is not the file its hash names, fails the start before anything is written into the box.
+When a request is written into a new chat's box, main reads the blocks from the file on disk (`guideFilesIn`, `electron-main/browser-view/guide-files.ts`) and gives them to the draft as a file the person adds is (`stageIntoDraft`): they sit in the draft's folder, show as file chips the person can remove, and go with the message when it is sent. Main reads the folder as soon as they are written, ahead of the folder's watch, so the chips show with the words. A request written into a chat that already began adds none, and one written over another request of the guide in the same draft takes on the files that one gave it. A block that cannot be unpacked, or is not the file its hash names, fails the start before anything is written into the box.
+
+Main takes its files back when a request is forgotten from a draft left with no words at all: taken out for a request written into another box, or emptied by the person (`settle` answers these as `emptied`, and `unstageFromDraft` removes each file). A file is deleted, where a chip the person takes off goes to the Trash: the bytes are the guide's, which writes them again at the next press. Main names a file by what the request kept, its name in the folder and the hash of the bytes written, which a restart and another device both read the same, so a file the person changed since, and any file they added, stays. A draft left with no words and no files is an empty draft like any other ([drafts.md](drafts.md)).
+
+A request forgotten while its draft still has words keeps its files there: the quote card's × leaves the words an ordinary message with the guide's file on it, and so does an undo that puts the person's own words back.
 
 The page never hands main a file: what a chat gets is what the file on disk says, as the declaration is.

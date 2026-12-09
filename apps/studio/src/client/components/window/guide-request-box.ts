@@ -44,11 +44,21 @@ export function whenPutBack(
   replaced: string,
   onBack: () => void,
 ): () => void {
+  // `watch` may call the listener before it answers its stop.
+  const watching: { isOver: boolean; stop?: () => void } = { isOver: false };
+  const end = () => {
+    watching.isOver = true;
+    watching.stop?.();
+  };
   const stop = words.watch(() => {
-    if (words.read() === replaced) {
-      stop();
+    if (!watching.isOver && words.read() === replaced) {
+      end();
       onBack();
     }
   });
-  return stop;
+  watching.stop = stop;
+  if (watching.isOver) {
+    stop();
+  }
+  return end;
 }

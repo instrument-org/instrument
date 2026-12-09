@@ -7,6 +7,7 @@ import {
   type DraftsSnapshot,
   type DraftStageRequest,
   type DraftTrashRequest,
+  type DraftUnstageRequest,
   isOnItsWay,
 } from "@/shared/drafts";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@instrument-org/workspace/drafts";
 import { watchFolder } from "@instrument-org/workspace/electron";
 import ms from "ms";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -60,6 +62,18 @@ const StageRequestSchema = z.object({
       (name) => name === path.basename(name) && name !== "." && name !== "..",
     ),
 }) satisfies z.ZodType<DraftStageRequest>;
+
+/** A file the app wrote into one draft's folder, by its name there and the hash of its bytes as written. */
+const UnstageRequestSchema = z.object({
+  draftId: IdSchema,
+  name: z
+    .string()
+    .min(1)
+    .refine(
+      (name) => name === path.basename(name) && name !== "." && name !== "..",
+    ),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+}) satisfies z.ZodType<DraftUnstageRequest>;
 
 /** A file or folder in one draft's folder, to move to the Trash. */
 const TrashRequestSchema = z.object({
@@ -613,6 +627,53 @@ export function createDraftStore({
         moved.push({ path: file, size: (await fs.promises.stat(file)).size });
       }
       return moved;
+    },
+
+    /**
+     * Takes back a file the app itself wrote into a draft's folder (a
+     * guide's file, through `stage`), where it is still the bytes written.
+     * It is deleted, where a chip the person takes off goes to the Trash:
+     * the Trash is for what may be the person's only copy, and these bytes
+     * are the app's to write again. A file changed since, a folder or
+     * another file under the name, and one another draft in a shared folder
+     * names are the person's, and stay. Answers whether the file went.
+     */
+    async unstage(asked: unknown): Promise<boolean> {
+      const request = UnstageRequestSchema.parse(asked);
+      const known = onDisk.get(request.draftId);
+      const at =
+        known === undefined
+          ? undefined
+          : draftFolderItemAt(known.dir, path.join(known.dir, request.name));
+      if (
+        known === undefined ||
+        at === undefined ||
+        namedByOtherDrafts(known.dir, request.draftId).has(at)
+      ) {
+        return false;
+      }
+      let written: string;
+      try {
+        written = createHash("sha256")
+          .update(await fs.promises.readFile(at))
+          .digest("hex");
+      } catch {
+        return false;
+      }
+      if (written !== request.sha256) {
+        return false;
+      }
+      await fs.promises.rm(at);
+      for (const [item, file] of staged) {
+        if (
+          item.startsWith(`${request.draftId}/`) &&
+          path.basename(file) === request.name
+        ) {
+          staged.delete(item);
+        }
+      }
+      await reconcile();
+      return true;
     },
 
     /**

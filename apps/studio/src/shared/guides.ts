@@ -137,7 +137,20 @@ export interface GuideRequest {
   chat?: string;
   digest: string;
   draft: string;
+  /**
+   * The guide's files written into the draft's folder for it, which are
+   * taken back when the request is taken out of the box: each by its name
+   * there and the hash of its bytes as written, so one the person changed
+   * since is left as theirs.
+   */
+  files?: GuideStagedFile[];
   quote: string;
+}
+
+/** A guide's file as it was written into a draft's folder. */
+export interface GuideStagedFile {
+  name: string;
+  sha256: string;
 }
 
 /** What is kept of a step, or of one choice of a step. */

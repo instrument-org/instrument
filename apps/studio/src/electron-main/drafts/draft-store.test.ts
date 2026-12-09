@@ -1,5 +1,6 @@
 import { type Draft, type DraftOp, type DraftsSnapshot } from "@/shared/drafts";
 import { type ChatId } from "@instrument-org/workspace/electron";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -974,6 +975,80 @@ describe("a draft's folder as what goes with it", () => {
 
     expect(trashed()).toEqual([]);
     expect(fs.existsSync(shared)).toBe(true);
+  });
+});
+
+describe("a file the app wrote into a draft's folder", () => {
+  const sha256 = (bytes: Buffer | string) =>
+    createHash("sha256").update(bytes).digest("hex");
+  const SCRIPT = Buffer.from("print('prices')\n");
+
+  async function given() {
+    const opened = await open();
+    opened.apply({ draft: draft("a", { words: "Compare" }), type: "create" });
+    const { path: at } = await opened.store.stage({
+      content: SCRIPT.toString("base64"),
+      draftId: "a",
+      itemId: "guide-1",
+      name: "prices.py",
+    });
+    return { ...opened, at };
+  }
+
+  it("is deleted when taken back, past the Trash, and leaves the person's own file beside it", async () => {
+    const { at, store } = await given();
+    const own = path.join(path.dirname(at), "notes.txt");
+    fs.writeFileSync(own, "mine");
+    await store.reconcile();
+
+    expect(
+      await store.unstage({
+        draftId: "a",
+        name: "prices.py",
+        sha256: sha256(SCRIPT),
+      }),
+    ).toBe(true);
+
+    expect(fs.existsSync(at)).toBe(false);
+    expect(trashed()).toEqual([]);
+    expect(
+      store.snapshot().drafts[0]?.inFolder?.map((each) => each.path),
+    ).toEqual([own]);
+  });
+
+  it("stays once the person changed it", async () => {
+    const { at, store } = await given();
+    fs.writeFileSync(at, "print('my prices')\n");
+
+    expect(
+      await store.unstage({
+        draftId: "a",
+        name: "prices.py",
+        sha256: sha256(SCRIPT),
+      }),
+    ).toBe(false);
+
+    expect(fs.readFileSync(at, "utf8")).toBe("print('my prices')\n");
+  });
+
+  it("is not taken from a draft the store does not have, nor is the draft's own file", async () => {
+    const { at, store } = await given();
+    expect(
+      await store.unstage({
+        draftId: "gone",
+        name: "prices.py",
+        sha256: sha256(SCRIPT),
+      }),
+    ).toBe(false);
+    expect(
+      await store.unstage({
+        draftId: "a",
+        name: "DRAFT.md",
+        sha256: sha256(fs.readFileSync(fileOf())),
+      }),
+    ).toBe(false);
+    expect(fs.existsSync(at)).toBe(true);
+    expect(fs.existsSync(fileOf())).toBe(true);
   });
 });
 

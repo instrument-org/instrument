@@ -95,6 +95,24 @@ describe("whenPutBack", () => {
     expect(onBack).toHaveBeenCalledOnce();
   });
 
+  it("says so where the watch calls back before it returns", () => {
+    const onBack = vi.fn();
+    const stopWatch = vi.fn();
+    whenPutBack(
+      {
+        read: () => "my own note",
+        watch: (listener) => {
+          listener();
+          return stopWatch;
+        },
+      },
+      "my own note",
+      onBack,
+    );
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(stopWatch).toHaveBeenCalledOnce();
+  });
+
   it("says nothing once stopped", () => {
     const words = boxWords(TABLE);
     const onBack = vi.fn();

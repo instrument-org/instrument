@@ -147,7 +147,7 @@ async function runNativePython(
   const bare = venv === undefined;
   const instrument = bare && scripted ? await ensurePythonRuntime() : undefined;
   if (venv !== undefined && scripted) {
-    await linkPythonRuntime(venv);
+    await linkPythonRuntime(venv, chatId);
   }
   const base = bare ? pythonBaseDir() : undefined;
   // `-I` and `-E` have Python ignore every `PYTHON*` variable, the command's

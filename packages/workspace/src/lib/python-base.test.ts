@@ -280,7 +280,7 @@ describe("refreshPythonBaseIfDue", () => {
     );
     mkdirSync(path.dirname(pth), { recursive: true });
     const first = await installFirstSet();
-    await linkPythonBase(workVenvDir(chatId));
+    await linkPythonBase(workVenvDir(chatId), chatId);
     expect(readFileSync(pth, "utf8")).toBe(`${first}\n`);
 
     fake.pins = "pandas==3.0.7\nnumpy==2.5.3\n";
@@ -293,7 +293,7 @@ describe("refreshPythonBaseIfDue", () => {
       [path.basename(first), path.basename(second)].toSorted(),
     );
     // The chat's next command points it at the new one.
-    await linkPythonBase(workVenvDir(chatId));
+    await linkPythonBase(workVenvDir(chatId), chatId);
     expect(readFileSync(pth, "utf8")).toBe(`${second}\n`);
 
     fake.pins = "pandas==3.0.8\nnumpy==2.5.3\n";
@@ -373,12 +373,12 @@ describe("linkPythonBase", () => {
     const pth = path.join(sitePackages, "_instrument_python_base.pth");
 
     rmSync(pth, { force: true });
-    await linkPythonBase(workVenvDir(chatId));
+    await linkPythonBase(workVenvDir(chatId), chatId);
     expect(existsSync(pth)).toBe(false);
     expect(pythonBaseText()).toBeUndefined();
 
     await ensurePythonBase();
-    await linkPythonBase(workVenvDir(chatId));
+    await linkPythonBase(workVenvDir(chatId), chatId);
     expect(readFileSync(pth, "utf8")).toBe(`${pythonBaseDir() ?? ""}\n`);
     expect(pythonBaseText()).toMatchInlineSnapshot(
       `"\`python\` already has pandas, numpy, matplotlib, openpyxl, pypdf, pdfplumber, pypdfium2, Pillow, python-docx, python-pptx, reportlab, and beautifulsoup4 installed, so import them without a \`pip install\`; install only what else a script needs."`,
@@ -433,7 +433,7 @@ describe("linkPythonBase", () => {
       rmSync(pth, { force: true });
       symlinkSync(target, pth);
       await ensurePythonBase();
-      await linkPythonBase(workVenvDir(chatId));
+      await linkPythonBase(workVenvDir(chatId), chatId);
       expect(readFileSync(target, "utf8")).toBe("theirs\n");
       expect(lstatSync(pth).isSymbolicLink()).toBe(false);
       expect(readFileSync(pth, "utf8")).toBe(`${pythonBaseDir() ?? ""}\n`);

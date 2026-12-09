@@ -1,5 +1,6 @@
 import { TOOL_NAMES } from "../../tools/name";
 import path from "node:path";
+import { type ChatId } from "../../schemas/chat-id";
 
 import { type AbsolutePath } from "../../schemas/paths";
 import { runtimeLayout } from "../runtime-dir";
@@ -460,10 +461,13 @@ const PTH_FILE = "_instrument.pth";
  * the script. Rewritten whenever it differs. Never fails the command it
  * runs for: without it, `import instrument` is all a script loses.
  */
-export async function linkPythonRuntime(venv: AbsolutePath): Promise<void> {
+export async function linkPythonRuntime(
+  venv: AbsolutePath,
+  chatId: ChatId,
+): Promise<void> {
   const { modules } = await ensurePythonRuntime();
   const pth = path.join(venvSitePackages(venv), PTH_FILE);
-  await replaceFileIn(pth, `${modules}\nimport ${BOOT_MODULE}\n`).catch(
+  await replaceFileIn(pth, `${modules}\nimport ${BOOT_MODULE}\n`, chatId).catch(
     () => undefined,
   );
 }

@@ -105,7 +105,7 @@ export async function ensureVenv({
   // command never waits on it.
   askForPythonBaseRefresh();
   if (hasUsableVenv(venv)) {
-    await linkPythonBase(venv);
+    await linkPythonBase(venv, chatId);
     return undefined;
   }
 
@@ -123,7 +123,7 @@ export async function ensureVenv({
   if (failure === undefined) {
     // Behind the new venv, so the packages every chat starts with are there
     // from its first command rather than from the next refresh.
-    await linkPythonBase(venv);
+    await linkPythonBase(venv, chatId);
   }
   return failure;
 }

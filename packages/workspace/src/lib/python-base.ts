@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import { type ChatId } from "../schemas/chat-id";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -30,7 +31,7 @@ import {
   managedPythonSitePackages,
   venvSitePackages,
 } from "./uv";
-import { replaceFileIn } from "./capabilities/runtime-file";
+import { replaceFileIn, writeRuntimeFile } from "./capabilities/runtime-file";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /**
@@ -623,8 +624,16 @@ function processAlive(pid: number) {
  * script already running keeps the set it started with. Never fails the
  * command it runs for: a chat without it imports what `pip` installed.
  */
-export async function linkPythonBase(venv: AbsolutePath): Promise<void> {
-  await linkPythonBaseIn(venvSitePackages(venv));
+export async function linkPythonBase(
+  venv: AbsolutePath,
+  chatId: ChatId,
+): Promise<void> {
+  const base = pythonBaseDir();
+  if (base === undefined) {
+    return;
+  }
+  const pth = path.join(venvSitePackages(venv), PYTHON_BASE_PTH_FILE);
+  await replaceFileIn(pth, `${base}\n`, chatId).catch(() => undefined);
 }
 
 /**
@@ -636,14 +645,13 @@ export async function linkPythonBase(venv: AbsolutePath): Promise<void> {
 export async function linkPythonBaseToManagedPython(
   python: string,
 ): Promise<void> {
-  await linkPythonBaseIn(managedPythonSitePackages(python));
-}
-
-async function linkPythonBaseIn(sitePackages: AbsolutePath): Promise<void> {
   const base = pythonBaseDir();
   if (base === undefined) {
     return;
   }
-  const pth = path.join(sitePackages, PYTHON_BASE_PTH_FILE);
-  await replaceFileIn(pth, `${base}\n`).catch(() => undefined);
+  const pth = path.join(
+    managedPythonSitePackages(python),
+    PYTHON_BASE_PTH_FILE,
+  );
+  await writeRuntimeFile(pth, `${base}\n`).catch(() => undefined);
 }

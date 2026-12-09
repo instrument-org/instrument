@@ -3,13 +3,12 @@ import { spawnSync } from "node:child_process";
 import {
   lstat,
   mkdir,
-  mkdtemp,
+  readdir,
   readFile,
   rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -18,8 +17,12 @@ import {
   openScriptChannel,
   type ScriptChannel,
 } from "./channel";
-import { AbsolutePathSchema } from "../../schemas/paths";
-import { venvSitePackages } from "../uv";
+import { ChatIdSchema } from "../../schemas/chat-id";
+import {
+  createMockChatConfig,
+  MOCK_WORKSPACE_DIRS,
+} from "../../test/helpers/mock-chat-config";
+import { venvSitePackages, workVenvDir } from "../uv";
 import { ensurePythonRuntime, linkPythonRuntime } from "./python-runtime";
 
 /**
@@ -291,22 +294,38 @@ print(done == list(range(40)))`,
 });
 
 // The app writes into a virtualenv the agent can change, outside the
-// sandbox, so a link the agent leaves at the name must not aim that write.
+// sandbox, so a link the agent leaves there must not aim that write.
 describe.skipIf(process.platform === "win32")("linkPythonRuntime", () => {
   it("replaces a link at the .pth rather than writing through it", async () => {
-    const venv = AbsolutePathSchema.parse(
-      await mkdtemp(path.join(os.tmpdir(), "link-python-runtime-")),
-    );
+    const chatId = createMockChatConfig(ChatIdSchema.parse("link-runtime"));
+    const venv = workVenvDir(chatId);
     const sitePackages = venvSitePackages(venv);
     await mkdir(sitePackages, { recursive: true });
     const target = path.join(venv, "someone-elses-file");
     await writeFile(target, "theirs\n");
     const pth = path.join(sitePackages, "_instrument.pth");
     await symlink(target, pth);
-    await linkPythonRuntime(venv);
+    await linkPythonRuntime(venv, chatId);
     expect(await readFile(target, "utf8")).toBe("theirs\n");
     expect((await lstat(pth)).isSymbolicLink()).toBe(false);
     expect(await readFile(pth, "utf8")).toMatch(/\nimport _instrument_boot\n$/);
     await rm(venv, { force: true, recursive: true });
+  });
+
+  it("writes nothing through a site-packages linked to a folder the chat may not write", async () => {
+    const chatId = createMockChatConfig(ChatIdSchema.parse("link-closed"));
+    const venv = workVenvDir(chatId);
+    const sitePackages = venvSitePackages(venv);
+    const closed = path.join(
+      MOCK_WORKSPACE_DIRS.machine,
+      "closed-site-packages",
+    );
+    await mkdir(closed, { recursive: true });
+    await mkdir(path.dirname(sitePackages), { recursive: true });
+    await symlink(closed, sitePackages);
+    await linkPythonRuntime(venv, chatId);
+    expect(await readdir(closed)).toEqual([]);
+    await rm(venv, { force: true, recursive: true });
+    await rm(closed, { force: true, recursive: true });
   });
 });

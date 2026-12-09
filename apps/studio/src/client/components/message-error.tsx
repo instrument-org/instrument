@@ -837,11 +837,6 @@ function prettyBody(body: string): string {
   }
 }
 
-/**
- * The one sentence a provider wrote for a person, pulled out of its body
- * when it has one: `error.message` in the shapes providers share, else the
- * error's own message.
- */
 /** A message as a sentence: its first letter up and a period at its end. */
 function asSentence(text: string): string {
   const trimmed = text.trim();
@@ -852,6 +847,11 @@ function asSentence(text: string): string {
   return /[.!?]$/.test(capped) ? capped : `${capped}.`;
 }
 
+/**
+ * The one sentence a provider wrote for a person, pulled out of its body
+ * when it has one: `error.message` in the shapes providers share, else the
+ * error's own message.
+ */
 function providerSentence(error: MessageErrorData): string {
   if (error.kind === "api-call" && error.responseBody) {
     try {

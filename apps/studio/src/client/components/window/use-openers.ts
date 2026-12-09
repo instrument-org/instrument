@@ -52,6 +52,7 @@ import {
   comesUpOverWorkedIn,
   isAcross,
   pageTypeOf,
+  pickGoesAcross,
   sideAcrossFromChat,
 } from "./beside-chat";
 import { bringForwardShowing } from "./built-in-pages";
@@ -257,8 +258,9 @@ export function useOpeners({
    * tab it was asked from (`tab`), else the chat's tab the person last sent
    * from (`chatTab`), whatever the gesture, which `openBesideChat` reads.
    * One asked beside a group's tab (`besideTab`) opens beside that tab. A
-   * pick over a chat's tab (`pick`) that is no chat goes across from it, in
-   * place of the tab up there (`replaces`); any other pick stays in place. A
+   * pick over a chat's tab (`pick`) that is no chat, or any pick over a new
+   * chat written in, goes across from it, in place of the tab up there
+   * (`replaces`, `pickGoesAcross`); any other pick stays in place. A
    * plain click in any other tab (`tab`, `isPlainClick`) is placed by what that
    * tab shows; a list's (`replaceAcross`) takes the place of what its last
    * one opened across while that is up there (`replaces`, `listOpened`).
@@ -286,11 +288,7 @@ export function useOpeners({
         from.tab === undefined
           ? active
           : windowTabs.allTabs.find((tab) => tab.id === from.tab);
-      if (
-        opens === "chat" ||
-        picked?.group === undefined ||
-        !isChatTab(picked)
-      ) {
+      if (picked?.group === undefined || !pickGoesAcross(picked, opens)) {
         return undefined;
       }
       const across = windowTabs.besideOf(picked.id);

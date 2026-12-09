@@ -612,14 +612,20 @@ export function WindowShell({
                 })}
               </div>
               {/* A pick goes where the person is, in place of the tab up, or
-                beside it when that is a chat (`pickAskOf`). */}
+                beside it when that is a chat (`pickAskOf`), and a screen
+                asked for as a tab group of its own opens as one. */}
               <CommandMenu
                 closeGroups={askToCloseGroups}
                 openPage={(url, picked) => {
                   openPage(url, pickAskOf(picked));
                 }}
                 openScreen={(href, picked) => {
-                  openScreen(href, pickAskOf(picked));
+                  openScreen(
+                    href,
+                    picked === "newGroup"
+                      ? { gesture: "newGroup" }
+                      : pickAskOf(picked),
+                  );
                 }}
                 showTab={(tab) => {
                   if (tab.group !== undefined) {

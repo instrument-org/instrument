@@ -49,7 +49,8 @@ type OpenFrom =
    * `tab` names or else the tab up: in that tab's place, as a click on a
    * bookmark goes in a browser. A pick over a chat that is no chat goes
    * across from the chat instead, in place of the tab up there
-   * (`openBesideChat`), so the chat stays on screen.
+   * (`openBesideChat`), so the chat stays on screen, and so does any pick
+   * over a new chat written in (`pickGoesAcross`).
    */
   | { kind: "pick"; tab?: string };
 

@@ -8,10 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Chat } from "./chats";
 import { useCommandMenuRows } from "./command-menu";
-import { chatHref } from "./window-href";
+import { chatHref, newChatHref } from "./window-href";
 
 /** What the window says of its tabs and groups, and what the menu asked of it. */
 const shell = vi.hoisted(() => ({
+  /** The tab up on the side with the keyboard. */
+  active: undefined as undefined | WindowTab,
   chats: [] as unknown[],
   chatTab: undefined as undefined | { group: string; id: string },
   reopenClosed: vi.fn(),
@@ -65,7 +67,7 @@ vi.mock("@/client/components/window/window-tabs", async (importOriginal) => ({
     typeof import("@/client/components/window/window-tabs")
   >()),
   useWindowTabs: () => ({
-    active: undefined,
+    active: shell.active,
     allTabs: [] satisfies WindowTab[],
     chatTab: () => shell.chatTab,
     select: shell.select,
@@ -173,6 +175,7 @@ beforeEach(() => {
 afterEach(() => {
   installWindowStubs();
   answers.clear();
+  shell.active = undefined;
   shell.chatTab = undefined;
   vi.clearAllMocks();
 });
@@ -439,11 +442,27 @@ describe("a chat's row in the command menu", () => {
     expect(openScreen).not.toHaveBeenCalled();
   });
 
-  it("opens a chat in no group as a screen", async () => {
+  it.each<[string, WindowTab, "here" | "newGroup"]>([
+    [
+      "opens a chat in no group as a tab group of its own over a chat",
+      {
+        href: chatHref(REVIEW.id),
+        id: "review-tab",
+        kind: "screen",
+      },
+      "newGroup",
+    ],
+    [
+      "opens a chat in no group in place of a blank new tab",
+      { href: newChatHref(), id: "new-tab", kind: "screen" },
+      "here",
+    ],
+  ])("%s", async (_label, active, place) => {
+    shell.active = active;
     renderWithProviders(<MenuRows words="farmers" />);
     fireEvent.click(await screen.findByRole("button", { name: FARMERS.title }));
 
     expect(shell.showGroup).not.toHaveBeenCalled();
-    expect(openScreen.mock.calls).toEqual([[chatHref(FARMERS.id), "here"]]);
+    expect(openScreen.mock.calls).toEqual([[chatHref(FARMERS.id), place]]);
   });
 });

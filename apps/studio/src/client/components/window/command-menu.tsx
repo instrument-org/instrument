@@ -181,6 +181,7 @@ import {
   PickPlaceLabel,
   SwitchToTabButton,
 } from "@/client/components/window/switch-to-tab";
+import { chatPickMakesGroup } from "@/client/components/window/beside-chat";
 
 /**
  * Rows per kind past which a search stops listing, the same three the
@@ -278,6 +279,9 @@ type Item = {
   type: "item";
 };
 
+/** Where a screen a row names opens: where a pick goes (`PickPlace`), or a tab group of its own (`newGroup`). */
+export type ScreenPlace = "newGroup" | PickPlace;
+
 /** A row made for what a search found, given what to draw as matched in its name. */
 type ItemOf = (ranges: null | number[]) => Item;
 
@@ -330,8 +334,8 @@ export function useCommandMenuRows({
   done: (run: (place?: PickPlace) => void) => (place?: PickPlace) => void;
   /** Opens a page where a pick goes (`PickPlace`). */
   openPage: (url: string, place?: PickPlace) => void;
-  /** Opens a screen of the app's own where a pick goes (`PickPlace`). */
-  openScreen: (href: string, place?: PickPlace) => void;
+  /** Opens a screen of the app's own where a pick goes (`ScreenPlace`). */
+  openScreen: (href: string, place?: ScreenPlace) => void;
   /** Brings a tab of this window up with the keyboard, its group on screen. */
   showTab: (tab: WindowTab) => void;
   words: string;
@@ -1400,8 +1404,9 @@ export function useCommandMenuRows({
   // A chat's row is the address field's: the mark and dot of its tab, its
   // title, then the project it is filed under, ending with the marks of what
   // it holds and its day, as the chat list has them. It brings up the open
-  // tab group the chat is in, whatever key is held for one open in a tab; a
-  // chat in none opens where any pick goes.
+  // tab group the chat is in, whatever key is held for one open in a tab. A
+  // chat in none opens where a held key asks, and a plain pick opens it as a
+  // tab group of its own unless the tab up is a new tab (`chatPickMakesGroup`).
   function chatItem(chat: Chat, ranges: null | number[]): Item {
     const project = shell.projects.find((each) => each.id === chat.project);
     const isOpen = allTabs.some(
@@ -1420,7 +1425,10 @@ export function useCommandMenuRows({
         if ((place === "here" || isOpen) && showChatGroup(chat.id)) {
           return;
         }
-        openScreen(`${CHATS_HREF}/${chat.id}`, place);
+        openScreen(
+          `${CHATS_HREF}/${chat.id}`,
+          place === "here" && chatPickMakesGroup(frontTab) ? "newGroup" : place,
+        );
       },
       type: "item",
     };
@@ -1895,8 +1903,8 @@ export function CommandMenu({
   closeGroups: (groups: string[], keep?: string) => void;
   /** Opens a page where a pick goes (`PickPlace`). */
   openPage: (url: string, place: PickPlace) => void;
-  /** Opens a screen of the app's own where a pick goes (`PickPlace`). */
-  openScreen: (href: string, place: PickPlace) => void;
+  /** Opens a screen of the app's own where a pick goes (`ScreenPlace`). */
+  openScreen: (href: string, place: ScreenPlace) => void;
   /** Brings a tab of this window up with the keyboard, its group on screen. */
   showTab: (tab: WindowTab) => void;
 }) {

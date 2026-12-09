@@ -12,7 +12,9 @@ import {
   handOverBesideChat,
   openBesideChat,
   pageTypeOf,
+  chatPickMakesGroup,
   panelPickBeside,
+  pickGoesAcross,
   previousOpenedIn,
   sideAcrossFromChat,
 } from "./beside-chat";
@@ -929,6 +931,7 @@ describe("where a plain click on each surface opens", () => {
     ["a file", screenAt(fileHref("/Users/mac-user/notes.md")), "file"],
     ["a folder", screenAt(folderHref("/Users/mac-user/Downloads")), "folder"],
     ["a new tab", newTab("n"), "newTab"],
+    ["a new tab written in", newTab("n", undefined, "draft-1"), "chat"],
     ["a built-in page", screenAt("/settings"), "builtIn"],
   ])("reads %s", (_label, tab, type) => {
     expect(pageTypeOf(tab)).toBe(type);
@@ -969,8 +972,62 @@ describe("a side panel pick", () => {
       FOLDER,
       undefined,
     ],
+    [
+      "over a blank new tab opens in its place",
+      windowOf([newTab("n")], "n"),
+      SITE,
+      undefined,
+    ],
+    [
+      "over a new tab written in opens across",
+      windowOf([newTab("n", undefined, "draft-1")], "n"),
+      SITE,
+      "n",
+    ],
+    [
+      "of a chat over a new tab written in opens across",
+      windowOf([newTab("n", undefined, "draft-1")], "n"),
+      chatHref(CHAT),
+      "n",
+    ],
   ])("%s", (_label, state, href, beside) => {
     expect(panelPickBeside(groupLayoutOf(state, G), href)).toBe(beside);
+  });
+});
+
+describe("a pick over a tab", () => {
+  it.each<[string, WindowTab, "chat" | "web", boolean]>([
+    ["of a site over a chat goes across", chatTab, "web", true],
+    ["of a chat over a chat stays in place", chatTab, "chat", false],
+    [
+      "of a site over a blank new tab stays in place",
+      newTab("n"),
+      "web",
+      false,
+    ],
+    [
+      "of a chat over a new tab written in goes across",
+      newTab("n", undefined, "draft-1"),
+      "chat",
+      true,
+    ],
+  ])("%s", (_label, tab, opens, isAcross) => {
+    expect(pickGoesAcross(tab, opens)).toBe(isAcross);
+  });
+});
+
+describe("a ⌘K pick of a chat open in no tab group", () => {
+  it.each<[string, undefined | WindowTab, boolean]>([
+    ["over a chat makes a tab group", chatTab, true],
+    ["over a blank new tab takes its place", newTab("n"), false],
+    [
+      "over a new tab written in goes across",
+      newTab("n", undefined, "draft-1"),
+      false,
+    ],
+    ["with no tab up opens where the window puts it", undefined, false],
+  ])("%s", (_label, tab, makesGroup) => {
+    expect(chatPickMakesGroup(tab)).toBe(makesGroup);
   });
 });
 

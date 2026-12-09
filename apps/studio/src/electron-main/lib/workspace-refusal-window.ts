@@ -165,6 +165,12 @@ export async function showWorkspaceRefusal({
       case "checking": {
         return;
       }
+      // Updates set to wait for the person still download here, where
+      // updating is the only way on.
+      case "found": {
+        await updater?.downloadUpdate();
+        return;
+      }
       case "downloaded": {
         await show({
           body: [`${APP_NAME} will open again in a moment.`],

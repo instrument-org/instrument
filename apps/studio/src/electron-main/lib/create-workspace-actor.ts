@@ -28,6 +28,7 @@ import { personHistory } from "@/electron-main/browser-view/person-history";
 import { lookUpSentLinkTitles } from "@/electron-main/browser-view/sent-link-titles";
 import { applyDraftOpsInMain } from "@/electron-main/drafts/serve-drafts";
 import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
+import { guideStepOf } from "@/electron-main/browser-view/page-guides";
 import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
 import { recordPlatformRefusal } from "@/electron-main/lib/platform-refusals";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
@@ -287,6 +288,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       isHostedFeatureAvailable,
       isPlatformSearchForEveryModel,
       isFeatureOn: (feature) => getWorkspaceFeatures()[feature] === true,
+      guideStepOf,
       mayOfferFeedback: () => getMachinePreferences().get("offerFeedback"),
       mayShareActions: () =>
         getWorkspacePreferences().get("shareActionsWithChats"),

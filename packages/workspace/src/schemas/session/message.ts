@@ -52,6 +52,7 @@ import { isToolPart } from "../../lib/is-tool-part";
 import { jobEventModelNote } from "../../model-text/notes/job-event-model-text";
 import { maxStepsModelNote } from "../../model-text/notes/max-steps-model-text";
 import { messageSendModelNote } from "../../model-text/notes/message-send-model-text";
+import { guideStepModelNote } from "../../model-text/notes/guide-step-model-text";
 import { pickedFilesModelLine } from "../../model-text/notes/picked-files-model-text";
 import { outputLimitModelNote } from "../../model-text/notes/output-limit-model-text";
 import { memoryModelNote } from "../../model-text/notes/memory-model-text";
@@ -963,6 +964,7 @@ const USER_TURN_NOTES = [
   noted("printAnswer", ({ data }) => printAnswerModelNote(data)),
   noted("questionAnswer", ({ data }) => questionAnswerModelNote(data)),
   noted("messageSend", ({ data }) => messageSendModelNote(data)),
+  noted("guideStep", ({ data }) => guideStepModelNote(data)),
   noted("signedIn", ({ data }) => signedInModelNote(data)),
   noted("adminAskOpen", ({ data }) => adminAskOpenModelNote(data)),
   noted("viewContext", stated),

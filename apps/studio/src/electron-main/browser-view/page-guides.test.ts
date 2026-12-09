@@ -16,7 +16,7 @@ import { ipcMain, type IpcMainInvokeEvent } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestText } from "./guide-progress";
-import { serveGuides, writeGuidesAs } from "./page-guides";
+import { guideStepOf, serveGuides, writeGuidesAs } from "./page-guides";
 
 vi.mock("electron", () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock("./log", () => ({ log: { info: vi.fn(), warn: vi.fn() } }));
@@ -152,12 +152,21 @@ const GUIDE = "pricing-comparison";
  */
 function servePage({
   agentPressedMsAgo,
+  body = "",
   pressedMsAgo = 0,
-}: { agentPressedMsAgo?: number; pressedMsAgo?: number } = {}) {
+  startsIn,
+}: {
+  agentPressedMsAgo?: number;
+  /** The page's markup after its declaration. */
+  body?: string;
+  pressedMsAgo?: number;
+  /** The draft the window writes a step's request into. */
+  startsIn?: string;
+} = {}) {
   const file = path.join(workspace.dir, "guide.html");
   fs.writeFileSync(
     file,
-    `<title>Compare pricing</title><script type="application/json" id="instrument-page">{"kind":"guide","id":"${GUIDE}"}</script>`,
+    `<title>Compare pricing</title><script type="application/json" id="instrument-page">{"kind":"guide","id":"${GUIDE}"}</script>${body}`,
   );
   const mainFrame = {};
   const guest = {
@@ -191,7 +200,10 @@ function servePage({
     personUsedAt: () => Date.now() - pressedMsAgo,
     windows: {
       open,
-      start: () => Promise.reject(new Error("not started here")),
+      start: () =>
+        startsIn === undefined
+          ? Promise.reject(new Error("not started here"))
+          : Promise.resolve(startsIn),
       statusOf: () => ({}),
       takeOut,
       watch: () => {},
@@ -233,7 +245,7 @@ function servePage({
     willNavigate?.({ isMainFrame: true, preventDefault, url });
     return preventDefault.mock.calls.length === 0;
   };
-  return { call, change, navigate, open, takeOut, unstage };
+  return { call, change, file, navigate, open, takeOut, unstage };
 }
 
 describe("starting a guide over", () => {
@@ -354,5 +366,62 @@ describe("an address a guide goes to", () => {
 
     expect(page.navigate(PLANS, followed)).toBe(false);
     expect(page.open.mock.calls.length > 0).toBe(isOpened);
+  });
+});
+
+describe("the note on a message a guide's request is sent as", () => {
+  const STEPS = `
+    <section data-step="plans"><h2>Collect the plans</h2></section>
+    <section data-step="table"><h2>Make the comparison</h2></section>
+    <section data-step="pick"><h2>Pick one</h2></section>`;
+  const QUOTED = "Compare pricing · Step 2 · Make the comparison";
+
+  /** Presses step 2's button, which writes its request into draft d5. */
+  async function started() {
+    const page = servePage({ body: STEPS, startsIn: "d5" });
+    const starting = page.call("start", {
+      step: "table",
+      title: "Step 2 · Make the comparison",
+      words: "Make the table.",
+    });
+    await vi.waitFor(() => {
+      page.change([
+        {
+          createdAt: 1,
+          id: "d5",
+          updatedAt: 1,
+          words: requestText(QUOTED, "Make the table."),
+        },
+      ]);
+      return starting;
+    });
+    return page;
+  }
+
+  it("names the guide by its file and every step, read from the file on disk", async () => {
+    const page = await started();
+
+    expect(
+      await guideStepOf({
+        draftId: "d5",
+        prompt: requestText(QUOTED, "Make the table, in euros."),
+      }),
+    ).toEqual({
+      guide: { title: "Compare pricing", url: pathToFileURL(page.file).href },
+      step: "table",
+      steps: [
+        { id: "plans", title: "Collect the plans" },
+        { id: "table", title: "Make the comparison" },
+        { id: "pick", title: "Pick one" },
+      ],
+    });
+  });
+
+  it("says nothing of words the person took the quote off", async () => {
+    await started();
+
+    expect(
+      await guideStepOf({ draftId: "d5", prompt: "Make the table." }),
+    ).toBeUndefined();
   });
 });

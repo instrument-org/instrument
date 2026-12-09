@@ -4,6 +4,7 @@ import {
   chatsOf,
   type GuidePlace,
   keepCheck,
+  keptForDraft,
   keepRequest,
   keepsARequest,
   placeFor,
@@ -40,6 +41,7 @@ import {
 import {
   chatWorkingIn,
   type DeviceId,
+  type SessionMessageDataPart,
   isSyncedFileName,
   openSyncedStore,
   storeFolders,
@@ -49,7 +51,7 @@ import { ipcMain, type WebContents } from "electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** The device this computer writes the workspace as, once the workspace starts. */
 let guidesDevice: DeviceId | undefined;
@@ -57,6 +59,29 @@ let guidesDevice: DeviceId | undefined;
 /** Names the device the guides' progress is written as. */
 export function writeGuidesAs(device: DeviceId) {
   guidesDevice = device;
+}
+
+/** The step a draft being sent was written by, once the guides are served (`serveGuides`). */
+let stepOfDraft:
+  | ((sent: {
+      draftId: string;
+      prompt: string;
+    }) => Promise<SessionMessageDataPart.GuideStepDataPart | undefined>)
+  | undefined;
+
+/**
+ * The guide step a draft's request was written by, for the note on the
+ * message it is sent as: the guide's title and address and its steps, read
+ * from its file on disk. Nothing while Guides is off, for a draft no guide
+ * keeps a request in, for words that no longer open with the request's
+ * quote, and for a guide file that is not on this computer or no longer
+ * declares that guide.
+ */
+export function guideStepOf(sent: {
+  draftId: string;
+  prompt: string;
+}): Promise<SessionMessageDataPart.GuideStepDataPart | undefined> {
+  return stepOfDraft?.(sent) ?? Promise.resolve(undefined);
 }
 
 /** A press of the person's in the page within this long is theirs, so a call it makes is theirs too. */
@@ -307,6 +332,42 @@ export function serveGuides({
       look();
     });
 
+  stepOfDraft = async ({ draftId, prompt }) => {
+    if (!getWorkspaceFeatures().guides || !(await mayKeepRequests())) {
+      return undefined;
+    }
+    for (const [id, value] of (await progressStore()).entries()) {
+      const found = keptForDraft(progressFrom(value), draftId);
+      if (!found) {
+        continue;
+      }
+      const { place, request } = found;
+      if (
+        request.file === undefined ||
+        !splitLeadingQuotes(prompt).quotes.includes(request.quote)
+      ) {
+        return undefined;
+      }
+      const html = await fs.promises
+        .readFile(request.file, "utf8")
+        .catch(() => undefined);
+      if (html === undefined || guideDeclaredIn(html)?.id !== id) {
+        return undefined;
+      }
+      // Loaded here, never at startup: its HTML parser is large.
+      const { guideStepsIn } = await import("./guide-steps");
+      return {
+        guide: {
+          title: titleIn(html) ?? path.basename(request.file),
+          url: pathToFileURL(request.file).href,
+        },
+        step: place.step,
+        steps: guideStepsIn(html),
+      };
+    }
+    return undefined;
+  };
+
   windows.watch(() => {
     tellAll();
   });
@@ -545,6 +606,7 @@ export function serveGuides({
           keepRequest(kept, place, {
             digest,
             draft: draftId,
+            file,
             ...(given.length > 0 ? { files: given } : {}),
             quote,
           });

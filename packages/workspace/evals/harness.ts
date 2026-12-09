@@ -761,6 +761,13 @@ export interface EvalCase {
     chatId: ChatId;
   }) => SessionMessageDataPart.MessageSendDataPart;
   /**
+   * The guide step the prompt's request came from, carried on the prompt as
+   * the app carries it on a message sent from a guide's request (the
+   * guide-step part). Read after `setup`, so it can name a guide file
+   * setup wrote.
+   */
+  guideStep?: () => SessionMessageDataPart.GuideStepDataPart;
+  /**
    * AI requests the app made before the case's first message, written to
    * this computer's request log once the case's chat exists, given its id
    * and own session so a request can be the chat's own, and the earlier
@@ -1339,6 +1346,9 @@ export async function runEvals(
               fromWindow: evalCase.windowPicture !== undefined,
               kind: evalCase.kind ?? "task",
               ...(evalCase.layout ? { layout: evalCase.layout } : {}),
+              ...(evalCase.guideStep
+                ? { guideStep: evalCase.guideStep() }
+                : {}),
               ...(evalCase.messageSend
                 ? { messageSend: evalCase.messageSend }
                 : {}),

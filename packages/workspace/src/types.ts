@@ -23,6 +23,7 @@ import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./machines/page-lifetime";
 import { type BrowserSite } from "./schemas/browser-site";
 import { type ChatId } from "./schemas/chat-id";
+import { type SessionMessageDataPart } from "./schemas/session/message-data-part";
 import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
 import {
   type BrowserTargetId,
@@ -653,6 +654,16 @@ export interface WorkspaceConfig {
     draftId: string;
     messageId: StoreId.Message;
   }) => void;
+  /**
+   * The guide step a draft's request was written by, read as a message
+   * from that draft is written, for the note on it (`data-guideStep`).
+   * Undefined for a draft no guide wrote into, and for one whose words no
+   * longer open with the guide's quote.
+   */
+  guideStepOf?: (sent: {
+    draftId: string;
+    prompt: string;
+  }) => Promise<SessionMessageDataPart.GuideStepDataPart | undefined>;
   /**
    * Paces the model proxy's requests to our own platform under what it
    * admits at once and a minute, shared with the app's other hosted calls.

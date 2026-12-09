@@ -130,6 +130,7 @@ const MARK_OF_PART: Record<
   "data-folderChanges": "folder",
   "data-fromChat": "chats",
   "data-groupLayout": "tabs",
+  "data-guideStep": "note",
   "data-intent": "once",
   "data-jobEvent": "command",
   "data-layoutChanges": "tabs",
@@ -443,6 +444,9 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-messageSend": {
       return named("Send pressed", part.data.subject ?? part.data.to ?? "");
+    }
+    case "data-guideStep": {
+      return named("From a guide", part.data.guide.title);
     }
     case "data-skillMentions": {
       return named("Skills named", someOf(part.data.names));

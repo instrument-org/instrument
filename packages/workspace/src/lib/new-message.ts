@@ -57,6 +57,7 @@ export async function newMessage({
   folders,
   fromChat,
   fromDraft,
+  guideStep,
   layout,
   messageSend,
   modelChoice,
@@ -82,6 +83,8 @@ export async function newMessage({
   fromChat?: SessionMessageDataPart.FromChatDataPart;
   /** The draft this was sent from, by its id; see the message's metadata. */
   fromDraft?: string;
+  /** The guide step the message's request came from; see the guide-step part. */
+  guideStep?: SessionMessageDataPart.GuideStepDataPart;
   /** The tab group the chat works in, as the window read it at the send; see `layoutParts`. */
   layout?: LayoutRead;
   /** The message card the person pressed Send on, for the agent to send; see the message-send part. */
@@ -157,6 +160,19 @@ export async function newMessage({
         sessionId,
       },
       type: "data-messageSend",
+    });
+  }
+
+  if (guideStep) {
+    parts.push({
+      data: guideStep,
+      metadata: {
+        createdAt,
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-guideStep",
     });
   }
 

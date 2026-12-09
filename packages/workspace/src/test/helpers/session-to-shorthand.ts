@@ -277,6 +277,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-messageSend": {
       return `<data-messageSend card="${part.data.card.partId}:${String(part.data.card.fence)}" />`;
     }
+    case "data-guideStep": {
+      return `<data-guideStep step="${part.data.step}" />`;
+    }
     case "data-skillMentions": {
       return `<data-skillMentions>${part.data.names.join(",")}</data-skillMentions>`;
     }

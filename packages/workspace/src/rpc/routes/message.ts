@@ -225,11 +225,23 @@ const create = base
           fromDraft,
           rootDir: context.workspaceConfig.rootDir,
         });
+        // Read before the message is written, while the draft still has
+        // the request a guide wrote into it.
+        const guideStep =
+          fromDraft === undefined
+            ? undefined
+            : await context.workspaceConfig
+                .guideStepOf?.({ draftId: fromDraft, prompt })
+                .catch((error: unknown) => {
+                  context.workspaceConfig.captureException(error);
+                  return undefined;
+                });
         const messageResult = await newMessage({
           asks,
           files: sending.files,
           folders: sending.folders,
           ...(fromDraft ? { fromDraft } : {}),
+          ...(guideStep ? { guideStep } : {}),
           ...(layout ? { layout } : {}),
           ...(messageSend ? { messageSend } : {}),
           modelChoice,

@@ -155,6 +155,18 @@ export const DATA_PART_SAMPLES = {
     told: {},
   },
   signedIn: { waitedFor: "image" },
+  guideStep: {
+    guide: {
+      title: "Compare three pricing plans",
+      url: "file:///Users/sam/Guides/pricing-comparison.html",
+    },
+    step: "compare",
+    steps: [
+      { id: "gather", title: "Gather the plans" },
+      { id: "compare", title: "Make the comparison" },
+      { id: "pick", title: "Pick one" },
+    ],
+  },
   messageSend: {
     body: "Hi Dana,\n\nCould we move the walkthrough to Friday at 10?\n\nThanks,\nSam",
     card: {

@@ -45,6 +45,14 @@ The words write in over `WRITE_IN_MS` (`prompt-editor-write-in.ts`) and the box 
 
 Main then waits for the draft to open with the quote, since the window writes drafts by sending main ops as it does for any typing ([drafts.md](drafts.md)), and keeps the request for the step.
 
+## The note on a sent request
+
+A message sent from a draft a guide's request is in carries a note for the agent (`data-guideStep`, `guide-step-model-text.ts` in the workspace package): the guide's title and `file://` address, which step the request was, and every step with its link, the address with `#step-<id>`. It lets the agent end a reply with a link back to a step, usually the next one once this step's work is done, or this one or an earlier one when the person is stuck, and whether to link at all is the agent's call.
+
+The message route asks the host as it writes the message (`guideStepOf` in `WorkspaceConfig`), and main answers from what it keeps (`guideStepOf`, `page-guides.ts`): the request kept for that draft, the guide file it was written from (the request's `file`), and the steps read from that file on disk (`guideStepsIn`, `guide-steps.ts`), never from the page. A step is a `[data-step]` element, named by its `h2`, and its id is that attribute, which the guide kit makes each step's element id (`step-<id>`), so the anchors the note names are the ones the page has. Main answers nothing while Guides is off, for words the quote was taken off, and for a guide file that is not on this computer or no longer declares the guide.
+
+A link to a place in a file in a reply (`file:///…/guide.html#step-table`) opens the file at that place: the tab already showing the file goes there, which a guide's page hears as a `hashchange` with no reload, and otherwise the file opens in a tab at that place. The kit scrolls to the step a `#step-<id>` names and lights it, on load and at each change. A second press of the same link while the tab is already at that place changes nothing.
+
 ## Where a step stands
 
 Each guide keeps one value in the `guides` synced store, by its id, so progress follows the workspace to its other computers:
@@ -53,7 +61,7 @@ Each guide keeps one value in the `guides` synced store, by its id, so progress 
 { steps: { [step]: { chat?, checked?, request?, sentOrder?, choices?: { [choice]: { chat?, checked?, request?, sentOrder? } } } } }
 ```
 
-`request` is `{ draft, quote, digest, message?, files? }`: the draft the request was written into, the quote it was written under, a digest of the page's words, which tells a second press of a button from another button of the step, the message it was sent as once it was, and the guide's files written into the draft's folder for it, each as `{ name, sha256 }`. A request kept without `files` gave its draft none. Where a step stands is never stored; `stepsOf` reads it from this value, the drafts, and where the window's chat list says each chat stands (`window.guideChatStatuses`), and main tells every open guide its steps whenever any of the three changes (`guide:steps`).
+`request` is `{ draft, quote, digest, file?, message?, files? }`: the draft the request was written into, the quote it was written under, a digest of the page's words, which tells a second press of a button from another button of the step, the guide's file by its path on the computer that wrote the request, for the note on the message it is sent as ([The note on a sent request](#the-note-on-a-sent-request)), the message it was sent as once it was, and the guide's files written into the draft's folder for it, each as `{ name, sha256 }`. A request kept without `files` gave its draft none. Where a step stands is never stored; `stepsOf` reads it from this value, the drafts, and where the window's chat list says each chat stands (`window.guideChatStatuses`), and main tells every open guide its steps whenever any of the three changes (`guide:steps`).
 
 A draft is still a step's request while it opens with the request's quote and has words under it. So:
 

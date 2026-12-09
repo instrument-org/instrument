@@ -42,6 +42,7 @@ export async function startRun(
     files,
     folders,
     fromWindow,
+    guideStep,
     kind,
     layout,
     messageSend,
@@ -60,6 +61,8 @@ export async function startRun(
     folders?: { path: string }[];
     /** Sent from a window of this run, as the composer sends, so the chat may look at it. */
     fromWindow?: boolean;
+    /** The guide step the first message's request came from. */
+    guideStep?: SessionMessageDataPart.GuideStepDataPart;
     kind: "chat" | "task";
     /** The chat's tab group as the first message was sent. */
     layout?: LayoutRead;
@@ -118,6 +121,7 @@ export async function startRun(
     prompt,
     sessionId,
     chatId,
+    ...(guideStep ? { guideStep } : {}),
     ...(layout ? { layout } : {}),
     ...(messageSend ? { messageSend: messageSend({ chatId }) } : {}),
     ...(viewing ? { viewing } : {}),

@@ -51,6 +51,7 @@ export namespace SessionMessageDataPart {
     "fileVersions",
     "fromChat",
     "groupLayout",
+    "guideStep",
     "intent",
     "linkedTabs",
     "turnEndLayout",
@@ -202,6 +203,9 @@ export namespace SessionMessageDataPart {
     // The chat's tab group as the message went: context for the model, and a
     // developer's peek, since the person sees the group itself.
     groupLayout: { author: "any", cadence: "diff", shown: "dev" },
+    // Where a request a guide wrote into the box came from, for the agent to
+    // link back to the guide; the quote card over the words shows the person.
+    guideStep: { author: "person", cadence: "event", shown: "dev" },
     intent: { author: "any", cadence: "event", shown: "dev" },
     // The reason a session woke when a command it left running ended. Like a
     // task's finish in the chat, the reply that follows says what came of it,
@@ -939,6 +943,20 @@ export namespace SessionMessageDataPart {
   });
 
   export type MessageSendDataPart = z.output<typeof MessageSendDataPartSchema>;
+
+  /**
+   * The guide step a message's request came from, as the app read the
+   * guide's file on disk when it was sent: the guide's title and `file://`
+   * address, the step by its id, and every step of the guide in order, each
+   * by its id and title. A step's place in the page is `#step-<id>`.
+   */
+  export const GuideStepDataPartSchema = z.object({
+    guide: z.object({ title: z.string(), url: z.string() }),
+    step: z.string(),
+    steps: z.array(z.object({ id: z.string(), title: z.string() })),
+  });
+
+  export type GuideStepDataPart = z.output<typeof GuideStepDataPartSchema>;
 
   /**
    * Where a project's primary folder is, as a message names it: absent on
@@ -2404,6 +2422,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.fileVersions]: FileVersionsDataPartSchema,
     [NameSchema.enum.fromChat]: FromChatDataPartSchema,
     [NameSchema.enum.groupLayout]: GroupLayoutDataPartSchema,
+    [NameSchema.enum.guideStep]: GuideStepDataPartSchema,
     [NameSchema.enum.intent]: IntentDataPartSchema,
     [NameSchema.enum.linkedTabs]: LinkedTabsDataPartSchema,
     [NameSchema.enum.turnEndLayout]: TurnEndLayoutDataPartSchema,

@@ -154,6 +154,12 @@ export interface GuideRequest {
   digest: string;
   draft: string;
   /**
+   * The guide's file, by its path on the computer that wrote the request,
+   * which the note on the message it is sent as names and reads the steps
+   * from. Absent on a request kept before builds kept it.
+   */
+  file?: string;
+  /**
    * The guide's files written into the draft's folder for it, which are
    * taken back when the request is taken out of the box: each by its name
    * there and the hash of its bytes as written, so one the person changed

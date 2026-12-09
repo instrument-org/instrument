@@ -64,6 +64,7 @@ import { INSTRUMENT_GUIDE_EVALS } from "./instrument-guide";
 import { MAC_PHOTOS_EVALS } from "./mac-photos";
 import { MEMORY_EVALS } from "./memory";
 import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
+import { GUIDE_STEP_LINKS_EVALS } from "./guide-step-links";
 import { MESSAGE_SEND_EVALS } from "./message-send";
 import { CHAT_EVALS } from "./chat";
 import { DISCRETION_EVALS } from "./discretion";
@@ -192,6 +193,7 @@ export const EVALS = [
   ...MAC_APP_LINKS_EVALS,
   ...REPLY_LINKS_EVALS,
   ...REPLY_LINKS_HARD_EVALS,
+  ...GUIDE_STEP_LINKS_EVALS,
   ...REPLY_LANGUAGE_EVALS,
   ...SANDBOXED_PYTHON_EVALS,
   ...SHEET_ROLLOVER_EVALS,

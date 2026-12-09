@@ -358,6 +358,19 @@ export function takeWaiting(
   return taken;
 }
 
+/** The request a guide keeps for a draft and the step or choice it is for, when it keeps one. */
+export function keptForDraft(
+  progress: GuideProgress,
+  draft: string,
+): undefined | { place: GuidePlace; request: GuideRequest } {
+  for (const { kept, place } of keptIn(progress)) {
+    if (kept.request?.draft === draft) {
+      return { place, request: kept.request };
+    }
+  }
+  return undefined;
+}
+
 /** The request a guide keeps for a draft, when it keeps one. */
 export function requestIn(
   progress: GuideProgress,

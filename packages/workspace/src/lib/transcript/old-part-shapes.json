@@ -785,5 +785,22 @@
     },
     "note": "as written on 2026-12-01",
     "reads": "data-turnEndLayout"
+  },
+  {
+    "data": {
+      "guide": {
+        "title": "Compare three pricing plans",
+        "url": "file:///Users/sam/Guides/pricing-comparison.html"
+      },
+      "step": "compare",
+      "steps": [
+        { "id": "gather", "title": "Gather the plans" },
+        { "id": "compare", "title": "Make the comparison" },
+        { "id": "pick", "title": "Pick one" }
+      ]
+    },
+    "note": "as written on 2026-12-09",
+    "reads": "data-guideStep",
+    "type": "data-guideStep"
   }
 ]

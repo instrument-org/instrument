@@ -23,6 +23,7 @@ import { type OpenAsk, pickAskOf } from "./open-ask";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
 import { taskHref } from "./tab-location";
+import { groupLayoutOf } from "./tab-model";
 import { chatHref, groupHref, newChatHref } from "./window-href";
 import {
   useWindowTabs,
@@ -2260,7 +2261,7 @@ describe("what a chat shows on the side the person is working on", () => {
         .get(windowTabsAtom)
         .tabs.filter((tab) => tab.group === GROUP)
         .map((tab) => tab.id);
-    return { before: tabs(), tabs };
+    return { before: tabs(), store: window.store, tabs };
   }
 
   const answerFrom = async (
@@ -2309,6 +2310,53 @@ describe("what a chat shows on the side the person is working on", () => {
     expect(answer).toMatchObject({ behind: false });
     expect(tabs()).toHaveLength(before.length + 1);
   });
+
+  /** The window switched to another group, the chat's group left as it was. */
+  function windowOnAnotherGroup(store: ReturnType<typeof createStore>) {
+    act(() => {
+      store.set(seedAppTabsAtom, {
+        recentlyClosed: [],
+        selectedId: WINDOW_TAB,
+        tabs: [{ id: WINDOW_TAB, pathname: groupHref(OTHER_GROUP) }],
+      });
+    });
+  }
+
+  it.each<[string, WindowTabRequest["action"]]>([
+    ["a file it shows", open],
+    ["a file its reply hands over", { kind: "handOver", path: ITINERARY }],
+  ])(
+    "opens no tab for %s in the group another window shows",
+    async (_label, action) => {
+      const { before, store, tabs } = windowWorkedInOnTheRight();
+      windowOnAnotherGroup(store);
+      spies.shownElsewhere.current = GROUP;
+      expect(await answerFrom(action, "w5")).toEqual({
+        requestId: "w5",
+        unopened: true,
+      });
+      expect(tabs()).toEqual(before);
+    },
+  );
+
+  it.each<[string, WindowTabRequest["action"]]>([
+    ["a file it shows", open],
+    ["a file its reply hands over", { kind: "handOver", path: ITINERARY }],
+  ])(
+    "brings %s up over their tab in a group no window shows, the keyboard staying there",
+    async (_label, action) => {
+      const { before, store, tabs } = windowWorkedInOnTheRight();
+      windowOnAnotherGroup(store);
+      const answer = await answerFrom(action, "w6");
+      expect(answer).toMatchObject({ behind: false });
+      const made = tabs().find((id) => !before.includes(id));
+      expect(made).toBeDefined();
+      expect(groupLayoutOf(store.get(windowTabsAtom), GROUP)).toMatchObject({
+        focused: 1,
+        sides: [{}, { up: made }],
+      });
+    },
+  );
 
   it("leaves a tab of a side made across from the chat behind their tab there", async () => {
     // The chat is up on the left with LEFT_PAGE behind it, which a show

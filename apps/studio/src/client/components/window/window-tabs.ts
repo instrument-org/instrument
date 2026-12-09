@@ -708,7 +708,8 @@ export function useWindowTabs() {
      * A file a chat's reply handed over, beside the chat's tab
      * (`handOverBesideChat`): the group's tab showing it brought up, or a
      * tab of the agent's own, or `unopened` where either would cover a tab
-     * the person opened. Nothing for a chat's tab no group has.
+     * the person opened in a group on screen. Nothing for a chat's tab no
+     * group has.
      */
     handOverBeside: (
       to: string,

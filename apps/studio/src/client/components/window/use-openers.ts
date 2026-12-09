@@ -1597,11 +1597,12 @@ export function useOpeners({
               : `nothing this window can show is at ${target.path}.`,
         };
       }
+      const isOnScreen = await isGroupOnScreen(place.group);
       const opened = windowTabs.openAgentScreenBeside(href, {
         ...(action.behind === true ? { behind: true } : {}),
         chatTab: place.after,
         ...(action.front === true ? { front: true } : {}),
-        isOnScreen: place.group === windowTabs.groupOnScreen,
+        isOnScreen,
         isShown: action.show,
         openedBy: chat,
       });
@@ -1630,12 +1631,13 @@ export function useOpeners({
         return { error: "the chat has no tab here." };
       }
       const href = await hrefOfNamedPath(action.path, chat);
+      const isOnScreen = await isGroupOnScreen(place.group);
       const opened =
         href === undefined
           ? undefined
           : windowTabs.handOverBeside(href, {
               chatTab: place.after,
-              isOnScreen: place.group === windowTabs.groupOnScreen,
+              isOnScreen,
               openedBy: chat,
             });
       if (opened === undefined) {

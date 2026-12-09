@@ -115,16 +115,28 @@ describe("where an agent's open from its chat lands", () => {
       { after: "notes", front: true, kind: "insert", side: 0 },
     ],
     [
-      "A: with a page up over the chat of a group not on screen, behind",
+      "A: with a page up over the chat of a group not on screen, over it",
       windowOf([chatTab, page("notes")], "notes"),
       { ...SHOWN, isOnScreen: false },
+      { after: "notes", front: true, kind: "insert", side: 0 },
+    ],
+    [
+      "A: with a page up over the chat of a group not on screen, a page it opens to work in waits behind the chat",
+      windowOf([chatTab, page("notes")], "notes"),
+      { ...AGENT, isOnScreen: false },
       { after: "chat", front: false, kind: "insert", side: 0 },
     ],
     [
       "A: with a page up over the chat, a file handed over opens nowhere",
       windowOf([chatTab, page("notes")], "notes"),
-      { ...SHOWN, isHandedOver: true, isOnScreen: false },
+      { ...SHOWN, isHandedOver: true },
       { kind: "none" },
+    ],
+    [
+      "A: with a page up over the chat of a group not on screen, a file handed over comes up over it",
+      windowOf([chatTab, page("notes")], "notes"),
+      { ...SHOWN, isHandedOver: true, isOnScreen: false },
+      { after: "notes", front: true, kind: "insert", side: 0 },
     ],
     [
       "A: with its own page up over the chat, a file handed over comes up over it",
@@ -244,10 +256,22 @@ describe("where an agent's open from its chat lands", () => {
       { after: "b", front: true, kind: "insert", side: 1 },
     ],
     [
-      "B: with the keyboard in the right side of a group not on screen, behind",
+      "B: with the keyboard in the right side of a group not on screen, in front",
       windowOf([chatTab, page("a", 1), page("b", 1)], "b", "chat"),
       { ...SHOWN, isOnScreen: false },
-      { after: "b", front: false, kind: "insert", side: 1 },
+      { after: "b", front: true, kind: "insert", side: 1 },
+    ],
+    [
+      "B: with the keyboard in the right side of a group not on screen, a page it opens to work in waits behind",
+      windowOf([chatTab, page("mine", 1, CHAT)], "mine", "chat"),
+      { ...AGENT, isOnScreen: false },
+      { after: "mine", front: false, kind: "insert", side: 1 },
+    ],
+    [
+      "B: a file handed over comes up over the person's tab up there in a group not on screen",
+      windowOf([chatTab, page("a", 1)], "chat", "a"),
+      { ...SHOWN, isHandedOver: true, isOnScreen: false },
+      { after: "a", front: true, kind: "insert", side: 1 },
     ],
     [
       "B: with the keyboard in the right side, what it shows after its last page opens nowhere",
@@ -1029,25 +1053,27 @@ describe("a file a reply handed over, opened as the turn ends", () => {
     ]);
   });
 
-  it.each<[string, string, string, boolean]>([
-    ["the keyboard in the chat", "chat", "other", true],
-    ["the group on no window's screen", "chat", "other", false],
-  ])(
-    "opens no tab over a tab the person opened, with %s",
-    (_label, keyboard, beside, isOnScreen) => {
-      const state = windowOf(
-        [chatTab, onRight(page("other"))],
-        keyboard,
-        beside,
-      );
-      expect(hand(state, isOnScreen)).toEqual({
-        front: false,
-        id: undefined,
-        isNew: false,
-        state,
-      });
-    },
-  );
+  it("opens no tab over a tab the person opened", () => {
+    const state = windowOf([chatTab, onRight(page("other"))], "chat", "other");
+    expect(hand(state)).toEqual({
+      front: false,
+      id: undefined,
+      isNew: false,
+      state,
+    });
+  });
+
+  it("opens in front over a tab the person opened in a group no window has on screen, the keyboard staying in the chat", () => {
+    const opened = hand(
+      windowOf([chatTab, onRight(page("other"))], "chat", "other"),
+      false,
+    );
+    expect(opened).toMatchObject({ front: true, id: "handed", isNew: true });
+    expect(groupLayoutOf(opened.state, G)).toMatchObject({
+      focused: 0,
+      sides: [{ up: "chat" }, { up: "handed" }],
+    });
+  });
 
   it("leaves a tab already showing it behind a tab the person opened", () => {
     const mine = onRight({ ...screenAt(REPORT), id: "mine" });
@@ -1062,6 +1088,16 @@ describe("a file a reply handed over, opened as the turn ends", () => {
       isNew: false,
       state,
     });
+  });
+
+  it("brings up a tab already showing it over a tab the person opened in a group no window has on screen", () => {
+    const mine = onRight({ ...screenAt(REPORT), id: "mine" });
+    const opened = hand(
+      windowOf([chatTab, mine, onRight(page("other"))], "chat", "other"),
+      false,
+    );
+    expect(opened).toMatchObject({ front: true, id: "mine", isNew: false });
+    expect(groupLayoutOf(opened.state, G).sides[1]?.up).toBe("mine");
   });
 
   it("answers the tab already up showing it", () => {

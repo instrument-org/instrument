@@ -20,18 +20,31 @@ import { sessionOfChat } from "./record-folders";
 export async function chatModelURI(
   chatId: ChatId,
 ): Promise<AIGatewayModelURI.Type | undefined> {
+  const read = await readChatModelURI(chatId);
+  return read.isOk() ? read.value : undefined;
+}
+
+/**
+ * The chat's model as `chatModelURI` reads it, but a chat whose session or
+ * settings could not be read is that failure rather than no model, for a
+ * reader that says which.
+ */
+export function readChatModelURI(
+  chatId: ChatId,
+): ResultAsync<
+  AIGatewayModelURI.Type | undefined,
+  TypedError.NotFound | TypedError.Parse | TypedError.Storage
+> {
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
-    return undefined;
+    return errAsync(
+      new TypedError.NotFound(`Chat ${chatId} has no session of its own`),
+    );
   }
-  const settings = await ChatReads.settings({ chatId, sessionId });
-  if (settings.isErr()) {
-    return undefined;
-  }
-  const parsed = AIGatewayModelURI.Schema.safeParse(
-    settings.value.model?.value,
-  );
-  return parsed.success ? parsed.data : undefined;
+  return ChatReads.settings({ chatId, sessionId }).map((settings) => {
+    const parsed = AIGatewayModelURI.Schema.safeParse(settings.model?.value);
+    return parsed.success ? parsed.data : undefined;
+  });
 }
 
 /** What the person chose for the chat's model, or nothing for its defaults. */

@@ -1,4 +1,5 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { ResultAsync } from "neverthrow";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,7 +19,7 @@ import {
   readBackgroundProcess,
   startBackgroundRun,
 } from "../background-processes";
-import { chatModelURI, setChatModel } from "../chat-settings";
+import { readChatModelURI, setChatModel } from "../chat-settings";
 import { jobEventModelNote } from "../../model-text/notes/job-event-model-text";
 import { sessionOfChat } from "../record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -37,7 +38,7 @@ vi.mock(import("./activity"), async (importOriginal) => ({
 // open to read the chat in that gap.
 vi.mock(import("../chat-settings"), async (importOriginal) => {
   const original = await importOriginal();
-  return { ...original, chatModelURI: vi.fn(original.chatModelURI) };
+  return { ...original, readChatModelURI: vi.fn(original.readChatModelURI) };
 });
 
 // The chat's model is looked up to start the turn a wake writes; the turn
@@ -350,19 +351,24 @@ describe("a chat with a command's wake on its way", () => {
   // looked up and the wake has not started.
   it("reads as at work while the chat's model is looked up for the wake", async () => {
     const owner = await chat();
-    const { chatModelURI: lookUp } =
+    const { readChatModelURI: lookUp } =
       await vi.importActual<typeof import("../chat-settings")>(
         "../chat-settings",
       );
     let found = () => {};
     const lookedUp = new Promise<void>((resolve) => {
-      vi.mocked(chatModelURI).mockImplementationOnce(async (chatId) => {
-        resolve();
-        await new Promise<void>((resume) => {
-          found = resume;
-        });
-        return lookUp(chatId);
-      });
+      vi.mocked(readChatModelURI).mockImplementationOnce(
+        (chatId) =>
+          new ResultAsync(
+            (async () => {
+              resolve();
+              await new Promise<void>((resume) => {
+                found = resume;
+              });
+              return lookUp(chatId);
+            })(),
+          ),
+      );
     });
     vi.mocked(isWorking).mockReturnValue(true);
     promote(owner, "pnpm build").exit(0);

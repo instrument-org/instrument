@@ -11,6 +11,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
+import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { setChatModel } from "../chat-settings";
 import { recordAsk } from "./asks";
 import { ChatReads } from "../chat-reads";
@@ -572,6 +573,67 @@ describe("a wake whose chat's model cannot be found", () => {
         .at(-1)
         ?.parts.map((part) => part.type),
     ).toEqual(["data-permissionAnswer"]);
+  });
+});
+
+describe("a wake whose chat's settings name no model", () => {
+  // The chat's session already ran on a model, so the wake runs on that one
+  // rather than ending the chat on "The chat has no model chosen".
+  it("starts the turn on the model the session's last reply ran on", async () => {
+    const chatId = await chatFor(StoreId.newSessionId());
+    const sessionId = sessionOfChat(chatId);
+    if (!sessionId) {
+      throw new Error("expected the chat's session");
+    }
+    const ranOn = createMockAIGatewayModel({ canonicalId: "ran-on" });
+    const reply = StoreId.newMessageId();
+    const written = await ChatWrites.saveMessageWithParts(
+      {
+        id: reply,
+        metadata: {
+          aiGatewayModel: ranOn,
+          createdAt: new Date(),
+          finishReason: "stop",
+          modelId: "glm-5.3-flash",
+          providerId: "openrouter",
+          sessionId,
+        },
+        parts: [
+          {
+            metadata: {
+              createdAt: new Date(),
+              id: StoreId.newPartId(),
+              messageId: reply,
+              sessionId,
+            },
+            text: "Which folder should I look in?",
+            type: "text",
+          },
+        ],
+        role: "assistant",
+      },
+      chatId,
+    );
+    written._unsafeUnwrap();
+    vi.mocked(fetchModel).mockImplementation(() =>
+      Promise.resolve({ ok: true, value: {} } as never),
+    );
+    const sentBefore = sent.length;
+
+    await wakeAskers(
+      {
+        data: { answer: "allowed", kind: "folder", target: "/Users/me/Pantry" },
+        type: "data-permissionAnswer",
+      },
+      workspaceRef,
+      chatId,
+      [sessionId],
+    );
+
+    expect(vi.mocked(fetchModel).mock.lastCall?.[0].modelURI).toBe(ranOn.uri);
+    expect(
+      sent.slice(sentBefore).map((event) => (event as { type: string }).type),
+    ).toEqual(["addMessage"]);
   });
 });
 

@@ -10,7 +10,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
-import { chatModelURI } from "../chat-settings";
+import { readChatModelURI } from "../chat-settings";
 import { classifyProviderError } from "../classify-provider-error";
 import { describeErrorCause } from "../describe-error-cause";
 import { recordChanged } from "../record-changes";
@@ -332,7 +332,7 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
   }
   const release = countOnItsWay(chatId);
   try {
-    const modelURI = await chatModelURI(chatId);
+    const modelRead = await readChatModelURI(chatId);
     await wake.beforeNote?.(part);
     const message = await saveNote(chatId, sessionId, part, {
       withLayout: true,
@@ -341,7 +341,9 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     // still leaves the news in the conversation, where the user's next
     // message, or Try again on the failure written after it, carries it to
     // the agent.
-    const model = await wakeModel(modelURI).catch(async (error: unknown) => {
+    const model = await wakeModel(
+      await wakeModelURI(chatId, sessionId, modelRead),
+    ).catch(async (error: unknown) => {
       await saveFailedTurn(chatId, sessionId, error);
       throw error;
     });
@@ -462,15 +464,79 @@ async function saveFailedTurn(
 }
 
 /**
+ * The model a wake runs the session's turn on: the chat's `model` setting,
+ * read again after each wait in `WAKE_MODEL_RETRY_DELAYS_MS` while the read
+ * fails, and where the setting names none, the model the session's newest
+ * reply ran on. A failed read and a chat that never had a model each say
+ * so, rather than both reading as no model chosen.
+ */
+async function wakeModelURI(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  first: Awaited<ReturnType<typeof readChatModelURI>>,
+): Promise<
+  { error: Error; ok: false } | { modelURI: AIGatewayModelURI.Type; ok: true }
+> {
+  let read = first;
+  for (const delayMs of WAKE_MODEL_RETRY_DELAYS_MS) {
+    if (read.isOk()) {
+      break;
+    }
+    await sleep(delayMs);
+    read = await readChatModelURI(chatId);
+  }
+  if (read.isErr()) {
+    return {
+      error: new Error(
+        `Couldn’t read this chat’s model: ${read.error.message}`,
+        { cause: read.error },
+      ),
+      ok: false,
+    };
+  }
+  if (read.value) {
+    return { modelURI: read.value, ok: true };
+  }
+  const ranOn = await lastModelOf(chatId, sessionId);
+  if (!ranOn) {
+    return { error: new Error("The chat has no model chosen"), ok: false };
+  }
+  getWorkspaceConfig().captureException(
+    new Error(
+      `Chat ${chatId} read no model setting at a wake, though its session ran on one; woke it on that model`,
+    ),
+  );
+  return { modelURI: ranOn, ok: true };
+}
+
+/** The model the session's newest reply ran on, if any reply recorded one. */
+async function lastModelOf(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<AIGatewayModelURI.Type | undefined> {
+  const history = await ChatReads.history({ chatId, sessionId });
+  if (history.isErr()) {
+    return undefined;
+  }
+  for (const message of history.value.toReversed()) {
+    if (message.role === "assistant" && message.metadata.aiGatewayModel) {
+      return message.metadata.aiGatewayModel.uri;
+    }
+  }
+  return undefined;
+}
+
+/**
  * The chat's model, asked for again after each wait in
  * `WAKE_MODEL_RETRY_DELAYS_MS` while the lookup fails, since a provider's
  * catalog can leave a model out for a moment and list it again. Throws at
- * once for a chat with no model it can read.
+ * once for a chat whose model `wakeModelURI` could not settle.
  */
-async function wakeModel(modelURI: AIGatewayModelURI.Type | undefined) {
-  if (!modelURI) {
-    throw new Error("The chat has no model chosen");
+async function wakeModel(settled: Awaited<ReturnType<typeof wakeModelURI>>) {
+  if (!settled.ok) {
+    throw settled.error;
   }
+  const { modelURI } = settled;
   const workspaceConfig = getWorkspaceConfig();
   const lookUp = () =>
     fetchModel({

@@ -37,7 +37,7 @@ export function ModelRow({
       htmlFor={id}
     >
       <RadioGroupItem
-        className="size-5 border-gray-400 data-[state=checked]:border-brand-600 dark:data-[state=checked]:border-brand-400 data-[state=checked]:[&_svg]:size-2.5 data-[state=checked]:[&_svg]:fill-brand-600 dark:data-[state=checked]:[&_svg]:fill-brand-400"
+        className="size-5 border-gray-400 data-[state=checked]:border-brand-600 dark:data-[state=checked]:border-brand-400 data-[state=checked]:[&_svg]:fill-brand-600 dark:data-[state=checked]:[&_svg]:fill-brand-400"
         id={id}
         value={value}
       />

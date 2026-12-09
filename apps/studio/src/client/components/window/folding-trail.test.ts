@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fitTrail } from "./folding-trail";
 
 // Five folders, each a 16px mark, a 4px gap and a 100px name, 10px between
-// parts: 600px whole.
+// parts: 640px whole.
 const sizes = Array.from({ length: 5 }, () => ({
   gap: 4,
   markOnly: 16,
@@ -13,6 +13,7 @@ const fitAt = (width: number) =>
   fitTrail(sizes, {
     floor: 40,
     hasMark: sizes.map(() => true),
+    parentFloor: 60,
     reserve: 0,
     separator: 10,
     width,
@@ -25,14 +26,15 @@ const fitAt = (width: number) =>
 describe("fitTrail", () => {
   it.each([
     [700, "whole, whole, whole, whole, whole"],
-    // Names shorten together before anything folds.
-    [500, "cut 65, cut 65, cut 65, cut 65, whole"],
-    // The folders between the first and the parent fold at once.
-    [370, "cut 69, folded, folded, cut 69, whole"],
+    // Whole folders fold one at a time from the first's side, none cut.
+    [600, "whole, folded, whole, whole, whole"],
+    [500, "whole, folded, folded, whole, whole"],
     // Then the first.
+    [420, "folded, folded, folded, whole, whole"],
+    // Then the parent is cut, down to its floor.
     [300, "folded, folded, folded, cut 72, whole"],
-    // Then the parent, and last of all the last name is cut.
-    [230, "folded, folded, folded, folded, whole"],
+    // Then it folds, and last of all the last name is cut.
+    [250, "folded, folded, folded, folded, whole"],
     // Never narrower than its floor: past that, the head goes off the start.
     [150, "folded, folded, folded, folded, cut 40"],
   ])("at %ipx: %s", (width, expected) => {
@@ -43,6 +45,7 @@ describe("fitTrail", () => {
     const fits = fitTrail(sizes, {
       floor: 40,
       hasMark: [false, true, true, true, true],
+      parentFloor: 60,
       reserve: 0,
       separator: 10,
       width: 150,
@@ -55,11 +58,12 @@ describe("fitTrail", () => {
   const unmarked = sizes.map(() => ({ gap: 0, markOnly: 8, name: 100 }));
   it.each([
     [600, "whole, whole, whole, whole, whole"],
-    [400, "cut 55, cut 55, cut 55, cut 55, whole"],
-    // The middle folds into one ···, which costs a separator less per fold.
-    [300, "cut 63, folded, folded, cut 63, whole"],
+    // Each fold joins the one ···, which costs a separator less per fold.
+    [500, "whole, folded, whole, whole, whole"],
+    [400, "whole, folded, folded, whole, whole"],
+    [300, "folded, folded, folded, whole, whole"],
     [230, "folded, folded, folded, cut 74, whole"],
-    [150, "folded, folded, folded, folded, whole"],
+    [180, "folded, folded, folded, folded, whole"],
     [100, "folded, folded, folded, folded, cut 62"],
   ])("with no marks, at %ipx: %s", (width, expected) => {
     expect(
@@ -67,6 +71,7 @@ describe("fitTrail", () => {
         ellipsis: 20,
         floor: 40,
         hasMark: unmarked.map(() => false),
+        parentFloor: 60,
         reserve: 0,
         separator: 10,
         width,

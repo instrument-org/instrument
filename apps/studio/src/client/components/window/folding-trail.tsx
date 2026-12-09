@@ -66,30 +66,6 @@ function shareWidths(
   return at(low);
 }
 
-/**
- * The order parts fold to their marks in, the way the Finder's path bar
- * gives them up: every folder between the first and the one before the last
- * at once, then the first, then the one before the last. The last never
- * folds; its name is cut in its middle once everything else is a mark.
- */
-function foldStages(count: number) {
-  const middle = Array.from(
-    { length: Math.max(0, count - 3) },
-    (_, index) => index + 1,
-  );
-  const stages: number[][] = [[]];
-  if (middle.length > 0) {
-    stages.push(middle);
-  }
-  if (count >= 3) {
-    stages.push([...middle, 0]);
-  }
-  if (count >= 2) {
-    stages.push(Array.from({ length: count - 1 }, (_, index) => index));
-  }
-  return stages;
-}
-
 /** What a trail's parts are measured with, beyond each part's own size. */
 type TrailMeasure = {
   /** The width of the ··· a run of folded parts with no mark shows, or none, when such a part never folds. */
@@ -142,10 +118,14 @@ function trailWidth(
 }
 
 /**
- * How each part is shown in `width` pixels: names shortened first, longest
- * first, then folded stage by stage, then the last name cut. A part folds to
- * its mark, and with no mark into a ··· it shares with the folded parts
- * beside it, or, with no `ellipsis` to measure that by, never folds.
+ * How each part is shown in `width` pixels, the way the Finder's path bar
+ * gives way: whole folders fold one at a time, from the one after the first
+ * toward the file, then the first; then the parent is cut, down to
+ * `parentFloor`, and folds; and last of all the last name is cut. A part
+ * that can fold is never cut before it folds, other than the parent, so the
+ * trail never shows a row of stubs. A part folds to its mark, and with no
+ * mark into a ··· it shares with the folded parts beside it, or, with no
+ * `ellipsis` to measure that by, never folds and is cut instead.
  */
 export function fitTrail(
   sizes: PartSize[],
@@ -153,25 +133,37 @@ export function fitTrail(
     ellipsis,
     floor,
     hasMark,
+    parentFloor,
     reserve,
     separator,
     width,
   }: TrailMeasure & {
     /** The narrowest a name is cut to before its part folds. */
     floor: number;
+    /** The narrowest the parent's name is cut to before it folds. */
+    parentFloor: number;
     reserve: number;
     width: number;
   },
 ): PartFit[] {
   const count = sizes.length;
   const last = count - 1;
+  const parent = last - 1;
   const room = width - reserve;
   const measure = { ellipsis, hasMark, separator };
   const folds = (index: number) =>
     hasMark[index] === true || ellipsis !== undefined;
   const nameless: PartFit = { kind: "cut", width: 0 };
-  for (const stage of foldStages(count)) {
-    const folded = new Set(stage.filter(folds));
+  const lastName = sizes[last]?.name ?? 0;
+  /**
+   * The fit with the parts in `folded` folded and the last name whole, the
+   * parts `floorOf` gives a floor to sharing what room is left, longest
+   * first, and every other part whole; `undefined` when it does not fit.
+   */
+  const fitWith = (
+    folded: Set<number>,
+    floorOf: (index: number) => number | undefined,
+  ): PartFit[] | undefined => {
     // Everything but the names: marks, gaps, separators and the ···.
     const fixed = trailWidth(
       sizes,
@@ -180,30 +172,66 @@ export function fitTrail(
       ),
       measure,
     );
-    const lastName = sizes[last]?.name ?? 0;
-    const shrinking = sizes
-      .map((size, index) => ({ index, size }))
+    const open = sizes
+      .map((size, index) => ({ floor: floorOf(index), index, size }))
       .filter(({ index }) => index !== last && !folded.has(index));
+    const whole = open
+      .filter((part) => part.floor === undefined)
+      .reduce((total, { size }) => total + size.name, 0);
+    const shrinking = open.filter((part) => part.floor !== undefined);
     const shared = shareWidths(
       shrinking.map(({ size }) => size.name),
-      shrinking.map(({ size }) => Math.min(size.name, floor)),
-      room - fixed - lastName,
+      shrinking.map((part) => Math.min(part.size.name, part.floor ?? 0)),
+      room - fixed - whole - lastName,
     );
-    if (shared) {
-      const fits: PartFit[] = sizes.map((_, index) =>
-        folded.has(index) ? { kind: "folded" } : { kind: "whole" },
-      );
-      shrinking.forEach(({ index, size }, at) => {
-        const given = shared[at] ?? size.name;
-        if (given < size.name) {
-          fits[index] = { kind: "cut", width: given };
-        }
-      });
+    if (!shared) {
+      return undefined;
+    }
+    const fits: PartFit[] = sizes.map((_, index) =>
+      folded.has(index) ? { kind: "folded" } : { kind: "whole" },
+    );
+    shrinking.forEach(({ index, size }, at) => {
+      const given = shared[at] ?? size.name;
+      if (given < size.name) {
+        fits[index] = { kind: "cut", width: given };
+      }
+    });
+    return fits;
+  };
+  // A part that cannot fold is cut, down to the floor, whenever room runs short.
+  const unfoldingCut = (index: number) => (folds(index) ? undefined : floor);
+  const order = [
+    ...Array.from({ length: Math.max(0, parent - 1) }, (_, at) => at + 1),
+    ...(parent > 0 ? [0] : []),
+  ].filter(folds);
+  const folded = new Set<number>();
+  const stages = [new Set(folded)];
+  for (const index of order) {
+    folded.add(index);
+    stages.push(new Set(folded));
+  }
+  for (const stage of stages) {
+    const fits = fitWith(stage, unfoldingCut);
+    if (fits) {
       return fits;
     }
   }
+  if (parent >= 0) {
+    const parentCut = fitWith(folded, (index) =>
+      index === parent && folds(index) ? parentFloor : unfoldingCut(index),
+    );
+    if (parentCut) {
+      return parentCut;
+    }
+    if (folds(parent)) {
+      folded.add(parent);
+      const fits = fitWith(folded, unfoldingCut);
+      if (fits) {
+        return fits;
+      }
+    }
+  }
   // Everything that folds has folded: the last name takes what is left.
-  const folded = new Set(foldStages(count).at(-1)?.filter(folds));
   const others = trailWidth(
     sizes,
     sizes.map((size, index): PartFit => {
@@ -282,10 +310,10 @@ const ELLIPSIS = "···";
 
 /**
  * A trail of names on one line, a path or the parts of a place, that gives
- * way the way a folder window's path bar does as its box narrows: the names
- * shorten first, cut in their middles, longest first; then every folder
- * between the first and the one before the last folds at once, then the
- * first, then the one before the last; and last of all the last name is cut.
+ * way the way a folder window's path bar does as its box narrows
+ * (`fitTrail`): whole folders fold one at a time from the first's side
+ * toward the last, then the first; then the one before the last is cut in
+ * its middle and folds; and last of all the last name is cut.
  * A part with a mark folds to it, so the marks still count the folders; with
  * `foldsUnmarked`, the parts with none fold together into one ···. Pointing
  * at a part shows its whole name in place, growing out of its mark or its
@@ -347,6 +375,7 @@ export function FoldingTrail({
       ellipsis: number | undefined;
       floor: number;
       hasMark: boolean[];
+      parentFloor: number;
       separator: number;
       sizes: PartSize[];
       width: number;
@@ -404,6 +433,9 @@ export function FoldingTrail({
         // About four letters and the ellipsis: shorter than that, a cut
         // name says less than the folder's mark does.
         floor: fontSize * 4,
+        // About a dozen letters: the parent is cut only while it still
+        // reads as the name of its folder.
+        parentFloor: fontSize * 6,
         hasMark,
         separator: separatorWidth,
         sizes,

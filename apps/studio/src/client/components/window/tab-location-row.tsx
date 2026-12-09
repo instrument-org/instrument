@@ -565,11 +565,13 @@ function Field({
       </>
     );
   }
-  // Set in words, the place starts at the app it is in, by its name, which
-  // goes to the app's index as the chip does.
-  const appWords = isWords && chip ? 1 : 0;
+  const isPath = location.kind === "file" || location.kind === "folder";
+  // Set in words, one of the app's pages starts at the app it is in, by its
+  // name, which goes to the app's index as the chip does. A path starts at
+  // its place: Files' folder before it is the press to Files' index.
+  const appWords = isWords && chip && !isPath ? 1 : 0;
   const words =
-    isWords && chip ? [{ label: appName(chip) }, ...crumbs] : crumbs;
+    appWords === 1 && chip ? [{ label: appName(chip) }, ...crumbs] : crumbs;
   const last = words.length - 1;
   // Where the chip or the app's name leads, the location's own mark moves
   // beside its name, so two marks never sit side by side.
@@ -670,11 +672,10 @@ function Field({
       part
     );
   };
-  const isPath = location.kind === "file" || location.kind === "folder";
   return (
     <>
       {isWords && chip ? (
-        <WordsMark app={chip} />
+        <WordsMark app={chip} {...(isPath ? { onPress: toAppIndex } : {})} />
       ) : chip ? (
         <FieldChip app={chip} nameFolds {...(onVisit ? { onVisit } : {})} />
       ) : (
@@ -813,12 +814,33 @@ function FieldChip({
 /**
  * The mark that leads where you are set in words: Files' own folder for a
  * path on the computer, and the page's own mark for one of the app's pages.
+ * With `onPress`, it goes to the app's index.
  */
-function WordsMark({ app }: { app: BuiltInApp }) {
-  return app === "files" ? (
-    <FileSystemFolderGlyph className="h-3.5 w-auto shrink-0" />
+function WordsMark({
+  app,
+  onPress,
+}: {
+  app: BuiltInApp;
+  onPress?: (() => void) | undefined;
+}) {
+  const mark =
+    app === "files" ? (
+      <FileSystemFolderGlyph className="h-3.5 w-auto shrink-0" />
+    ) : (
+      <AppMark app={app} className="size-4 text-muted-foreground" />
+    );
+  return onPress ? (
+    <button
+      aria-label={appName(app)}
+      className="-mx-1 flex shrink-0 cursor-default items-center rounded px-1 py-1 hover:bg-foreground/8"
+      data-app-chip={app}
+      onClick={onPress}
+      type="button"
+    >
+      {mark}
+    </button>
   ) : (
-    <AppMark app={app} className="size-4 text-muted-foreground" />
+    mark
   );
 }
 

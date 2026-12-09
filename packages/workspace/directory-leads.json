@@ -8337,15 +8337,18 @@
   {
     "lead": "Heptabase",
     "domain": "heptabase.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: CLI through the desktop app + hosted MCP.",
     "evidence": [
-      "https://support.heptabase.com/en/articles/14715462-heptabase-cli"
+      "https://support.heptabase.com/en/articles/12679581-how-to-use-heptabase-mcp",
+      "https://app.heptabase.com/"
     ],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No rating count pulled.",
-    "date": "2026-12-09"
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize https://api.heptabase.com/mcp 401 with resource_metadata; AS api.heptabase.com (OpenID config); DCR loopback 201. Needs Pro, Premium or Premium+ or a trial.",
+    "date": "2026-12-09",
+    "slug": "heptabase",
+    "appStoreId": "6445801508"
   },
   {
     "lead": "Reflect",
@@ -8534,15 +8537,18 @@
   {
     "lead": "TextExpander",
     "domain": "textexpander.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: hosted MCP.",
     "evidence": [
-      "https://textexpander.com/learn/textexpander-ai-feature-overview-and-faqs/textexpander-mcp-server-getting-started-guide"
+      "https://textexpander.com/learn/textexpander-ai-feature-overview-and-faqs/textexpander-mcp-server-getting-started-guide",
+      "https://app.textexpander.com/"
     ],
     "evidenceKind": "fetched",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No count pulled.",
-    "date": "2026-12-09"
+    "note": "probed 2026-12-09: initialize https://mcp.textexpander.com/mcp 401 with resource_metadata; AS mcp.textexpander.com; DCR loopback 201.",
+    "date": "2026-12-09",
+    "slug": "textexpander",
+    "appStoreId": "6805960547"
   },
   {
     "lead": "Amie",
@@ -9455,13 +9461,19 @@
   {
     "lead": "Dayforce",
     "domain": "dayforce.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
-    "evidence": ["https://www.dayforce.com"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 525k ratings; Business #60 free. Same kind as Workday; Not fetched by the sweep.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.dayforcehcm.com/mydayforce/login.aspx",
+      "https://www.dayforce.com/",
+      "https://help.dayforce.com/r/documents/Employee-Guide/Access-Your-Year-End-Tax-Forms"
+    ],
+    "evidenceKind": "fetched",
+    "note": "dayforcehcm.com/mydayforce/login.aspx returns 200 with the real sign-in (company ID, user name, password); employee features from the Dayforce help portal.",
+    "date": "2026-12-09",
+    "slug": "dayforce",
+    "appStoreId": "456073226"
   },
   {
     "lead": "UKG Pro",
@@ -9477,105 +9489,142 @@
   {
     "lead": "SAP Concur",
     "domain": "concur.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
-    "evidence": ["https://www.concur.com"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 1,131,758 ratings; Business #85 free. A 11-30 batch note mentions Concur; no row and no ledger lead now; Not fetched by the sweep.",
-    "date": "2026-12-09"
+    "evidence": ["https://www.concursolutions.com/", "https://www.concur.com/"],
+    "evidenceKind": "fetched",
+    "note": "concursolutions.com returns 200 with the real 'Sign in to Concur' page (username, email or SSO code); employee features from concur.com. Employer-provided like ADP; company sign-in is often SSO.",
+    "date": "2026-12-09",
+    "slug": "sap-concur",
+    "appStoreId": "335023774"
   },
   {
     "lead": "Bandcamp",
     "domain": "bandcamp.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
-    "evidence": ["https://bandcamp.com/login"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 38,294 ratings. Collection and purchases; Not fetched by the sweep.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://bandcamp.com/login",
+      "https://bandcamp.com/fans",
+      "https://get.bandcamp.help/hc/en-us/articles/23020707010199-Where-do-I-download-my-purchase",
+      "https://get.bandcamp.help/hc/en-us/articles/23020724942359-How-do-I-edit-my-Fan-Page"
+    ],
+    "evidenceKind": "fetched",
+    "note": "bandcamp.com/login returns 200 with the real sign-in page; collection, wishlist, following and purchases from Bandcamp's fan page and help center.",
+    "date": "2026-12-09",
+    "slug": "bandcamp",
+    "appStoreId": "706408639"
   },
   {
     "lead": "Kobo",
     "domain": "kobo.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "appStoreId": "301259483",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
     "evidence": [
-      "https://apps.apple.com/us/app/kobo-books-audiobooks/id301259483"
+      "https://www.kobo.com/us/en/account/signin",
+      "https://help.kobo.com/hc/en-us",
+      "https://help.kobo.com/hc/en-us/articles/360017593374-View-items-in-your-Wishlist-on-Kobo-com",
+      "https://help.kobo.com/hc/en-us/articles/360018811754-Add-Kobo-Plus-titles-from-kobo-com"
     ],
     "evidenceKind": "fetched",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 27,932 ratings. kobo.com answered curl with a challenge page; Sign-in page not checked; the page is the App Store listing.",
-    "date": "2026-12-09"
+    "note": "kobo.com answers curl with a 'Challenged' page (403) and headless Chrome with an error page; My Books, Wishlist and My Subscriptions from help.kobo.com.",
+    "date": "2026-12-09",
+    "slug": "kobo"
   },
   {
     "lead": "Food Lion",
     "domain": "foodlion.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
-    "evidence": ["https://www.foodlion.com"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 157k ratings; Shopping #68 free. Not fetched by the sweep.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://foodlion.com/account/signin",
+      "https://foodlion.com/mvp-program",
+      "https://foodlion.com/pages/mobile-app"
+    ],
+    "evidenceKind": "fetched",
+    "note": "foodlion.com answers curl and headless Chrome with a DataDome challenge (403); MVP coupons, Shop & Earn, To Go and lists from its MVP and app pages read through search.",
+    "date": "2026-12-09",
+    "slug": "food-lion",
+    "appStoreId": "1191337971"
   },
   {
     "lead": "Bass Pro Shops",
     "domain": "basspro.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "appStoreId": "579875139",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
-    "evidence": ["https://apps.apple.com/us/app/bass-pro-shops/id579875139"],
+    "evidence": [
+      "https://www.basspro.com/shop/AjaxLogonForm",
+      "https://help.basspro.com/shipping-b7c5a969/how-do-i-check-my-order-status-or-track-my-package-3f034492",
+      "https://help.basspro.com/club-mastercard-outdoor-rewards-loyalty-programs-5a99132c/how-do-i-view-my-club-points-7a74b30b",
+      "https://www.basspro.com/shop/en/ManageClubAccount"
+    ],
     "evidenceKind": "fetched",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 50k ratings; Shopping #100 free. Sign-in page not checked; the page is the App Store listing.",
-    "date": "2026-12-09"
+    "note": "basspro.com answers curl and headless Chrome with Akamai Access Denied (403); account contents from help.basspro.com articles read through search.",
+    "date": "2026-12-09",
+    "slug": "bass-pro-shops"
   },
   {
     "lead": "CheapOair",
     "domain": "cheapoair.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
-    "evidence": ["https://www.cheapoair.com"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 283,836 ratings; Travel #99 free. Not fetched by the sweep.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.cheapoair.com/profiles/#/sign-in",
+      "https://m.cheapoair.com/mytrips",
+      "https://www.cheapoair.com/rewards?tag=rewards"
+    ],
+    "evidenceKind": "fetched",
+    "note": "cheapoair.com answers curl with Akamai Access Denied (403); headless Chrome got a full page. My Trips and rewards from its own pages read through search; the loyalty program now appears as ClubMiles.",
+    "date": "2026-12-09",
+    "slug": "cheapoair",
+    "appStoreId": "436858222"
   },
   {
     "lead": "Copart",
     "domain": "copart.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "held:refuses-browser",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
     "evidence": ["https://www.copart.com"],
     "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 192,526 ratings; Business #94 free. Cars category; Not fetched by the sweep.",
+    "note": "Its pages returned a blank bot-check page to the in-app browser on 2026-12-09 (Imperva).",
     "date": "2026-12-09"
   },
   {
     "lead": "Free People",
     "domain": "freepeople.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "held:refuses-browser",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
     "evidence": ["https://www.freepeople.com"],
     "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 311,506 ratings; Shopping #78 free. Not fetched by the sweep.",
+    "note": "Its pages returned a blank bot-check page to the in-app browser on 2026-12-09 (DataDome).",
     "date": "2026-12-09"
   },
   {
     "lead": "Libro.fm",
     "domain": "libro.fm",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
-    "evidence": ["https://libro.fm"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 42k ratings; Books #89 free. Not fetched by the sweep.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://libro.fm/login",
+      "https://support.libro.fm/support/solutions/articles/48001271575-what-is-the-libro-fm-web-player-",
+      "https://support.libro.fm/support/solutions/articles/48001187421-how-do-i-add-more-credits-to-my-account-"
+    ],
+    "evidenceKind": "fetched",
+    "note": "libro.fm/login returns 200 with the real sign-in page, and /user/library sends a signed-out visitor there; library, web player, credits and wish list from its help center.",
+    "date": "2026-12-09",
+    "slug": "libro-fm",
+    "appStoreId": "1057776523"
   },
   {
     "lead": "Wonder",
@@ -9591,13 +9640,19 @@
   {
     "lead": "Ride with GPS",
     "domain": "ridewithgps.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: web sign-in.",
-    "evidence": ["https://ridewithgps.com"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 41k ratings. Not fetched by the sweep.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://ridewithgps.com/login",
+      "https://support.ridewithgps.com/hc/en-us/articles/9951381001243-Explore-Your-Route-Library",
+      "https://support.ridewithgps.com/hc/en-us/articles/4419029875739-The-Ride-with-GPS-Dashboard"
+    ],
+    "evidenceKind": "fetched",
+    "note": "ridewithgps.com/login returns 200 with a real page; route library, activities and collections from its help center (Zendesk, which blocks curl) read through search.",
+    "date": "2026-12-09",
+    "slug": "ride-with-gps",
+    "appStoreId": "893687399"
   },
   {
     "lead": "Notability",
@@ -9828,46 +9883,70 @@
   {
     "lead": "Smartsheet",
     "domain": "smartsheet.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/smartsheet"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: App Store 120,331 ratings. Individual Pro plan exists; check the business-only rule; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://help.smartsheet.com/articles/2483663-use-smartsheet-connector-claude",
+      "https://developers.smartsheet.com/ai-mcp/smartsheet/install-the-smartsheet-mcp-server/manually-configure-the-mcp-server",
+      "https://help.smartsheet.com/articles/2482389-generate-API-key"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize https://mcp.smartsheet.com 401 without WWW-Authenticate; PRM at the root names AS mcp.smartsheet.com, which has no registration endpoint; row uses an API access token as Bearer (vendor docs). MCP and tokens are Business and Enterprise only; Pro individuals reach it on the web. Worth a ruling under the business-only rule.",
+    "date": "2026-12-09",
+    "slug": "smartsheet",
+    "appStoreId": "568421135"
   },
   {
     "lead": "Pipedrive",
     "domain": "pipedrive.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/pipedrive-mcp"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. The doc’s own example: a CRM a freelancer uses; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.pipedrive.com/en/features/mcp-server",
+      "https://support.pipedrive.com/en/article/mcp-chatgpt",
+      "https://app.pipedrive.com/auth/login"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS oauth.pipedrive.com; DCR loopback 201. Every plan.",
+    "date": "2026-12-09",
+    "slug": "pipedrive",
+    "appStoreId": "921456160"
   },
   {
     "lead": "Wrike",
     "domain": "wrike.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/wrike"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://developers.wrike.com/wrike-mcp/",
+      "https://developers.wrike.com/docs/mcp-legacy-authentication-pat",
+      "https://login.wrike.com/login/"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize https://mcp.wrike.com/v2 401 with no WWW-Authenticate; PRM at /.well-known/oauth-protected-resource/v2 names login.wrike.com/oauth2, no registration endpoint (an admin creates the OAuth app); row uses a permanent access token as Bearer. Free plan exists.",
+    "date": "2026-12-09",
+    "slug": "wrike",
+    "appStoreId": "890048871"
   },
   {
     "lead": "Semrush",
     "domain": "semrush.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/semrush"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://developer.semrush.com/api/v4/semrush-mcp/server-setup/",
+      "https://developer.semrush.com/api/v4/semrush-mcp/access/",
+      "https://www.semrush.com/login/"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize https://mcp.semrush.com/v2/mcp (the vendor's generic endpoint; the Claude connector uses /claude/v1/mcp) 401 with resource_metadata; AS oauth.semrush.com; DCR loopback 201. API key alternative is an `Authorization: Apikey` header. Paid plans with API units.",
+    "date": "2026-12-09",
+    "slug": "semrush",
+    "appStoreId": "1458602050"
   },
   {
     "lead": "vidIQ",
@@ -9883,101 +9962,146 @@
   {
     "lead": "n8n",
     "domain": "n8n.io",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/n8n"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Automation category; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://docs.n8n.io/advanced-ai/mcp/accessing-n8n-mcp-server/",
+      "https://app.n8n.cloud/login"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Web-only row: n8n's MCP server is per instance (https://<instance>/mcp-server/http, enabled by an owner under Settings, Instance-level MCP), so there is no fixed endpoint to probe or list. No iPhone app.",
+    "date": "2026-12-09",
+    "slug": "n8n"
   },
   {
     "lead": "Tally",
     "domain": "tally.so",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/tally"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://tally.so/help/claude-connector",
+      "https://tally.so/login"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS api.tally.so/mcp; DCR loopback 201. Free on every plan. No iPhone app.",
+    "date": "2026-12-09",
+    "slug": "tally"
   },
   {
     "lead": "Morningstar Investor",
     "domain": "morningstar.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/morningstar"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.morningstar.com/sign-in",
+      "https://www.morningstar.com/mm/investor/portfolio-management-tools",
+      "https://www.morningstar.com/help-center/portfolio",
+      "https://www.morningstar.com/help-center/premium-and-portfolio-manager/portfolios-in-portfolio-manager-vs-investor"
+    ],
+    "evidenceKind": "fetched",
+    "note": "morningstar.com/sign-in redirects to login-prod.morningstar.com and answers curl with an empty 202 (a bot check); portfolios, account linking, X-Ray and watchlists from its product and help pages read through search.",
+    "date": "2026-12-09",
+    "slug": "morningstar",
+    "appStoreId": "310716163"
   },
   {
     "lead": "Harvest",
     "domain": "getharvest.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/harvest-mcp"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://support.getharvest.com/hc/en-us/articles/46293697226381-Harvest-MCP",
+      "https://id.getharvest.com/harvest/sign_in"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS id.getharvest.com; DCR with a loopback callback returned 201.",
+    "date": "2026-12-09",
+    "slug": "harvest",
+    "appStoreId": "355395846"
   },
   {
     "lead": "FreshBooks",
     "domain": "freshbooks.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/freshbooks"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://support.freshbooks.com/hc/en-us/articles/47907329443597",
+      "https://my.freshbooks.com/"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS auth.freshbooks.com; DCR refuses a loopback callback (\"must be an HTTPS/SSL URI\") and took https://api.instrument.work/oauth/freshbooks/callback (201), so the row sets callback relay; the API's relay must serve that slug. Read-only for now. Listed on the web only: its MCP server accepts only an https callback, and no API relay is set up for it.",
+    "date": "2026-12-09",
+    "slug": "freshbooks",
+    "appStoreId": "1052884030"
   },
   {
     "lead": "Bonsai",
     "domain": "hellobonsai.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/bonsai"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": ["https://docs.hellobonsai.com/"],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS app.hellobonsai.com; DCR loopback 201 (also advertises client metadata documents). app.hellobonsai.com answers curl with 403, so check it loads in Instrument's browser. App Store listing is \"Bonsai by Zoom\".",
+    "date": "2026-12-09",
+    "slug": "bonsai",
+    "appStoreId": "1333596451"
   },
   {
     "lead": "TaxAct",
     "domain": "taxact.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/taxact"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.taxact.com/auth/",
+      "https://support.taxact.com/support/24048/access-current-or-prior-year-return"
+    ],
+    "evidenceKind": "fetched",
+    "note": "taxact.com/auth/ returns 200 'TaxAct - Sign in to your Account' (taxact.com/login is a 404); My Returns & Details from its support article. App Store seller is DS Admiral Bidco, LLC, TaxAct's parent.",
+    "date": "2026-12-09",
+    "slug": "taxact",
+    "appStoreId": "6755056246"
   },
   {
     "lead": "LegalZoom",
     "domain": "legalzoom.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/legalzoom"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.legalzoom.com/my/login",
+      "https://www.legalzoom.com/",
+      "https://help.legalzoom.com/docs/accessing-documents",
+      "https://investors.legalzoom.com/news-releases/news-release-details/legalzoom-announces-redesigned-business-account-and-mobile-app"
+    ],
+    "evidenceKind": "fetched",
+    "note": "legalzoom.com/my/login returns 200 'LegalZoom Sign In' (/sign-in is a 410); account contents from its sign-in page, help docs and the redesign release. The LegalZoom iPhone app is new (7 ratings) but the same seller.",
+    "date": "2026-12-09",
+    "slug": "legalzoom",
+    "appStoreId": "6760735891"
   },
   {
     "lead": "Rocket Lawyer",
     "domain": "rocketlawyer.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/rocketlawyer"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.rocketlawyer.com/login-register.rl",
+      "https://www.rocketlawyer.com/help",
+      "https://www.rocketlawyer.com/business-and-contracts/service-contracts/business-service-contracts/legal-guide/rocketsign-fast-digital-signatures-and-more"
+    ],
+    "evidenceKind": "fetched",
+    "note": "rocketlawyer.com/login redirects to login-register.rl, 200 with the real sign-in; dashboard, RocketSign and attorney questions from its FAQ and guides.",
+    "date": "2026-12-09",
+    "slug": "rocket-lawyer",
+    "appStoreId": "605512447"
   },
   {
     "lead": "Reclaim.ai",
@@ -10026,13 +10150,18 @@
   {
     "lead": "Riverside",
     "domain": "riverside.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/riverside"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://support.riverside.com/hc/en-us/articles/37803607978141-Connect-to-Riverside-MCP",
+      "https://riverside.com/dashboard"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS riverside.com/auth; DCR loopback 201, though the vendor says it adds AI clients on request, so the sign-in may still refuse an unlisted client. Grow, Webinar or Business plans.",
+    "date": "2026-12-09",
+    "slug": "riverside",
+    "appStoreId": "1554443872"
   },
   {
     "lead": "Restream",
@@ -10048,13 +10177,14 @@
   {
     "lead": "tldraw",
     "domain": "tldraw.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/tldraw"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": ["https://mcp.tldraw.com/", "https://www.tldraw.com/"],
+    "evidenceKind": "fetched",
+    "note": "The Claude directory's tldraw connector is the no-sign-in canvas app (tldraw-mcp-app.tldraw.workers.dev, initialize 200, registry io.github.tldraw/tldraw), which reaches no account; the row uses the account server instead. probed 2026-12-09: initialize https://mcp.tldraw.com/mcp 401 with resource_metadata; AS clerk.tldraw.com has no registration endpoint but supports client metadata documents, so oauth-client with clientDocument; not yet tried with an account. A file must be open in the browser.",
+    "date": "2026-12-09",
+    "slug": "tldraw"
   },
   {
     "lead": "Eraser",
@@ -10070,13 +10200,18 @@
   {
     "lead": "MindMeister, MeisterTask",
     "domain": "meisterlabs.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/mindmeister"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. One account, two products; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://support.mindmeister.com/hc/en-us/articles/35527359488018-Connect-MindMeister-to-Claude-via-the-MindMeister-MCP-server",
+      "https://support.meistertask.com/hc/en-us/articles/35486711538322-Connect-MeisterTask-to-Claude-via-the-MeisterTask-MCP-server"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Two rows (mindmeister, meistertask): separate products, domains, apps and MCP servers on one Meister account. probed 2026-12-09: initialize both 401 with resource_metadata; AS metadata has no registration endpoint and no client metadata document support; the published client ids accept only Claude's callback (vendor FAQ), so both are oauth-client with approval; web works.",
+    "date": "2026-12-09",
+    "slug": "mindmeister",
+    "appStoreId": "381073026"
   },
   {
     "lead": "Fibery",
@@ -10147,24 +10282,30 @@
   {
     "lead": "SketchUp",
     "domain": "sketchup.trimble.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/sketchup"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://help.sketchup.com/en/sketchup-claude-connector",
+      "https://app.sketchup.com/"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS api.sketchup.com/mcp/v1/identity; DCR loopback 201. The MCP only creates new models and can't read existing ones, so examples are generation asks; domain set to sketchup.com (www.sketchup.com redirects to sketchup.trimble.com, the web app is app.sketchup.com). Worth a ruling.",
+    "date": "2026-12-09",
+    "slug": "sketchup",
+    "appStoreId": "796352563"
   },
   {
     "lead": "Mobbin",
     "domain": "mobbin.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/mobbin"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": ["https://mobbin.com/mcp", "https://mobbin.com/login"],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS is Mobbin's Supabase auth; DCR loopback 201. Needs Pro, Team or Enterprise. No iPhone app.",
+    "date": "2026-12-09",
+    "slug": "mobbin"
   },
   {
     "lead": "BioRender",
@@ -10191,46 +10332,69 @@
   {
     "lead": "O’Reilly",
     "domain": "oreilly.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/oreilly"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.oreilly.com/member/login/",
+      "https://www.oreilly.com/",
+      "https://www.oreilly.com/online-learning/support/features"
+    ],
+    "evidenceKind": "fetched",
+    "note": "oreilly.com/member/login/ answers curl and headless Chrome with Akamai Access Denied (403), though oreilly.com itself is 200; profile, history, playlists and highlights from its support features page read through search.",
+    "date": "2026-12-09",
+    "slug": "oreilly",
+    "appStoreId": "881697395"
   },
   {
     "lead": "DataCamp",
     "domain": "datacamp.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/datacamp"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.datacamp.com/users/sign_in",
+      "https://app.datacamp.com/",
+      "https://support.datacamp.com/en-us/articles/17598880-understanding-xp-and-progress-on-datacamp"
+    ],
+    "evidenceKind": "fetched",
+    "note": "datacamp.com/users/sign_in answers curl with a Cloudflare 'Just a moment' (403) but headless Chrome got the real sign-in page; app.datacamp.com redirects there. Progress and XP from its help center.",
+    "date": "2026-12-09",
+    "slug": "datacamp",
+    "appStoreId": "1263413087"
   },
   {
     "lead": "Shutterstock",
     "domain": "shutterstock.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/shutterstock"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.shutterstock.com/login",
+      "https://www.shutterstock.com/license-history",
+      "https://www.shutterstock.com/help/en/articles/10594933-do-i-lose-access-to-my-remaining-downloads-once-i-cancel-my-plan"
+    ],
+    "evidenceKind": "fetched",
+    "note": "shutterstock.com answers curl and headless Chrome with a DataDome challenge (403); License History, redownloads and plans from its help center read through search.",
+    "date": "2026-12-09",
+    "slug": "shutterstock",
+    "appStoreId": "473347409"
   },
   {
     "lead": "Splice",
     "domain": "splice.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/splice"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://support.splice.com/en/articles/14442749-getting-started-with-the-splice-mcp-server-beta",
+      "https://splice.com/sounds"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS mcp.splice.com; DCR loopback 201. Beta; downloads need a paid plan.",
+    "date": "2026-12-09",
+    "slug": "splice",
+    "appStoreId": "1108532275"
   },
   {
     "lead": "Taplio",
@@ -10246,48 +10410,68 @@
   {
     "lead": "Brevo",
     "domain": "brevo.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/brevo"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://developers.brevo.com/docs/mcp-protocol",
+      "https://help.brevo.com/hc/en-us/articles/35030032898194-Brevo-connector-for-Claude-Use-your-Brevo-data-and-campaigns-in-Claude",
+      "https://app.brevo.com/"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize https://mcp.brevo.com/v1/brevo/mcp (vendor's generic endpoint; the Claude connector uses /v1/anthropic/mcp) 401 with resource_metadata; AS mcp.brevo.com/oauth; DCR loopback 201. An MCP key as Bearer is the alternative. Brevo's iPhone apps are side apps (Conversations, Phone), so site icon.",
+    "date": "2026-12-09",
+    "slug": "brevo"
   },
   {
     "lead": "MailerLite",
     "domain": "mailerlite.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/mailerlite"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://developers.mailerlite.com/mcp/",
+      "https://accounts.mailerlite.com/"
+    ],
+    "evidenceKind": "fetched",
+    "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS mcp.mailerlite.com; DCR loopback 201.",
+    "date": "2026-12-09",
+    "slug": "mailerlite",
+    "appStoreId": "1586139546"
   },
   {
     "lead": "Hostinger",
     "domain": "hostinger.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
     "evidence": [
-      "https://claude.com/marketplace/connectors/hostinger-connector"
+      "https://auth.hostinger.com/login",
+      "https://hpanel.hostinger.com/",
+      "https://support.hostinger.com/en/articles/6940479-how-to-use-the-domains-section-in-hpanel",
+      "https://www.hostinger.com/support/11079316-hostinger-api-mcp-server/"
     ],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidenceKind": "fetched",
+    "note": "auth.hostinger.com/login and hpanel answer curl with a Cloudflare 'Just a moment' (403); headless Chrome got a real page. Dashboard contents from its support articles. Official hosted MCP at https://mcp.hostinger.com (OAuth). No Hostinger iPhone app; icon is the site's apple-touch-icon.",
+    "date": "2026-12-09",
+    "slug": "hostinger"
   },
   {
     "lead": "Porkbun",
     "domain": "porkbun.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: desktop extension + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/porkbun"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://porkbun.com/account/login",
+      "https://kb.porkbun.com/article/173-how-to-use-domain-management",
+      "https://kb.porkbun.com/article/45-how-to-renew-domain-names",
+      "https://kb.porkbun.com/article/303-official-porkbun-mcp-server"
+    ],
+    "evidenceKind": "fetched",
+    "note": "porkbun.com/account/login returns 200 with the real sign-in, and Domain Management sends a signed-out visitor there; contents from its knowledge base. Official hosted MCP at https://mcp.porkbun.com/mcp (OAuth). No Porkbun-published iPhone app, so the icon is the site's 180px apple-icon.",
+    "date": "2026-12-09",
+    "slug": "porkbun"
   },
   {
     "lead": "Twilio",
@@ -10325,13 +10509,19 @@
   {
     "lead": "VistaPrint",
     "domain": "vistaprint.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/vistaprint"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Shopping; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.vistaprint.com/my-account",
+      "https://www.vistaprint.com/customer-care/help-center/360060484031",
+      "https://www.vistaprint.com/customer-care/help-center/360050499971",
+      "https://www.vistaprint.com/customer-care/help-center/4403566635021"
+    ],
+    "evidenceKind": "fetched",
+    "note": "vistaprint.com/my-account returns 200 with a real page offering Sign In; order history, tracking, reorder and My Projects from its help center. No VistaPrint iPhone app in the US store, so the icon is the site's favicon (96px).",
+    "date": "2026-12-09",
+    "slug": "vistaprint"
   },
   {
     "lead": "lastminute.com",
@@ -10369,13 +10559,19 @@
   {
     "lead": "komoot",
     "domain": "komoot.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/pending-komoot"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.komoot.com/signin",
+      "https://support.komoot.com/hc/en-us/articles/4402857453722-Planning-Tours-on-the-website",
+      "https://support.komoot.com/hc/en-us/articles/10269316327578-Collections"
+    ],
+    "evidenceKind": "fetched",
+    "note": "komoot.com/signin returns 200 with the real page; profile sections and the web planner from its help center (blocks curl) read through search.",
+    "date": "2026-12-09",
+    "slug": "komoot",
+    "appStoreId": "447374873"
   },
   {
     "lead": "Saily",
@@ -10391,46 +10587,73 @@
   {
     "lead": "Crypto.com",
     "domain": "crypto.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/crypto-com"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://web.crypto.com/login",
+      "https://help.crypto.com/en/articles/9805295-crypto-com-web-user-guide",
+      "https://help.crypto.com/en/articles/9805250-how-do-i-log-in-to-crypto-com-web"
+    ],
+    "evidenceKind": "fetched",
+    "note": "web.crypto.com/login redirects to accounts.crypto.com, 200 'Crypto.com | Log in'. Sign-in is a QR scan from the app, or email plus a passkey or emailed link and SMS code. Earn, card and CSV export are app-only per the web guide.",
+    "date": "2026-12-09",
+    "slug": "crypto-com",
+    "appStoreId": "1262148500"
   },
   {
     "lead": "eToro",
     "domain": "etoro.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/etoro-connector"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.etoro.com/login",
+      "https://www.etoro.com/",
+      "https://www.etoro.com/customer-service/help/70325632/what-is-the-etoro-account-statement/",
+      "https://help.etoro.com/s/article/how-do-i-manage-my-watchlist?language=en_GB",
+      "https://api-portal.etoro.com/core/vibe-code/claude-code"
+    ],
+    "evidenceKind": "fetched",
+    "note": "etoro.com is 200 but /login answers curl and headless Chrome with a DataDome challenge (403); portfolio, history, statement and watchlists from its help pages. Official hosted MCP: https://mcp.public-api.etoro.com (developer API) plus a claude.ai connector.",
+    "date": "2026-12-09",
+    "slug": "etoro",
+    "appStoreId": "674984916"
   },
   {
     "lead": "Gemini (exchange)",
     "domain": "gemini.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/gemini-mcp"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Not Google Gemini; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://exchange.gemini.com/signin",
+      "https://support.gemini.com/hc/en-us/articles/209113526-How-can-I-view-my-transaction-history",
+      "https://support.gemini.com/hc/en-us/articles/21688787355931-How-can-I-download-my-account-statements",
+      "https://support.gemini.com/hc/en-us/articles/20055321207067-Where-do-I-find-my-tax-information"
+    ],
+    "evidenceKind": "fetched",
+    "note": "exchange.gemini.com/signin returns 200 'Gemini - Sign In' (a JS app); balances, history, statements and taxes from its help center (blocks curl) read through search. Slug and name avoid the existing 'gemini' row (Google Gemini).",
+    "date": "2026-12-09",
+    "slug": "gemini-exchange",
+    "appStoreId": "1408914447"
   },
   {
     "lead": "Public",
     "domain": "public.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: remote MCP + web.",
-    "evidence": ["https://claude.com/marketplace/connectors/public-holdings"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://public.com/login",
+      "https://help.public.com/en/articles/5057637-where-do-i-find-my-account-documents",
+      "https://help.public.com/en/articles/2707970-how-do-i-access-my-tax-documents"
+    ],
+    "evidenceKind": "fetched",
+    "note": "public.com/login returns 200 'Login | Public.com'; Documents (statements, trade confirmations, tax statements) on Public for Web from its help center.",
+    "date": "2026-12-09",
+    "slug": "public",
+    "appStoreId": "1204112719"
   },
   {
     "lead": "Bitpanda",

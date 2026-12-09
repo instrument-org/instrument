@@ -965,6 +965,25 @@
       "y": 0
     }
   },
+  "bandcamp.png": {
+    "cutoutInk": {
+      "height": 0.375,
+      "light": 1,
+      "solidity": 0.683,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.313
+    },
+    "digest": "2b20840275dd531cc808459b998ca0ef4788f2d3d43333b799963045c5f87136",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "bandlab.png": {
     "digest": "843da665037cd71125ffe1250da050ec5948e72e565354b7c85893d46f55771a",
     "ink": {
@@ -1033,6 +1052,17 @@
     "ink": {
       "height": 1,
       "light": 0.997,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "bass-pro-shops.png": {
+    "digest": "94aff22ac6b64889e8e51faa611c311659e29d58102a84ad5f4f89eee8bc6702",
+    "ink": {
+      "height": 1,
+      "light": 0.159,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -1267,6 +1297,25 @@
       "y": 0
     }
   },
+  "bonsai.png": {
+    "cutoutInk": {
+      "height": 0.625,
+      "light": 1,
+      "solidity": 0.628,
+      "width": 0.625,
+      "x": 0.188,
+      "y": 0.188
+    },
+    "digest": "5a4d92def7b66d15492a37d7332ff88fe39f65580cf310dd99d75a20a09e4534",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "boo.png": {
     "digest": "c0506e9bf15a4bd46e6acebb5d86141e73b2c01e26b773b7cfc95e1ba025ebe9",
     "ink": {
@@ -1361,6 +1410,17 @@
       "height": 1,
       "light": 0.664,
       "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "brevo.svg": {
+    "digest": "014f76609db66b93cf8b7f311f94193954f4b804a4948eeffa7606624e92bb0f",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.795,
       "width": 1,
       "x": 0,
       "y": 0
@@ -1822,6 +1882,25 @@
       "width": 0.656,
       "x": 0.172,
       "y": 0.172
+    }
+  },
+  "cheapoair.png": {
+    "cutoutInk": {
+      "height": 0.875,
+      "light": 0.16,
+      "solidity": 0.723,
+      "width": 0.531,
+      "x": 0.234,
+      "y": 0.063
+    },
+    "digest": "e222669ddba2f6193e0cfc26d04faefd9bcb9f09a92fd579fac4cc3f4354bc62",
+    "ink": {
+      "height": 1,
+      "light": 0.759,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
     }
   },
   "chess-com.png": {
@@ -2491,6 +2570,17 @@
       "y": 0
     }
   },
+  "crypto-com.png": {
+    "digest": "94fe52b78bf536caea6d67ebee18b773888272e80a76086262bb749fce9ee883",
+    "ink": {
+      "height": 1,
+      "light": 0.218,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "cvs.png": {
     "digest": "59a96455f93adda0f487db48690b98f99c246454ba30957d20d31da16ef875c1",
     "ink": {
@@ -2524,6 +2614,17 @@
       "y": 0
     }
   },
+  "datacamp.png": {
+    "digest": "9b8adc4df086e115fbb2954e21d8e105edbf976de4f3b33922a54768079854ae",
+    "ink": {
+      "height": 1,
+      "light": 0.789,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "daves-hot-chicken.png": {
     "digest": "3c909b00d3e508bef6ebe67a493c5d7241a900df6a931096605c9ffa0622d62a",
     "ink": {
@@ -2540,6 +2641,17 @@
     "ink": {
       "height": 1,
       "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "dayforce.png": {
+    "digest": "39a646207cde79323ec48f492665b3149d787b1e78412c22cdef37df5e635966",
+    "ink": {
+      "height": 1,
+      "light": 0.5,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -3235,6 +3347,17 @@
       "y": 0
     }
   },
+  "etoro.png": {
+    "digest": "4605f225df97ad9dcc21d15b427b587b0e750fde93ef52aa9df76a4c5e809958",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "etrade.png": {
     "digest": "e3173cab644b480d9b41768357f20651d466e74a67441caef392ee514cfc0772",
     "ink": {
@@ -3816,6 +3939,17 @@
       "y": 0
     }
   },
+  "food-lion.png": {
+    "digest": "eb44b37cbe431b8d6d211b01dbed83daf20358a09073f5359fc179a049087a43",
+    "ink": {
+      "height": 1,
+      "light": 0.742,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "foot-locker.png": {
     "digest": "d5cbf71d96a22fc47c4afd4e53d358a70e364b41d790b7ec8d9b317713933e81",
     "ink": {
@@ -3876,6 +4010,17 @@
     "ink": {
       "height": 1,
       "light": 0.146,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "freshbooks.png": {
+    "digest": "06bb68e1268f96dd092db9bdc02f681d084bb59adc77850482ee7ae8499b10f9",
+    "ink": {
+      "height": 1,
+      "light": 0.295,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -4046,6 +4191,17 @@
     "ink": {
       "height": 1,
       "light": 0.344,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "gemini-exchange.png": {
+    "digest": "a6db8ac4af9016533bced5a148647b4fd2e49bdc50c65268a61a5a1ce1d1be56",
+    "ink": {
+      "height": 1,
+      "light": 0.845,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -4900,6 +5056,17 @@
       "y": 0
     }
   },
+  "harvest.png": {
+    "digest": "629d05f10f2151a325cd9abec1fe7f3d9f7ac2235d930ef235388290ac02305b",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "hbo-max.png": {
     "digest": "0161de0eb7456321a26e234a696958cf72c4c250d98f2a507b50195a152859dc",
     "ink": {
@@ -4946,6 +5113,17 @@
     "ink": {
       "height": 1,
       "light": 0.203,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "heptabase.png": {
+    "digest": "147cc1a89686bffa519b6f8acbf52fd5e8492f9faec1361baafcee841ac3abc9",
+    "ink": {
+      "height": 1,
+      "light": 0.894,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -5143,6 +5321,17 @@
     "ink": {
       "height": 1,
       "light": 0.443,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "hostinger.png": {
+    "digest": "e742bd169346850ae7e2865029a8671d82f878a62c1fff38e9b1eb45c5aa7a8e",
+    "ink": {
+      "height": 1,
+      "light": 0.167,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -5797,11 +5986,33 @@
       "y": 0
     }
   },
+  "kobo.png": {
+    "digest": "ed48583256b7b63949c55e67d9f31e0804e4e1e62b95e6a26d5dd183bccf7754",
+    "ink": {
+      "height": 1,
+      "light": 0.182,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "kohls.png": {
     "digest": "651e9828d3fb15dfad67aa4461871b591a81dada1e8ffeaabff397407f70d409",
     "ink": {
       "height": 1,
       "light": 0.082,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "komoot.png": {
+    "digest": "3cd43df35a0316b7fb408e013f2ce47dc2e3115c7d6299ca86c751f348ae39ca",
+    "ink": {
+      "height": 1,
+      "light": 0.875,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -5896,6 +6107,17 @@
       "y": 0
     }
   },
+  "legalzoom.png": {
+    "digest": "a529453364e724d25652af48308aaf77150a4e6b0386a9ba70983d877b066c5b",
+    "ink": {
+      "height": 1,
+      "light": 0.057,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "lego.png": {
     "digest": "67657c18fc3438213ddd35d18dfb7718a2bdaa0d77792e2fb7eb1cee135cf9ef",
     "ink": {
@@ -5945,6 +6167,25 @@
     "ink": {
       "height": 1,
       "light": 0.805,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "libro-fm.png": {
+    "cutoutInk": {
+      "height": 0.75,
+      "light": 1,
+      "solidity": 0.66,
+      "width": 0.594,
+      "x": 0.203,
+      "y": 0.125
+    },
+    "digest": "c2c4586788ed80b1e19d80af21d7db54aa36cee9c7b655912d8458de003c517b",
+    "ink": {
+      "height": 1,
+      "light": 1,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -6206,6 +6447,17 @@
       "y": 0
     }
   },
+  "mailerlite.png": {
+    "digest": "9d7daa6eb4899cac94d0e48b08e1828ac8dd854cf64e39b949705ca66e63d705",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "make.svg": {
     "digest": "e6d19c00dc3148576184505cc33fe324b8b81232b04d4e4da30259b857fc39a6",
     "ink": {
@@ -6359,6 +6611,25 @@
     "ink": {
       "height": 1,
       "light": 0.938,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "meistertask.png": {
+    "cutoutInk": {
+      "height": 0.75,
+      "light": 1,
+      "solidity": 0.772,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0.125
+    },
+    "digest": "8d9046244d9222531e6cdeadcc20d4baba0f082e9cda5535d089a26a90cc6594",
+    "ink": {
+      "height": 1,
+      "light": 1,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -6590,6 +6861,25 @@
       "y": 0
     }
   },
+  "mindmeister.png": {
+    "cutoutInk": {
+      "height": 0.688,
+      "light": 0.181,
+      "solidity": 0.876,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0.156
+    },
+    "digest": "23d05cd143e9cd1fe5323f43274360102ce09cb51287e211793437e4e80da682",
+    "ink": {
+      "height": 1,
+      "light": 0.69,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "minecraft.png": {
     "digest": "b3ae044b5f34c56edf962d0fcad1dd6a886f485341995d68b53dda8e2bb824be",
     "ink": {
@@ -6656,6 +6946,17 @@
       "y": 0
     }
   },
+  "mobbin.png": {
+    "digest": "38a823c720d24f194e987a65729dd0a44696285d847f1bc292de2a8a9ecf93f9",
+    "ink": {
+      "height": 1,
+      "light": 0.216,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "moises.png": {
     "digest": "464e29c14c1666e3813047f16d4157fb3a45f3c9109d8b4eba98ebffe4b4e299",
     "ink": {
@@ -6705,6 +7006,17 @@
       "solidity": 0.608,
       "width": 0.469,
       "x": 0.266,
+      "y": 0
+    }
+  },
+  "morningstar.png": {
+    "digest": "81498402f710d5d481a73fb567310af6fbe7036e3fe4047eeed0205f521055bb",
+    "ink": {
+      "height": 1,
+      "light": 0.112,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
       "y": 0
     }
   },
@@ -6854,6 +7166,17 @@
       "width": 1,
       "x": 0,
       "y": 0
+    }
+  },
+  "n8n.svg": {
+    "digest": "89d6ff77832486c2a61a65c1c0fc15823639512b6537ec91ea63b41a67820f0a",
+    "ink": {
+      "height": 0.531,
+      "light": 0.985,
+      "solidity": 0.301,
+      "width": 1,
+      "x": 0,
+      "y": 0.234
     }
   },
   "national-grid.png": {
@@ -7358,6 +7681,25 @@
     "ink": {
       "height": 1,
       "light": 0.229,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "oreilly.png": {
+    "cutoutInk": {
+      "height": 0.516,
+      "light": 0.659,
+      "solidity": 0.672,
+      "width": 0.609,
+      "x": 0.25,
+      "y": 0.234
+    },
+    "digest": "a38917e46a81f02e48b2f6dcf7f390820bc0c2b75ae89e514181fafa1725eb45",
+    "ink": {
+      "height": 1,
+      "light": 0.936,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -7871,6 +8213,17 @@
       "y": 0
     }
   },
+  "pipedrive.png": {
+    "digest": "0b3afd275abf0180a1e0316dbbda2304528baf6a2dbfbe907175ac3c7dabe170",
+    "ink": {
+      "height": 1,
+      "light": 0.259,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "pirate-ship.png": {
     "digest": "a683d82ce0d80a3daedc15fdef915ab0947f10f4695d482866389e94364c3e9c",
     "ink": {
@@ -8039,6 +8392,17 @@
       "height": 1,
       "light": 1,
       "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "porkbun.png": {
+    "digest": "aa45ed4c463486f8166ddf3711b2aa194668324f3b72d1cca68f1b9b872843a5",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.798,
       "width": 1,
       "x": 0,
       "y": 0
@@ -8260,6 +8624,17 @@
     "ink": {
       "height": 1,
       "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "public.png": {
+    "digest": "68f2e41c4f90cf136b1ded826f9551e63235ae58dd25fe413f0cdbdd4a95f440",
+    "ink": {
+      "height": 1,
+      "light": 0.887,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -8775,6 +9150,17 @@
       "y": 0
     }
   },
+  "ride-with-gps.png": {
+    "digest": "5e94281a1ba9786c04b05d1865b9a646be00d85aa3b1d6520e1cc0e4f6fd5114",
+    "ink": {
+      "height": 1,
+      "light": 0.108,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "ring.png": {
     "digest": "644c30ba8546cb103eea584b63fffeae1036d87cedcb14f2b000851ecdb81fa8",
     "ink": {
@@ -8791,6 +9177,17 @@
     "ink": {
       "height": 1,
       "light": 0.12,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "riverside.png": {
+    "digest": "f0f3503124fb0a8dfeeb5a73adb7116daa7472495d24faeccbcd431b78a55911",
+    "ink": {
+      "height": 1,
+      "light": 0.074,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -8835,6 +9232,17 @@
     "ink": {
       "height": 1,
       "light": 0.361,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "rocket-lawyer.png": {
+    "digest": "028c6787728ca2543e55dcb7eff23c7ca55fc664af4bab359eaf0f50ba3e9fc8",
+    "ink": {
+      "height": 1,
+      "light": 0.765,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -9024,6 +9432,17 @@
       "y": 0.188
     }
   },
+  "sap-concur.png": {
+    "digest": "82bea45691e60bf6187303897b2ff9ea02d128382f835a3e3d356b591beee892",
+    "ink": {
+      "height": 1,
+      "light": 0.747,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "scribd.png": {
     "digest": "7f1e76a029275f2e555fa85039d2debecffe3a6d856552154349ffa45825839a",
     "ink": {
@@ -9077,6 +9496,17 @@
       "width": 1,
       "x": 0,
       "y": 0.297
+    }
+  },
+  "semrush.png": {
+    "digest": "fed0ada73f291bc75d1ebac2d8543d1de76e986632db3bf3bf5d8b13cc4ef23f",
+    "ink": {
+      "height": 1,
+      "light": 0.675,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
     }
   },
   "sentry.svg": {
@@ -9219,6 +9649,17 @@
       "y": 0
     }
   },
+  "shutterstock.png": {
+    "digest": "19de1eaca8ca96992bf1ea5620ccb472f3c3461a8f2a6d5dd8c1745d7e62d84c",
+    "ink": {
+      "height": 1,
+      "light": 0.092,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "signnow.png": {
     "digest": "06ce545965e63a80633c207d64b5d8611a9baf1326339beba16f9f8a2fd6954d",
     "ink": {
@@ -9287,6 +9728,17 @@
     "ink": {
       "height": 1,
       "light": 0.152,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "sketchup.png": {
+    "digest": "c3265e35480f201191b31f5261d2a11a63ec7d14a40785ff0bb1949291d670a9",
+    "ink": {
+      "height": 1,
+      "light": 0.736,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -9375,6 +9827,17 @@
     "ink": {
       "height": 1,
       "light": 0.191,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "smartsheet.png": {
+    "digest": "dd262d73c8715145c8c7cf87e1f3f5f682ca80fb514372fb360cbff10e327271",
+    "ink": {
+      "height": 1,
+      "light": 0.308,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -9518,6 +9981,17 @@
     "ink": {
       "height": 1,
       "light": 0.155,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "splice.png": {
+    "digest": "ff1e9d17d068f8e19b380d68c167eaf738ed87fea3cc18df6a386c40f7a1f895",
+    "ink": {
+      "height": 1,
+      "light": 0.146,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -9977,6 +10451,25 @@
       "y": 0
     }
   },
+  "tally.svg": {
+    "darkInk": {
+      "height": 0.969,
+      "light": 1,
+      "solidity": 0.478,
+      "width": 1,
+      "x": 0,
+      "y": 0.016
+    },
+    "digest": "f5cb0e40798e9f646cd8433442c6ac47910dbb1f3f21240ddab37c48ce9f6eeb",
+    "ink": {
+      "height": 0.969,
+      "light": 0,
+      "solidity": 0.478,
+      "width": 1,
+      "x": 0,
+      "y": 0.016
+    }
+  },
   "tana.png": {
     "cutoutInk": {
       "height": 0.688,
@@ -10036,6 +10529,17 @@
       "light": 0.851,
       "solidity": 0.307,
       "width": 0.984,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "taxact.png": {
+    "digest": "ecf4362390fbf2792577fa530bec23b870f5a7c4fdd48651e29fe9a996819891",
+    "ink": {
+      "height": 1,
+      "light": 0.096,
+      "solidity": 1,
+      "width": 1,
       "x": 0,
       "y": 0
     }
@@ -10149,6 +10653,17 @@
     "ink": {
       "height": 1,
       "light": 0.791,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "textexpander.png": {
+    "digest": "202053781ac3e49f6f3b93d360a7ea5987dd10b0a5363202e66d47fb62c5b3c8",
+    "ink": {
+      "height": 1,
+      "light": 1,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -10474,6 +10989,17 @@
       "width": 1,
       "x": 0,
       "y": 0
+    }
+  },
+  "tldraw.svg": {
+    "digest": "14cf8915339785456ebdb3c8c7f85d3a01173145eb96e7033e0b09b5304ac0ea",
+    "ink": {
+      "height": 0.969,
+      "light": 0.943,
+      "solidity": 0.993,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.031
     }
   },
   "tldv.png": {
@@ -11650,6 +12176,25 @@
     "ink": {
       "height": 1,
       "light": 0.965,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "wrike.png": {
+    "cutoutInk": {
+      "height": 0.422,
+      "light": 1,
+      "solidity": 0.34,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.297
+    },
+    "digest": "145519218e5a9ac8268383918b456ac6c80e189ab9c8087f1458b1e0de3b0cba",
+    "ink": {
+      "height": 1,
+      "light": 1,
       "solidity": 1,
       "width": 1,
       "x": 0,

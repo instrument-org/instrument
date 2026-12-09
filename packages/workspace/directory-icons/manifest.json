@@ -421,6 +421,11 @@
     "id": 542613198,
     "license": "trademark"
   },
+  "bandcamp": {
+    "source": "app-store",
+    "id": 706408639,
+    "license": "trademark"
+  },
   "bandlab": {
     "source": "app-store",
     "id": 968585775,
@@ -450,6 +455,11 @@
   "basecamp": {
     "source": "app-store",
     "id": 1015603248,
+    "license": "trademark"
+  },
+  "bass-pro-shops": {
+    "source": "app-store",
+    "id": 579875139,
     "license": "trademark"
   },
   "bath-and-body-works": {
@@ -553,6 +563,11 @@
     "url": "https://bolt.new/static/apple-touch-icon.png",
     "license": "trademark"
   },
+  "bonsai": {
+    "source": "app-store",
+    "id": 1333596451,
+    "license": "trademark"
+  },
   "boo": {
     "source": "app-store",
     "id": 1498407272,
@@ -597,6 +612,11 @@
   "bread-financial": {
     "source": "app-store",
     "id": 1600495551,
+    "license": "trademark"
+  },
+  "brevo": {
+    "source": "site",
+    "url": "https://corp-backend.brevo.com/wp-content/uploads/2025/07/Brevo_logo.svg",
     "license": "trademark"
   },
   "brex": {
@@ -790,6 +810,11 @@
     "dark": "openai_dark.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "cheapoair": {
+    "source": "app-store",
+    "id": 436858222,
+    "license": "trademark"
   },
   "chess-com": {
     "source": "app-store",
@@ -1085,6 +1110,11 @@
     "id": 329913454,
     "license": "trademark"
   },
+  "crypto-com": {
+    "source": "app-store",
+    "id": 1262148500,
+    "license": "trademark"
+  },
   "cvs": {
     "source": "app-store",
     "id": 395545555,
@@ -1100,6 +1130,11 @@
     "id": 517914548,
     "license": "trademark"
   },
+  "datacamp": {
+    "source": "app-store",
+    "id": 1263413087,
+    "license": "trademark"
+  },
   "daves-hot-chicken": {
     "source": "app-store",
     "id": 1668228991,
@@ -1108,6 +1143,11 @@
   "day-one": {
     "source": "app-store",
     "id": 1044867788,
+    "license": "trademark"
+  },
+  "dayforce": {
+    "source": "app-store",
+    "id": 456073226,
     "license": "trademark"
   },
   "dazn": {
@@ -1412,6 +1452,11 @@
     "id": 317469184,
     "license": "trademark"
   },
+  "etoro": {
+    "source": "app-store",
+    "id": 674984916,
+    "license": "trademark"
+  },
   "etrade": {
     "source": "app-store",
     "id": 313259740,
@@ -1650,6 +1695,11 @@
     "id": 1020357408,
     "license": "trademark"
   },
+  "food-lion": {
+    "source": "app-store",
+    "id": 1191337971,
+    "license": "trademark"
+  },
   "foot-locker": {
     "source": "app-store",
     "id": 934030757,
@@ -1678,6 +1728,11 @@
   "framer": {
     "source": "site",
     "url": "https://framerusercontent.com/images/aXvo6HfUhqvR7oFjFL8b4AcyGfg.png",
+    "license": "trademark"
+  },
+  "freshbooks": {
+    "source": "app-store",
+    "id": 1052884030,
     "license": "trademark"
   },
   "front": {
@@ -1756,6 +1811,11 @@
     "path": "gemini.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "gemini-exchange": {
+    "source": "app-store",
+    "id": 1408914447,
+    "license": "trademark"
   },
   "genspark": {
     "source": "app-store",
@@ -2084,6 +2144,11 @@
     "id": 1577790947,
     "license": "trademark"
   },
+  "harvest": {
+    "source": "app-store",
+    "id": 355395846,
+    "license": "trademark"
+  },
   "harvest-hosts": {
     "source": "app-store",
     "id": 1321631420,
@@ -2107,6 +2172,11 @@
   "hellofresh": {
     "source": "app-store",
     "id": 970107419,
+    "license": "trademark"
+  },
+  "heptabase": {
+    "source": "app-store",
+    "id": 6445801508,
     "license": "trademark"
   },
   "heroku": {
@@ -2184,6 +2254,11 @@
   "hostelworld": {
     "source": "app-store",
     "id": 348890820,
+    "license": "trademark"
+  },
+  "hostinger": {
+    "source": "site",
+    "url": "https://www.hostinger.com/apple-touch-icon.png",
     "license": "trademark"
   },
   "hot-topic": {
@@ -2473,9 +2548,19 @@
     "id": 6738049229,
     "license": "trademark"
   },
+  "kobo": {
+    "source": "app-store",
+    "id": 301259483,
+    "license": "trademark"
+  },
   "kohls": {
     "source": "app-store",
     "id": 472014516,
+    "license": "trademark"
+  },
+  "komoot": {
+    "source": "app-store",
+    "id": 447374873,
     "license": "trademark"
   },
   "kraken": {
@@ -2518,6 +2603,11 @@
     "id": 324613447,
     "license": "trademark"
   },
+  "legalzoom": {
+    "source": "app-store",
+    "id": 6760735891,
+    "license": "trademark"
+  },
   "lego": {
     "source": "app-store",
     "id": 1486159728,
@@ -2541,6 +2631,11 @@
   "liberty-mutual": {
     "source": "app-store",
     "id": 397404511,
+    "license": "trademark"
+  },
+  "libro-fm": {
+    "source": "app-store",
+    "id": 1057776523,
     "license": "trademark"
   },
   "lichess": {
@@ -2652,6 +2747,11 @@
     "id": 366794783,
     "license": "trademark"
   },
+  "mailerlite": {
+    "source": "app-store",
+    "id": 1586139546,
+    "license": "trademark"
+  },
   "make": {
     "source": "thesvg",
     "path": "icons/make/default.svg",
@@ -2716,6 +2816,11 @@
   "meijer": {
     "source": "app-store",
     "id": 583093664,
+    "license": "trademark"
+  },
+  "meistertask": {
+    "source": "app-store",
+    "id": 918099883,
     "license": "trademark"
   },
   "mem": {
@@ -2821,6 +2926,11 @@
     "id": 1133960732,
     "license": "trademark"
   },
+  "mindmeister": {
+    "source": "app-store",
+    "id": 381073026,
+    "license": "trademark"
+  },
   "minecraft": {
     "source": "app-store",
     "id": 1196524622,
@@ -2853,6 +2963,11 @@
     "id": 493619333,
     "license": "trademark"
   },
+  "mobbin": {
+    "source": "site",
+    "url": "https://mobbin.com/mobbin-marketing-pages/images/apple-touch-icon.png",
+    "license": "trademark"
+  },
   "moises": {
     "source": "app-store",
     "id": 1515796612,
@@ -2875,6 +2990,11 @@
     "dark": "mongodb-icon-dark.svg",
     "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
     "license": "MIT"
+  },
+  "morningstar": {
+    "source": "app-store",
+    "id": 310716163,
+    "license": "trademark"
   },
   "motherduck": {
     "source": "site",
@@ -2935,6 +3055,12 @@
     "source": "app-store",
     "id": 661878685,
     "license": "trademark"
+  },
+  "n8n": {
+    "source": "svgl",
+    "path": "n8n.svg",
+    "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+    "license": "MIT"
   },
   "national-grid": {
     "source": "site",
@@ -3161,6 +3287,11 @@
     "id": 6743615403,
     "license": "trademark"
   },
+  "oreilly": {
+    "source": "app-store",
+    "id": 881697395,
+    "license": "trademark"
+  },
   "otter": {
     "source": "app-store",
     "id": 1276437113,
@@ -3376,6 +3507,11 @@
     "id": 429047995,
     "license": "trademark"
   },
+  "pipedrive": {
+    "source": "app-store",
+    "id": 921456160,
+    "license": "trademark"
+  },
   "pirate-ship": {
     "source": "site",
     "url": "https://cdn.prod.website-files.com/6373a03c7d7cb73ba2df4f8e/63cebd814ad20b37f1293666_ARRrrrmoji%20Template%20168.png",
@@ -3444,6 +3580,11 @@
   "popeyes": {
     "source": "app-store",
     "id": 1386566985,
+    "license": "trademark"
+  },
+  "porkbun": {
+    "source": "site",
+    "url": "https://porkbun.com/images/favicons/apple-icon-180x180.png",
     "license": "trademark"
   },
   "poshmark": {
@@ -3534,6 +3675,11 @@
   "psa": {
     "source": "app-store",
     "id": 996239729,
+    "license": "trademark"
+  },
+  "public": {
+    "source": "app-store",
+    "id": 1204112719,
     "license": "trademark"
   },
   "public-storage": {
@@ -3748,6 +3894,11 @@
     "id": 377018720,
     "license": "trademark"
   },
+  "ride-with-gps": {
+    "source": "app-store",
+    "id": 893687399,
+    "license": "trademark"
+  },
   "ring": {
     "source": "app-store",
     "id": 1218902777,
@@ -3756,6 +3907,11 @@
   "rippling": {
     "source": "app-store",
     "id": 1231325957,
+    "license": "trademark"
+  },
+  "riverside": {
+    "source": "app-store",
+    "id": 1554443872,
     "license": "trademark"
   },
   "roadtrippers": {
@@ -3776,6 +3932,11 @@
   "roblox": {
     "source": "app-store",
     "id": 431946152,
+    "license": "trademark"
+  },
+  "rocket-lawyer": {
+    "source": "app-store",
+    "id": 605512447,
     "license": "trademark"
   },
   "rocket-money": {
@@ -3845,6 +4006,11 @@
     "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
     "license": "MIT"
   },
+  "sap-concur": {
+    "source": "app-store",
+    "id": 335023774,
+    "license": "trademark"
+  },
   "scribd": {
     "source": "app-store",
     "id": 6448807714,
@@ -3868,6 +4034,11 @@
   "semgrep": {
     "source": "site",
     "url": "https://semgrep.dev/build/assets/favicon-CIx-xpG_.svg",
+    "license": "trademark"
+  },
+  "semrush": {
+    "source": "app-store",
+    "id": 1458602050,
     "license": "trademark"
   },
   "sentry": {
@@ -3933,6 +4104,11 @@
     "id": 309465525,
     "license": "trademark"
   },
+  "shutterstock": {
+    "source": "app-store",
+    "id": 473347409,
+    "license": "trademark"
+  },
   "signnow": {
     "source": "app-store",
     "id": 489262811,
@@ -3962,6 +4138,11 @@
   "skechers": {
     "source": "app-store",
     "id": 1043711875,
+    "license": "trademark"
+  },
+  "sketchup": {
+    "source": "app-store",
+    "id": 796352563,
     "license": "trademark"
   },
   "skiplagged": {
@@ -4004,6 +4185,11 @@
   "sling-tv": {
     "source": "app-store",
     "id": 945077360,
+    "license": "trademark"
+  },
+  "smartsheet": {
+    "source": "app-store",
+    "id": 568421135,
     "license": "trademark"
   },
   "smartthings": {
@@ -4069,6 +4255,11 @@
   "speechify": {
     "source": "app-store",
     "id": 1209815023,
+    "license": "trademark"
+  },
+  "splice": {
+    "source": "app-store",
+    "id": 1108532275,
     "license": "trademark"
   },
   "splitwise": {
@@ -4273,6 +4464,11 @@
     "id": 1092220726,
     "license": "trademark"
   },
+  "tally": {
+    "source": "site",
+    "url": "https://tally.so/favicon.svg",
+    "license": "trademark"
+  },
   "tana": {
     "source": "app-store",
     "id": 6756723785,
@@ -4293,6 +4489,11 @@
     "path": "icons/tavily/color.svg",
     "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
     "license": "MIT"
+  },
+  "taxact": {
+    "source": "app-store",
+    "id": 6755056246,
+    "license": "trademark"
   },
   "td-bank": {
     "source": "app-store",
@@ -4338,6 +4539,11 @@
   "texas-roadhouse": {
     "source": "app-store",
     "id": 1097534083,
+    "license": "trademark"
+  },
+  "textexpander": {
+    "source": "app-store",
+    "id": 6805960547,
     "license": "trademark"
   },
   "textnow": {
@@ -4475,6 +4681,11 @@
   "tipranks": {
     "source": "app-store",
     "id": 1237516490,
+    "license": "trademark"
+  },
+  "tldraw": {
+    "source": "site",
+    "url": "https://www.tldraw.com/favicon.svg",
     "license": "trademark"
   },
   "tldv": {
@@ -4969,6 +5180,11 @@
   "worthpoint": {
     "source": "app-store",
     "id": 1472512649,
+    "license": "trademark"
+  },
+  "wrike": {
+    "source": "app-store",
+    "id": 890048871,
     "license": "trademark"
   },
   "wyndham-hotels": {

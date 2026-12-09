@@ -1,20 +1,20 @@
 /**
- * Tally, an invented Mac app that keeps counters, as the directory's
+ * Tickmark, an invented Mac app that keeps counters, as the directory's
  * interface for it: the app and a script in each language.
  */
-export const TALLY = {
-  bundleId: "com.example.tally",
+export const TICKMARK = {
+  bundleId: "com.example.tickmark",
   format: "app-scripts",
-  limits: "Tally opens when a chat uses it.",
-  name: "Tally",
+  limits: "Tickmark opens when a chat uses it.",
+  name: "Tickmark",
   scripts: [
     {
-      description: "Tally's counters, each with its count.",
+      description: "Tickmark's counters, each with its count.",
       name: "list_counters",
       readOnly: true,
       script: [
         "on run argv",
-        '  tell application id "com.example.tally" to return counters as JSON',
+        '  tell application id "com.example.tickmark" to return counters as JSON',
         "end run",
       ],
     },
@@ -38,50 +38,50 @@ export const TALLY = {
           type: "boolean",
         },
       ],
-      description: "Add to one of Tally's counters.",
+      description: "Add to one of Tickmark's counters.",
       language: "JavaScript",
       name: "add_count",
       readOnly: false,
       script: [
         "function run(argv) {",
-        '  const tally = Application("com.example.tally");',
-        "  return JSON.stringify(tally.add(argv[0], argv[1], argv[2]));",
+        '  const tickmark = Application("com.example.tickmark");',
+        "  return JSON.stringify(tickmark.add(argv[0], argv[1], argv[2]));",
         "}",
       ],
     },
   ],
   steps: [
     {
-      action: { open: "https://tally.example/download" },
-      check: { app: "com.example.tally" },
-      label: "Get Tally",
-      text: "Install Tally.",
+      action: { open: "https://tickmark.example/download" },
+      check: { app: "com.example.tickmark" },
+      label: "Get Tickmark",
+      text: "Install Tickmark.",
     },
   ],
 };
 
 /**
- * Tally's directory entry. A test adds it to the directory it reads (a
+ * Tickmark's directory entry. A test adds it to the directory it reads (a
  * `vi.mock` of `catalog-seed.json`), so what the format does is checked
  * against no real app's scripts.
  */
-export const TALLY_ENTRY = {
+export const TICKMARK_ENTRY = {
   authMethods: [
     {
-      label: "Tally on this Mac",
-      note: "No sign-in: macOS asks once whether Instrument may control Tally.",
+      label: "Tickmark on this Mac",
+      note: "No sign-in: macOS asks once whether Instrument may control Tickmark.",
       type: "automation",
     },
   ],
   category: "notes",
-  description: "Counters in Tally on this Mac.",
-  domain: "tally.example",
+  description: "Counters in Tickmark on this Mac.",
+  domain: "tickmark.example",
   // Its maker's site, which is no way in to the app.
-  home: "https://tally.example",
-  interfaces: [TALLY],
-  macBundleIds: ["com.example.tally"],
-  name: "Tally",
-  slug: "tally",
+  home: "https://tickmark.example",
+  interfaces: [TICKMARK],
+  macBundleIds: ["com.example.tickmark"],
+  name: "Tickmark",
+  slug: "tickmark",
   tagline: "Counters on your Mac.",
   tier: "listed",
 };

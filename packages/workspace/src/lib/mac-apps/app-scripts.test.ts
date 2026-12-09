@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { TALLY } from "../../test/helpers/scripted-app";
+import { TICKMARK } from "../../test/helpers/scripted-app";
 import { AppScriptsSchema, scriptedApp } from "./app-scripts";
 import {
   type MacAppBackend,
@@ -50,17 +50,17 @@ const failed = (stderr: string): RunResult => ({
   stdout: "",
 });
 
-/** A client of the server made from `scripts`, as the directory writes them for Tally. */
+/** A client of the server made from `scripts`, as the directory writes them for Tickmark. */
 async function connect(
   backend: MacAppBackend,
-  scripts: unknown = TALLY.scripts,
+  scripts: unknown = TICKMARK.scripts,
 ) {
   const app = scriptedApp({
-    bundleId: TALLY.bundleId,
-    description: "Counters in Tally on this Mac.",
-    name: TALLY.name,
+    bundleId: TICKMARK.bundleId,
+    description: "Counters in Tickmark on this Mac.",
+    name: TICKMARK.name,
     scripts: AppScriptsSchema.parse(scripts),
-    slug: "tally",
+    slug: "tickmark",
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await createMacAppServer(app, backend).connect(serverSide);
@@ -109,7 +109,7 @@ describe("a Mac app's scripts as tools", () => {
     expect(runs).toEqual([
       {
         language: "JavaScript",
-        script: TALLY.scripts[1]?.script.join("\n"),
+        script: TICKMARK.scripts[1]?.script.join("\n"),
         values: ['Laps" & (do shell script "id") & "', "2.5", ""],
       },
     ]);
@@ -154,7 +154,7 @@ describe("a Mac app's scripts as tools", () => {
       expect(result).toMatchObject({
         content: [
           {
-            text: "Tally answered list_counters in a form that can't be read. Tell the person what you couldn't do.",
+            text: "Tickmark answered list_counters in a form that can't be read. Tell the person what you couldn't do.",
           },
         ],
         isError: true,
@@ -165,7 +165,7 @@ describe("a Mac app's scripts as tools", () => {
   it.each([
     [
       "an AppleScript error",
-      '18:41: execution error: Tally got an error: There is no counter named "Laps". (1000)',
+      '18:41: execution error: Tickmark got an error: There is no counter named "Laps". (1000)',
     ],
     [
       "what a JavaScript script threw",
@@ -185,8 +185,8 @@ describe("a Mac app's scripts as tools", () => {
   });
 
   it.each([
-    ["Not authorized to send Apple events to Tally. (-1743)", "denied"],
-    ["Tally got an error: AppleEvent timed out. (-1712)", "timed-out"],
+    ["Not authorized to send Apple events to Tickmark. (-1743)", "denied"],
+    ["Tickmark got an error: AppleEvent timed out. (-1712)", "timed-out"],
   ])("names macOS's refusal of the app: %s", async (error, reason) => {
     const client = await connect(
       recording(failed(`execution error: ${error}`)).backend,
@@ -197,7 +197,7 @@ describe("a Mac app's scripts as tools", () => {
     });
     expect(result.isError).toBe(true);
     expect(macosRefusalIn(result._meta)).toEqual({
-      bundleId: "com.example.tally",
+      bundleId: "com.example.tickmark",
       reason,
     });
   });
@@ -261,13 +261,16 @@ describe("a Mac app's scripts as tools", () => {
 
 describe("the directory's scripts for an app", () => {
   it.each([
-    ["two scripts of one name", [TALLY.scripts[0], TALLY.scripts[0]]],
+    ["two scripts of one name", [TICKMARK.scripts[0], TICKMARK.scripts[0]]],
     [
       "two values of one name",
       [
         {
-          ...TALLY.scripts[1],
-          args: [TALLY.scripts[1]?.args?.[0], TALLY.scripts[1]?.args?.[0]],
+          ...TICKMARK.scripts[1],
+          args: [
+            TICKMARK.scripts[1]?.args?.[0],
+            TICKMARK.scripts[1]?.args?.[0],
+          ],
         },
       ],
     ],

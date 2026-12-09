@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-09T19:54:57.985Z",
-  "entriesHash": "bd113984c78b4b32",
+  "revision": "2026-12-09T20:40:23.788Z",
+  "entriesHash": "7ccb77bca41e6503",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -2270,6 +2270,25 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "bandcamp",
+      "name": "Bandcamp",
+      "tagline": "Collection, wishlist, and purchases.",
+      "benefit": "find your purchases and download your music",
+      "description": "Bandcamp is a music store where fans buy from artists and labels. A signed-in fan has their collection of purchases to stream and download, a wishlist, the artists and fans they follow, and past receipts. Reached on the web: the user signs in to bandcamp.com in Instrument's browser.",
+      "domain": "bandcamp.com",
+      "home": "https://bandcamp.com",
+      "signIn": "https://bandcamp.com/login",
+      "category": "entertainment",
+      "examples": [
+        "What's on my wishlist?",
+        "What did I buy this year?",
+        "Which artists do I follow?"
+      ]
+    },
+    {
       "slug": "bandlab",
       "name": "BandLab",
       "tagline": "Projects, tracks, and followers.",
@@ -2419,6 +2438,24 @@
       ],
       "home": "https://launchpad.37signals.com",
       "docsUrl": "https://basecamp.com/ai"
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "bass-pro-shops",
+      "name": "Bass Pro Shops",
+      "tagline": "Orders, wish list, and CLUB points.",
+      "benefit": "track your orders and check your CLUB points",
+      "description": "Bass Pro Shops' outdoor gear store. A signed-in person has their order history and order status, a wish list, product subscriptions, and their CLUB points balance; the same account works on cabelas.com. Reached on the web: the user signs in to basspro.com in Instrument's browser.",
+      "domain": "basspro.com",
+      "home": "https://www.basspro.com",
+      "category": "shopping",
+      "examples": [
+        "Where is my order?",
+        "How many CLUB points do I have?",
+        "What's on my wish list?"
+      ]
     },
     {
       "slug": "bath-and-body-works",
@@ -2861,6 +2898,38 @@
       ]
     },
     {
+      "slug": "bonsai",
+      "name": "Bonsai",
+      "tagline": "Projects, clients, time, and invoices.",
+      "benefit": "check your tasks, projects and invoices",
+      "description": "Work with tasks, projects and their budgets, clients and deals, time entries, and invoices.",
+      "domain": "hellobonsai.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Bonsai MCP server",
+          "endpoint": "https://mcp.hellobonsai.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What’s due today, and what’s overdue?",
+        "Which of my active projects are past 80% of their budget?",
+        "Which invoices haven’t been paid?"
+      ],
+      "home": "https://app.hellobonsai.com",
+      "docsUrl": "https://docs.hellobonsai.com/"
+    },
+    {
       "slug": "boo",
       "name": "Boo",
       "tagline": "Matches, messages, and profile.",
@@ -3071,6 +3140,39 @@
         "What's my confirmation number?",
         "What trips have I taken this year?"
       ]
+    },
+    {
+      "slug": "brevo",
+      "name": "Brevo",
+      "tagline": "Email and SMS campaigns and contacts.",
+      "benefit": "check your campaigns and draft new ones",
+      "description": "Read email and SMS campaign results, contacts, lists, and segments, and draft campaigns and templates.",
+      "domain": "brevo.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Brevo MCP server",
+          "endpoint": "https://mcp.brevo.com/v1/brevo/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "marketing",
+      "tier": "listed",
+      "aliases": ["sendinblue"],
+      "examples": [
+        "How did my last five email campaigns do?",
+        "Which variant won the A/B test on my last newsletter?",
+        "Which contacts signed up in the last 30 days?"
+      ],
+      "home": "https://app.brevo.com",
+      "docsUrl": "https://developers.brevo.com/docs/mcp-protocol"
     },
     {
       "slug": "brex",
@@ -4013,6 +4115,24 @@
       "tier": "featured",
       "rank": 5,
       "signIn": "https://chatgpt.com/auth/login"
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "cheapoair",
+      "name": "CheapOair",
+      "tagline": "Trips, bookings, and reward points.",
+      "benefit": "pull up your trips and check your points",
+      "description": "CheapOair is a travel booking site for flights, hotels and car rentals. A signed-in person has My Trips with their bookings and itineraries, and their reward points. Reached on the web: the user signs in to cheapoair.com in Instrument's browser.",
+      "domain": "cheapoair.com",
+      "home": "https://www.cheapoair.com",
+      "category": "travel",
+      "examples": [
+        "When is my next trip?",
+        "What's my flight confirmation number?",
+        "How many reward points do I have?"
+      ]
     },
     {
       "slug": "chess-com",
@@ -5333,6 +5453,26 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "crypto-com",
+      "name": "Crypto.com",
+      "tagline": "Balances, trades, and history.",
+      "benefit": "check your balances and past trades",
+      "description": "Crypto.com is a cryptocurrency exchange and app. On the web, a signed-in person has their crypto and cash wallet balances, total balance, and the history of their crypto trades; the account is the same as the app's. Reached on the web: the user signs in to web.crypto.com in Instrument's browser.",
+      "domain": "crypto.com",
+      "home": "https://web.crypto.com",
+      "signIn": "https://web.crypto.com/login",
+      "category": "money",
+      "aliases": ["crypto dot com"],
+      "examples": [
+        "What's my portfolio worth?",
+        "What crypto do I own?",
+        "What were my last trades?"
+      ]
+    },
+    {
       "slug": "cvs",
       "name": "CVS",
       "tagline": "Prescriptions, orders, and ExtraCare.",
@@ -5371,6 +5511,25 @@
         "What did I order last time?",
         "How many rewards points do I have?",
         "Which offers can I use?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "datacamp",
+      "name": "DataCamp",
+      "tagline": "Courses, progress, and XP.",
+      "benefit": "check your courses and progress",
+      "description": "DataCamp teaches data science, AI and programming through courses, tracks and projects. A signed-in learner has courses in progress, completed courses, tracks and projects, XP and streaks, and certifications. Reached on the web: the user signs in to datacamp.com in Instrument's browser.",
+      "domain": "datacamp.com",
+      "home": "https://app.datacamp.com",
+      "signIn": "https://www.datacamp.com/users/sign_in",
+      "category": "life",
+      "examples": [
+        "Which courses am I in the middle of?",
+        "Which tracks have I finished?",
+        "How much XP did I earn this week?"
       ]
     },
     {
@@ -5441,6 +5600,25 @@
       ],
       "macBundleIds": ["com.bloombuilt.dayone-mac"],
       "docsUrl": "https://dayoneapp.com/guides/day-one-for-mac/day-one-mcp-server/"
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "dayforce",
+      "name": "Dayforce",
+      "tagline": "Pay, schedule, and time off.",
+      "benefit": "check your pay, schedule, and time off",
+      "description": "Dayforce's payroll, HR and scheduling service: a signed-in employee has pay details, year-end tax forms such as the W-2, their work schedule, and time-off balances and requests. Reached on the web: the user signs in to dayforcehcm.com in Instrument's browser.",
+      "domain": "dayforcehcm.com",
+      "home": "https://www.dayforcehcm.com/mydayforce/login.aspx",
+      "category": "money",
+      "aliases": ["ceridian", "ceridian dayforce"],
+      "examples": [
+        "When do I work next week?",
+        "How much vacation time do I have?",
+        "Where is my W-2?"
+      ]
     },
     {
       "slug": "dazn",
@@ -6173,6 +6351,24 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "etoro",
+      "name": "eToro",
+      "tagline": "Portfolio, history, and watchlists.",
+      "benefit": "check your portfolio and account statement",
+      "description": "eToro is a trading and investing platform for stocks, crypto and other assets. A signed-in person has their portfolio and its value, trade history, account statements, and watchlists. Reached on the web: the user signs in to etoro.com in Instrument's browser.",
+      "domain": "etoro.com",
+      "home": "https://www.etoro.com",
+      "category": "money",
+      "examples": [
+        "What's my portfolio worth?",
+        "Which positions did I close this month?",
+        "What's on my watchlist?"
+      ]
+    },
+    {
       "slug": "eureka-surveys",
       "name": "Eureka",
       "tagline": "Surveys, balance, and cashouts.",
@@ -6454,6 +6650,24 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "food-lion",
+      "name": "Food Lion",
+      "tagline": "To Go orders, coupons, and lists.",
+      "benefit": "load coupons and check your pickup orders",
+      "description": "Food Lion's grocery store and MVP account: Food Lion To Go pickup and delivery orders, digital coupons loaded to the MVP card, Shop & Earn rewards, and shopping lists. Reached on the web: the user signs in to foodlion.com in Instrument's browser.",
+      "domain": "foodlion.com",
+      "home": "https://www.foodlion.com",
+      "category": "food",
+      "examples": [
+        "When is my pickup order ready?",
+        "Which coupons have I loaded to my MVP card?",
+        "What's on my shopping list?"
+      ]
+    },
+    {
       "slug": "fox-nation",
       "name": "Fox Nation",
       "tagline": "Shows, specials, and subscription.",
@@ -6471,6 +6685,31 @@
         "What shows have I been watching?",
         "When does my subscription renew?"
       ]
+    },
+    {
+      "slug": "freshbooks",
+      "name": "FreshBooks",
+      "tagline": "Invoices, expenses, and accounting reports.",
+      "benefit": "check your invoices and see how your business is doing",
+      "description": "Read invoices, payments, estimates, expenses, clients, and accounting reports such as profit and loss. The connection only reads.",
+      "domain": "freshbooks.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot with our API's relay as its callback, since FreshBooks takes only https callbacks, so there is no key to paste."
+        }
+      ],
+      "interfaces": [],
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "Which invoices are overdue?",
+        "Who owes me money right now?",
+        "What was my profit last month?"
+      ],
+      "home": "https://my.freshbooks.com",
+      "docsUrl": "https://support.freshbooks.com/hc/en-us/articles/47907329443597"
     },
     {
       "slug": "frontier-communications",
@@ -6527,6 +6766,26 @@
         "Which game projects have I worked on lately?",
         "How many players did my game get this week?",
         "What feedback have players left?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "gemini-exchange",
+      "name": "Gemini Exchange",
+      "tagline": "Balances, trades, and statements.",
+      "benefit": "check your balances and download statements",
+      "description": "Gemini is a cryptocurrency exchange. A signed-in person has their balances and portfolio value, transaction history, monthly account statements, and tax forms. Reached on the web: the user signs in to exchange.gemini.com in Instrument's browser.",
+      "domain": "gemini.com",
+      "home": "https://exchange.gemini.com",
+      "signIn": "https://exchange.gemini.com/signin",
+      "category": "money",
+      "aliases": ["gemini crypto", "gemini trust"],
+      "examples": [
+        "What's my portfolio worth?",
+        "What did I trade last month?",
+        "Where are my crypto tax forms?"
       ]
     },
     {
@@ -7182,6 +7441,39 @@
       "examples": ["How many stars do I have?", "What did I order last time?"]
     },
     {
+      "slug": "harvest",
+      "name": "Harvest",
+      "tagline": "Time tracking, budgets, and invoices.",
+      "benefit": "track time and check your project budgets",
+      "description": "Start and stop timers, log and edit time, run time reports, check project budgets, and draft invoices from tracked time.",
+      "domain": "getharvest.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Harvest MCP server",
+          "endpoint": "https://api.harvestapp.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "tasks",
+      "tier": "listed",
+      "examples": [
+        "How many hours did I track last week?",
+        "How much of my project budgets is used this month?",
+        "Which billable time isn’t invoiced yet?"
+      ],
+      "home": "https://id.getharvest.com",
+      "signIn": "https://id.getharvest.com/harvest/sign_in",
+      "docsUrl": "https://support.getharvest.com/hc/en-us/articles/46293697226381-Harvest-MCP"
+    },
+    {
       "slug": "harvest-hosts",
       "name": "Harvest Hosts",
       "tagline": "Stays, trips, and favorites.",
@@ -7237,6 +7529,38 @@
         "What did I read last?",
         "When does my subscription renew?"
       ]
+    },
+    {
+      "slug": "heptabase",
+      "name": "Heptabase",
+      "tagline": "Cards, whiteboards, and journals.",
+      "benefit": "search your cards and add to your journal",
+      "description": "Search and read your cards, journals, whiteboards, and PDFs, write notes, and sort your Inbox. Needs a Pro, Premium, or Premium+ plan or a free trial; some edits need Heptabase open.",
+      "domain": "heptabase.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid Heptabase plan or a trial."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Heptabase MCP server",
+          "endpoint": "https://api.heptabase.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "Find my notes about renewable energy and summarize them",
+        "Append this summary to today’s journal",
+        "Suggest a whiteboard or tag for each card in my Inbox"
+      ],
+      "home": "https://app.heptabase.com",
+      "docsUrl": "https://support.heptabase.com/en/articles/12679581-how-to-use-heptabase-mcp"
     },
     {
       "slug": "hevy",
@@ -7331,6 +7655,26 @@
         "Which hostels have I booked?",
         "When is my next check-in?",
         "How much is left to pay on my booking?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "hostinger",
+      "name": "Hostinger",
+      "tagline": "Websites, domains, and email.",
+      "benefit": "check your sites, domains, and renewals",
+      "description": "Hostinger is a web host and domain registrar. A signed-in customer has their websites and hosting plans, domains with expiration and auto-renewal, DNS, email mailboxes, and subscriptions. Reached on the web: the user signs in to hostinger.com in Instrument's browser.",
+      "domain": "hostinger.com",
+      "home": "https://hpanel.hostinger.com",
+      "signIn": "https://auth.hostinger.com/login",
+      "category": "stores",
+      "aliases": ["hpanel"],
+      "examples": [
+        "Which of my domains expire soon?",
+        "When does my hosting plan renew?",
+        "Which email mailboxes do I have?"
       ]
     },
     {
@@ -7621,6 +7965,44 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "kobo",
+      "name": "Kobo",
+      "tagline": "eBooks, audiobooks, and wishlist.",
+      "benefit": "browse your library and wishlist",
+      "description": "Rakuten Kobo's eBook and audiobook store. A signed-in person has My Books, their library of eBooks and audiobooks, a wishlist, and their Kobo Plus subscription. Reached on the web: the user signs in to kobo.com in Instrument's browser.",
+      "domain": "kobo.com",
+      "home": "https://www.kobo.com/us/en",
+      "category": "entertainment",
+      "aliases": ["rakuten kobo"],
+      "examples": [
+        "What's in my Kobo library?",
+        "What's on my wishlist?",
+        "When does my Kobo Plus renew?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "komoot",
+      "name": "komoot",
+      "tagline": "Routes, activities, and collections.",
+      "benefit": "find your planned routes and past activities",
+      "description": "komoot is a route planner for hiking, cycling and running. A signed-in person has their planned routes, completed activities, saved and personal collections, and the web route planner. Reached on the web: the user signs in to komoot.com in Instrument's browser.",
+      "domain": "komoot.com",
+      "home": "https://www.komoot.com",
+      "signIn": "https://www.komoot.com/signin",
+      "category": "life",
+      "examples": [
+        "Which routes have I planned?",
+        "How far did I hike this month?",
+        "What's in my collections?"
+      ]
+    },
+    {
       "slug": "kraken",
       "name": "Kraken",
       "tagline": "Balances, trades, and transfers.",
@@ -7680,6 +8062,25 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "legalzoom",
+      "name": "LegalZoom",
+      "tagline": "Documents, orders, and business tasks.",
+      "benefit": "find your documents and check your orders",
+      "description": "LegalZoom forms businesses and prepares legal documents such as wills and trusts. A signed-in person has their documents, order status, services, and for a business its status, action items and key dates. Reached on the web: the user signs in to legalzoom.com in Instrument's browser.",
+      "domain": "legalzoom.com",
+      "home": "https://www.legalzoom.com",
+      "signIn": "https://www.legalzoom.com/my/login",
+      "category": "life",
+      "examples": [
+        "Where is my LLC's operating agreement?",
+        "What's the status of my order?",
+        "Which business deadlines are coming up?"
+      ]
+    },
+    {
       "slug": "leonardo-ai",
       "name": "Leonardo.Ai",
       "tagline": "Images, collections, and tokens.",
@@ -7697,6 +8098,26 @@
         "What images did I make in Leonardo this week?",
         "How many tokens do I have left?",
         "What's in my collections?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "libro-fm",
+      "name": "Libro.fm",
+      "tagline": "Audiobooks, credits, and wish list.",
+      "benefit": "find your audiobooks and check your credits",
+      "description": "Libro.fm sells audiobooks on behalf of independent bookstores. A signed-in person has their audiobook library with a web player, membership and credits, purchase history, and a wish list. Reached on the web: the user signs in to libro.fm in Instrument's browser.",
+      "domain": "libro.fm",
+      "home": "https://libro.fm/user/library",
+      "signIn": "https://libro.fm/login",
+      "category": "entertainment",
+      "aliases": ["librofm"],
+      "examples": [
+        "How many credits do I have left?",
+        "What's on my wish list?",
+        "Which audiobooks haven't I started?"
       ]
     },
     {
@@ -7831,6 +8252,38 @@
         "How did my last campaign perform?",
         "How many subscribers joined this month?"
       ]
+    },
+    {
+      "slug": "mailerlite",
+      "name": "MailerLite",
+      "tagline": "Email newsletters, forms, and automations.",
+      "benefit": "check your campaigns and subscribers",
+      "description": "Manage subscribers, groups, and segments, draft campaigns, and check forms and automations.",
+      "domain": "mailerlite.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "MailerLite MCP server",
+          "endpoint": "https://mcp.mailerlite.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "marketing",
+      "tier": "listed",
+      "examples": [
+        "How did my last campaign do?",
+        "How many subscribers joined this month?",
+        "Which of my automations are running?"
+      ],
+      "home": "https://dashboard.mailerlite.com",
+      "docsUrl": "https://developers.mailerlite.com/mcp/"
     },
     {
       "slug": "marketwatch",
@@ -7968,6 +8421,42 @@
       ]
     },
     {
+      "slug": "meistertask",
+      "name": "MeisterTask",
+      "tagline": "Task boards, projects, and notes.",
+      "benefit": "find your tasks and update your projects",
+      "description": "Find and update tasks across projects, create projects from a brief, and read and write Notes.",
+      "domain": "meistertask.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "MeisterTask sign-in",
+          "note": "Signs in on MeisterTask's own site in Instrument's browser. MeisterTask's MCP sign-in takes only apps Meister has issued a client, which Instrument is not."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "MeisterTask MCP server",
+          "endpoint": "https://mcp.meistertask.com/mcp",
+          "auth": "oauth-client",
+          "approval": {
+            "why": "Meister takes no client registration, and the client it publishes accepts only Claude's callback"
+          }
+        }
+      ],
+      "category": "tasks",
+      "tier": "listed",
+      "examples": [
+        "What’s assigned to me across my projects?",
+        "Which tasks are due this week?",
+        "Summarize the open work in my projects"
+      ],
+      "home": "https://www.meistertask.com/app",
+      "registryName": "com.meistertask/mcp",
+      "docsUrl": "https://support.meistertask.com/hc/en-us/articles/35486711538322-Connect-MeisterTask-to-Claude-via-the-MeisterTask-MCP-server"
+    },
+    {
       "slug": "messenger",
       "name": "Messenger",
       "tagline": "Facebook chats and group conversations.",
@@ -8083,6 +8572,42 @@
       ]
     },
     {
+      "slug": "mindmeister",
+      "name": "MindMeister",
+      "tagline": "Mind maps for brainstorming and planning.",
+      "benefit": "read your mind maps and build new ones",
+      "description": "Read, search, and summarize your mind maps, and create, expand, and reorganize them.",
+      "domain": "mindmeister.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "MindMeister sign-in",
+          "note": "Signs in on MindMeister's own site in Instrument's browser. MindMeister's MCP sign-in takes only apps Meister has issued a client, which Instrument is not."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "MindMeister MCP server",
+          "endpoint": "https://mcp.mindmeister.com/mcp",
+          "auth": "oauth-client",
+          "approval": {
+            "why": "Meister takes no client registration, and the client it publishes accepts only Claude's callback"
+          }
+        }
+      ],
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "Summarize my latest mind map",
+        "Which action items are in my brainstorming maps?",
+        "Which of my maps mention the launch?"
+      ],
+      "home": "https://www.mindmeister.com/app/maps",
+      "registryName": "com.mindmeister/mcp",
+      "docsUrl": "https://support.mindmeister.com/hc/en-us/articles/35527359488018-Connect-MindMeister-to-Claude-via-the-MindMeister-MCP-server"
+    },
+    {
       "slug": "mistral-vibe",
       "name": "Mistral Vibe",
       "tagline": "Chats, libraries, and projects.",
@@ -8103,6 +8628,39 @@
       ]
     },
     {
+      "slug": "mobbin",
+      "name": "Mobbin",
+      "tagline": "Screens and flows from real apps.",
+      "benefit": "search real app designs and save them to your collections",
+      "description": "Search screens, flows, and website sections from real apps, and read and add to your saved collections. Needs a Pro, Team, or Enterprise plan.",
+      "domain": "mobbin.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid Mobbin plan."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Mobbin MCP server",
+          "endpoint": "https://api.mobbin.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "What’s in my saved collections?",
+        "Find onboarding screens from banking apps",
+        "Save these paywall screens to a new collection"
+      ],
+      "home": "https://mobbin.com",
+      "registryName": "com.mobbin/mobbin",
+      "docsUrl": "https://mobbin.com/mcp"
+    },
+    {
       "slug": "moises",
       "name": "Moises",
       "tagline": "Songs, stems, and sessions.",
@@ -8119,6 +8677,26 @@
         "What songs have I uploaded lately?",
         "Which of my songs have separated stems?",
         "What plan am I on?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "morningstar",
+      "name": "Morningstar Investor",
+      "tagline": "Portfolios, watchlists, and X-Ray.",
+      "benefit": "check your portfolios and watchlists",
+      "description": "Morningstar Investor is Morningstar's investment research site. A signed-in person has portfolios from linked brokerage accounts or holdings they entered, Portfolio X-Ray of what they own, and watchlists. Reached on the web: the user signs in to morningstar.com in Instrument's browser.",
+      "domain": "morningstar.com",
+      "home": "https://www.morningstar.com",
+      "signIn": "https://www.morningstar.com/sign-in",
+      "category": "money",
+      "aliases": ["morningstar"],
+      "examples": [
+        "What's my portfolio worth?",
+        "How is my portfolio split across sectors?",
+        "What's on my watchlist?"
       ]
     },
     {
@@ -8230,6 +8808,24 @@
         "How has my weight changed this month?",
         "What did I eat most this week?"
       ]
+    },
+    {
+      "slug": "n8n",
+      "name": "n8n",
+      "tagline": "Workflow automation you can host yourself.",
+      "benefit": "check your workflows and their runs",
+      "description": "Workflows that connect apps, on n8n Cloud or your own server. Each instance serves its own MCP server, under Settings, Instance-level MCP.",
+      "domain": "n8n.io",
+      "authMethods": [],
+      "interfaces": [],
+      "category": "automation",
+      "tier": "listed",
+      "examples": [
+        "Which of my workflows failed today?",
+        "Which of my workflows are active?"
+      ],
+      "home": "https://app.n8n.cloud",
+      "signIn": "https://app.n8n.cloud/login"
     },
     {
       "slug": "nbc-news",
@@ -8500,6 +9096,25 @@
         "Which of my resorts gets the most snow this week?",
         "What's the forecast at my favorites this weekend?",
         "What alerts have I set?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "oreilly",
+      "name": "O'Reilly",
+      "tagline": "Books, playlists, and highlights.",
+      "benefit": "find your playlists, highlights, and history",
+      "description": "O'Reilly's learning platform of technical books, videos and live events. A signed-in member has their reading history, playlists, highlights and notes, and live events. Reached on the web: the user signs in to oreilly.com in Instrument's browser.",
+      "domain": "oreilly.com",
+      "home": "https://learning.oreilly.com",
+      "category": "life",
+      "aliases": ["o'reilly learning", "safari books online"],
+      "examples": [
+        "What have I been reading lately?",
+        "What's in my playlists?",
+        "What did I highlight in that book?"
       ]
     },
     {
@@ -8774,6 +9389,39 @@
       ]
     },
     {
+      "slug": "pipedrive",
+      "name": "Pipedrive",
+      "tagline": "Deals, contacts, and pipelines.",
+      "benefit": "look up deals and log follow-ups",
+      "description": "Search deals, contacts, organizations, and leads, read pipeline and activity history, and create and update deals, contacts, and activities.",
+      "domain": "pipedrive.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Pipedrive MCP server",
+          "endpoint": "https://mcp.pipedrive.ai/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "sales",
+      "tier": "listed",
+      "examples": [
+        "Which open deals haven’t been updated in two weeks?",
+        "Which deals are likely to close this month?",
+        "What follow-ups do I have this week?"
+      ],
+      "home": "https://app.pipedrive.com",
+      "signIn": "https://app.pipedrive.com/auth/login",
+      "docsUrl": "https://www.pipedrive.com/en/features/mcp-server"
+    },
+    {
       "slug": "plaud",
       "name": "Plaud",
       "tagline": "Recordings, transcripts and AI notes from Plaud.",
@@ -8959,6 +9607,25 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "porkbun",
+      "name": "Porkbun",
+      "tagline": "Domains, DNS, and renewals.",
+      "benefit": "check your domains, DNS, and renewal dates",
+      "description": "Porkbun is a domain registrar. A signed-in customer has their domains with expiration dates and auto-renew, DNS records, nameservers, and URL forwarding. Reached on the web: the user signs in to porkbun.com in Instrument's browser.",
+      "domain": "porkbun.com",
+      "home": "https://porkbun.com/account/domainsSpeedy",
+      "signIn": "https://porkbun.com/account/login",
+      "category": "stores",
+      "examples": [
+        "Which of my domains expire soon?",
+        "What are the DNS records for my domain?",
+        "Which domains don't auto-renew?"
+      ]
+    },
+    {
       "slug": "potbelly",
       "name": "Potbelly",
       "tagline": "Orders, Perks, and rewards.",
@@ -9028,6 +9695,26 @@
         "Where is my submission?",
         "What grades did my last order get?",
         "Which orders are still being graded?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "public",
+      "name": "Public",
+      "tagline": "Portfolio, statements, and tax forms.",
+      "benefit": "check your portfolio and find your statements",
+      "description": "Public is an investing app for stocks, bonds, options, crypto and Treasuries. A signed-in person has their portfolio, account statements, trade confirmations, and tax documents on Public for Web. Reached on the web: the user signs in to public.com in Instrument's browser.",
+      "domain": "public.com",
+      "home": "https://public.com",
+      "signIn": "https://public.com/login",
+      "category": "money",
+      "aliases": ["public.com", "public investing"],
+      "examples": [
+        "What's my portfolio worth?",
+        "Where is my latest account statement?",
+        "Is my 1099 ready?"
       ]
     },
     {
@@ -9317,6 +10004,58 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "ride-with-gps",
+      "name": "Ride with GPS",
+      "tagline": "Routes, rides, and collections.",
+      "benefit": "find your routes and past rides",
+      "description": "Ride with GPS is a cycling route planner and ride tracker. A signed-in person has their route library, recorded activities, collections, and pinned routes. Reached on the web: the user signs in to ridewithgps.com in Instrument's browser.",
+      "domain": "ridewithgps.com",
+      "home": "https://ridewithgps.com",
+      "signIn": "https://ridewithgps.com/login",
+      "category": "life",
+      "aliases": ["ridewithgps"],
+      "examples": [
+        "How far did I ride this month?",
+        "Which routes have I saved near here?",
+        "What's in my collections?"
+      ]
+    },
+    {
+      "slug": "riverside",
+      "name": "Riverside",
+      "tagline": "Podcast and video recording and editing.",
+      "benefit": "search your recordings and make clips",
+      "description": "Search recordings and transcripts, edit by description, make captioned clips, and schedule them to social platforms. Needs a Grow, Webinar, or Business plan.",
+      "domain": "riverside.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a Grow, Webinar, or Business plan."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Riverside MCP server",
+          "endpoint": "https://mcp.riverside.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Find the three strongest moments in my latest episode",
+        "Make a vertical clip with captions from my latest recording",
+        "Schedule that clip to YouTube Shorts for Tuesday at 9am"
+      ],
+      "home": "https://riverside.com/dashboard",
+      "docsUrl": "https://support.riverside.com/hc/en-us/articles/37803607978141-Connect-to-Riverside-MCP"
+    },
+    {
       "slug": "roadtrippers",
       "name": "Roadtrippers",
       "tagline": "Trips, stops, and routes.",
@@ -9332,6 +10071,25 @@
         "Which stops are on my next trip?",
         "How long is my planned route?",
         "Which trips have I saved?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "rocket-lawyer",
+      "name": "Rocket Lawyer",
+      "tagline": "Legal documents, signatures, and questions.",
+      "benefit": "find your legal documents and signatures",
+      "description": "Rocket Lawyer makes legal documents and gives access to attorneys. A signed-in member has a dashboard of their documents, signed copies from RocketSign, uploaded files, and answers to legal questions they asked. Reached on the web: the user signs in to rocketlawyer.com in Instrument's browser.",
+      "domain": "rocketlawyer.com",
+      "home": "https://www.rocketlawyer.com",
+      "signIn": "https://www.rocketlawyer.com/login-register.rl",
+      "category": "life",
+      "examples": [
+        "Which documents are still waiting for a signature?",
+        "Where is my signed lease?",
+        "What did the attorney say about my question?"
       ]
     },
     {
@@ -9372,6 +10130,25 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "sap-concur",
+      "name": "SAP Concur",
+      "tagline": "Expense reports, receipts, and trips.",
+      "benefit": "check your expense reports and receipts",
+      "description": "SAP Concur is the expense and travel service many employers use. A signed-in employee has their expense reports and their status, receipts, company card charges, and trips booked through Concur Travel. Reached on the web: the user signs in to concursolutions.com in Instrument's browser.",
+      "domain": "concursolutions.com",
+      "home": "https://www.concursolutions.com",
+      "category": "money",
+      "aliases": ["concur"],
+      "examples": [
+        "Which expense reports are still waiting for approval?",
+        "Which card charges still need a receipt?",
+        "When is my next business trip?"
+      ]
+    },
+    {
       "slug": "seeking-alpha",
       "name": "Seeking Alpha",
       "tagline": "Portfolios, watchlists, and ratings.",
@@ -9389,6 +10166,39 @@
         "How are the stocks on my watchlist rated?",
         "What articles have I saved?"
       ]
+    },
+    {
+      "slug": "semrush",
+      "name": "Semrush",
+      "tagline": "Keyword, backlink, and traffic data.",
+      "benefit": "research keywords, backlinks and site traffic",
+      "description": "Keyword, backlink, traffic, and project data, read with your account's API units. Needs a Semrush One Starter or Pro+ plan, or SEO Classic Pro or Guru.",
+      "domain": "semrush.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a Semrush plan with API units."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Semrush MCP server",
+          "endpoint": "https://mcp.semrush.com/v2/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "marketing",
+      "tier": "listed",
+      "examples": [
+        "Which keywords does my site rank for?",
+        "Which sites link to my site?",
+        "How does my site’s traffic compare with my competitors’?"
+      ],
+      "home": "https://www.semrush.com/projects/",
+      "signIn": "https://www.semrush.com/login/",
+      "docsUrl": "https://developer.semrush.com/api/v4/semrush-mcp/server-setup/"
     },
     {
       "slug": "shake-shack",
@@ -9444,6 +10254,24 @@
       "examples": ["Where are my packages?", "What did I order last month?"]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "shutterstock",
+      "name": "Shutterstock",
+      "tagline": "Licenses, downloads, and collections.",
+      "benefit": "find images you licensed and redownload them",
+      "description": "Shutterstock licenses stock photos, video and music. A signed-in customer has their license history with free redownloads, collections, and their plan and remaining downloads. Reached on the web: the user signs in to shutterstock.com in Instrument's browser.",
+      "domain": "shutterstock.com",
+      "home": "https://www.shutterstock.com",
+      "category": "design",
+      "examples": [
+        "Which images have I licensed this year?",
+        "How many downloads are left on my plan?",
+        "What's in my collections?"
+      ]
+    },
+    {
       "slug": "sixt",
       "name": "SIXT",
       "tagline": "Bookings, rentals, and invoices.",
@@ -9460,6 +10288,37 @@
         "Can I extend my rental?",
         "Where's the invoice for my last rental?"
       ]
+    },
+    {
+      "slug": "sketchup",
+      "name": "SketchUp",
+      "tagline": "3D models from a description.",
+      "benefit": "model 3D objects from a description",
+      "description": "Builds new SketchUp models from a description and saves each revision as a .skp file to download; it can't open or edit an existing model. A free account can generate 30 models.",
+      "domain": "sketchup.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Signs in with a Trimble ID."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "SketchUp MCP server",
+          "endpoint": "https://api.sketchup.com/mcp/v1/sketchup/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Model an 18 by 42 inch coffee table with tapered legs",
+        "Model a two-story house with a 30 by 45 foot base and a gable roof"
+      ],
+      "home": "https://app.sketchup.com",
+      "docsUrl": "https://help.sketchup.com/en/sketchup-claude-connector"
     },
     {
       "slug": "skool",
@@ -9534,6 +10393,42 @@
         "How many pizza points do I have?",
         "Where is my order?"
       ]
+    },
+    {
+      "slug": "smartsheet",
+      "name": "Smartsheet",
+      "tagline": "Sheets, projects, and dashboards.",
+      "benefit": "find rows in your sheets and update them",
+      "description": "Read and update sheets, reports, and dashboards, and start and reply to discussions on rows.",
+      "domain": "smartsheet.com",
+      "authMethods": [
+        {
+          "type": "api_key",
+          "label": "API access token",
+          "note": "Generated under Personal Settings, API Access, on Business and Enterprise plans; sent as a Bearer header. Smartsheet's MCP sign-in takes only apps it has registered, which Instrument is not."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Smartsheet MCP server",
+          "endpoint": "https://mcp.smartsheet.com",
+          "auth": "api_key",
+          "keyName": "access token",
+          "keyPage": "https://app.smartsheet.com",
+          "keySteps": "From your profile image, open Personal Settings, then API Access, and generate a new access token. It is shown once."
+        }
+      ],
+      "category": "tasks",
+      "tier": "listed",
+      "examples": [
+        "What hasn’t been updated in the last two weeks?",
+        "What’s assigned to me that isn’t done?",
+        "What’s due today?"
+      ],
+      "home": "https://app.smartsheet.com",
+      "signIn": "https://app.smartsheet.com/login",
+      "docsUrl": "https://developers.smartsheet.com/ai-mcp/smartsheet/install-the-smartsheet-mcp-server/manually-configure-the-mcp-server"
     },
     {
       "slug": "smartthings",
@@ -9627,6 +10522,38 @@
         "Which documents did I add this week?",
         "Is my Speechify Premium still active?"
       ]
+    },
+    {
+      "slug": "splice",
+      "name": "Splice",
+      "tagline": "Samples, loops, and stacks.",
+      "benefit": "find samples and build stacks",
+      "description": "Search the sample catalog, build and edit stacks that save to your library, and download samples with your credits. Downloads need a Sounds+, Creator, or Creator+ plan.",
+      "domain": "splice.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Splice MCP server",
+          "endpoint": "https://mcp.splice.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Find a gritty boom bap drum loop around 90 BPM",
+        "Build me a lo-fi stack at 85 BPM with soft drums and jazzy keys",
+        "Swap the drums in my stack for something punchier"
+      ],
+      "home": "https://splice.com/sounds",
+      "docsUrl": "https://support.splice.com/en/articles/14442749-getting-started-with-the-splice-mcp-server-beta"
     },
     {
       "slug": "splitwise",
@@ -9777,6 +10704,39 @@
       ]
     },
     {
+      "slug": "tally",
+      "name": "Tally",
+      "tagline": "Forms and their responses.",
+      "benefit": "build forms and read their responses",
+      "description": "Create and edit forms, and summarize and filter their submissions. Free on every Tally plan.",
+      "domain": "tally.so",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Tally MCP server",
+          "endpoint": "https://api.tally.so/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "data",
+      "tier": "listed",
+      "examples": [
+        "Which responses to my bug report form mention crashes?",
+        "How many people joined my waitlist this week?",
+        "Compare the completion rates of my two onboarding forms"
+      ],
+      "home": "https://tally.so/dashboard",
+      "signIn": "https://tally.so/login",
+      "docsUrl": "https://tally.so/help/claude-connector"
+    },
+    {
       "slug": "tappytoon",
       "name": "Tappytoon",
       "tagline": "Library, series, and points.",
@@ -9811,6 +10771,25 @@
         "When is my next Taskrabbit task?",
         "What did my Tasker say last?",
         "Which Taskers have I booked before?"
+      ]
+    },
+    {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "taxact",
+      "name": "TaxAct",
+      "tagline": "Tax returns, prior years, and PDFs.",
+      "benefit": "find past tax returns",
+      "description": "TaxAct's online tax filing: a signed-in person has their current return and prior-year returns to open or save as PDFs. Reached on the web: the user signs in to taxact.com in Instrument's browser.",
+      "domain": "taxact.com",
+      "home": "https://www.taxact.com",
+      "signIn": "https://www.taxact.com/auth/",
+      "category": "money",
+      "examples": [
+        "What was my refund last year?",
+        "Which tax years have I filed?",
+        "What was my adjusted gross income last year?"
       ]
     },
     {
@@ -19117,6 +20096,38 @@
       "tier": "listed"
     },
     {
+      "slug": "textexpander",
+      "name": "TextExpander",
+      "tagline": "Snippets typed with a short abbreviation.",
+      "benefit": "find and edit your snippets",
+      "description": "Search, create, and edit your Snippets and Groups, and see how often you use them.",
+      "domain": "textexpander.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "TextExpander MCP server",
+          "endpoint": "https://mcp.textexpander.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "List my Snippet Groups",
+        "How many Snippets are in each of my groups?",
+        "Which of my Snippets do I use most?"
+      ],
+      "home": "https://app.textexpander.com",
+      "docsUrl": "https://textexpander.com/learn/textexpander-ai-feature-overview-and-faqs/textexpander-mcp-server-getting-started-guide"
+    },
+    {
       "slug": "things",
       "name": "Things",
       "tagline": "To-dos and projects in Things on your Mac.",
@@ -21421,6 +22432,39 @@
       ]
     },
     {
+      "slug": "tldraw",
+      "name": "tldraw",
+      "tagline": "Whiteboards and diagrams.",
+      "benefit": "read your boards and draw on them",
+      "description": "Find, read, and draw on your tldraw.com files, and read and reply to comments. A file has to be open in the browser for the agent to reach it.",
+      "domain": "tldraw.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser with Instrument's client metadata document, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "tldraw MCP server",
+          "endpoint": "https://mcp.tldraw.com/mcp",
+          "auth": "oauth-client",
+          "clientDocument": true
+        }
+      ],
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Walk me through the diagram in this file",
+        "Draw a flowchart beside my notes with the steps we agreed on",
+        "Which comments on my files need a reply?"
+      ],
+      "home": "https://www.tldraw.com",
+      "docsUrl": "https://mcp.tldraw.com/"
+    },
+    {
       "slug": "tldv",
       "name": "tl;dv",
       "tagline": "Meeting recordings and notes.",
@@ -22740,6 +23784,24 @@
       ]
     },
     {
+      "authMethods": [],
+      "interfaces": [],
+      "tier": "listed",
+      "slug": "vistaprint",
+      "name": "VistaPrint",
+      "tagline": "Orders, projects, and reorders.",
+      "benefit": "track your orders and reorder past designs",
+      "description": "VistaPrint prints business cards, cards, signs, labels and other custom products. A signed-in person has their order history with tracking and reorders, and saved designs in My Projects. Reached on the web: the user signs in to vistaprint.com in Instrument's browser.",
+      "domain": "vistaprint.com",
+      "home": "https://www.vistaprint.com/my-account",
+      "category": "shopping",
+      "examples": [
+        "Where is my order?",
+        "When did I last order business cards?",
+        "Which designs have I saved?"
+      ]
+    },
+    {
       "slug": "vivid-seats",
       "name": "Vivid Seats",
       "tagline": "Tickets, orders, and listings.",
@@ -23684,6 +24746,42 @@
         "What has this item sold for lately?",
         "When does my plan renew?"
       ]
+    },
+    {
+      "slug": "wrike",
+      "name": "Wrike",
+      "tagline": "Projects, tasks, and approvals for teams.",
+      "benefit": "check your tasks and turn notes into tasks",
+      "description": "Search folders, projects, and tasks, create tasks and projects, and review and act on approvals.",
+      "domain": "wrike.com",
+      "authMethods": [
+        {
+          "type": "api_key",
+          "label": "Permanent access token",
+          "note": "Created on an app under Apps & Integrations, API; sent as a Bearer header. Wrike's MCP sign-in needs an OAuth app an administrator creates, which Instrument is not."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Wrike MCP server",
+          "endpoint": "https://mcp.wrike.com/v2",
+          "auth": "api_key",
+          "keyName": "permanent access token",
+          "keyPage": "https://www.wrike.com/frontend/apps/index.html#/api",
+          "keySteps": "Create an app, then under Permanent access token create a token and copy it."
+        }
+      ],
+      "category": "tasks",
+      "tier": "listed",
+      "examples": [
+        "What’s urgent for me this week?",
+        "Which of my tasks are overdue?",
+        "Which approvals are waiting on me?"
+      ],
+      "home": "https://www.wrike.com/workspace.htm",
+      "signIn": "https://login.wrike.com/login/",
+      "docsUrl": "https://developers.wrike.com/wrike-mcp/"
     },
     {
       "slug": "wyndham-hotels",

@@ -40,10 +40,15 @@ export type SearchThing =
       kind: "folder";
       where: string | undefined;
     }
-  | { kind: "group"; row: OpenGroupRow; where: undefined }
+  | {
+      kind: "group";
+      row: OpenGroupRow;
+      /** The tab of the group the words named, which a pick brings up. */
+      tab?: WindowTab;
+      where: undefined;
+    }
   | { kind: "page"; page: OfferedPage; where: string | undefined }
-  | { kind: "project"; project: Project; where: undefined }
-  | { kind: "tab"; tab: WindowTab; where: string | undefined };
+  | { kind: "project"; project: Project; where: undefined };
 
 type NamedOf<Kind extends SearchThing["kind"]> = Named<
   Extract<SearchThing, { kind: Kind }>
@@ -52,10 +57,10 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
 /**
  * What the command menu and a new tab's box search by name, each kind ready
  * for `findNamed`: this window's tab groups but the ones of blank new tabs
- * and the one that goes by a page or file in front,
- * the tabs open in them but the one in front, a new tab nobody has written
- * in, the one its group goes by, and a chat's, which the chat's own row goes
- * to, the chats but the ones a group goes by and the archived ones not
+ * and the one that goes by a page or file in front, each also found by the
+ * titles of its tabs but the one in front, a new tab nobody has written
+ * in, the one it goes by, and a chat's, which the chat's own row goes
+ * to, listed once as the group (`Named.row`), the chats but the ones a group goes by and the archived ones not
  * kept as a bookmark, the projects, the
  * Files sidebar's folders, the files opened lately, and the bookmarks and
  * pages visited. A tab on a page or file one of those rows lists is left to
@@ -141,7 +146,8 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
           : 0,
     };
   };
-  const tabs: NamedOf<"tab">[] = allTabs.flatMap((tab) => {
+  // A group found by the title of one of its tabs, which a pick brings up.
+  const groupTabs: NamedOf<"group">[] = allTabs.flatMap((tab) => {
     const row = tab.group === undefined ? undefined : groupRowOf.get(tab.group);
     if (row === undefined || isHomeTab(tab) || chatOfTab(tab) !== undefined) {
       return [];
@@ -163,8 +169,9 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
         name: titleOfTab(tab),
         open: true,
         pinned: row.entry.pinned || standing.pinned,
+        row: `group:${row.entry.group}`,
         use: standing.use,
-        value: { kind: "tab", tab, where: row.name },
+        value: { kind: "group", row, tab, where: undefined },
       },
     ];
   });
@@ -193,6 +200,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
         id: chat ? `chat:${chat.id}` : `group:${row.entry.group}`,
         name: row.name,
         open: true,
+        row: `group:${row.entry.group}`,
         ...(chat ? { text: textOfChat(chat) } : {}),
         pinned:
           row.entry.pinned ||
@@ -328,7 +336,14 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
     chats,
     frontTab,
     groupRows,
-    named: { chats: chatsNamed, files, folders, groups, pages, projects, tabs },
+    named: {
+      chats: chatsNamed,
+      files,
+      folders,
+      groups: [...groups, ...groupTabs],
+      pages,
+      projects,
+    },
     now,
     recentFiles,
     recentPages,

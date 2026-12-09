@@ -66,7 +66,6 @@ import { chatOfTab } from "@/client/components/window/tab-model";
 import { showsSame } from "@/client/components/window/window-href";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
-import { useProjectsById } from "@/client/components/window/projects-by-id";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
 import {
   findNamed,
@@ -81,7 +80,6 @@ import {
 } from "@/client/components/window/search-sources";
 import { FolderMark } from "@/client/components/window/folder-mark";
 import { useShell } from "@/client/components/window/shell-context";
-import { screenIdentity } from "@/client/components/window/screen-presentation";
 import { ScreenMark } from "@/client/components/window/app-chip";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
@@ -350,7 +348,6 @@ export function useCommandMenuRows({
   // The apps set up here, by the names the window has for them: one only in
   // the directory is no place to go yet.
   const appsBySlug = useAppsBySlug();
-  const projectsById = useProjectsById();
   const installed = useQuery(
     rpcClient.apps.live.list.experimental_liveOptions(),
   );
@@ -733,10 +730,7 @@ export function useCommandMenuRows({
     tab.group === frontTab.group &&
     ownPageHrefs.some((href) => showsSame(tab.href, href));
   const openGroups = sources.named.groups.filter(
-    ({ value: { row } }) => !isOwnPageHere(row.lead),
-  );
-  const openTabs = sources.named.tabs.filter(
-    ({ value: { tab } }) => !isOwnPageHere(tab),
+    ({ value: { row, tab } }) => !isOwnPageHere(tab ?? row.lead),
   );
 
   // The switches answer to their word alone, from three letters on, and
@@ -978,7 +972,7 @@ export function useCommandMenuRows({
     words?: ReturnType<typeof foldWords>;
   }[] = [
     {
-      entries: thingsOf([...openGroups, ...openTabs]),
+      entries: thingsOf(openGroups),
       label: "Open tabs",
     },
     // The sidebar's folders and the files opened lately.
@@ -1317,7 +1311,10 @@ export function useCommandMenuRows({
         return fileItem(thing.file, ranges);
       }
       case "group": {
-        return groupItem(thing.row, id, { found: { ranges } });
+        // Found by a tab's title, it draws nothing matched in its own.
+        return groupItem(thing.row, id, {
+          found: { ranges: thing.tab ? null : ranges, tab: thing.tab },
+        });
       }
       case "folder": {
         return {
@@ -1338,9 +1335,6 @@ export function useCommandMenuRows({
       }
       case "project": {
         return projectItem(thing.project, ranges);
-      }
-      case "tab": {
-        return tabItem(thing.tab, ranges, thing.where);
       }
     }
   }
@@ -1443,11 +1437,16 @@ export function useCommandMenuRows({
 
   // A tab group's row is the sidebar's. Before anything is typed it brings
   // the group up as it was left, as a press in the sidebar does; found by
-  // words, it brings up the tab those words name.
+  // words, it brings up the tab those words name: the one it goes by, or
+  // the tab whose title they found.
   function groupItem(
     row: OpenGroupRow,
     id: string,
-    { found }: { found?: { ranges: null | number[] } } = {},
+    {
+      found,
+    }: {
+      found?: { ranges: null | number[]; tab?: WindowTab | undefined };
+    } = {},
   ): Item {
     const { group } = row.entry;
     const here = frontTab?.group;
@@ -1460,40 +1459,9 @@ export function useCommandMenuRows({
       ranges: row.name === row.title ? (found?.ranges ?? null) : null,
       run: () => {
         if (found) {
-          selectTab(row.lead.id);
+          selectTab((found.tab ?? row.lead).id);
         }
         shell.showGroup(group, here === undefined ? {} : { from: here });
-      },
-      type: "item",
-    };
-  }
-
-  // An open tab's row: its mark and title, then the group it is in.
-  function tabItem(
-    tab: WindowTab,
-    ranges: null | number[],
-    group: string | undefined,
-  ): Item {
-    return {
-      detail: group,
-      icon:
-        tab.kind === "page" ? (
-          <PageFavicon
-            favicon={tab.favicon}
-            url={tab.url ?? tab.openedUrl ?? ""}
-          />
-        ) : (
-          screenIdentity(tab.href, {
-            appsBySlug,
-            chatTitles,
-            projects: projectsById,
-          }).icon
-        ),
-      id: `tab:${tab.id}`,
-      label: titleOfTab(tab),
-      ranges,
-      run: () => {
-        showTab(tab);
       },
       type: "item",
     };

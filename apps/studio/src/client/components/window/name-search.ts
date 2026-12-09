@@ -27,6 +27,11 @@ export type Named<T> = {
   /** The person pinned, bookmarked or starred it. */
   pinned?: boolean;
   /**
+   * The row it is listed as, where several entries are one row (a tab group
+   * found by its name or a tab's title): only the best one found is listed.
+   */
+  row?: string;
+  /**
    * More of what it says, which it is found by when every typed word is
    * somewhere in it: a chat's ask, latest line and what it used. A match
    * by it counts as step `inside`.
@@ -78,7 +83,8 @@ function folded(name: string): FoldedName {
 /**
  * The entries the words find, best first (`compareMatches`). An entry with a
  * second name is found by the better of the two, and one with `text` by it
- * too, when its names do no better. `wrongLetter` also takes a
+ * too, when its names do no better. Of the entries of one `row`, only the
+ * best found is kept. `wrongLetter` also takes a
  * name one wrong letter away (step 5), for when nothing else was found.
  */
 export function findNamed<T>(
@@ -130,7 +136,17 @@ export function findNamed<T>(
       use: entry.use,
     });
   }
-  return found.toSorted(compareMatches);
+  const listedRows = new Set<string>();
+  return found.toSorted(compareMatches).filter(({ entry: { row } }) => {
+    if (row === undefined) {
+      return true;
+    }
+    if (listedRows.has(row)) {
+      return false;
+    }
+    listedRows.add(row);
+    return true;
+  });
 }
 
 /** What to draw as matched in a found thing's shown name, for `FuzzyHighlight`. */

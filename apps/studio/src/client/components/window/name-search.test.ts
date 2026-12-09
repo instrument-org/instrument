@@ -276,3 +276,19 @@ describe("a chat's text", () => {
     expect(findNamed(ASKED, foldWords("fas"))).toEqual([]);
   });
 });
+
+describe("entries of one row", () => {
+  it("are listed once, as the best the words found", () => {
+    const GROUP = [
+      named("group:market", "Market notes", { row: "group:market" }),
+      named("tab:stalls", "Market stalls", { row: "group:market" }),
+      named("tab:prices", "Market prices", {
+        row: "group:market",
+        use: usageOf({ at: NOW }, NOW),
+      }),
+    ];
+    expect(
+      findNamed(GROUP, foldWords("market")).map((found) => found.entry.id),
+    ).toEqual(["tab:prices"]);
+  });
+});

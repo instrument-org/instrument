@@ -4,6 +4,7 @@ import { unique } from "radashi";
 
 import { type StoreId } from "../../schemas/store-id";
 import { lookWhileInFront } from "../in-front";
+import { watchedFolderGone } from "../watched-folder-gone";
 import { keptByNameOnly } from "../workspace-files";
 import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
@@ -482,6 +483,11 @@ export class RecordArrivals {
     let watcher: ReturnType<WatchFs>;
     try {
       watcher = this.#watchFs(dir, { recursive }, (_event, filename) => {
+        if (watchedFolderGone(dir, filename)) {
+          this.#onError(new Error(`${dir} is gone`));
+          watcher.close();
+          return;
+        }
         onEvent(filename);
       });
     } catch (error) {

@@ -1,11 +1,12 @@
-import { constants as fsConstants } from "node:fs";
-import fs from "node:fs/promises";
 import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { type PrintAskRecord } from "../../schemas/ask";
 import { type PrintSettings } from "../../schemas/print-settings";
-import { noFollowFlag } from "../open-flags";
-import { ownWorkFolder, workDir } from "../work-dir";
+import { sessionLayout } from "../session-layout";
+import { shellPath } from "../shell-path";
+import { type ReachedPath, reachedPath } from "../workspace-fs-layout";
+import { workDir, writeOwnWorkFile } from "../work-dir";
 import { type PreparedJob, prepare, printing, settingsLine } from "./prepare";
 import {
   cancelJob,
@@ -55,27 +56,39 @@ export function cardPdfPath(chatId: ChatId, askId: string): string {
 }
 
 /**
+ * The print card's file where it really is now, held to the rules of the
+ * session that asked for it. Read again for each picture, PDF and job,
+ * outside every sandbox: a link put at the file since the card opened is
+ * followed only where the chat may read. Throws a refusal.
+ */
+export async function reachedPrintFile(
+  chatId: ChatId,
+  ask: Pick<PrintAskRecord, "askers" | "file">,
+): Promise<ReachedPath> {
+  const reached = reachedPath(
+    await sessionLayout({ chatId, sessionId: ask.askers[0]?.sessionId }),
+    shellPath(ask.file),
+    "read",
+  );
+  if ("refusal" in reached) {
+    throw new Error(`${ask.file}: Permission denied`);
+  }
+  return reached.hostPath;
+}
+
+/**
  * Makes the file's PDF with `settings` and sends it, answering the job and
  * its settings as one line.
  */
 export async function sendPrint(
   chatId: ChatId,
   askId: string,
-  file: string,
+  file: ReachedPath,
   settings: PrintSettings,
 ): Promise<{ id: string; line: string; printerLabel: string }> {
   const prepared = await prepare(settings, file);
   const pdf = cardPdfPath(chatId, askId);
-  // Written as the app, outside every sandbox, in a folder a program the
-  // agent ran can put a link in.
-  ownWorkFolder(path.dirname(pdf), { make: true });
-  await fs.writeFile(pdf, prepared.pdf, {
-    flag:
-      fsConstants.O_WRONLY |
-      fsConstants.O_CREAT |
-      fsConstants.O_TRUNC |
-      noFollowFlag(),
-  });
+  await writeOwnWorkFile(pdf, prepared.pdf);
   if (process.platform === "win32") {
     return {
       id: await sendOnWindows(

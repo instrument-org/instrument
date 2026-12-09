@@ -54,8 +54,9 @@ import {
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   hostPathOf,
+  type ReachedPath,
+  reachedPath,
   shellPathOfHostSpelling,
-  unsandboxedOperandRefusal,
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
 import {
@@ -134,7 +135,7 @@ import {
 } from "./agent-browser-tab-ids";
 import { recordProgramStart } from "./command-runs";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
-import { workDir } from "../work-dir";
+import { openOwnWorkFileToWrite, readOwnWorkFile, workDir } from "../work-dir";
 import { pageDownloadsNote } from "../chat/page-downloads";
 import { pageRefusedPickersNote } from "../chat/page-pickers";
 import { shellPath } from "../shell-path";
@@ -916,16 +917,15 @@ export async function resolveAgentBrowserPathArgs(
   const shellPathOf = (named: string) =>
     shellPathOfHostSpelling(named, { hostCwd }) ??
     ctx.fs.resolvePath(ctx.cwd, named);
+  // Each file goes to the CLI where it really is, as the rules allowed it.
+  const reachedAt = new Map<number, ReachedPath>();
   for (const operand of fileOperands) {
     const named = pathOf(operand);
-    const refusal = unsandboxedOperandRefusal(
-      layout,
-      shellPathOf(named),
-      operand.op,
-    );
-    if (refusal !== undefined) {
-      return { error: `${named}: Permission denied\n${refusal}` };
+    const reached = reachedPath(layout, shellPathOf(named), operand.op);
+    if ("refusal" in reached) {
+      return { error: `${named}: Permission denied\n${reached.refusal}` };
     }
+    reachedAt.set(operand.index, reached.hostPath);
   }
   for (const operand of initScripts) {
     const named = pathOf(operand);
@@ -942,7 +942,7 @@ export async function resolveAgentBrowserPathArgs(
   const resolved = args.map((arg, index) => {
     const operand = byIndex.get(index);
     if (operand) {
-      return `${operand.prefix ?? ""}${hostPathOf(shellPathOf(pathOf(operand)))}`;
+      return `${operand.prefix ?? ""}${reachedAt.get(index) ?? ""}`;
     }
     return textOperands.has(index) ? arg : (hostPathArgs([arg])[0] ?? arg);
   });
@@ -1545,6 +1545,7 @@ export function createAgentBrowserCommand({
           browser: workspaceConfig.browser,
           chatId,
           fileIndex: downloadFile,
+          layout,
           run: (runArgs) =>
             runAgentBrowser({
               ...spawnOptions,
@@ -1645,7 +1646,11 @@ export function createAgentBrowserCommand({
       if (screenshot !== undefined) {
         const saved = path.resolve(hostCwd, screenshot);
         currentBrowserFollowUp()?.noteScreenshot(saved);
-        screenshotNote = await cutScreenshotNote(saved);
+        const reached = reachedPath(layout, shellPath(saved), "read");
+        screenshotNote =
+          "refusal" in reached
+            ? undefined
+            : await cutScreenshotNote(reached.hostPath);
       }
       if (exitCode === 0) {
         followUp?.noteOwnSnapshot(resolvedArgs, scrub(result.stdout));
@@ -1863,6 +1868,7 @@ async function downloadThroughTab({
   browser,
   chatId,
   fileIndex,
+  layout,
   run,
   signal,
 }: {
@@ -1870,6 +1876,7 @@ async function downloadThroughTab({
   browser: BrowserConfig;
   chatId: ChatId;
   fileIndex: number;
+  layout: WorkspaceFsLayout;
   run: (args: string[]) => Promise<{
     exitCode: number | undefined;
     stderr: string;
@@ -1899,13 +1906,22 @@ async function downloadThroughTab({
         }
       : tabs;
   }
-  const savePath = args[fileIndex] ?? "";
+  const named = args[fileIndex] ?? "";
+  const reached = reachedPath(layout, shellPath(named), "write");
+  if ("refusal" in reached) {
+    return {
+      exitCode: 1,
+      stderr: `✗ ${named}: Permission denied\n${reached.refusal}\n`,
+      stdout: "",
+    };
+  }
+  const savePath = reached.hostPath;
   return downloadInTab({
     browser,
     click: () => run(downloadClickArgs(args, fileIndex)),
     json,
     savePath,
-    shownPath: shellPath(savePath),
+    shownPath: shellPath(named),
     ...(signal ? { signal } : {}),
     targetId,
   });
@@ -2081,12 +2097,13 @@ async function spawnAgentBrowser({
     }
   }
 
-  await fs.mkdir(stateDir, { recursive: true });
   const runId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const stdoutPath = path.join(stateDir, `command-output-${runId}.stdout.log`);
   const stderrPath = path.join(stateDir, `command-output-${runId}.stderr.log`);
-  const stdoutFd = fsSync.openSync(stdoutPath, "w");
-  const stderrFd = fsSync.openSync(stderrPath, "w");
+  // Written as the app, outside every sandbox, in the chat's work folder,
+  // where a program the agent ran can put a link.
+  const stdoutFd = openOwnWorkFileToWrite(stdoutPath);
+  const stderrFd = openOwnWorkFileToWrite(stderrPath);
 
   try {
     // On Windows, most agent-browser commands otherwise appear to take ~30s to
@@ -2129,8 +2146,8 @@ async function spawnAgentBrowser({
     ).finally(settled);
 
     const [stdout, stderr] = await Promise.all([
-      fs.readFile(stdoutPath, "utf8").catch(() => ""),
-      fs.readFile(stderrPath, "utf8").catch(() => ""),
+      readOwnWorkFile(stdoutPath).catch(() => ""),
+      readOwnWorkFile(stderrPath).catch(() => ""),
     ]);
 
     return { exitCode, stderr, stdout };

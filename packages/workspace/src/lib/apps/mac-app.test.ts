@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -406,7 +406,11 @@ describe("a call to a Mac app", () => {
       `instrument app call apple-mail draft_message '{"to": ["sam@example.com"], "attachments": ["plan.pdf"]}'`,
     );
     expect(result.stderr).toBe("");
-    expect(standIn.calls()[0]?.values?.slice(-2)).toEqual(["1", file]);
+    // Handed over where it really is, past the temp folder's link on macOS.
+    expect(standIn.calls()[0]?.values?.slice(-2)).toEqual([
+      "1",
+      await realpath(file),
+    ]);
   }, 30_000);
 
   // Photos reads an imported file outside every sandbox too, and what the
@@ -438,7 +442,9 @@ describe("a call to a Mac app", () => {
       album: "Receipts",
       files: ["receipt.jpg"],
     });
-    expect(imported).toEqual([{ file, id: "IMPORT1/L0/001", link: null }]);
+    expect(imported).toEqual([
+      { file: await realpath(file), id: "IMPORT1/L0/001", link: null },
+    ]);
     await call("set_favorite", { ids: ["IMPORT1/L0/001"] });
     const { photos } = await call("find_photos", { album: "ALBUM1/L0/040" });
     expect(photos).toMatchObject([

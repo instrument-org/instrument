@@ -1,7 +1,5 @@
 import ms from "ms";
 import { ok } from "neverthrow";
-import { constants as fsConstants } from "node:fs";
-import fs from "node:fs/promises";
 import path from "node:path";
 import { dedent } from "radashi";
 import { z } from "zod";
@@ -23,12 +21,11 @@ import {
 } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 import { TOOL_NAMES } from "./name";
-import { ownWorkFolder, workDir } from "../lib/work-dir";
+import { workDir, writeOwnWorkFile } from "../lib/work-dir";
 import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
 import { dropsBetween } from "../lib/connection-drops";
 import { siteGuideNoteFor } from "../lib/site-guides";
-import { noFollowFlag } from "../lib/open-flags";
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 // Converted pages can run to hundreds of thousands of characters (a single
@@ -166,24 +163,13 @@ export const webFetchCapability = defineCapability({
             spillFilePath,
           );
           try {
-            // Written as the app, outside every sandbox, in a folder a
-            // program the agent ran can put a link in.
-            ownWorkFolder(path.dirname(absoluteSpillPath), { make: true });
-            await fs.writeFile(
+            await writeOwnWorkFile(
               absoluteSpillPath,
               renderWebContent({
                 content: result.spillText,
                 url: result.finalUrl,
               }),
-              {
-                encoding: "utf8",
-                flag:
-                  fsConstants.O_WRONLY |
-                  fsConstants.O_CREAT |
-                  fsConstants.O_TRUNC |
-                  noFollowFlag(),
-                signal,
-              },
+              { signal },
             );
           } catch (error) {
             return ok({

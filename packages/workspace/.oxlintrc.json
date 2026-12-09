@@ -9,6 +9,111 @@
   },
   "overrides": [
     {
+      // Code that acts outside every sandbox on paths a chat names or can
+      // change. A link the agent put in such a path must lead the app
+      // nowhere the chat's rules close, so this code reaches files through
+      // one of three ways in, never node:fs. See
+      // docs/plans/link-safe-host-file-access.md.
+      "files": [
+        "src/tools/**",
+        "src/lib/apps/**",
+        "src/lib/capabilities/**",
+        "src/lib/memory/**",
+        "src/lib/printing/**",
+        "src/lib/shell-commands/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "node:fs",
+                "message": "Code here acts on paths a chat names or can change. Check a path with reachedPath and use the path it answers; read and write for a session through its ToolFs; write the app's own files in a chat's folders through own-file.ts. A file that touches only the app's or the person's own places goes on this override's exceptions list with the reason."
+              },
+              {
+                "name": "node:fs/promises",
+                "message": "Code here acts on paths a chat names or can change. Check a path with reachedPath and use the path it answers; read and write for a session through its ToolFs; write the app's own files in a chat's folders through own-file.ts. A file that touches only the app's or the person's own places goes on this override's exceptions list with the reason."
+              },
+              {
+                "name": "fs",
+                "message": "Code here acts on paths a chat names or can change. Check a path with reachedPath and use the path it answers; read and write for a session through its ToolFs; write the app's own files in a chat's folders through own-file.ts. A file that touches only the app's or the person's own places goes on this override's exceptions list with the reason."
+              },
+              {
+                "name": "fs/promises",
+                "message": "Code here acts on paths a chat names or can change. Check a path with reachedPath and use the path it answers; read and write for a session through its ToolFs; write the app's own files in a chat's folders through own-file.ts. A file that touches only the app's or the person's own places goes on this override's exceptions list with the reason."
+              }
+            ],
+            "patterns": [
+              {
+                "message": "Import the function from its own module -- `date-fns/format`, not the package root. The root evaluates every function there is.",
+                "regex": "^date-fns$"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Files under the override above that may import node:fs, each for
+      // its reason. The list only shrinks: a file that comes to act on a
+      // path a chat names moves onto a way in rather than joining it.
+      "files": [
+        // Tests and their helpers, which never run in the app.
+        "**/*.test.*",
+        "src/test/**",
+        // The app's own files and the system's, never a path a chat names:
+        // app programs and icons, an app's local server, CUPS, the browser
+        // CLI's own config, temp folders, the programs the shell runs.
+        "src/lib/apps/app-program.ts",
+        "src/lib/apps/directory-icon.ts",
+        "src/lib/apps/mcp/local-server.ts",
+        "src/lib/capabilities/channel.ts",
+        "src/lib/capabilities/runtime-file.ts",
+        "src/lib/printing/printers.ts",
+        "src/lib/shell-commands/agent-browser-cli-recording.ts",
+        "src/lib/shell-commands/agent-browser.ts",
+        "src/lib/shell-commands/exec-shim.ts",
+        "src/lib/shell-commands/office.ts",
+        "src/lib/shell-commands/path-program.ts",
+        "src/lib/shell-commands/unsandboxed-process-list.ts",
+        "src/lib/shell-commands/unsandboxed-uutils-env.ts",
+        "src/lib/shell-commands/unsandboxed-uutils-integrity.ts",
+        // The person's own places the app looks in as itself: another
+        // assistant's memory to import, a file an app's setup step names,
+        // the workspace's Skills folder listed without following a link.
+        "src/lib/apps/step-probes.ts",
+        "src/lib/memory/sources.ts",
+        "src/lib/shell-commands/validate-skill.ts",
+        // Only whether a path is there or is a folder, to word a refusal or
+        // a card, or to shape a command the sandbox then runs.
+        "src/lib/capabilities/projects.ts",
+        "src/lib/shell-commands/du.ts",
+        "src/lib/shell-commands/native-text.ts",
+        "src/lib/shell-commands/rg.ts",
+        "src/lib/shell-commands/uv.ts",
+        "src/tools/ask-permission.ts",
+        // A way in itself: the uutils operand open checks the file it opened
+        // is the one it checked, and the memory store refuses a link in its
+        // folder before each read and write (own-file.ts's check).
+        "src/lib/memory/store.ts",
+        "src/lib/shell-commands/unsandboxed-uutils-operand.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "message": "Import the function from its own module -- `date-fns/format`, not the package root. The root evaluates every function there is.",
+                "regex": "^date-fns$"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/**"],
       "rules": {
         // Listings and copies from before the rule covered them. A count only falls.

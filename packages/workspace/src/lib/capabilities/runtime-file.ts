@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { replaceReachedFile } from "../reached-fs";
 import { sessionLayout } from "../session-layout";
 import { shellPath } from "../shell-path";
 import { reachedPath } from "../workspace-fs-layout";
@@ -47,11 +48,7 @@ export async function replaceFileIn(
   if ("refusal" in folder) {
     throw new Error(`${path.dirname(file)}: Permission denied`);
   }
-  const reached = path.join(folder.hostPath, path.basename(file));
-  const current = await fs.readFile(reached, "utf8").catch(() => undefined);
-  if (current !== content) {
-    await replaceFile(reached, content);
-  }
+  await replaceReachedFile(folder.hostPath, path.basename(file), content);
 }
 
 async function replaceFile(

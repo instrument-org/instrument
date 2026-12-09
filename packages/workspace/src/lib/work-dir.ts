@@ -1,9 +1,12 @@
+import { constants } from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 
 import { type ChatId } from "../schemas/chat-id";
 import { WINDOW_ID } from "../schemas/window-id";
 import { type WorkDir, WorkDirSchema } from "../schemas/paths";
-import { ownFolder } from "./own-file";
+import { noFollowFlag } from "./open-flags";
+import { openOwnFile, openOwnFileToRead, ownFolder } from "./own-file";
 import { chatDir } from "./record-folders";
 import { getWorkspaceConfig } from "./workspace-config";
 
@@ -51,4 +54,60 @@ export function ownWorkFolder(
   { make = false }: { make?: boolean } = {},
 ): void {
   ownFolder({ dir, folder: workFoldersRoot(), make });
+}
+
+/**
+ * Removes `dir`, a folder the app makes as itself in a chat's work folder,
+ * and makes it again empty. A link at its name is what goes, never what it
+ * leads to, and nothing above it may be one (`ownWorkFolder`).
+ */
+export async function emptyOwnWorkFolder(dir: string): Promise<void> {
+  ownWorkFolder(path.dirname(dir), { make: true });
+  await fs.rm(dir, { force: true, recursive: true });
+  ownWorkFolder(dir, { make: true });
+}
+
+/**
+ * Writes a file the app makes as itself in a chat's work folder (a spill, a
+ * print preview): nothing from {@link workFoldersRoot} down to its folder
+ * may be a link (`ownWorkFolder`, which makes the folders), and the file's
+ * own name is opened without following one.
+ */
+export async function writeOwnWorkFile(
+  file: string,
+  data: string | Uint8Array,
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<void> {
+  ownWorkFolder(path.dirname(file), { make: true });
+  await fs.writeFile(file, data, {
+    flag:
+      constants.O_WRONLY |
+      constants.O_CREAT |
+      constants.O_TRUNC |
+      noFollowFlag(),
+    ...(signal && { signal }),
+  });
+}
+
+/**
+ * Opens a file the app makes as itself in a chat's work folder for a
+ * program it starts to write into, as {@link writeOwnWorkFile} writes one.
+ */
+export function openOwnWorkFileToWrite(file: string): number {
+  return openOwnFile({
+    file,
+    flags: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC,
+    folder: workFoldersRoot(),
+    make: true,
+  });
+}
+
+/** Reads back a file the app made in a chat's work folder, as text. */
+export async function readOwnWorkFile(file: string): Promise<string> {
+  const handle = await openOwnFileToRead({ file, folder: workFoldersRoot() });
+  try {
+    return await handle.readFile("utf8");
+  } finally {
+    await handle.close();
+  }
 }

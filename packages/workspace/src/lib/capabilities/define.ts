@@ -10,7 +10,10 @@ import { type StoreId } from "../../schemas/store-id";
 import { type BaseInputSchema } from "../../tools/base";
 import { type ToolName } from "../../tools/types";
 import { type ExecuteError } from "../execute-error";
-import { type WorkspaceFsLayout } from "../workspace-fs-layout";
+import {
+  type ReachedPath,
+  type WorkspaceFsLayout,
+} from "../workspace-fs-layout";
 
 /**
  * Where a call comes from: `instrument` in the shell, a script over its
@@ -57,15 +60,16 @@ export interface CapabilityContext {
   /**
    * A file the call names for an app to read outside every sandbox, as the
    * absolute path the chat may read: held to the folder rules as the shell's
-   * own commands hold a path. Throws what it refuses.
+   * own commands hold a path, where it really is. Throws what it refuses.
    */
-  readableFile: (named: string) => Promise<string>;
+  readableFile: (named: string) => Promise<ReachedPath>;
   /**
    * A folder the call names for an app to write into outside every sandbox,
    * as the absolute path the chat may write: held to the folder rules as
-   * the shell's own commands hold a path. Throws what it refuses.
+   * the shell's own commands hold a path, where it really is. Throws what
+   * it refuses.
    */
-  writableFolder: (named: string) => Promise<string>;
+  writableFolder: (named: string) => Promise<ReachedPath>;
   /**
    * A file the command line names, read through the shell that ran it and
    * held to the chat's rules; absent where no shell names files (a script).

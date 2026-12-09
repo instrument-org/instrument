@@ -4,6 +4,8 @@ import path from "node:path";
 import { deflateSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { reachedForTest } from "../../test/helpers/reached-path";
+
 import {
   cutScreenshotNote,
   MAX_SCREENSHOT_PIXELS,
@@ -41,7 +43,7 @@ describe("cutScreenshotNote", () => {
   async function noteFor(width: number, height: number) {
     const file = path.join(dir, `${width}x${height}.png`);
     await fs.writeFile(file, pngOf(width, height));
-    return await cutScreenshotNote(file);
+    return await cutScreenshotNote(reachedForTest(file));
   }
 
   it("says nothing of a screenshot smaller than the most one has", async () => {
@@ -61,8 +63,8 @@ describe("cutScreenshotNote", () => {
   });
 
   it("says nothing of a file it cannot read as an image", async () => {
-    expect(await cutScreenshotNote(path.join(dir, "missing.png"))).toBe(
-      undefined,
-    );
+    expect(
+      await cutScreenshotNote(reachedForTest(path.join(dir, "missing.png"))),
+    ).toBe(undefined);
   });
 });

@@ -1,4 +1,3 @@
-import { stat } from "node:fs/promises";
 import nodePath from "node:path";
 
 import { type AIGatewayModel, fetchModel } from "@instrument-org/ai-gateway";
@@ -9,7 +8,12 @@ import { chatModelURI } from "../chat-settings";
 import { readModelWindow } from "../model-window";
 import { type CommandShell } from "./argv";
 import { getWorkspaceConfig } from "../workspace-config";
-import { reachedPath, type WorkspaceFsLayout } from "../workspace-fs-layout";
+import { statReached } from "../reached-fs";
+import {
+  type ReachedPath,
+  reachedPath,
+  type WorkspaceFsLayout,
+} from "../workspace-fs-layout";
 import {
   type CapabilityContext,
   CapabilityFailure,
@@ -84,7 +88,7 @@ async function readableFile(
   named: string,
   layout: WorkspaceFsLayout | undefined,
   shell: FileLook,
-): Promise<string> {
+): Promise<ReachedPath> {
   if (layout === undefined) {
     throw new Error(`${named}: no folder rules here to hand a file over by.`);
   }
@@ -98,7 +102,7 @@ async function readableFile(
   }
   const found = shell
     ? await shellFileKind(shell, resolved)
-    : await stat(reached.hostPath).then(
+    : await statReached(reached.hostPath).then(
         (each) => (each.isDirectory() ? "folder" : "file"),
         () => "none",
       );
@@ -123,7 +127,7 @@ async function writableFolder(
   named: string,
   layout: WorkspaceFsLayout | undefined,
   shell: FileLook,
-): Promise<string> {
+): Promise<ReachedPath> {
   if (layout === undefined) {
     throw new Error(`${named}: no folder rules here to write by.`);
   }
@@ -137,7 +141,7 @@ async function writableFolder(
   }
   const found = shell
     ? await shellFileKind(shell, resolved)
-    : await stat(reached.hostPath).then(
+    : await statReached(reached.hostPath).then(
         (each) => (each.isDirectory() ? "folder" : "file"),
         () => "none",
       );

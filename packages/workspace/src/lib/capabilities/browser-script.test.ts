@@ -1,5 +1,5 @@
 import { ChildProcess, spawn } from "node:child_process";
-import { writeSync } from "node:fs";
+import { realpathSync, writeSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { Writable } from "node:stream";
@@ -243,8 +243,13 @@ console.log(JSON.stringify([opened, title, piped]));`),
     );
 
     expect(result.stderr).toBe("");
+    // Handed over where it really is, past the temp folder's link on macOS.
     expect(asked()).toEqual([
-      ["upload", "@e1", path.join(workDir(chatId), "shots", "photo.png")],
+      [
+        "upload",
+        "@e1",
+        realpathSync(path.join(workDir(chatId), "shots", "photo.png")),
+      ],
     ]);
   });
 

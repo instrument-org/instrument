@@ -1395,7 +1395,8 @@ describe("agent-browser routing", () => {
       expect(sentTo[0]).toBe(page);
       expect(sent[0]).toEqual({
         behavior: "allow",
-        downloadPath: path.dirname(saved),
+        // Where it really is, past the temp folder's link on macOS.
+        downloadPath: realpathSync(path.dirname(saved)),
         eventsEnabled: true,
         fileName: "report.csv",
       });

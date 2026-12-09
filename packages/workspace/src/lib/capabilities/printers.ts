@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
@@ -18,7 +17,7 @@ import {
 } from "../printing/prepare";
 import { describePrinter, listPrinters, printJobs } from "../printing/printers";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
-import { ownWorkFolder, workDir } from "../work-dir";
+import { emptyOwnWorkFolder, workDir, writeOwnWorkFile } from "../work-dir";
 import { type CapabilityContext, defineCapability, type Where } from "./define";
 
 const NAME = PRINTERS_COMMAND.name;
@@ -220,15 +219,10 @@ export const printersPreview = defineCapability({
     );
     const pictures = await printing().pagePictures(prepared.pdf, PREVIEW_DPI);
     const folder = previewFolder(ctx);
-    // Written as the app, outside every sandbox, in a folder a program the
-    // agent ran can put a link in: a link at the folder's name goes, never
-    // what it leads to, and nothing above it may be one.
-    ownWorkFolder(path.dirname(folder), { make: true });
-    await fs.rm(folder, { force: true, recursive: true });
-    ownWorkFolder(folder, { make: true });
+    await emptyOwnWorkFolder(folder);
     const base = path.basename(options.file).replace(/\.[^.]+$/, "");
     const pdf = path.join(folder, `${base}.pdf`);
-    await fs.writeFile(pdf, prepared.pdf);
+    await writeOwnWorkFile(pdf, prepared.pdf);
     const picked = pickedPages(options.pages, pictures.length);
     const notes = [...prepared.notes];
     if (
@@ -260,7 +254,7 @@ export const printersPreview = defineCapability({
     const pages = await Promise.all(
       pictures.map(async (page, index) => {
         const picture = path.join(folder, `page-${index + 1}.png`);
-        await fs.writeFile(picture, page.png);
+        await writeOwnWorkFile(picture, page.png);
         return {
           picture: path.relative(workDir(ctx.chatId), picture),
           prints: picked.has(index + 1),

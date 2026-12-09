@@ -129,6 +129,7 @@ Each entry is the plan's title and the opening of its status.
 - [Apps in the Instrument 2.0 prototype](instrument-2-0-apps.md): Landed.
 - [The Instrument 2.0 orchestrator spike](instrument-2-0-prototype.md): Overtaken by the product it prototyped.
 - [One Mac update feed for both architectures](intel-mac-update-feed.md): Built as below, with two departures: `latest-x64-mac.yml` is the x64 leg's own `latest` feed rather than a copy of the merged one, so a pinned install reads...
+- [Link-safe host file access](link-safe-host-file-access.md): done
 - [One Python and one JavaScript, both native](native-script-runtimes.md): Completed.
 - [One network status, shown in the window's corner](network-status.md): Landed in full: the status, the window-bar pill and its card in `f5721409f` (which replaced `PlatformApiIndicator`), setup's pill opening the card in `2d35ee...
 - [One ask model](one-ask-model.md): done

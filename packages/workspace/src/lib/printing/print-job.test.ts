@@ -1,6 +1,14 @@
+import { mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { jobDone } from "./print-job";
+import { ChatIdSchema } from "../../schemas/chat-id";
+import {
+  createMockChatConfig,
+  MOCK_WORKSPACE_DIRS,
+} from "../../test/helpers/mock-chat-config";
+import { workDir } from "../work-dir";
+import { jobDone, reachedPrintFile } from "./print-job";
 
 // The printer as CUPS reports it, which a test sets: the job has left the
 // queue, and finished in `ended`.
@@ -28,5 +36,33 @@ describe("jobDone", () => {
         Promise.resolve(),
       ),
     ).toMatchObject({ result });
+  });
+});
+
+// The card reads its file outside every sandbox for each picture, PDF and
+// job, after the agent had time to put a link at it.
+describe.skipIf(process.platform === "win32")("reachedPrintFile", () => {
+  it("answers the file where it is, and refuses one linked into a closed folder", async () => {
+    const chatId = createMockChatConfig(ChatIdSchema.parse("print-link"));
+    const folder = workDir(chatId);
+    const closed = path.join(MOCK_WORKSPACE_DIRS.machine, "print-closed");
+    await mkdir(folder, { recursive: true });
+    await mkdir(closed, { recursive: true });
+    await writeFile(path.join(folder, "plain.pdf"), "%PDF");
+    await writeFile(path.join(closed, "key.pdf"), "%PDF");
+    await symlink(path.join(closed, "key.pdf"), path.join(folder, "card.pdf"));
+    const ask = (file: string) => ({
+      askers: [],
+      file: path.join(folder, file),
+    });
+    // Answered where it really is, past the temp folder's own link on macOS.
+    expect(await reachedPrintFile(chatId, ask("plain.pdf"))).toBe(
+      await realpath(path.join(folder, "plain.pdf")),
+    );
+    await expect(reachedPrintFile(chatId, ask("card.pdf"))).rejects.toThrow(
+      "Permission denied",
+    );
+    await rm(folder, { force: true, recursive: true });
+    await rm(closed, { force: true, recursive: true });
   });
 });

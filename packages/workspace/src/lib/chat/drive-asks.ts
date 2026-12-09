@@ -45,14 +45,12 @@ import {
   updatePermissionSettings,
 } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
-import { sessionLayout } from "../session-layout";
-import { shellPath } from "../shell-path";
-import { reachedPath } from "../workspace-fs-layout";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   cancelPrint,
   changedOnCard,
   jobDone,
+  reachedPrintFile,
   sendPrint,
 } from "../printing/print-job";
 import { type PrintSettings } from "../../schemas/print-settings";
@@ -726,18 +724,12 @@ function startPrint(
       );
       let sent: Awaited<ReturnType<typeof sendPrint>>;
       try {
-        // Read again now, outside every sandbox: a link put at the file
-        // since the card opened is held to the chat's folders, as the
-        // file was then.
-        const reached = reachedPath(
-          await sessionLayout({ chatId, sessionId: ask.askers[0]?.sessionId }),
-          shellPath(ask.file),
-          "read",
+        sent = await sendPrint(
+          chatId,
+          ask.id,
+          await reachedPrintFile(chatId, ask),
+          settings,
         );
-        if ("refusal" in reached) {
-          throw new Error(`${ask.file}: Permission denied`);
-        }
-        sent = await sendPrint(chatId, ask.id, reached.hostPath, settings);
       } catch (error) {
         await failTaken(chatId, ask.id, answer, error);
         return;

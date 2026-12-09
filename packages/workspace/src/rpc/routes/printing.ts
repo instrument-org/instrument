@@ -9,6 +9,7 @@ import {
   printerNow,
   printersForCard,
 } from "../../lib/printing/print-card";
+import { reachedPrintFile } from "../../lib/printing/print-job";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { PrintSettingsSchema } from "../../schemas/print-settings";
 import { base } from "../base";
@@ -43,7 +44,7 @@ const preview = base
   )
   .handler(async ({ input }) => {
     const ask = await ownPrintAsk(input.id, input.askId);
-    return printCardPreview(ask.file, {
+    return printCardPreview(await reachedPrintFile(input.id, ask), {
       ...(input.fit ? { fit: input.fit } : {}),
       ...(input.paper ? { paper: input.paper } : {}),
       printer: input.printer,
@@ -65,7 +66,12 @@ const pdf = base
   .handler(async ({ input }) => {
     const ask = await ownPrintAsk(input.id, input.askId);
     return {
-      path: await printCardPdf(input.id, ask.id, ask.file, input.settings),
+      path: await printCardPdf(
+        input.id,
+        ask.id,
+        await reachedPrintFile(input.id, ask),
+        input.settings,
+      ),
     };
   });
 

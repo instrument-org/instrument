@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
+import { reachedForTest } from "../../test/helpers/reached-path";
 import { downloadInTab, downloadsFolderPath } from "./agent-browser-download";
 
 const TARGET_ID = browserTargetOf(StoreId.newTabId());
@@ -92,7 +93,7 @@ const QUICK = { beginMs: 20, finishMs: 20 };
 
 describe("downloadInTab", () => {
   it("authorizes the tab for the named file, clicks, and says where it went", async () => {
-    const savePath = path.join(dir, "downloads", "report.csv");
+    const savePath = reachedForTest(path.join(dir, "downloads", "report.csv"));
     const tab = fakeTab(({ emit }) => {
       writeFileSync(savePath, "a,b\n");
       finish(emit, "completed");
@@ -129,7 +130,7 @@ describe("downloadInTab", () => {
   });
 
   it("answers in JSON when asked", async () => {
-    const savePath = path.join(dir, "report.csv");
+    const savePath = reachedForTest(path.join(dir, "report.csv"));
     const tab = fakeTab(({ emit }) => {
       writeFileSync(savePath, "");
       finish(emit, "completed");
@@ -151,7 +152,7 @@ describe("downloadInTab", () => {
   });
 
   it("follows the download that began first, past another's events", async () => {
-    const savePath = path.join(dir, "report.csv");
+    const savePath = reachedForTest(path.join(dir, "report.csv"));
     const tab = fakeTab(({ emit }) => {
       emit("Page.downloadWillBegin", { guid: "ours" });
       emit("Page.downloadProgress", { guid: "other", state: "canceled" });
@@ -171,7 +172,7 @@ describe("downloadInTab", () => {
   });
 
   it("waits for a download that finishes after the click returns", async () => {
-    const savePath = path.join(dir, "report.csv");
+    const savePath = reachedForTest(path.join(dir, "report.csv"));
     const tab = fakeTab(({ emit }) => {
       setTimeout(() => {
         emit("Page.downloadWillBegin", { guid: "late" });
@@ -245,7 +246,7 @@ describe("downloadInTab", () => {
     const result = await downloadInTab({
       ...tab,
       json: false,
-      savePath: path.join(dir, "report.csv"),
+      savePath: reachedForTest(path.join(dir, "report.csv")),
       shownPath: "report.csv",
       targetId: TARGET_ID,
       timeouts: QUICK,
@@ -271,7 +272,7 @@ describe("downloadInTab", () => {
       ...tab,
       click: () => Promise.resolve(failed),
       json: false,
-      savePath: path.join(dir, "report.csv"),
+      savePath: reachedForTest(path.join(dir, "report.csv")),
       shownPath: "report.csv",
       targetId: TARGET_ID,
     });
@@ -290,7 +291,7 @@ describe("downloadInTab", () => {
     const result = await downloadInTab({
       ...tab,
       json: false,
-      savePath: path.join(dir, "report.csv"),
+      savePath: reachedForTest(path.join(dir, "report.csv")),
       shownPath: "report.csv",
       signal: stop.signal,
       targetId: TARGET_ID,

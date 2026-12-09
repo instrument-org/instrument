@@ -1218,6 +1218,15 @@ export function unsandboxedOperandRefusal(
   return "refusal" in reached ? reached.refusal : undefined;
 }
 
+declare const reached: unique symbol;
+
+/**
+ * A host path {@link reachedPath} answered: checked by a chat's rules where
+ * it really is. `reached-fs.ts` acts only on one, so code that reads or
+ * writes for a chat cannot act on a spelling nothing checked.
+ */
+export type ReachedPath = string & { readonly [reached]: true };
+
 /**
  * Where a path the agent named really is, when the chat may `op` it there:
  * held to the rules as spelled, and again where its links lead. A path
@@ -1229,7 +1238,7 @@ export function reachedPath(
   layout: WorkspaceFsLayout,
   path: string,
   op: "read" | "write",
-): { hostPath: string } | { refusal: string } {
+): { hostPath: ReachedPath } | { refusal: string } {
   const inMount = resolveHostPath(layout, path);
   const hostPath = inMount?.hostPath ?? hostPathOf(path);
   const spelled =
@@ -1245,16 +1254,20 @@ export function reachedPath(
       refusal: `${shellPath(hostPath)}: a link in this path leads somewhere that can't be read`,
     };
   }
-  if (real === hostPath) {
-    return { hostPath };
-  }
-  const refusal = ruleRefusal({
-    hostPath: real,
-    op,
-    rules: layout.rules,
-    spell: shellPath,
-  });
-  return refusal === undefined ? { hostPath: real } : { refusal };
+  const refusal =
+    real === hostPath
+      ? undefined
+      : ruleRefusal({
+          hostPath: real,
+          op,
+          rules: layout.rules,
+          spell: shellPath,
+        });
+  // The one place a ReachedPath is made: `real` passed the rules as spelled
+  // and where it leads.
+  return refusal === undefined
+    ? { hostPath: real as ReachedPath }
+    : { refusal };
 }
 
 /**

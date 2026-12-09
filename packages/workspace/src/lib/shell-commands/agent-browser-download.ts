@@ -1,9 +1,10 @@
 import type { Protocol } from "devtools-protocol";
 
-import fs from "node:fs/promises";
 import path from "node:path";
 
 import { type BrowserConfig, type BrowserTargetId } from "../../types";
+import { makeFoldersFor, statReached } from "../reached-fs";
+import { type ReachedPath } from "../workspace-fs-layout";
 
 /** What a run of the CLI, or a command answered in its place, gives back. */
 interface CommandOutput {
@@ -49,7 +50,7 @@ export async function downloadInTab({
   /** Whether the agent asked for the CLI's `--json` output. */
   json: boolean;
   /** Where the file goes, as this computer names it. */
-  savePath: string;
+  savePath: ReachedPath;
   /** Where the file goes, as the agent's shell names it. */
   shownPath: string;
   signal?: AbortSignal;
@@ -68,7 +69,7 @@ export async function downloadInTab({
   let settled = false;
   try {
     try {
-      await fs.mkdir(path.dirname(savePath), { recursive: true });
+      await makeFoldersFor(savePath);
     } catch (error) {
       return fail(`Failed to create download directory: ${String(error)}`);
     }
@@ -120,7 +121,7 @@ export async function downloadInTab({
         );
       }
     }
-    const saved = await fs.stat(savePath).then(
+    const saved = await statReached(savePath).then(
       (stat) => stat.isFile(),
       () => false,
     );

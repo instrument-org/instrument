@@ -1,5 +1,7 @@
 import { imageSize } from "image-size";
-import fs from "node:fs/promises";
+
+import { readReachedFile } from "../reached-fs";
+import { type ReachedPath } from "../workspace-fs-layout";
 
 /**
  * The most pixels a screenshot of an element or of the whole page
@@ -17,11 +19,11 @@ export const MAX_SCREENSHOT_PIXELS = 16_384;
  * was taken of. Nothing for any other image, or a file that cannot be read.
  */
 export async function cutScreenshotNote(
-  hostPath: string,
+  hostPath: ReachedPath,
 ): Promise<string | undefined> {
   let size: { height: number; width: number };
   try {
-    size = imageSize(await fs.readFile(hostPath));
+    size = imageSize(await readReachedFile(hostPath));
   } catch {
     return undefined;
   }

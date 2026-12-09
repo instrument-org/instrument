@@ -1,8 +1,9 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 
 import { PRINTERS_COMMAND } from "../../model-text/commands/printers-command";
+import { readReachedFile } from "../reached-fs";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
+import { type ReachedPath } from "../workspace-fs-layout";
 import { type Box, type Paper, type Sides } from "./cups";
 import { fitToPrintableArea, pageSizes } from "./fit-printable-area";
 import { describePrinter, type PrinterDetail } from "./printers";
@@ -98,12 +99,12 @@ function sameSize(
 
 export async function prepare(
   options: JobSettings,
-  file: string,
+  file: ReachedPath,
 ): Promise<PreparedJob> {
   const extension = path.extname(file).toLowerCase();
   const source =
     extension === ".pdf"
-      ? new Uint8Array(await fs.readFile(file))
+      ? new Uint8Array(await readReachedFile(file))
       : extension === ".html" || extension === ".htm"
         ? await printing().pdfOfPage(file)
         : undefined;

@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-09T15:13:14.893Z",
-  "entriesHash": "a8f3ecfbd5149b37",
+  "revision": "2026-12-09T16:43:20.337Z",
+  "entriesHash": "843c6365b62f914a",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -6098,6 +6098,7 @@
       "interfaces": [],
       "home": "https://console.firebase.google.com/",
       "category": "developer",
+      "family": "google",
       "tier": "listed",
       "rank": 40,
       "examples": [
@@ -6556,6 +6557,7 @@
       "interfaces": [],
       "home": "https://ads.google.com/aw/overview",
       "category": "marketing",
+      "family": "google",
       "tier": "listed",
       "rank": 18,
       "examples": [
@@ -6575,6 +6577,7 @@
       "home": "https://aistudio.google.com",
       "category": "developer",
       "aliases": ["ai studio"],
+      "family": "google",
       "tier": "listed",
       "examples": [
         "Which API keys do I have in AI Studio?",
@@ -6594,6 +6597,7 @@
       "home": "https://analytics.google.com/analytics/web/",
       "category": "data",
       "aliases": ["ga4"],
+      "family": "google",
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -6613,6 +6617,7 @@
       "home": "https://console.cloud.google.com/",
       "category": "developer",
       "aliases": ["gcp", "google cloud platform"],
+      "family": "google",
       "tier": "listed",
       "rank": 45,
       "examples": [
@@ -6633,6 +6638,7 @@
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fhome.google.com%2F",
       "category": "home",
       "aliases": ["nest"],
+      "family": "google",
       "tier": "listed",
       "rank": 35,
       "examples": [
@@ -6651,6 +6657,7 @@
       "interfaces": [],
       "home": "https://keep.google.com/",
       "category": "notes",
+      "family": "google",
       "tier": "listed",
       "rank": 7,
       "examples": [
@@ -6669,6 +6676,7 @@
       "home": "https://www.google.com/maps",
       "homePathOnly": true,
       "category": "travel",
+      "family": "google",
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -6709,6 +6717,7 @@
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fsearch.google.com%2Fsearch-console",
       "category": "data",
       "aliases": ["search console"],
+      "family": "google",
       "tier": "listed",
       "rank": 12,
       "examples": [
@@ -6727,6 +6736,7 @@
       "interfaces": [],
       "home": "https://tasks.google.com/",
       "category": "tasks",
+      "family": "google",
       "tier": "listed",
       "rank": 20,
       "examples": ["What’s due this week?", "Which tasks did I add from email?"]
@@ -11386,6 +11396,7 @@
       "home": "https://gemini.google.com",
       "category": "ai",
       "aliases": ["google gemini", "bard"],
+      "family": "google",
       "tier": "featured",
       "rank": 5,
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https://gemini.google.com/app",
@@ -11727,6 +11738,7 @@
       "interfaces": [],
       "home": "https://chat.google.com/",
       "category": "mail",
+      "family": "google",
       "tier": "listed",
       "rank": 15,
       "examples": [
@@ -11849,6 +11861,7 @@
       "interfaces": [],
       "home": "https://flow.google.com/",
       "category": "design",
+      "family": "google",
       "tier": "listed",
       "rank": 37,
       "examples": [
@@ -11868,6 +11881,7 @@
       "home": "https://meet.google.com/",
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F",
       "category": "calendar",
+      "family": "google",
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -11887,6 +11901,7 @@
       "home": "https://photos.google.com",
       "category": "files",
       "aliases": ["photos"],
+      "family": "google",
       "tier": "listed",
       "rank": 11,
       "examples": [
@@ -11907,6 +11922,7 @@
       "homePathOnly": true,
       "signIn": "https://accounts.google.com/ServiceLogin?service=androiddeveloper&continue=https%3A%2F%2Fplay.google.com%2Fconsole%2Fdeveloper%2F",
       "category": "developer",
+      "family": "google",
       "tier": "listed",
       "rank": 106,
       "examples": [
@@ -12029,6 +12045,7 @@
       "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fvoice.google.com%2Fu%2F0%2Fcalls",
       "category": "mail",
       "aliases": ["google voicemail"],
+      "family": "google",
       "tier": "listed",
       "rank": 14,
       "examples": [
@@ -15383,6 +15400,7 @@
       "home": "https://notebooklm.google.com",
       "category": "ai",
       "aliases": ["notebook lm", "google notebooklm"],
+      "family": "google",
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -23439,6 +23457,7 @@
       "interfaces": [],
       "home": "https://www.youtube.com",
       "category": "entertainment",
+      "family": "google",
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -23458,6 +23477,7 @@
       "interfaces": [],
       "home": "https://studio.youtube.com/",
       "category": "marketing",
+      "family": "google",
       "tier": "listed",
       "rank": 15,
       "examples": [
@@ -23477,6 +23497,7 @@
       "home": "https://tv.youtube.com",
       "category": "entertainment",
       "aliases": ["youtubetv", "yttv"],
+      "family": "google",
       "tier": "listed",
       "rank": 19,
       "examples": [
@@ -23497,6 +23518,7 @@
       "home": "https://music.youtube.com",
       "category": "entertainment",
       "aliases": ["yt music", "youtube music premium"],
+      "family": "google",
       "tier": "listed",
       "rank": 20,
       "examples": [

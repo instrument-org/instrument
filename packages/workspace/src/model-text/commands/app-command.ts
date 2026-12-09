@@ -79,3 +79,12 @@ export function lapsedSignInOnSite({
  * account's address.
  */
 export const WEB_ACCOUNT_NOT_NAMED = `A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`${APP_COMMAND.name} account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it.`;
+
+/**
+ * What the list every chat starts with asks of a Google web app it gives
+ * the user's Google accounts beside, said once under it: which account a
+ * change goes to is the user's to say, and a site whose address picks no
+ * account writes as whichever its account menu last picked, the page and a
+ * script's requests alike.
+ */
+export const GOOGLE_ACCOUNTS_HERE = `A Google web app listed with the user's Google accounts may be signed in as any of them. Before a change in one whose account is not named, ask which with ${TOOL_NAMES.choose} and name it with \`${APP_COMMAND.name} account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`).`;

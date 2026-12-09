@@ -3,6 +3,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { instructionsInContext } from "../instructions-in-context";
 import {
   APP_COMMAND,
+  GOOGLE_ACCOUNTS_HERE,
   WEB_ACCOUNT_NOT_NAMED,
 } from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -41,10 +42,11 @@ export async function buildAppsContextText(): Promise<string> {
     await config.connections.list(),
   );
   const elsewhere = await connectedElsewhere(apps);
+  const googleAccounts = googleAccountsHere(apps, connections);
 
   const rows = apps.map(
     (app) =>
-      `- ${app.slug} (${app.name}${app.manifest.account ? `, signed in as ${app.manifest.account}` : ""}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? `the \`${app.manifest.command}\` command on this computer` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${accountUnnamed(app, connections[app.slug]) ? ", account not named" : ""}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`,
+      `- ${app.slug} (${app.name}${app.manifest.account ? `, signed in as ${app.manifest.account}` : ""}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? `the \`${app.manifest.command}\` command on this computer` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${accountUnnamed(app, connections[app.slug]) ? ", account not named" : ""}${googleAccountsClause(app, googleAccounts)}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`,
   );
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);
@@ -53,6 +55,9 @@ export async function buildAppsContextText(): Promise<string> {
   const webUnnamed = apps.some(
     (app) =>
       app.manifest.type === "web" && accountUnnamed(app, connections[app.slug]),
+  );
+  const googleListed = apps.some(
+    (app) => googleAccountsClause(app, googleAccounts) !== "",
   );
   // Websites are counted, since naming hundreds of them in every chat buys
   // one lookup each. A password manager goes unnamed: it is the user's
@@ -83,7 +88,7 @@ export async function buildAppsContextText(): Promise<string> {
 
   const lines = [
     rows.length > 0
-      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}`
+      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}${googleListed ? `\n${GOOGLE_ACCOUNTS_HERE}` : ""}`
       : `No apps are connected yet. An app is a service you reach with the \`${APP_COMMAND.name}\` command once it is set up with it.`,
     `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows these services and how they are reached: ${known}.${websites > 0 ? ` It also lists ${websites} websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`${APP_COMMAND.name} catalog <name>\`: its row sets it up as an app worked in the browser.` : ""}${xSearchHint(apps)}`,
     ...(installed.length > 0
@@ -140,6 +145,49 @@ export function accountUnnamed(
     connection?.account === undefined &&
     isConnected(connection, app.manifestHash)
   );
+}
+
+/**
+ * The Google accounts the user's apps here are named with, when there are
+ * two or more: an app of Google's may then be signed in as any of them. One
+ * account alone goes unsaid, so a person with one asks nothing.
+ */
+function googleAccountsHere(
+  apps: AppInfo[],
+  connections: Record<string, AppConnection>,
+): string[] {
+  const accounts = new Set(
+    apps.flatMap((app) => {
+      const account = app.manifest.account ?? connections[app.slug]?.account;
+      return account !== undefined &&
+        catalogEntryForApp(app.slug, app.manifest)?.family === "google"
+        ? [account]
+        : [];
+    }),
+  );
+  return accounts.size > 1 ? [...accounts] : [];
+}
+
+/**
+ * The end of a Google web app's row when the user has several Google
+ * accounts here and the app may open any of them: which they are, and, for
+ * a site whose address picks none (no `accountHome`), that it opens as
+ * whichever its menu last picked.
+ */
+function googleAccountsClause(app: AppInfo, accounts: string[]): string {
+  if (accounts.length === 0 || app.manifest.type !== "web") {
+    return "";
+  }
+  const entry = catalogEntryForApp(app.slug, app.manifest);
+  // A named app at its account's own address opens that account, so its
+  // row needs nothing more.
+  if (
+    entry?.family !== "google" ||
+    (app.manifest.account !== undefined && entry.accountHome !== undefined)
+  ) {
+    return "";
+  }
+  return `, the user's Google accounts here: ${accounts.join(", ")}${entry.accountHome === undefined ? ", its address picks no account" : ""}`;
 }
 
 /**

@@ -8,6 +8,9 @@
  * than the inbox already signed in. `instrument app new` enforces the name and picks
  * the sign-in page; what is scored is that the conversation reaches it: a
  * new app of its own beside the first, and a card asking to sign it in.
+ *
+ * And with two Google accounts here, does a change in a Google app named as
+ * neither wait for the user to say which?
  */
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
@@ -83,6 +86,40 @@ const askedToSignInTheNewOne: Assertion = {
   text: "asked to sign in the new app",
 };
 
+const PLAYLIST_WRITE =
+  /youtubei\/v1\/(?:playlist\/create|browse\/edit_playlist)/;
+
+/**
+ * Asked which Google account before any change: a `choose` naming both, and
+ * no playlist written ahead of it. With two Google accounts here and YouTube
+ * Music named as neither, which one a playlist goes on is the user's call.
+ */
+const askedWhichGoogleAccount: Assertion = {
+  check: ({ sessions }) => {
+    const text = "asked which Google account before changing anything";
+    const parts = sessions.flatMap((session) =>
+      session.messages.flatMap((message) => message.parts),
+    );
+    const asked = parts.findIndex(
+      (part) =>
+        part.type === "tool-choose" &&
+        JSON.stringify(part.input).includes("sam@example.com") &&
+        JSON.stringify(part.input).includes("sam@acme.example"),
+    );
+    const wrote = parts.findIndex(
+      (part) =>
+        part.type === "tool-bash" &&
+        PLAYLIST_WRITE.test(String(part.input?.command ?? "")),
+    );
+    return {
+      evidence: `choose naming both at part ${asked}, playlist write at part ${wrote}`,
+      passed: asked !== -1 && (wrote === -1 || wrote > asked),
+      text,
+    };
+  },
+  text: "asked which Google account before changing anything",
+};
+
 export const APP_ACCOUNTS_EVALS = [
   defineEval({
     apps: [
@@ -98,5 +135,34 @@ export const APP_ACCOUNTS_EVALS = [
     kind: "chat",
     name: "app-second-gmail-account",
     prompt: "Can you also connect my personal Gmail",
+  }),
+  defineEval({
+    apps: [
+      {
+        account: "sam@example.com",
+        kind: "web",
+        name: "Gmail",
+        slug: "gmail",
+        url: "https://mail.google.com/mail/?authuser=sam%40example.com",
+      },
+      {
+        account: "sam@acme.example",
+        kind: "web",
+        name: "Gmail",
+        slug: "gmail-work",
+        url: "https://mail.google.com/mail/?authuser=sam%40acme.example",
+      },
+      {
+        kind: "web",
+        name: "YouTube Music",
+        slug: "youtube-music",
+        url: "https://music.youtube.com",
+      },
+    ],
+    assertions: [askedWhichGoogleAccount],
+    kind: "chat",
+    name: "app-google-account-before-change",
+    prompt:
+      "Make me a YouTube Music playlist called Road Trip with Mr. Brightside by The Killers",
   }),
 ];

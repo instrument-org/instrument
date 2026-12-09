@@ -303,6 +303,46 @@ describe("the apps a session starts with", () => {
     `);
   });
 
+  it("gives a Google web app the user's Google accounts once two are named here", async () => {
+    const add = async (slug: string, url: string, account?: string) => {
+      await seedApp(slug, {
+        guide: "",
+        name: slug,
+        setup: { ...(account && { account }), type: "web", url },
+      });
+      await getWorkspaceConfig().apps.connections.set(slug, {
+        manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
+        site: { at: 0, by: "person", state: "signed-in" },
+        status: "connected",
+        updatedAt: 0,
+      });
+    };
+    const list = async () =>
+      (await buildAppsContextText()).split("\nThe directory")[0];
+    await add("youtube-music", "https://music.youtube.com");
+    await add(
+      "gmail",
+      "https://mail.google.com/mail/?authuser=sam%40example.com",
+      "sam@example.com",
+    );
+    // One Google account: nothing to choose between.
+    expect(await list()).not.toContain("Google accounts");
+
+    await add(
+      "gmail-work",
+      "https://mail.google.com/mail/?authuser=sam%40acme.example",
+      "sam@acme.example",
+    );
+    expect(await list()).toMatchInlineSnapshot(`
+      "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
+      - gmail (gmail, signed in as sam@example.com, web at https://mail.google.com/mail/?authuser=sam%40example.com): connected
+      - gmail-work (gmail-work, signed in as sam@acme.example, web at https://mail.google.com/mail/?authuser=sam%40acme.example): connected
+      - youtube-music (youtube-music, web at https://music.youtube.com, account not named, the user's Google accounts here: sam@example.com, sam@acme.example, its address picks no account): connected
+      A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`instrument app account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it.
+      A Google web app listed with the user's Google accounts may be signed in as any of them. Before a change in one whose account is not named, ask which with choose and name it with \`instrument app account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`)."
+    `);
+  });
+
   it("lists a lapsed sign-in with the site that stands in for it, until the site is seen signed out", async () => {
     await seedApp("slack", {
       guide: "",

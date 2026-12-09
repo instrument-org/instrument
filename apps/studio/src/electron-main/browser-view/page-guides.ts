@@ -1,5 +1,5 @@
 import { type BrowserEntry } from "./entry";
-import { guideFilesIn } from "./guide-files";
+import { giveGuideFiles, guideFilesIn } from "./guide-files";
 import {
   chatsOf,
   type GuidePlace,
@@ -370,37 +370,36 @@ export function serveGuides({
       seen.add(draftId);
       // Given to the draft as a file the person adds is. The ones a
       // request of the guide gave it before are this request's from here;
-      // a file of the person's under a guide file's name is left as it is.
+      // a file of the person's under a guide file's name stays, and the
+      // guide's is written beside it under a numbered name.
       const had = new Set(
         (draft.inFolder ?? []).map((each) => path.basename(each.path)),
       );
       const given: GuideStagedFile[] = (
         (where.draft === draftId ? requestIn(before, draftId)?.files : []) ?? []
       ).filter((each) => had.has(each.name));
-      for (const { content, filename } of files) {
-        if (!had.has(filename)) {
+      try {
+        await giveGuideFiles(files, given, async ({ content, filename }) => {
           const staged = await drafts.stage({
             content,
             draftId,
             itemId: `guide-${digestOf(`${guide.id}\n${filename}`)}`,
             name: filename,
           });
-          given.push({
-            name: path.basename(staged.path),
-            sha256: createHash("sha256")
-              .update(Buffer.from(content, "base64"))
-              .digest("hex"),
-          });
-        }
-      }
-      await change(guide.id, (kept) => {
-        keepRequest(kept, place, {
-          digest,
-          draft: draftId,
-          ...(given.length > 0 ? { files: given } : {}),
-          quote,
+          return path.basename(staged.path);
         });
-      });
+      } finally {
+        // Kept with the files written so far when one could not be, so
+        // they are taken back with the request.
+        await change(guide.id, (kept) => {
+          keepRequest(kept, place, {
+            digest,
+            draft: draftId,
+            ...(given.length > 0 ? { files: given } : {}),
+            quote,
+          });
+        });
+      }
     }
     log.info(
       `guide step asked guide=${guide.id} step=${call.step} choice=${call.choice ?? ""} again=${String(where.isAgain)} byAgent=${String(byAgent)}`,

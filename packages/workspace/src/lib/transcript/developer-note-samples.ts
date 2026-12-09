@@ -156,6 +156,7 @@ export const DATA_PART_SAMPLES = {
   },
   signedIn: { waitedFor: "image" },
   guideStep: {
+    files: ["plan_prices.py"],
     guide: {
       title: "Compare three pricing plans",
       url: "file:///Users/sam/Guides/pricing-comparison.html",

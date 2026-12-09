@@ -949,8 +949,11 @@ export namespace SessionMessageDataPart {
    * guide's file on disk when it was sent: the guide's title and `file://`
    * address, the step by its id, and every step of the guide in order, each
    * by its id and title. A step's place in the page is `#step-<id>`.
+   * `files` names the files the guide gave the message, absent when it gave
+   * none.
    */
   export const GuideStepDataPartSchema = z.object({
+    files: z.array(z.string()).optional(),
     guide: z.object({ title: z.string(), url: z.string() }),
     step: z.string(),
     steps: z.array(z.object({ id: z.string(), title: z.string() })),

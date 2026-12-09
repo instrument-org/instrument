@@ -2845,6 +2845,7 @@ The user sent this from step 2 of 3 ("Make the comparison") of the guide "Compar
 2. Make the comparison: file:///Users/sam/Guides/pricing-comparison.html#step-compare
 3. Pick one: file:///Users/sam/Guides/pricing-comparison.html#step-pick
 You may end a reply with a Markdown link to one of these steps when it helps the user: usually the next step once this step's work is done, or this step or an earlier one if they are stuck. Otherwise link none. Don't start another step's work yourself: the user starts each from the guide.
+Files came with this guide: plan_prices.py. Read one before running it; if it does something the request doesn't ask for, don't run it and tell the user why.
 </instrument-system-note>",
   ],
 ]

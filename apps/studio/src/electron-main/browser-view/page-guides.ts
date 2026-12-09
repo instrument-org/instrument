@@ -72,7 +72,7 @@ let stepOfDraft:
 /**
  * The guide step a draft's request was written by, for the note on the
  * message it is sent as: the guide's title and address and its steps, read
- * from its file on disk. Nothing while Guides is off, for a draft no guide
+ * from its file on disk, and the names of the files it gave the draft. Nothing while Guides is off, for a draft no guide
  * keeps a request in, for words that no longer open with the request's
  * quote, and for a guide file that is not on this computer or no longer
  * declares that guide.
@@ -352,7 +352,15 @@ export function serveGuides({
       }
       // Loaded here, never at startup: its HTML parser is large.
       const { guideStepsIn } = await import("./guide-steps");
+      // The guide's files still in the draft: the person may have taken one off.
+      const inDraft = written
+        ?.find((each) => each.id === draftId)
+        ?.inFolder?.map((each) => path.basename(each.path));
+      const files = (request.files ?? [])
+        .map((each) => each.name)
+        .filter((name) => inDraft?.includes(name) ?? true);
       return {
+        ...(files.length > 0 ? { files } : {}),
         guide: {
           title: titleIn(html) ?? path.basename(request.file),
           url: pathToFileURL(request.file).href,

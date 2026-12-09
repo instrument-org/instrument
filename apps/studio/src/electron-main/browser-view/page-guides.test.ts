@@ -452,6 +452,61 @@ describe("the note on a message a guide's request is sent as", () => {
     });
   });
 
+  it("names the guide's files still in the draft", async () => {
+    const page = servePage({ body: STEPS });
+    await (
+      await openSyncedStore({
+        device: DEVICE,
+        devicesDir: devicesDir(),
+        domain: "guides",
+      })
+    ).apply([
+      {
+        key: GUIDE,
+        t: "set",
+        value: {
+          steps: {
+            table: {
+              request: {
+                digest: "d",
+                draft: "d7",
+                file: page.file,
+                files: [
+                  { name: "sort_downloads.py", sha256: "a" },
+                  { name: "rules.txt", sha256: "b" },
+                ],
+                quote: QUOTED,
+              },
+            },
+          },
+        } satisfies GuideProgress,
+      },
+    ]);
+    const words = requestText(QUOTED, "Make the table.");
+    const inFolder = (name: string) => ({
+      kind: "file" as const,
+      mediaType: "text/plain",
+      name,
+      path: path.join(workspace.dir, "d7", name),
+      size: 1,
+    });
+    page.change([
+      {
+        createdAt: 1,
+        id: "d7",
+        inFolder: [inFolder("sort_downloads.py"), inFolder("notes.md")],
+        updatedAt: 1,
+        words,
+      },
+    ]);
+
+    await vi.waitFor(async () => {
+      expect(await guideStepOf({ draftId: "d7", prompt: words })).toMatchObject(
+        { files: ["sort_downloads.py"], step: "table" },
+      );
+    });
+  });
+
   it("says nothing of words the person took the quote off", async () => {
     await started();
 

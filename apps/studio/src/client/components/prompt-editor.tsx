@@ -279,6 +279,8 @@ export interface PromptEditorRef {
   pastedBytes: () => number;
   /** Replaces what is written as an edit, which undo takes back. */
   replace: (text: string) => void;
+  /** Shows words longer than the box from the first of them, under any quote over them. */
+  scrollToStart: () => void;
   /**
    * Replace the whole document with words loaded from elsewhere (a draft, a
    * reply, another window): undo starts again from them.
@@ -512,6 +514,9 @@ export function PromptEditor({
   const columnRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>(null);
   const writeInEndRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Words just handed over are shown from the first of them, so nothing
+  // brings the caret after them into view until they have written in.
+  const isShownFromStartRef = useRef(false);
   // The view below is built once, so its callbacks read the props as they
   // stand through these rather than as the build captured them.
   const currentSkills = useEffectEvent(() => skills);
@@ -1053,11 +1058,16 @@ export function PromptEditor({
   }, [dictating, settledWords, interimWords]);
 
   // A quote's card takes its height only once drawn, after the edit that added
-  // it brought the caret into view, so the caret is brought back.
+  // it brought the caret into view, so the caret is brought back. Words
+  // handed over stay at their first, under the card.
   const quoteCount = chips.filter(({ token }) => token.type === "quote").length;
   useLayoutEffect(() => {
     const view = viewRef.current;
-    if (view && quoteCount > 0) {
+    if (isShownFromStartRef.current) {
+      if (mountRef.current) {
+        mountRef.current.scrollTop = 0;
+      }
+    } else if (view && quoteCount > 0) {
       view.dispatch(view.state.tr.scrollIntoView());
     }
   }, [quoteCount]);
@@ -1132,6 +1142,16 @@ export function PromptEditor({
     box.addEventListener("animationend", done);
   };
 
+  // After the next paint, once a quote over the words is drawn and anything
+  // that brought the caret into view has.
+  const scrollToStart = () => {
+    void afterNextPaint().then(() => {
+      if (mountRef.current) {
+        mountRef.current.scrollTop = 0;
+      }
+    });
+  };
+
   const handOver = (text: string) => {
     const view = viewRef.current;
     if (!view) {
@@ -1143,17 +1163,16 @@ export function PromptEditor({
       promptDocFromText(text).content,
     );
     tr.setSelection(TextSelection.atEnd(tr.doc)).setMeta(writeInKey, "start");
+    isShownFromStartRef.current = true;
     view.dispatch(tr);
+    if (mountRef.current) {
+      mountRef.current.scrollTop = 0;
+    }
     flash();
-    // Words longer than the box are read from the first, once the quote
-    // over them is drawn and the caret after them has been brought into view.
-    void afterNextPaint().then(() => {
-      if (mountRef.current) {
-        mountRef.current.scrollTop = 0;
-      }
-    });
+    scrollToStart();
     clearTimeout(writeInEndRef.current);
     writeInEndRef.current = setTimeout(() => {
+      isShownFromStartRef.current = false;
       const shown = viewRef.current;
       if (shown === view) {
         shown.dispatch(shown.state.tr.setMeta(writeInKey, "end"));
@@ -1236,6 +1255,7 @@ export function PromptEditor({
       );
     },
     replace: replaceDocument,
+    scrollToStart,
     setValue: (text) => {
       replaceDocument(text);
       const view = viewRef.current;

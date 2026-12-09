@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { writeRequest } from "./guide-request-box";
+import { whenPutBack, writeRequest } from "./guide-request-box";
 
 const boxWith = (words: string) => {
   let value = words;
@@ -11,6 +11,7 @@ const boxWith = (words: string) => {
     handOver: vi.fn((next: string) => {
       value = next;
     }),
+    scrollToStart: vi.fn(),
     type: (next: string) => {
       value = next;
     },
@@ -59,5 +60,46 @@ describe("writeRequest", () => {
     expect(box.getValue()).toBe(`${TABLE}, yearly prices only`);
     expect(box.flash).toHaveBeenCalledOnce();
     expect(box.focus).toHaveBeenCalledOnce();
+    expect(box.scrollToStart).toHaveBeenCalledOnce();
+  });
+});
+
+describe("whenPutBack", () => {
+  const boxWords = (words: string) => {
+    let value = words;
+    const listeners = new Set<() => void>();
+    return {
+      read: () => value,
+      set: (next: string) => {
+        value = next;
+        for (const listener of listeners) {
+          listener();
+        }
+      },
+      watch: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+  };
+
+  it("says so once, when the box has the replaced words again", () => {
+    const words = boxWords(TABLE);
+    const onBack = vi.fn();
+    whenPutBack(words, "my own note", onBack);
+    words.set(`${TABLE}, yearly prices only`);
+    expect(onBack).not.toHaveBeenCalled();
+    words.set("my own note");
+    words.set(TABLE);
+    words.set("my own note");
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it("says nothing once stopped", () => {
+    const words = boxWords(TABLE);
+    const onBack = vi.fn();
+    whenPutBack(words, "my own note", onBack)();
+    words.set("my own note");
+    expect(onBack).not.toHaveBeenCalled();
   });
 });

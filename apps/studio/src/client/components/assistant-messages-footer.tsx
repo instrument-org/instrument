@@ -5,7 +5,9 @@ import {
   type TranscriptPart,
 } from "@instrument-org/workspace/client";
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+
+import { useDropToFit } from "../hooks/use-drop-to-fit";
 
 import { formatDuration } from "../lib/format-time";
 import { useSameIconSites } from "../lib/same-icon-sites";
@@ -63,6 +65,15 @@ export function AssistantMessagesFooter({
   onBranch,
 }: AssistantMessagesFooterProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  useDropToFit({
+    content: detailsRef,
+    dropOrder: DROP_ORDER,
+    row: rowRef,
+    slot: slotRef,
+  });
   const releaseAutoScroll = useReleaseAutoScroll();
 
   const { elapsedDuration, latestCreatedAt, messageText, modelsUsed, sources } =
@@ -165,10 +176,9 @@ export function AssistantMessagesFooter({
       >
         <div
           className={cn(
-            // A container, so the row drops its details in order as it narrows
-            // instead of wrapping: the time taken, then the model's name (its
-            // icon stays), then when it was sent. The buttons always stay.
-            "@container/footer flex min-w-0 items-center gap-2",
+            // Positioned, for the details `useDropToFit` drops: the row keeps
+            // to one line as it narrows, and the buttons always stay.
+            "relative flex min-w-0 items-center gap-2",
             // `invisible` rather than an opacity of nought: a turn still being
             // written should not answer a click or a tab stop, and the row is
             // only here to hold the height.
@@ -178,6 +188,7 @@ export function AssistantMessagesFooter({
                 ? "opacity-100"
                 : "opacity-0 group-hover/assistant-turn:opacity-100",
           )}
+          ref={rowRef}
         >
           {/* The negative margins cancel the buttons' own padding so their icons
               still sit on the row's outer edges, not inset from them. */}
@@ -201,114 +212,115 @@ export function AssistantMessagesFooter({
               />
             )}
           </div>
-          <div className="flex min-w-0 items-center gap-2.5 text-xs whitespace-nowrap text-muted-foreground">
-            {[
-              generationDuration > 0 && {
-                // First to go as the row narrows.
-                drop: "hidden @[30rem]/footer:flex",
-                key: "duration",
-                node: (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      {/* The time the reply took on the clock. Generation time adds
+          <div className="relative flex min-w-0 flex-1" ref={slotRef}>
+            <div
+              className="flex w-max items-center gap-2.5 text-xs whitespace-nowrap text-muted-foreground"
+              ref={detailsRef}
+            >
+              {[
+                generationDuration > 0 && {
+                  detail: "duration",
+                  key: "duration",
+                  node: (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        {/* The time the reply took on the clock. Generation time adds
                         up every model call, and calls that ran side by side make
                         it longer than the wait it stands for. */}
-                      <span className="cursor-default">
-                        {formatDuration(elapsedDuration ?? generationDuration)}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent className="p-3 text-xs">
-                      <div className="space-y-2">
-                        {elapsedDuration != null && (
+                        <span className="cursor-default">
+                          {formatDuration(
+                            elapsedDuration ?? generationDuration,
+                          )}
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="p-3 text-xs">
+                        <div className="space-y-2">
+                          {elapsedDuration != null && (
+                            <TooltipRow
+                              label="Total time:"
+                              tabular
+                              value={formatDuration(elapsedDuration)}
+                            />
+                          )}
                           <TooltipRow
-                            label="Total time:"
+                            label="Generation time:"
                             tabular
-                            value={formatDuration(elapsedDuration)}
+                            value={formatDuration(generationDuration)}
                           />
-                        )}
-                        <TooltipRow
-                          label="Generation time:"
-                          tabular
-                          value={formatDuration(generationDuration)}
-                        />
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                ),
-              },
-              sources.length > 0 && {
-                key: "sources",
-                node: (
-                  <CollapsibleTrigger asChild>
-                    {/* The negative margin cancels the button's own padding, so
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  ),
+                },
+                sources.length > 0 && {
+                  key: "sources",
+                  node: (
+                    <CollapsibleTrigger asChild>
+                      {/* The negative margin cancels the button's own padding, so
                       the mid-dots on either side sit as far from its text as
                       they do from the plain text beside them. */}
-                    <Button
-                      className="-mx-2.5 font-normal text-muted-foreground hover:text-foreground"
-                      size="xs"
-                      variant="ghost"
-                    >
-                      Sources
-                      {sourceIcons.length > 0 && (
-                        <span className="flex shrink-0 items-center gap-1">
-                          {sourceIcons.map(({ hosts, url }) => (
-                            <Favicon
-                              className="size-3.5"
-                              key={url}
-                              tooltip={hosts.join(", ")}
-                              url={url}
-                            />
-                          ))}
-                        </span>
-                      )}
-                    </Button>
-                  </CollapsibleTrigger>
-                ),
-              },
-              ...modelsUsed.map((usage) => ({
-                key: usage.requested?.uri ?? usage.modelId,
-                node: (
-                  <ModelUsageChip
-                    // Down to the provider's icon on a narrow row; the card
-                    // on hover still names it.
-                    className="@max-[26rem]/footer:[&>span:not(:only-child):last-child]:hidden"
-                    usage={usage}
-                  />
-                ),
-              })),
-              latestCreatedAt && {
-                drop: "hidden @[22rem]/footer:flex",
-                key: "time",
-                node: (
-                  <RelativeTime
-                    className="cursor-default whitespace-nowrap"
-                    date={latestCreatedAt}
-                  />
-                ),
-              },
-            ]
-              .filter((item) => item !== false && item !== undefined)
-              .map(({ drop, key, node }, index, items) => (
-                // The dots sit on the side of each item that faces the
-                // middle, the first's after it and the rest's before them, so
-                // the first or the last drops with its dot.
-                <span
-                  className={cn("flex min-w-0 items-center gap-2.5", drop)}
-                  key={key}
-                >
-                  {index > 1 && <span aria-hidden>·</span>}
-                  {node}
-                  {index === 0 && items.length > 1 && (
-                    <span aria-hidden>·</span>
-                  )}
-                </span>
-              ))}
+                      <Button
+                        className="-mx-2.5 font-normal text-muted-foreground hover:text-foreground"
+                        size="xs"
+                        variant="ghost"
+                      >
+                        Sources
+                        {sourceIcons.length > 0 && (
+                          <span className="flex shrink-0 items-center gap-1">
+                            {sourceIcons.map(({ hosts, url }) => (
+                              <Favicon
+                                className="size-3.5"
+                                key={url}
+                                tooltip={hosts.join(", ")}
+                                url={url}
+                              />
+                            ))}
+                          </span>
+                        )}
+                      </Button>
+                    </CollapsibleTrigger>
+                  ),
+                },
+                ...modelsUsed.map((usage) => ({
+                  detail: "model",
+                  key: usage.requested?.uri ?? usage.modelId,
+                  node: <ModelUsageChip usage={usage} />,
+                })),
+                latestCreatedAt && {
+                  detail: "time",
+                  key: "time",
+                  node: (
+                    <RelativeTime
+                      className="cursor-default whitespace-nowrap"
+                      date={latestCreatedAt}
+                    />
+                  ),
+                },
+              ]
+                .filter((item) => item !== false && item !== undefined)
+                .map(({ detail, key, node }, index, items) => (
+                  // The dots sit on the side of each item that faces the
+                  // middle, the first's after it and the rest's before them, so
+                  // the first or the last drops with its dot.
+                  <span
+                    className="flex items-center gap-2.5"
+                    data-footer-detail={detail}
+                    key={key}
+                  >
+                    {index > 1 && <span aria-hidden>·</span>}
+                    {node}
+                    {index === 0 && items.length > 1 && (
+                      <span aria-hidden>·</span>
+                    )}
+                  </span>
+                ))}
+            </div>
           </div>
           {chatId !== undefined &&
             handedOver && (
               // At the far end, apart from Copy and Branch: the one button
               // here that changes files.
-              <div className="-mr-1 ml-auto shrink-0">
+              <div className="-mr-1 shrink-0">
                 <UndoReplyFiles chatId={chatId} messageId={handedOver.id} />
               </div>
             )}
@@ -356,6 +368,18 @@ export function AssistantMessagesFooter({
     </>
   );
 }
+
+/**
+ * What the row lets go of as it narrows, first to last: the time the reply
+ * took, the model's name (its icon stays, and the card on hover still names
+ * it), when it was sent, and Undo's label.
+ */
+const DROP_ORDER = [
+  "[data-footer-detail='duration']",
+  "[data-footer-detail='model'] [data-model-name]:not(:only-child)",
+  "[data-footer-detail='time']",
+  "[data-undo-label]",
+];
 
 /** The most source icons the Sources button shows; the list it opens has every one. */
 const SOURCE_ICONS_SHOWN = 3;

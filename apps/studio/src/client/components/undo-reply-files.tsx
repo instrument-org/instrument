@@ -124,8 +124,8 @@ export function UndoReplyFiles({
         type="button"
       >
         <ArrowCounterClockwiseIcon size={MESSAGE_FOOTER_ICON_SIZE} />
-        {/* Down to its icon on the narrowest footer row. */}
-        <span className="@max-[20rem]/footer:hidden">Undo changes</span>
+        {/* The footer drops it on its narrowest row. */}
+        <span data-undo-label="">Undo changes</span>
       </button>
       <AlertDialog onOpenChange={setOpen} open={open}>
         <AlertDialogContent maxWidth="28rem">

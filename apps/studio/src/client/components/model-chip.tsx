@@ -24,7 +24,12 @@ export function ModelChip({
           type={provider}
         />
       )}
-      <span className="truncate text-xs text-muted-foreground">{name}</span>
+      <span
+        className="truncate text-xs text-muted-foreground"
+        data-model-name=""
+      >
+        {name}
+      </span>
     </div>
   );
 }

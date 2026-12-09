@@ -165,18 +165,19 @@ export function lookUpNativeCommandProxy() {
 let certificatesWritten: string | undefined;
 
 /**
- * On macOS, the certificates native programs trust, written as one PEM file
- * into the runtime folder's `preload/`: the public roots Node ships with and
- * those the Mac trusts locally, such as an employer's root for its proxy.
- * OpenSSL programs (Python's `ssl`, so `urllib`) otherwise read only
- * `/etc/ssl/cert.pem`, an old list that lacks newer public roots and every
- * one added to the Mac. Written once per thread, so a root trusted after
- * launch reaches programs after the next launch. Elsewhere, and when the
- * file can't be written, undefined: Python reads the system's own store on
- * Windows and the distribution's bundle on Linux.
+ * On macOS and Windows, the certificates native programs trust, written as
+ * one PEM file into the runtime folder's `preload/`: the public roots Node
+ * ships with and those the computer trusts locally, such as an employer's
+ * root for its proxy. OpenSSL programs (Python's `ssl`, so `urllib`)
+ * otherwise miss public roots: on macOS they read only `/etc/ssl/cert.pem`,
+ * an old list that also lacks every root added to the Mac, and on Windows
+ * the local store, where Windows adds a public root only once something
+ * asks it for one. Written once per thread, so a root trusted after launch
+ * reaches programs after the next launch. On Linux, and when the file
+ * can't be written, undefined: Python reads the distribution's bundle.
  */
 function systemCertificatesFile(): string | undefined {
-  if (process.platform !== "darwin") {
+  if (process.platform !== "darwin" && process.platform !== "win32") {
     return undefined;
   }
   if (certificatesWritten !== undefined) {

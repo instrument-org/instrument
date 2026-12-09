@@ -617,11 +617,15 @@
   {
     "id": 42,
     "question": "How do I send the Instrument team feedback about a chat?",
-    "answer": "The Feedback button at the end of the chat's top bar, after its title, sends feedback about that chat. Send Feedback… is also in the chat's menu and the Help menu, Send feedback is under the box in Help, and /feedback or /bug in the reply box opens the same dialog. A tab group with no chat has no Feedback button.",
+    "answer": "The Feedback button at the end of the chat's top bar, after its title, sends feedback about that chat; a narrow top bar leaves it out. Send Feedback… is also in the chat's menu and the Help menu, Send feedback is under the box in Help, and /feedback or /bug in the reply box opens the same dialog. A tab group with no chat has no Feedback button.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/feedback-button.tsx",
         "text": "Send feedback at the end of a chat's head"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/feedback-button.tsx",
+        "text": "@max-xl/head:hidden"
       }
     ]
   },
@@ -682,7 +686,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/project-well-head.tsx",
-        "text": "No pinned projects"
+        "text": "label={isPinned ? \"Unpin from Sidebar\" : \"Pin to Sidebar\"}"
       },
       {
         "file": "apps/studio/src/client/components/window/projects-page.tsx",

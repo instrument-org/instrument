@@ -87,12 +87,82 @@ const TABLE_LINE = /^ {0,3}\|/;
 const TABLE_DIVIDER = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /**
+ * Where a link or an image on the line from `lineStart` opens without its
+ * address closed before `cut`, or `cut` when none does. A link is drawn as
+ * plain words until its address closes, then as a link, which mounts its words
+ * afresh and fades them in a second time; held back whole, it comes out once.
+ * Only the line is read, so a bracket that never closes holds nothing past it.
+ */
+function openLinkStart(text: string, lineStart: number, cut: number): number {
+  let open = -1;
+  let depth = 0;
+  let at = lineStart;
+  while (at < cut) {
+    const char = text[at];
+    if (char === "\\") {
+      at += 2;
+      continue;
+    }
+    if (char === "`") {
+      // A code span's brackets are its code.
+      let run = 1;
+      while (text[at + run] === "`") {
+        run += 1;
+      }
+      const fence = "`".repeat(run);
+      const close = text.indexOf(fence, at + run);
+      const lineEnd = text.indexOf("\n", at);
+      if (close === -1 || (lineEnd !== -1 && close > lineEnd)) {
+        at += run;
+        continue;
+      }
+      at = close + run;
+      continue;
+    }
+    if (char === "[") {
+      if (depth === 0) {
+        open = at > lineStart && text[at - 1] === "!" ? at - 1 : at;
+      }
+      depth += 1;
+    } else if (char === "]" && depth > 0) {
+      depth -= 1;
+      if (depth === 0) {
+        if (at + 1 >= text.length) {
+          // Whether a `(` follows has not arrived yet.
+          return open;
+        }
+        if (text[at + 1] !== "(") {
+          open = -1;
+        } else {
+          let parens = 0;
+          let end = at + 1;
+          for (; end < text.length && text[end] !== "\n"; end++) {
+            if (text[end] === "(") {
+              parens += 1;
+            } else if (text[end] === ")" && --parens === 0) {
+              break;
+            }
+          }
+          if (end >= cut || text[end] !== ")") {
+            return open;
+          }
+          open = -1;
+          at = end;
+        }
+      }
+    }
+    at += 1;
+  }
+  return depth > 0 ? open : cut;
+}
+
+/**
  * The longest prefix of `text` no longer than `upTo` that is safe to draw:
- * it ends at a word's end, and a table in it has whole rows only, starting
- * once its header and divider are both there, so a table never lays out as
- * paragraphs first and then snaps into a grid. While the text is still
- * streaming its end is held to the same rules, since its last word and row may
- * be cut short.
+ * it ends at a word's end, a link in it has its address, and a table in it has
+ * whole rows only, starting once its header and divider are both there, so a
+ * table never lays out as paragraphs first and then snaps into a grid. While
+ * the text is still streaming its end is held to the same rules, since its
+ * last word and row may be cut short.
  */
 export function revealCut(
   text: string,
@@ -110,6 +180,7 @@ export function revealCut(
   while (cut > 0 && !endsWord(text, cut)) {
     cut -= 1;
   }
+  cut = openLinkStart(text, text.lastIndexOf("\n", cut - 1) + 1, cut);
   const lineStart = text.lastIndexOf("\n", cut - 1) + 1;
   const lineEnd = text.indexOf("\n", lineStart);
   const line = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd);

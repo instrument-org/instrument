@@ -42,6 +42,28 @@ describe("revealCut", () => {
     },
   );
 
+  // A link drawn as plain words and then as a link fades its words in twice.
+  it.each([
+    ["See [the feed in Reeder](feed://x.com/a), then", 20, "See "],
+    [
+      "See [the feed in Reeder](feed://x.com/a), then",
+      99,
+      "See [the feed in Reeder](feed://x.com/a),",
+    ],
+    ["See [the feed in Reeder](feed://x", 99, "See "],
+    ["See [the feed]", 99, "See "],
+    ["See ![a chart](a.png) here", 12, "See "],
+    ["See [1] and more", 99, "See [1] and"],
+    ["Run `a[0` then more", 99, "Run `a[0` then"],
+    ["See [a [b] c](u) and more", 12, "See "],
+    ["One [x\nTwo more", 99, "One [x\nTwo"],
+  ])(
+    "holds a link in %j back until its address arrives",
+    (text, upTo, expected) => {
+      expect(shown(text, upTo, true)).toBe(expected);
+    },
+  );
+
   const TABLE = [
     "Points to note:",
     "",

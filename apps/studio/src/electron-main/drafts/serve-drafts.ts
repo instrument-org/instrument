@@ -7,6 +7,7 @@ import {
   DRAFTS_CHANNEL,
   type DraftOp,
   type DraftsSnapshot,
+  type DraftStageRequest,
 } from "@/shared/drafts";
 import {
   type DeviceId,
@@ -156,6 +157,16 @@ export function stageFilesIntoDraft(
   files: readonly string[],
 ): Promise<{ path: string; size: number }[]> {
   return getStore().stageFiles(draftId, files);
+}
+
+/**
+ * Writes bytes main has (a guide's files) into a draft's own folder, where
+ * they go with its message, as a paste into its box is written.
+ */
+export function stageIntoDraft(
+  request: DraftStageRequest,
+): Promise<{ path: string; size: number }> {
+  return getStore().stage(request);
 }
 
 /**

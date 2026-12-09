@@ -43,15 +43,6 @@ function PageDialogSheet({
   const answer = (given: PageDialogAnswer) => {
     mutate({ answer: given, id: dialog.id });
   };
-  // Worded as macOS asks before an app may use something of the person's.
-  const allowing =
-    dialog.kind === "guide"
-      ? {
-          message:
-            "It can start chats, open pages beside itself, and show your progress. Only allow pages from people you trust.",
-          title: `Allow “${dialog.message}” to work with Instrument?`,
-        }
-      : undefined;
   // Worded as Safari asks when a page holds its going up.
   const going =
     dialog.kind === "leave"
@@ -78,7 +69,7 @@ function PageDialogSheet({
           )
         ? WINDOW_MENU_SHORTCUTS.quit.accelerator
         : undefined;
-  const title = allowing?.title ?? `From “${dialog.site}”:`;
+  const title = `From “${dialog.site}”:`;
   return (
     <div
       className="absolute inset-0 z-20 flex items-center justify-center p-6"
@@ -110,7 +101,7 @@ function PageDialogSheet({
         <div className="space-y-1">
           <p className="text-sm font-semibold break-words">{title}</p>
           <p className="text-sm break-words whitespace-pre-wrap">
-            {allowing?.message ?? going?.message ?? dialog.message}
+            {going?.message ?? dialog.message}
           </p>
         </div>
         {dialog.kind === "prompt" && (
@@ -134,7 +125,7 @@ function PageDialogSheet({
               type="button"
               variant="secondary"
             >
-              {going ? "Stay on Page" : allowing ? "Don’t Allow" : "Cancel"}
+              {going ? "Stay on Page" : "Cancel"}
             </Button>
           )}
           <Button
@@ -143,7 +134,7 @@ function PageDialogSheet({
             type="submit"
             variant="brand"
           >
-            {going?.accept ?? (allowing ? "Allow" : "OK")}
+            {going?.accept ?? "OK"}
             {leaveKeys && (
               <span aria-hidden className="contents">
                 <ShortcutKeys accelerator={leaveKeys} />

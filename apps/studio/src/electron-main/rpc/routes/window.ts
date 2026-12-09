@@ -256,11 +256,11 @@ const tabShown = base
     noteTabShown(input.requestId, input.shown);
   });
 
-/** This window's answer to a `guideStart` command: the step's chat, or null when it could not start one. */
+/** This window's answer to a `guideStart` command: the draft the step's request is in, or null when it could not write it. */
 const guideStarted = base
-  .input(z.object({ chat: ChatIdSchema.nullable(), requestId: z.string() }))
+  .input(z.object({ draft: z.string().nullable(), requestId: z.string() }))
   .handler(({ input }) => {
-    noteGuideStarted(input.requestId, input.chat);
+    noteGuideStarted(input.requestId, input.draft);
   });
 
 /** Where the chats this window lists stand, each as a guide's step reads it. */

@@ -1,0 +1,310 @@
+import {
+  joinLeadingQuotes,
+  splitLeadingQuotes,
+} from "@/client/lib/leading-quotes";
+import { type Draft, isOnItsWay } from "@/shared/drafts";
+import {
+  type GuideKept,
+  type GuideMark,
+  type GuideProgress,
+  type GuideRequest,
+  type GuideStepStatus,
+  type GuideSteps,
+} from "@/shared/guides";
+
+/**
+ * What a guide keeps of its steps, and how it changes as their requests are
+ * written into a chat's box, sent, edited or taken out
+ * (`docs/architecture/guides.md`). A request is the step's for as long as
+ * its draft opens with the quote it was written under and has words below
+ * it: the person may edit the words, and taking the quote or the words out
+ * makes the draft theirs alone again.
+ */
+
+/** A step, or one choice of a step, by the page's names. */
+export interface GuidePlace {
+  choice?: string;
+  step: string;
+}
+
+/** An object that takes any name a page gives as its own key, `__proto__` included. */
+function named<Value>(entries?: Record<string, Value>): Record<string, Value> {
+  return Object.assign(Object.create(null) as Record<string, Value>, entries);
+}
+
+/** A guide's progress as the store has it, copied so it can be changed. */
+export function progressFrom(value: unknown): GuideProgress {
+  const kept = value as GuideProgress | undefined;
+  const steps = named<GuideProgress["steps"][string]>();
+  for (const [step, each] of Object.entries(kept?.steps ?? {})) {
+    steps[step] = {
+      ...each,
+      ...(each.choices
+        ? {
+            choices: named(
+              Object.fromEntries(
+                Object.entries(each.choices).map(([choice, mark]) => [
+                  choice,
+                  { ...mark },
+                ]),
+              ),
+            ),
+          }
+        : {}),
+    };
+  }
+  return { steps };
+}
+
+/** Everything a guide keeps a chat or a request for: each step, and each choice of it. */
+function keptIn(
+  progress: GuideProgress,
+): { kept: GuideKept; place: GuidePlace }[] {
+  return Object.entries(progress.steps).flatMap(([step, each]) => [
+    { kept: each, place: { step } },
+    ...Object.entries(each.choices ?? {}).map(([choice, kept]) => ({
+      kept,
+      place: { choice, step },
+    })),
+  ]);
+}
+
+/** What is kept of a step or a choice, made where there is nothing yet. */
+function keptAt(progress: GuideProgress, { choice, step }: GuidePlace) {
+  const each = (progress.steps[step] ??= {});
+  if (choice === undefined) {
+    return each;
+  }
+  each.choices ??= named();
+  return (each.choices[choice] ??= {});
+}
+
+/** The words a request is written into the box as: the step's name quoted over the words. */
+export function requestText(quote: string, words: string): string {
+  return joinLeadingQuotes([quote], words.trim());
+}
+
+/** Whether a draft opens with a request's quote. */
+function isUnder(draft: Draft, request: GuideRequest): boolean {
+  return splitLeadingQuotes(draft.words).quotes.includes(request.quote);
+}
+
+/** Whether a draft the person has not sent still has a request in it. */
+function isWaitingIn(draft: Draft, request: GuideRequest): boolean {
+  const { quotes, words } = splitLeadingQuotes(draft.words);
+  return (
+    !isOnItsWay(draft) && quotes.includes(request.quote) && words.trim() !== ""
+  );
+}
+
+function markOf(
+  kept: GuideKept,
+  drafts: readonly Draft[],
+  statuses: Readonly<Record<string, GuideMark | undefined>>,
+): GuideMark {
+  const chat = kept.chat === undefined ? {} : { chat: kept.chat };
+  const { request } = kept;
+  const draft = request && drafts.find((each) => each.id === request.draft);
+  if (request && draft) {
+    if (isWaitingIn(draft, request)) {
+      return { ...chat, status: "unsent" };
+    }
+    if (
+      isUnder(draft, request) &&
+      (draft.send?.stage === "sending" || draft.send?.stage === "sent") &&
+      !(request.chat !== undefined && kept.checked)
+    ) {
+      // Sent, and its turn not over: the chat's list may still say where
+      // its turn before stood, which is done.
+      const heard = statuses[draft.send.chatId]?.status;
+      return {
+        chat: draft.send.chatId,
+        status: heard === undefined || heard === "done" ? "working" : heard,
+      };
+    }
+  }
+  if (kept.checked) {
+    return { ...chat, status: "done" };
+  }
+  return kept.chat === undefined
+    ? { status: "not-started" }
+    : { ...chat, status: statuses[kept.chat]?.status ?? "working" };
+}
+
+/** A step with choices stands where the furthest along of them does, in this order. */
+const FURTHEST_FIRST: GuideStepStatus[] = [
+  "unsent",
+  "working",
+  "waiting",
+  "stopped",
+  "done",
+];
+
+/**
+ * Where each step of a guide stands, for its page: from the requests
+ * waiting in `drafts` and where the window says each chat stands
+ * (`statuses`, by chat).
+ */
+export function stepsOf(
+  progress: GuideProgress,
+  drafts: readonly Draft[],
+  statuses: Readonly<Record<string, GuideMark | undefined>>,
+): GuideSteps {
+  const steps = named<GuideSteps[string]>();
+  for (const [step, each] of Object.entries(progress.steps)) {
+    const own = markOf(each, drafts, statuses);
+    const choices = Object.entries(each.choices ?? {}).map(
+      ([choice, kept]) => [choice, markOf(kept, drafts, statuses)] as const,
+    );
+    if (choices.length === 0) {
+      steps[step] = own;
+      continue;
+    }
+    const marks = [own, ...choices.map(([, mark]) => mark)];
+    const status =
+      own.status === "unsent"
+        ? "unsent"
+        : each.checked
+          ? "done"
+          : (FURTHEST_FIRST.find((one) =>
+              marks.some((mark) => mark.status === one),
+            ) ?? "not-started");
+    steps[step] = {
+      ...(each.chat === undefined ? {} : { chat: each.chat }),
+      choices: named(Object.fromEntries(choices)),
+      status,
+    };
+  }
+  return steps;
+}
+
+/** The chats a guide's steps were sent to. */
+export function chatsOf(progress: GuideProgress): string[] {
+  return keptIn(progress).flatMap(({ kept }) =>
+    kept.chat === undefined ? [] : [kept.chat],
+  );
+}
+
+/**
+ * Brings a guide's progress up to the drafts, changing `progress` in place:
+ * a request the person sent gives its step the chat it went to, and makes
+ * every other step and choice that chat was for done, since the chat is
+ * this one's from here; a request whose draft is gone, as it is once the
+ * turn it started ends, or no longer has it, is forgotten. Answers what was
+ * sent, or undefined when nothing changed.
+ */
+export function settle(
+  progress: GuideProgress,
+  drafts: readonly Draft[],
+): undefined | { sent: (GuidePlace & { chat: string })[] } {
+  const sent: (GuidePlace & { chat: string })[] = [];
+  let isChanged = false;
+  for (const { kept, place } of keptIn(progress)) {
+    const { request } = kept;
+    if (!request) {
+      continue;
+    }
+    const draft = drafts.find((each) => each.id === request.draft);
+    if (draft?.send?.stage === "sent" && isUnder(draft, request)) {
+      const chat = draft.send.chatId;
+      if (request.chat === chat) {
+        continue;
+      }
+      const step = progress.steps[place.step];
+      for (const other of keptIn(progress)) {
+        if (other.kept.chat === chat && other.kept !== step) {
+          other.kept.checked = true;
+        }
+      }
+      if (step) {
+        step.chat = chat;
+        step.checked = false;
+      }
+      kept.chat = chat;
+      kept.checked = false;
+      request.chat = chat;
+      sent.push({ ...place, chat });
+      isChanged = true;
+    } else if (
+      !draft ||
+      (isOnItsWay(draft)
+        ? !isUnder(draft, request)
+        : !isWaitingIn(draft, request))
+    ) {
+      delete kept.request;
+      isChanged = true;
+    }
+  }
+  return isChanged ? { sent } : undefined;
+}
+
+/**
+ * Where a step's request goes when its button is pressed: the chat of the
+ * step it continues, or a new chat's box; the draft a request of this guide
+ * already waits in there, which the new one takes the place of; and
+ * whether that one is this same request (`isAgain`), which is left as the
+ * person has it.
+ */
+export function placeFor(
+  progress: GuideProgress,
+  drafts: readonly Draft[],
+  {
+    continues,
+    digest,
+    place,
+    quote,
+  }: { continues?: string; digest: string; place: GuidePlace; quote: string },
+): { chat?: string; draft?: string; isAgain: boolean } {
+  const chat =
+    continues === undefined ? undefined : progress.steps[continues]?.chat;
+  const own = progress.steps[place.step];
+  const asked = place.choice === undefined ? own : own?.choices?.[place.choice];
+  const waiting = [asked, ...keptIn(progress).map(({ kept }) => kept)].find(
+    (kept) => {
+      const request = kept?.request;
+      const draft = request && drafts.find((each) => each.id === request.draft);
+      return (
+        draft !== undefined &&
+        request !== undefined &&
+        draft.chatId === chat &&
+        isWaitingIn(draft, request)
+      );
+    },
+  );
+  return {
+    ...(chat === undefined ? {} : { chat }),
+    ...(waiting?.request ? { draft: waiting.request.draft } : {}),
+    isAgain:
+      waiting !== undefined &&
+      waiting === asked &&
+      waiting.request?.digest === digest &&
+      waiting.request.quote === quote,
+  };
+}
+
+/**
+ * Keeps a request for the step or choice it was written for, changing
+ * `progress` in place. A draft has one request, so any other kept for the
+ * same draft is forgotten.
+ */
+export function keepRequest(
+  progress: GuideProgress,
+  place: GuidePlace,
+  request: GuideRequest,
+) {
+  for (const { kept } of keptIn(progress)) {
+    if (kept.request?.draft === request.draft) {
+      delete kept.request;
+    }
+  }
+  keptAt(progress, place).request = request;
+}
+
+/** Marks a step done or not, as the person ticked it, changing `progress` in place. */
+export function keepCheck(
+  progress: GuideProgress,
+  step: string,
+  done: boolean,
+) {
+  keptAt(progress, { step }).checked = done;
+}

@@ -122,12 +122,13 @@ export function useWindowCommands(
     newChat: () => void;
     /** A draft of a new chat with the words a link from outside brought, under the project it named. */
     newChatFromLink: (words: string, projectId?: string) => void;
-    /** A guide in a tab here asked to open an address beside itself. */
+    /** A link in a guide in a tab here was followed: open its address beside the guide. */
     guideOpen: (tabId: string, url: string) => void;
-    /** A guide in a tab here asked for a step's chat (`useGuideCommands`). */
+    /** A guide in a tab here asked for a step (`useGuideCommands`). */
     guideStart: (ask: {
       chat?: ChatId;
-      files?: { content: string; filename: string }[];
+      draft?: string;
+      isAgain: boolean;
       requestId: string;
       tabId: string;
       words: string;

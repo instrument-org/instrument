@@ -149,6 +149,10 @@ import {
   takePageDialogs,
 } from "./page-dialogs";
 import { guideWindow } from "./guide-window";
+import {
+  stageIntoDraft,
+  watchDrafts,
+} from "@/electron-main/drafts/serve-drafts";
 import { serveGuides } from "./page-guides";
 import { readMemoryLevel } from "./memory-level";
 import { createSpareGuests, keepsSparePage } from "./spare-guests";
@@ -479,7 +483,7 @@ function createBrowserViewManager(): BrowserViewManager {
     personUsedAt: (guestId) => guests.get(guestId)?.userInputAt,
   });
   serveGuides({
-    dialogs: pageDialogs,
+    drafts: { stage: stageIntoDraft, watch: watchDrafts },
     entryOf: (guestId) => guests.entryOf(guestId),
     personUsedAt: (guestId) => guests.get(guestId)?.userInputAt,
     windows: guideWindow,

@@ -1,6 +1,6 @@
 # Guides
 
-A guide is a local HTML page that declares itself one and, once the person allows it, works with the app: its buttons start chats beside it, open pages beside it, and show where each step stands. It stays a plain file: without the app (a browser, another computer without Instrument), its own script falls back to copying each step's words. Guides are behind the Developer flag Guides (`features.guides`).
+A guide is a local HTML page that declares itself one and works with the app: a step's button writes the step's request into the box of a chat beside the guide, for the person to read, change and send, and the page shows where each step stands. It stays a plain file: without the app (a browser, another computer without Instrument), its own script falls back to copying each step's words. Guides are behind the Developer flag Guides (`features.guides`).
 
 ## The declaration
 
@@ -8,7 +8,7 @@ A page is a guide when its file has an `instrument-page` block saying so:
 
 ```html
 <script type="application/json" id="instrument-page">
-  { "kind": "guide", "id": "pixquare-variations", "version": 3 }
+  { "kind": "guide", "id": "pricing-comparison", "version": 3 }
 </script>
 ```
 
@@ -18,13 +18,46 @@ Main reads the block from the file on disk (`guideDeclaredIn`, `shared/guides.ts
 
 The page guest preload (`page-editor-guest/guide.ts`) asks main at document start whether the page is a guide (`guide:boot`, synchronous, main frame of a `file:` page only), and when it is, puts `window.instrument.guide` in the page's world before its first script:
 
-- `start(step, words, { continues })` starts a chat with `words`, and the guide's [files](#files), in a new tab beside the guide, or with `continues` sends the words to the chat that step started and brings it up beside the guide. Answers `{ chat }`.
-- `open(url)` opens a web page or a file beside the guide.
+- `start(step, words, { choice, continues, title })` writes `words` into a chat's box as a request for the person to send: a new chat's, in a tab beside the guide, or with `continues` the box of the chat that step was sent to. `title` is the step's name as the page shows it ("Step 2 · Make the comparison"), and `choice` names one of several requests a step offers. Answers the step as `steps()` gives it, or null when the call was refused.
 - `check(step, done)` marks a step the person does themselves.
-- `steps()` and `on("steps", fn)` give each step's `{ chat?, status }`: `not-started`, `working`, `waiting` (on the person), `done`, or `stopped`.
+- `steps()` and `on("steps", fn)` give each step's `{ chat?, status, choices? }`: `not-started`, `unsent` (its request is in the box and not sent), `working`, `waiting` (on the person), `done`, or `stopped`. `choices` has the same `{ chat?, status }` for each choice the step was started with, and the step itself then stands where the furthest along of them does. A page written before `unsent` draws it as it draws a status it does not know.
 - `id` is the guide's id.
 
-Every call goes to main over `guide:call` (`electron-main/browser-view/page-guides.ts`), which decides it.
+Every call goes to main over `guide:call` (`electron-main/browser-view/page-guides.ts`), which reads it through `guideCallOf` and decides it. Nothing a guide does is sent without the person, so a guide asks for no permission. Writing a request or marking a step takes a press of the person's in the page within the two seconds before it, so a page can do nothing on load, or a chat at work in the guide's tab (`chatWorkingIn`), so the agent that wrote a guide can try it. Reading the steps needs neither.
+
+A link in a guide is an ordinary link: main keeps the guide in its tab (`keepInItsTab`) and opens the web page or file beside it.
+
+## The request
+
+A request is the step's name quoted over its words (`requestText`): one leading quote, "<the guide's title> · <the step's title>", which the box and the sent message draw as the quote card any quoted text gets. The title is read from the file's `<title>` on disk.
+
+Main decides where it goes (`placeFor`, `electron-main/browser-view/guide-progress.ts`) and asks the window that embeds the guide's guest (`guideStart` window command), which answers with the draft it wrote into (`window.guideStarted`). The window (`use-guide-commands.ts`, `guide-request-box.ts`) brings up the chat's tab on the other side from the guide (for a page a screen draws, the screen's tab: `ownerOfHostGroup`), opening one when there is none, puts the keyboard in its box and hands the words to the editor:
+
+- Words of the person's own that were in the box are replaced, as one edit the box's undo takes back, and a toast, "Unsent message replaced", has an Undo that puts them back.
+- A request of this guide already waiting in that box is replaced without a toast, whichever step or button wrote it, and the step it was for is not started again.
+- The same button pressed again while its request waits changes nothing in the box, however the person edited it: the keyboard goes back to the box and the box is lit again.
+
+The words write in over `WRITE_IN_MS` (`prompt-editor-write-in.ts`) and the box is lit once (`[data-box-flash]`); the text is in the editor and the draft from the start, and only its reveal is drawn. Reduced motion shows the words at once.
+
+Main then waits for the draft to open with the quote, since the window writes drafts by sending main ops as it does for any typing ([drafts.md](drafts.md)), and keeps the request for the step.
+
+## Where a step stands
+
+Each guide keeps one value in the `guides` synced store, by its id, so progress follows the workspace to its other computers:
+
+```
+{ steps: { [step]: { chat?, checked?, request?, choices?: { [choice]: { chat?, checked?, request? } } } } }
+```
+
+`request` is `{ draft, quote, digest, chat? }`: the draft the request was written into, the quote it was written under, and a digest of the page's words, which tells a second press of a button from another button of the step. Where a step stands is never stored; `stepsOf` reads it from this value, the drafts, and where the window's chat list says each chat stands (`window.guideChatStatuses`), and main tells every open guide its steps whenever any of the three changes (`guide:steps`).
+
+A draft is still a step's request while it opens with the request's quote and has words under it. So:
+
+- While that draft is unsent, the step is `unsent`. The person may edit the words; an edited request still starts the step.
+- Taking out the words or the quote, or undoing back to what was there before, makes the draft the person's alone: the request is forgotten and the step is `not-started`. So is a draft that is gone.
+- Once the draft is sent under its quote, the step is given the chat it went to (`settle`, run over every guide at each change to the drafts) and stands where that chat does. Every other step or choice that chat was for is done, since the chat is this one's from here. A request sent while its chat is at work is queued as any message is.
+- The request is kept until its draft is gone, which is when the turn it started ends. A Stop before any answer gives the draft back to the box, and the step is `unsent` again.
+- `check` sets `checked`, which reads `done`.
 
 ## Files
 
@@ -37,18 +70,6 @@ A guide carries the files its steps need inside its own HTML, each in a script b
 
 `data-guide-file` is a plain file name, `data-encoding` is `base64` (the default) or `gzip-base64`, and `data-sha256`, when given, is the hash of the file as unpacked. A guide carries at most 20 files and 8 MB of them unpacked.
 
-When a step starts a new chat, main reads the blocks from the file on disk (`guideFilesIn`, `electron-main/browser-view/guide-files.ts`) and the window sends them with the chat's first message, as files the person attached: they land in the chat's `attachments/`, show on the message, and the agent is told where they are as it is for any attachment. A step that continues a chat sends none. A block that cannot be unpacked, or is not the file its hash names, fails the start, so a chat never begins with some of its guide's files.
+When a request is written into a new chat's box, main reads the blocks from the file on disk (`guideFilesIn`, `electron-main/browser-view/guide-files.ts`) and gives them to the draft as a file the person adds is (`stageIntoDraft`): they sit in the draft's folder, show as file chips the person can remove, and go with the message when it is sent. A request written into a chat that already began adds none. A block that cannot be unpacked, or is not the file its hash names, fails the start before anything is written into the box.
 
 The page never hands main a file: what a chat gets is what the file on disk says, as the declaration is.
-
-## Leave
-
-Each call needs the person's leave, given once per file by its path and kept in this computer's machine folder (`guide-grants.json`), since what names something on this computer stays there. Every call but reading the steps needs a press of the person's in the page within the two seconds before it, so a page can do nothing on load, allowed or not. The first such call asks, as a page dialog of kind `guide` drawn over the page (`browser-page-dialog.tsx`), and calls made while it is up share its answer. Reading the steps never asks. A copy of the same guide at another path (a download, a link's copy) asks again.
-
-A guide in a tab an agent is at work in (`chatWorkingIn`) has leave for as long as its page is open, without asking and without anything kept, so the agent that wrote a guide can try it. Its chats are ordinary chats, started as the person's would be.
-
-## Chats and status
-
-Main asks the window that embeds the guide's guest (`guideStart`, `guideOpen` window commands) and waits for its answer (`window.guideStarted`). The window (`use-guide-commands.ts`) opens a new-chat tab beside the guide's tab (for a page a screen draws, the screen's tab: `ownerOfHostGroup`), and starts the chat there with the default model through `startChat`'s `onChat`.
-
-Each step's chat and the person's ticks are kept in the `guides` synced store, one key per guide id with `{ steps: { [step]: { chat?, checked? } } }`, so progress follows the workspace to its other computers. Where each chat stands comes from the window's chat list (`window.guideChatStatuses`), and main tells every open guide its steps whenever either changes (`guide:steps`).

@@ -1,32 +1,39 @@
-import { createDraftAtom } from "@/client/drafts/store";
+import {
+  draftKeyString,
+  type PromptDraftKey,
+  promptDraftRefAtom,
+} from "@/client/atoms/prompt-value";
+import { type PromptEditorRef } from "@/client/components/prompt-editor";
+import { chatBoxesAtom, replyInBox } from "@/client/drafts/chat-box";
+import { newChatBoxesAtom } from "@/client/drafts/new-chat-box";
+import { flushWords } from "@/client/drafts/settle-words";
+import { draftsAtom } from "@/client/drafts/store";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
-import { groupTabRouterWithin } from "@/client/lib/group-tab-router-registry";
 import { logger } from "@/client/lib/logger";
-import { createMessageOptions } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
 import { ownerOfHostGroup } from "@/shared/kept-state";
 import { type GuideStepStatus } from "@/shared/guides";
-import { type Draft } from "@/shared/drafts";
 import { type ChatId, type ChatStatus } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useStore } from "jotai";
-import { useEffect, useRef } from "react";
-import { ulid } from "ulid";
+import { useEffect } from "react";
 
 import { chatListOptions } from "./chat-list-query";
-import { type WindowShell } from "./shell-context";
-import { chatOfTab } from "./tab-model";
-import { type DraftSend } from "./use-drafts";
+import { writeRequest } from "./guide-request-box";
+import { composerBeside } from "./staged-asks";
+import { toastWithUndo } from "./undo-offers";
 import { type useOpeners } from "./use-openers";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, matchScreen, newChatHref } from "./window-href";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
 
-/** How long a new chat's tab has to be drawn before the guide hears its chat did not start. */
-const TAB_DRAWN_MS = 5000;
+/** How long a chat's box has to be drawn before the guide hears its request was not written. */
+const BOX_DRAWN_MS = 5000;
 
 /** Where a chat stands, as a guide's step reads it. */
-function stepStatusOf(status: ChatStatus): GuideStepStatus {
+function stepStatusOf(
+  status: ChatStatus,
+): Exclude<GuideStepStatus, "not-started" | "unsent"> {
   switch (status) {
     case "working":
     case "waiting":
@@ -45,31 +52,21 @@ function stepStatusOf(status: ChatStatus): GuideStepStatus {
 
 /**
  * What the window does for the guides in its tabs (`page-guides.ts` in
- * main): starts a step's chat in a new tab beside the guide, or sends to the
- * chat a step continues and brings it up there; opens an address beside the
- * guide; and tells main where its chats stand, for each guide's steps.
+ * main): writes a step's request into the box of a chat beside the guide
+ * for the person to send, bringing that chat's tab up; opens the address of
+ * a link in a guide beside it; and tells main where its chats stand, for
+ * each guide's steps.
  */
 export function useGuideCommands({
-  defaultModelChoice,
-  defaultModelURI,
   openPage,
   openScreen,
-  startChat,
   windowTabs,
 }: {
-  defaultModelChoice: WindowShell["defaultModelChoice"];
-  defaultModelURI: WindowShell["defaultModelURI"];
   openPage: ReturnType<typeof useOpeners>["openPage"];
   openScreen: ReturnType<typeof useOpeners>["openScreen"];
-  startChat: WindowShell["startChat"];
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
   const store = useStore();
-  // Read after a command waits for a new tab, from the render that drew it.
-  const latest = useRef({ defaultModelChoice, defaultModelURI, startChat });
-  useEffect(() => {
-    latest.current = { defaultModelChoice, defaultModelURI, startChat };
-  });
   const { data: chats } = useQuery(chatListOptions());
   useEffect(() => {
     if (!chats) {
@@ -87,78 +84,90 @@ export function useGuideCommands({
       });
   }, [chats]);
 
-  /** Starts a chat with `words`, and the `files` the guide carries, in a new tab beside the guide's. */
-  const startBeside = async (
+  /**
+   * The box a request goes into, with its tab up beside the guide's: the
+   * chat's own, or a new chat's. A new chat's is the one writing into
+   * `draft`, else the one up across from the guide, else one in a new tab
+   * there.
+   */
+  const boxBeside = (
     tabId: string,
-    words: string,
-    files: DraftSend["files"],
-  ) => {
-    // One model's URI and choice, read together so a change of default
-    // while the tab is drawn cannot pair them across two models.
-    const { defaultModelChoice: modelChoice, defaultModelURI: modelURI } =
-      latest.current;
-    if (!modelURI) {
-      return undefined;
+    { chat, draft }: { chat?: ChatId; draft?: string },
+  ): PromptDraftKey | undefined => {
+    if (chat) {
+      openScreen(chatHref(chat), { from: { kind: "besideTab", tab: tabId } });
+      return { chatId: chat, scope: "chat" };
     }
-    const now = Date.now();
-    const draft: Draft = {
-      createdAt: now,
-      id: ulid(),
-      updatedAt: now,
-      words,
-    };
-    store.set(createDraftAtom, draft);
-    const opened = windowTabs.openScreenBeside(newChatHref(draft.id), {
+    const state = store.get(windowTabsAtom);
+    const group = state.tabs.find((tab) => tab.id === tabId)?.group;
+    const boxes = store.get(newChatBoxesAtom);
+    const writing =
+      draft === undefined
+        ? undefined
+        : state.tabs.find(
+            (tab) =>
+              tab.group === group &&
+              tab.kind === "screen" &&
+              (boxes[tab.id]?.draftId === draft ||
+                draftNamedIn(tab.href) === draft),
+          );
+    if (writing) {
+      windowTabs.bringUp(writing.id);
+      return { scope: "newChat", tabId: writing.id };
+    }
+    const across =
+      draft === undefined ? composerBeside(state, tabId) : undefined;
+    if (across?.scope === "newChat") {
+      return across;
+    }
+    const opened = windowTabs.openScreenBeside(newChatHref(draft), {
       chatTab: tabId,
       gesture: "newTab",
     });
-    if (!opened) {
-      return undefined;
-    }
-    // The chat starts in its tab once the tab is drawn.
-    if (!(await groupTabRouterWithin(opened.id, TAB_DRAWN_MS))) {
-      logger.warn("Tab for a guide chat was never drawn");
-      return undefined;
-    }
-    return new Promise<ChatId | undefined>((resolve) => {
-      latest.current.startChat(
-        draft.id,
-        {
-          ...(files ? { files } : {}),
-          modelChoice,
-          modelURI,
-          prompt: words,
-        },
-        opened.id,
-        { onChat: resolve },
-      );
-    });
+    return opened && { scope: "newChat", tabId: opened.id };
   };
 
-  /** Sends `words` to `chat` and brings it up beside the guide's tab. */
-  const sendTo = async (tabId: string, chat: ChatId, words: string) => {
-    const info = await rpcClient.workspace.chats.info.call({ id: chat });
-    const modelURI = info.modelURI ?? latest.current.defaultModelURI;
-    if (!modelURI) {
+  /** The draft a box is writing into, once its words are written. */
+  const draftIn = (box: PromptDraftKey): string | undefined => {
+    flushWords(draftKeyString(box));
+    if (box.scope === "chat") {
+      return replyInBox(
+        store.get(draftsAtom),
+        store.get(chatBoxesAtom),
+        box.chatId,
+      )?.id;
+    }
+    return box.scope === "newChat"
+      ? (store.get(newChatBoxesAtom)[box.tabId]?.draftId ?? undefined)
+      : undefined;
+  };
+
+  /**
+   * Writes a request into a box (`writeRequest`) and answers the draft it
+   * is in. Words of the person's own it took the place of can be put back
+   * from a toast.
+   */
+  const write = async (
+    box: PromptDraftKey,
+    request: { isAgain: boolean; words: string },
+  ) => {
+    const editor = await editorWithin(store, box, BOX_DRAWN_MS);
+    if (!editor) {
+      logger.warn("Box for a guide request was never drawn");
       return undefined;
     }
-    openScreen(chatHref(chat), { from: { kind: "besideTab", tab: tabId } });
-    // The chat's tab beside the guide is where its agent works from now,
-    // as a message sent from it would make it.
-    const { tabs } = store.get(windowTabsAtom);
-    const group = tabs.find((tab) => tab.id === tabId)?.group;
-    const chatTab = tabs.find(
-      (tab) => tab.group === group && chatOfTab(tab) === chat,
-    );
-    if (chatTab) {
-      windowTabs.markPrompted(chatTab.id);
+    const keyed = draftKeyString(box);
+    const replaced = writeRequest(editor, keyed, request);
+    if (replaced !== undefined) {
+      toastWithUndo("Unsent message replaced", {
+        journalIds: [],
+        undo: () => {
+          store.get(promptDraftRefAtom(box))?.replace(replaced);
+          flushWords(keyed);
+        },
+      });
     }
-    await createMessageOptions().mutationFn({
-      id: chat,
-      modelURI,
-      prompt: words,
-    });
-    return chat;
+    return draftIn(box);
   };
 
   /**
@@ -187,35 +196,71 @@ export function useGuideCommands({
     },
     guideStart: ({
       chat,
-      files,
+      draft,
+      isAgain,
       requestId,
       tabId: pageTab,
       words,
     }: {
       chat?: ChatId;
-      files?: DraftSend["files"];
+      draft?: string;
+      isAgain: boolean;
       requestId: string;
       tabId: string;
       words: string;
     }) => {
-      const tabId = tabOfGuide(pageTab);
-      void (
-        chat ? sendTo(tabId, chat, words) : startBeside(tabId, words, files)
-      )
+      const box = boxBeside(tabOfGuide(pageTab), {
+        ...(chat ? { chat } : {}),
+        ...(draft ? { draft } : {}),
+      });
+      void (box ? write(box, { isAgain, words }) : Promise.resolve(undefined))
         .catch((error: unknown) => {
-          logger.warn("Guide chat did not start", { error });
+          logger.warn("Guide request was not written", { error });
           return undefined;
         })
-        .then((started) =>
+        .then((writtenIn) =>
           rpcClient.window.guideStarted.call({
-            chat: started ?? null,
+            draft: writtenIn ?? null,
             requestId,
           }),
         )
         .catch(() => {
           // Main gives up on the answer after a wait and tells the guide its
-          // chat did not start.
+          // request was not written.
         });
     },
   };
+}
+
+/** The draft a new chat's address names. */
+function draftNamedIn(href: string): string | undefined {
+  const screen = matchScreen(href);
+  return screen.kind === "inbox" ? screen.draft : undefined;
+}
+
+/** A box's editor once it is drawn, or nothing after `ms`. */
+function editorWithin(
+  store: ReturnType<typeof useStore>,
+  box: PromptDraftKey,
+  ms: number,
+): Promise<null | PromptEditorRef> {
+  const drawn = promptDraftRefAtom(box);
+  const editor = store.get(drawn);
+  if (editor) {
+    return Promise.resolve(editor);
+  }
+  return new Promise((resolve) => {
+    const finish = (found: null | PromptEditorRef) => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(found);
+    };
+    const unsubscribe = store.sub(drawn, () => {
+      const found = store.get(drawn);
+      if (found) {
+        finish(found);
+      }
+    });
+    const timer = setTimeout(finish, ms, null);
+  });
 }

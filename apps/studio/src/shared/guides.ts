@@ -1,8 +1,9 @@
 /**
- * Guides: local HTML pages that declare themselves a guide and, once the
- * person allows it, start chats beside themselves and show each step's
- * progress (`docs/architecture/guides.md`). The channels are kept free of
- * validators so the sandboxed guest preload can name them.
+ * Guides: local HTML pages that declare themselves a guide, whose buttons
+ * put each step's request in the box of a chat beside them for the person
+ * to send, and which show each step's progress
+ * (`docs/architecture/guides.md`). The channels are kept free of validators
+ * so the sandboxed guest preload can name them.
  */
 
 /** The guest preload asks main, at document start, whether its page is a guide. */
@@ -20,33 +21,129 @@ export interface GuideBoot {
 }
 
 export type GuideCall =
-  | { continues?: string; op: "start"; step: string; words: string }
-  | { op: "open"; url: string }
+  | {
+      /** One of several requests a step offers, by the page's name for it. */
+      choice?: string;
+      continues?: string;
+      op: "start";
+      step: string;
+      /** The step's name as the page shows it, which the request is sent under. */
+      title?: string;
+      words: string;
+    }
   | { done: boolean; op: "check"; step: string }
   | { op: "steps" };
 
+/** The longest name a page may give a step or a choice. */
+const NAME_MAX = 100;
+
+/** The longest name a page may show a step under. */
+const TITLE_MAX = 120;
+
+/** The most words a step may ask with. */
+const WORDS_MAX = 100_000;
+
+const isName = (value: unknown): value is string =>
+  typeof value === "string" && value !== "" && value.length <= NAME_MAX;
+
+/** A guide's call as its page sent it, or null for anything else. */
+export function guideCallOf(value: unknown): GuideCall | null {
+  if (typeof value !== "object" || value === null || !("op" in value)) {
+    return null;
+  }
+  if (value.op === "steps") {
+    return { op: "steps" };
+  }
+  if (!("step" in value) || !isName(value.step)) {
+    return null;
+  }
+  if (value.op === "check") {
+    return {
+      done: !("done" in value) || value.done !== false,
+      op: "check",
+      step: value.step,
+    };
+  }
+  if (
+    value.op !== "start" ||
+    !("words" in value) ||
+    typeof value.words !== "string" ||
+    value.words.trim() === "" ||
+    value.words.length > WORDS_MAX
+  ) {
+    return null;
+  }
+  const title =
+    "title" in value && typeof value.title === "string"
+      ? value.title.replaceAll(/\s+/g, " ").trim().slice(0, TITLE_MAX)
+      : "";
+  return {
+    ...("choice" in value && isName(value.choice)
+      ? { choice: value.choice }
+      : {}),
+    ...("continues" in value && isName(value.continues)
+      ? { continues: value.continues }
+      : {}),
+    op: "start",
+    step: value.step,
+    ...(title === "" ? {} : { title }),
+    words: value.words,
+  };
+}
+
 /**
- * Where a step stands: `working` while its chat runs, `waiting` while the
- * chat waits on the person, `done` once its chat finished or the person
- * marked it, `stopped` when its chat was stopped.
+ * Where a step stands: `unsent` while its request is in a chat's box and
+ * the person has not sent it, `working` while its chat runs, `waiting`
+ * while the chat waits on the person, `done` once its chat finished or the
+ * person marked it, `stopped` when its chat was stopped.
  */
 export type GuideStepStatus =
   | "done"
   | "not-started"
   | "stopped"
+  | "unsent"
   | "waiting"
   | "working";
 
-interface GuideStep {
+/** Where a step, or one choice of a step, stands, and the chat it was sent to. */
+export interface GuideMark {
   chat?: string;
   status: GuideStepStatus;
 }
 
+/** A step as its page hears it: where it stands, and each choice it was started with. */
+interface GuideStep extends GuideMark {
+  choices?: Record<string, GuideMark>;
+}
+
 export type GuideSteps = Record<string, GuideStep>;
+
+/**
+ * A request in a chat's box: the draft it was written into, the quote it
+ * was written under, which says it is still that request while the draft
+ * opens with it, and a digest of the words the page gave, which tells a
+ * second press of a button from another button of the step. Kept until
+ * the draft is gone: through the turn a sent one starts, so a Stop before
+ * any answer, which gives the draft back, finds it waiting again.
+ */
+export interface GuideRequest {
+  /** The chat it was sent to, once it was. */
+  chat?: string;
+  digest: string;
+  draft: string;
+  quote: string;
+}
+
+/** What is kept of a step, or of one choice of a step. */
+export interface GuideKept {
+  chat?: string;
+  checked?: boolean;
+  request?: GuideRequest;
+}
 
 /** What a guide keeps of each step in the synced store, keyed by the guide's id. */
 export interface GuideProgress {
-  steps: Record<string, { chat?: string; checked?: boolean }>;
+  steps: Record<string, GuideKept & { choices?: Record<string, GuideKept> }>;
 }
 
 /** The JSON block that makes a page a guide. */

@@ -144,23 +144,31 @@ export function fromChatOf({ from }: OpenAsk): ChatId | undefined {
 /**
  * The part of an open that asks for a place of the window's own, a tab or a
  * window, which a surface drawing things in its own place passes on as it
- * was asked; nothing for an open the surface answers itself.
+ * was asked, with the tab it was asked from: a new tab lands right after
+ * that tab, and a split opens across from it. Nothing for an open the
+ * surface answers itself.
  */
 export function ownPlaceOf(ask?: OpenAsk): OpenAsk | undefined {
   const gesture = ask?.gesture ?? "click";
-  if (gesture === "split" || gesture === "newGroup" || gesture === "window") {
-    const tab = ask === undefined ? undefined : fromTabOf(ask);
-    return {
-      gesture,
-      ...(tab === undefined ? {} : { from: { kind: "tab", tab } }),
-    };
+  if (!OWN_PLACE_GESTURES.has(gesture)) {
+    return undefined;
   }
-  return gesture === "newWindow" ||
-    gesture === "newTab" ||
-    gesture === "background"
-    ? { gesture }
-    : undefined;
+  const tab = ask === undefined ? undefined : fromTabOf(ask);
+  return {
+    gesture,
+    ...(tab === undefined ? {} : { from: { kind: "tab", tab } }),
+  };
 }
+
+/** The gestures that ask for a place of the window's own (`ownPlaceOf`). */
+const OWN_PLACE_GESTURES = new Set<OpenGesture>([
+  "background",
+  "newGroup",
+  "newTab",
+  "newWindow",
+  "split",
+  "window",
+]);
 
 /** Whether an open asks for a tab or a window of the window's own rather than the surface's place. */
 export function asksOwnPlace(ask?: OpenAsk): boolean {

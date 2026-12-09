@@ -363,50 +363,54 @@ export function GroupItem({
    */
   const row = (location: TabLocation) => {
     const versions = versionsOf(location);
+    // Opens the row asks for in a tab of their own are asked from this tab,
+    // as the screen's are, so they land after it on its side.
     return (
-      <FileVersionRows
-        {...(versions
-          ? { versions: { ...versions, isOverFile: version !== undefined } }
-          : {})}
-      >
-        <TabLocationRow
-          address={addressOfTab(up)}
-          canGoBack={canGoBack}
-          canGoForward={canGoForward}
-          {...(location.kind === "file"
-            ? { liveAddress: () => liveAddressOf(location.path) }
-            : {})}
-          {...(onChatBeside && (isPage || isFiles)
-            ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
-            : {})}
-          // A folder's list starts right under the row, so the row keeps its
-          // rule there for the list's dividers to meet; every other screen
-          // draws its own top.
-          {...(isFiles && computerTab?.file === undefined
-            ? {}
-            : { className: "border-b-0" })}
-          location={location}
-          onBack={goBack}
-          onForward={goForward}
-          onSite={openHere}
-          onVisit={visitHere}
+      <GroupTabContext value={groupTab}>
+        <FileVersionRows
           {...(versions
-            ? { placeNote: <FileVersionsButton {...versions} /> }
+            ? { versions: { ...versions, isOverFile: version !== undefined } }
             : {})}
-          tabId={up.id}
-          {...(up.kind === "page" ? { title: up.title } : {})}
-          {...rowProps}
-          trailing={
-            <>
-              {/* The extensions' buttons go before the page's own controls. */}
-              {location.kind === "page" && (
-                <BrowserExtensionButtons targetId={targetId} />
-              )}
-              {rowProps.trailing}
-            </>
-          }
-        />
-      </FileVersionRows>
+        >
+          <TabLocationRow
+            address={addressOfTab(up)}
+            canGoBack={canGoBack}
+            canGoForward={canGoForward}
+            {...(location.kind === "file"
+              ? { liveAddress: () => liveAddressOf(location.path) }
+              : {})}
+            {...(onChatBeside && (isPage || isFiles)
+              ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
+              : {})}
+            // A folder's list starts right under the row, so the row keeps its
+            // rule there for the list's dividers to meet; every other screen
+            // draws its own top.
+            {...(isFiles && computerTab?.file === undefined
+              ? {}
+              : { className: "border-b-0" })}
+            location={location}
+            onBack={goBack}
+            onForward={goForward}
+            onSite={openHere}
+            onVisit={visitHere}
+            {...(versions
+              ? { placeNote: <FileVersionsButton {...versions} /> }
+              : {})}
+            tabId={up.id}
+            {...(up.kind === "page" ? { title: up.title } : {})}
+            {...rowProps}
+            trailing={
+              <>
+                {/* The extensions' buttons go before the page's own controls. */}
+                {location.kind === "page" && (
+                  <BrowserExtensionButtons targetId={targetId} />
+                )}
+                {rowProps.trailing}
+              </>
+            }
+          />
+        </FileVersionRows>
+      </GroupTabContext>
     );
   };
 
@@ -452,6 +456,16 @@ export function GroupItem({
     },
     step: steps.go,
   });
+  const groupTab: GroupTab = {
+    close: tabWays.close,
+    group,
+    hasKeyboard,
+    id: up.id,
+    isShown,
+    showPage: tabWays.showPage,
+    step: tabWays.step,
+    versionsOf: chatId,
+  };
 
   // The group's side panel, drawn by the tab up on the side with the
   // keyboard, so a pick in it goes to this tab as a bookmark's does.
@@ -608,19 +622,7 @@ export function GroupItem({
         )
       }
     >
-      <GroupTabContext
-        key={up.id}
-        value={{
-          close: tabWays.close,
-          group,
-          hasKeyboard,
-          id: up.id,
-          isShown,
-          showPage: tabWays.showPage,
-          step: tabWays.step,
-          versionsOf: chatId,
-        }}
-      >
+      <GroupTabContext key={up.id} value={groupTab}>
         <WindowContext
           value={{
             ...appWindow,

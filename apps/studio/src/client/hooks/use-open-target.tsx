@@ -6,7 +6,11 @@ import { fileAddressOf } from "@/client/bookmarks/address";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { WindowContext } from "@/client/components/window/context";
-import { type OpenAsk } from "@/client/components/window/open-ask";
+import {
+  askedFromTab,
+  type OpenAsk,
+  type OpenGesture,
+} from "@/client/components/window/open-ask";
 import { GroupTabContext } from "@/client/components/window/group-tab";
 import { useShowRightClickMenu } from "@/client/components/window/right-click-menu";
 import { segmentsOf } from "@/client/components/window/host-path";
@@ -409,36 +413,40 @@ export function useWindowPlaces() {
     );
 }
 
-/** What each of the window's places does for `open`, from the tab `from` names. */
+/**
+ * What each of the window's places does for `open`, asked from the tab
+ * `from` names: a new tab, in front or behind, lands right after that tab on
+ * its side, and Open in Split opens across from it, whichever side has the
+ * keyboard.
+ */
 function placeRuns(
   open: (options: OpenAsk) => void,
   from: string | undefined,
 ): RowRuns {
+  const asked = (gesture: OpenGesture): OpenAsk =>
+    from === undefined ? { gesture } : askedFromTab({ gesture }, from);
   return {
     openNewGroup: {
       run: () => {
-        open({ gesture: "newGroup" });
+        open(asked("newGroup"));
       },
     },
     openNewTab: {
       run: () => {
-        open({ gesture: "newTab" });
+        open(asked("newTab"));
       },
       runBehind: () => {
-        open({ gesture: "background" });
+        open(asked("background"));
       },
     },
     openNewWindow: {
       run: () => {
-        open({ gesture: "window" });
+        open(asked("window"));
       },
     },
     openSplit: {
       run: () => {
-        open({
-          gesture: "split",
-          ...(from === undefined ? {} : { from: { kind: "tab", tab: from } }),
-        });
+        open(asked("split"));
       },
     },
   };

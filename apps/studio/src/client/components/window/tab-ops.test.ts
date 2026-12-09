@@ -1,8 +1,15 @@
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
+import {
+  askedFromTab,
+  fromTabOf,
+  gestureAsksOf,
+  type OpenGesture,
+  ownPlaceOf,
+} from "./open-ask";
 import { applyTabCommand, type TabCommand } from "./tab-ops";
-import { type WindowTabs } from "./tab-model";
+import { groupLayoutOf, type WindowTabs } from "./tab-model";
 
 const GROUP = "group:a";
 
@@ -120,6 +127,88 @@ describe("a page opened beside a chat", () => {
       expect(state.tabs.find((tab) => tab.id === "b")?.shownToPerson).toBe(
         marked,
       );
+    },
+  );
+});
+
+describe("a new tab asked from a tab on the side without the keyboard", () => {
+  /** A chat on the left with the keyboard, a file and a page on the right. */
+  const split: WindowTabs = {
+    activeByGroup: { [GROUP]: "chat" },
+    besideByGroup: { [GROUP]: "file" },
+    tabs: [
+      {
+        group: GROUP,
+        href: `/chats/${ChatIdSchema.parse("2026-12-01-roofer")}`,
+        id: "chat",
+        kind: "screen",
+      },
+      {
+        group: GROUP,
+        href: "/files?path=%2Fhome%2Fa.md",
+        id: "file",
+        kind: "screen",
+        side: 1,
+      },
+      {
+        group: GROUP,
+        id: "page",
+        kind: "page",
+        openedAt: 1,
+        side: 1,
+        url: "https://example.com/",
+      },
+    ],
+  };
+  /** Each side's tabs by id, in strip order. */
+  const sidesOf = (state: WindowTabs) =>
+    groupLayoutOf(state, GROUP).sides.map((side) =>
+      side.tabs.map((tab) => tab.id),
+    );
+  /** A gesture on a row the file's tab draws, as a surface passes it on to the window. */
+  const askOf = (gesture: OpenGesture) =>
+    ownPlaceOf(askedFromTab({ gesture }, "file")) ?? {};
+
+  it.each<OpenGesture>(["newTab", "background"])(
+    "%s of a screen lands right after the asking tab, on its side",
+    (gesture) => {
+      const ask = askOf(gesture);
+      const { state } = applyTabCommand(split, here, {
+        args: [
+          {
+            atEnd: false,
+            behind: gestureAsksOf(ask).behind === true,
+            from: fromTabOf(ask),
+            href: "/files?path=%2Fhome",
+            id: "new",
+          },
+        ],
+        op: "openBeside",
+      });
+      expect(sidesOf(state)).toEqual([["chat"], ["file", "new", "page"]]);
+    },
+  );
+
+  it.each<OpenGesture>(["newTab", "background"])(
+    "%s of a page lands right after the asking tab, on its side",
+    (gesture) => {
+      const ask = askOf(gesture);
+      const fromTab = fromTabOf(ask);
+      const { state } = applyTabCommand(split, here, {
+        args: [
+          {
+            behind: gestureAsksOf(ask).behind === true,
+            ...(fromTab === undefined
+              ? {}
+              : { from: { reason: "link", tab: fromTab } }),
+            newTab: true,
+            page: { id: "new", openedAt: 2, url: "https://example.org/" },
+            show: false,
+          },
+        ],
+        op: "openPageTab",
+      });
+      expect(sidesOf(state)).toEqual([["chat"], ["file", "new", "page"]]);
     },
   );
 });

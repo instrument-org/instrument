@@ -291,18 +291,36 @@ describe("a link's menu in a window with tabs", () => {
   );
 
   it.each([
-    [
-      "Open in Split",
-      { from: { kind: "tab", tab: "tab-left" }, gesture: "split" },
-    ],
-    ["Open in New Tab", { gesture: "newTab" }],
-    ["Open in New Tab Group", { gesture: "newGroup" }],
-    ["Open in New Window", { gesture: "window" }],
-  ])("opens a page from %s in the place it names", (label, options) => {
-    menuOf({ kind: "page", url: "https://example.com/" })
-      .destinations.find((row) => row.label === label)
-      ?.run();
-    expect(openPage).toHaveBeenCalledWith("https://example.com/", options);
+    ["Open in Split", "split"],
+    ["Open in New Tab", "newTab"],
+    ["Open in New Tab Group", "newGroup"],
+    ["Open in New Window", "window"],
+  ])(
+    "opens a page from %s in the place it names, asked from the tab",
+    (label, gesture) => {
+      menuOf({ kind: "page", url: "https://example.com/" })
+        .destinations.find((row) => row.label === label)
+        ?.run();
+      expect(openPage).toHaveBeenCalledWith("https://example.com/", {
+        from: { kind: "tab", tab: "tab-left" },
+        gesture,
+      });
+    },
+  );
+
+  it("opens with a middle click as a new tab behind, asked from the tab", () => {
+    menuOf({ kind: "page", url: "https://example.com/" }).onAuxClick({
+      altKey: false,
+      button: 1,
+      ctrlKey: false,
+      metaKey: false,
+      preventDefault: vi.fn(),
+      shiftKey: false,
+    } as unknown as React.MouseEvent);
+    expect(openPage).toHaveBeenCalledWith("https://example.com/", {
+      from: { kind: "tab", tab: "tab-left" },
+      gesture: "background",
+    });
   });
 
   it("opens with Shift and a click as a new tab in front, never a group", () => {
@@ -314,6 +332,7 @@ describe("a link's menu in a window with tabs", () => {
       shiftKey: true,
     } as unknown as React.MouseEvent);
     expect(openPage).toHaveBeenCalledWith("https://example.com/", {
+      from: { kind: "tab", tab: "tab-left" },
       gesture: "newTab",
     });
   });

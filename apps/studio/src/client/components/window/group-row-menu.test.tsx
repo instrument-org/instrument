@@ -83,9 +83,11 @@ function menuFor(entry: TabGroup): GroupRowMenuActions {
     onCloseAbove: vi.fn(),
     onCloseBelow: undefined,
     onCloseOthers: vi.fn(),
+    moveToProject: { onPick: vi.fn(), projects: [] },
     onDuplicate: vi.fn(),
     onNewWindow: vi.fn(),
     onName: vi.fn(),
+    onRemoveFromProject: undefined,
     onTogglePin: vi.fn(),
   };
 }

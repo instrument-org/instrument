@@ -720,3 +720,44 @@ it("shows where a group held would be pinned while none is, and pins one let go 
   ).not.toBeNull();
   expect(document.querySelector('[data-drop-item=":pinned-slot"]')).toBeNull();
 });
+
+it("moves a group into another well the sidebar shows, and out of its well, from its menu", async () => {
+  await withProjects([{ id: "garden" }, { id: "travel" }]);
+  const trip = await newIn(TRAVEL);
+  const openMenu = async () => {
+    await userEvent.click(
+      page.elementLocator(
+        document.querySelector(`[data-group-row="${trip}"]`) ?? document.body,
+      ),
+      { button: "right" },
+    );
+  };
+
+  await openMenu();
+  await userEvent.click(
+    page.getByRole("menuitem", { name: "Move to Project" }),
+  );
+  // Every well shown but the group's own.
+  const offered = page.getByRole("menu").last().getByRole("menuitem");
+  await expect.element(offered).toMatchTextContent(/Garden$/);
+  await userEvent.click(offered);
+  await settled();
+  expect(rowsIn("garden")).toEqual([trip]);
+  expect(rowsIn("travel")).toEqual([]);
+
+  await openMenu();
+  await userEvent.click(
+    page.getByRole("menuitem", { name: "Remove from Project" }),
+  );
+  await settled();
+  expect(projectOf(trip)).toBeUndefined();
+  expect(looseRows()[0]).toBe(trip);
+
+  await openMenu();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Open in New Window" }))
+    .toBeVisible();
+  expect(
+    page.getByRole("menuitem", { name: "Remove from Project" }).query(),
+  ).toBeNull();
+});

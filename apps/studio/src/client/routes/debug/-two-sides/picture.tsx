@@ -459,6 +459,7 @@ export function SidebarPicture({
       onNew={noop}
       onNewProject={noop}
       onPin={noop}
+      onPlace={noop}
       onReopenLast={noop}
       onShow={noop}
       open={[...rows]}

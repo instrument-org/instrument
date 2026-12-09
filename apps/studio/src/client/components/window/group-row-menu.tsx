@@ -7,17 +7,25 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
+import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/ArrowLineUp";
+import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
+import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { PushPinSlashIcon } from "@phosphor-icons/react/PushPinSlash";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { XIcon } from "@phosphor-icons/react/X";
 import { XSquareIcon } from "@phosphor-icons/react/XSquare";
 import { type ReactNode, useRef } from "react";
+import { type Project } from "./chats";
+import { ProjectMark } from "./project-mark";
 
 /** What a row's menu does, which the sidebar answers for every row. */
 export interface GroupRowMenuActions {
@@ -34,7 +42,15 @@ export interface GroupRowMenuActions {
   onCloseOthers: (() => void) | undefined;
   /** A copy of the group just below it, with its tabs, up in the window. */
   onDuplicate: () => void;
+  /**
+   * Moves the group to the top of a project's well, as letting it go on the
+   * well's head does, which files no chat: offered for the wells the sidebar
+   * shows, but the one it is in.
+   */
+  moveToProject: { onPick: (project: string) => void; projects: Project[] };
   onNewWindow: () => void;
+  /** Takes a group in a well out of it, to the top of the rows under New; none for a group in no well. */
+  onRemoveFromProject: (() => void) | undefined;
   /** Pins the group, or takes its pin off; for a group of a project (`projectPin`), the project. */
   onTogglePin: () => void;
   /**
@@ -49,7 +65,9 @@ export interface GroupRowMenuActions {
 
 /**
  * A tab group row's menu, which acts on the group as a whole whatever its
- * tabs show: Open in New Window and Duplicate Tab Group; pinning and naming
+ * tabs show: Open in New Window and Duplicate Tab Group; moving it into a
+ * well the sidebar shows or out of its own, as dragging it there does;
+ * pinning and naming
  * it, or for a group of a project, pinning the project to the sidebar; and
  * closing the group, or the groups around it in its own list, as a tab's
  * menu closes tabs. What acts on one chat in the group is in that
@@ -92,6 +110,35 @@ export function GroupRowMenu({
           Duplicate Tab Group
         </ContextMenuItem>
         <ContextMenuSeparator />
+        {menu.moveToProject.projects.length > 0 && (
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>
+              <CardsThreeIcon className="size-4" />
+              Move to Project
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="flex w-56 flex-col p-0">
+              <MenuScrollArea className="max-h-80 p-1">
+                {menu.moveToProject.projects.map((project) => (
+                  <ContextMenuItem
+                    key={project.id}
+                    onSelect={() => {
+                      menu.moveToProject.onPick(project.id);
+                    }}
+                  >
+                    <ProjectMark project={project} />
+                    <span className="truncate">{project.name}</span>
+                  </ContextMenuItem>
+                ))}
+              </MenuScrollArea>
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        )}
+        {menu.onRemoveFromProject && (
+          <ContextMenuItem onSelect={menu.onRemoveFromProject}>
+            <MinusCircleIcon className="size-4" />
+            Remove from Project
+          </ContextMenuItem>
+        )}
         <ContextMenuItem onSelect={menu.onTogglePin}>
           {(menu.projectPin?.isPinned ?? menu.isPinned) ? (
             <PushPinSlashIcon className="size-4" />

@@ -690,6 +690,7 @@ function sidebar(open: TabGroup[] = []) {
       onNew={none}
       onNewProject={none}
       onPin={none}
+      onPlace={none}
       onReopenLast={none}
       onShow={none}
       open={open}
@@ -815,9 +816,11 @@ const SECTIONS: {
                   onCloseAbove: none,
                   onCloseBelow: none,
                   onCloseOthers: none,
+                  moveToProject: { onPick: none, projects: [] },
                   onDuplicate: none,
                   onNewWindow: none,
                   onName: none,
+                  onRemoveFromProject: undefined,
                   onTogglePin: none,
                 }}
               />

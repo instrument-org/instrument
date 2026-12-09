@@ -264,6 +264,7 @@ export function useSidebarWays({
       | "onNew"
       | "onNewProject"
       | "onPin"
+      | "onPlace"
       | "onShow"
     >
   >({
@@ -282,6 +283,9 @@ export function useSidebarWays({
     },
     onPin: (group, pinned) => {
       groups.pin(group, pinned);
+    },
+    onPlace: (group, at) => {
+      groups.place(group, at);
     },
     onShow: (group, { newWindow }) => {
       if (newWindow) {

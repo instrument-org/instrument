@@ -586,6 +586,7 @@ export function WindowShell({
                     onNew={sidebarWays.onNew}
                     onNewProject={sidebarWays.onNewProject}
                     onPin={sidebarWays.onPin}
+                    onPlace={sidebarWays.onPlace}
                     onReopenLast={shellWays.reopenTab}
                     onShow={sidebarWays.onShow}
                     open={groupList.open}

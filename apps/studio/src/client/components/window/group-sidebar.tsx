@@ -188,6 +188,7 @@ export function GroupSidebar({
   onNew,
   onNewProject,
   onPin,
+  onPlace,
   onReopenLast,
   onShow,
   open,
@@ -207,6 +208,8 @@ export function GroupSidebar({
   onNewProject: () => void;
   /** Pins a group above the line, or takes it back down. */
   onPin: (group: string, pinned: boolean) => void;
+  /** Moves a group to a place in the list, as letting it go there does, which files no chat. */
+  onPlace: (group: string, at: SidebarPlace) => void;
   /** What was closed last back, as Shift+Cmd+T does, from the menu of the list's empty space. */
   onReopenLast: () => void;
   onShow: (group: string, options: { newWindow: boolean }) => void;
@@ -388,7 +391,31 @@ export function GroupSidebar({
           };
     const around = groupsAround(entry.group, { loose, wells });
     const pin = groupPinOf(entry, projects, wellsKept);
+    const shownWells = [
+      ...wells,
+      ...loose.flatMap((item) => (item.kind === "well" ? [item.well] : [])),
+    ];
+    const isInWell = shownWells.some((well) =>
+      well.groups.some((each) => each.group === entry.group),
+    );
     return {
+      // The wells the sidebar shows, as letting the row go on a well's head
+      // moves it to the top of that well.
+      moveToProject: {
+        onPick: (project) => {
+          onPlace(entry.group, { pinned: false, project });
+        },
+        projects: shownWells
+          .filter(
+            (well) => !well.groups.some((each) => each.group === entry.group),
+          )
+          .map((well) => well.project),
+      },
+      onRemoveFromProject: isInWell
+        ? () => {
+            onPlace(entry.group, { pinned: false, project: null });
+          }
+        : undefined,
       isPinned: entry.pinned,
       onClose: () => {
         onClose(entry.group);
@@ -779,9 +806,14 @@ function steadyMenu(
     onCloseAbove: closer((now) => now.onCloseAbove),
     onCloseBelow: closer((now) => now.onCloseBelow),
     onCloseOthers: closer((now) => now.onCloseOthers),
+    moveToProject: {
+      onPick: (project) => latest(group)?.moveToProject.onPick(project),
+      projects: menu.moveToProject.projects,
+    },
     onDuplicate: () => latest(group)?.onDuplicate(),
     onNewWindow: () => latest(group)?.onNewWindow(),
     onName: (name) => latest(group)?.onName(name),
+    onRemoveFromProject: closer((now) => now.onRemoveFromProject),
     onTogglePin: () => latest(group)?.onTogglePin(),
     ...(menu.projectPin === undefined ? {} : { projectPin: menu.projectPin }),
   };
@@ -1349,8 +1381,8 @@ export function GroupRow({
           onClose(entry.group);
         }
       }}
-      onClick={(event) => {
-        onShow?.(entry.group, { newWindow: event.shiftKey });
+      onClick={() => {
+        onShow?.(entry.group, { newWindow: false });
       }}
       // A middle press would start the list's autoscroll.
       onMouseDown={(event) => {

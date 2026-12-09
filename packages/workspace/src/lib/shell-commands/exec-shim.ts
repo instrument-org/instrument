@@ -447,7 +447,7 @@ export function openRefusalNote(
       output.includes("_LSOpen")) ||
     (process.platform === "linux" && name === "xdg-open");
   return refused
-    ? `\`${name}\` can't start apps from here. To show the person a file, folder or page, use \`${WINDOW_COMMAND.name} show <path or url>\`.`
+    ? `\`${name}\` can't start apps from here. To show the person a file, folder or page, use \`${WINDOW_COMMAND.name} show <path or url>\`. To hand something to another app, link its address in your reply (\`feed://...\`, \`obsidian://...\`): the person's click opens it there.`
     : undefined;
 }
 

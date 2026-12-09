@@ -1,6 +1,7 @@
 /** The tag characters spelling `letters`, as a subdivision flag writes them after its black flag. */
 const tagsOf = (letters: string) =>
-  [...letters]
+  letters
+    .split("")
     .map((each) => String.fromCodePoint(0xe0000 + (each.codePointAt(0) ?? 0)))
     .join("");
 

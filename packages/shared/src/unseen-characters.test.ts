@@ -4,7 +4,8 @@ import { withoutUnseen } from "./unseen-characters";
 
 /** Words spelled in tag characters, as a hidden sentence is. */
 const tags = (words: string) =>
-  [...words]
+  words
+    .split("")
     .map((each) => String.fromCodePoint(0xe0000 + (each.codePointAt(0) ?? 0)))
     .join("");
 

@@ -510,6 +510,10 @@ export function useWindowTabs() {
     joinSides: (group: string) => {
       run("joinSides", group);
     },
+    /** A group's two sides traded places, the keyboard staying with its tab (`swapSides`). */
+    swapSides: (group: string) => {
+      run("swapSides", group);
+    },
     /** The side with the keyboard, in a group of two sides, moved to the other. */
     focusSide: (group: string, side: 0 | 1) => {
       run("focusSide", group, side);

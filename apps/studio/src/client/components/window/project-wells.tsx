@@ -344,6 +344,25 @@ export function sidebarRows({
 }
 
 /**
+ * Every group the sidebar lists, as one list in its order: the wells'
+ * groups, a folded well's included, then the pinned rows, then the rows
+ * under New, a well among them giving all its groups where it stands.
+ */
+export function groupsInSidebarOrder({
+  loose,
+  pinned,
+  wells,
+}: Pick<ReturnType<typeof sidebarRows>, "loose" | "pinned" | "wells">) {
+  return [
+    ...wells.flatMap((well) => well.groups),
+    ...pinned,
+    ...loose.flatMap((item) =>
+      item.kind === "group" ? [item.entry] : item.well.groups,
+    ),
+  ];
+}
+
+/**
  * The groups a row's Close Other Tab Groups, Close Tab Groups Above and
  * Close Tab Groups Below close: only the rows of the list `group` sits in,
  * a well's for a row in a well and the loose groups' for a loose one, so

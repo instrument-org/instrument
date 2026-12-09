@@ -12,6 +12,7 @@ import {
 import { type Project } from "./chats";
 import {
   groupsAround,
+  groupsInSidebarOrder,
   projectReadAs,
   rowBadge,
   seededWellIds,
@@ -340,6 +341,41 @@ describe("the groups a row's menu closes around it", () => {
       below: [],
       others: ["t2"],
     });
+  });
+});
+
+// A tab's Move to Tab Group list.
+describe("every group in the sidebar's order", () => {
+  it("lists the wells' groups, a folded well's too, then the pinned rows, then the rows under New with an unpinned well's groups where it stands", () => {
+    const listed = groupsInSidebarOrder(
+      sidebarRows({
+        groupUp: undefined,
+        open: [
+          group("pin", { pinned: true }),
+          group("t1", { project: "travel" }),
+          group("loose"),
+          group("g1", { project: "garden" }),
+          group("p1", { project: "plans" }),
+          group("t2", { project: "travel" }),
+          group("gone"),
+          group("g2", { project: "garden" }),
+        ],
+        projects: PROJECTS,
+        shownAt: () => undefined,
+        unpinnedWells: [{ id: "garden" }],
+        wells: [{ id: "plans" }, { folded: true, id: "travel" }],
+      }),
+    );
+    expect(listed.map((entry) => entry.group)).toEqual([
+      "p1",
+      "t1",
+      "t2",
+      "pin",
+      "loose",
+      "g1",
+      "g2",
+      "gone",
+    ]);
   });
 });
 

@@ -66,6 +66,7 @@ import {
   markSignIn,
   projectsGroupUpkeep,
   linkJoins,
+  swapSides,
   withGroupOwn,
 } from "./tab-model";
 import { closedGroupTabOf } from "./closed-entry";
@@ -989,6 +990,29 @@ describe("a group's sides", () => {
     expect(sidesOf(joinSides(interleaved, GROUP), GROUP)).toEqual([
       "> a b *c d",
     ]);
+  });
+
+  it("swaps the sides, each side's tab up and the keyboard staying with their tabs, the gutter and chat side going with them", () => {
+    const before = withGroupOwn(twoSides(), GROUP, {
+      chatSide: 1,
+      share: 0.3,
+      sideWidth: { at: 0, width: 420 },
+    });
+    const swapped = swapSides(before, GROUP);
+    expect(sidesOf(swapped, GROUP)).toEqual(["> *c d", "a *b"]);
+    expect(swapped.groups?.[GROUP]).toEqual({
+      chatSide: 0,
+      share: 0.7,
+      sideWidth: { at: 1, width: 420 },
+    });
+    expect(sidesOf(swapSides(swapped, GROUP), GROUP)).toEqual(
+      sidesOf(before, GROUP),
+    );
+  });
+
+  it("leaves a group of one side as it is", () => {
+    const joined = joinSides(twoSides(), GROUP);
+    expect(swapSides(joined, GROUP)).toBe(joined);
   });
 
   it("moves the keyboard to the other side, its tab up with it", () => {

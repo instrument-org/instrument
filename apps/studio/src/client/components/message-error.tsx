@@ -199,7 +199,17 @@ export function MessageError({
     return <BillingStopLine text={planAccountStopLine(planStop)} />;
   }
   if (onlineRetry) {
-    return <OnlineRetryNotice retry={onlineRetry} />;
+    return (
+      <OnlineRetryNotice
+        onTryNow={
+          onRunAgain &&
+          (() => {
+            onRunAgain({ ifIdle: true });
+          })
+        }
+        retry={onlineRetry}
+      />
+    );
   }
   const classification =
     "classification" in error ? error.classification : undefined;
@@ -225,13 +235,23 @@ export function MessageError({
   const modelName = message.metadata.aiGatewayModel?.name.trim();
   const needsAutoRecovery =
     !!platformError && requiresAutoModelRecovery(message);
+  // A turn the app itself failed to start (a wake after a sign-in, say) has
+  // no provider behind it, and its own message is the only one that says why.
+  const ownFailure =
+    message.metadata.synthetic === true &&
+    error.kind === "unknown" &&
+    (classification === undefined || classification === "unknown");
   const title = needsAutoRecovery
     ? `${modelName ?? "This model"} isn’t available`
-    : summary;
+    : ownFailure
+      ? "Couldn’t continue"
+      : summary;
   const body = needsAutoRecovery
     ? (modelRefusal(platformError.code, modelName) ??
       (platformError.message || error.message))
-    : detail;
+    : ownFailure
+      ? asSentence(error.message)
+      : detail;
   // Unclassified, our sentence is only that something failed, so the
   // provider's own line is the one that says what; on a classified error ours
   // already says it better. A usage limit is the exception: one class covers a
@@ -376,51 +396,86 @@ export function MessageError({
   }
 
   if (compact) {
+    const hasDetails = canReadProviderText;
+    const fixes = signsIn ? [] : offered;
     return (
-      <div className="flex flex-col gap-1 text-xs" role="alert">
-        <div className="flex min-h-7 flex-wrap items-center gap-x-1 gap-y-1">
+      <div className="flex flex-col gap-1" role="alert">
+        <div className="flex min-h-7 items-center gap-2">
           <WarningMark />
-          <span className="mr-1 ml-1 text-sm text-foreground/80">{title}</span>
-          {offered.map((action) => (
-            <Button
-              className="-my-1 font-medium"
-              key={action.label}
-              onClick={action.onClick}
-              size="xs"
-              variant="ghost"
-            >
-              {action.label}
-            </Button>
-          ))}
-          <Button
-            aria-expanded={showDetails}
-            className="-my-1 text-muted-foreground"
-            onClick={() => {
-              setShowDetails(!showDetails);
-            }}
-            size="xs"
-            variant="ghost"
-          >
-            <CaretRightIcon
-              className={cn("transition-transform", showDetails && "rotate-90")}
-            />
-            Details
-          </Button>
-          {reportable && reportButton("xs")}
-          {/* At the row's end, where Cancel coming up before it never moves it. */}
-          {signsIn && <div className="-my-1 ml-auto">{signInButton("xs")}</div>}
+          <span className="min-w-0 text-sm font-medium text-foreground">
+            {title}
+          </span>
         </div>
-        {showDetails && (
-          <div className="flex flex-col gap-1 pl-7 text-muted-foreground">
-            <p>{body}</p>
+        {/* Everything under the title starts at its words, so nothing wraps back under the mark. */}
+        <div className="flex flex-col gap-2.5 pl-7">
+          <div className="flex flex-col gap-0.5 text-sm text-muted-foreground">
+            <p className="text-pretty">
+              {waitingIn === undefined ? (
+                body
+              ) : (
+                <SignInWaitingLine where={waitingIn} />
+              )}
+            </p>
             {providerLine && (
-              <p className="text-muted-foreground/80">{providerLine}</p>
-            )}
-            {canReadProviderText && (
-              <ErrorDetails error={error} message={message} />
+              <p className="text-pretty text-muted-foreground/80">
+                {providerLine}
+              </p>
             )}
           </div>
-        )}
+          {(signsIn || fixes.length > 0 || hasDetails || reportable) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {signsIn && signInButton("sm")}
+              {signsIn &&
+                offered.map((action) => (
+                  <Button
+                    key={action.label}
+                    onClick={action.onClick}
+                    size="sm"
+                    variant="outline"
+                  >
+                    {action.label}
+                  </Button>
+                ))}
+              {fixes.map((action, index) => (
+                <Button
+                  key={action.label}
+                  onClick={action.onClick}
+                  size="sm"
+                  variant={index === 0 ? "default" : "outline"}
+                >
+                  {action.label}
+                </Button>
+              ))}
+              {hasDetails ? (
+                <Button
+                  aria-expanded={showDetails}
+                  className="text-muted-foreground"
+                  onClick={() => {
+                    setShowDetails(!showDetails);
+                  }}
+                  size="sm"
+                  variant="ghost"
+                >
+                  <CaretRightIcon
+                    className={cn(
+                      "transition-transform",
+                      showDetails && "rotate-90",
+                    )}
+                  />
+                  Details
+                </Button>
+              ) : (
+                reportable && reportButton("sm")
+              )}
+            </div>
+          )}
+          {hasDetails && showDetails && (
+            <div className="flex flex-col gap-2">
+              <ErrorDetails error={error} message={message} />
+              {reportable && <div>{reportButton("sm")}</div>}
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -787,6 +842,16 @@ function prettyBody(body: string): string {
  * when it has one: `error.message` in the shapes providers share, else the
  * error's own message.
  */
+/** A message as a sentence: its first letter up and a period at its end. */
+function asSentence(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return trimmed;
+  }
+  const capped = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  return /[.!?]$/.test(capped) ? capped : `${capped}.`;
+}
+
 function providerSentence(error: MessageErrorData): string {
   if (error.kind === "api-call" && error.responseBody) {
     try {
@@ -820,8 +885,7 @@ function AppClosedLine({
   onContinue: (() => void) | undefined;
 }) {
   return (
-    <div className="flex min-h-7 flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
-      <PauseCircleIcon className="mr-1 size-4 shrink-0" />
+    <StopRow mark={<PauseCircleIcon className="size-3 text-foreground/70" />}>
       {APP_NAME} closed before this reply finished.
       {onContinue && (
         <Button
@@ -833,6 +897,31 @@ function AppClosedLine({
           Continue
         </Button>
       )}
+    </StopRow>
+  );
+}
+
+/**
+ * A line a turn stopped on, drawn as the transcript's other rows are: the
+ * mark in their 20px box and words at their size, so it lines up with the
+ * steps above it. Whatever follows the words wraps under them, not the mark.
+ */
+function StopRow({
+  children,
+  mark,
+  ...rest
+}: {
+  children: React.ReactNode;
+  mark: React.ReactNode;
+} & React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className="flex min-h-7 items-start gap-2 text-sm" {...rest}>
+      <span className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
+        {mark}
+      </span>
+      <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-1 text-muted-foreground">
+        {children}
+      </div>
     </div>
   );
 }
@@ -840,34 +929,55 @@ function AppClosedLine({
 /** How a turn our platform turned away for the plan ends: one plain line. */
 function BillingStopLine({ text }: { text: string }) {
   return (
-    <div
-      className="flex items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground"
+    <StopRow
       data-billing-stop-line
+      mark={<PauseCircleIcon className="size-3 text-foreground/70" />}
     >
-      <PauseCircleIcon className="size-3.5 shrink-0" />
       {text}
-    </div>
+    </StopRow>
   );
 }
 
 /** A turn that failed for want of a connection, which goes out once there is one. */
-function OnlineRetryNotice({ retry }: { retry: OnlineRetry }) {
+function OnlineRetryNotice({
+  onTryNow,
+  retry,
+}: {
+  onTryNow: (() => void) | undefined;
+  retry: OnlineRetry;
+}) {
+  if (retry !== "offline") {
+    return (
+      <StopRow
+        data-online-retry={retry}
+        mark={<Spinner className="size-3 text-foreground/70" delay={0} />}
+      >
+        You’re back online. Trying again.
+      </StopRow>
+    );
+  }
   return (
-    <div
-      className="flex items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground"
-      data-online-retry={retry}
-    >
-      {retry === "offline" ? (
-        <>
-          <WifiSlashIcon className="size-3.5 shrink-0" />
+    <div className="flex flex-col gap-1" data-online-retry={retry}>
+      <div className="flex min-h-7 items-center gap-2">
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
+          <WifiSlashIcon className="size-3 text-foreground/70" />
+        </span>
+        <span className="min-w-0 text-sm font-medium text-foreground">
+          Couldn’t connect
+        </span>
+      </div>
+      <div className="flex flex-col gap-2.5 pl-7">
+        <p className="text-sm text-pretty text-muted-foreground">
           {`You’re offline. ${APP_NAME} will try again when you’re back online.`}
-        </>
-      ) : (
-        <>
-          <Spinner className="size-3.5 shrink-0" delay={0} />
-          You’re back online. Trying again.
-        </>
-      )}
+        </p>
+        {onTryNow && (
+          <div>
+            <Button onClick={onTryNow} size="sm">
+              Try now
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

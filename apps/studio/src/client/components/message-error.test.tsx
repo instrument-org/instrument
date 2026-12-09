@@ -171,6 +171,34 @@ function renderError({
 }
 
 describe("MessageError", () => {
+  it("says what stopped a turn the app itself failed to start", () => {
+    const message = messageWithError(
+      {
+        classification: "unknown",
+        kind: "unknown",
+        message: "The chat has no model chosen",
+      },
+      null,
+    );
+    message.metadata.synthetic = true;
+    renderWithProviders(
+      <TooltipProvider>
+        <MessageError
+          chatId={ChatIdSchema.parse("2026-10-29-model-error")}
+          compact
+          isAgentRunning={false}
+          isLastMessage
+          message={message}
+          onChooseModel={vi.fn()}
+          onRunAgain={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByText("Couldn’t continue")).not.toBeNull();
+    expect(screen.getByText("The chat has no model chosen.")).not.toBeNull();
+  });
+
   it("keeps the provider's own text out of the transcript", () => {
     const { container } = renderError({});
 

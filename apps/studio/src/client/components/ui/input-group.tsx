@@ -4,6 +4,10 @@ import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Textarea } from "@/client/components/ui/textarea";
 import { cn } from "@/client/lib/utils";
+import {
+  fieldGroupFocus,
+  fieldSurface,
+} from "@/client/components/ui/field-surface";
 import * as React from "react";
 import { tv, type VariantProps } from "tailwind-variants";
 
@@ -11,7 +15,9 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "group/input-group relative flex w-full items-center rounded-xl border-0 bg-linear-to-b from-white to-[#fafaf9] shadow-sm transition-[outline] outline-none dark:border dark:border-input dark:bg-input/30 dark:bg-none dark:from-transparent dark:to-transparent",
+        fieldSurface,
+        fieldGroupFocus,
+        "group/input-group relative flex w-full items-center rounded-xl transition-[outline] outline-none",
         "h-9 min-w-0 has-[>textarea]:h-auto",
 
         // Variants based on alignment.

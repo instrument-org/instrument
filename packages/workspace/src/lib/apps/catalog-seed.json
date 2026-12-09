@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-09T17:12:12.575Z",
-  "entriesHash": "dcb9711c0a7a446c",
+  "revision": "2026-12-09T17:29:07.248Z",
+  "entriesHash": "440e76509ba2726b",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -1552,6 +1552,138 @@
       "macBundleIds": ["com.apple.Numbers"],
       "docsUrl": "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac",
       "category": "data",
+      "family": "apple",
+      "tier": "listed"
+    },
+    {
+      "slug": "apple-keynote",
+      "name": "Keynote",
+      "tagline": "Presentations open in Keynote on this Mac.",
+      "benefit": "read and change your open presentations",
+      "examples": [
+        "Tighten the wording on every slide of this deck",
+        "Add a summary slide at the end"
+      ],
+      "description": "Keynote on this Mac, worked through the server Keynote runs for agents with an Apple Creator Studio subscription: it reads and changes the presentations open in Keynote.",
+      "domain": "apple.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Keynote on this computer",
+          "note": "No sign-in: Keynote asks the person to allow each agent, with Touch ID or their password."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Keynote MCP server",
+          "endpoint": "http://127.0.0.1:8866/mcp",
+          "auth": "none",
+          "limits": "Needs an Apple Creator Studio subscription, and Keynote open with Allow external assistants on in Settings › General. Keynote asks the person to allow the connection, with Touch ID or their password, again after it is reopened. It works in the open presentations by running scripts in Keynote.",
+          "steps": [
+            {
+              "text": "Install Keynote.",
+              "check": {
+                "app": "com.apple.Keynote"
+              },
+              "action": {
+                "open": "https://www.apple.com/keynote/"
+              },
+              "label": "Get Keynote"
+            },
+            {
+              "text": "Turn on Allow external assistants in Keynote’s Settings › General, and keep Keynote open.",
+              "inApp": [
+                {
+                  "text": "Open Settings",
+                  "keys": ["⌘", ","]
+                },
+                {
+                  "text": "Choose General"
+                },
+                {
+                  "text": "Turn on Allow external assistants to connect to Keynote"
+                }
+              ],
+              "check": {
+                "answers": "http://127.0.0.1:8866/mcp"
+              },
+              "action": {
+                "openApp": "com.apple.Keynote"
+              }
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.apple.Keynote"],
+      "docsUrl": "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac",
+      "category": "design",
+      "family": "apple",
+      "tier": "listed"
+    },
+    {
+      "slug": "apple-pages",
+      "name": "Pages",
+      "tagline": "Documents open in Pages on this Mac.",
+      "benefit": "read and change your open documents",
+      "examples": [
+        "Proofread the document I have open",
+        "Turn these notes into a formatted report"
+      ],
+      "description": "Pages on this Mac, worked through the server Pages runs for agents with an Apple Creator Studio subscription: it reads and changes the documents open in Pages.",
+      "domain": "apple.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Pages on this computer",
+          "note": "No sign-in: Pages asks the person to allow each agent, with Touch ID or their password."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Pages MCP server",
+          "endpoint": "http://127.0.0.1:8867/mcp",
+          "auth": "none",
+          "limits": "Needs an Apple Creator Studio subscription, and Pages open with Allow external assistants on in Settings › General. Pages asks the person to allow the connection, with Touch ID or their password, again after it is reopened. It works in the open documents by running scripts in Pages.",
+          "steps": [
+            {
+              "text": "Install Pages.",
+              "check": {
+                "app": "com.apple.Pages"
+              },
+              "action": {
+                "open": "https://www.apple.com/pages/"
+              },
+              "label": "Get Pages"
+            },
+            {
+              "text": "Turn on Allow external assistants in Pages’s Settings › General, and keep Pages open.",
+              "inApp": [
+                {
+                  "text": "Open Settings",
+                  "keys": ["⌘", ","]
+                },
+                {
+                  "text": "Choose General"
+                },
+                {
+                  "text": "Turn on Allow external assistants to connect to Pages"
+                }
+              ],
+              "check": {
+                "answers": "http://127.0.0.1:8867/mcp"
+              },
+              "action": {
+                "openApp": "com.apple.Pages"
+              }
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.apple.Pages"],
+      "docsUrl": "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac",
+      "category": "notes",
       "family": "apple",
       "tier": "listed"
     },

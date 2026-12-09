@@ -880,13 +880,13 @@ describe("a command on the tab the user is working in", () => {
       showIn: await said("show", "https://example.com/", "--in", "tab_hn"),
     }).toMatchInlineSnapshot(`
       {
-        "back": "1 instrument window: Not taken back: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you take it back. To take it back anyway: instrument window back tab_hn --anyway
+        "back": "1 instrument window: Not stepped back: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you step it back. To step it back anyway: instrument window back tab_hn --anyway
       ",
         "close": "1 instrument window: Not closed: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you close it. To close it anyway: instrument window close tab_hn --anyway
       ",
         "closeGroup": "1 instrument window: Not closed: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you close the group. To close the group anyway: instrument window close group:notes --anyway
       ",
-        "forward": "1 instrument window: Not taken forward: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you take it forward. To take it forward anyway: instrument window forward tab_hn --anyway
+        "forward": "1 instrument window: Not stepped forward: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you step it forward. To step it forward anyway: instrument window forward tab_hn --anyway
       ",
         "group": "1 instrument window: Not moved: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you move it. To move it anyway: instrument window group tab_hn --anyway
       ",

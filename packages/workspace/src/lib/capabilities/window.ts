@@ -1101,8 +1101,8 @@ async function stepTab(
     throw new Error(
       await workedInLine(answer.workedIn, ctx, {
         again: `${NAME} ${direction} ${tabId} --anyway`,
-        done: `taken ${direction}`,
-        verb: `take it ${direction}`,
+        done: `stepped ${direction}`,
+        verb: `step it ${direction}`,
       }),
     );
   }

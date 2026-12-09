@@ -13,7 +13,7 @@ import {
 } from "../upgrade-leftovers";
 import { keptByNameOnly, placeholderOf } from "../workspace-files";
 import { WORKSPACE_DATA_ENTRIES } from "../workspace-layout";
-import { chatKinds, chatsLayout } from "./chat-files";
+import { chatKinds, chatsLayout, finishPutBackAsides } from "./chat-files";
 import {
   type CopierCall,
   type CopierChannel,
@@ -493,6 +493,13 @@ export function runCopier(
   started = rows.ready
     .then(async () => {
       rowsRead = true;
+      // What a put back the app ended in the middle of moved aside; a chat
+      // already back loses the note that put back left.
+      for (const chat of await finishPutBackAsides(local.chatsDir)) {
+        await fs.promises.rm(path.join(local.trashedDir, chat), {
+          force: true,
+        });
+      }
       await removeTrashed();
       await chats.putBackWaiting();
     })

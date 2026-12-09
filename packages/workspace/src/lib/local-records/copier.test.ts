@@ -653,6 +653,27 @@ describe("the copier, through main's client", () => {
     );
   });
 
+  it("merges a folder a put back cut short moved aside into the chat once the copier starts", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    // The app ended once the chat was back from the Trash, before it merged
+    // in the folder of it made meanwhile.
+    const aside = path.join(local().chatsDir, `.${CHAT}.1a2b3c4d.tmp`);
+    write(path.join(aside, theirs), theirLine);
+    write(path.join(local().trashedDir, CHAT), "");
+    const { client } = copierAndClient();
+    await client.settled();
+
+    expect(read(path.join(local().chatsDir, CHAT, theirs))).toBe(theirLine);
+    expect(fs.existsSync(aside)).toBe(false);
+    expect(fs.existsSync(path.join(local().trashedDir, CHAT))).toBe(false);
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
+  });
+
   it("puts back from the Trash a newer state of this device's that another build wrote to the folder, evicted", async () => {
     const state = `state.${DEVICE_A}.json`;
     write(

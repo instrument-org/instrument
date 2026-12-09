@@ -501,6 +501,51 @@ describe("trashChat", () => {
     ]);
   });
 
+  it("finishes a put back cut short after it moved a folder of the chat aside", async () => {
+    const chat = await chatFor();
+    const before = (
+      await fs.readdir(path.join(rootDir, "chats", chat))
+    ).toSorted();
+    const bin = path.join(rootDir, "bin");
+    await fs.mkdir(bin);
+    const inBin = new Map<string, string>();
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      putBackFromTrash: async (id) => {
+        await fs.rename(path.join(bin, id), inBin.get(id) ?? "");
+      },
+      trashItemUndoably: async (item) => {
+        const id = `item-${inBin.size}`;
+        inBin.set(id, item);
+        await fs.rename(item, path.join(bin, id));
+        return id;
+      },
+    });
+    const result = await trashChat({
+      id: chat,
+      workspaceConfig: getWorkspaceConfig(),
+      workspaceRef,
+    });
+    const putBack = result.isOk() ? result.value.putBack : null;
+    // The app ended just after a put back moved a folder of the chat made
+    // meanwhile out of the way.
+    const aside = path.join(rootDir, "chats", `.${chat}.1a2b3c4d.tmp`);
+    await fs.mkdir(aside);
+    await fs.writeFile(path.join(aside, "notes.txt"), "only here");
+
+    await putBackChat({
+      id: chat,
+      putBack: putBack ?? [],
+      workspaceConfig: getWorkspaceConfig(),
+    });
+
+    const here = path.join(rootDir, "chats", chat);
+    expect((await fs.readdir(here)).toSorted()).toEqual(
+      [...before, "notes.txt"].toSorted(),
+    );
+    expect(await fs.readdir(path.join(rootDir, "chats"))).toEqual([chat]);
+  });
+
   it("offers no way back where the Trash can't put the chat back", async () => {
     const chat = await chatFor();
 

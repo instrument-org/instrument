@@ -1,8 +1,6 @@
 import ms from "ms";
 import { errAsync, ResultAsync } from "neverthrow";
-import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
-import path from "node:path";
 
 import { type WorkspaceActorRef } from "../machines/workspace";
 import { type ChatId } from "../schemas/chat-id";
@@ -15,8 +13,11 @@ import { pathExists } from "./path-exists";
 import { forgetChatPermissions } from "./permissions/rules";
 import { chatGone } from "./chat-gone";
 import { installedRecordsCopier } from "./local-records/held-copies";
-import { mergeFolderKeepingBoth } from "./local-records/records-copy";
-import { parseRecordFileName } from "./records/file-names";
+import {
+  finishPutBackAsides,
+  mergePutBackAside,
+  putBackAsideDir,
+} from "./local-records/chat-files";
 import { chatDir, resolveChat, sessionOfChat } from "./record-folders";
 import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
@@ -228,6 +229,8 @@ export async function putBackChat({
   // Sent whole to the workspace folder once its local copy is back.
   const copier = installedRecordsCopier();
   const here = absolutePathJoin(workspaceConfig.chatsDir, id);
+  // One an earlier put back of the chat left when the app ended.
+  await finishPutBackAsides(workspaceConfig.chatsDir, id);
   // A folder of the chat made while it was in the Trash (another device
   // wrote in it, and the copier took that in) is moved out of the way
   // under a temporary name the copier passes over, and merged into what
@@ -235,10 +238,7 @@ export async function putBackChat({
   let cameBack: string | undefined;
   if (await pathExists(here)) {
     copier?.chatTrashing(id);
-    cameBack = path.join(
-      workspaceConfig.chatsDir,
-      `.${id}.${randomBytes(4).toString("hex")}.tmp`,
-    );
+    cameBack = putBackAsideDir(workspaceConfig.chatsDir, id);
     await fs.rename(here, cameBack);
   } else {
     copier?.chatPutBack(id);
@@ -255,15 +255,7 @@ export async function putBackChat({
     throw error;
   }
   if (cameBack !== undefined) {
-    await mergeFolderKeepingBoth(cameBack, here, {
-      asidesDir: path.join(
-        path.dirname(workspaceConfig.chatsDir),
-        "asides",
-        path.basename(workspaceConfig.chatsDir),
-        id,
-      ),
-      isLog: (name) => parseRecordFileName(name) !== undefined,
-    });
+    await mergePutBackAside(workspaceConfig.chatsDir, id, cameBack);
   }
   copier?.chatPutBack(id);
   for (const each of rest) {

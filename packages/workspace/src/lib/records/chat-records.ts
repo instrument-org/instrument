@@ -1921,7 +1921,13 @@ function grownInto(
       }
       const bytes = Buffer.alloc(size - start);
       await handle.read(bytes, 0, bytes.length, start);
-      chat.fold.add(name, bytes);
+      // A write of this device's folded while this read may have moved the
+      // fold on: bytes it already has, handed over again, would be read as
+      // the ones after them.
+      const now = chat.fold.cursor(name).offset;
+      if (now >= start && now < size) {
+        chat.fold.add(name, bytes.subarray(now - start));
+      }
       return "grew";
     } finally {
       await handle.close();

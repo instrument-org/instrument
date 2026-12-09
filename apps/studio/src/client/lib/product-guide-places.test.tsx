@@ -796,7 +796,8 @@ const SECTIONS: {
       [
         "Right-click a tab group",
         () => {
-          // A group of a page, whose row shows a name it is given.
+          // A group of a page, whose row shows a name it is given, in a
+          // project with another one to move to.
           show(
             <HeldTabsContext.Provider
               value={atom<WindowTabs>({ activeByGroup: {}, tabs: [PAGE] })}
@@ -816,11 +817,11 @@ const SECTIONS: {
                   onCloseAbove: none,
                   onCloseBelow: none,
                   onCloseOthers: none,
-                  moveToProject: { onPick: none, projects: [] },
+                  moveToProject: { onPick: none, projects: [PROJECT] },
                   onDuplicate: none,
                   onNewWindow: none,
                   onName: none,
-                  onRemoveFromProject: undefined,
+                  onRemoveFromProject: none,
                   onTogglePin: none,
                 }}
               />

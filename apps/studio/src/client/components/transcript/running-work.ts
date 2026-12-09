@@ -1,4 +1,8 @@
-import { type ChildTask, type StoreId } from "@instrument-org/workspace/client";
+import {
+  type ChildTask,
+  type StoreId,
+  type TurnRow,
+} from "@instrument-org/workspace/client";
 
 import { type CommandFacts } from "./surface";
 
@@ -80,6 +84,24 @@ export function runningWorkOf(
     ];
   });
   return [...working.toSorted(byStart), ...going.toSorted(byStart)];
+}
+
+/**
+ * What the line at the chat's end lists: all of what still runs, less the
+ * tasks when the chat ends on a working task's card, which already shows a
+ * task at work there. It goes by the chat's last row alone, never by what is
+ * on screen.
+ */
+export function runningLineItems(
+  items: readonly RunningItem[],
+  lastRow: TurnRow | undefined,
+): readonly RunningItem[] {
+  const endsOnWorkingTask =
+    lastRow?.kind === "task" &&
+    items.some((item) => item.kind === "task" && item.id === lastRow.sessionId);
+  return endsOnWorkingTask
+    ? items.filter((item) => item.kind === "command")
+    : items;
 }
 
 /** "1 task", "3 commands", or "a task" beside the other kind. */

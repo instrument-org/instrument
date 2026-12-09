@@ -56,6 +56,7 @@ import {
 import { KeptOpen, KeptOpenContext } from "./kept-open";
 import { ROW_GAP, TURN_GAP } from "./card-motion";
 import { RunningLine } from "./running-line";
+import { runningLineItems } from "./running-work";
 import { useIsCardAway, useRunningWork } from "./transcript-data";
 import { TurnView } from "./turn-view";
 
@@ -171,6 +172,7 @@ export function Transcript({
   // never reads as finished while its work goes on.
   const isTaskRunning =
     chatEnd !== undefined && running.some((item) => item.kind === "task");
+  const inLine = runningLineItems(running, last?.rows.at(-1));
   const editing = use(MessageEditingContext)?.editing;
   const editedAt =
     editing === undefined
@@ -228,13 +230,13 @@ export function Transcript({
           </EarlierInTheChat>
         )}
         {own.map(drawTurn)}
-        {chatEnd && !chatEnd.isWaiting && !isRunning && running.length > 0 && (
+        {chatEnd && !chatEnd.isWaiting && !isRunning && inLine.length > 0 && (
           <MessageScrollerItem
             className="flex flex-col"
             key="running"
             style={{ marginTop: ROW_GAP - TURN_GAP }}
           >
-            <RunningLine items={running} />
+            <RunningLine items={inLine} />
           </MessageScrollerItem>
         )}
         {pausedAtMaxSteps && onContinue && (

@@ -1,88 +1,19 @@
 import { Button } from "@/client/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/client/components/ui/popover";
 import { cn } from "@/client/lib/utils";
-import { type ChatId } from "@instrument-org/workspace/client";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { use, useState } from "react";
 
 import { BashCommandPreview } from "../message-part/bash-command-section";
-import { LiveTranscriptSurface } from "./live-surface";
-import { type RunningItem, runningWorkLabel } from "./running-work";
+import { type RunningItem } from "./running-work";
 import { TranscriptSurfaceContext } from "./surface";
-import { formatClock, useTicking } from "./time";
-import { useRunningWork } from "./transcript-data";
+import { formatClock } from "./time";
 
 const CLOCK_TIME = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
 });
-
-/**
- * What of the chat still runs, in its head: the same words and list as the
- * line at the chat's end, so a person scrolled up reads the same thing. Draws
- * nothing while nothing runs.
- */
-export function RunningWorkBadge({ chatId }: { chatId: ChatId }) {
-  return (
-    <LiveTranscriptSurface chat={chatId}>
-      <RunningBadge />
-    </LiveTranscriptSurface>
-  );
-}
-
-function RunningBadge() {
-  const items = useRunningWork();
-  const [isOpen, setIsOpen] = useState(false);
-  if (items.length === 0) {
-    return null;
-  }
-  const Mark = items.some((item) => item.kind === "task")
-    ? CheckSquareIcon
-    : TerminalWindowIcon;
-  return (
-    <Popover onOpenChange={setIsOpen} open={isOpen}>
-      <PopoverTrigger asChild>
-        <button
-          className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border px-2 text-xs whitespace-nowrap text-muted-foreground hover:text-foreground data-[state=open]:bg-accent"
-          type="button"
-        >
-          <Mark className="size-4" />
-          {runningWorkLabel(items)}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="w-110 overflow-y-auto rounded-2xl p-1 scroll-fade-none"
-        maxHeight="420px"
-      >
-        <TickingList
-          items={items}
-          onOpenTask={() => {
-            setIsOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/** Split from the badge so its clock ticks only while the list is open. */
-function TickingList({
-  items,
-  onOpenTask,
-}: {
-  items: readonly RunningItem[];
-  onOpenTask: () => void;
-}) {
-  const now = useTicking(true);
-  return <RunningWorkList items={items} now={now} onOpenTask={onOpenTask} />;
-}
 
 /**
  * One row per thing still running: its mark, its name, what it is at, and its

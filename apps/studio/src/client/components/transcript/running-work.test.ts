@@ -2,11 +2,16 @@ import {
   type ChildTask,
   ChatIdSchema,
   StoreId,
+  type TurnRow,
 } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
 import { type CommandFacts } from "./surface";
-import { runningWorkLabel, runningWorkOf } from "./running-work";
+import {
+  runningLineItems,
+  runningWorkLabel,
+  runningWorkOf,
+} from "./running-work";
 
 const NOW = new Date("2026-12-06T15:00:00Z");
 const minutesAgo = (minutes: number) =>
@@ -101,5 +106,32 @@ describe("runningWorkLabel", () => {
     [1, 2, "a task and 2 commands running"],
   ])("%i tasks and %i commands read %s", (tasks, commands, label) => {
     expect(runningWorkLabel(items(tasks, commands))).toBe(label);
+  });
+});
+
+describe("runningLineItems", () => {
+  const shown = task("Shown task", true, 3);
+  const higher = task("Higher task", true, 5);
+  const items = runningWorkOf([higher, shown], [command("Preview", 1)]);
+  const cardOf = (sessionId: StoreId.Session): TurnRow => ({
+    id: sessionId,
+    kind: "task",
+    sessionId,
+    startedAt: NOW,
+    step: StoreId.newPartId(),
+  });
+  const titles = (lastRow: TurnRow | undefined) =>
+    runningLineItems(items, lastRow).map((item) => item.title);
+
+  it("leaves every task out when the chat ends on a working task's card", () => {
+    expect(titles(cardOf(shown.id))).toEqual(["Preview"]);
+  });
+
+  it("lists everything when the last card's task is not working", () => {
+    expect(titles(cardOf(StoreId.newSessionId()))).toEqual([
+      "Higher task",
+      "Shown task",
+      "Preview",
+    ]);
   });
 });

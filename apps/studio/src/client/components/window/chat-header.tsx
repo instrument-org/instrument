@@ -20,7 +20,6 @@ import {
   useState,
 } from "react";
 
-import { RunningWorkBadge } from "../transcript/running-work-list";
 import {
   dropdownMenuComponents,
   type MenuComponents,
@@ -55,8 +54,7 @@ import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
 /**
  * The head over a chat's conversation. At the left, the project it is filed
  * under, then its title, which renames the chat, and the caret that opens its
- * menu. At the right, the commands the chat and its tasks left
- * running, then whatever the place it is shown in adds.
+ * menu. At the right, whatever the place it is shown in adds.
  */
 export function ChatHeader({
   chat,
@@ -130,10 +128,7 @@ export function ChatHeader({
             </h2>
           )}
         </div>
-        <div className="flex h-8 shrink-0 items-center gap-x-1">
-          {chat && <RunningWorkBadge chatId={chat.id} />}
-          {trailing}
-        </div>
+        <div className="flex h-8 shrink-0 items-center gap-x-1">{trailing}</div>
         {top?.corner}
       </div>
     </>

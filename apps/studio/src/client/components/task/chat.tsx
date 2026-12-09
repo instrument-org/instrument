@@ -130,6 +130,7 @@ import {
 } from "../ui/message-scroller";
 import { Spinner } from "../ui/spinner";
 import { LiveTranscriptSurface } from "../transcript/live-surface";
+import { useRunningWork } from "../transcript/transcript-data";
 import {
   MessageKeys,
   type MessageKeysHandle,
@@ -1883,11 +1884,16 @@ function TranscriptStream({
   );
 }
 
-/** The button to the end, with a dot for a question the chat waits on. */
+/**
+ * The button to the end, with a dot for a question the chat waits on. It spins
+ * while the chat works or one of its tasks does, whose card or line is at the
+ * end.
+ */
 function JumpToLatest({ busy, waiting }: { busy: boolean; waiting: boolean }) {
+  const isTaskWorking = useRunningWork().some((item) => item.kind === "task");
   return (
     <MessageScrollerButton
-      busy={busy}
+      busy={busy || isTaskWorking}
       // A slide counts as room left to scroll while it runs.
       className="pointer-events-auto group-data-sliding/message-scroller:opacity-0"
       waiting={waiting}

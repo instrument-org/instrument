@@ -303,9 +303,7 @@ type Row =
  * are its name or start it. The sections follow in the order of their best
  * match, three rows each at most (`orderSearch`). A name one wrong letter
  * away is found only when nothing else was. Then a web search for words
- * that are a search, then, when nothing matched by name and the words are
- * no address, the chats the decision model says they mean, below the search
- * so Return never changes under the caret. Before anything is typed,
+ * that are a search. Before anything is typed,
  * the tab groups as the sidebar lists them, the chats talked to last that
  * none of them has open, what the tab in front offers (a chat, a
  * page or a file), and the commands worth reaching often.

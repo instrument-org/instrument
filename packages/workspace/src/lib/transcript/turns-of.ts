@@ -1187,10 +1187,13 @@ function foldedRows(
   }: { cutAcross: boolean; phase: "done" | "interrupted" | "working" },
 ): { ids: ReadonlySet<string>; lineAt: string | undefined } {
   const none = { ids: new Set<string>(), lineAt: undefined };
-  const reply = all.findLastIndex((row) => row.kind === "text");
-  const rows = all.slice(reply + 1).every((row) => row.kind === "note")
-    ? all.slice(0, reply + 1)
-    : all;
+  const abovePrint = replyAbovePrint(all);
+  const reply = abovePrint ?? all.findLastIndex((row) => row.kind === "text");
+  const rows =
+    abovePrint !== undefined ||
+    all.slice(reply + 1).every((row) => row.kind === "note")
+      ? all.slice(0, reply + 1)
+      : all;
   const isWork = (row: TurnRow) =>
     row.kind === "activity" || row.kind === "ask" || isAnswerNote(row);
   const firstWork = rows.findIndex(isWork);
@@ -1230,6 +1233,31 @@ function foldedRows(
     return none;
   }
   return { ids: new Set(work.map((row) => row.id)), lineAt: work[0]?.id };
+}
+
+/**
+ * The words a print card went up under, when the turn ends on its answer: the
+ * fold ends at them, and the print's row, its answer and what the agent said
+ * of it stay in view under them.
+ */
+function replyAbovePrint(rows: readonly TurnRow[]): number | undefined {
+  const answer = rows.findLastIndex(
+    (row) => row.kind === "note" && row.part.type === "data-printAnswer",
+  );
+  const print = rows[answer - 1];
+  if (
+    answer === -1 ||
+    print?.kind !== "activity" ||
+    isRunningRow(print) ||
+    print.steps.some((step) => step.blocked) ||
+    !rows
+      .slice(answer + 1)
+      .every((row) => row.kind === "text" || row.kind === "note")
+  ) {
+    return undefined;
+  }
+  const reply = answer - 2;
+  return rows[reply]?.kind === "text" ? reply : undefined;
 }
 
 /**

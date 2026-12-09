@@ -243,7 +243,7 @@ describe("turnsOf", () => {
     ).toEqual([[1, "Halfway there."]]);
   });
 
-  it("keeps the words before a call the run stopped on as the reply, under the run", () => {
+  it("keeps the words before a call the run stopped on as the reply, folding the work above them", () => {
     const [turn] = turnsOf(
       [
         typed("Print it"),
@@ -272,6 +272,11 @@ describe("turnsOf", () => {
         "text: It printed.",
       ]
     `);
+    expect(
+      turn?.rows
+        .filter((row) => turn.foldedRowIds.has(row.id))
+        .map((row) => row.kind),
+    ).toEqual(["activity"]);
   });
 
   it("keeps the words between calls in view while the turn works, and moves them into the run once it folds", () => {

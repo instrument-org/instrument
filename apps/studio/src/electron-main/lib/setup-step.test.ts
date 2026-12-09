@@ -392,6 +392,19 @@ describe("after finishing", () => {
     },
   );
 
+  it("closes when the notifications step it brought back finishes unanswered (Skip)", () => {
+    const before = answeredStep(
+      finished,
+      "notifications",
+      new Date("2026-12-01T00:00:00.000Z"),
+    );
+    const facts = { ...PLACED, hasUsableAI: true };
+    expect(currentSetupStep(facts, before)).toBe("notifications");
+    const skipped = finishedRecord(before, AT);
+    expect(currentSetupStep(facts, skipped)).toBeNull();
+    expect(isEveryStepAnswered(skipped, "darwin")).toBe(true);
+  });
+
   it("never brings Welcome back once finished", () => {
     const { "welcome-back": _added, ...older } = finished.answered;
     expect(

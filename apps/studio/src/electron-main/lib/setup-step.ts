@@ -194,13 +194,19 @@ export function unansweredStep(
   return { ...record, answered };
 }
 
-/** Every step not answered yet is answered as of finishing. */
+/**
+ * Every step not answered yet is answered as of finishing. A notifications
+ * answer from before the bundle ID changed is answered again too: finishing
+ * from the notifications step it brought back (Skip) is the new answer, and
+ * keeping the old one would bring the step straight back.
+ */
 export function finishedRecord(record: SetupRecord, at: Date): SetupRecord {
   const time = at.toISOString();
   return {
     answered: {
       ...Object.fromEntries(SETUP_STEPS.map((step) => [step, time])),
       ...record.answered,
+      ...(isAnsweredBeforeBundleIdChange(record) && { notifications: time }),
     },
     finishedAt: record.finishedAt ?? time,
   };

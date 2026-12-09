@@ -23,16 +23,26 @@ function ChatNoteHarness({
   messages,
   modelURI = OURS,
   onContinue,
+  picks,
 }: {
   isAgentRunning: boolean;
   messages: SessionMessage.WithParts[];
   modelURI?: AIGatewayModelURI.Type;
-  onContinue?: () => void;
+  onContinue?: (modelURI?: AIGatewayModelURI.Type) => void;
+  /** The model the picker the note opens hands back, as a person picking it would. */
+  picks?: AIGatewayModelURI.Type;
 }) {
   const note = useChatNote({ isAgentRunning, messages, modelURI, onContinue });
   return note ? (
     <div data-holds-send={String(note.holdsSend)}>
-      {note.render({ nudge: 0, openModelPicker: vi.fn() })}
+      {note.render({
+        nudge: 0,
+        openModelPicker: (then) => {
+          if (picks) {
+            then?.(picks);
+          }
+        },
+      })}
     </div>
   ) : null;
 }
@@ -1198,16 +1208,45 @@ describe("the chat's billing notice", () => {
     expect(openWebsite).toHaveBeenCalledWith({ page: "/team" });
   });
 
-  it("says nothing about Instrument's plan in a chat on another model", () => {
+  it("offers Continue, not Instrument's plan, once the chat is on another model", async () => {
     platform.status = onBasic({}, 100);
-    const { container } = renderWithProviders(
+    const onContinue = vi.fn();
+    renderWithProviders(
       <ChatNoteHarness
         isAgentRunning={false}
         messages={refusedTurn({ code: "usage-limit-exceeded", window: "5h" })}
         modelURI={CLAUDE}
+        onContinue={onContinue}
       />,
     );
 
-    expect(container.innerHTML).toBe("");
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    expect(onContinue).toHaveBeenCalledOnce();
+    expect(document.querySelector("[data-billing-notice]")).toBeNull();
   });
+
+  it.each([
+    { picks: CLAUDE, runs: true },
+    { picks: OURS, runs: false },
+  ])(
+    "continues the stopped turn on a model picked from Change model, unless it is ours ($runs)",
+    async ({ picks, runs }) => {
+      platform.status = onBasic({}, 100);
+      platform.models = [{ params: { provider: "claude-account" } }];
+      const onContinue = vi.fn();
+      renderWithProviders(
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={refusedTurn({ code: "usage-limit-exceeded", window: "5h" })}
+          onContinue={onContinue}
+          picks={picks}
+        />,
+      );
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Change model" }),
+      );
+      expect(onContinue.mock.calls).toEqual(runs ? [[CLAUDE]] : []);
+    },
+  );
 });

@@ -402,6 +402,10 @@ export const PromptInput = ({
   }, [attachedItems]);
   const [menuView, setMenuView] = useState<ComposerMenuView | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // What the chat's note asked to run on a model picked from its Change model.
+  const afterNotePick = useRef<
+    ((modelURI: AIGatewayModelURI.Type) => void) | undefined
+  >(undefined);
   // Whether the picker's close follows a pick, which takes the caret back to the words.
   const hasPicked = useRef(false);
   const setLookAt = useSetAtom(lookAtAtom);
@@ -652,7 +656,8 @@ export const PromptInput = ({
     note && (note.rank === "stop" || !isModelProblem)
       ? note.render({
           nudge: noticeNudge,
-          openModelPicker: () => {
+          openModelPicker: (then) => {
+            afterNotePick.current = then;
             setPickerOpen(true);
           },
         })
@@ -1337,6 +1342,7 @@ export const PromptInput = ({
                     }}
                     onClose={() => {
                       setPickerOpen(false);
+                      afterNotePick.current = undefined;
                       // A model picked just now is not in `modelURI` until
                       // the next render.
                       if (modelURI || hasPicked.current) {
@@ -1346,13 +1352,22 @@ export const PromptInput = ({
                     }}
                     onOpenChange={(open) => {
                       setPickerOpen(open);
+                      // Opened from the box itself, a pick only changes the model.
+                      if (open) {
+                        afterNotePick.current = undefined;
+                      }
                       if (open && modelsErrors && modelsErrors.length > 0) {
                         void modelsRefetch();
                       }
                     }}
                     onValueChange={(uri) => {
                       hasPicked.current = true;
+                      const then = afterNotePick.current;
+                      afterNotePick.current = undefined;
                       changeModel(uri);
+                      if (then && uri !== reached.uri) {
+                        then(uri);
+                      }
                     }}
                     open={pickerOpen}
                     selectedModel={selectedModel}

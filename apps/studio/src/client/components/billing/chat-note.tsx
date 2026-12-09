@@ -14,6 +14,7 @@ import {
   nextStepFor,
   type NoticeAction,
   refusalNotice,
+  stopLineText,
   usageWarning,
   usageWarningText,
 } from "@/client/lib/billing";
@@ -87,8 +88,14 @@ const dismissedNotesAtom = keptAtom<Record<string, number>>(
   },
 );
 
-/** What the reply box lends the note it draws: the flash a held send asks for, and its model picker. */
-type ChatNoteContext = { nudge: number; openModelPicker: () => void };
+/**
+ * What the reply box lends the note it draws: the flash a held send asks for,
+ * and its model picker, which calls `then` with a model picked from it.
+ */
+type ChatNoteContext = {
+  nudge: number;
+  openModelPicker: (then?: (modelURI: AIGatewayModelURI.Type) => void) => void;
+};
 
 /**
  * The note a chat has for its reply box about the account its model runs on.
@@ -131,8 +138,8 @@ export function useChatNote({
   isAgentRunning: boolean;
   messages: readonly (SessionMessage.WithParts | TranscriptMessage)[];
   modelURI: AIGatewayModelURI.Type | undefined;
-  /** Sends the stopped turn again. */
-  onContinue?: () => void;
+  /** Sends the stopped turn again, on `modelURI` when one was just picked. */
+  onContinue?: (modelURI?: AIGatewayModelURI.Type) => void;
 }): ChatNote | undefined {
   const provider = providerOf(modelURI);
   const isOurs = provider === OUR_MODELS.providerType;
@@ -329,6 +336,17 @@ export function useChatNote({
             context={context}
             isReady={isReady}
             name={noticeName(billing)}
+            onModelPicked={
+              refusal
+                ? (picked) => {
+                    // The account stopped every model of ours alike.
+                    if (providerOf(picked) !== OUR_MODELS.providerType) {
+                      setDismissed(key);
+                      onContinue?.(picked);
+                    }
+                  }
+                : undefined
+            }
             onAct={(action) => {
               if (action.kind === "continue") {
                 setDismissed(key);
@@ -372,9 +390,13 @@ export function useChatNote({
             isReady={isReady}
             isStale={age === "stale"}
             now={now}
-            onContinue={() => {
+            onContinue={(picked) => {
+              // A model on the same plan meets the same stop.
+              if (picked && providerOf(picked) === plan.stop.provider) {
+                return;
+              }
               setDismissed(key);
-              onContinue?.();
+              onContinue?.(picked);
             }}
             onDismiss={() => {
               setDismissed(key);
@@ -385,6 +407,50 @@ export function useChatNote({
         ),
       };
     }
+  }
+
+  // A stop the chat's model no longer runs into: the person changed the
+  // model since, so the stopped turn can go again on the new one.
+  const stoppedOn =
+    refused && refusal && !isOurs && stopLineText(refusal) !== undefined
+      ? refused.id
+      : planStop && planStop.stop.provider !== provider
+        ? planStop.messageId
+        : undefined;
+  if (stoppedOn && modelURI && dismissed !== `${stoppedOn}:switched`) {
+    const key = `${stoppedOn}:switched`;
+    const name = modelsData?.models
+      .find((model) => model.uri === modelURI)
+      ?.name.trim();
+    return {
+      holdsSend: false,
+      rank: "ready",
+      render: () => (
+        <ReplyNote
+          action={
+            <ReplyNoteButton
+              emphasis
+              onClick={() => {
+                setDismissed(key);
+                onContinue?.();
+              }}
+            >
+              Continue
+            </ReplyNoteButton>
+          }
+          data-billing-notice="model-changed"
+          icon={CheckCircleIcon}
+          onDismiss={() => {
+            setDismissed(key);
+          }}
+          tone="neutral"
+        >
+          <span className="font-medium">
+            {name ? `Ready to continue on ${name}` : "Ready to continue"}
+          </span>
+        </ReplyNote>
+      ),
+    };
   }
 
   // An image nothing connected could make, or that Instrument refused, in
@@ -511,6 +577,7 @@ function BillingNote({
   name,
   onAct,
   onDismiss,
+  onModelPicked,
   quiet = false,
   step,
 }: {
@@ -523,6 +590,8 @@ function BillingNote({
   name: string;
   onAct: (action: NoticeAction) => void;
   onDismiss?: () => void;
+  /** Runs the stopped turn on a model picked from the note's Change model. */
+  onModelPicked?: (modelURI: AIGatewayModelURI.Type) => void;
   /**
    * Something that stopped on its own while the chat goes on (an image, a
    * search): neutral, never the warning a stopped chat gets.
@@ -536,7 +605,11 @@ function BillingNote({
       action={
         <>
           {step.changeModel && (
-            <ReplyNoteButton onClick={context.openModelPicker}>
+            <ReplyNoteButton
+              onClick={() => {
+                context.openModelPicker(onModelPicked);
+              }}
+            >
               Change model
             </ReplyNoteButton>
           )}
@@ -600,7 +673,8 @@ function PlanAccountNote({
   /** A limit with no reset time, old enough that it may well be gone. */
   isStale: boolean;
   now: Date;
-  onContinue: () => void;
+  /** Sends the stopped turn again, on `modelURI` when one was just picked. */
+  onContinue: (modelURI?: AIGatewayModelURI.Type) => void;
   onDismiss: () => void;
   stop: PlanAccountStop;
   usageBack: boolean;
@@ -613,10 +687,19 @@ function PlanAccountNote({
       <ReplyNote
         action={
           <>
-            <ReplyNoteButton onClick={context.openModelPicker}>
+            <ReplyNoteButton
+              onClick={() => {
+                context.openModelPicker(onContinue);
+              }}
+            >
               Change model
             </ReplyNoteButton>
-            <ReplyNoteButton emphasis onClick={onContinue}>
+            <ReplyNoteButton
+              emphasis
+              onClick={() => {
+                onContinue();
+              }}
+            >
               Try again
             </ReplyNoteButton>
           </>
@@ -634,7 +717,12 @@ function PlanAccountNote({
     return (
       <ReplyNote
         action={
-          <ReplyNoteButton emphasis onClick={onContinue}>
+          <ReplyNoteButton
+            emphasis
+            onClick={() => {
+              onContinue();
+            }}
+          >
             Continue
           </ReplyNoteButton>
         }
@@ -651,7 +739,11 @@ function PlanAccountNote({
     <ReplyNote
       action={
         <>
-          <ReplyNoteButton onClick={context.openModelPicker}>
+          <ReplyNoteButton
+            onClick={() => {
+              context.openModelPicker(onContinue);
+            }}
+          >
             Change model
           </ReplyNoteButton>
           {stop.kind === "not-eligible" ? (
@@ -689,7 +781,12 @@ function PlanAccountNote({
             </ReplyNoteButton>
           )}
           {stop.kind === "usage-limit" && (
-            <ReplyNoteButton emphasis onClick={onContinue}>
+            <ReplyNoteButton
+              emphasis
+              onClick={() => {
+                onContinue();
+              }}
+            >
               Try again
             </ReplyNoteButton>
           )}

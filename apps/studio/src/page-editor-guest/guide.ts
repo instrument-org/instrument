@@ -1,6 +1,7 @@
 import {
   GUIDE_BOOT_CHANNEL,
   GUIDE_CALL_CHANNEL,
+  GUIDE_LINK_CHANNEL,
   GUIDE_STEPS_CHANNEL,
   type GuideBoot,
   type GuideCall,
@@ -30,6 +31,24 @@ export function offerGuide() {
   if (!guide) {
     return;
   }
+  // Told main before the navigation a followed link starts, so main opens
+  // beside the guide only a link real input followed, never an address the
+  // page's script goes to. Registered before the page's first script, so a
+  // listener of the page's cannot stop it first.
+  window.addEventListener(
+    "click",
+    (event) => {
+      const link =
+        event.isTrusted && event.target instanceof Element
+          ? event.target.closest("a[href]")
+          : null;
+      if (link instanceof HTMLAnchorElement) {
+        // oxlint-disable-next-line no-restricted-properties -- must reach main before the navigation the click starts does
+        ipcRenderer.sendSync(GUIDE_LINK_CHANNEL, link.href);
+      }
+    },
+    true,
+  );
   const listeners = new Set<(steps: GuideSteps) => void>();
   ipcRenderer.on(GUIDE_STEPS_CHANNEL, (_event, steps: GuideSteps) => {
     for (const listener of listeners) {

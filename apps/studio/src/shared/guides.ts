@@ -12,6 +12,13 @@ export const GUIDE_BOOT_CHANNEL = "guide:boot";
 /** A guide's call to main (`GuideCall`), answered with its result. */
 export const GUIDE_CALL_CHANNEL = "guide:call";
 
+/**
+ * A guide's guest to main, synchronously from the click before the
+ * navigation it starts: a link followed by real input (a trusted click),
+ * by its address, which main then opens beside the guide.
+ */
+export const GUIDE_LINK_CHANNEL = "guide:link";
+
 /** Main to a guide's guest: its steps changed (`GuideSteps`). */
 export const GUIDE_STEPS_CHANNEL = "guide:steps";
 

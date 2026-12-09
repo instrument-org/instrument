@@ -28,7 +28,7 @@ The page guest preload (`page-editor-guest/guide.ts`) asks main at document star
 
 Every call goes to main over `guide:call` (`electron-main/browser-view/page-guides.ts`), which reads it through `guideCallOf` and decides it. Nothing a guide does is sent without the person, so a guide asks for no permission. Writing a request, marking a step, starting over or undoing it takes a press in the page within the two seconds before it, so a page can do nothing on load: the person's, or one an agent's command drove into the page (`noteAgentInput`, which the person's press leaves out) while its chat is at work in the guide's tab (`chatWorkingIn`), so the agent that wrote a guide can try it. A chat at work in the tab alone lets nothing through: the page's own script calling on load, mid-turn, gets null. Reading the steps needs neither.
 
-A link in a guide is an ordinary link: main keeps the guide in its tab (`keepInItsTab`) and opens the web page or file beside it.
+A link in a guide is an ordinary link: main keeps the guide in its tab (`keepInItsTab`) and opens the web page or file beside it. It opens only the address of a link real input just followed: the guest preload hears each trusted click on a link and tells main its address synchronously (`guide:link`), before the navigation the click starts, and main opens that address once, within two seconds. `will-navigate` fires for the page's script setting `location` as it does for a followed link and says nothing of a gesture, so an address the page goes to on its own is stopped and opens nothing, even one it goes to right after a press elsewhere in the page.
 
 ## The request
 

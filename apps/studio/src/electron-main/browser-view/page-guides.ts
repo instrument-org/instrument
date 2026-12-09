@@ -27,6 +27,7 @@ import {
 import {
   GUIDE_BOOT_CHANNEL,
   GUIDE_CALL_CHANNEL,
+  GUIDE_LINK_CHANNEL,
   GUIDE_STEPS_CHANNEL,
   type GuideBoot,
   guideCallOf,
@@ -137,6 +138,8 @@ export function serveGuides({
 }) {
   /** Guests whose guide's links open beside it. */
   const keptInTab = new Set<number>();
+  /** The link real input last followed in each guide, by guest, and when (`GUIDE_LINK_CHANNEL`). */
+  const followed = new Map<number, { at: number; href: string }>();
   /** Guides open now, by guest, for telling each of its steps. */
   const open = new Map<number, { guest: WebContents; id: string }>();
   /** The drafts as last read, once they have been. */
@@ -346,16 +349,35 @@ export function serveGuides({
     event.returnValue = guide;
   });
 
+  ipcMain.on(GUIDE_LINK_CHANNEL, (event, href: unknown) => {
+    const guest = event.sender;
+    if (
+      event.senderFrame === guest.mainFrame &&
+      keptInTab.has(guest.id) &&
+      typeof href === "string"
+    ) {
+      followed.set(guest.id, { at: Date.now(), href });
+    }
+    event.returnValue = null;
+  });
+
   /**
    * Keeps a guide in its tab: a web page or file its page goes to opens
-   * beside it instead, so following a link never loses the guide.
+   * beside it instead, so following a link never loses the guide. Only the
+   * address of a link real input just followed opens, once: an address the
+   * page's script goes to (`will-navigate` fires for a change to `location`
+   * too, with no word of a gesture) opens nothing, even right after a
+   * press elsewhere in the page.
    */
   function keepInItsTab(guest: WebContents) {
     if (keptInTab.has(guest.id)) {
       return;
     }
     keptInTab.add(guest.id);
-    guest.once("destroyed", () => keptInTab.delete(guest.id));
+    guest.once("destroyed", () => {
+      keptInTab.delete(guest.id);
+      followed.delete(guest.id);
+    });
     guest.on("will-navigate", (event) => {
       const entry = entryOf(guest.id);
       const url = URL.parse(event.url);
@@ -369,6 +391,18 @@ export function serveGuides({
         return;
       }
       event.preventDefault();
+      const link = followed.get(guest.id);
+      if (
+        !link ||
+        !isRecent(link.at) ||
+        URL.parse(link.href)?.href !== url.href
+      ) {
+        log.info(
+          `guide navigation no link was followed to refused host=${url.host}`,
+        );
+        return;
+      }
+      followed.delete(guest.id);
       windows.open(entry, guest, url.href);
     });
   }

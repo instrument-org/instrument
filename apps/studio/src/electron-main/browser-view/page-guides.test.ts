@@ -170,9 +170,11 @@ function servePage({
     send: vi.fn(),
   };
   let listener: ((snapshot: DraftsSnapshot) => void) | undefined;
+  const open = vi.fn();
   const takeOut = vi.fn();
   const unstage = vi.fn(() => Promise.resolve(true));
   vi.mocked(ipcMain.handle).mockClear();
+  vi.mocked(ipcMain.on).mockClear();
   serveGuides({
     drafts: {
       stage: () => Promise.reject(new Error("not staged here")),
@@ -188,7 +190,7 @@ function servePage({
     entryOf: () => ({ targetId: "tab" }) as unknown as BrowserEntry,
     personUsedAt: () => Date.now() - pressedMsAgo,
     windows: {
-      open: () => {},
+      open,
       start: () => Promise.reject(new Error("not started here")),
       statusOf: () => ({}),
       takeOut,
@@ -207,7 +209,31 @@ function servePage({
       ),
     );
   const change = (drafts: Draft[]) => listener?.({ acks: {}, drafts });
-  return { call, change, takeOut, unstage };
+  /**
+   * Boots the page as a guide, has real input follow a link to `followed`
+   * when given, then has the page go to `url`, answering whether it went
+   * there in the tab.
+   */
+  const navigate = (url: string, followed?: string) => {
+    const on = (channel: string) =>
+      vi
+        .mocked(ipcMain.on)
+        .mock.calls.findLast(([each]) => each === channel)?.[1];
+    on("guide:boot")?.({ sender: guest, senderFrame: mainFrame } as never);
+    if (followed !== undefined) {
+      on("guide:link")?.(
+        { sender: guest, senderFrame: mainFrame } as never,
+        followed,
+      );
+    }
+    const willNavigate = guest.on.mock.calls.find(
+      ([name]) => name === "will-navigate",
+    )?.[1] as ((event: object) => void) | undefined;
+    const preventDefault = vi.fn();
+    willNavigate?.({ isMainFrame: true, preventDefault, url });
+    return preventDefault.mock.calls.length === 0;
+  };
+  return { call, change, navigate, open, takeOut, unstage };
 }
 
 describe("starting a guide over", () => {
@@ -306,5 +332,27 @@ describe("a guide's call while its chat is at work in its tab", () => {
       domain: "guides",
     });
     expect(store.get(GUIDE) !== undefined).toBe(isMarked);
+  });
+});
+
+describe("an address a guide goes to", () => {
+  const PLANS = "https://example.com/plans";
+  it.each([
+    ["opens beside the guide as the link real input followed", PLANS, true],
+    [
+      "opens nothing when the page goes there on its own, just after a press",
+      undefined,
+      false,
+    ],
+    [
+      "opens nothing when the page goes elsewhere than the link followed",
+      "https://example.com/help",
+      false,
+    ],
+  ])("%s", (_name, followed, isOpened) => {
+    const page = servePage();
+
+    expect(page.navigate(PLANS, followed)).toBe(false);
+    expect(page.open.mock.calls.length > 0).toBe(isOpened);
   });
 });

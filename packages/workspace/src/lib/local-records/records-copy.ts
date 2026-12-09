@@ -319,6 +319,29 @@ export class RecordsCopy implements DevicesCopy {
     }
   };
 
+  /**
+   * Makes a folder of the workspace folder a file is sent to. Where the
+   * layout follows removals, a group's own folder there that is gone after
+   * something of it was sent or taken in was removed by another device (a
+   * chat trashed there), so it is not made again: that would bring the
+   * group back with only this device's files in it. Runs inside the gate.
+   */
+  readonly #makeFolderDir = async (dir: string): Promise<void> => {
+    const [group = ""] = path.relative(this.folderDir, dir).split(path.sep);
+    if (
+      this.#layout.followsRemoval &&
+      this.#layout.isGroup(group) &&
+      !this.#puttingBack.has(group) &&
+      (this.#positions.hasUnder(`${group}/`) ||
+        this.#takenIn.hasUnder(`${group}/`)) &&
+      !(await exists(path.join(this.folderDir, group))) &&
+      (await exists(this.folderDir))
+    ) {
+      throw new GroupRemovedError(group);
+    }
+    await makeDirs(dir);
+  };
+
   constructor(options: RecordsCopyOptions) {
     this.device = options.device;
     this.folderDir = options.folderDir;
@@ -1895,7 +1918,11 @@ export class RecordsCopy implements DevicesCopy {
       try {
         await this.#send(file);
       } catch (error) {
-        if (isKeptError(error)) {
+        if (error instanceof GroupRemovedError) {
+          // Moved aside as a look would, so nothing of it is sent until the
+          // group is back in the folder.
+          await this.#followRemovals(new Set(), error.group);
+        } else if (isKeptError(error)) {
           // Evicted between its stat and its read: sent once it is here.
           void this.#fetch(file);
         } else {
@@ -2063,7 +2090,9 @@ export class RecordsCopy implements DevicesCopy {
         }
         this.#positions.delete(file);
       } else {
-        await this.#inFolder(to, () => replaceFile(to, mine));
+        await this.#inFolder(to, () =>
+          replaceFile(to, mine, this.#makeFolderDir),
+        );
         this.#keep(file, mine);
       }
       await fs.promises.rm(local + CLEARED_SUFFIX, { force: true });
@@ -2072,7 +2101,9 @@ export class RecordsCopy implements DevicesCopy {
 
     if (!stats) {
       if (mine.length > 0) {
-        await this.#inFolder(to, () => replaceFile(to, mine));
+        await this.#inFolder(to, () =>
+          replaceFile(to, mine, this.#makeFolderDir),
+        );
       }
       this.#keep(file, mine);
       return;
@@ -2239,7 +2270,7 @@ export class RecordsCopy implements DevicesCopy {
     const to = this.folderPath(file);
     if (!(await this.#folderStat(to))) {
       await this.#inFolder(to, async () => {
-        await fs.promises.mkdir(path.dirname(to), { recursive: true });
+        await this.#makeFolderDir(path.dirname(to));
         const temp = tempBeside(to);
         try {
           await fs.promises.copyFile(
@@ -2288,7 +2319,7 @@ export class RecordsCopy implements DevicesCopy {
     }
     const to = this.folderPath(file);
     await this.#inFolder(to, async () => {
-      await replaceFile(to, mine);
+      await replaceFile(to, mine, this.#makeFolderDir);
       await fs.promises.rm(placeholderOf(to), { force: true });
     });
     this.#positions.set(file, sent);
@@ -2300,6 +2331,13 @@ export class RecordsCopy implements DevicesCopy {
 
   #keep(file: string, sent: Uint8Array): void {
     this.#positions.set(file, { size: sent.length, tail: tailOf(sent) });
+  }
+}
+
+/** A send that would have made again a group's folder another device removed from the workspace folder. */
+class GroupRemovedError extends Error {
+  constructor(readonly group: string) {
+    super(`${group} was removed from the workspace folder`);
   }
 }
 

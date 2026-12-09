@@ -17,10 +17,10 @@ import {
   FromCopierSchema,
   ToCopierSchema,
 } from "./copier-protocol";
-import { chatKinds } from "./chat-files";
+import { chatKinds, chatsLayout } from "./chat-files";
 import { kindOfDomain } from "./device-files";
-import { openCopierDatabase } from "./sent-positions";
-import { rewriteOwnFile } from "./records-copy";
+import { openCopierDatabase, rowsInMemory } from "./sent-positions";
+import { RecordsCopy, rewriteOwnFile } from "./records-copy";
 import { localRecordsLayout } from "./local-layout";
 
 const dir = withTempDir("copier");
@@ -119,6 +119,39 @@ function copierAndClient(options: CopierOptions = {}) {
       crash();
     },
     evicted,
+  };
+}
+
+/** Another computer's copy of the chats, as its copier makes it, over the same workspace folder. */
+function otherComputer(device = DEVICE_B) {
+  const layout = localRecordsLayout(path.join(dir.path, `machine-${device}`));
+  const copy = new RecordsCopy({
+    device,
+    folderDir: dataDir("chats"),
+    kinds: chatKinds(device),
+    layout: chatsLayout({
+      arrivingDir: layout.arrivingDir,
+      chatsDir: layout.chatsDir,
+      trashedDir: layout.trashedDir,
+    }),
+    localDir: layout.chatsDir,
+    positions: rowsInMemory(),
+    removedDir: layout.removedDir,
+    sendDelayMs: 0,
+    steadyMs: 0,
+    takenIn: rowsInMemory(),
+    trashedFromFolderDir: layout.trashedFromFolderDir,
+  });
+  closing.push(copy);
+  return {
+    chatDir: path.join(layout.chatsDir, CHAT),
+    copy,
+    layout,
+    /** Takes in what the folder has and sends what this computer wrote, as a look and a pass do. */
+    settle: async () => {
+      await copy.takeIn(chatKinds(device));
+      await copy.settled();
+    },
   };
 }
 
@@ -525,6 +558,46 @@ describe("the copier, through main's client", () => {
       client.chatPutBack(CHAT);
     };
   }
+
+  it("keeps a chat trashed here out of the folder while another computer still has lines of it to send", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = (seq: number) =>
+      recordLine(header(seq, { device: DEVICE_B, id: sessionId(2) }));
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    const { client, copier } = copierAndClient();
+    const lookHere = async () => {
+      await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+      await client.settled();
+    };
+    await client.settled();
+    const b = otherComputer();
+    await b.settle();
+    write(path.join(b.chatDir, theirs), theirLine(0));
+    await b.settle();
+    await lookHere();
+    expect(read(path.join(local().chatsDir, CHAT, theirs))).toBe(theirLine(0));
+
+    // Written on the other computer, not sent yet, as the chat is trashed here.
+    fs.appendFileSync(path.join(b.chatDir, theirs), theirLine(1));
+    const putBack = await trashHere(client);
+    await b.copy.sendChanged();
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+    await lookHere();
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(false);
+
+    putBack();
+    await client.settled();
+    await b.settle();
+    await lookHere();
+    expect(read(path.join(local().chatsDir, CHAT, mine))).toBe(logLine(0));
+    expect(read(path.join(local().chatsDir, CHAT, theirs))).toBe(
+      theirLine(0) + theirLine(1),
+    );
+    expect(read(dataDir("chats", CHAT, theirs))).toBe(
+      theirLine(0) + theirLine(1),
+    );
+  });
 
   it("puts back from the Trash a newer state of this device's that another build wrote to the folder, evicted", async () => {
     const state = `state.${DEVICE_A}.json`;

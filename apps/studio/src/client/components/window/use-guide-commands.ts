@@ -2,12 +2,13 @@ import {
   draftKeyString,
   type PromptDraftKey,
   promptDraftRefAtom,
+  storedWordsAtom,
 } from "@/client/atoms/prompt-value";
 import { type PromptEditorRef } from "@/client/components/prompt-editor";
 import { chatBoxesAtom, replyInBox } from "@/client/drafts/chat-box";
 import { newChatBoxesAtom } from "@/client/drafts/new-chat-box";
 import { flushWords } from "@/client/drafts/settle-words";
-import { draftsAtom } from "@/client/drafts/store";
+import { draftsAtom, updateDraftAtom } from "@/client/drafts/store";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { logger } from "@/client/lib/logger";
 import { rpcClient } from "@/client/rpc/client";
@@ -20,15 +21,18 @@ import { useStore } from "jotai";
 import { useEffect } from "react";
 
 import { chatListOptions } from "./chat-list-query";
-import { writeRequest } from "./guide-request-box";
+import { whenPutBack, writeRequest } from "./guide-request-box";
 import { composerBeside } from "./staged-asks";
-import { toastWithUndo } from "./undo-offers";
+import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
 import { type useOpeners } from "./use-openers";
 import { chatHref, matchScreen, newChatHref } from "./window-href";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 /** How long a chat's box has to be drawn before the guide hears its request was not written. */
 const BOX_DRAWN_MS = 5000;
+
+/** Stops watching, for each box by its key, for the words the last request there took the place of. */
+const watchedBoxes = new Map<string, () => void>();
 
 /** Where a chat stands, as a guide's step reads it. */
 function stepStatusOf(
@@ -145,7 +149,7 @@ export function useGuideCommands({
   /**
    * Writes a request into a box (`writeRequest`) and answers the draft it
    * is in. Words of the person's own it took the place of can be put back
-   * from a toast.
+   * from a toast, which goes once they are back, by its Undo or the box's.
    */
   const write = async (
     box: PromptDraftKey,
@@ -158,16 +162,69 @@ export function useGuideCommands({
     }
     const keyed = draftKeyString(box);
     const replaced = writeRequest(editor, keyed, request);
+    watchedBoxes.get(keyed)?.();
+    watchedBoxes.delete(keyed);
     if (replaced !== undefined) {
+      // Named as a journal entry is, so the toast can be withdrawn by it.
+      const offer = `guide-request:${keyed}`;
       toastWithUndo("Unsent message replaced", {
-        journalIds: [],
+        journalIds: [offer],
         undo: () => {
           store.get(promptDraftRefAtom(box))?.replace(replaced);
           flushWords(keyed);
         },
       });
+      const stored = storedWordsAtom(box);
+      watchedBoxes.set(
+        keyed,
+        whenPutBack(
+          {
+            read: () => store.get(stored),
+            watch: (listener) => store.sub(stored, listener),
+          },
+          replaced,
+          () => {
+            watchedBoxes.delete(keyed);
+            withdrawUndoOffer(offer);
+          },
+        ),
+      );
     }
     return draftIn(box);
+  };
+
+  /**
+   * Takes a guide's request out of a box it waits in, by its draft, once
+   * the guide has written another box: the words go, and what else the
+   * draft has stays.
+   */
+  const takeOut = (draftId: string) => {
+    const draft = store.get(draftsAtom).find((each) => each.id === draftId);
+    if (!draft) {
+      return;
+    }
+    const boxes = store.get(newChatBoxesAtom);
+    const tabId = Object.keys(boxes).find(
+      (each) => boxes[each]?.draftId === draftId,
+    );
+    const box: PromptDraftKey | undefined =
+      draft.chatId !== undefined &&
+      replyInBox(store.get(draftsAtom), store.get(chatBoxesAtom), draft.chatId)
+        ?.id === draftId
+        ? { chatId: draft.chatId, scope: "chat" }
+        : tabId === undefined
+          ? undefined
+          : { scope: "newChat", tabId };
+    const editor = box && store.get(promptDraftRefAtom(box));
+    if (box && editor) {
+      editor.replace("");
+      flushWords(draftKeyString(box));
+      return;
+    }
+    store.set(updateDraftAtom, {
+      id: draftId,
+      update: (each) => ({ ...each, words: "" }),
+    });
   };
 
   /**
@@ -200,6 +257,7 @@ export function useGuideCommands({
       isAgain,
       requestId,
       tabId: pageTab,
+      waitingElsewhere,
       words,
     }: {
       chat?: ChatId;
@@ -207,6 +265,7 @@ export function useGuideCommands({
       isAgain: boolean;
       requestId: string;
       tabId: string;
+      waitingElsewhere: string[];
       words: string;
     }) => {
       const box = boxBeside(tabOfGuide(pageTab), {
@@ -218,12 +277,19 @@ export function useGuideCommands({
           logger.warn("Guide request was not written", { error });
           return undefined;
         })
-        .then((writtenIn) =>
-          rpcClient.window.guideStarted.call({
+        .then((writtenIn) => {
+          if (writtenIn !== undefined) {
+            for (const elsewhere of waitingElsewhere) {
+              if (elsewhere !== writtenIn) {
+                takeOut(elsewhere);
+              }
+            }
+          }
+          return rpcClient.window.guideStarted.call({
             draft: writtenIn ?? null,
             requestId,
-          }),
-        )
+          });
+        })
         .catch(() => {
           // Main gives up on the answer after a wait and tells the guide its
           // request was not written.

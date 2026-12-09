@@ -57,11 +57,12 @@ const PERSON_PRESSED_MS = 2000;
 /** How long a request the window wrote into a box has to reach the drafts before its step hears it was not written. */
 const REQUEST_WRITTEN_MS = 5000;
 
-/** Where a step's request goes: the chat it continues, the draft a request already waits in there, and whether that one is this same request. */
+/** Where a step's request goes: the chat it continues, the draft a request already waits in there, whether that one is this same request, and the drafts of other boxes a request of the guide waits in, to take it out of. */
 interface GuideAsk {
   chat?: string;
   draft?: string;
   isAgain: boolean;
+  waitingElsewhere: string[];
   /** The request as it is written into the box. */
   words: string;
 }
@@ -69,8 +70,9 @@ interface GuideAsk {
 /**
  * What a guide's window does for it: writes a step's request into the box
  * of a chat beside the guide, a new chat's unless the ask names one, brings
- * that chat's tab up and puts the keyboard in its box, and answers the
- * draft the request is in; opens an address beside the guide.
+ * that chat's tab up and puts the keyboard in its box, takes the guide's
+ * request out of any other box it waits in, and answers the draft the
+ * request is in; opens an address beside the guide.
  */
 export interface GuideWindow {
   open(entry: BrowserEntry, guest: WebContents, url: string): void;

@@ -161,12 +161,17 @@ export function stageFilesIntoDraft(
 
 /**
  * Writes bytes main has (a guide's files) into a draft's own folder, where
- * they go with its message, as a paste into its box is written.
+ * they go with its message, as a paste into its box is written. The folder
+ * is read as soon as they are written, ahead of its watch, so the file
+ * shows in the draft with the words it came with.
  */
-export function stageIntoDraft(
+export async function stageIntoDraft(
   request: DraftStageRequest,
 ): Promise<{ path: string; size: number }> {
-  return getStore().stage(request);
+  const store = getStore();
+  const written = await store.stage(request);
+  await store.reconcile().catch(couldNotRead);
+  return written;
 }
 
 /**

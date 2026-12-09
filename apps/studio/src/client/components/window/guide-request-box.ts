@@ -5,20 +5,25 @@ const written = new Map<string, string>();
 
 /**
  * Writes a guide's request into a box in place of what the box has, with
- * the keyboard in it after. A request the box already has (`isAgain`) is
- * left as the person has it, and the box lit again. Answers the words of
+ * the keyboard in it after, shown from its first word. A request the box
+ * already has (`isAgain`) is left as the person has it, and the box lit
+ * again. Answers the words of
  * the person's own the request took the place of, to offer back: none for
  * an empty box, or for one that had the last request written there
  * unchanged.
  */
 export function writeRequest(
-  editor: Pick<PromptEditorRef, "flash" | "focus" | "getValue" | "handOver">,
+  editor: Pick<
+    PromptEditorRef,
+    "flash" | "focus" | "getValue" | "handOver" | "scrollToStart"
+  >,
   box: string,
   { isAgain, words }: { isAgain: boolean; words: string },
 ): string | undefined {
   if (isAgain) {
     editor.flash();
     editor.focus();
+    editor.scrollToStart();
     return undefined;
   }
   const previous = editor.getValue();
@@ -27,4 +32,23 @@ export function writeRequest(
   const wasTheirs = previous.trim() !== "" && previous !== written.get(box);
   written.set(box, words);
   return wasTheirs ? previous : undefined;
+}
+
+/**
+ * Calls `onBack` once the words a request took the place of are the box's
+ * again, as an undo in the box leaves them, so an offer to put them back
+ * can go. Answers a way to stop watching.
+ */
+export function whenPutBack(
+  words: { read: () => string; watch: (listener: () => void) => () => void },
+  replaced: string,
+  onBack: () => void,
+): () => void {
+  const stop = words.watch(() => {
+    if (words.read() === replaced) {
+      stop();
+      onBack();
+    }
+  });
+  return stop;
 }

@@ -131,6 +131,7 @@ export function useWindowCommands(
       isAgain: boolean;
       requestId: string;
       tabId: string;
+      waitingElsewhere: string[];
       words: string;
     }) => void;
     newTab: () => void;

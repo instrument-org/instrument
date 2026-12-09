@@ -190,7 +190,7 @@ describe("where a press writes its request", () => {
         place: { step: "collect" },
         quote: COMPARE,
       }),
-    ).toEqual({ isAgain: false });
+    ).toEqual({ isAgain: false, waitingElsewhere: [] });
     expect(
       placeFor(progressFrom({ steps: { collect: { chat: CHAT } } }), [], {
         continues: "collect",
@@ -198,7 +198,7 @@ describe("where a press writes its request", () => {
         place: { step: "table" },
         quote: TABLE,
       }),
-    ).toEqual({ chat: CHAT, isAgain: false });
+    ).toEqual({ chat: CHAT, isAgain: false, waitingElsewhere: [] });
   });
 
   it("is the same request again for a second press, however the person edited it", () => {
@@ -207,6 +207,7 @@ describe("where a press writes its request", () => {
     expect(placeFor(progress, waiting, ask)).toEqual({
       draft: "a",
       isAgain: true,
+      waitingElsewhere: [],
     });
     expect(
       placeFor(
@@ -214,7 +215,7 @@ describe("where a press writes its request", () => {
         [draft("a", requestText(COMPARE, "Only the yearly plans"))],
         ask,
       ),
-    ).toEqual({ draft: "a", isAgain: true });
+    ).toEqual({ draft: "a", isAgain: true, waitingElsewhere: [] });
   });
 
   it("takes the place of the request waiting there for another button of the step", () => {
@@ -224,7 +225,7 @@ describe("where a press writes its request", () => {
         place: { step: "collect" },
         quote: COMPARE,
       }),
-    ).toEqual({ draft: "a", isAgain: false });
+    ).toEqual({ draft: "a", isAgain: false, waitingElsewhere: [] });
   });
 
   it("takes the place of another step's request, which is then not started", () => {
@@ -236,7 +237,7 @@ describe("where a press writes its request", () => {
         place: { step: "table" },
         quote: TABLE,
       }),
-    ).toEqual({ draft: "a", isAgain: false });
+    ).toEqual({ draft: "a", isAgain: false, waitingElsewhere: [] });
     keepRequest(
       progress,
       { step: "table" },
@@ -254,7 +255,7 @@ describe("where a press writes its request", () => {
     });
   });
 
-  it("leaves a request waiting in another chat's box where it is", () => {
+  it("names the draft of another box a request waits in, to take it out of", () => {
     const progress = progressFrom({ steps: { collect: { chat: CHAT } } });
     keepRequest(progress, { step: "collect" }, one);
     expect(
@@ -264,7 +265,7 @@ describe("where a press writes its request", () => {
         place: { step: "table" },
         quote: TABLE,
       }),
-    ).toEqual({ chat: CHAT, isAgain: false });
+    ).toEqual({ chat: CHAT, isAgain: false, waitingElsewhere: ["a"] });
   });
 });
 
@@ -332,7 +333,7 @@ describe("a step with choices", () => {
     const drafts = [draft("a", requestText(CAT, "Draw a cat"))];
     expect(
       placeFor(progress, drafts, { digest: "d", place: dog, quote: CAT }),
-    ).toEqual({ draft: "a", isAgain: false });
+    ).toEqual({ draft: "a", isAgain: false, waitingElsewhere: [] });
     keepRequest(progress, dog, { digest: "d", draft: "a", quote: CAT });
     expect(progress.steps.draw?.choices).toEqual({
       cat: {},

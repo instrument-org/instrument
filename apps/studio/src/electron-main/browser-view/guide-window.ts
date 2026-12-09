@@ -38,7 +38,7 @@ export const guideWindow: GuideWindow = {
       url,
     });
   },
-  start(entry, guest, { chat, draft, isAgain, words }) {
+  start(entry, guest, { chat, draft, isAgain, waitingElsewhere, words }) {
     const window = windowOf(guest);
     next += 1;
     const requestId = String(next);
@@ -63,6 +63,7 @@ export const guideWindow: GuideWindow = {
         requestId,
         tabId: entry.targetId,
         type: "guideStart",
+        waitingElsewhere,
         words,
       });
     });

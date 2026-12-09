@@ -254,9 +254,11 @@ export function settle(
 /**
  * Where a step's request goes when its button is pressed: the chat of the
  * step it continues, or a new chat's box; the draft a request of this guide
- * already waits in there, which the new one takes the place of; and
- * whether that one is this same request (`isAgain`), which is left as the
- * person has it.
+ * already waits in there, which the new one takes the place of; whether
+ * that one is this same request (`isAgain`), which is left as the person
+ * has it; and the drafts requests of this guide wait in in other boxes
+ * (`waitingElsewhere`), which are taken out as this one is written, so a
+ * guide has one request waiting.
  */
 export function placeFor(
   progress: GuideProgress,
@@ -267,31 +269,47 @@ export function placeFor(
     place,
     quote,
   }: { continues?: string; digest: string; place: GuidePlace; quote: string },
-): { chat?: string; draft?: string; isAgain: boolean } {
+): {
+  chat?: string;
+  draft?: string;
+  isAgain: boolean;
+  waitingElsewhere: string[];
+} {
   const chat =
     continues === undefined ? undefined : progress.steps[continues]?.chat;
   const own = progress.steps[place.step];
   const asked = place.choice === undefined ? own : own?.choices?.[place.choice];
-  const waiting = [asked, ...keptIn(progress).map(({ kept }) => kept)].find(
-    (kept) => {
-      const request = kept?.request;
-      const draft = request && drafts.find((each) => each.id === request.draft);
-      return (
-        draft !== undefined &&
-        request !== undefined &&
-        draft.chatId === chat &&
-        isWaitingIn(draft, request)
-      );
-    },
+  /** The draft a request kept for a step or choice still waits in. */
+  const waitingIn = (kept: GuideKept | undefined) => {
+    const request = kept?.request;
+    const draft = request && drafts.find((each) => each.id === request.draft);
+    return request && draft && isWaitingIn(draft, request) ? draft : undefined;
+  };
+  const all = keptIn(progress).map(({ kept }) => kept);
+  const waiting = [asked, ...all].find((kept) => {
+    const draft = waitingIn(kept);
+    return draft !== undefined && draft.chatId === chat;
+  });
+  const isAgain =
+    waiting !== undefined &&
+    waiting === asked &&
+    waiting.request?.digest === digest &&
+    waiting.request.quote === quote;
+  const elsewhere = new Set(
+    isAgain
+      ? []
+      : all.flatMap((kept) => {
+          const draft = waitingIn(kept);
+          return draft && draft.id !== waiting?.request?.draft
+            ? [draft.id]
+            : [];
+        }),
   );
   return {
     ...(chat === undefined ? {} : { chat }),
     ...(waiting?.request ? { draft: waiting.request.draft } : {}),
-    isAgain:
-      waiting !== undefined &&
-      waiting === asked &&
-      waiting.request?.digest === digest &&
-      waiting.request.quote === quote,
+    isAgain,
+    waitingElsewhere: [...elsewhere],
   };
 }
 

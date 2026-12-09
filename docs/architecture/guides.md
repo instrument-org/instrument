@@ -33,11 +33,12 @@ A request is the step's name quoted over its words (`requestText`): one leading 
 
 Main decides where it goes (`placeFor`, `electron-main/browser-view/guide-progress.ts`) and asks the window that embeds the guide's guest (`guideStart` window command), which answers with the draft it wrote into (`window.guideStarted`). The window (`use-guide-commands.ts`, `guide-request-box.ts`) brings up the chat's tab on the other side from the guide (for a page a screen draws, the screen's tab: `ownerOfHostGroup`), opening one when there is none, puts the keyboard in its box and hands the words to the editor:
 
-- Words of the person's own that were in the box are replaced, as one edit the box's undo takes back, and a toast, "Unsent message replaced", has an Undo that puts them back.
+- Words of the person's own that were in the box are replaced, as one edit the box's undo takes back, and a toast, "Unsent message replaced", has an Undo that puts them back. The toast goes once they are back, by either undo (`whenPutBack`).
 - A request of this guide already waiting in that box is replaced without a toast, whichever step or button wrote it, and the step it was for is not started again.
-- The same button pressed again while its request waits changes nothing in the box, however the person edited it: the keyboard goes back to the box and the box is lit again.
+- The same button pressed again while its request waits changes nothing in the box, however the person edited it: the keyboard goes back to the box, the box is lit again and shows the request from its first word.
+- A request of this guide waiting in any other box (`waitingElsewhere`) is taken out of it, so a guide has one request waiting. Only the words go: a file the guide gave that draft stays in it.
 
-The words write in over `WRITE_IN_MS` (`prompt-editor-write-in.ts`) and the box is lit once (`[data-box-flash]`); the text is in the editor and the draft from the start, and only its reveal is drawn. Reduced motion shows the words at once.
+The words write in over `WRITE_IN_MS` (`prompt-editor-write-in.ts`) and the box is lit once (`[data-box-flash]`); the text is in the editor and the draft from the start, and only its reveal is drawn. A request longer than the box is shown from its first word, under its quote card, with the keyboard after its last. Reduced motion shows the words at once; the light is a color that comes and goes, and shows as the app's other arrival lights do.
 
 Main then waits for the draft to open with the quote, since the window writes drafts by sending main ops as it does for any typing ([drafts.md](drafts.md)), and keeps the request for the step.
 
@@ -54,10 +55,12 @@ Each guide keeps one value in the `guides` synced store, by its id, so progress 
 A draft is still a step's request while it opens with the request's quote and has words under it. So:
 
 - While that draft is unsent, the step is `unsent`. The person may edit the words; an edited request still starts the step.
-- Taking out the words or the quote, or undoing back to what was there before, makes the draft the person's alone: the request is forgotten and the step is `not-started`. So is a draft that is gone.
+- Taking out the words or the quote, or undoing back to what was there before, makes the draft the person's alone: the request is forgotten and the step is `not-started`. So is a draft that is gone. The quote card's × takes off only the quote: the words stay as an ordinary message of the person's, and so does the file chip a guide's file has in the box.
 - Once the draft is sent under its quote, the step is given the chat it went to and its place among the guide's sent requests (`settle`, run over every guide at each change to the drafts) and stands where that chat does. Every other step or choice that chat was for is done, since the chat is this one's from here. A request sent while its chat is at work is queued as any message is.
 - The request is kept until its draft is gone, which is when the turn it started ends. A Stop before any answer gives the draft back to the box, and the step is `unsent` again.
 - `check` sets `checked`, which reads `done`.
+
+Known: a choice reads `done` as soon as a later choice of the step is sent into the same chat, while the chat may still be working on it. Main knows the chat a request went to and not which of its queued messages the chat is on.
 
 ## Files
 
@@ -70,6 +73,6 @@ A guide carries the files its steps need inside its own HTML, each in a script b
 
 `data-guide-file` is a plain file name, `data-encoding` is `base64` (the default) or `gzip-base64`, and `data-sha256`, when given, is the hash of the file as unpacked. A guide carries at most 20 files and 8 MB of them unpacked.
 
-When a request is written into a new chat's box, main reads the blocks from the file on disk (`guideFilesIn`, `electron-main/browser-view/guide-files.ts`) and gives them to the draft as a file the person adds is (`stageIntoDraft`): they sit in the draft's folder, show as file chips the person can remove, and go with the message when it is sent. A request written into a chat that already began adds none. A block that cannot be unpacked, or is not the file its hash names, fails the start before anything is written into the box.
+When a request is written into a new chat's box, main reads the blocks from the file on disk (`guideFilesIn`, `electron-main/browser-view/guide-files.ts`) and gives them to the draft as a file the person adds is (`stageIntoDraft`): they sit in the draft's folder, show as file chips the person can remove, and go with the message when it is sent. Main reads the folder as soon as they are written, ahead of the folder's watch, so the chips show with the words. A request written into a chat that already began adds none. A block that cannot be unpacked, or is not the file its hash names, fails the start before anything is written into the box.
 
 The page never hands main a file: what a chat gets is what the file on disk says, as the declaration is.

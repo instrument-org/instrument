@@ -308,6 +308,8 @@ export type WindowCommand =
    * say which draft the words are in (`window.guideStarted`). `draft` is the
    * one a request of the guide already waits in, whose box takes this one;
    * with `isAgain` the box has this request already, and is only lit again.
+   * `waitingElsewhere` are the drafts of other boxes a request of the guide
+   * waits in, which is taken out of them.
    */
   | {
       chat?: ChatId;
@@ -316,6 +318,7 @@ export type WindowCommand =
       requestId: string;
       tabId: string;
       type: "guideStart";
+      waitingElsewhere: string[];
       words: string;
     }
   /** A link in a guide in a tab here (`tabId`) was followed: open its address beside the guide. */

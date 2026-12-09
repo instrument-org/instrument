@@ -267,7 +267,7 @@ export function configureGuestSession(profileDir: string): Session {
   // `identity-exceptions.ts` lists, decided per top-level page and the same in
   // its requests and in the page (`page-identity.ts`).
   applyStandardUserAgent(guestSession, {
-    identityOf: pageIdentities.requestIdentity,
+    identityOf: (details) => pageIdentities.requestIdentity(details),
   });
   applySpellCheckerLanguages(guestSession);
   confineLocalPagesToTheirFolder(guestSession, blockedRequestResponse);

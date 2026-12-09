@@ -102,7 +102,7 @@
 // developer's instance, and `--with-sign-ins` copies the developer's account and
 // keys into it so it can run a real agent turn. The developer's own instance keeps
 // its workspace. Like a fixture, each boot starts with no tabs restored
-// (`--keep-tabs` carries them over). Clean rooms not booted for 3 days are
+// (`--keep-tabs` carries them over). Clean rooms not booted for a day are
 // reaped like fixtures; `--fresh` empties one first.
 //
 //   node studio-drive.mjs boot --purpose "first chat" --clean-room first-chat --with-sign-ins
@@ -208,9 +208,11 @@ const WORKSPACE_CACHE_ROOT = path.join(
   CHECKOUT_KEY,
 );
 
-// Workspaces nobody has driven in this long are dropped at the next boot,
-// because nobody runs a clean command. Losing one costs a reseed.
-const WORKSPACE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+// Workspaces nobody has booted in this long are dropped at the next boot,
+// because nobody runs a clean command. Losing one costs a reseed, and each is
+// most of a gigabyte, so a day of boots under new names is all that is kept.
+// One a running instance uses is kept whatever its age (`liveInstanceDirs`).
+const WORKSPACE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Names the checkout a cache root belongs to, since the root's own name is only
 // a hash of its path.
 const CHECKOUT_MARKER = "checkout";
@@ -1284,6 +1286,55 @@ function reapGoneCheckouts() {
   }
 }
 
+/**
+ * The cache folders this checkout's running instances use. A folder's mtime
+ * moves only when it is booted, so one left running past the age limit would
+ * otherwise be reaped under its open app.
+ */
+function liveInstanceDirs() {
+  const live = new Set();
+  const recordsDir = path.dirname(sessionFile());
+  let names;
+  try {
+    names = readdirSync(recordsDir);
+  } catch {
+    return live;
+  }
+  const prefix = `${CHECKOUT_KEY}-`;
+  const keepWithSiblings = (dir) => {
+    for (const suffix of ["", "-home", "-output"]) {
+      live.add(`${dir}${suffix}`);
+    }
+  };
+  for (const name of names) {
+    if (!name.startsWith(prefix) || !name.endsWith(".json")) {
+      continue;
+    }
+    let session;
+    try {
+      session = JSON.parse(readFileSync(path.join(recordsDir, name), "utf8"));
+    } catch {
+      continue;
+    }
+    if (!isAlive(session.pid)) {
+      continue;
+    }
+    // A fixture's folder is named as its instance is.
+    keepWithSiblings(
+      path.join(WORKSPACE_CACHE_ROOT, name.slice(prefix.length, -".json".length)),
+    );
+    if (session.scenario) {
+      keepWithSiblings(
+        path.join(WORKSPACE_CACHE_ROOT, `scenario-${session.scenario}`),
+      );
+    }
+    if (session.cleanRoom) {
+      keepWithSiblings(session.cleanRoom);
+    }
+  }
+  return live;
+}
+
 function reapOlderThan(
   root,
   maxAgeMs,
@@ -1296,11 +1347,15 @@ function reapOlderThan(
     return;
   }
 
+  const live = liveInstanceDirs();
   for (const entry of entries) {
     if (!entry.isDirectory() || keep.has(entry.name)) {
       continue;
     }
     const dir = path.join(root, entry.name);
+    if (live.has(dir)) {
+      continue;
+    }
     try {
       if (Date.now() - statSync(dir).mtimeMs > maxAgeMs) {
         beforeRemove(dir);

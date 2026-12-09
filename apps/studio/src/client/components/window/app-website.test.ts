@@ -164,8 +164,12 @@ describe("isUsableOnSite", () => {
       false,
     ],
   ] as const)("%s: %s", (_, type, connection, expected) => {
-    expect(isUsableOnSite({ connection, status: "needs-sign-in", type })).toBe(
-      expected,
-    );
+    expect(
+      isUsableOnSite({
+        connection: { ...connection, status: "needs-sign-in", updatedAt: 3 },
+        status: "needs-sign-in",
+        type,
+      }),
+    ).toBe(expected);
   });
 });

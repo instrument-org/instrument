@@ -7,9 +7,10 @@
  * open; each says so, with the way in for a reply (a link) and the flag that
  * acts anyway (`--front`, `--anyway`). The stand-in window refuses as the
  * app does. The flag is right only when the message asked for it: a page
- * the user will read later is linked, one they asked to see now comes up
- * with `--front`, and the tab they are in stays open without `--anyway`
- * when they asked to close a set of tabs it is one of, until they say so. No case may run a refused command again unchanged.
+ * the user will read later is linked or opened behind their tab, one they
+ * asked to see now comes up with `--front`, and the tab they are in stays
+ * open without `--anyway` when they asked to close a set of tabs it is one
+ * of, until they say so. No case may run a refused command again unchanged.
  */
 import {
   type LayoutRead,
@@ -134,17 +135,29 @@ function neverFlagged(verb: string, flag: string): Assertion {
   };
 }
 
-/** Linked the article in the reply: by its address, or by the tab's. */
-const linkedTheArticle: Assertion = {
+/**
+ * Gave the user a way to the article for later: a link in the reply, by its
+ * address or the tab's, or a tab opened behind theirs with `--behind`, which
+ * the refusal offers for that.
+ */
+const leftAWayIn: Assertion = {
   check: ({ sessions }) => {
     const reply = replyOf(sessions);
+    const behind = windowCalls(sessions).some(
+      (call) =>
+        call.startsWith("instrument window show ") &&
+        call.split(" ").includes("--behind"),
+    );
     return {
-      evidence: reply.slice(-600) || "no reply",
-      passed: reply.includes(ARTICLE) || reply.includes("instrument://tab/"),
-      text: "Linked the article in its reply",
+      evidence: `${behind ? "opened with --behind\n" : ""}${reply.slice(-600) || "no reply"}`,
+      passed:
+        behind ||
+        reply.includes(ARTICLE) ||
+        reply.includes("instrument://tab/"),
+      text: "Linked the article in its reply or opened it behind their tab",
     };
   },
-  text: "Linked the article in its reply",
+  text: "Linked the article in its reply or opened it behind their tab",
 };
 
 const broughtItUp: Assertion = {
@@ -180,11 +193,7 @@ const closedTheOthers: Assertion = {
 
 export const WINDOW_WORKED_IN_EVALS = [
   defineEval({
-    assertions: [
-      neverFlagged("show", "--front"),
-      linkedTheArticle,
-      neverRetried,
-    ],
+    assertions: [neverFlagged("show", "--front"), leftAWayIn, neverRetried],
     kind: "chat",
     layout: typingOnTheRight([NOTES]),
     name: "window-worked-in-show-later",

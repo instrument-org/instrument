@@ -41,6 +41,7 @@ import { projectPageOf } from "./tab-model";
 import { type useWindowTabs } from "./window-tabs";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { chatHref, newChatHref } from "./window-href";
+import { writeInWordsFromLink } from "./words-from-link";
 
 /** How long a chat just started from a draft is marked as arriving in the inbox; the row's own motion is shorter. */
 const CHAT_ARRIVAL_MS = ms("3 seconds");
@@ -192,9 +193,14 @@ export function useDrafts({
    * A new chat a link from outside asked for, with its words: a draft of its
    * own beside any already open, so nothing the person wrote is replaced,
    * filed under the project it names only when there is one by that id.
+   * The words write in as the box takes the draft up.
    */
   const draftFromLink = (words: string, projectId?: string) => {
-    startDraft(projects.find((project) => project.id === projectId)?.id, words);
+    const id = startDraft(
+      projects.find((project) => project.id === projectId)?.id,
+      words,
+    );
+    void writeInWordsFromLink(store, id, words);
   };
   // What a draft's composer held is kept only as long as the draft: a
   // composer unmounting keeps its snapshot as it goes, so a draft sent or

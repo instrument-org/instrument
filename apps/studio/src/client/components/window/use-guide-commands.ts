@@ -29,7 +29,7 @@ import { chatHref, matchScreen, newChatHref } from "./window-href";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 /** How long a chat's box has to be drawn before the guide hears its request was not written. */
-const BOX_DRAWN_MS = 5000;
+export const BOX_DRAWN_MS = 5000;
 
 /** Stops watching, for each box by its key, for the words the last request there took the place of. */
 const watchedBoxes = new Map<string, () => void>();
@@ -305,7 +305,7 @@ function draftNamedIn(href: string): string | undefined {
 }
 
 /** A box's editor once it is drawn, or nothing after `ms`. */
-function editorWithin(
+export function editorWithin(
   store: ReturnType<typeof useStore>,
   box: PromptDraftKey,
   ms: number,

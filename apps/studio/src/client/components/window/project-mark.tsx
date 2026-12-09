@@ -1,7 +1,7 @@
 import { projectColor } from "@/client/components/window/project-colors";
 import { projectIcon } from "@/client/components/window/project-icons";
 import { projectTint } from "@/client/components/window/project-tint";
-import { cn, isMacOS } from "@/client/lib/utils";
+import { cn } from "@/client/lib/utils";
 import { type ReactNode } from "react";
 
 /** What a project is marked with, whatever the user has and has not chosen. */
@@ -136,14 +136,7 @@ function ProjectFace({
     );
   }
   if (project.emoji) {
-    // Apple Color Emoji under Inter's line box draws half a pixel high at
-    // every tile size, so the tile nudges it down to center the artwork.
-    // Other systems' emoji fonts sit differently and are left as they draw.
-    return (
-      <span className={isMacOS() ? "translate-y-[0.5px]" : undefined}>
-        {project.emoji}
-      </span>
-    );
+    return <span>{project.emoji}</span>;
   }
   // By grapheme, so a name that starts with an emoji or an accented letter
   // gives one character rather than half of one.

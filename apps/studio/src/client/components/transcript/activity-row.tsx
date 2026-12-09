@@ -9,6 +9,7 @@ import {
   type ChatId,
   countsLine,
   foldedActivityLines,
+  type SessionMessagePart,
   stepLine,
   SUMMARIZING_LINE,
   thoughtText,
@@ -391,14 +392,33 @@ export function ActivityRowView({
           {isOneCall && opened[0] ? (
             <StepDetail chatId={chatId} step={opened[0]} />
           ) : (
-            opened.map((step) => (
-              <StepRow
-                chatId={chatId}
-                key={step.metadata.id}
-                opensByItself={row.endsBlocked && step === lastStep}
-                step={step}
-              />
-            ))
+            <>
+              {foldedActivityLines(row).lines.map((line) =>
+                line.kind === "words" ? (
+                  <FoldedWords
+                    chatId={chatId}
+                    key={line.part.metadata.id}
+                    part={line.part}
+                  />
+                ) : (
+                  <StepRow
+                    chatId={chatId}
+                    key={line.step.metadata.id}
+                    // The row's own line already names its one call.
+                    {...(row.steps.length > 1 && { label: line.label })}
+                    opensByItself={row.endsBlocked && line.step === lastStep}
+                    step={line.step}
+                  />
+                ),
+              )}
+              {thought && (
+                <StepRow
+                  chatId={chatId}
+                  key={thought.metadata.id}
+                  step={thought}
+                />
+              )}
+            </>
           )}
         </div>
       )}
@@ -422,7 +442,7 @@ export function FoldedActivityView({
   row: ActivityRow;
 }) {
   const counts = countsLine(row.counts);
-  const { calls, heading } = foldedActivityLines(row);
+  const { heading, lines } = foldedActivityLines(row);
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       {heading !== undefined && (
@@ -431,14 +451,22 @@ export function FoldedActivityView({
           {counts && <span className="shrink-0">· {counts}</span>}
         </p>
       )}
-      {calls.map(({ label, step }) => (
-        <StepRow
-          chatId={chatId}
-          key={step.metadata.id}
-          label={label}
-          step={step}
-        />
-      ))}
+      {lines.map((line) =>
+        line.kind === "words" ? (
+          <FoldedWords
+            chatId={chatId}
+            key={line.part.metadata.id}
+            part={line.part}
+          />
+        ) : (
+          <StepRow
+            chatId={chatId}
+            key={line.step.metadata.id}
+            label={line.label}
+            step={line.step}
+          />
+        ),
+      )}
     </div>
   );
 }
@@ -586,5 +614,27 @@ function StepPartDetail({ chatId, step }: { chatId: ChatId; step: TurnStep }) {
         </p>
       )}
     </>
+  );
+}
+
+/**
+ * What the agent said between steps, in an opened activity or Worked row: at a step
+ * label's size and from its edge, a shade stronger than a label, so the fold
+ * reads as one list rather than replies between its rows.
+ */
+export function FoldedWords({
+  chatId,
+  part,
+}: {
+  chatId: ChatId;
+  part: SessionMessagePart.TextPart;
+}) {
+  return (
+    <SessionMarkdown
+      assetVersion={part.metadata.id}
+      chatId={chatId}
+      className="w-full py-1 pl-7 leading-5 opacity-80"
+      markdown={part.text}
+    />
   );
 }

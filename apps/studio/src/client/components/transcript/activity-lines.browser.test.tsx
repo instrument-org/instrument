@@ -33,6 +33,7 @@ const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   counts: [{ count: 2, label: "files" }],
   id: StoreId.newPartId(),
   kind: "activity",
+  said: [],
   sites: [],
   startedAt: new Date("2026-11-10T12:00:00Z"),
   steps,

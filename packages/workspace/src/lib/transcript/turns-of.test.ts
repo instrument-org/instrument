@@ -182,7 +182,7 @@ describe("turnsOf", () => {
     ]);
   });
 
-  it("gathers calls under the activity that names them, one row per activity", () => {
+  it("gathers a run of calls into one row, named by its newest named call", () => {
     const [turn] = turnsOf(
       [
         typed("Do the thing"),
@@ -212,8 +212,64 @@ describe("turnsOf", () => {
     );
     expect(turn && shape(turn)).toMatchInlineSnapshot(`
       [
-        "activity: Reading x2",
+        "activity: Writing x4",
+      ]
+    `);
+  });
+
+  it("takes the words said between calls into the run's row, and keeps the last words as the reply", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Do the thing"),
+        message("assistant", (id) => [
+          call(id, "bash", { activity: "Reading" }, { exitCode: 0 }),
+          said(id, "Halfway there."),
+          call(id, "bash", { activity: "Writing" }, { exitCode: 0 }),
+          said(id, "Done."),
+        ]),
+      ],
+      { isRunning: false },
+    );
+    expect(turn && shape(turn)).toMatchInlineSnapshot(`
+      [
         "activity: Writing x2",
+        "text: Done.",
+      ]
+    `);
+    const [row] = turn?.rows ?? [];
+    expect(
+      row?.kind === "activity" &&
+        row.said.map(({ before, part }) => [before, part.text]),
+    ).toEqual([[1, "Halfway there."]]);
+  });
+
+  it("keeps the words before a call the run stopped on as the reply, under the run", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Print it"),
+        message("assistant", (id) => [
+          call(id, "bash", { activity: "Making" }, { exitCode: 0 }),
+          said(id, "Here is the sheet."),
+          call(id, "bash", { activity: "Printing" }, { exitCode: 0 }),
+        ]),
+        message("user", (id) => [
+          {
+            data: { file: "/a.pdf", result: "printed" },
+            metadata: meta(id),
+            type: "data-printAnswer",
+          } as SessionMessagePart.Type,
+        ]),
+        message("assistant", (id) => [said(id, "It printed.")]),
+      ],
+      { isRunning: false },
+    );
+    expect(turn && shape(turn)).toMatchInlineSnapshot(`
+      [
+        "activity: Making x1",
+        "text: Here is the sheet.",
+        "activity: Printing x1",
+        "note",
+        "text: It printed.",
       ]
     `);
   });
@@ -250,12 +306,7 @@ describe("turnsOf", () => {
     [
       "a name the next field has begun after",
       { activity: "Connecting Linear", explanation: "Show" },
-      ["activity: Setting up Linear x1", "activity: Connecting Linear x1"],
-    ],
-    [
-      "a whole name that starts the open one's",
-      { activity: "Setting up", explanation: "Show" },
-      ["activity: Setting up Linear x1", "activity: Setting up x1"],
+      ["activity: Connecting Linear x2"],
     ],
   ])("names a row for a call still arriving with %s", (_, input, rows) => {
     const [turn] = turnsOf(
@@ -527,7 +578,7 @@ describe("turnsOf", () => {
       { isRunning: false },
     );
     const folded = turn?.rows.map((row) => turn.foldedRowIds.has(row.id));
-    expect(folded).toEqual([false, true, true, true, false]);
+    expect(folded).toEqual([false, true, false]);
     expect(turn?.foldLineAt).toBe(turn?.rows[1]?.id);
   });
 
@@ -1296,7 +1347,7 @@ describe("the work card", () => {
 
   it.each([
     ["under the reply", "after", 1],
-    ["between the last step and the reply", "before", 0],
+    ["between the last step and the reply", "before", 1],
   ] as const)(
     "with a note %s, %s the reply, folds %i row(s)",
     (_name, where, folded) => {

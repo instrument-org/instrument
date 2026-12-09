@@ -33,7 +33,6 @@ import { AssistantMessage } from "../assistant-message";
 import { AssistantMessagesFooter } from "../assistant-messages-footer";
 import { SentFileChips } from "../sent-file-chips";
 import { PickedFilesLine } from "./picked-files-line";
-import { SessionMarkdown } from "../session-markdown";
 import { ChatSeparatorRow } from "../chat-separator";
 import { ModelChangeNote } from "../model-change-note";
 import { InstructionsChangesNote } from "../instructions-changes-note";
@@ -62,6 +61,7 @@ import {
   ActivityRowView,
   Badges,
   FoldedActivityView,
+  FoldedWords,
   MidDot,
   RowLine,
   StepDetail,
@@ -847,28 +847,6 @@ function WorkedRow({
         </AnimatePresence>
       </RowLine>
     </motion.div>
-  );
-}
-
-/**
- * What the agent said between steps, in an opened Worked row: at a step
- * label's size and from its edge, a shade stronger than a label, so the fold
- * reads as one list rather than replies between its rows.
- */
-function FoldedWords({
-  chatId,
-  part,
-}: {
-  chatId: ChatId;
-  part: SessionMessagePart.TextPart;
-}) {
-  return (
-    <SessionMarkdown
-      assetVersion={part.metadata.id}
-      chatId={chatId}
-      className="w-full py-1 pl-7 leading-5 opacity-80"
-      markdown={part.text}
-    />
   );
 }
 

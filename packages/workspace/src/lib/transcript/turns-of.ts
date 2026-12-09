@@ -22,7 +22,11 @@ export interface TurnStep extends StepPart {
   facts?: SessionMessageDataPart.StepFactsDataPart;
 }
 
-/** A run of tool calls one activity names, in the order they ran. */
+/**
+ * A run of tool calls with nothing but the agent's words between them, in the
+ * order they ran. Words followed by more calls are said inside it, so a long
+ * turn draws one line per run rather than one per call and line said.
+ */
 export interface ActivityRow {
   /** The apps its calls reached, in the order they first did. */
   apps: string[];
@@ -36,7 +40,9 @@ export interface ActivityRow {
   sites: string[];
   startedAt: Date;
   steps: TurnStep[];
-  /** What the agent called it; absent on a run it did not name. */
+  /** The words said between its calls, each before the call at `before`, an index into `steps`. */
+  said: { before: number; part: SessionMessagePart.TextPart }[];
+  /** What the agent called its newest named call; absent on a run it did not name. */
   title?: string;
 }
 
@@ -670,9 +676,34 @@ function rowsOf(
   // second copy is the same words twice.
   let lastSaid: string | undefined;
 
-  const stepInto = (step: StepPart) => {
-    if (joinsActivity(open, step)) {
-      if (open.title === undefined && step.activity !== undefined) {
+  // The activity the words at the end of `rows` were said after: the next
+  // call takes them into it, and the call joins it.
+  let saidAfter: ActivityRow | undefined;
+
+  const stepInto = (step: StepPart, { endsRun }: { endsRun: boolean }) => {
+    const at = saidAfter ? rows.indexOf(saidAfter) : -1;
+    const words = rows.slice(at + 1);
+    // Words stay in view while the call after them goes on, so they are
+    // written out before they move into the row.
+    const isOver =
+      step.status !== "queued" &&
+      step.status !== "running" &&
+      step.status !== "writing";
+    if (
+      saidAfter &&
+      isOver &&
+      !endsRun &&
+      words.every((row) => row.kind === "text")
+    ) {
+      rows.splice(at + 1);
+      for (const row of words) {
+        saidAfter.said.push({ before: saidAfter.steps.length, part: row.part });
+      }
+      open = saidAfter;
+    }
+    saidAfter = undefined;
+    if (open) {
+      if (step.activity !== undefined) {
         open.title = step.activity;
       }
     } else {
@@ -687,6 +718,7 @@ function rowsOf(
       // A wake. What it says is the app's, and what comes of it is the reply,
       // which may well be the same words as before it.
       open = undefined;
+      saidAfter = undefined;
       lastSaid = undefined;
       for (const part of message.parts) {
         if (isDataRow(part) && drawsNote(part)) {
@@ -720,6 +752,7 @@ function rowsOf(
           continue;
         }
         lastSaid = part.text.trim();
+        saidAfter = open ?? saidAfter;
         open = undefined;
         rows.push({ id: kept.metadata.id, kind: "text", part: kept });
       } else if (isStepPart(part)) {
@@ -741,7 +774,13 @@ function rowsOf(
             part.status === "running" ||
             part.status === "writing");
         if (started.length === 0 && sent.length === 0 && !pending) {
-          stepInto(part);
+          stepInto(part, {
+            endsRun: endsRun(part, message, {
+              isLive,
+              isLastMessage,
+              next,
+            }),
+          });
           continue;
         }
         // A task's card stands for the call that started it or sent it work,
@@ -852,18 +891,29 @@ function endedOnClosedCall(
 }
 
 /**
- * Whether a step belongs to the open activity: it says nothing of its own
- * (a name still being written says nothing yet), or it says the same.
+ * Whether the agent's run stopped on this call: nothing follows it in its
+ * message, and a wake comes next or the turn is over. Such a call raised
+ * something to wait on (a card, a print), so the words before it are the
+ * reply to it rather than a line along the way.
  */
-function joinsActivity(
-  open: ActivityRow | undefined,
+function endsRun(
   step: StepPart,
-): open is ActivityRow {
-  if (!open) {
+  message: TranscriptMessage,
+  {
+    isLastMessage,
+    isLive,
+    next,
+  }: {
+    isLastMessage: boolean;
+    isLive: boolean;
+    next: TranscriptMessage | undefined;
+  },
+): boolean {
+  const after = message.parts.slice(message.parts.indexOf(step) + 1);
+  if (after.some((part) => part.type === "text" || isStepPart(part))) {
     return false;
   }
-  const { activity } = step;
-  return activity === undefined || activity === open.title;
+  return next?.role === "user" || (isLastMessage && !isLive);
 }
 
 function isThought(step: StepPart): boolean {
@@ -876,6 +926,7 @@ function newActivity(step: StepPart): ActivityRow {
     counts: [],
     id: step.metadata.id,
     kind: "activity",
+    said: [],
     sites: [],
     startedAt: step.metadata.startedAt ?? step.metadata.createdAt,
     steps: [],
@@ -1154,7 +1205,7 @@ function foldedRows(
     row.kind === "text" || drawsNothing(row);
   const isSettled = (row: TurnRow) =>
     readsAsWords(row) ||
-    isAnswerNote(row) ||
+    isFoldableNote(row) ||
     (row.kind === "ask" && !row.isOpen) ||
     // A blocked step is there to read, never folded away.
     (row.kind === "activity" &&
@@ -1165,7 +1216,9 @@ function foldedRows(
       .slice(0, firstWork)
       .every((row) => readsAsWords(row) || isSwitchNote(row)) ||
     !work.every(isSettled) ||
-    !rows.slice(lastWork + 1).every(readsAsWords)
+    !rows
+      .slice(lastWork + 1)
+      .every((row) => readsAsWords(row) || isFoldableNote(row))
   ) {
     return none;
   }
@@ -1184,6 +1237,16 @@ function isAnswerNote(row: TurnRow): boolean {
     (row.part.type === "data-permissionAnswer" ||
       row.part.type === "data-pageTakeover")
   );
+}
+
+/**
+ * A note saying what the work did, which neither keeps the turn open nor
+ * stays out of its fold. A print's answer is the exception: it follows the
+ * card the reply put up, so the reply stands above it rather than folding
+ * with the work.
+ */
+function isFoldableNote(row: TurnRow): boolean {
+  return row.kind === "note" && row.part.type !== "data-printAnswer";
 }
 
 /** A switch of model, which stays in view above the work it starts. */

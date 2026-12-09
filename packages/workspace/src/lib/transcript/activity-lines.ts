@@ -89,22 +89,51 @@ export function activityLine(row: ActivityRow): string {
   return row.title ?? (last ? stepLine(last) : "Thought");
 }
 
+/** A line of an opened activity: one of its calls, or words said between them. */
+export type ActivityLine =
+  | { kind: "call"; label: string; step: TurnStep }
+  | { kind: "words"; part: ActivityRow["said"][number]["part"] };
+
 /**
- * An activity in an opened Worked row: its name as a heading over its calls'
- * lines. A run the agent didn't name has no heading, since it would only
- * repeat its call, and a named activity of one call is that call's row under
- * the activity's name, with no heading over it.
+ * An activity opened: its calls' lines in the order they ran, with the words
+ * said between them. A run under one name takes that name as a heading over
+ * its calls' own lines, and a named activity of one call is that call's row
+ * under the name, with no heading over it. A run of calls named differently
+ * has no heading, and each call keeps the name the agent gave it.
  */
 export function foldedActivityLines(row: ActivityRow): {
-  calls: { label: string; step: TurnStep }[];
   heading?: string;
+  lines: ActivityLine[];
 } {
+  const names = new Set(
+    row.steps.flatMap((step) =>
+      step.activity === undefined ? [] : [step.activity],
+    ),
+  );
   const [onlyStep] = row.steps;
-  if (row.title && onlyStep && row.steps.length === 1) {
-    return { calls: [{ label: row.title, step: onlyStep }] };
+  const isOneName = names.size <= 1;
+  const calls: ActivityLine[] = row.steps.map((step) => ({
+    kind: "call",
+    label:
+      row.title && onlyStep && row.steps.length === 1
+        ? row.title
+        : isOneName
+          ? stepLine(step)
+          : (step.activity ?? stepLine(step)),
+    step,
+  }));
+  const lines: ActivityLine[] = [];
+  for (const [index, call] of calls.entries()) {
+    for (const said of row.said) {
+      if (said.before === index) {
+        lines.push({ kind: "words", part: said.part });
+      }
+    }
+    lines.push(call);
   }
-  const calls = row.steps.map((step) => ({ label: stepLine(step), step }));
-  return row.title ? { calls, heading: row.title } : { calls };
+  const hasHeading =
+    row.title !== undefined && isOneName && row.steps.length > 1;
+  return hasHeading ? { heading: row.title, lines } : { lines };
 }
 
 /** Every line an activity draws, folded in a Worked row or as its own line. */
@@ -116,9 +145,11 @@ export function activityWords(
   if (!inFold) {
     return [activityLine(row), counts];
   }
-  const { calls, heading } = foldedActivityLines(row);
+  const { heading, lines } = foldedActivityLines(row);
   return [
     ...(heading === undefined ? [] : [heading, counts]),
-    ...calls.map((call) => call.label),
+    ...lines.map((line) =>
+      line.kind === "call" ? line.label : line.part.text,
+    ),
   ];
 }

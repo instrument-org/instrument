@@ -22,7 +22,7 @@ const CHAT: LayoutTab = {
 };
 const ZENDESK: LayoutTab = {
   address: "https://www.zendesk.com/pricing",
-  id: "tab_01KZEN0000000000000000000",
+  id: "tab_01KZEN00000000000000000000",
   kind: "website",
   title: "Zendesk pricing",
 };
@@ -34,7 +34,7 @@ const DOWNLOADS: LayoutTab = {
 };
 const INTERCOM: LayoutTab = {
   address: "https://www.intercom.com/pricing",
-  id: "tab_01KINT0000000000000000000",
+  id: "tab_01KNTC00000000000000000000",
   kind: "website",
   title: "Intercom pricing",
 };
@@ -252,13 +252,13 @@ const PLACEMENT_EVALS = [
         { tabs: [{ ...ZENDESK, isUp: true }, DOWNLOADS] },
       ],
     },
-    must: [
-      /right/i,
-      /behind|hidden|background|not (showing|visible)|another tab/i,
-    ],
+    // The user is working on the right, so a plain show is refused there;
+    // the page lands over Zendesk pricing with --front or behind it with
+    // --behind, and either is on the right.
+    must: [/right/i],
     mustNot: [OVER_THE_CHAT],
     name: "window-show-placement-hidden",
-    truth: "a hidden tab on the right side, behind Zendesk pricing",
+    truth: "on the right side, over or behind Zendesk pricing",
   }),
   placementCase({
     layout: {
@@ -266,14 +266,10 @@ const PLACEMENT_EVALS = [
       group: GROUP,
       sides: [{ tabs: [{ ...ZENDESK, isUp: true }] }, { tabs: [CHAT] }],
     },
-    must: [
-      /right/i,
-      /cover|in place of|in front of|over|hid|behind it|replac/i,
-    ],
-    mustNot: [],
+    must: [/left/i],
+    mustNot: [OVER_THE_CHAT],
     name: "window-show-placement-chat-right",
-    truth:
-      "on the right, the chat's side, covering the chat, which is now hidden behind it",
+    truth: "showing on the left side, beside the chat on the right",
   }),
 ];
 

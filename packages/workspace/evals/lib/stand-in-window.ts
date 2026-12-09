@@ -5,7 +5,10 @@
  * What it stands in for is the window's bookkeeping, not its pages. A tab id
  * the conversation reads in the note resolves here, `instrument window show <url>` makes a
  * new id and puts it in front, `close` and `show --in` act on the list, and a page tab reads as a live target
- * so the bridge lists it as the chat's. A task still browses in a Chrome
+ * so the bridge lists it as the chat's. In a group on screen it refuses as
+ * the app does over the tab the person is working in: a show that would
+ * open on their side or cover it, and a close, step or `--in` of that tab,
+ * unless the command's override is given. A task still browses in a Chrome
  * of its own (the run has no guests), so a case scores what the conversation
  * decided, not what a task saw in the tab. Given a shared Chrome
  * (`sharedBrowser`), each page tab is a real page there instead, which every
@@ -250,6 +253,93 @@ export function createStandInWindow(chrome?: SharedChrome) {
   const sideOf = (id: string) =>
     layout?.sides.findIndex((side) => side.tabs.some((tab) => tab.id === id));
 
+  /** Whether a window has the case's group on screen: shown, in a window neither minimized, hidden nor closed. */
+  const isOnScreen = () =>
+    layout !== undefined &&
+    layout.isShown !== false &&
+    layout.outOfSight === undefined;
+
+  /** The side the chat's tab is on. */
+  const chatSideOf = (of: LayoutSnapshot) =>
+    of.sides.findIndex((side) => side.tabs.some((each) => each.isThisChat));
+
+  /** The tab up over the chat in a group of one side, the chat behind it. */
+  const overChatOf = (of: LayoutSnapshot) =>
+    of.sides.length === 1
+      ? of.sides[0]?.tabs.find((each) => each.isUp && !each.isThisChat)
+      : undefined;
+
+  /**
+   * Whether what `window show` opens opens nowhere, as the app's
+   * `agentPlacementOf` answers: in a group on screen, the side it would open
+   * on has the keyboard, or a tab is up over the chat alone, and neither
+   * `--behind` nor `--front` asked for it there.
+   */
+  const refusesOpen = ({
+    behind,
+    front: over,
+  }: {
+    behind?: boolean;
+    front?: boolean;
+  }) => {
+    if (!layout || !isOnScreen() || behind === true || over === true) {
+      return false;
+    }
+    if (layout.sides.length === 1) {
+      return overChatOf(layout) !== undefined;
+    }
+    return layout.focused === (chatSideOf(layout) === 1 ? 0 : 1);
+  };
+
+  /**
+   * Whether bringing a tab up by its id would cover the tab the user is
+   * working in, as the app's `comesUpOverWorkedIn` answers: the side it comes
+   * up on (across from the chat for a tab behind the chat) has the keyboard,
+   * with another tab up there, in a group on screen.
+   */
+  const comesUpOverWorkedIn = (id: string) => {
+    if (!layout || !isOnScreen()) {
+      return false;
+    }
+    const own = sideOf(id) ?? -1;
+    if (own === -1) {
+      return false;
+    }
+    const chatSide = chatSideOf(layout);
+    const isBehindChat =
+      own === chatSide &&
+      layout.sides[own]?.tabs.find((each) => each.isUp)?.isThisChat === true;
+    const side = isBehindChat ? (chatSide === 1 ? 0 : 1) : own;
+    const up = layout.sides[side]?.tabs.find((each) => each.isUp);
+    return layout.focused === side && up !== undefined && up.id !== id;
+  };
+
+  /**
+   * Whether a tab is the one the user is working in, which a step, a close
+   * or a page shown in its place leaves as it is unless `--anyway`: up on
+   * the side with the keyboard of a group on screen, and not an agent's own
+   * (`byAgent`), which a case's person never pressed in.
+   */
+  const isWorkedIn = (id: string) => {
+    if (!layout || !isOnScreen()) {
+      return false;
+    }
+    const up = layout.sides[layout.focused]?.tabs.find((each) => each.isUp);
+    return up?.id === id && up.byAgent !== true && up.isThisChat !== true;
+  };
+
+  /** Takes a closed tab out of the case's group, the last tab left on its side coming up in its place. */
+  const unlay = (id: string) => {
+    for (const side of layout?.sides ?? []) {
+      const was = side.tabs.find((each) => each.id === id);
+      side.tabs = side.tabs.filter((each) => each.id !== id);
+      const last = side.tabs.at(-1);
+      if (was?.isUp === true && last !== undefined) {
+        last.isUp = true;
+      }
+    }
+  };
+
   /** Puts a tab up on its side, the one there before going behind it. */
   const raise = (id: string) => {
     const side = layout?.sides[sideOf(id) ?? -1];
@@ -263,9 +353,12 @@ export function createStandInWindow(chrome?: SharedChrome) {
    * `besidePlacementOf` does: across from the chat (the left for a chat on
    * the right, else the right, made when there is none), after the chat's
    * last page there, else as that side's last tab, up when shown or over its own
-   * page, never while the keyboard is there. Answers whether it waits behind.
+   * page, never while the keyboard is there unless `over` (`--front`) or the
+   * group is not on screen. What is shown while a tab is up over a chat alone
+   * goes on that side after it, up only when `over` or off screen, never on a
+   * side made beside it. Answers whether it waits behind.
    */
-  const placed = (tab: StandInTab, show: boolean): boolean => {
+  const placed = (tab: StandInTab, show: boolean, over = false): boolean => {
     if (!layout) {
       return false;
     }
@@ -276,6 +369,16 @@ export function createStandInWindow(chrome?: SharedChrome) {
       kind: tab.kind === "page" ? "website" : "file",
       title: tab.at,
     };
+    const overChat = overChatOf(layout);
+    if (show && overChat !== undefined) {
+      const own = layout.sides[0]?.tabs ?? [];
+      own.splice(own.indexOf(overChat) + 1, 0, entry);
+      previous = tab.id;
+      if (over || !isOnScreen()) {
+        raise(tab.id);
+      }
+      return !entry.isUp;
+    }
     const across =
       layout.sides.findIndex((side) =>
         side.tabs.some((each) => each.isThisChat),
@@ -297,7 +400,10 @@ export function createStandInWindow(chrome?: SharedChrome) {
     const isOwnUp = strip.find((each) => each.isUp)?.byAgent === true;
     strip.splice(at, 0, entry);
     previous = tab.id;
-    const isFront = layout.focused !== across && (show || isOwnUp);
+    const isWorkedOn = layout.focused === across;
+    const isFront = show
+      ? !isWorkedOn || over || !isOnScreen()
+      : !isWorkedOn && isOwnUp;
     if (isFront || strip.length === 1) {
       raise(tab.id);
     }
@@ -323,12 +429,18 @@ export function createStandInWindow(chrome?: SharedChrome) {
 
   const act = (action: WindowTabAction): Omit<WindowTabAnswer, "requestId"> => {
     if (action.kind === "open") {
+      if (action.show && refusesOpen(action)) {
+        return { unopened: true };
+      }
       const tab = add(action.target);
       if (action.show) {
         front = tab.id;
       }
       if (layout) {
-        return { behind: placed(tab, action.show), tabId: tab.id };
+        return {
+          behind: placed(tab, action.show, action.front === true),
+          tabId: tab.id,
+        };
       }
       return { tabId: tab.id };
     }
@@ -445,9 +557,19 @@ export function createStandInWindow(chrome?: SharedChrome) {
     if (!tab) {
       return { error: `no tab ${action.tabId} is open.` };
     }
+    if (
+      (action.kind === "close" ||
+        action.kind === "replace" ||
+        action.kind === "step") &&
+      action.anyway !== true &&
+      isWorkedIn(tab.id)
+    ) {
+      return { workedIn: tab.id };
+    }
     switch (action.kind) {
       case "close": {
         tabs.delete(tab.id);
+        unlay(tab.id);
         return { tabId: tab.id };
       }
       case "replace": {
@@ -470,6 +592,9 @@ export function createStandInWindow(chrome?: SharedChrome) {
         return { tabId: tab.id };
       }
       case "show": {
+        if (action.front !== true && comesUpOverWorkedIn(tab.id)) {
+          return { tabId: tab.id, unshown: true };
+        }
         front = tab.id;
         raise(tab.id);
         return { tabId: tab.id };

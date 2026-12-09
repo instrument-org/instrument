@@ -702,7 +702,7 @@ export class Window {
         }
         const side = action.s % 2 === 1 ? 1 : 0;
         const was = this.seeOne(group);
-        const blanks = layout.sides[side]?.tabs.some(isBlankNewTab);
+        const blanks = layout.sides[side]?.tabs.every(isBlankNewTab);
         if (action.t === "sideReopen" && blanks) {
           return undefined;
         }
@@ -731,7 +731,7 @@ export class Window {
           return undefined;
         }
         const was = this.seeOne(group);
-        const blanks = tabsIn(this.state, group).some(isBlankNewTab);
+        const blanks = tabsIn(this.state, group).every(isBlankNewTab);
         this.closeGroup(group);
         if (action.t === "closeGroup") {
           return { label: `Close group ${group}`, touched: [group] };

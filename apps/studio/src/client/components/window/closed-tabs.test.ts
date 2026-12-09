@@ -4,6 +4,7 @@ import { TabIdSchema } from "@/shared/tabs";
 import { describe, expect, it } from "vitest";
 
 import {
+  keptOf,
   reopeningOf,
   sidebarPlaceOf,
   withGroupClosed,
@@ -14,9 +15,11 @@ import {
   closeTab,
   groupLayoutOf,
   reopenSide,
+  restoreGroup,
   reopenTab,
   type WindowTabs,
 } from "./tab-model";
+import { newChatHref } from "./window-href";
 
 const G = "group";
 const page = (id: string, side?: 1): WindowTab => ({
@@ -87,6 +90,50 @@ describe("a tab closed and reopened", () => {
 });
 
 describe("a tab group closed and reopened", () => {
+  const newTab = (id: string, side?: 1): WindowTab => ({
+    group: G,
+    href: newChatHref(),
+    id,
+    kind: "screen",
+    ...(side === undefined ? {} : { side }),
+  });
+
+  it("brings back a split whose other side is a new tab", () => {
+    const state: WindowTabs = {
+      activeByGroup: { [G]: "apple" },
+      besideByGroup: { [G]: "blank" },
+      tabs: [newTab("blank"), page("apple", 1)],
+    };
+    const kept = keptOf(state.tabs);
+    const closed = withGroupClosed(
+      emptyTabsModel(),
+      groupLayoutOf(state, G),
+      kept,
+      { id: TabIdSchema.parse("closed"), pathname: "/" },
+    );
+    const entry = closed.recentlyClosed[0];
+    const reopening =
+      entry &&
+      reopeningOf(entry, { again: (each) => each, isOpen: () => false });
+    if (reopening?.kind !== "group") {
+      throw new Error("not a group");
+    }
+    expect(
+      shape(
+        restoreGroup(
+          { activeByGroup: {}, tabs: [] },
+          G,
+          reopening.tabs,
+          reopening.ups,
+        ),
+      ),
+    ).toEqual(["*blank", "*apple"]);
+  });
+
+  it("keeps nothing of a group of new tabs alone", () => {
+    expect(keptOf([newTab("blank"), newTab("other", 1)])).toEqual([]);
+  });
+
   /** The sidebar list after `group` closes, `between` happens, and it comes back as `again`. */
   function listedAfterReopen(
     listed: string[],

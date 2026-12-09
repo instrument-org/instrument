@@ -35,15 +35,20 @@ interface EntryPlace {
   sidebarPlace?: ClosedEntry["sidebarPlace"];
 }
 
-/** Tabs as a close keeps them, each by `asClosed`, the blank ones left out. */
+/**
+ * Tabs as a close keeps them, each by `asClosed`: none when every one is a
+ * blank new tab, and otherwise the blank ones too, so a split whose one side
+ * is a new tab comes back as the split it was.
+ */
 export function keptOf(
   tabs: readonly WindowTab[],
   asClosed: (tab: WindowTab) => undefined | WindowTab = (tab) => tab,
 ): WindowTab[] {
-  return tabs.flatMap((tab) => {
+  const kept = tabs.flatMap((tab) => {
     const closed = asClosed(tab);
-    return closed && !isBlankNewTab(closed) ? [closed] : [];
+    return closed ? [closed] : [];
   });
+  return kept.every(isBlankNewTab) ? [] : kept;
 }
 
 /**

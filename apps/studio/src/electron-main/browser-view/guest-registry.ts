@@ -119,6 +119,11 @@ export interface GuestRecord {
   pressedAt?: { at: number; x: number; y: number };
   readonly role: GuestRole;
   /**
+   * When an agent's CDP command last drove a click, tap or key press into
+   * this contents, by `Date.now()`, or 0 if never (`noteAgentInput`).
+   */
+  agentInputAt: number;
+  /**
    * When a person last clicked, tapped or pressed a key in this contents, by
    * `Date.now()`, or 0 if never. Input an agent's CDP command dispatches is
    * not counted; see `noteUserInput` in `external-app-links.ts`.
@@ -202,6 +207,7 @@ export function createGuestRegistry() {
     const { id } = contents;
     const record: GuestRecord = {
       committed: false,
+      agentInputAt: 0,
       contents,
       documentStartedAt: 0,
       edit: null,

@@ -26,7 +26,7 @@ The page guest preload (`page-editor-guest/guide.ts`) asks main at document star
 - `changedAt()` answers when the guide's progress last changed on any computer, in milliseconds since the epoch, or null before it ever did, so a page can say when it was last used.
 - `id` is the guide's id.
 
-Every call goes to main over `guide:call` (`electron-main/browser-view/page-guides.ts`), which reads it through `guideCallOf` and decides it. Nothing a guide does is sent without the person, so a guide asks for no permission. Writing a request, marking a step, starting over or undoing it takes a press of the person's in the page within the two seconds before it, so a page can do nothing on load, or a chat at work in the guide's tab (`chatWorkingIn`), so the agent that wrote a guide can try it. Reading the steps needs neither.
+Every call goes to main over `guide:call` (`electron-main/browser-view/page-guides.ts`), which reads it through `guideCallOf` and decides it. Nothing a guide does is sent without the person, so a guide asks for no permission. Writing a request, marking a step, starting over or undoing it takes a press in the page within the two seconds before it, so a page can do nothing on load: the person's, or one an agent's command drove into the page (`noteAgentInput`, which the person's press leaves out) while its chat is at work in the guide's tab (`chatWorkingIn`), so the agent that wrote a guide can try it. A chat at work in the tab alone lets nothing through: the page's own script calling on load, mid-turn, gets null. Reading the steps needs neither.
 
 A link in a guide is an ordinary link: main keeps the guide in its tab (`keepInItsTab`) and opens the web page or file beside it.
 

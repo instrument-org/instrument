@@ -229,6 +229,7 @@ function recordOf(
     throw new Error("entry has no guest bound");
   }
   return {
+    agentInputAt: 0,
     committed,
     contents,
     documentStartedAt: 0,

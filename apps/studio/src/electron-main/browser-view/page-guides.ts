@@ -61,6 +61,10 @@ export function writeGuidesAs(device: DeviceId) {
 /** A press of the person's in the page within this long is theirs, so a call it makes is theirs too. */
 const PERSON_PRESSED_MS = 2000;
 
+/** Whether a press at `at` is recent enough for a call it makes to be the presser's. */
+const isRecent = (at: number | undefined) =>
+  at !== undefined && Date.now() - at < PERSON_PRESSED_MS;
+
 /** How long a request the window wrote into a box has to reach the drafts before its step hears it was not written. */
 const REQUEST_WRITTEN_MS = 5000;
 
@@ -114,15 +118,18 @@ const digestOf = (text: string) =>
  * request into a chat's box and sends nothing, so a guide needs no leave
  * from the person: what it asks for is theirs to read, change and send.
  * Writing a request or marking a step takes a press of theirs in the page
- * just before, or a chat at work in the guide's tab, whose agent is trying
- * it.
+ * just before, or one an agent's command drove into it while its chat is
+ * at work in the guide's tab, trying it.
  */
 export function serveGuides({
+  agentUsedAt,
   drafts,
   entryOf,
   personUsedAt,
   windows,
 }: {
+  /** When an agent's command last drove a press into a guest's page (`noteAgentInput`). */
+  agentUsedAt: (guestId: number) => number | undefined;
   drafts: GuideDrafts;
   entryOf: (guestId: number) => BrowserEntry | undefined;
   personUsedAt: (guestId: number) => number | undefined;
@@ -376,10 +383,11 @@ export function serveGuides({
     }
     // Read before anything is waited for: a press is the person's only for
     // a moment, and a slow read must not outlast it.
-    const pressed = personUsedAt(guest.id);
-    const byPerson =
-      pressed !== undefined && Date.now() - pressed < PERSON_PRESSED_MS;
-    const byAgent = !byPerson && chatWorkingIn(entry.targetId) !== undefined;
+    const byPerson = isRecent(personUsedAt(guest.id));
+    const byAgent =
+      !byPerson &&
+      isRecent(agentUsedAt(guest.id)) &&
+      chatWorkingIn(entry.targetId) !== undefined;
     if (call.op === "steps") {
       return stepsOfGuide(guide.id);
     }

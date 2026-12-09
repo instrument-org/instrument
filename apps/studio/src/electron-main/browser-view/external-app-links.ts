@@ -50,6 +50,24 @@ export function noteUserInput(
   return false;
 }
 
+/**
+ * Records a click, tap or key press an agent's CDP command drove into a
+ * guest (`byAgent`), which `noteUserInput` leaves out: a guide takes it as
+ * the agent pressing its button. Returns whether it counted it.
+ */
+export function noteAgentInput(
+  record: Pick<GuestRecord, "agentInputAt"> | undefined,
+  type: InputEvent["type"],
+  byAgent: boolean,
+  now = Date.now(),
+): boolean {
+  if (record && byAgent && ACTIVATING_INPUT.has(type)) {
+    record.agentInputAt = now;
+    return true;
+  }
+  return false;
+}
+
 // When a person last clicked, tapped or pressed a key in each app window's
 // own page, by its webContents id.
 const inputAtByWindow = new Map<number, number>();

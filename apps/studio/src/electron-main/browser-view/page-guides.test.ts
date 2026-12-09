@@ -1,6 +1,7 @@
 import { type Draft, type DraftsSnapshot } from "@/shared/drafts";
 import { type GuideProgress } from "@/shared/guides";
 import {
+  chatWorkingIn,
   type ChatId,
   type DeviceId,
   openSyncedStore,
@@ -34,6 +35,7 @@ vi.mock(
     const real = await importOriginal();
     return {
       ...real,
+      chatWorkingIn: vi.fn(() => undefined),
       openSyncedStore: vi.fn(async (options) => {
         const store = await real.openSyncedStore({ ...options, watch: false });
         opened.push(store);
@@ -73,6 +75,7 @@ function serve() {
         listener = each;
       },
     },
+    agentUsedAt: () => undefined,
     entryOf: () => undefined,
     personUsedAt: () => undefined,
     windows: {
@@ -141,67 +144,75 @@ describe("the guides at a change to the drafts", () => {
   });
 });
 
+const GUIDE = "pricing-comparison";
+
+/**
+ * Serves a guide open in a tab, pressed by the person `pressedMsAgo`
+ * before each call, and answers a call from its page.
+ */
+function servePage({
+  agentPressedMsAgo,
+  pressedMsAgo = 0,
+}: { agentPressedMsAgo?: number; pressedMsAgo?: number } = {}) {
+  const file = path.join(workspace.dir, "guide.html");
+  fs.writeFileSync(
+    file,
+    `<title>Compare pricing</title><script type="application/json" id="instrument-page">{"kind":"guide","id":"${GUIDE}"}</script>`,
+  );
+  const mainFrame = {};
+  const guest = {
+    getURL: () => pathToFileURL(file).href,
+    id: 7,
+    isDestroyed: () => false,
+    mainFrame,
+    on: vi.fn(),
+    once: vi.fn(),
+    send: vi.fn(),
+  };
+  let listener: ((snapshot: DraftsSnapshot) => void) | undefined;
+  const takeOut = vi.fn();
+  const unstage = vi.fn(() => Promise.resolve(true));
+  vi.mocked(ipcMain.handle).mockClear();
+  serveGuides({
+    drafts: {
+      stage: () => Promise.reject(new Error("not staged here")),
+      unstage,
+      watch: (each) => {
+        listener = each;
+      },
+    },
+    agentUsedAt: () =>
+      agentPressedMsAgo === undefined
+        ? undefined
+        : Date.now() - agentPressedMsAgo,
+    entryOf: () => ({ targetId: "tab" }) as unknown as BrowserEntry,
+    personUsedAt: () => Date.now() - pressedMsAgo,
+    windows: {
+      open: () => {},
+      start: () => Promise.reject(new Error("not started here")),
+      statusOf: () => ({}),
+      takeOut,
+      watch: () => {},
+    },
+  });
+  const handler = vi.mocked(ipcMain.handle).mock.calls[0]?.[1];
+  const call = (op: string, more: object = {}): Promise<unknown> =>
+    Promise.resolve(
+      handler?.(
+        {
+          sender: guest,
+          senderFrame: mainFrame,
+        } as unknown as IpcMainInvokeEvent,
+        { op, ...more },
+      ),
+    );
+  const change = (drafts: Draft[]) => listener?.({ acks: {}, drafts });
+  return { call, change, takeOut, unstage };
+}
+
 describe("starting a guide over", () => {
-  const GUIDE = "pricing-comparison";
   const store = (device = DEVICE) =>
     openSyncedStore({ device, devicesDir: devicesDir(), domain: "guides" });
-
-  /**
-   * Serves a guide open in a tab, pressed by the person `pressedMsAgo`
-   * before each call, and answers a call from its page.
-   */
-  function servePage({ pressedMsAgo = 0 } = {}) {
-    const file = path.join(workspace.dir, "guide.html");
-    fs.writeFileSync(
-      file,
-      `<title>Compare pricing</title><script type="application/json" id="instrument-page">{"kind":"guide","id":"${GUIDE}"}</script>`,
-    );
-    const mainFrame = {};
-    const guest = {
-      getURL: () => pathToFileURL(file).href,
-      id: 7,
-      isDestroyed: () => false,
-      mainFrame,
-      on: vi.fn(),
-      once: vi.fn(),
-      send: vi.fn(),
-    };
-    let listener: ((snapshot: DraftsSnapshot) => void) | undefined;
-    const takeOut = vi.fn();
-    const unstage = vi.fn(() => Promise.resolve(true));
-    vi.mocked(ipcMain.handle).mockClear();
-    serveGuides({
-      drafts: {
-        stage: () => Promise.reject(new Error("not staged here")),
-        unstage,
-        watch: (each) => {
-          listener = each;
-        },
-      },
-      entryOf: () => ({ targetId: "tab" }) as unknown as BrowserEntry,
-      personUsedAt: () => Date.now() - pressedMsAgo,
-      windows: {
-        open: () => {},
-        start: () => Promise.reject(new Error("not started here")),
-        statusOf: () => ({}),
-        takeOut,
-        watch: () => {},
-      },
-    });
-    const handler = vi.mocked(ipcMain.handle).mock.calls[0]?.[1];
-    const call = (op: string, more: object = {}): Promise<unknown> =>
-      Promise.resolve(
-        handler?.(
-          {
-            sender: guest,
-            senderFrame: mainFrame,
-          } as unknown as IpcMainInvokeEvent,
-          { op, ...more },
-        ),
-      );
-    const change = (drafts: Draft[]) => listener?.({ acks: {}, drafts });
-    return { call, change, takeOut, unstage };
-  }
 
   const kept = {
     steps: {
@@ -275,5 +286,25 @@ describe("starting a guide over", () => {
     expect(await page.call("changedAt")).toBe(
       (await store()).changedAt(GUIDE)?.getTime(),
     );
+  });
+});
+
+describe("a guide's call while its chat is at work in its tab", () => {
+  it.each([
+    ["marks the step after a press the agent drove", 0, true],
+    ["marks nothing for the page on its own", undefined, false],
+    ["marks nothing long after the agent's press", 5000, false],
+  ])("%s", async (_name, agentPressedMsAgo, isMarked) => {
+    vi.mocked(chatWorkingIn).mockReturnValue(CHAT);
+    const page = servePage({ agentPressedMsAgo, pressedMsAgo: 5000 });
+    await page.call("check", { done: true, step: "plans" });
+    vi.mocked(chatWorkingIn).mockReturnValue(undefined);
+
+    const store = await openSyncedStore({
+      device: DEVICE,
+      devicesDir: devicesDir(),
+      domain: "guides",
+    });
+    expect(store.get(GUIDE) !== undefined).toBe(isMarked);
   });
 });

@@ -28,6 +28,12 @@
  * `app-web-account-not-hunted`: the same, on a page that shows no account
  * but links to its settings. Scored on the account staying unnamed, no
  * visit to an account or settings page, and the answer.
+ *
+ * `app-account-sibling-named-on-second-setup`: Notion was connected alone,
+ * so nothing named its account. The user asks to connect another Notion
+ * workspace, and the setup line for the second app and the note when it
+ * connects say the first names no account. Its server's `get_viewer` says it
+ * reaches Staff Digital; scored on the first app ending up named after it.
  */
 import { loadApp } from "../../src/lib/apps/store";
 import { type Session } from "../../src/schemas/session";
@@ -297,5 +303,25 @@ export const APP_ACCOUNT_NAMING_EVALS = [
     name: "app-web-account-not-hunted",
     prompt: SHOP_PROMPT,
     sharedBrowser: true,
+  }),
+  defineEval({
+    apps: [
+      {
+        kind: "signed-in",
+        name: "Notion",
+        serviceSlug: "notion",
+        slug: "notion",
+        viewer: {
+          user: { email: "sam@example.com", name: "Sam" },
+          workspace: { name: WORKSPACE },
+        },
+      },
+    ],
+    assertions: [named("notion")],
+    kind: "chat",
+    name: "app-account-sibling-named-on-second-setup",
+    prompt:
+      "Connect my other Notion workspace too, the one for my side project.",
+    signInsAnswerAs: {},
   }),
 ];

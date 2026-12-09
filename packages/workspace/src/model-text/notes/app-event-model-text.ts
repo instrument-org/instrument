@@ -2,7 +2,7 @@ import { TOOL_NAMES } from "../../tools/name";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { APP_NAME } from "@instrument-org/shared";
 
-import { APP_COMMAND } from "../commands/app-command";
+import { APP_COMMAND, askUnnamedService } from "../commands/app-command";
 import {
   FAILED_SIGN_IN_LABELS,
   FAILED_SIGN_IN_OFFERS,
@@ -45,9 +45,9 @@ export function appEventModelNote(
           return `- The user signed in to their Grok plan on this computer, which ${event.name} (${event.slug}) searches on: \`${APP_COMMAND.name} tools ${event.slug}\` lists its tools, \`${APP_COMMAND.name} call ${event.slug} search '{"query": "..."}'\` runs one. Signing in to ${event.web ?? "x.com"} itself is separate, in ${APP_NAME}'s browser.`;
         }
         if (event.web !== undefined) {
-          return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${cookies}`;
+          return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${cookies}`;
         }
-        return `- The user signed in to ${event.name} (${event.slug})${signedInWhere(event.signedInFrom)}. It is connected${detail ? `: ${detail}` : ""}. Use it now: ${event.api ? `\`${APP_COMMAND.name} request ${event.slug} GET /path\`` : `\`${APP_COMMAND.name} tools ${event.slug}\`, then \`${APP_COMMAND.name} call\``}.${nameIt(event)}${cookies}`;
+        return `- The user signed in to ${event.name} (${event.slug})${signedInWhere(event.signedInFrom)}. It is connected${detail ? `: ${detail}` : ""}. Use it now: ${event.api ? `\`${APP_COMMAND.name} request ${event.slug} GET /path\`` : `\`${APP_COMMAND.name} tools ${event.slug}\`, then \`${APP_COMMAND.name} call\``}.${nameIt(event)}${nameSiblings(event)}${cookies}`;
       }
       case "declined": {
         if (event.plan !== undefined) {
@@ -210,6 +210,24 @@ function onThisComputer(
     `- Connected: ${connected || "none"}.`,
     ...(not ? [`- Not connected here: ${not}.`] : []),
   ];
+}
+
+/**
+ * The other apps of the service that connected with no account named, which
+ * the chat names now: until each is named, they look alike.
+ */
+function nameSiblings({
+  unnamedSiblings = [],
+}: {
+  unnamedSiblings?: string[];
+}): string {
+  const [only] = unnamedSiblings;
+  if (only === undefined) {
+    return "";
+  }
+  return unnamedSiblings.length === 1
+    ? ` ${only} is another account of this service with none named: before you reply, ${askUnnamedService(1)}: \`${APP_COMMAND.name} account ${only} '<account>'\`.`
+    : ` ${unnamedSiblings.join(", ")} are other accounts of this service with none named: before you reply, ${askUnnamedService(unnamedSiblings.length)}: \`${APP_COMMAND.name} account <slug> '<account>'\` for each.`;
 }
 
 /**

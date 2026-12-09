@@ -31,6 +31,7 @@ import {
   isServedByApp,
 } from "../apps/catalog";
 import { nameAppAccount, recordSiteSeen } from "../apps/connection";
+import { otherAppsOfService, unnamedToAsk } from "../apps/service-siblings";
 import { appFileOf } from "../apps/app-file";
 import {
   APP_MANIFEST_EXAMPLE,
@@ -51,7 +52,7 @@ import {
   AppRenameRefused,
   guidePlaceholdersLeft,
   guideSkeleton,
-  listApps,
+  type AppInfo,
   loadApp,
   readAppGuide,
   readAppSetup,
@@ -77,6 +78,7 @@ import {
   APP_COMMAND,
   APP_SETUP_IS_THE_CHATS,
   APPS_ARE_THE_CHATS,
+  askUnnamedService,
 } from "../../model-text/commands/app-command";
 import { isRecord } from "../is-record";
 import { AppField, requireApp, withTimeout } from "./apps";
@@ -539,6 +541,9 @@ async function runAccount(
   );
   recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
   await appChanged(app.slug);
+  const service = catalogEntryForApp(app.slug, manifest)?.slug;
+  const siblings =
+    service === undefined ? [] : await otherAppsOfService(app.slug, service);
   const moved =
     manifest.type === "web" &&
     app.manifest.type === "web" &&
@@ -546,8 +551,42 @@ async function runAccount(
       ? ` It opens at ${manifest.url}, that account's own address.`
       : "";
   return ok(
-    `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}\n`,
+    `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}${await nameUnnamedToo(siblings, "before you reply")}\n`,
   );
+}
+
+/**
+ * Asks for the account of each app of the same service that names none:
+ * two apps of one service are told apart only by their accounts, and the
+ * first of them was set up alone, with nothing to tell apart. One whose
+ * service can be asked is named `before` the next step; any other once its
+ * account is plain.
+ */
+async function nameUnnamedToo(
+  siblings: AppInfo[],
+  before: string,
+): Promise<string> {
+  const askable = await unnamedToAsk(siblings);
+  const later = siblings
+    .filter(
+      (app) =>
+        app.manifest.account === undefined && !askable.includes(app.slug),
+    )
+    .map((app) => app.slug);
+  const named = ([only, ...more]: string[]) =>
+    only !== undefined && more.length === 0
+      ? `\`${APP_COMMAND.name} account ${only} '<account>'\``
+      : `\`${APP_COMMAND.name} account <slug> '<account>'\` for each`;
+  const noAccount = (slugs: string[]) =>
+    `${slugs.join(", ")} ${slugs.length === 1 ? "names" : "name"} no account yet`;
+  return [
+    askable.length === 0
+      ? ""
+      : ` ${noAccount(askable)}: ${before}, ${askUnnamedService(askable.length)}: ${named(askable)}.`,
+    later.length === 0
+      ? ""
+      : ` ${noAccount(later)}: name ${later.length === 1 ? "it" : "each"} too with ${named(later)} once you can tell which account it is.`,
+  ].join("");
 }
 
 /**
@@ -756,13 +795,7 @@ async function runNew(input: z.output<typeof NewInput>) {
     web,
   });
   const siblings =
-    entry === undefined
-      ? []
-      : (await listApps()).apps.filter(
-          (app) =>
-            app.slug !== slug &&
-            catalogEntryForApp(app.slug, app.manifest)?.slug === entry.slug,
-        );
+    entry === undefined ? [] : await otherAppsOfService(slug, entry.slug);
   const name = siblings.length > 0 && entry ? entry.name : givenName;
   if (
     [mcp, api, local, web, command].filter(Boolean).length === 0 &&
@@ -987,7 +1020,7 @@ async function runNew(input: z.output<typeof NewInput>) {
     : "";
   const another =
     siblings.length > 0
-      ? ` It is another ${name} account beside ${siblings.map((app) => (app.manifest.account ? `${app.slug} (${app.manifest.account})` : app.slug)).join(", ")}, so it keeps the name ${name}${givenName === name ? "" : ` rather than "${givenName}"`}: its account is what tells them apart, named when the user has signed in.`
+      ? ` It is another ${name} account beside ${siblings.map((app) => (app.manifest.account ? `${app.slug} (${app.manifest.account})` : app.slug)).join(", ")}, so it keeps the name ${name}${givenName === name ? "" : ` rather than "${givenName}"`}: its account is what tells them apart, named when the user has signed in.${await nameUnnamedToo(siblings, `before ${TOOL_NAMES.connectApp}`)}`
       : "";
   return ok(
     `Wrote ${slug} (${named}): its setup, ${existing.isOk() && !reachChanged ? "keeping the guide it had" : "and its guide"}.${signedOut}${another}${!existing.isOk() && prompts.length > 0 ? ` The guide has ${prompts.length} prompts to answer before it connects: read it with \`${APP_COMMAND.name} guide ${slug}\`, then write the whole guide back with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, a few lines each from what you know about the service.` : ""}${iconLine} ${next}\n`,

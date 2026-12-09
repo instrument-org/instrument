@@ -977,6 +977,8 @@ describe("app new refuses what cannot connect", () => {
         "https://accounts.google.com/ServiceLogin?service=mail&continue=https://mail.google.com/mail/",
       type: "web",
     });
+    // Later cases set up Gmail apps of their own.
+    await removeApp((await appOf("gmail")).slug);
   });
 
   it("starts the web set-up line's sign-in where the directory says", async () => {
@@ -1174,6 +1176,52 @@ describe("app account", () => {
     ).toBeUndefined();
   });
 
+  // Two apps of one service are told apart by their accounts, so the first,
+  // set up alone with no account to name, is asked for whenever another
+  // of its service is set up or named.
+  it("asks for the account of every other app of the service that names none", async () => {
+    await app(
+      "new",
+      "notion",
+      "--name",
+      "Notion",
+      "--mcp",
+      "https://mcp.notion.com/mcp",
+    );
+
+    const second = await app(
+      "new",
+      "notion-2",
+      "--name",
+      "Notion",
+      "--mcp",
+      "https://mcp.notion.com/mcp",
+    );
+    expect(second.stdout).toContain(
+      "It is another Notion account beside notion, so it keeps the name Notion: its account is what tells them apart, named when the user has signed in. notion names no account yet: name it too with `instrument app account notion '<account>'` once you can tell which account it is.",
+    );
+
+    // Connected, it can be asked who it is signed in as now.
+    await getWorkspaceConfig().apps.connections.set("notion", {
+      manifestHash: (await appOf("notion")).manifestHash,
+      status: "connected",
+      updatedAt: 1,
+    });
+    const named = await app("account", "notion-2", "Acme");
+    expect(named.stdout).toMatchInlineSnapshot(`
+      "notion-2 is Notion 2 (Acme) wherever it appears now. notion names no account yet: before you reply, ask its service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account notion '<account>'\`.
+      "
+    `);
+
+    await app("account", "notion", "Personal");
+    expect((await app("account", "notion-2", "Acme Inc")).stdout).toBe(
+      "notion-2 is Notion 2 (Acme Inc) wherever it appears now.\n",
+    );
+    for (const slug of ["notion", "notion-2"]) {
+      await removeApp((await appOf(slug)).slug);
+    }
+  });
+
   it("refuses naming a Gmail app's account by anything but its full email", async () => {
     await app(
       "new",
@@ -1213,7 +1261,7 @@ describe("app account", () => {
     const after = await appOf("gmail-work");
 
     expect(named.stdout).toMatchInlineSnapshot(`
-      "gmail-work is Gmail 2 (name@example.com) wherever it appears now. It opens at https://mail.google.com/mail/?authuser=name%40example.com, that account's own address.
+      "gmail-work is Gmail (name@example.com) wherever it appears now. It opens at https://mail.google.com/mail/?authuser=name%40example.com, that account's own address.
       "
     `);
     expect(

@@ -5,6 +5,7 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { actionLog } from "../actions/log";
 import { getWorkspaceConfig } from "../workspace-config";
 import { appChanged, appEventOf } from "./changed";
+import { loadApp } from "./store";
 
 beforeEach(async () => {
   await seedApp("drafts", {
@@ -112,6 +113,33 @@ describe("appChanged", () => {
         web: "https://drive.google.com",
       },
     ]);
+  });
+
+  it("names the other connected apps of the service with no account named", async () => {
+    const notion = (account?: string) => ({
+      name: "Notion",
+      setup: {
+        ...(account === undefined ? {} : { account }),
+        auth: { kind: "oauth" },
+        type: "mcp",
+        url: "https://mcp.notion.com/mcp",
+      },
+    });
+    await seedApp("notion", notion());
+    await seedApp("notion-2", notion());
+    await seedApp("notion-3", notion("Garden Club"));
+    // Set up and never connected, so there is no service to ask.
+    await seedApp("notion-4", notion());
+    for (const slug of ["notion", "notion-2", "notion-3"]) {
+      const loaded = (await loadApp(slug))._unsafeUnwrap();
+      await getWorkspaceConfig().apps.connections.set(slug, {
+        manifestHash: loaded.manifestHash,
+        status: "connected",
+        updatedAt: 0,
+      });
+    }
+    const event = await appEventOf("notion-2", { event: "connected" });
+    expect(event.unnamedSiblings).toEqual(["notion"]);
   });
 
   it("names an app that is gone by its slug", async () => {

@@ -2,6 +2,8 @@ import { publisher } from "../../rpc/publisher";
 import { recordAction } from "../actions/log";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SignInEnd } from "./connection";
+import { catalogEntryForApp } from "./catalog";
+import { otherAppsOfService, unnamedToAsk } from "./service-siblings";
 import { loadApp } from "./store";
 import { getWorkspaceConfig } from "../workspace-config";
 import { signsInDirectly, webInsteadUrl } from "./site";
@@ -80,6 +82,14 @@ export async function appEventOf(
       ? connection?.signedInFrom
       : undefined;
   const cookieSites = connection?.signInCookieSites ?? [];
+  const service =
+    happened.event === "connected" && manifest !== undefined
+      ? catalogEntryForApp(slug, manifest)?.slug
+      : undefined;
+  const unnamedSiblings =
+    service === undefined
+      ? []
+      : await unnamedToAsk(await otherAppsOfService(slug, service));
   return {
     ...(manifest?.account === undefined ? {} : { account: manifest.account }),
     ...(manifest?.type === "api" ? { api: true as const } : {}),
@@ -90,6 +100,7 @@ export async function appEventOf(
     ...(signedInFrom === undefined ? {} : { signedInFrom }),
     ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),
     slug,
+    ...(unnamedSiblings.length === 0 ? {} : { unnamedSiblings }),
     // A web app is worked on its own site, which the chat is told.
     ...(manifest?.type === "web" ? { web: manifest.url } : {}),
     // A sign-in of the app's own that did not connect leaves the service's

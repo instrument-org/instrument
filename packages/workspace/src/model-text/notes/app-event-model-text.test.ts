@@ -95,6 +95,30 @@ describe("the note an app event wakes the chat with", () => {
     `);
   });
 
+  it("asks for the account of another app of the service that names none", () => {
+    expect(
+      appEventModelNote({
+        apps: {},
+        events: [
+          {
+            account: "Garden Club",
+            event: "connected",
+            name: "Notion",
+            slug: "notion-2",
+            unnamedSiblings: ["notion"],
+          },
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      An app changed:
+      - The user signed in to Notion (notion-2). It is connected. Use it now: \`instrument app tools notion-2\`, then \`instrument app call\`. It is signed in as Garden Club. notion is another account of this service with none named: before you reply, ask its service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account notion '<account>'\`.
+      Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.
+      </instrument-system-note>"
+    `);
+  });
+
   it("points an API app at requests, since it has no tools to list", () => {
     expect(
       appEventModelNote({

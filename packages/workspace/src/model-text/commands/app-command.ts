@@ -88,3 +88,11 @@ export const WEB_ACCOUNT_NOT_NAMED = `A web app marked account not named: name i
  * script's requests alike.
  */
 export const GOOGLE_ACCOUNTS_HERE = `A Google web app listed with the user's Google accounts may be signed in as any of them. Before a change in one whose account is not named, ask which with ${TOOL_NAMES.choose} and name it with \`${APP_COMMAND.name} account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`).`;
+
+/**
+ * How a chat names the account of an app reached through its service, or of
+ * `count` of them: the service says who it is signed in as.
+ */
+export function askUnnamedService(count: number): string {
+  return `ask ${count === 1 ? "its service" : "each one's service"} who it is signed in as (most have a call for the current user or workspace) and name ${count === 1 ? "it" : "each"} after the workspace, else the email or login`;
+}

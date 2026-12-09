@@ -47,7 +47,7 @@ export interface AppFixture {
    */
   service?: StandInService;
   /**
-   * For an `api` app, the directory's slug for the service it reaches, as
+   * For an `api` or MCP app, the directory's slug for the service it reaches, as
    * the manifest's `service` carries it: two fixtures with one are two
    * accounts of that service.
    */
@@ -214,6 +214,7 @@ export async function seedConnectedApps(
       const manifest = AppManifestSchema.parse({
         ...(fixture.account ? { account: fixture.account } : {}),
         auth: { kind: "oauth" },
+        ...(fixture.serviceSlug ? { service: fixture.serviceSlug } : {}),
         type: "mcp",
         url: tracker.url,
       });

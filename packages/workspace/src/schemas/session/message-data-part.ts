@@ -1496,6 +1496,12 @@ export namespace SessionMessageDataPart {
             })
             .optional(),
           slug: z.string(),
+          /**
+           * For an app that connected, the other apps of its service with
+           * no account named whose service can say who they are signed in
+           * as, by slug: only their accounts tell them apart.
+           */
+          unnamedSiblings: z.array(z.string()).optional(),
           /** For a web app, the site the work happens on. */
           web: z.string().optional(),
         }),

@@ -151,9 +151,27 @@ it("takes a selection that ends at the start of what follows the reply", async (
 });
 
 it.each([
+  ["mine", "first", "> Make soup."],
+  [
+    "first",
+    "other",
+    `> Make soup.
+>
+> Or bake bread.`,
+  ],
+])(
+  "quotes the reply's part of a selection from %s to %s",
+  async (from, to, quote) => {
+    const { button, select, value } = await draw();
+    await select(from, to);
+    await button.click();
+    expect(value()).toBe(`${quote}\n\n`);
+  },
+);
+
+it.each([
   ["mine", "mine"],
   ["tool", "tool"],
-  ["second", "other"],
 ])("offers nothing for words from %s to %s", async (from, to) => {
   const { button, select } = await draw();
   await select(from, to);

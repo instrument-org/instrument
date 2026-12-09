@@ -216,33 +216,107 @@ function readSelection(root: HTMLElement) {
     return null;
   }
   const range = selection.getRangeAt(0);
-  const { startContainer } = range;
-  const start =
-    startContainer instanceof Element
-      ? startContainer
-      : startContainer.parentElement;
-  const reply = start?.closest("[data-reply-row]");
-  const words = selection.toString().trim();
-  if (!reply || !root.contains(reply) || !words) {
+  const reply = pickedReply(root, selection, range);
+  if (!reply) {
     return null;
   }
-  // A triple click on a reply's last line ends the selection at the start of
-  // whatever follows, with none of its words.
-  const past = document.createRange();
-  past.selectNodeContents(reply);
-  past.collapse(false);
-  if (past.compareBoundaryPoints(Range.END_TO_END, range) < 0) {
-    past.setEnd(range.endContainer, range.endOffset);
-    if (past.toString().trim()) {
-      return null;
-    }
+  // A selection that runs on past the reply, into the work above it or the
+  // next turn, quotes the part in the reply.
+  const inReply = document.createRange();
+  inReply.selectNodeContents(reply);
+  const isWithin =
+    inReply.compareBoundaryPoints(Range.START_TO_START, range) <= 0 &&
+    inReply.compareBoundaryPoints(Range.END_TO_END, range) >= 0;
+  if (inReply.compareBoundaryPoints(Range.START_TO_START, range) < 0) {
+    inReply.setStart(range.startContainer, range.startOffset);
+  }
+  if (inReply.compareBoundaryPoints(Range.END_TO_END, range) > 0) {
+    inReply.setEnd(range.endContainer, range.endOffset);
+  }
+  const words = isWithin
+    ? selection.toString().trim()
+    : selectableText(inReply, reply);
+  if (!words) {
+    return null;
   }
   return {
     reference: {
       contextElement: reply,
-      getBoundingClientRect: () => range.getBoundingClientRect(),
-      getClientRects: () => range.getClientRects(),
+      getBoundingClientRect: () => inReply.getBoundingClientRect(),
+      getClientRects: () => inReply.getClientRects(),
     },
     words,
   };
+}
+
+/**
+ * The reply a selection quotes from: the one the drag started in, else the
+ * one it ended in, else the first it covers.
+ */
+function pickedReply(root: HTMLElement, selection: Selection, range: Range) {
+  const replyOf = (node: Node | null) => {
+    const element = node instanceof Element ? node : node?.parentElement;
+    const reply = element?.closest("[data-reply-row]");
+    return reply && root.contains(reply) ? reply : undefined;
+  };
+  return (
+    replyOf(selection.anchorNode) ??
+    replyOf(selection.focusNode) ??
+    [...root.querySelectorAll("[data-reply-row]")].find((reply) =>
+      range.intersectsNode(reply),
+    )
+  );
+}
+
+/**
+ * The words in a range that a selection of it would copy: no text a
+ * `user-select: none` box holds, and a line between blocks.
+ */
+function selectableText(range: Range, within: Element) {
+  const isUnselectable = (element: Element) => {
+    for (
+      let at: Element | null = element;
+      at && at !== within.parentElement;
+      at = at.parentElement
+    ) {
+      if (getComputedStyle(at).userSelect === "none") {
+        return true;
+      }
+    }
+    return false;
+  };
+  const blockOf = (element: Element) => {
+    let at = element;
+    while (
+      at !== within &&
+      at.parentElement &&
+      getComputedStyle(at).display.startsWith("inline")
+    ) {
+      at = at.parentElement;
+    }
+    return at;
+  };
+  let text = "";
+  let block: Element | undefined;
+  const walker = document.createTreeWalker(within, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (
+      !(node instanceof Text) ||
+      !parent ||
+      !range.intersectsNode(node) ||
+      isUnselectable(parent)
+    ) {
+      continue;
+    }
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const to = node === range.endContainer ? range.endOffset : node.length;
+    const at = blockOf(parent);
+    if (block && at !== block) {
+      text += "\n\n";
+    }
+    block = at;
+    text += node.data.slice(from, to);
+  }
+  return text.trim();
 }

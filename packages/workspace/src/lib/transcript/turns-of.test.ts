@@ -274,7 +274,7 @@ describe("turnsOf", () => {
     `);
   });
 
-  it("keeps the words before a call in view until the agent starts another step after it", () => {
+  it("keeps the words between calls in view while the turn works, and moves them into the run once it folds", () => {
     const words = (isRunning: boolean, ...more: TranscriptMessage[]) => {
       const [turn] = turnsOf(
         [
@@ -288,23 +288,16 @@ describe("turnsOf", () => {
         ],
         { isRunning },
       );
-      return turn?.rows.filter((row) => row.kind === "text").length;
+      return turn?.rows
+        .filter((row) => row.kind === "text")
+        .map((row) => row.part.text);
     };
-    expect(words(true)).toBe(1);
-    expect(
-      words(
-        true,
-        message("assistant", (id) => [
-          call(
-            id,
-            "bash",
-            { activity: "Checking" },
-            undefined,
-            "input-streaming",
-          ),
-        ]),
-      ),
-    ).toBe(0);
+    const checking = message("assistant", (id) => [
+      call(id, "bash", { activity: "Checking" }, { exitCode: 0 }),
+    ]);
+    const reply = message("assistant", (id) => [said(id, "It printed.")]);
+    expect(words(true, checking)).toEqual(["Here is the sheet."]);
+    expect(words(false, checking, reply)).toEqual(["It printed."]);
   });
 
   it("does not open a row per keystroke while an activity's name is written", () => {

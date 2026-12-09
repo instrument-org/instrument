@@ -112,7 +112,7 @@ const replies = () =>
     (row.textContent ?? "").trim(),
   );
 
-it("moves words into their run once the step after them ends, and writes out the next words", async () => {
+it("writes out a reply whose next step ends while it is still coming out", async () => {
   const frames = framesOf("narrated-browsing");
   // The clock moves only when the test moves it.
   const stage = new Stage();
@@ -157,12 +157,12 @@ it("moves words into their run once the step after them ends, and writes out the
   });
   expect(replies()[0]).not.toBe("Now the destination.");
 
-  // The next step starts and ends, which takes the first words into the
-  // run's row, and the words after it come out under it.
+  // The next step starts and ends, with a reply of its own, while the first
+  // is still on its way out.
   await playTo(at("And the date."));
   await run(3000);
   await vi.waitFor(() => {
-    expect(replies()).toEqual(["And the date."]);
+    expect(replies()).toEqual(["Now the destination.", "And the date."]);
   });
 });
 

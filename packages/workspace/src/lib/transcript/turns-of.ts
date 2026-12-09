@@ -535,17 +535,18 @@ function buildTurn(
     ? openerOf(first, options.seenBefore)
     : undefined;
   const body = opener ? slice.slice(1) : slice;
-  const rows = rowsOf(body, options);
+  const plainRows = rowsOf(body, options, { tucksWords: false });
   const replies = body.filter(
     (message): message is Turn["replies"][number] =>
       message.role === "assistant",
   );
   const phase = isLive
     ? "working"
-    : !cutAcross && wasInterrupted(replies, rows)
+    : !cutAcross && wasInterrupted(replies, plainRows)
       ? "interrupted"
       : "done";
   const endedAt = isLive ? undefined : lastEventAt(body);
+  const { rows, folded } = foldedTurnRows(plainRows, body, options, phase);
   const activities = rows.filter(
     (row): row is ActivityRow => row.kind === "activity",
   );
@@ -558,10 +559,6 @@ function buildTurn(
   const summary = body
     .flatMap((message) => message.parts)
     .findLast((part) => part.type === "data-workSummary")?.data.words;
-  if (phase === "done" && !cutAcross) {
-    markDeadEnd(rows);
-  }
-  const folded = foldedRows(rows, { cutAcross, phase });
   const live = isLive ? liveOf(rows, body, first) : undefined;
   const startedAt = first.metadata.createdAt;
   const ratingCard = body
@@ -665,9 +662,36 @@ function openerOf(
   return opener;
 }
 
+/**
+ * A turn's rows and what its fold covers. Words said between calls stay where
+ * they were said while the turn is open; once its work folds, they move into
+ * the run they were said in, out of sight behind the fold.
+ */
+function foldedTurnRows(
+  plainRows: TurnRow[],
+  body: readonly TranscriptMessage[],
+  options: BuildOptions,
+  phase: "done" | "interrupted" | "working",
+): { rows: TurnRow[]; folded: ReturnType<typeof foldedRows> } {
+  const { cutAcross } = options;
+  const settle = (rows: TurnRow[]) => {
+    if (phase === "done" && !cutAcross) {
+      markDeadEnd(rows);
+    }
+    return { rows, folded: foldedRows(rows, { cutAcross, phase }) };
+  };
+  const plain = settle(plainRows);
+  if (plain.folded.ids.size === 0) {
+    return plain;
+  }
+  const tucked = settle(rowsOf(body, options, { tucksWords: true }));
+  return tucked.folded.ids.size > 0 ? tucked : plain;
+}
+
 function rowsOf(
   body: readonly TranscriptMessage[],
   { isLive, lastMessage, writtenPast }: BuildOptions,
+  { tucksWords }: { tucksWords: boolean },
 ): TurnRow[] {
   const rows: TurnRow[] = [];
   const facts = factsByStep(body);
@@ -683,15 +707,9 @@ function rowsOf(
   const stepInto = (step: StepPart, { endsRun }: { endsRun: boolean }) => {
     const at = saidAfter ? rows.indexOf(saidAfter) : -1;
     const words = rows.slice(at + 1);
-    // Words stay in view while the call after them goes on, so they are
-    // written out before they move into the row.
-    const isOver =
-      step.status !== "queued" &&
-      step.status !== "running" &&
-      step.status !== "writing";
     if (
+      tucksWords &&
       saidAfter &&
-      isOver &&
       !endsRun &&
       words.every((row) => row.kind === "text")
     ) {

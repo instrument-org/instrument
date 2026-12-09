@@ -1258,6 +1258,7 @@ function reapStaleWorkspaces() {
     // rooms inside are reaped one by one instead.
     keep: new Set([path.basename(CLEAN_ROOMS_ROOT)]),
   });
+  dropIdleBrowserCaches();
 }
 
 /**
@@ -1333,6 +1334,115 @@ function liveInstanceDirs() {
     }
   }
   return live;
+}
+
+/**
+ * Gives a fixture or scenario the managed Python's base packages another
+ * workspace of this checkout already installed, as an APFS clone, so each
+ * one costs no disk and no install. The app takes a set its `state.json`
+ * names whose folder exists (`python-base.ts`); the only paths baked into a
+ * set are in its scripts' launchers, which name the installing workspace's
+ * own Python, so they are pointed at this one's. The interpreter itself is not
+ * cloned: its library has its folder written into it, and it is small.
+ * Anything that fails leaves the app to install the set as it otherwise does.
+ */
+function cloneTheBasePackages(userDataDir) {
+  if (process.platform !== "darwin") {
+    return;
+  }
+  const baseOf = (dir) => path.join(dir, "runtime", "python-base");
+  const target = baseOf(userDataDir);
+  if (existsSync(target)) {
+    return;
+  }
+  let donor;
+  let newest = 0;
+  const candidates = [
+    devUserDataDir(),
+    ...readdirSync(WORKSPACE_CACHE_ROOT).map((name) =>
+      path.join(WORKSPACE_CACHE_ROOT, name),
+    ),
+  ];
+  for (const dir of candidates) {
+    if (dir === userDataDir) {
+      continue;
+    }
+    try {
+      const stateFile = path.join(baseOf(dir), "state.json");
+      const { set } = JSON.parse(readFileSync(stateFile, "utf8"));
+      const modified = statSync(stateFile).mtimeMs;
+      if (set && existsSync(path.join(baseOf(dir), set)) && modified > newest) {
+        donor = { dir, set };
+        newest = modified;
+      }
+    } catch {
+      // Not installed there.
+    }
+  }
+  if (!donor) {
+    return;
+  }
+  const from = baseOf(donor.dir);
+  try {
+    mkdirSync(target, { recursive: true });
+    execFileSync("cp", [
+      "-c",
+      path.join(from, "state.json"),
+      path.join(target, "state.json"),
+    ]);
+    execFileSync("cp", [
+      "-cR",
+      path.join(from, donor.set),
+      path.join(target, donor.set),
+    ]);
+    const fromRuntime = path.join(donor.dir, "runtime");
+    const toRuntime = path.join(userDataDir, "runtime");
+    const binDir = path.join(target, donor.set, "bin");
+    for (const name of existsSync(binDir) ? readdirSync(binDir) : []) {
+      const file = path.join(binDir, name);
+      // A launcher is a short script, its interpreter named on the `#!` line
+      // or, under a `#!/bin/sh` trampoline, on the `exec` line after it.
+      const text = readFileSync(file, "latin1");
+      if (text.startsWith("#!") && text.includes(fromRuntime)) {
+        writeFileSync(file, text.replaceAll(fromRuntime, toRuntime), "latin1");
+      }
+    }
+  } catch {
+    rmSync(target, { force: true, recursive: true });
+  }
+}
+
+/**
+ * Empties the app window's HTTP and code caches in this checkout's workspaces
+ * that no instance is running: in a dev build they are hundreds of megabytes
+ * of Vite modules per workspace, and the next boot refills them.
+ */
+function dropIdleBrowserCaches() {
+  const live = liveInstanceDirs();
+  let names;
+  try {
+    names = readdirSync(WORKSPACE_CACHE_ROOT);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const dir = path.join(WORKSPACE_CACHE_ROOT, name);
+    if (live.has(dir)) {
+      continue;
+    }
+    let machines;
+    try {
+      machines = readdirSync(path.join(dir, "machine"));
+    } catch {
+      continue;
+    }
+    for (const machine of machines) {
+      const session = path.join(dir, "machine", machine, "browser", "app-session");
+      for (const cache of ["Cache", "Code Cache"]) {
+        rmSync(path.join(session, cache), { force: true, recursive: true });
+      }
+    }
+  }
 }
 
 function reapOlderThan(
@@ -1643,6 +1753,11 @@ async function cmdBoot(
   const scenario = SCENARIO
     ? prepareScenario(SCENARIO, { keepTabs })
     : undefined;
+  for (const prepared of [workspace, scenario]) {
+    if (prepared) {
+      cloneTheBasePackages(prepared.userDataDir);
+    }
+  }
   if (workspace && !account) {
     const keysDir = keysDirOf(
       workspace.userDataDir,

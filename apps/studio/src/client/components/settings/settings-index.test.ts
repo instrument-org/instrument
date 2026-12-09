@@ -117,6 +117,7 @@ describe("matchSettings", () => {
         "pro": [
           "Add an AI provider",
           "Grok account",
+          "Default model",
           "Claude account",
           "ChatGPT account",
         ],

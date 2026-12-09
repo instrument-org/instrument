@@ -203,6 +203,12 @@ export const SETTINGS_INDEX = [
     title: "Memory folder",
   },
   {
+    detail: "New chats start with this model.",
+    id: "default-model",
+    tab: "Providers",
+    title: "Default model",
+  },
+  {
     detail: "Use a model with your own key.",
     id: "add-provider",
     tab: "Providers",

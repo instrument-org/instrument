@@ -4,6 +4,7 @@ import {
   type ModelChoice,
 } from "@instrument-org/ai-gateway/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { isEqual } from "radashi";
 import { useState } from "react";
 
 export function useDefaultModelURI() {
@@ -22,6 +23,21 @@ export function useDefaultModelURI() {
   const setDefaultModelMutation = useMutation(
     rpcClient.preferences.setDefaultModelURI.mutationOptions(),
   );
+
+  // A pick not yet sent gives way when the saved default changes, from
+  // Settings or another window, so the next new chat opens with that one.
+  const [seenServer, setSeenServer] = useState({
+    serverChoice,
+    serverModelURI,
+  });
+  if (
+    seenServer.serverModelURI !== serverModelURI ||
+    !isEqual(seenServer.serverChoice, serverChoice)
+  ) {
+    setSeenServer({ serverChoice, serverModelURI });
+    setLocalModelURI(undefined);
+    setLocalChoice(undefined);
+  }
 
   const modelURI = localModelURI ?? serverModelURI;
 

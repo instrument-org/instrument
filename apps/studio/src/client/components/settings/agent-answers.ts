@@ -48,6 +48,9 @@ export const SETTING_ANSWERS = {
   "chatgpt-account": SIGN_IN,
   "claude-account": SIGN_IN,
   "clear-activity": { not: "deletes, which `instrument settings` never does" },
+  "default-model": {
+    not: "the model chats run on, which decides what the person is billed",
+  },
   "dictation-language": "dictation-language",
   "dictation-microphone": "dictation-microphone",
   "dictation-sounds": "dictation-sounds",

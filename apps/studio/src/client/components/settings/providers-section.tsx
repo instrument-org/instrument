@@ -8,7 +8,11 @@ import { ClaudeAccountCard } from "@/client/components/settings/claude-account-c
 import { GrokAccountCard } from "@/client/components/settings/grok-account-card";
 import { InstrumentAccountCard } from "@/client/components/settings/instrument-account-card";
 import { useProviderSwitch } from "@/client/components/settings/provider-switch";
+import { ModelPicker } from "@/client/components/model-picker";
 import { Button } from "@/client/components/ui/button";
+import { Card } from "@/client/components/ui/card";
+import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
+import { reachModel } from "@/client/lib/model-status";
 import { rpcClient } from "@/client/rpc/client";
 import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -30,6 +34,11 @@ export function ProvidersSection() {
   return (
     <div className="flex flex-col gap-4">
       <h3 className="text-base font-semibold">AI providers</h3>
+      <DefaultModelRow
+        onAddProvider={() => {
+          setShowAddProvider(true);
+        }}
+      />
       <div
         className="flex shrink-0 items-center justify-between"
         {...settingAnchor("add-provider")}
@@ -98,5 +107,80 @@ export function ProvidersSection() {
         />
       )}
     </div>
+  );
+}
+
+/** The model new chats start with, chosen in the picker a chat's composer uses. */
+function DefaultModelRow({ onAddProvider }: { onAddProvider: () => void }) {
+  const [modelURI, setModelURI, saveModelURI, choice, setChoice] =
+    useDefaultModelURI();
+  const {
+    data: modelsData,
+    isError,
+    isLoading,
+    refetch,
+  } = useQuery(rpcClient.gateway.models.live.list.experimental_liveOptions());
+  const { data: disabledProviders = [] } = useQuery(
+    rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
+  );
+  const { data: signedOutAccounts = [] } = useQuery(
+    rpcClient.notices.live.signedOut.experimental_liveOptions(),
+  );
+  // The default as a new chat reaches it, which its composer shows.
+  const reached = reachModel(
+    {
+      ...modelsData,
+      unavailable: new Set([
+        ...disabledProviders,
+        ...signedOutAccounts.map((account) => account.id),
+      ]),
+    },
+    modelURI,
+  );
+
+  return (
+    <Card className="p-4">
+      <div
+        className="flex items-center justify-between gap-4"
+        {...settingAnchor("default-model")}
+      >
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-sm font-medium">Default model</p>
+          <p className="text-xs text-muted-foreground">
+            New chats start with this model.
+          </p>
+        </div>
+        <ModelPicker
+          align="end"
+          choice={choice}
+          className="min-w-0 shrink"
+          errors={modelsData?.errors}
+          isError={isError}
+          isLoading={isLoading}
+          models={modelsData?.models}
+          modelURI={reached.uri}
+          onAddProvider={onAddProvider}
+          onChoiceChange={(next) => {
+            if (reached.uri) {
+              setChoice(next);
+              saveModelURI(reached.uri, next);
+            }
+          }}
+          onOpenChange={(open) => {
+            if (open && modelsData?.errors.length) {
+              void refetch();
+            }
+          }}
+          onValueChange={(uri) => {
+            // A model's choices go with it: another starts on its defaults.
+            const nextChoice = uri === reached.uri ? choice : undefined;
+            setModelURI(uri);
+            setChoice(nextChoice);
+            saveModelURI(uri, nextChoice);
+          }}
+          selectedModel={reached.model}
+        />
+      </div>
+    </Card>
   );
 }

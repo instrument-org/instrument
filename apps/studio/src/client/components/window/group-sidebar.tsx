@@ -129,6 +129,14 @@ import {
 import { TabMenuAtPoint } from "./tab-menu-items";
 import { isOnEmptySpace, WindowSpaceMenu } from "./window-space-menu";
 
+/**
+ * The list's own ground, which moves the window as the top row does. From a
+ * press until a drag lets go it is the page's alone, so nothing carried onto
+ * it can be taken for moving the window.
+ */
+const LIST_GROUND =
+  "[-webkit-app-region:drag] in-data-pressing:[-webkit-app-region:no-drag] in-data-tab-held:[-webkit-app-region:no-drag]";
+
 /** Dragged narrower than this, the sidebar slides shut rather than stopping at its floor. */
 const SIDEBAR_COLLAPSE_THRESHOLD = 140;
 /** The least the group beside the sidebar or the side panel keeps while either is dragged wider. */
@@ -635,7 +643,12 @@ export function GroupSidebar({
         {wells.map((well) => wellItem(well, true))}
         {(pinned.length > 0 || showsPinnedSlot) && (
           <ListItem key=":pinned" {...moves} {...place(":pinned")}>
-            <h2 className="flex h-7 items-center pt-1 pl-2.5 text-xs font-medium text-muted-foreground">
+            <h2
+              className={cn(
+                "flex h-7 items-center pt-1 pl-2.5 text-xs font-medium text-muted-foreground",
+                LIST_GROUND,
+              )}
+            >
               Pinned
             </h2>
           </ListItem>
@@ -658,7 +671,9 @@ export function GroupSidebar({
         )}
         {pinned.map((entry) => listItem(entry, "pinned"))}
         <ListItem isInstant key=":divider" {...moves} {...place(":divider")}>
-          <div className="mx-2.5 my-1.5 h-px bg-border" />
+          <div className={cn("py-1.5", LIST_GROUND)}>
+            <div className="mx-2.5 h-px bg-border" />
+          </div>
         </ListItem>
         <ListItem key=":new" {...moves} {...place(":new")}>
           <NewRow onNew={newHere} />
@@ -674,14 +689,9 @@ export function GroupSidebar({
         <div className="shrink-0" style={{ height: room.gap - LIST_GAP_PX }} />
       )}
       {/* The list's empty space under the rows, where a tab held over it
-          becomes a group of its own at the list's end, and which moves the
-          window like the top row, being the window's own ground. From a
-          press until a drag lets go it is the page's alone, so nothing
-          carried onto it can be taken for moving the window. */}
-      <div
-        className="min-h-0 flex-1 [-webkit-app-region:drag] in-data-pressing:[-webkit-app-region:no-drag] in-data-tab-held:[-webkit-app-region:no-drag]"
-        data-drop-empty=""
-      />
+          becomes a group of its own at the list's end. It moves the window,
+          as do the Pinned heading and the line above New. */}
+      <div className={cn("min-h-0 flex-1", LIST_GROUND)} data-drop-empty="" />
     </>
   );
 

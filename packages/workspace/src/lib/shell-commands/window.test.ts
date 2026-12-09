@@ -787,25 +787,25 @@ describe("window show, for something new", () => {
       {
         "appAddress": {
           "exitCode": 1,
-          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Link it in your reply and they open it from there. To open it there anyway: instrument window show instrument://app/notion --behind (behind their tab) or --front (over it)
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen; the left side shows this chat, and nothing opens there. Link it in your reply and they open it from there. When their message asked to see it now: instrument window show instrument://app/notion --front (over their tab); to open it out of their way: instrument window show instrument://app/notion --behind (behind it)
       ",
           "stdout": "",
         },
         "file": {
           "exitCode": 1,
-          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show /Users/me/Instrument/report.md --behind (behind their tab) or --front (over it)
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen; the left side shows this chat, and nothing opens there. Put the file in your reply's files fence and they open it from there. When their message asked to see it now: instrument window show /Users/me/Instrument/report.md --front (over their tab); to open it out of their way: instrument window show /Users/me/Instrument/report.md --behind (behind it)
       ",
           "stdout": "",
         },
         "folder": {
           "exitCode": 1,
-          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the folder in your reply's files fence and they open it from there. To open it there anyway: instrument window show /Users/me/Instrument --behind (behind their tab) or --front (over it)
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen; the left side shows this chat, and nothing opens there. Put the folder in your reply's files fence and they open it from there. When their message asked to see it now: instrument window show /Users/me/Instrument --front (over their tab); to open it out of their way: instrument window show /Users/me/Instrument --behind (behind it)
       ",
           "stdout": "",
         },
         "page": {
           "exitCode": 1,
-          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Link it in your reply and they open it from there. To open it there anyway: instrument window show 'https://example.com/trip?day=2' --behind (behind their tab) or --front (over it)
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen; the left side shows this chat, and nothing opens there. Link it in your reply and they open it from there. When their message asked to see it now: instrument window show 'https://example.com/trip?day=2' --front (over their tab); to open it out of their way: instrument window show 'https://example.com/trip?day=2' --behind (behind it)
       ",
           "stdout": "",
         },
@@ -1049,7 +1049,7 @@ describe("window close, show and read on a tab", () => {
       .toMatchInlineSnapshot(`
         {
           "exitCode": 1,
-          "stderr": "instrument window: Not shown: the user is working on the right side, in zendesk.com/pricing, and <file> would come up over it. Link it in your reply (instrument://tab/<file>) and they open it from there. To bring it up over their tab anyway: instrument window show <file> --front
+          "stderr": "instrument window: Not shown: the user is working on the right side, in zendesk.com/pricing, and <file> would come up over it. Link it in your reply (instrument://tab/<file>) and they open it from there. When their message asked to see it now: instrument window show <file> --front (over their tab)
         ",
           "stdout": "",
         }

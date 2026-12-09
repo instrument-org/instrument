@@ -251,9 +251,9 @@ describe("notOpenedBehind", () => {
       unread: notOpenedBehind(undefined, ask),
     }).toMatchInlineSnapshot(`
       {
-        "chatOnTheRight": "Not opened: the user is working on the left side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
-        "overThisChat": "Not opened: the user is working in zendesk.com/pricing, which is up over this chat, and opening it would split their view in half. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
-        "unread": "Not opened: the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
+        "chatOnTheRight": "Not opened: the user is working on the left side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen; the right side shows this chat, and nothing opens there. Put the file in your reply's files fence and they open it from there. When their message asked to see it now: instrument window show notes.html --front (over their tab); to open it out of their way: instrument window show notes.html --behind (behind it)",
+        "overThisChat": "Not opened: the user is working in zendesk.com/pricing, which is up over this chat, and opening it would split their view in half. Put the file in your reply's files fence and they open it from there. When their message asked to see it now: instrument window show notes.html --front (over their tab); to open it out of their way: instrument window show notes.html --behind (behind it)",
+        "unread": "Not opened: the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen. Put the file in your reply's files fence and they open it from there. When their message asked to see it now: instrument window show notes.html --front (over their tab); to open it out of their way: instrument window show notes.html --behind (behind it)",
       }
     `);
   });
@@ -293,11 +293,11 @@ describe("notShownOver", () => {
       unread: notShownOver(undefined, ask),
     }).toMatchInlineSnapshot(`
       {
-        "oneSide": "Not shown: the user is working in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
-        "otherGroup": "Not shown: the user is working on the right side of the tab group "Pricing" instrument://group/group_b, in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
-        "overThisChat": "Not shown: the user is working in this chat, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
-        "split": "Not shown: the user is working on the right side, in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
-        "unread": "Not shown: the user is working in the tab up on its side, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
+        "oneSide": "Not shown: the user is working in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. When their message asked to see it now: instrument window show tab_01G2 --front (over their tab)",
+        "otherGroup": "Not shown: the user is working on the right side of the tab group "Pricing" instrument://group/group_b, in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. When their message asked to see it now: instrument window show tab_01G2 --front (over their tab)",
+        "overThisChat": "Not shown: the user is working in this chat, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. When their message asked to see it now: instrument window show tab_01G2 --front (over their tab)",
+        "split": "Not shown: the user is working on the right side, in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. When their message asked to see it now: instrument window show tab_01G2 --front (over their tab)",
+        "unread": "Not shown: the user is working in the tab up on its side, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. When their message asked to see it now: instrument window show tab_01G2 --front (over their tab)",
       }
     `);
   });

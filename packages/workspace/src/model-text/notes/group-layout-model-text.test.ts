@@ -8,6 +8,7 @@ import {
   notChangedWorkedIn,
   notOpenedBehind,
   notShownOver,
+  showingLine,
   tabGroupModelNote,
   tabPlace,
 } from "./group-layout-model-text";
@@ -189,6 +190,35 @@ describe("groupLayoutModelNote", () => {
       Your tab group (group_prices):
       you (showing)
       </instrument-system-note>"
+    `);
+  });
+});
+
+describe("a group nothing of the app is on screen to show", () => {
+  it("says why in its note, its showing line and a tab's place", () => {
+    const layout = (outOfSight: "hidden" | "minimized" | "noWindow") => ({
+      focused: 0,
+      group: GROUP,
+      outOfSight,
+      sides: [{ tabs: [CHAT] }, { tabs: [ZENDESK] }],
+    });
+    // The exact words the model reads, so review shows a change to them.
+    expect({
+      hidden: showingLine(layout("hidden")),
+      minimized: tabPlace(layout("minimized"), ZENDESK.id),
+      noWindow: groupLayoutModelNote({ ...layout("noWindow"), isShown: false }),
+    }).toMatchInlineSnapshot(`
+      {
+        "hidden": "The window is hidden, so none of this is on screen. This group shows: you on the left; zendesk.com/pricing on the right, beside you.",
+        "minimized": "showing on the right side, beside you; the window is minimized, so it is not on screen",
+        "noWindow": "
+      <instrument-system-note>
+      Your tab group (group_prices):
+      left: you (showing)
+      right: zendesk.com/pricing [tab_01ZEN] (showing)
+      No window is open, so none of this is on screen.
+      </instrument-system-note>",
+      }
     `);
   });
 });

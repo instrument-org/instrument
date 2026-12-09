@@ -47,6 +47,12 @@ export const LayoutSnapshotSchema = z.object({
   group: z.object({ id: z.string() }),
   /** False while the window shows another group, so none of this one is on screen. */
   isShown: z.boolean().optional(),
+  /**
+   * Why nothing of the app is on screen to show it: the window showing it
+   * is minimized or hidden, or no window is open. Absent while its window
+   * is on screen, or another group is shown in its place (`isShown`).
+   */
+  outOfSight: z.enum(["hidden", "minimized", "noWindow"]).optional(),
   sides: z.array(z.object({ tabs: z.array(LayoutTabSchema) })).min(1),
 });
 

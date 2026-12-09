@@ -36,13 +36,43 @@ function layoutLines(layout: LayoutSnapshot): string {
     const line = tabs.map(tabWords).join(" · ");
     return isTwo ? `${SIDE_NAMES[side] ?? "left"}: ${line}` : line;
   });
-  return [...sides, ...(layout.isShown === false ? [NOT_SHOWN] : [])].join(
-    "\n",
-  );
+  const sight = outOfSightWords(layout);
+  return [
+    ...sides,
+    ...(sight === undefined
+      ? layout.isShown === false
+        ? [NOT_SHOWN]
+        : []
+      : [`${capitalized(sight)}, so none of this is on screen.`]),
+  ].join("\n");
 }
 
 const NOT_SHOWN =
   "The window shows another tab group, so none of this is on screen.";
+
+/** Why nothing of the app is on screen to show a group (`outOfSight`), in words. */
+const OUT_OF_SIGHT = {
+  hidden: "the window is hidden",
+  minimized: "the window is minimized",
+  noWindow: "no window is open",
+} as const;
+
+/**
+ * Why nothing of the app is on screen to show a group, as a clause: the
+ * window minimized or hidden, or no window open. Undefined while its window
+ * is on screen.
+ */
+export function outOfSightWords(
+  layout: Pick<LayoutSnapshot, "outOfSight">,
+): string | undefined {
+  return layout.outOfSight === undefined
+    ? undefined
+    : OUT_OF_SIGHT[layout.outOfSight];
+}
+
+function capitalized(words: string): string {
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
 
 /** A tab in a note: you, or its name and id; marked when its side shows it. */
 function tabWords(
@@ -58,7 +88,8 @@ function tabWords(
 /**
  * What the user sees of a group, in words that cannot be misread: each side's
  * tab showing, where it stands against this chat, and whether this chat is
- * hidden or the window shows another group.
+ * hidden, the window shows another group, or nothing of the app is on
+ * screen (`outOfSightWords`).
  */
 export function showingLine(layout: LayoutSnapshot): string {
   const isTwo = layout.sides.length === 2;
@@ -84,6 +115,10 @@ export function showingLine(layout: LayoutSnapshot): string {
     }
     return isChatShown ? `${name}${where}, beside you` : `${name}${where}`;
   });
+  const sight = outOfSightWords(layout);
+  if (sight !== undefined) {
+    return `${capitalized(sight)}, so none of this is on screen. This group shows: ${shown.join("; ")}.`;
+  }
   if (layout.isShown === false) {
     return `The window shows another tab group now, so none of this is on screen. This group shows: ${shown.join("; ")}.`;
   }
@@ -97,7 +132,8 @@ export function showingLine(layout: LayoutSnapshot): string {
 /**
  * Where one tab of a group stands, as a clause for a command's result:
  * which side, whether it shows or is hidden behind another tab, and how it
- * stands against this chat. A tab behind this chat in a group of one side
+ * stands against this chat, and why it is not on screen where nothing of
+ * the app is (`outOfSightWords`). A tab behind this chat in a group of one side
  * says it comes up beside the chat on input when `comesAcross` says it still
  * will (`comesAcrossOnInput`). Undefined for a tab the group does not have.
  */
@@ -136,6 +172,10 @@ export function tabPlace(
       ? `showing ${where}, covering this chat, which is hidden until the user switches back to it`
       : `showing ${where}`
     : `hidden ${where}, behind ${up === undefined ? "another tab" : up.isThisChat ? "you" : layoutTabName(up)}${layout.focused === side && side !== chatSide ? ", since the user is working on that side" : ""}${!isTwo && up?.isThisChat === true && comesAcross ? "; it comes up beside you when you click or type in it" : ""}`;
+  const sight = outOfSightWords(layout);
+  if (sight !== undefined) {
+    return `${place}; ${sight}, so it is not on screen`;
+  }
   return layout.isShown === false
     ? `${place}; the window shows another tab group now, so it is not on screen`
     : place;

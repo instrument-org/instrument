@@ -391,7 +391,8 @@ export function tabGroupsInOtherWindows(webContentsId: number): string[] {
  * Every open window's tab groups, the one in front first: each in its own
  * order, the group it shows, and which window asked. A window out of sight
  * (minimized, the app hidden, a driven instance kept off screen) is listed
- * too: its groups are still the person's, and a chat names them by id.
+ * too, saying so (`outOfSight`): its groups are still the person's, and a
+ * chat names them by id.
  */
 export function tabGroupsByWindow(webContentsId: number) {
   return getAppWindows().flatMap((window) => {
@@ -402,10 +403,16 @@ export function tabGroupsByWindow(webContentsId: number) {
     const model = keptTabsOf(id);
     const up = model.tabs.find((tab) => tab.id === model.selectedId);
     const shown = up === undefined ? undefined : tabGroupOfAddress(up.pathname);
+    const outOfSight: "hidden" | "minimized" | undefined = window.isMinimized()
+      ? "minimized"
+      : window.isVisible()
+        ? undefined
+        : "hidden";
     return [
       {
         groups: keptTabGroupsOfWindow(id),
         isThisWindow: window.webContents.id === webContentsId,
+        ...(outOfSight === undefined ? {} : { outOfSight }),
         ...(shown === undefined ? {} : { shown }),
       },
     ];

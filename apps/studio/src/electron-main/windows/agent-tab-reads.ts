@@ -46,7 +46,8 @@ export const PAGE_TEXT_WAIT_MS = 5000;
  * What an agent reads that main answers from what it keeps: a page tab's
  * text (`read`) and the bookmarks, with or without a window open, and with
  * none open its chat's tab group (`list`) and the places the person visited
- * (`history`, with no closed list, which is a window's). With a window open,
+ * (`history`, with no closed list, which is a window's), the group said to
+ * be out of sight since no window is open (`outOfSight`). With a window open,
  * a tab main does not keep (a page a window's surface draws) or a file's
  * page is read by the window. Undefined for every other ask.
  */
@@ -73,6 +74,11 @@ export async function readInMain(
     if (group === undefined) {
       return { windows: [] };
     }
+    const read = groupReadOf(
+      reading,
+      group,
+      own?.group === group ? own.id : undefined,
+    );
     return {
       pages: state.tabs.flatMap((tab) =>
         tab.group === group && tab.kind === "page"
@@ -86,11 +92,10 @@ export async function readInMain(
             ]
           : [],
       ),
-      read: groupReadOf(
-        reading,
-        group,
-        own?.group === group ? own.id : undefined,
-      ),
+      read: {
+        ...read,
+        layout: { ...read.layout, outOfSight: "noWindow" },
+      },
       windows: [],
     };
   }

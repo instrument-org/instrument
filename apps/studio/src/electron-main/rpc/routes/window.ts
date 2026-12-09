@@ -187,6 +187,7 @@ const tabGroupsByWindow = base
       z.object({
         groups: z.array(z.string()),
         isThisWindow: z.boolean(),
+        outOfSight: z.enum(["hidden", "minimized"]).optional(),
         shown: z.string().optional(),
       }),
     ),

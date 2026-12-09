@@ -12,7 +12,7 @@ import {
 import { type ChatState } from "../../lib/chat/chat-state";
 import { WINDOW_COMMAND } from "../commands/window-command";
 import { chatLatestWords, chatStandingWords } from "./chat-state-model-text";
-import { layoutTabName } from "./group-layout-model-text";
+import { layoutTabName, outOfSightWords } from "./group-layout-model-text";
 
 /** Every open window's tab groups, the one in front first, as the window answers a list. */
 export type WindowGroups = readonly {
@@ -52,7 +52,13 @@ function groupHeader(layout: ListedGroup, { projects }: ListFacts): string {
       ? `, last brought up ${new Date(layout.shownAt).toISOString().slice(0, 16)}Z`
       : "";
   const split = layout.sides.length === 2 ? ", split" : "";
-  const shown = layout.isShown === false ? "not on screen" : "on screen";
+  const sight = outOfSightWords(layout);
+  const shown =
+    sight !== undefined
+      ? `not on screen, since ${sight}`
+      : layout.isShown === false
+        ? "not on screen"
+        : "on screen";
   const name = layout.name === undefined ? "" : ` named "${layout.name}"`;
   return `Tab group "${layout.title}"${name} ${groupAddressOf(layout.group.id)}${pinned}${project}${split}, ${shown}${last}:`;
 }

@@ -290,6 +290,8 @@ let isSideWorkedOn = false;
 const unshownTabs = new Set<string>();
 /** By the tab or group an ask names, the tab the user is working in that the window leaves as it is, unless `anyway`. */
 const workedIn = new Map<string, string>();
+/** Why every window is out of sight, where they are: the chat's group and the group the other window shows say so. */
+let ownOutOfSight: "hidden" | "minimized" | undefined;
 let stopAnswering: () => void;
 
 /** Whether the turn is the person's (`isPersonsTurn`). */
@@ -390,6 +392,7 @@ function answeringWindow() {
     const own = {
       focused: 1 as const,
       group: { id: "group_a" },
+      ...(ownOutOfSight === undefined ? {} : { outOfSight: ownOutOfSight }),
       title: "Prices",
       sides: [
         {
@@ -461,7 +464,14 @@ function answeringWindow() {
                       .filter((group) => group.sides.length > 0),
                     isThisWindow: true,
                   },
-                  { groups: [ELSEWHERE].map(open) },
+                  {
+                    groups: [ELSEWHERE].map(open).map((group) => ({
+                      ...group,
+                      ...(ownOutOfSight === undefined
+                        ? {}
+                        : { outOfSight: ownOutOfSight }),
+                    })),
+                  },
                 ],
               }
             : action.kind === "closeGroup" ||
@@ -579,6 +589,7 @@ beforeEach(() => {
   isSideWorkedOn = false;
   unshownTabs.clear();
   workedIn.clear();
+  ownOutOfSight = undefined;
   holders.clear();
   pageUrls = [];
   const config = getWorkspaceConfig();
@@ -1395,6 +1406,29 @@ describe("window list, of other groups", () => {
     expect(result.stderr).toMatchInlineSnapshot(`
       "instrument window: 2 tab groups are named "report.md": instrument://group/group:docs, instrument://group/group:far. Name one by its id.
       "
+    `);
+  });
+});
+
+describe("a group whose window is out of sight", () => {
+  it("says it is not on screen, in a show of the group, its tab's place and the list", async () => {
+    ownOutOfSight = "hidden";
+    const group = await run({}, "show", "group:far");
+    const tab = await run({}, "show", fileTab);
+    const list = await run({}, "list");
+    // The exact words the model reads, so review shows a change to them.
+    expect({
+      group: `${group.exitCode} ${group.stderr}`,
+      list: list.stdout.split("\n").find((line) => line.includes("Prices")),
+      tab: tab.stdout,
+    }).toMatchInlineSnapshot(`
+      {
+        "group": "1 instrument window: Tab group "report.md" instrument://group/group:far is not on screen, since the window is hidden, and only the user puts it on screen: link it in your reply, which takes them there when clicked.
+      ",
+        "list": "Tab group "Prices" instrument://group/group_a, split, not on screen, since the window is hidden:",
+        "tab": "Tab tab_01M8FKN7EM04DCR24XDM65DP1C: hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side; the window is hidden, so it is not on screen.
+      ",
+      }
     `);
   });
 });

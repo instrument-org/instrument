@@ -64,3 +64,15 @@ describe("an agent's read of a page tab", () => {
     });
   });
 });
+
+describe("an agent's list with no window open", () => {
+  it("says no window is open to show its group", async () => {
+    const answer = await readInMain(
+      state,
+      () => true,
+      { action: { group: "group:a", kind: "list" } },
+      { isWindowOpen: false },
+    );
+    expect(answer?.read?.layout.outOfSight).toBe("noWindow");
+  });
+});

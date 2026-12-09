@@ -30,6 +30,7 @@ import {
   notChangedWorkedIn,
   notOpenedBehind,
   notShownOver,
+  outOfSightWords,
   showingLine,
   tabPlace,
 } from "../../model-text/notes/group-layout-model-text";
@@ -700,6 +701,14 @@ async function showOne(
     const group = (await windowsOf(ctx))
       .flatMap((window) => window.groups)
       .find((each) => each.group.id === arg);
+    const sight = group === undefined ? undefined : outOfSightWords(group);
+    if (group !== undefined && sight !== undefined) {
+      return {
+        failed: true,
+        said: `Tab group ${groupWords(group)} is not on screen, since ${sight}, and only the user puts it on screen: link it in your reply, which takes them there when clicked.`,
+        target: arg,
+      };
+    }
     return group === undefined
       ? { failed: true, said: `no tab group ${arg} is open.`, target: arg }
       : group.isShown !== false
@@ -913,6 +922,7 @@ export async function tabStanding(
 function isTabShown(layout: LayoutSnapshot, tabId: string): boolean {
   return (
     layout.isShown !== false &&
+    layout.outOfSight === undefined &&
     layout.sides.some((side) =>
       side.tabs.some((tab) => tab.id === tabId && tab.isUp),
     )
@@ -1194,7 +1204,8 @@ async function closedSideLine(
   const up = side.tabs.find((tab) => tab.isUp);
   const name =
     up === undefined ? "nothing" : up.isThisChat ? "you" : layoutTabName(up);
-  return ` That side${where} now shows ${name}${layout.isShown === false ? "; the window shows another tab group, so it is out of sight" : ""}.`;
+  const sight = outOfSightWords(layout);
+  return ` That side${where} now shows ${name}${sight !== undefined ? `; ${sight}, so it is out of sight` : layout.isShown === false ? "; the window shows another tab group, so it is out of sight" : ""}.`;
 }
 
 /** Closes a group whole, as the sidebar's X does, naming it and its tabs. */
@@ -1361,10 +1372,13 @@ export const windowGroup = defineCapability({
     }
     const made = await groupById(answer.group, ctx);
     const words = made ? groupWords(made) : groupAddressOf(answer.group);
+    const sight = made === undefined ? undefined : outOfSightWords(made);
     const shown =
       made?.isShown === false
         ? "the window stays on the group it shows"
-        : "it is on screen, since the group the window showed had no tab left";
+        : sight === undefined
+          ? "it is on screen, since the group the window showed had no tab left"
+          : `the window shows it, since the group it showed had no tab left, but ${sight}`;
     const clauses = await holders.tellHolders();
     return `Made the tab group ${words} of ${ids.join(", ")}; ${shown}.${movedClauses(ids, clauses)}`;
   },
@@ -1781,8 +1795,12 @@ export const windowPlace = defineCapability({
   where: CHATS,
 });
 
-/** Whether a group tabs went into is the one the window shows, as a clause. */
+/** Whether a group tabs went into is on screen, as a clause: the one its window shows, in a window in sight. */
 function sightOf(layout: LayoutSnapshot): string {
+  const sight = outOfSightWords(layout);
+  if (sight !== undefined) {
+    return `${sight}, so they are out of sight`;
+  }
   return layout.isShown === false
     ? "the window shows another group, so they are out of sight"
     : "it is on screen";

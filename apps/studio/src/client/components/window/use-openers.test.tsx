@@ -117,6 +117,8 @@ const spies = vi.hoisted(() => ({
   closedEntry: { current: undefined as string | undefined },
   /** The tab group another open window shows, where one does. */
   shownElsewhere: { current: undefined as string | undefined },
+  /** Why this window is out of sight, where main says it is. */
+  outOfSightHere: { current: undefined as "hidden" | "minimized" | undefined },
   reopenClosed: vi.fn((_entry: string) => {}),
   /** The tasks a chat's list has, as the workspace reads them. */
   tasks: [] as unknown[],
@@ -175,7 +177,14 @@ vi.mock("@/client/rpc/client", () => ({
       events: { openMenuLink: { call: async () => silent() } },
       tabGroupsByWindow: {
         call: async () => [
-          { groups: [GROUP, OTHER_GROUP], isThisWindow: true, shown: GROUP },
+          {
+            groups: [GROUP, OTHER_GROUP],
+            isThisWindow: true,
+            ...(spies.outOfSightHere.current === undefined
+              ? {}
+              : { outOfSight: spies.outOfSightHere.current }),
+            shown: GROUP,
+          },
           ...(spies.shownElsewhere.current === undefined
             ? []
             : [
@@ -691,6 +700,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   spies.closedEntry.current = undefined;
   spies.shownElsewhere.current = undefined;
+  spies.outOfSightHere.current = undefined;
 });
 
 /** Sends an ask down the tab stream and waits for the window's answer to it. */
@@ -715,6 +725,25 @@ async function answerTo(
         answer.requestId === requestId,
     );
 }
+
+describe("an agent's list while the window is out of sight", () => {
+  it("says so for the group it shows, and not for the others", async () => {
+    windowOnTwoSides();
+    spies.outOfSightHere.current = "minimized";
+    const answer = await answerTo({ group: GROUP, kind: "list" }, "l1");
+    expect(answer).toMatchObject({
+      read: { layout: { outOfSight: "minimized" } },
+      windows: [
+        {
+          groups: [
+            { group: { id: GROUP }, outOfSight: "minimized" },
+            expect.not.objectContaining({ outOfSight: expect.anything() }),
+          ],
+        },
+      ],
+    });
+  });
+});
 
 describe("an agent and the window's other tab groups", () => {
   it("lists every group of the window, the one not on screen marked so", async () => {

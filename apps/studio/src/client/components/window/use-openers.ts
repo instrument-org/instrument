@@ -15,6 +15,7 @@ import {
   type ChatId,
   browserTargetOf,
   isFolderPath,
+  type LayoutRead,
   type PageMark,
   parseBrowserTargetId,
   StoreId,
@@ -1291,6 +1292,7 @@ export function useOpeners({
       const shown = window.isThisWindow
         ? windowTabs.groupOnScreen
         : window.shown;
+      const outOfSight = "outOfSight" in window ? window.outOfSight : undefined;
       return {
         ...(window.isThisWindow ? { isThisWindow: true } : {}),
         groups: pinnedFirst(listed.filter(hasTabs)).map((group) => {
@@ -1320,6 +1322,9 @@ export function useOpeners({
                 groupNames,
               ) ?? "",
             ...(group === shown ? {} : { isShown: false }),
+            ...(group === shown && outOfSight !== undefined
+              ? { outOfSight }
+              : {}),
             ...(Object.keys(unsent).length === 0 ? {} : { drafts: unsent }),
             ...(own?.pinned ? { pinned: true } : {}),
             ...(own?.project === undefined ? {} : { project: own.project }),
@@ -1328,6 +1333,24 @@ export function useOpeners({
         }),
       };
     });
+  };
+  /**
+   * A group this window reads, saying why it is out of sight where this
+   * window shows it and is minimized or hidden, as its row in the windows
+   * read says (`windowsRead`).
+   */
+  const withOutOfSight = (
+    read: LayoutRead,
+    windows: Awaited<ReturnType<typeof windowsRead>>,
+  ): LayoutRead => {
+    const outOfSight = windows
+      .find((window) => window.isThisWindow === true)
+      ?.groups.find(
+        (each) => each.group.id === read.layout.group.id,
+      )?.outOfSight;
+    return outOfSight === undefined || read.layout.isShown === false
+      ? read
+      : { ...read, layout: { ...read.layout, outOfSight } };
   };
   /**
    * The page an agent drives in a tab, by the page's id: a page tab's own,
@@ -1768,10 +1791,13 @@ export function useOpeners({
                 },
               ];
         }),
-        read: groupReadOf(
-          { titleOf, windowTabs },
-          group,
-          own?.group === group ? own.id : undefined,
+        read: withOutOfSight(
+          groupReadOf(
+            { titleOf, windowTabs },
+            group,
+            own?.group === group ? own.id : undefined,
+          ),
+          windows,
         ),
       };
     }

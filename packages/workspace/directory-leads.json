@@ -3445,7 +3445,7 @@
     "webCanDo": "My Account portal for licenses, devices and subscription only; the product runs on the device.",
     "evidence": ["https://my.malwarebytes.com/"],
     "evidenceKind": "fetched",
-    "note": "Fetch showed only the 'My Account' title; portal contents from knowledge.",
+    "note": "Fetch showed only the 'My Account' title; portal contents from knowledge. 2026-12-09: a Claude connector exists now (https://claude.com/marketplace/connectors/malwarebytes); the verdict stands. Connector directory. The server is ScamGuard lookups, not the account; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
     "date": "2026-12-05"
   },
   {
@@ -5588,7 +5588,7 @@
     "webCanDo": "Hotel booking on super.com likely works signed in; cash advance and card appear app-only. Not confirmed.",
     "evidence": ["https://apps.apple.com/us/app/id1450304211"],
     "evidenceKind": "indirect",
-    "note": "super.com returns a human-verification page; search budget exhausted.",
+    "note": "super.com returns a human-verification page; search budget exhausted. 2026-12-09: a Claude connector exists now (https://claude.com/marketplace/connectors/super-com); the verdict stands. Connector directory. Revisit: a server exists now; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
     "date": "2026-12-05"
   },
   {
@@ -8144,6 +8144,2493 @@
     ],
     "evidenceKind": "fetched",
     "note": "MCP probed at https://mail.zohomcp.com/mcp/message (the Claude connector's, published by Zoho): 401, metadata read, dynamic registration answered 200 with Instrument's loopback redirect, the authorization page redirected to Zoho's sign-in; script:try-directory-sign-ins accepted. The authorization server is on Zoho's US accounts (mcp.zoho.com). Zoho's other apps (about 15 connectors) have no rows. App Store 8,048 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Zotero",
+    "domain": "zotero.org",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local API on the running app + web library.",
+    "evidence": ["https://www.zotero.org/support/dev/web_api/v3/local_api"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 439 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Paste",
+    "domain": "pasteapp.io",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app: Settings › MCP & AI Tools.",
+    "evidence": ["https://pasteapp.io/help/paste-mcp"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: Mac App Store 1,377 ratings; Setapp; Claude desktop extension.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Agenda",
+    "domain": "agenda.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app: 127.0.0.1:16106/mcp.",
+    "evidence": ["https://agenda.com/manual/en/automating-agenda/"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 3,695 ratings (iOS).",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "MindNode",
+    "domain": "mindnode.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app: Settings › AI › Enable MCP Server.",
+    "evidence": ["https://www.mindnode.com/support/guides/mcp"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 352 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Superwhisper",
+    "domain": "superwhisper.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: bundled CLI: superwhisper mcp.",
+    "evidence": ["https://superwhisper.com/docs/get-started/cli"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 870 ratings (iOS). Dictation history and meetings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Whisper Notes",
+    "domain": "whispernotes.app",
+    "verdict": "held:mac-app-store-build-lacks-it",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: bundled CLI + MCP (direct-download build only).",
+    "evidence": ["https://whispernotes.app/cli-mcp"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: Mac App Store 755 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "MacWhisper",
+    "domain": "macwhisper.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: bundled CLI: mw.",
+    "evidence": [
+      "https://docs.macwhisper.com/article/57-macwhisper-command-line-tool"
+    ],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: Mac App Store 178 ratings. CLI only, no MCP.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Anybox",
+    "domain": "anybox.app",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app: stdio helper in the bundle + API key.",
+    "evidence": ["https://anybox.app/mcp"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: Mac App Store 532 ratings. Read-later, the GoodLinks kind.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Downie",
+    "domain": "charliemonroe.net",
+    "verdict": "held:no-setup-documented",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app (macOS 26+).",
+    "evidence": [
+      "https://software.charliemonroe.net/trial/downie/v4/rnotes.html"
+    ],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: Setapp; no rating count found. Release note only: 4.13.6, Nov 24.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Sketch",
+    "domain": "sketch.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app: localhost:31126/mcp.",
+    "evidence": ["https://www.sketch.com/docs/mcp-server/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: Claude desktop extension; Mac App Store 0 US ratings. Not the Mac App Store build.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Affinity (by Canva)",
+    "domain": "affinity.studio",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app: local MCP served by the app.",
+    "evidence": ["https://www.affinity.studio/help/ai-connector-setup/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No rating count found.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Joplin",
+    "domain": "joplinapp.org",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app + local HTTP API.",
+    "evidence": ["https://joplinapp.org/help/apps/ai_mcp/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 486 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Logseq",
+    "domain": "logseq.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app (DB version) + local HTTP API.",
+    "evidence": ["https://github.com/logseq/docs/blob/master/db-version.md"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 266 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Anytype",
+    "domain": "anytype.io",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local HTTP API + vendor MCP package, pairing code.",
+    "evidence": ["https://github.com/anyproto/anytype-mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 254 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "RemNote",
+    "domain": "remnote.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app + web sign-in.",
+    "evidence": [
+      "https://help.remnote.com/en/articles/16424066-connecting-ai-agents-to-remnote-with-mcp"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No rating count pulled.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Amplenote",
+    "domain": "amplenote.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app + web sign-in.",
+    "evidence": [
+      "https://www.amplenote.com/help/ai_mcp_server_connect_amplenote_claude_codex"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No rating count pulled.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Heptabase",
+    "domain": "heptabase.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: CLI through the desktop app + hosted MCP.",
+    "evidence": [
+      "https://support.heptabase.com/en/articles/14715462-heptabase-cli"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No rating count pulled.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Reflect",
+    "domain": "reflect.app",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app + web sign-in.",
+    "evidence": ["https://reflect.academy/artificial-intelligence"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No rating count pulled.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Home Assistant",
+    "domain": "home-assistant.io",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: MCP server integration (OAuth) on the person’s own server.",
+    "evidence": ["https://www.home-assistant.io/integrations/mcp_server/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 4,167 ratings. Self-hosted address varies per home.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Docker Desktop",
+    "domain": "docker.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: docker mcp gateway (stdio).",
+    "evidence": [
+      "https://docs.docker.com/ai/mcp-catalog-and-toolkit/get-started/"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No consumer measure. Developer category.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "JetBrains IDEs",
+    "domain": "jetbrains.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app: local HTTP in the IDE.",
+    "evidence": ["https://www.jetbrains.com/help/idea/mcp-server.html"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No consumer measure. Developer category.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Xcode",
+    "domain": "apple.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: xcrun mcpbridge (stdio).",
+    "evidence": [
+      "https://developer.apple.com/documentation/xcode/giving-external-agents-access-to-xcode"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: On every Mac with Xcode. Developer category; needs a project open.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Bruno",
+    "domain": "usebruno.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: vendor npm package @usebruno/mcp.",
+    "evidence": ["https://github.com/usebruno/bruno-mcp"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: GitHub 48.8k stars.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Sequel Ace",
+    "domain": "sequel-ace.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app: 127.0.0.1 HTTP, read-only default.",
+    "evidence": ["https://sequel-ace.com/get-started/mcp-server.html"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: GitHub 7.6k stars.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "TablePlus",
+    "domain": "tableplus.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app: local HTTP, bearer token.",
+    "evidence": ["https://tableplus.com/docs/preferences/mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No rating count pulled.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Laravel Herd",
+    "domain": "herd.laravel.com",
+    "verdict": "held:no-popularity-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: MCP program inside the bundle.",
+    "evidence": [
+      "https://herd.laravel.com/docs/macos/advanced-usage/ai-integrations"
+    ],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No measure found.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "DaVinci Resolve Studio",
+    "domain": "blackmagicdesign.com",
+    "verdict": "held:vendor-page-not-fetched",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: MCP program inside the bundle (21.1).",
+    "evidence": [
+      "https://www.newsshooter.com/2026/09/07/blackmagic-design-davinci-resolve-21-1/"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No measure pulled. Only a news write-up fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Quill Meetings",
+    "domain": "quillmeetings.com",
+    "verdict": "held:no-popularity-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: stdio bridge to the running app.",
+    "evidence": ["https://www.quillmeetings.com/docs/mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No measure pulled.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Screenpipe",
+    "domain": "screenpi.pe",
+    "verdict": "held:no-popularity-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: vendor npm MCP over the local app.",
+    "evidence": ["https://docs.screenpipe.com/quickstart"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No measure pulled.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "BusyCal",
+    "domain": "busymac.com",
+    "verdict": "held:bundle-download-not-built",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: .mcpb bundle.",
+    "evidence": ["https://www.busymac.com/docs/busycal/70624-mcp/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: Claude desktop extension. Already pending from 12-07.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Tower",
+    "domain": "git-tower.com",
+    "verdict": "held:cli-only-opens-views",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: bundled CLI: gittower.",
+    "evidence": ["https://www.git-tower.com/blog/tower-mac-18"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No measure.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Setapp",
+    "domain": "setapp.com",
+    "verdict": "held:unverified",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app (claimed in 4.0.1).",
+    "evidence": ["https://setapp.com/ai/best-mcp-servers-mac"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: Setapp itself. The fetched page is a blog list; it does not show Setapp’s own server.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Morgen",
+    "domain": "morgen.so",
+    "verdict": "held:unverified",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app (beta), local or hosted unclear.",
+    "evidence": ["https://changelog.morgen.so/"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: App Store 217 ratings (iOS).",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "TextExpander",
+    "domain": "textexpander.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: hosted MCP.",
+    "evidence": [
+      "https://textexpander.com/learn/textexpander-ai-feature-overview-and-faqs/textexpander-mcp-server-getting-started-guide"
+    ],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No count pulled.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Amie",
+    "domain": "amie.so",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: hosted MCP.",
+    "evidence": ["https://amie.so/mcp"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No count pulled.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Structured",
+    "domain": "structured.app",
+    "verdict": "held:no-vendor-page",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: hosted MCP (disputed).",
+    "evidence": [
+      "https://reassign.ai/resources/day-planners-with-an-mcp-server"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: App Store 169,864 ratings. Two competitor pages disagree.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Sunsama",
+    "domain": "sunsama.com",
+    "verdict": "held:no-vendor-page",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: hosted MCP.",
+    "evidence": [
+      "https://reassign.ai/resources/day-planners-with-an-mcp-server"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No count.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Bike",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Inkdrop",
+    "domain": "docs.inkdrop.app",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-http-api in the app, plus the vendor's stdio MCP server (npm).",
+    "evidence": ["https://docs.inkdrop.app/reference/mcp-server"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Calibre",
+    "domain": "manual.calibre-ebook.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: cli (`calibredb`, also `calibre-server`, `ebook-convert`).",
+    "evidence": [
+      "https://manual.calibre-ebook.com/generated/en/calibredb.html"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "iA Writer",
+    "domain": "ia.net",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: url-scheme with an auth token (x-callback-url); vendor now prefers Shortcuts.",
+    "evidence": ["https://ia.net/writer/support/help/url-commands"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Ulysses",
+    "domain": null,
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: url-scheme (x-callback-url) with an `authorize` action that returns an `access-token` after the person approves; needed for reading content and destructive actions.",
+    "evidence": ["https://github.com/ulyssesapp/x-callback-documentation"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "MoneyMoney",
+    "domain": "moneymoney.app",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: applescript, vendor-documented with an `osascript` example for calling it from other languages.",
+    "evidence": ["https://moneymoney.app/api/applescript/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Actual Budget",
+    "domain": "npmjs.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: cli (`actual`, npm `@actual-app/cli`), plus the Node library `@actual-app/api`.",
+    "evidence": ["https://www.npmjs.com/package/@actual-app/cli"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Daily",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "TaskPaper",
+    "domain": "support.hogbaysoftware.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: applescript wrapper around the app's JavaScript API: `tell front document of application \"TaskPaper\"` to `evaluate script \"function(editor, options) {.",
+    "evidence": [
+      "https://support.hogbaysoftware.com/t/scripting-alternatives-for-tp3-applescript-and-javascript-for-applications/1317"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Pen",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Rive",
+    "domain": "rive.app",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-mcp-http.",
+    "evidence": ["https://rive.app/docs/editor/ai/mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Spline",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Blender",
+    "domain": "blender.org",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: add-on inside Blender (TCP socket) plus a standalone local-mcp-stdio server; a Claude Desktop connector also exists.",
+    "evidence": ["https://www.blender.org/lab/mcp-server/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Cinema 4D",
+    "domain": "help.maxon.net",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local MCP built into the app, token-protected; transport and port are not stated in the help page.",
+    "evidence": [
+      "https://help.maxon.net/c4d/en-us/Content/html/What_is_an_MCP_Server.html"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Autodesk Fusion",
+    "domain": "help.autodesk.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-mcp-http built into the app.",
+    "evidence": [
+      "https://help.autodesk.com/view/fusion360/ENU/?guid=ADSKMCP_FusionDesktopMcp_connecting_to_the_fusion_mcp_server_html"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Rhino",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Unity",
+    "domain": "docs.unity.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: cli (current) with an MCP mode; the earlier in-Editor relay (local-mcp-stdio) is deprecated.",
+    "evidence": [
+      "https://docs.unity.com/en-us/unity-cli/replace-mcp-server-unity-cli"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Unreal Editor",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Roblox Studio",
+    "domain": "create.roblox.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-mcp-stdio, a binary inside the app bundle.",
+    "evidence": ["https://create.roblox.com/docs/studio/mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "TouchDesigner",
+    "domain": "docs.derivative.ca",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-mcp-http from a first-party component that is not bundled with the app.",
+    "evidence": ["https://docs.derivative.ca/MCP"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Resolume",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Eagle",
+    "domain": "en.eagle.cool",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-mcp-http from a first-party plugin (Beta); also a local-http-api.",
+    "evidence": ["https://en.eagle.cool/support/article/eagle-mcp-server"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "OBS Studio",
+    "domain": null,
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local WebSocket API (obs-websocket), no first-party MCP.",
+    "evidence": ["https://github.com/obsproject/obs-websocket"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "QLab",
+    "domain": "qlab.app",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: OSC over UDP/TCP (local network API) and an AppleScript dictionary, both documented for automation; no MCP.",
+    "evidence": ["https://qlab.app/docs/v5/scripting/osc-dictionary-v5/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "ProPresenter",
+    "domain": "openapi.propresenter.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-http-api (official since 7.",
+    "evidence": ["https://openapi.propresenter.com/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Audio Hijack",
+    "domain": "rogueamoeba.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: scripting through Shortcuts actions (JavaScript API); no CLI, URL scheme or MCP in the manual.",
+    "evidence": [
+      "https://rogueamoeba.com/support/manuals/audiohijack/?page=scripting"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "CleanShot X",
+    "domain": "cleanshot.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: url-scheme, vendor-documented as an API.",
+    "evidence": ["https://cleanshot.com/docs-api"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "OmniGraffle",
+    "domain": "omni-automation.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: url-scheme running Omni Automation JavaScript (also an AppleScript dictionary); no MCP found.",
+    "evidence": ["https://omni-automation.com/script-url/index.html"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Dash",
+    "domain": null,
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-mcp-stdio (Python, run with `uvx` from the vendor's GitHub repo), which talks to the Dash app's local API.",
+    "evidence": ["https://github.com/Kapeli/dash-mcp-server"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Burp Suite",
+    "domain": null,
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-mcp-http (SSE at `http://127.",
+    "evidence": ["https://github.com/PortSwigger/mcp-server"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "GitKraken",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Insomnia",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "iTerm2",
+    "domain": "iterm2.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local socket API (Python API over a unix domain socket) and applescript (labeled \"Deprecated\" in the docs nav).",
+    "evidence": ["https://iterm2.com/python-api-auth.html"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Ghostty",
+    "domain": "ghostty.org",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: applescript.",
+    "evidence": ["https://ghostty.org/docs/features/applescript"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Hammerspoon",
+    "domain": "hammerspoon.org",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: cli (`hs`, over `hs.",
+    "evidence": ["https://www.hammerspoon.org/docs/hs.ipc.html"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Keyboard Maestro",
+    "domain": "wiki.keyboardmaestro.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: applescript.",
+    "evidence": ["https://wiki.keyboardmaestro.com/manual/Scripting"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Alfred",
+    "domain": "alfredapp.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: applescript and url-scheme, both limited to External Triggers the person has placed in a workflow.",
+    "evidence": ["https://www.alfredapp.com/help/workflows/triggers/external/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "BetterTouchTool",
+    "domain": "docs.folivora.ai",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-mcp-http, no auth by default.",
+    "evidence": [
+      "https://docs.folivora.ai/docs/ai-assistants/external-mcp-provider/"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Little Snitch",
+    "domain": "help.obdev.at",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: cli (`littlesnitch`), gated by a setting and by root.",
+    "evidence": ["https://help.obdev.at/littlesnitch7/admin-command-line"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Arq",
+    "domain": "arqbackup.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: cli, in the bundle: `/Applications/Arq.",
+    "evidence": [
+      "https://www.arqbackup.com/documentation/arq7/English.lproj/arqc.html"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "UTM",
+    "domain": "docs.getutm.app",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: cli (`/Applications/UTM.",
+    "evidence": ["https://docs.getutm.app/scripting/scripting/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Parallels Desktop",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "VMware Fusion",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "VLC",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Elgato Stream Deck",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Android Studio",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Safari (safaridriver)",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Firefox",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Edge",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Opera Neon",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Homebrew",
+    "domain": "docs.brew.sh",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: local-mcp-stdio, built in: `brew mcp-server`.",
+    "evidence": ["https://docs.brew.sh/MCP-Server"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Microsoft 365 Work IQ",
+    "domain": "",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: agent interface named in the 12-07 survey.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "HTTP Toolkit",
+    "domain": "httptoolkit.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://httptoolkit.com/docs/guides/mcp/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Hopper",
+    "domain": "hopperapp.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://www.hopperapp.com/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "RocketSim",
+    "domain": "rocketsim.app",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: cli.",
+    "evidence": [
+      "https://www.rocketsim.app/docs/features/agentic-development/rocketsim-cli/"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Routine",
+    "domain": "routine.co",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://routine.co/plugins/mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Longplay",
+    "domain": "longplay.rocks",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://longplay.rocks/changelog/macos/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Tinderbox",
+    "domain": "eastgate.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": [
+      "https://forum.eastgate.com/t/claude-mcp-server-problems/9330"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Peakto",
+    "domain": "cyme.io",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://cyme.io/en/pricing/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Postage",
+    "domain": "postageformac.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://postageformac.com/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Muse (Theodore HQ)",
+    "domain": "theodorehq.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://www.theodorehq.com/muse/mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Atlas",
+    "domain": "atlasformac.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://atlasformac.com/release-notes"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Spatial",
+    "domain": "44xdesign.com",
+    "verdict": "held:no-public-measure",
+    "appStoreId": "6753979855",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://apps.apple.com/us/app/spatial/id6753979855?mt=12"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Resurf",
+    "domain": "resurf.so",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://resurf.so"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Clearing",
+    "domain": "clearingplanner.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": [
+      "https://www.danvega.dev/blog/mac-iphone-planner-built-in-mcp-server"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Tracked",
+    "domain": "tracked-app.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://tracked-app.com/en"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Milestones",
+    "domain": "getmilestones.app",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://getmilestones.app/changelog/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "TablePro",
+    "domain": "tablepro.app",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://tablepro.app/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Anarlog",
+    "domain": "anarlog.so",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: cli.",
+    "evidence": ["https://github.com/fastrepl/anarlog"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "LokalBot",
+    "domain": "lokalbot.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://www.lokalbot.com/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Vitals",
+    "domain": "vitalsmac.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://vitalsmac.com/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Burrow",
+    "domain": "burrow.computer",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://burrow.computer/compare"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "BrowserOS",
+    "domain": "browseros.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://docs.browseros.com/features/use-with-claude-code"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Sharpy",
+    "domain": "getsharpy.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://getsharpy.com/mcp/compare"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Spokenly",
+    "domain": "spokenly.app",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: mcp-app.",
+    "evidence": ["https://spokenly.app/"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Missive",
+    "domain": "missiveapp.com",
+    "verdict": "held:no-public-measure",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: hosted-mcp.",
+    "evidence": ["https://missiveapp.com/docs/ai/mcp/server"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Workday",
+    "domain": "workday.com",
+    "verdict": "held:awaiting-ruling",
+    "appStoreId": "316800034",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://apps.apple.com/us/app/workday/id316800034"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 1,961,200 ratings; Business #13 free. Pay and time off; ADP, Gusto, Paychex and Rippling are rows already; Sign-in page not checked; the page is the App Store listing.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Dayforce",
+    "domain": "dayforce.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://www.dayforce.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 525k ratings; Business #60 free. Same kind as Workday; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "UKG Pro",
+    "domain": "ukg.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://www.ukg.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 334k ratings; Business #15 free. Same kind as Workday; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "SAP Concur",
+    "domain": "concur.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://www.concur.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 1,131,758 ratings; Business #85 free. A 11-30 batch note mentions Concur; no row and no ledger lead now; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Bandcamp",
+    "domain": "bandcamp.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://bandcamp.com/login"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 38,294 ratings. Collection and purchases; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Kobo",
+    "domain": "kobo.com",
+    "verdict": "held:awaiting-ruling",
+    "appStoreId": "301259483",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": [
+      "https://apps.apple.com/us/app/kobo-books-audiobooks/id301259483"
+    ],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 27,932 ratings. kobo.com answered curl with a challenge page; Sign-in page not checked; the page is the App Store listing.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Food Lion",
+    "domain": "foodlion.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://www.foodlion.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 157k ratings; Shopping #68 free. Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Bass Pro Shops",
+    "domain": "basspro.com",
+    "verdict": "held:awaiting-ruling",
+    "appStoreId": "579875139",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://apps.apple.com/us/app/bass-pro-shops/id579875139"],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 50k ratings; Shopping #100 free. Sign-in page not checked; the page is the App Store listing.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "CheapOair",
+    "domain": "cheapoair.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://www.cheapoair.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 283,836 ratings; Travel #99 free. Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Copart",
+    "domain": "copart.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://www.copart.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 192,526 ratings; Business #94 free. Cars category; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Free People",
+    "domain": "freepeople.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://www.freepeople.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 311,506 ratings; Shopping #78 free. Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Libro.fm",
+    "domain": "libro.fm",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://libro.fm"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 42k ratings; Books #89 free. Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Wonder",
+    "domain": "wonder.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://www.wonder.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 40k ratings; Food & Drink #61 free. Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Ride with GPS",
+    "domain": "ridewithgps.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://ridewithgps.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 41k ratings. Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Notability",
+    "domain": "notability.com",
+    "verdict": "held:no-agent-way-on-the-mac",
+    "appStoreId": "360593530",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web viewer + Mac app.",
+    "evidence": [
+      "https://apps.apple.com/us/app/notability-ai-notes-study/id360593530"
+    ],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: App Store 467,738 ratings; Mac free #77. Web side is a viewer; check what a signed-in person can do; Sign-in page not checked; the page is the App Store listing.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Thermomix Cookidoo",
+    "domain": "cookidoo.thermomix.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": ["https://cookidoo.thermomix.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 37k ratings; Food & Drink #63 grossing. Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Phantom",
+    "domain": "phantom.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: browser extension.",
+    "evidence": ["https://phantom.com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Proposed add (never featured: money); not yet ruled on. Measure: App Store 64k ratings; Finance #61 free. Crypto wallet, money rule; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Grok Bot",
+    "domain": "x.ai",
+    "verdict": "covered-by:grok",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: phone app.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Productivity #8 grossing. X Corp’s Grok app; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Gemini Notebook",
+    "domain": "notebooklm.google",
+    "verdict": "covered-by:notebooklm",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Productivity #37 free. Seller domain differs from the row’s notebooklm.google.com; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Instants, an Instagram app",
+    "domain": "instagram.com",
+    "verdict": "covered-by:instagram",
+    "appStoreId": "6756442328",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: phone app.",
+    "evidence": [
+      "https://apps.apple.com/us/app/instants-an-instagram-app/id6756442328"
+    ],
+    "evidenceKind": "fetched",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Social #11 free. Sign-in page not checked; the page is the App Store listing.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Capital One Travel",
+    "domain": "capitalonetravel.com",
+    "verdict": "covered-by:capital-one",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: web sign-in.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Travel #33 free. Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Zoom Workplace",
+    "domain": null,
+    "verdict": "covered-by:zoom",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: listed.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Name match; seller URL missing or on another domain. Chart-to-row matches by domain alone would have called these new; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Telegram",
+    "domain": null,
+    "verdict": "covered-by:telegram",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: listed.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Name match; seller URL missing or on another domain. Chart-to-row matches by domain alone would have called these new; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "OneDrive",
+    "domain": null,
+    "verdict": "covered-by:onedrive",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: listed.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Name match; seller URL missing or on another domain. Chart-to-row matches by domain alone would have called these new; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Bank of America",
+    "domain": null,
+    "verdict": "covered-by:bank-of-america",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: listed.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Name match; seller URL missing or on another domain. Chart-to-row matches by domain alone would have called these new; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Citi",
+    "domain": null,
+    "verdict": "covered-by:citi",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: listed.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Name match; seller URL missing or on another domain. Chart-to-row matches by domain alone would have called these new; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Taptap Send",
+    "domain": null,
+    "verdict": "held:site-not-checked",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: phone app.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Finance charts. Likely phone-only; the rule says check the site first; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Lenme",
+    "domain": null,
+    "verdict": "held:site-not-checked",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: phone app.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Finance charts. Likely phone-only; the rule says check the site first; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Bright",
+    "domain": null,
+    "verdict": "held:site-not-checked",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: phone app.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Finance charts. Likely phone-only; the rule says check the site first; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "DailyPay",
+    "domain": null,
+    "verdict": "held:site-not-checked",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: phone app.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Finance charts. Likely phone-only; the rule says check the site first; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Trump Accounts",
+    "domain": "trumpaccount.com",
+    "verdict": "held:government-services",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: phone app.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Finance #1 free, Overall #7. Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "frenzy",
+    "domain": "yap.app",
+    "verdict": "held:site-not-checked",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: phone app.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Overall #1 free, Utilities #1. Friends-only social app launched Dec 12, 2025; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Pocket: Make Gizmos",
+    "domain": "madewithpocket.com",
+    "verdict": "held:site-not-checked",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: phone app.",
+    "evidence": [],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (US App Store charts). Measure: Graphics & Design #4 free (Meta). New Meta app, Aug 2026; Not fetched by the sweep.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Read AI",
+    "domain": "read.ai",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web sign-in.",
+    "evidence": ["https://claude.com/marketplace/connectors/read-ai"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: App Store 1,144 ratings. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Smartsheet",
+    "domain": "smartsheet.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/smartsheet"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: App Store 120,331 ratings. Individual Pro plan exists; check the business-only rule; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Pipedrive",
+    "domain": "pipedrive.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/pipedrive-mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. The doc’s own example: a CRM a freelancer uses; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Wrike",
+    "domain": "wrike.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/wrike"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Semrush",
+    "domain": "semrush.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/semrush"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "vidIQ",
+    "domain": "vidiq.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/vidiq"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "n8n",
+    "domain": "n8n.io",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/n8n"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Automation category; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Tally",
+    "domain": "tally.so",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/tally"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Morningstar Investor",
+    "domain": "morningstar.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/morningstar"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Harvest",
+    "domain": "getharvest.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/harvest-mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "FreshBooks",
+    "domain": "freshbooks.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/freshbooks"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Bonsai",
+    "domain": "hellobonsai.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/bonsai"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "TaxAct",
+    "domain": "taxact.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/taxact"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "LegalZoom",
+    "domain": "legalzoom.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/legalzoom"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Rocket Lawyer",
+    "domain": "rocketlawyer.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/rocketlawyer"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Reclaim.ai",
+    "domain": "reclaim.ai",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/reclaim-ai"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Fellow",
+    "domain": "fellow.ai",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/fellow-ai"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Tactiq",
+    "domain": "tactiq.io",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/tactiq"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Grain",
+    "domain": "grain.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/grain"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Riverside",
+    "domain": "riverside.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/riverside"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Restream",
+    "domain": "restream.io",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/restream"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "tldraw",
+    "domain": "tldraw.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/tldraw"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Eraser",
+    "domain": "eraser.io",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/eraser"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "MindMeister, MeisterTask",
+    "domain": "meisterlabs.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/mindmeister"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. One account, two products; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Fibery",
+    "domain": "fibery.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/fibery"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Hive",
+    "domain": "hive.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/hive"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Flourish",
+    "domain": "flourish.studio",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/flourish-studio"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Felt",
+    "domain": "felt.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/felt-maps"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Lumin",
+    "domain": "luminpdf.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/lumin"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Menti",
+    "domain": "mentimeter.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/menti"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "SketchUp",
+    "domain": "sketchup.trimble.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/sketchup"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Mobbin",
+    "domain": "mobbin.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/mobbin"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "BioRender",
+    "domain": "biorender.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/biorender"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "SciSpace",
+    "domain": "scispace.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/scispace"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "O’Reilly",
+    "domain": "oreilly.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/oreilly"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "DataCamp",
+    "domain": "datacamp.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/datacamp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Shutterstock",
+    "domain": "shutterstock.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/shutterstock"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Splice",
+    "domain": "splice.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/splice"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Taplio",
+    "domain": "taplio.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/taplio"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Brevo",
+    "domain": "brevo.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/brevo"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "MailerLite",
+    "domain": "mailerlite.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/mailerlite"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Hostinger",
+    "domain": "hostinger.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": [
+      "https://claude.com/marketplace/connectors/hostinger-connector"
+    ],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Porkbun",
+    "domain": "porkbun.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: desktop extension + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/porkbun"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Twilio",
+    "domain": "twilio.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/twilio"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Developer; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "CircleCI",
+    "domain": "circleci.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/circleci"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Developer; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "PlanetScale",
+    "domain": "planetscale.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/planetscale"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Developer; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "VistaPrint",
+    "domain": "vistaprint.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/vistaprint"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Shopping; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "lastminute.com",
+    "domain": "lastminute.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/lastminute-com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Travel, Europe; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "eDreams",
+    "domain": "edreams.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/edreams"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Travel, Europe; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "ALL Accor",
+    "domain": "all.accor.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/all-accor"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Hotel loyalty; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "komoot",
+    "domain": "komoot.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/pending-komoot"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Saily",
+    "domain": "saily.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/saily"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. eSIM; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Crypto.com",
+    "domain": "crypto.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/crypto-com"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "eToro",
+    "domain": "etoro.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/etoro-connector"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Gemini (exchange)",
+    "domain": "gemini.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/gemini-mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Not Google Gemini; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Public",
+    "domain": "public.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/public-holdings"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Bitpanda",
+    "domain": "bitpanda.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/bitpanda"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Privacy.com",
+    "domain": "privacy.com",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/privacy"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Daffy",
+    "domain": "daffy.org",
+    "verdict": "held:awaiting-ruling",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/daffy-mcp"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add (never featured: money); not yet ruled on. Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Zomato",
+    "domain": null,
+    "verdict": "held:outside-the-us-measures",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/zomato"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory; no US measure. The doc’s measures are US-only; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Glovo",
+    "domain": null,
+    "verdict": "held:outside-the-us-measures",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/zomato"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory; no US measure. The doc’s measures are US-only; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Carrefour",
+    "domain": null,
+    "verdict": "held:outside-the-us-measures",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/zomato"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory; no US measure. The doc’s measures are US-only; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "idealista",
+    "domain": null,
+    "verdict": "held:outside-the-us-measures",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/zomato"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory; no US measure. The doc’s measures are US-only; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Civitatis",
+    "domain": null,
+    "verdict": "held:outside-the-us-measures",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/zomato"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory; no US measure. The doc’s measures are US-only; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Checkatrade",
+    "domain": null,
+    "verdict": "held:outside-the-us-measures",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP + web.",
+    "evidence": ["https://claude.com/marketplace/connectors/zomato"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory; no US measure. The doc’s measures are US-only; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Zocdoc",
+    "domain": null,
+    "verdict": "held:health",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP.",
+    "evidence": ["https://claude.com/marketplace/connectors/zocdoc"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Function Health",
+    "domain": null,
+    "verdict": "held:health",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP.",
+    "evidence": ["https://claude.com/marketplace/connectors/zocdoc"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Levels",
+    "domain": null,
+    "verdict": "held:health",
+    "webSignIn": null,
+    "webCanDo": "Way in the sweep cited: remote MCP.",
+    "evidence": ["https://claude.com/marketplace/connectors/zocdoc"],
+    "evidenceKind": "indirect",
+    "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Keynote, Pages and Numbers (Apple Creator Studio)",
+    "domain": "apple.com",
+    "verdict": "held:mcp-address-not-fixed",
+    "webSignIn": null,
+    "webCanDo": "No web way of their own (iWork on icloud.com is the iCloud row's). With an Apple Creator Studio subscription, each app serves MCP to agents the person allows: Settings › General › Allow external assistants, Copy URL, a Touch ID approval per agent; it works in the open documents.",
+    "evidence": [
+      "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Approved for adding on 2026-12-09 but left out: the MCP way could not be verified. Numbers Creator Studio 16.0 (com.apple.Numbers, team JCRTNEU7GK) is installed here but has never been opened; its TSAgents framework serves at http://127.0.0.1: with a port logged at launch (\"listening on %ld\"), so the directory has no fixed address for an mcp-app endpoint, and each agent needs the person's Touch ID approval in the app. Settle by opening Numbers with the setting on, reading the copied URL across two launches, and connecting once.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Beeper Desktop",
+    "domain": "beeper.com",
+    "verdict": "held:mcp-not-verified",
+    "webSignIn": null,
+    "webCanDo": "No web app. Beeper Desktop serves MCP at http://localhost:23373/v0/mcp while it runs, with OAuth or a token made in its settings; one server reaches WhatsApp, Signal, Telegram, iMessage and more (search, read, send, react).",
+    "evidence": ["https://developers.beeper.com/desktop-api/mcp/"],
+    "evidenceKind": "fetched",
+    "note": "Approved for adding on 2026-12-09 but left out: Beeper Desktop is not installed here, so the server's sign-in was never probed, and the directory has no tested shape for OAuth on a server an app serves (every mcp-app endpoint today is auth none). Settle by installing Beeper, probing localhost:23373/v0/mcp for its OAuth metadata, and connecting once. App Store 1,252 ratings (iOS).",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Streaks",
+    "domain": "streaks.app",
+    "verdict": "held:mcp-not-verified",
+    "webSignIn": null,
+    "webCanDo": "No web app. Streaks for Mac serves a read-only MCP server (tasks, history, notes, stats) while it is open, at a Server Address and with a bearer Access Token shown in Settings › MCP Server.",
+    "evidence": ["https://streaks.app/guides/use-streaks-with-ai-assistants/"],
+    "evidenceKind": "fetched",
+    "note": "Approved for adding on 2026-12-09 but left out: the address's port can change (Use a Different Port), every request needs the token, and the directory's app way asks for a key only for a program inside an app, not for a server an app serves. Streaks is not installed here. App Store 27,360 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Raycast",
+    "domain": "raycast.com",
+    "verdict": "held:mcp-not-verified",
+    "webSignIn": null,
+    "webCanDo": "Raycast MCP Server (Raycast Pro) at http://127.0.0.1:8267/mcp, off by default, with a token per connected app; it shares Raycast's AI Extensions (Notes, Snippets, Quicklinks, Clipboard, Calendar and more). raycast.com's account pages are billing and settings.",
+    "evidence": ["https://manual.raycast.com/ai/model-context-protocol"],
+    "evidenceKind": "fetched",
+    "note": "Approved for adding on 2026-12-09 but left out: Raycast 2.15.1 (com.raycast.macos, team SY64MV22J9) is installed but nothing answers at 127.0.0.1:8267 (the server is off or the account lacks Pro), and the directory's app way has no key step for a bearer token on a server an app serves. Settle with a Pro account: turn the server on, Copy Configuration under Other App, and connect once.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Shortcuts",
+    "domain": "apple.com",
+    "verdict": "held:no-directory-shape",
+    "webSignIn": null,
+    "webCanDo": "Runs the person's shortcuts with /usr/bin/shortcuts, which the agent's shell already runs after asking for Shortcuts (REACHABLE_APPS in permissions/apps.ts).",
+    "evidence": [
+      "https://support.apple.com/guide/shortcuts-mac/run-shortcuts-from-the-command-line-apd455c82f02/mac"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Approved for adding on 2026-12-09 but left out: a row's `cli` way would put `shortcuts` behind connecting the app (appCommandRefusal in apps/command-gate.ts refuses a directory command until its app is connected), a second go-ahead before the Shortcuts ask that already gates it, and `mac-app` is for the Mac apps' own server, which has no Shortcuts tools. Listing it needs a way whose gate is that ask.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Toggl",
+    "domain": "app.toggl.com",
+    "verdict": "held:cimd-untried",
+    "webSignIn": "https://accounts.toggl.com/focus/login/",
+    "webCanDo": "The newer Toggl (formerly Toggl 2.0 and Toggl Focus): tasks, projects, time entries, time blocks, reports; same login as Toggl Track. Hosted MCP at https://app.toggl.com/mcp (https://app.eu.toggl.com/mcp for EU organizations).",
+    "evidence": [
+      "https://docs.toggl.com/toggl-mcp-and-cli",
+      "https://accounts.toggl.com/.well-known/oauth-authorization-server"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Its authorization server takes a client metadata document and offers no registration endpoint; the consent page checks the client only after sign-in, so Instrument's document is untried without a Toggl account (script:try-directory-sign-ins reaches the authorization page, which proves nothing for CIMD). Add as an `oauth` MCP way, on the toggl-track row or a row of its own, once a signed-in connect works. App Store: Toggl: Track Time & Plan Work, 103 ratings.",
     "date": "2026-12-09"
   }
 ]

@@ -1876,6 +1876,19 @@ describe("window group, move, history and restore", () => {
     `);
   });
 
+  it("gives the link of a restore's group once where its line names the group", async () => {
+    personsTurn = false;
+    ownOutOfSight = "minimized";
+
+    const result = await run({}, "restore", "tab_closed2");
+
+    // The exact words the model reads, so review shows a change to them.
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "Restored tab_closed2. As tabs tab_b1, tab_b2 in the tab group "Prices" instrument://group/group_a; the window is minimized, so they are out of sight. Only the user puts the tab group on screen: link it in your reply, which takes them there when clicked.
+      "
+    `);
+  });
+
   it("names the tabs a restore brought back and whether they are on screen", async () => {
     const result = await run({}, "restore", "tab_closed2");
 

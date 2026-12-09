@@ -1825,20 +1825,27 @@ async function restoredLine(
   const layout = groups.find((each) =>
     each.sides.some((side) => side.tabs.some((tab) => tab.id === first)),
   );
-  const wayIn =
-    layout !== undefined &&
-    (layout.isShown === false || layout.outOfSight !== undefined)
-      ? ` Only the user puts the tab group on screen: link it in your reply (${groupAddressOf(layout.group.id)}), which takes them there when clicked.`
-      : "";
+  let line: string;
   if (restored.length === 1) {
     const place = await placeOf(first, ctx);
-    return `${place ? ` Tab ${first}: ${place}.` : ` As tab ${first}.`}${wayIn}`;
+    line = place ? ` Tab ${first}: ${place}.` : ` As tab ${first}.`;
+  } else {
+    const where =
+      layout === undefined || layout.group.id === named
+        ? ""
+        : ` in the tab group ${groupWords(layout)}`;
+    line = ` As tabs ${restored.join(", ")}${where}${layout ? `; ${sightOf(layout)}` : ""}.`;
   }
-  const where =
-    layout === undefined || layout.group.id === named
-      ? ""
-      : ` in the tab group ${groupWords(layout)}`;
-  return ` As tabs ${restored.join(", ")}${where}${layout ? `; ${sightOf(layout)}` : ""}.${wayIn}`;
+  if (
+    layout === undefined ||
+    (layout.isShown !== false && layout.outOfSight === undefined)
+  ) {
+    return line;
+  }
+  // The group's link, once: the sentence before, or this one, may name it.
+  const address = groupAddressOf(layout.group.id);
+  const isNamed = layout.group.id === named || line.includes(address);
+  return `${line} Only the user puts the tab group on screen: link it in your reply${isNamed ? "" : ` (${address})`}, which takes them there when clicked.`;
 }
 
 /** Every tab id open in any window. */

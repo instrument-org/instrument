@@ -33,12 +33,14 @@ const NEWEST = "1.7.0";
 function createHarness({
   confirmQuit,
   currentVersion = CURRENT,
+  downloadsAutomatically,
   installsUnattended,
   now,
   withdrawQuit,
 }: {
   confirmQuit?: () => Promise<boolean>;
   currentVersion?: string;
+  downloadsAutomatically?: () => boolean;
   installsUnattended?: boolean;
   now?: () => number;
   withdrawQuit?: () => void;
@@ -74,6 +76,7 @@ function createHarness({
 
   const updater = createAppUpdater({
     confirmQuit,
+    downloadsAutomatically,
     getCurrentVersion: () => currentVersion,
     installAsksForPassword: false,
     now,
@@ -1181,5 +1184,49 @@ describe("canceling a download", () => {
     await h.updater.checkForUpdates({ notify: true });
 
     expect(h.checks).toHaveBeenLastCalledWith({ download: true });
+  });
+});
+
+describe("with automatic downloads off", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const manual = () => createHarness({ downloadsAutomatically: () => false });
+
+  it("shows a found update and leaves it for the person to download", async () => {
+    const h = manual();
+    h.respondWith(NEWER);
+    await h.updater.checkForUpdates({ notify: true });
+    h.events().available(updateInfo(NEWER));
+
+    expect(h.checks).toHaveBeenLastCalledWith({ download: false });
+    expect(h.downloads).not.toHaveBeenCalled();
+    expect(h.published.at(-1)).toMatchObject({
+      type: "found",
+      updateInfo: { version: NEWER },
+    });
+  });
+
+  it("downloads once the person presses Download", async () => {
+    const h = manual();
+    h.respondWith(NEWER);
+    await h.updater.downloadUpdate();
+
+    expect(h.checks).toHaveBeenLastCalledWith({ download: true });
+  });
+
+  it("installs the staged build without waiting on a newer one nobody is downloading", async () => {
+    const h = manual();
+    h.stage(STAGED);
+    h.respondWith(NEWER);
+
+    await expect(h.updater.quitAndInstall()).resolves.toEqual({
+      type: "installing",
+    });
   });
 });

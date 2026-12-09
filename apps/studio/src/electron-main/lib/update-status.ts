@@ -74,7 +74,15 @@ interface AppUpdaterStatusInstalling extends BaseAppUpdaterStatus {
 }
 
 interface AppUpdaterStatusWithUpdateInfo extends BaseAppUpdaterStatus {
-  type: "available" | "canceled" | "downloaded" | "inactive" | "not-available";
+  // `found`: an update this computer leaves for the person to download, as
+  // automatic downloads are off.
+  type:
+    | "available"
+    | "canceled"
+    | "downloaded"
+    | "found"
+    | "inactive"
+    | "not-available";
   updateInfo: null | UpdateInfo;
 }
 

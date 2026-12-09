@@ -1,6 +1,9 @@
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { isUpdateAsker } from "@/electron-main/lib/update-asker";
+import {
+  isUpdateAsker,
+  noteUpdateAsker,
+} from "@/electron-main/lib/update-asker";
 import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 
 const live = {
@@ -26,6 +29,10 @@ export const updates = {
   ),
   cancelDownload: base.handler(({ context }) => {
     context.appUpdater.cancelDownload();
+  }),
+  downloadUpdate: base.handler(async ({ context }) => {
+    noteUpdateAsker(context.webContentsId);
+    await context.appUpdater.downloadUpdate();
   }),
   // Fixed for the life of the process, by how the app was installed.
   installAsksForPassword: base.handler(

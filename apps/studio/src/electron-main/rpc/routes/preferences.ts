@@ -239,6 +239,16 @@ const setDeveloperMode = base
     preferencesStore.set("developerMode", input.enabled);
   });
 
+/** Turned back on, the update already found starts downloading. */
+const setDownloadUpdatesAutomatically = base
+  .input(z.object({ on: z.boolean() }))
+  .handler(async ({ context, input }) => {
+    getMachinePreferences().set("downloadUpdatesAutomatically", input.on);
+    if (input.on) {
+      await context.appUpdater.checkForUpdates();
+    }
+  });
+
 const setReleaseChannel = base
   .input(z.object({ channel: z.enum(["latest", "beta", "alpha"]).optional() }))
   .handler(({ context, input }) => {
@@ -395,6 +405,7 @@ export const preferences = {
   setRunProgramsWithoutSandbox,
   setDefaultModelURI,
   setDeveloperMode,
+  setDownloadUpdatesAutomatically,
   setPlatformApiServer,
   setReleaseChannel,
   setKeepHistory,

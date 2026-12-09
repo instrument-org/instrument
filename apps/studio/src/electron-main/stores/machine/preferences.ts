@@ -30,6 +30,9 @@ export const MachinePreferencesSchema = z.object({
   dictationMicrophone: DictationMicrophoneSchema.optional().catch(undefined),
   // A short sound when dictation starts and when it stops.
   dictationSounds: z.boolean().catch(true).default(true),
+  // Set in About. Off, an update the app finds waits for the person to
+  // download it.
+  downloadUpdatesAutomatically: z.boolean().catch(true).default(true),
   // Release channels are not exposed to the user and are used internally for testing
   releaseChannel: z
     .enum(["latest", "beta", "alpha"])

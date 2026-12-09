@@ -103,7 +103,7 @@ Sending feedback, what Instrument sends when something goes wrong, and the diagn
 
 Which version of Instrument you have, updates, the source, and third-party licenses.
 
-- **Version and updates** (`version`): Which version of Instrument you have, and updates. On it: What’s new (`release-notes`), Check for updates (`check-for-updates`).
+- **Version and updates** (`version`): Which version of Instrument you have, and updates. On it: What’s new (`release-notes`), Check for updates (`check-for-updates`), Download updates automatically (`download-updates`).
 - **Open source** (`open-source`): View the source, and the licenses of what it ships with. On it: View source on GitHub (`view-source`), Third-party licenses (`third-party-licenses`).
 
 ## Screens

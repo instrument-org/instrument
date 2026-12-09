@@ -32,6 +32,9 @@ export function UpdateCheckToast() {
   const check = useMutation(
     rpcClient.preferences.checkForUpdates.mutationOptions(),
   );
+  const download = useMutation(
+    rpcClient.updates.downloadUpdate.mutationOptions(),
+  );
   const toastId = useRef<null | number | string>(null);
   const lastType = useRef(status?.type);
 
@@ -76,6 +79,24 @@ export function UpdateCheckToast() {
               label: "Restart",
               onClick: () => {
                 void restart();
+              },
+            },
+            id,
+          },
+        );
+        return;
+      }
+      case "found": {
+        toastId.current = null;
+        toast.success(
+          next.version
+            ? `Version ${next.version} is available`
+            : "An update is available",
+          {
+            action: {
+              label: "Download",
+              onClick: () => {
+                download.mutate(undefined);
               },
             },
             id,

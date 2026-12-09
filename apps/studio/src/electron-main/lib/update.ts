@@ -215,6 +215,8 @@ export function createStudioAppUpdater({
 
   const updater = createAppUpdater({
     confirmQuit,
+    downloadsAutomatically: () =>
+      getMachinePreferences().get("downloadUpdatesAutomatically"),
     farewell: fadeOutBeforeInstall,
     withdrawQuit: () => {
       recordInstallRequest(null);

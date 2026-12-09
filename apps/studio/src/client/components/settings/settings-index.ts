@@ -327,6 +327,12 @@ export const SETTINGS_INDEX = [
     title: "Check for updates",
   },
   {
+    id: "download-updates",
+    mark: "version",
+    tab: "About",
+    title: "Download updates automatically",
+  },
+  {
     id: "view-source",
     mark: "open-source",
     tab: "About",

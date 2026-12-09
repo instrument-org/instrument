@@ -27,6 +27,9 @@ export interface AppUpdaterHandle {
   // Stops the download in flight. Polls leave that version alone until the
   // person checks for updates themselves.
   cancelDownload: () => void;
+  // Downloads the update the feed offers, for one automatic downloads left
+  // alone or the person canceled.
+  downloadUpdate: () => Promise<void>;
   // Brings the next poll forward to just after the computer wakes.
   checkAfterWake: () => void;
   checkForUpdates: (options?: { notify?: boolean }) => Promise<void>;
@@ -126,6 +129,7 @@ interface UpdaterLogger {
 
 export function createAppUpdater({
   confirmQuit,
+  downloadsAutomatically = () => true,
   farewell,
   getCurrentVersion,
   now = Date.now,
@@ -141,6 +145,9 @@ export function createAppUpdater({
   // Returns false to abort the install when the user cancels the running-agents
   // warning.
   confirmQuit?: () => Promise<boolean>;
+  // The person's choice in About, read at every check. Off, an update waits
+  // for them to download it.
+  downloadsAutomatically?: () => boolean;
   // Runs once the install is decided and shown, before the quit: long enough
   // for the person to see the app restarting rather than vanish mid-click.
   farewell?: () => Promise<void>;
@@ -167,6 +174,17 @@ export function createAppUpdater({
   // The version whose download the person canceled: polls neither download
   // it nor show it as on its way, until the person checks for updates.
   let declined: string | undefined;
+  // The person pressed Download, so the next check downloads what it finds
+  // whatever `downloadsAutomatically` says. Cleared once a download ends.
+  let downloadAsked = false;
+
+  // Whether a check that finds `version` downloads it: newer than the staged
+  // build and the declined one, and either downloads are automatic or the
+  // person asked.
+  const fetches = (version: string) =>
+    isNewerVersion({ baseline: phase.staged?.version, candidate: version }) &&
+    isNewerVersion({ baseline: declined, candidate: version }) &&
+    (downloadAsked || downloadsAutomatically());
   const downloadRate = createDownloadRate();
   // Fires when the download in flight has been quiet long enough to say it is
   // waiting for the network.
@@ -281,7 +299,10 @@ export function createAppUpdater({
     // Read before the check: the `available` handler clears `staged` as soon as
     // it sees a newer build.
     const stagedVersion = phase.staged?.version;
-    const autoDownload = !stagedVersion && !declined;
+    const autoDownload =
+      !stagedVersion &&
+      !declined &&
+      (downloadAsked || downloadsAutomatically());
     checking += 1;
     const result = await updater
       .checkForUpdates({ download: autoDownload })
@@ -293,14 +314,7 @@ export function createAppUpdater({
     if (
       !autoDownload &&
       result?.isUpdateAvailable &&
-      isNewerVersion({
-        baseline: stagedVersion,
-        candidate: result.updateInfo.version,
-      }) &&
-      isNewerVersion({
-        baseline: declined,
-        candidate: result.updateInfo.version,
-      })
+      fetches(result.updateInfo.version)
     ) {
       // The check was held back from downloading, so the build that supersedes
       // the staged one needs an explicit start; a deferred install waits on it.
@@ -325,6 +339,18 @@ export function createAppUpdater({
         setStatus({ notifyUser: notify, type: "canceled", updateInfo: info });
         return;
       }
+      // Left for the person: what is staged stays staged, as no download
+      // starts to replace it.
+      if (
+        isNewerVersion({
+          baseline: phase.staged?.version,
+          candidate: info.version,
+        }) &&
+        !fetches(info.version)
+      ) {
+        setStatus({ notifyUser: notify, type: "found", updateInfo: info });
+        return;
+      }
       if (
         isNewerVersion({
           baseline: phase.staged?.version,
@@ -345,6 +371,7 @@ export function createAppUpdater({
     },
     canceled: (info) => {
       log.info(`Update canceled: ${info.version}`);
+      downloadAsked = false;
       phase.pendingNewer = null;
       setStatus({ notifyUser: notify, type: "canceled", updateInfo: info });
       wakeDownloadWaiters({ type: "canceled" });
@@ -352,6 +379,7 @@ export function createAppUpdater({
     downloaded: (info) => {
       log.info(`Update downloaded: ${info.version}`);
       declined = undefined;
+      downloadAsked = false;
       phase.pendingNewer = null;
       phase.staged = info;
       stagedSince ??= now();
@@ -365,6 +393,7 @@ export function createAppUpdater({
     },
     failed: (error) => {
       log.error("Updater error:", error);
+      downloadAsked = false;
       phase.pendingNewer = null;
       if (phase.installing) {
         installFailure = error.message;
@@ -462,7 +491,21 @@ export function createAppUpdater({
 
     try {
       const result = await withTimeout(runCheck(), VERIFY_TIMEOUT_MS);
-      return result?.updateInfo.version;
+      const version = result?.updateInfo.version;
+      // A newer build left for the person to download is no reason to wait:
+      // the staged one installs.
+      if (
+        version &&
+        isNewerVersion({
+          baseline: phase.staged?.version,
+          candidate: version,
+        }) &&
+        phase.pendingNewer?.version !== version &&
+        !fetches(version)
+      ) {
+        return;
+      }
+      return version;
     } catch (error) {
       log.warn(
         "Pre-install update check failed, using the staged build:",
@@ -698,6 +741,11 @@ export function createAppUpdater({
       log.info(`Canceling the download of ${version}`);
       declined = version;
       updater.cancelDownload();
+    },
+    downloadUpdate: () => {
+      declined = undefined;
+      downloadAsked = true;
+      return checkForUpdates({ notify: true });
     },
     checkAfterWake: () => {
       if (polling) {

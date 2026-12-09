@@ -4,6 +4,7 @@ import { ExternalLink } from "@/client/components/external-link";
 import { Button } from "@/client/components/ui/button";
 import { Card } from "@/client/components/ui/card";
 import { Spinner } from "@/client/components/ui/spinner";
+import { Switch } from "@/client/components/ui/switch";
 import {
   showsAsRestarting,
   useInstallAsksForPassword,
@@ -50,6 +51,16 @@ export function About() {
   );
   const cancelDownloadMutation = useMutation(
     rpcClient.updates.cancelDownload.mutationOptions(),
+  );
+  const downloadUpdateMutation = useMutation(
+    rpcClient.updates.downloadUpdate.mutationOptions(),
+  );
+  const setDownloadUpdatesAutomatically = useMutation(
+    rpcClient.preferences.setDownloadUpdatesAutomatically.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change that setting", { cause: error });
+      },
+    }),
   );
   const { data: canCancelDownload } = useQuery(
     rpcClient.updates.canCancelDownload.queryOptions({ staleTime: Infinity }),
@@ -130,7 +141,8 @@ export function About() {
       ? updateState.version
       : updateState?.type === "available" ||
           updateState?.type === "canceled" ||
-          updateState?.type === "downloaded"
+          updateState?.type === "downloaded" ||
+          updateState?.type === "found"
         ? updateState.updateInfo?.version
         : undefined;
 
@@ -157,6 +169,14 @@ export function About() {
         return (
           <div className="text-xs text-muted-foreground">Download canceled</div>
         );
+      }
+      case "found": {
+        const size = updateSize(updateState.updateInfo);
+        return size ? (
+          <div className="text-xs text-muted-foreground tabular-nums">
+            {size}
+          </div>
+        ) : null;
       }
       case "checking": {
         return (
@@ -259,8 +279,18 @@ export function About() {
       case "checking": {
         return <Button disabled>Checking...</Button>;
       }
-      case "canceled": {
-        return <Button onClick={handleCheckForUpdates}>Download</Button>;
+      case "canceled":
+      case "found": {
+        return (
+          <Button
+            disabled={downloadUpdateMutation.isPending}
+            onClick={() => {
+              downloadUpdateMutation.mutate(undefined);
+            }}
+          >
+            Download
+          </Button>
+        );
       }
       case "downloaded": {
         return (
@@ -353,6 +383,16 @@ export function About() {
           </div>
           <div className="shrink-0">{getActionButton()}</div>
         </div>
+        <label className="mt-3 flex items-center justify-between gap-4 border-t border-border pt-3">
+          <span className="text-sm">Download updates automatically</span>
+          <Switch
+            checked={preferences?.downloadUpdatesAutomatically !== false}
+            disabled={setDownloadUpdatesAutomatically.isPending}
+            onCheckedChange={(on) => {
+              setDownloadUpdatesAutomatically.mutate({ on });
+            }}
+          />
+        </label>
         {downloadPercent !== undefined && (
           <div className="absolute inset-x-0 bottom-0 h-0.5 bg-muted">
             <div
@@ -399,4 +439,10 @@ export function About() {
       </Card>
     </div>
   );
+}
+
+/** The download's size, from the feed's files, where it names one. */
+function updateSize(info: { files?: { size?: number }[] } | null | undefined) {
+  const bytes = info?.files?.reduce((sum, file) => sum + (file.size ?? 0), 0);
+  return bytes ? `${Math.round(bytes / 1e6)} MB` : undefined;
 }

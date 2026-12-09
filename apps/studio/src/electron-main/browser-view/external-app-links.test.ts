@@ -5,7 +5,6 @@ import {
   isPersonUse,
   lastWindowInputAt,
   mayOpenInAnotherApp,
-  noteAgentInput,
   noteUserInput,
   noteWindowInput,
   USER_INPUT_WINDOW_MS,
@@ -134,18 +133,6 @@ describe("recording a person's input", () => {
     noteUserInput(record, "rawKeyDown", false, 500);
     noteUserInput(record, "mouseDown", true, 600);
     expect(record).toEqual({ userInputAt: 500, userInputType: "rawKeyDown" });
-  });
-});
-
-describe("recording an agent's input", () => {
-  it.each([
-    ["mouseDown", true, 500],
-    ["mouseDown", false, 0],
-    ["mouseMove", true, 0],
-  ] as const)("%s, agent driving %s, records %s", (type, byAgent, recorded) => {
-    const record = { agentInputAt: 0 };
-    noteAgentInput(record, type, byAgent, 500);
-    expect(record.agentInputAt).toBe(recorded);
   });
 });
 

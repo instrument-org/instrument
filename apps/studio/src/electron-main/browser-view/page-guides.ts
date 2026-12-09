@@ -39,7 +39,6 @@ import {
   type GuideSteps,
 } from "@/shared/guides";
 import {
-  chatWorkingIn,
   type DeviceId,
   type SessionMessageDataPart,
   isSyncedFileName,
@@ -144,18 +143,14 @@ const digestOf = (text: string) =>
  * request into a chat's box and sends nothing, so a guide needs no leave
  * from the person: what it asks for is theirs to read, change and send.
  * Writing a request or marking a step takes a press of theirs in the page
- * just before, or one an agent's command drove into it while its chat is
- * at work in the guide's tab, trying it.
+ * just before.
  */
 export function serveGuides({
-  agentUsedAt,
   drafts,
   entryOf,
   personUsedAt,
   windows,
 }: {
-  /** When an agent's command last drove a press into a guest's page (`noteAgentInput`). */
-  agentUsedAt: (guestId: number) => number | undefined;
   drafts: GuideDrafts;
   entryOf: (guestId: number) => BrowserEntry | undefined;
   personUsedAt: (guestId: number) => number | undefined;
@@ -479,17 +474,13 @@ export function serveGuides({
     // Read before anything is waited for: a press is the person's only for
     // a moment, and a slow read must not outlast it.
     const byPerson = isRecent(personUsedAt(guest.id));
-    const byAgent =
-      !byPerson &&
-      isRecent(agentUsedAt(guest.id)) &&
-      chatWorkingIn(entry.targetId) !== undefined;
     if (call.op === "steps") {
       return stepsOfGuide(guide.id);
     }
     if (call.op === "changedAt") {
       return (await progressStore()).changedAt(guide.id)?.getTime() ?? null;
     }
-    if (!byPerson && !byAgent) {
+    if (!byPerson) {
       return null;
     }
     if (call.op === "reset") {
@@ -517,9 +508,7 @@ export function serveGuides({
         );
         await takeBackFiles(taken);
       }
-      log.info(
-        `guide reset guide=${guide.id} takenOut=${taken.length} byAgent=${String(byAgent)}`,
-      );
+      log.info(`guide reset guide=${guide.id} takenOut=${taken.length}`);
       return stepsOfGuide(guide.id);
     }
     if (call.op === "restore") {
@@ -538,7 +527,7 @@ export function serveGuides({
         return true;
       });
       log.info(
-        `guide restored guide=${guide.id} restored=${String(isRestored)} byAgent=${String(byAgent)}`,
+        `guide restored guide=${guide.id} restored=${String(isRestored)}`,
       );
       return isRestored ? stepsOfGuide(guide.id) : null;
     }
@@ -614,7 +603,7 @@ export function serveGuides({
       }
     }
     log.info(
-      `guide step asked guide=${guide.id} step=${call.step} choice=${call.choice ?? ""} again=${String(where.isAgain)} byAgent=${String(byAgent)}`,
+      `guide step asked guide=${guide.id} step=${call.step} choice=${call.choice ?? ""} again=${String(where.isAgain)}`,
     );
     return (await stepsOfGuide(guide.id))[call.step] ?? null;
   });

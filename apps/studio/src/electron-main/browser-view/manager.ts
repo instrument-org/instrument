@@ -94,7 +94,6 @@ import { attachGuestInteractions } from "./guest-interactions";
 import { forgetRasterBudget } from "./guest-surface";
 import {
   isPersonUse,
-  noteAgentInput,
   forgetWindowInput,
   noteUserInput,
   noteWindowInput,
@@ -490,7 +489,6 @@ function createBrowserViewManager(): BrowserViewManager {
       unstage: unstageFromDraft,
       watch: watchDrafts,
     },
-    agentUsedAt: (guestId) => guests.get(guestId)?.agentInputAt,
     entryOf: (guestId) => guests.entryOf(guestId),
     personUsedAt: (guestId) => guests.get(guestId)?.userInputAt,
     windows: guideWindow,
@@ -1105,7 +1103,6 @@ function createBrowserViewManager(): BrowserViewManager {
         type,
         focusGuard.isGuarded(targetId),
       );
-      noteAgentInput(record, type, focusGuard.isGuarded(targetId));
       const usedEntry = byPerson ? entries.get(targetId) : undefined;
       if (usedEntry) {
         releasePickersToPerson(usedEntry);

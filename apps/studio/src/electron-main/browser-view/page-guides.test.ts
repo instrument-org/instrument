@@ -1,7 +1,6 @@
 import { type Draft, type DraftsSnapshot } from "@/shared/drafts";
 import { type GuideProgress } from "@/shared/guides";
 import {
-  chatWorkingIn,
   type ChatId,
   type DeviceId,
   openSyncedStore,
@@ -35,7 +34,6 @@ vi.mock(
     const real = await importOriginal();
     return {
       ...real,
-      chatWorkingIn: vi.fn(() => undefined),
       openSyncedStore: vi.fn(async (options) => {
         const store = await real.openSyncedStore({ ...options, watch: false });
         opened.push(store);
@@ -75,7 +73,6 @@ function serve() {
         listener = each;
       },
     },
-    agentUsedAt: () => undefined,
     entryOf: () => undefined,
     personUsedAt: () => undefined,
     windows: {
@@ -151,12 +148,10 @@ const GUIDE = "pricing-comparison";
  * before each call, and answers a call from its page.
  */
 function servePage({
-  agentPressedMsAgo,
   body = "",
   pressedMsAgo = 0,
   startsIn,
 }: {
-  agentPressedMsAgo?: number;
   /** The page's markup after its declaration. */
   body?: string;
   pressedMsAgo?: number;
@@ -192,10 +187,6 @@ function servePage({
         listener = each;
       },
     },
-    agentUsedAt: () =>
-      agentPressedMsAgo === undefined
-        ? undefined
-        : Date.now() - agentPressedMsAgo,
     entryOf: () => ({ targetId: "tab" }) as unknown as BrowserEntry,
     personUsedAt: () => Date.now() - pressedMsAgo,
     windows: {
@@ -327,16 +318,13 @@ describe("starting a guide over", () => {
   });
 });
 
-describe("a guide's call while its chat is at work in its tab", () => {
+describe("a guide's call", () => {
   it.each([
-    ["marks the step after a press the agent drove", 0, true],
-    ["marks nothing for the page on its own", undefined, false],
-    ["marks nothing long after the agent's press", 5000, false],
-  ])("%s", async (_name, agentPressedMsAgo, isMarked) => {
-    vi.mocked(chatWorkingIn).mockReturnValue(CHAT);
-    const page = servePage({ agentPressedMsAgo, pressedMsAgo: 5000 });
+    ["marks the step just after the person's press", 0, true],
+    ["marks nothing for the page on its own", 5000, false],
+  ])("%s", async (_name, pressedMsAgo, isMarked) => {
+    const page = servePage({ pressedMsAgo });
     await page.call("check", { done: true, step: "plans" });
-    vi.mocked(chatWorkingIn).mockReturnValue(undefined);
 
     const store = await openSyncedStore({
       device: DEVICE,

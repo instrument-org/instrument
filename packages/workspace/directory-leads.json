@@ -8286,24 +8286,35 @@
   {
     "lead": "Joplin",
     "domain": "joplinapp.org",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: mcp-app + local HTTP API.",
-    "evidence": ["https://joplinapp.org/help/apps/ai_mcp/"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 486 ratings.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://joplinapp.org/help/apps/ai_mcp/",
+      "https://joplinapp.org/help/api/references/rest_api/",
+      "https://github.com/laurent22/joplin/blob/dev/packages/app-desktop/package.json"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Written from the vendor's docs and source; never connected from an installed copy. The port is the Web Clipper's, normally 41184 but documented as anywhere from 41184 to 41194.",
+    "date": "2026-12-09",
+    "slug": "joplin",
+    "appStoreId": "1315599797"
   },
   {
     "lead": "Logseq",
     "domain": "logseq.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: mcp-app (DB version) + local HTTP API.",
-    "evidence": ["https://github.com/logseq/docs/blob/master/db-version.md"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 266 ratings.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://github.com/logseq/docs/blob/master/db-version.md#mcp-server",
+      "https://github.com/logseq/logseq/blob/master/resources/electron-builder.yml"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Written from the vendor's docs and source; never connected from an installed copy. Only Logseq 2.0 database graphs have the server.",
+    "date": "2026-12-09",
+    "slug": "logseq",
+    "appStoreId": "1601013908"
   },
   {
     "lead": "Anytype",

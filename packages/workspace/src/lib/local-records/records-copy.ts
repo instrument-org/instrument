@@ -1704,6 +1704,7 @@ export class RecordsCopy implements DevicesCopy {
       await this.#inFolder(from, () =>
         fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
       );
+      await syncFile(temp);
       await fs.promises.rename(temp, to);
     } finally {
       await fs.promises.rm(temp, { force: true });
@@ -2210,6 +2211,7 @@ export class RecordsCopy implements DevicesCopy {
             temp,
             fs.constants.COPYFILE_FICLONE,
           );
+          await syncFile(temp);
           await fs.promises.rename(temp, to);
         } finally {
           await fs.promises.rm(temp, { force: true });
@@ -2516,6 +2518,20 @@ function tempBeside(file: string): string {
   );
 }
 
+/**
+ * Flushes a file's bytes to disk: done before a copy takes its name, or a
+ * position says it was copied, so neither stands for bytes a power loss
+ * took. Opened for writing, which Windows needs to flush.
+ */
+async function syncFile(file: string): Promise<void> {
+  const handle = await fs.promises.open(file, "r+");
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
 /** Makes a folder and every folder above it that is missing. */
 async function makeDirs(dir: string): Promise<void> {
   await fs.promises.mkdir(dir, { recursive: true });
@@ -2524,7 +2540,9 @@ async function makeDirs(dir: string): Promise<void> {
 /**
  * Makes a file that is not there yet from what `fill` writes to a temporary
  * one, never over one that appeared meanwhile: a write here that got in
- * first is kept, and sending settles the two. `makeDir` makes its folder.
+ * first is kept, and sending settles the two. The file is on disk before
+ * it takes its name, so one a power loss cut short is never read as whole.
+ * `makeDir` makes its folder.
  */
 async function placeNew(
   file: string,
@@ -2535,6 +2553,7 @@ async function placeNew(
   const temp = tempBeside(file);
   try {
     await fill(temp);
+    await syncFile(temp);
     await fs.promises.link(temp, file).catch((error: unknown) => {
       if (
         !(error instanceof Error && "code" in error && error.code === "EEXIST")

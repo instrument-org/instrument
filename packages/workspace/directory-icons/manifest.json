@@ -100,6 +100,11 @@
     "id": 1401019110,
     "license": "trademark"
   },
+  "agenda": {
+    "source": "app-store",
+    "id": 1287445660,
+    "license": "trademark"
+  },
   "agoda": {
     "source": "app-store",
     "id": 440676901,
@@ -4138,6 +4143,11 @@
   "skechers": {
     "source": "app-store",
     "id": 1043711875,
+    "license": "trademark"
+  },
+  "sketch": {
+    "source": "app-store",
+    "id": 1667260533,
     "license": "trademark"
   },
   "sketchup": {

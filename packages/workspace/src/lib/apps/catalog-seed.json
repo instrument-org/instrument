@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-09T20:40:23.788Z",
-  "entriesHash": "7ccb77bca41e6503",
+  "revision": "2026-12-09T20:42:42.100Z",
+  "entriesHash": "6d477a49b62f1e9d",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -378,6 +378,71 @@
         "How much do I still owe?",
         "What have I bought with Afterpay?"
       ]
+    },
+    {
+      "slug": "agenda",
+      "name": "Agenda",
+      "tagline": "Notes and projects on a timeline in Agenda.",
+      "benefit": "find your notes and plan your projects",
+      "examples": [
+        "What did I write down in Monday’s meeting notes?",
+        "Add a note to my kitchen project for this Friday",
+        "Which notes are on today’s agenda?"
+      ],
+      "description": "Agenda on this Mac, worked through the server the app runs for agents: the notes, projects and categories in Agenda, and the calendar events linked to them.",
+      "domain": "agenda.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Agenda on this computer",
+          "note": "No sign-in: the Agenda app has the notes, and its own server works in them."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Agenda MCP server",
+          "endpoint": "http://127.0.0.1:16106/mcp",
+          "auth": "none",
+          "limits": "Needs Agenda open with Agenda › Integrations › Enable MCP chosen. It searches, reads, writes and moves notes and projects, and adds, changes and deletes calendar events; a trashed note stays in Agenda’s trash, but a deleted event is gone. Templates, nested categories and archiving need Agenda Premium.",
+          "steps": [
+            {
+              "text": "Install Agenda.",
+              "check": {
+                "app": "com.momenta.agenda.macos"
+              },
+              "action": {
+                "open": "https://apps.apple.com/app/id1287445660"
+              },
+              "label": "Get Agenda"
+            },
+            {
+              "text": "Choose Agenda › Integrations › Enable MCP, and keep Agenda open.",
+              "inApp": [
+                {
+                  "text": "Open the Agenda menu"
+                },
+                {
+                  "text": "Choose Integrations"
+                },
+                {
+                  "text": "Choose Enable MCP"
+                }
+              ],
+              "check": {
+                "answers": "http://127.0.0.1:16106/mcp"
+              },
+              "action": {
+                "openApp": "com.momenta.agenda.macos"
+              }
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.momenta.agenda.macos"],
+      "docsUrl": "https://agenda.com/manual/en/automating-agenda/",
+      "category": "notes",
+      "tier": "listed"
     },
     {
       "slug": "agoda",
@@ -10288,6 +10353,76 @@
         "Can I extend my rental?",
         "Where's the invoice for my last rental?"
       ]
+    },
+    {
+      "slug": "sketch",
+      "name": "Sketch",
+      "tagline": "Designs open in Sketch on this Mac.",
+      "benefit": "inspect and change your Sketch designs",
+      "examples": [
+        "Which symbols does this document use?",
+        "Take a screenshot of the onboarding artboard",
+        "What comments are open on this design?"
+      ],
+      "description": "Sketch on this Mac, worked through the server Sketch runs for agents: the open documents’ pages, layers, symbols, assets and comments, and scripts run against the Sketch API.",
+      "domain": "sketch.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Sketch on this computer",
+          "note": "No sign-in: the Sketch app has the documents, and its own server works in them."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Sketch MCP server",
+          "endpoint": "http://localhost:31126/mcp",
+          "auth": "none",
+          "limits": "Needs Sketch 2025.2.4 or later from sketch.com, open with its MCP server turned on; the Mac App Store version has no MCP server. It reads documents, layers, assets and comments, takes screenshots, replies to comments, and runs scripts against the Sketch API, which can change anything in the open document.",
+          "steps": [
+            {
+              "text": "Install Sketch from sketch.com.",
+              "check": {
+                "app": "com.bohemiancoding.sketch3"
+              },
+              "action": {
+                "open": "https://www.sketch.com"
+              },
+              "label": "Get Sketch"
+            },
+            {
+              "text": "Turn on MCP Server in Sketch’s Settings › General, allow local network access if macOS asks, and keep Sketch open.",
+              "inApp": [
+                {
+                  "text": "Open Settings",
+                  "keys": ["⌘", ","]
+                },
+                {
+                  "text": "Choose General"
+                },
+                {
+                  "text": "Turn on MCP Server"
+                },
+                {
+                  "text": "Choose Allow",
+                  "detail": "If macOS asks to let Sketch find devices on your local network."
+                }
+              ],
+              "check": {
+                "answers": "http://localhost:31126/mcp"
+              },
+              "action": {
+                "openApp": "com.bohemiancoding.sketch3"
+              }
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.bohemiancoding.sketch3"],
+      "docsUrl": "https://www.sketch.com/docs/mcp-server/",
+      "category": "design",
+      "tier": "listed"
     },
     {
       "slug": "sketchup",

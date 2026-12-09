@@ -8175,13 +8175,17 @@
   {
     "lead": "Agenda",
     "domain": "agenda.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: mcp-app: 127.0.0.1:16106/mcp.",
-    "evidence": ["https://agenda.com/manual/en/automating-agenda/"],
+    "evidence": [
+      "https://agenda.com/manual/en/automating-agenda/",
+      "https://itunes.apple.com/lookup?id=1287445660"
+    ],
     "evidenceKind": "fetched",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 3,695 ratings (iOS).",
-    "date": "2026-12-09"
+    "note": "Written from the vendor's docs; endpoint, auth and the switch are documented, the bundle id from Apple's lookup. Never connected from an installed copy.",
+    "date": "2026-12-09",
+    "slug": "agenda"
   },
   {
     "lead": "MindNode",
@@ -8256,13 +8260,17 @@
   {
     "lead": "Sketch",
     "domain": "sketch.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "added",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: mcp-app: localhost:31126/mcp.",
-    "evidence": ["https://www.sketch.com/docs/mcp-server/"],
-    "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: Claude desktop extension; Mac App Store 0 US ratings. Not the Mac App Store build.",
-    "date": "2026-12-09"
+    "evidence": [
+      "https://www.sketch.com/docs/mcp-server/",
+      "https://itunes.apple.com/lookup?id=1667260533"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Written from the vendor's docs; endpoint, auth, version and the direct build's bundle id are documented. The Mac App Store build has no MCP server, so the install check names the direct build. Never connected from an installed copy.",
+    "date": "2026-12-09",
+    "slug": "sketch"
   },
   {
     "lead": "Affinity (by Canva)",

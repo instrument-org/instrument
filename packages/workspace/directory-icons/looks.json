@@ -227,6 +227,17 @@
       "y": 0
     }
   },
+  "agenda.png": {
+    "digest": "d20defef6b0f5887260b682db83afc0e216eff6a88ca91b04d42888af05a7f18",
+    "ink": {
+      "height": 0.813,
+      "light": 0.786,
+      "solidity": 0.949,
+      "width": 0.813,
+      "x": 0.094,
+      "y": 0.094
+    }
+  },
   "agoda.png": {
     "digest": "e637ac87a1cc55d980abc6623e0d873bdfb9613944fdd7905801366510a96056",
     "ink": {
@@ -9732,6 +9743,17 @@
       "width": 1,
       "x": 0,
       "y": 0
+    }
+  },
+  "sketch.png": {
+    "digest": "f146873081f7d4c1a9282ef41205daa4ca94a46f1b9fdd772880566f30724b0e",
+    "ink": {
+      "height": 0.813,
+      "light": 0.979,
+      "solidity": 0.949,
+      "width": 0.813,
+      "x": 0.094,
+      "y": 0.094
     }
   },
   "sketchup.png": {

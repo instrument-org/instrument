@@ -101,8 +101,11 @@ describe("a quit the app decides on alone", () => {
     await expect(quit.readRunningWork()).resolves.toBe(expected);
   });
 
+  it("reads no work before the workspace starts", async () => {
+    await expect(quit.readRunningWork()).resolves.toBe("idle");
+  });
+
   it("reads work it cannot count as unknown", async () => {
-    await expect(quit.readRunningWork()).resolves.toBe("unknown");
     quit.startQuit(quitMachine, {
       runningWork: () => Promise.reject(new Error("no workspace")),
     });

@@ -68,13 +68,13 @@ export function approveQuitQuietly(): boolean {
 }
 
 /**
- * Whether quitting now would stop anything: `unknown` before the workspace
- * starts or when the count fails, which a caller that must not interrupt
- * anything reads as busy.
+ * Whether quitting now would stop anything: `idle` before the workspace
+ * starts, which nothing runs without, and `unknown` when the count fails,
+ * which a caller that must not interrupt anything reads as busy.
  */
 export async function readRunningWork(): Promise<"busy" | "idle" | "unknown"> {
   if (!countRunningWork) {
-    return "unknown";
+    return "idle";
   }
   try {
     const work = await countRunningWork();

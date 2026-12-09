@@ -36,7 +36,7 @@ const RULES = {
   backstop: "the backstop goes only after three days and ten quiet minutes",
   attempts: "one version tries one update at most twice",
   focused:
-    "never restarts over a focused window on an unlocked screen, nor a full-screen one",
+    "never restarts over a focused or full-screen window while the person is there: unlocked and with input in the last fifteen minutes",
   reason: "a restart's reason held for its full time",
   spacing: "two automatic restarts are an hour apart",
   work: "never restarts while work runs or could not be checked",
@@ -141,6 +141,13 @@ class Computer {
     return this.#violations;
   }
 
+  /** Unlocked, with input more recently than the policy counts as away. */
+  #isPersonThere(stretch: Stretch): boolean {
+    return (
+      stretch.person !== "locked" && this.now - this.lastInput < T.personAwayMs
+    );
+  }
+
   #facts(stretch: Stretch): IdleRestartFacts {
     const update: IdleRestartFacts["update"] = this.staged
       ? {
@@ -182,8 +189,9 @@ class Computer {
       facts.attempts >= T.maxAttempts ||
       (this.lastAt !== undefined && this.now - this.lastAt < T.spacingMs) ||
       stretch.work !== "idle" ||
-      (stretch.window === "focused" && stretch.person !== "locked") ||
-      stretch.window === "full-screen";
+      (stretch.window !== "shown" &&
+        stretch.window !== "hidden" &&
+        this.#isPersonThere(stretch));
     this.clearSince = blocked ? undefined : (this.clearSince ?? this.now);
     const stepped =
       (this.lockedSince !== undefined &&
@@ -246,8 +254,8 @@ class Computer {
       this.break("work", `${at} with work ${stretch.work}`);
     }
     if (
-      (stretch.window === "focused" && stretch.person !== "locked") ||
-      stretch.window === "full-screen"
+      (stretch.window === "focused" || stretch.window === "full-screen") &&
+      this.#isPersonThere(stretch)
     ) {
       this.break(
         "focused",

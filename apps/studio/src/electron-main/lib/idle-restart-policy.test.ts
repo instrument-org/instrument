@@ -73,11 +73,6 @@ describe("what holds a restart back", () => {
     ],
     ["work running", { work: "busy" }, "work-busy"],
     ["work that could not be counted", { work: "unknown" }, "work-unknown"],
-    [
-      "a full-screen window",
-      { windows: { focused: false, fullScreen: true, shown: true } },
-      "full-screen",
-    ],
   ] satisfies [string, Partial<IdleRestartFacts>, string][])(
     "%s",
     (_, overrides, blocker) => {
@@ -90,26 +85,49 @@ describe("what holds a restart back", () => {
     },
   );
 
+  const FOCUSED = { focused: true, fullScreen: false, shown: true };
+  const FULL_SCREEN = { focused: false, fullScreen: true, shown: true };
   it.each([
     [
-      "holds a restart back while unlocked",
-      { awayMs: 15 * MINUTE, lockedSince: undefined },
+      "focused, holds a restart back while the person is there",
+      FOCUSED,
+      { awayMs: 14 * MINUTE, lockedSince: undefined },
       { blocker: "focused", type: "wait" },
     ],
     [
-      "gives way to a screen locked for a minute",
+      "focused, gives way to a screen locked for a minute",
+      FOCUSED,
       { awayMs: 0, lockedSince: T0 - MINUTE },
       { reason: "locked", type: "restart" },
     ],
-  ] as const)("a focused window %s", (_, person, verdict) => {
+    [
+      "focused, gives way to the person away on a Mac that never locks",
+      FOCUSED,
+      { awayMs: 15 * MINUTE, lockedSince: undefined },
+      { reason: "away", type: "restart" },
+    ],
+    [
+      "full screen, holds a restart back while the person is there",
+      FULL_SCREEN,
+      { awayMs: 14 * MINUTE, lockedSince: undefined },
+      { blocker: "full-screen", type: "wait" },
+    ],
+    [
+      "full screen, gives way to a screen locked for a minute",
+      FULL_SCREEN,
+      { awayMs: 0, lockedSince: T0 - MINUTE },
+      { reason: "locked", type: "restart" },
+    ],
+    [
+      "full screen, gives way to the person away",
+      FULL_SCREEN,
+      { awayMs: 15 * MINUTE, lockedSince: undefined },
+      { reason: "away", type: "restart" },
+    ],
+  ] as const)("a window %s", (_, windows, person, verdict) => {
     expect(
-      stepIdleRestart({
-        facts: facts({
-          person,
-          windows: { focused: true, fullScreen: false, shown: true },
-        }),
-        state: FRESH,
-      }).verdict,
+      stepIdleRestart({ facts: facts({ person, windows }), state: FRESH })
+        .verdict,
     ).toEqual(verdict);
   });
 

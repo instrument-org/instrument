@@ -99,11 +99,17 @@ function blockerOf(
   if (facts.work !== "idle") {
     return facts.work === "busy" ? "work-busy" : "work-unknown";
   }
-  // A locked screen hides a focused window too, so the lock wins.
-  if (facts.windows.focused && facts.person.lockedSince === undefined) {
+  // A focused or full-screen window is in use only while the person is
+  // there: a locked screen or a long enough spell with no input says they
+  // left it, as a window kept in a full-screen Space or left in front of a
+  // Mac that never locks would otherwise hold every restart back for good.
+  const isPersonThere =
+    facts.person.lockedSince === undefined &&
+    facts.person.awayMs < timings.personAwayMs;
+  if (facts.windows.focused && isPersonThere) {
     return "focused";
   }
-  if (facts.windows.fullScreen) {
+  if (facts.windows.fullScreen && isPersonThere) {
     return "full-screen";
   }
   return undefined;

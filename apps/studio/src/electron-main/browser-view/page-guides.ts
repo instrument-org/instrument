@@ -7,6 +7,7 @@ import {
   keepRequest,
   placeFor,
   progressFrom,
+  requestIn,
   requestText,
   settle,
   stepsOf,
@@ -19,6 +20,7 @@ import {
   type Draft,
   type DraftsSnapshot,
   type DraftStageRequest,
+  type DraftUnstageRequest,
 } from "@/shared/drafts";
 import {
   GUIDE_BOOT_CHANNEL,
@@ -28,6 +30,7 @@ import {
   guideCallOf,
   guideDeclaredIn,
   type GuideProgress,
+  type GuideStagedFile,
   type GuideSteps,
 } from "@/shared/guides";
 import {
@@ -87,9 +90,10 @@ export interface GuideWindow {
   watch(listener: () => void): void;
 }
 
-/** The drafts as the guides use them: read at each change, and given a guide's files. */
+/** The drafts as the guides use them: read at each change, given a guide's files, and those taken back. */
 export interface GuideDrafts {
-  stage(request: DraftStageRequest): Promise<unknown>;
+  stage(request: DraftStageRequest): Promise<{ path: string }>;
+  unstage(request: DraftUnstageRequest): Promise<boolean>;
   watch(listener: (snapshot: DraftsSnapshot) => void): void;
 }
 
@@ -184,9 +188,13 @@ export function serveGuides({
       await store.apply([{ key: id, t: "set", value: kept }]);
     });
   };
-  /** Brings every guide's progress up to the drafts as they are now. */
+  /**
+   * Brings every guide's progress up to the drafts as they are now, and
+   * takes back the files a guide gave a draft its request is no longer in.
+   */
   const settleAll = async (now: readonly Draft[]) => {
     const store = await progressStore();
+    const takenBack: DraftUnstageRequest[] = [];
     await store.exclusive(async () => {
       await store.caughtUp();
       for (const [id, value] of store.entries()) {
@@ -196,6 +204,9 @@ export function serveGuides({
           continue;
         }
         await store.apply([{ key: id, t: "set", value: kept }]);
+        for (const { draft, files = [] } of settled.emptied) {
+          takenBack.push(...files.map((file) => ({ ...file, draftId: draft })));
+        }
         for (const { chat, choice, step } of settled.sent) {
           log.info(
             `guide step sent guide=${id} step=${step} choice=${choice ?? ""} chat=${chat}`,
@@ -203,6 +214,13 @@ export function serveGuides({
         }
       }
     });
+    for (const file of takenBack) {
+      await drafts.unstage(file).catch((error: unknown) => {
+        log.warn(
+          `guides: could not take a file back from a draft ${String(error)}`,
+        );
+      });
+    }
   };
   /** The draft once it opens with `quote`, or undefined when it has not within the wait. */
   const writtenUnder = (id: string, quote: string) =>
@@ -323,16 +341,13 @@ export function serveGuides({
     const guideTitle = titleIn(html) ?? path.basename(file);
     const quote = call.title ? `${guideTitle} · ${call.title}` : guideTitle;
     const digest = digestOf(call.words);
-    const where = placeFor(
-      progressFrom((await progressStore()).get(guide.id)),
-      written ?? [],
-      {
-        ...(call.continues === undefined ? {} : { continues: call.continues }),
-        digest,
-        place,
-        quote,
-      },
-    );
+    const before = progressFrom((await progressStore()).get(guide.id));
+    const where = placeFor(before, written ?? [], {
+      ...(call.continues === undefined ? {} : { continues: call.continues }),
+      digest,
+      place,
+      quote,
+    });
     // Read before the request is written, so a guide whose files cannot be
     // unpacked writes nothing. A new chat is sent the files the guide
     // carries, read from its file on disk as its declaration is.
@@ -347,22 +362,38 @@ export function serveGuides({
       if (!draft) {
         throw new Error("The request was not written into the chat");
       }
-      // Given to the draft as a file the person adds is.
+      // Given to the draft as a file the person adds is. The ones a
+      // request of the guide gave it before are this request's from here;
+      // a file of the person's under a guide file's name is left as it is.
       const had = new Set(
         (draft.inFolder ?? []).map((each) => path.basename(each.path)),
       );
+      const given: GuideStagedFile[] = (
+        (where.draft === draftId ? requestIn(before, draftId)?.files : []) ?? []
+      ).filter((each) => had.has(each.name));
       for (const { content, filename } of files) {
         if (!had.has(filename)) {
-          await drafts.stage({
+          const staged = await drafts.stage({
             content,
             draftId,
             itemId: `guide-${digestOf(`${guide.id}\n${filename}`)}`,
             name: filename,
           });
+          given.push({
+            name: path.basename(staged.path),
+            sha256: createHash("sha256")
+              .update(Buffer.from(content, "base64"))
+              .digest("hex"),
+          });
         }
       }
       await change(guide.id, (kept) => {
-        keepRequest(kept, place, { digest, draft: draftId, quote });
+        keepRequest(kept, place, {
+          digest,
+          draft: draftId,
+          ...(given.length > 0 ? { files: given } : {}),
+          quote,
+        });
       });
     }
     log.info(

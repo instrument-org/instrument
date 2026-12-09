@@ -199,14 +199,20 @@ export function chatsOf(progress: GuideProgress): string[] {
  * every other step and choice that chat was for done, since the chat is
  * this one's from here, and counts it among the guide's sent requests; a
  * request whose draft is gone, as it is once the turn it started ends, or
- * no longer has it, is forgotten. Answers what was sent, or undefined when
- * nothing changed.
+ * no longer has it, is forgotten. Answers what was sent, and the requests
+ * forgotten from a draft left with no words at all (`emptied`: taken out
+ * by the person, or for a request written into another box), whose files
+ * the guide gave the draft are to be taken back; or undefined when nothing
+ * changed.
  */
 export function settle(
   progress: GuideProgress,
   drafts: readonly Draft[],
-): undefined | { sent: (GuidePlace & { chat: string })[] } {
+):
+  | undefined
+  | { emptied: GuideRequest[]; sent: (GuidePlace & { chat: string })[] } {
   const sent: (GuidePlace & { chat: string })[] = [];
+  const emptied: GuideRequest[] = [];
   let isChanged = false;
   for (const { kept, place } of keptIn(progress)) {
     const { request } = kept;
@@ -244,11 +250,14 @@ export function settle(
         ? !isUnder(draft, request)
         : !isWaitingIn(draft, request))
     ) {
+      if (draft && !isOnItsWay(draft) && draft.words.trim() === "") {
+        emptied.push(request);
+      }
       delete kept.request;
       isChanged = true;
     }
   }
-  return isChanged ? { sent } : undefined;
+  return isChanged ? { emptied, sent } : undefined;
 }
 
 /**
@@ -311,6 +320,15 @@ export function placeFor(
     isAgain,
     waitingElsewhere: [...elsewhere],
   };
+}
+
+/** The request a guide keeps for a draft, when it keeps one. */
+export function requestIn(
+  progress: GuideProgress,
+  draft: string,
+): GuideRequest | undefined {
+  return keptIn(progress).find(({ kept }) => kept.request?.draft === draft)
+    ?.kept.request;
 }
 
 /**

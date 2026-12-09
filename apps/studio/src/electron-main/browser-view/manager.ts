@@ -151,6 +151,7 @@ import {
 import { guideWindow } from "./guide-window";
 import {
   stageIntoDraft,
+  unstageFromDraft,
   watchDrafts,
 } from "@/electron-main/drafts/serve-drafts";
 import { serveGuides } from "./page-guides";
@@ -483,7 +484,11 @@ function createBrowserViewManager(): BrowserViewManager {
     personUsedAt: (guestId) => guests.get(guestId)?.userInputAt,
   });
   serveGuides({
-    drafts: { stage: stageIntoDraft, watch: watchDrafts },
+    drafts: {
+      stage: stageIntoDraft,
+      unstage: unstageFromDraft,
+      watch: watchDrafts,
+    },
     entryOf: (guestId) => guests.entryOf(guestId),
     personUsedAt: (guestId) => guests.get(guestId)?.userInputAt,
     windows: guideWindow,

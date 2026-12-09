@@ -258,6 +258,16 @@ export interface DraftTrashRequest {
   path: string;
 }
 
+/**
+ * What `unstage` is given: a file the app itself wrote into one draft's
+ * folder, by its name there and the hash of its bytes as written.
+ */
+export interface DraftUnstageRequest {
+  draftId: string;
+  name: string;
+  sha256: string;
+}
+
 /** What `stage` is given: bytes with no file behind them, base64, for one draft. */
 export interface DraftStageRequest {
   content: string;

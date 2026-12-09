@@ -23,6 +23,10 @@ Most AI talks about your work. Instrument does it, with real tools: the files on
 - The app has no analytics. It checks for updates and news, and sends an error report only if you've switched that on.
 - When you use Instrument's own AI, the model maker sees a request from Instrument, without your name, email or address.
 
+## Community
+
+Forking Instrument or using the code as a reference? [Join the Instrument Discord](https://instrument.work/discord) to talk with the team and other builders about what you're making.
+
 ## Support and feedback
 
 Reports and requests start as discussions, not issues. Please pick the matching category, because only Issue Triage asks for the details a bug needs.

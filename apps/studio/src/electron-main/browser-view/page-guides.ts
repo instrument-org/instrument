@@ -1,30 +1,44 @@
-import { type PageDialogs } from "./page-dialogs";
 import { type BrowserEntry } from "./entry";
-import { type GuideFile, guideFilesIn } from "./guide-files";
-import { log } from "./log";
+import { guideFilesIn } from "./guide-files";
 import {
-  getWorkspaceFolder,
-  workspaceMachineDir,
-} from "@/electron-main/lib/get-workspace-folder";
+  chatsOf,
+  type GuidePlace,
+  keepCheck,
+  keepRequest,
+  placeFor,
+  progressFrom,
+  requestText,
+  settle,
+  stepsOf,
+} from "./guide-progress";
+import { log } from "./log";
+import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
 import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
+import { splitLeadingQuotes } from "@/client/lib/leading-quotes";
+import {
+  type Draft,
+  type DraftsSnapshot,
+  type DraftStageRequest,
+} from "@/shared/drafts";
 import {
   GUIDE_BOOT_CHANNEL,
   GUIDE_CALL_CHANNEL,
   GUIDE_STEPS_CHANNEL,
   type GuideBoot,
-  type GuideCall,
+  guideCallOf,
+  guideDeclaredIn,
   type GuideProgress,
   type GuideSteps,
-  guideDeclaredIn,
 } from "@/shared/guides";
 import {
   chatWorkingIn,
   type DeviceId,
   openSyncedStore,
+  storeFolders,
   type SyncedStore,
 } from "@instrument-org/workspace/electron";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { ipcMain, type WebContents } from "electron";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,24 +51,33 @@ export function writeGuidesAs(device: DeviceId) {
   guidesDevice = device;
 }
 
-/** A press of the person's in the page within this long is theirs, so a call it makes may ask. */
+/** A press of the person's in the page within this long is theirs, so a call it makes is theirs too. */
 const PERSON_PRESSED_MS = 2000;
 
-/** The file in this computer's machine folder naming the guides the person allowed, by path. */
-const GRANTS_FILE = "guide-grants.json";
+/** How long a request the window wrote into a box has to reach the drafts before its step hears it was not written. */
+const REQUEST_WRITTEN_MS = 5000;
+
+/** Where a step's request goes: the chat it continues, the draft a request already waits in there, and whether that one is this same request. */
+interface GuideAsk {
+  chat?: string;
+  draft?: string;
+  isAgain: boolean;
+  /** The request as it is written into the box. */
+  words: string;
+}
 
 /**
- * What a guide's window does for it: start a step's chat beside the guide,
- * its first message carrying the guide's `files`, or bring up the one it has
- * (`chat`) and send the words there; open an address beside the guide.
- * Answers the step's chat.
+ * What a guide's window does for it: writes a step's request into the box
+ * of a chat beside the guide, a new chat's unless the ask names one, brings
+ * that chat's tab up and puts the keyboard in its box, and answers the
+ * draft the request is in; opens an address beside the guide.
  */
 export interface GuideWindow {
   open(entry: BrowserEntry, guest: WebContents, url: string): void;
   start(
     entry: BrowserEntry,
     guest: WebContents,
-    ask: { chat?: string; files?: GuideFile[]; words: string },
+    ask: GuideAsk,
   ): Promise<string>;
   /** Where each of these chats stands, by chat. */
   statusOf(chats: readonly string[]): GuideSteps;
@@ -62,43 +85,53 @@ export interface GuideWindow {
   watch(listener: () => void): void;
 }
 
+/** The drafts as the guides use them: read at each change, and given a guide's files. */
+export interface GuideDrafts {
+  stage(request: DraftStageRequest): Promise<unknown>;
+  watch(listener: (snapshot: DraftsSnapshot) => void): void;
+}
+
+const digestOf = (text: string) =>
+  createHash("sha256").update(text).digest("hex").slice(0, 16);
+
 /**
  * Serves the guides, once for the app. A guide is a local page whose file
  * declares itself one (`guideDeclaredIn`), read from disk here so a page
- * cannot claim to be one its file does not say. Each call of a guide's
- * needs the person's leave, given once per file by its path and kept on
- * this computer; the first call made from a press of theirs asks. A guide
- * in a tab an agent is at work in has leave for as long as its page is
- * open, without asking, so the agent can try it.
+ * cannot claim to be one its file does not say. A step's button writes its
+ * request into a chat's box and sends nothing, so a guide needs no leave
+ * from the person: what it asks for is theirs to read, change and send.
+ * Writing a request or marking a step takes a press of theirs in the page
+ * just before, or a chat at work in the guide's tab, whose agent is trying
+ * it.
  */
 export function serveGuides({
-  dialogs,
+  drafts,
   entryOf,
   personUsedAt,
   windows,
 }: {
-  dialogs: PageDialogs;
+  drafts: GuideDrafts;
   entryOf: (guestId: number) => BrowserEntry | undefined;
   personUsedAt: (guestId: number) => number | undefined;
   windows: GuideWindow;
 }) {
-  /** The guide file each guest showed when an agent was at work in it, which has leave without asking while it stays up. */
-  const triedByAgent = new Map<number, string>();
   /** Guests whose guide's links open beside it. */
   const keptInTab = new Set<number>();
-  /** The ask waiting on the person, by guide file, which a second call while it waits shares. */
-  const asking = new Map<string, Promise<boolean>>();
   /** Guides open now, by guest, for telling each of its steps. */
   const open = new Map<number, { guest: WebContents; id: string }>();
+  /** The drafts as last read, once they have been. */
+  let written: Draft[] | undefined;
+  /** Who waits to hear the drafts change. */
+  const onDrafts = new Set<() => void>();
   let progress: Promise<SyncedStore> | undefined;
   const progressStore = () => {
-    const writer = guidesDevice;
-    if (!writer) {
+    const device = guidesDevice;
+    if (!device) {
       return Promise.reject(new Error("The workspace is not open yet"));
     }
     progress ??= openSyncedStore({
-      device: writer,
-      devicesDir: workspaceLayout(getWorkspaceFolder()).devicesDir,
+      ...storeFolders("guides", { device, rootDir: getWorkspaceFolder() }),
+      device,
       domain: "guides",
       onError: (error) => {
         log.warn(
@@ -116,28 +149,9 @@ export function serveGuides({
     });
     return progress;
   };
-  const progressOf = async (id: string): Promise<GuideProgress> => {
-    const value = (await progressStore()).get(id) as GuideProgress | undefined;
-    return { steps: { ...value?.steps } };
-  };
-  const stepsOf = async (id: string): Promise<GuideSteps> => {
-    const { steps } = await progressOf(id);
-    const statuses = windows.statusOf(
-      Object.values(steps).flatMap((step) => (step.chat ? [step.chat] : [])),
-    );
-    return Object.fromEntries(
-      Object.entries(steps).map(([step, kept]) => [
-        step,
-        kept.checked
-          ? { ...(kept.chat ? { chat: kept.chat } : {}), status: "done" }
-          : kept.chat
-            ? {
-                chat: kept.chat,
-                status: statuses[kept.chat]?.status ?? "working",
-              }
-            : { status: "not-started" },
-      ]),
-    );
+  const stepsOfGuide = async (id: string): Promise<GuideSteps> => {
+    const kept = progressFrom((await progressStore()).get(id));
+    return stepsOf(kept, written ?? [], windows.statusOf(chatsOf(kept)));
   };
   const tell = async (guestId: number) => {
     const guide = open.get(guestId);
@@ -145,31 +159,86 @@ export function serveGuides({
       open.delete(guestId);
       return;
     }
-    guide.guest.send(GUIDE_STEPS_CHANNEL, await stepsOf(guide.id));
+    guide.guest.send(GUIDE_STEPS_CHANNEL, await stepsOfGuide(guide.id));
   };
   const tellAll = () => {
     for (const guestId of open.keys()) {
       void tell(guestId).catch(() => {});
     }
   };
-  const setStep = async (
+  /**
+   * Changes what a guide keeps. The whole guide's value is written, so two
+   * changes at once each build on the other's.
+   */
+  const change = async (
     id: string,
-    step: string,
-    change: { chat?: string; checked?: boolean },
-  ) => {
+    make: (kept: GuideProgress) => void,
+  ): Promise<void> => {
     const store = await progressStore();
-    // The whole guide's value is written, so two steps changing at once
-    // each build on the other's.
     await store.exclusive(async () => {
       await store.caughtUp();
-      const kept = await progressOf(id);
-      kept.steps[step] = { ...kept.steps[step], ...change };
+      const kept = progressFrom(store.get(id));
+      make(kept);
       await store.apply([{ key: id, t: "set", value: kept }]);
     });
   };
+  /** Brings every guide's progress up to the drafts as they are now. */
+  const settleAll = async (now: readonly Draft[]) => {
+    const store = await progressStore();
+    await store.exclusive(async () => {
+      await store.caughtUp();
+      for (const [id, value] of store.entries()) {
+        const kept = progressFrom(value);
+        const settled = settle(kept, now);
+        if (!settled) {
+          continue;
+        }
+        await store.apply([{ key: id, t: "set", value: kept }]);
+        for (const { chat, choice, step } of settled.sent) {
+          log.info(
+            `guide step sent guide=${id} step=${step} choice=${choice ?? ""} chat=${chat}`,
+          );
+        }
+      }
+    });
+  };
+  /** The draft once it opens with `quote`, or undefined when it has not within the wait. */
+  const writtenUnder = (id: string, quote: string) =>
+    new Promise<Draft | undefined>((resolve) => {
+      const look = () => {
+        const draft = written?.find((each) => each.id === id);
+        if (draft && splitLeadingQuotes(draft.words).quotes.includes(quote)) {
+          finish(draft);
+        }
+      };
+      const finish = (draft: Draft | undefined) => {
+        clearTimeout(timer);
+        onDrafts.delete(look);
+        resolve(draft);
+      };
+      const timer = setTimeout(finish, REQUEST_WRITTEN_MS, undefined);
+      onDrafts.add(look);
+      look();
+    });
 
   windows.watch(() => {
     tellAll();
+  });
+  drafts.watch((snapshot) => {
+    if (snapshot.loading) {
+      return;
+    }
+    written = snapshot.drafts;
+    for (const listener of onDrafts) {
+      listener();
+    }
+    // A step's standing is read from the drafts, so its page hears of every
+    // change to them, kept or not.
+    void settleAll(snapshot.drafts)
+      .catch((error: unknown) => {
+        log.warn(`guides: could not keep what was sent ${String(error)}`);
+      })
+      .then(tellAll);
   });
 
   ipcMain.on(GUIDE_BOOT_CHANNEL, (event) => {
@@ -211,141 +280,94 @@ export function serveGuides({
     });
   }
 
-  ipcMain.handle(GUIDE_CALL_CHANNEL, async (event, call: GuideCall) => {
+  ipcMain.handle(GUIDE_CALL_CHANNEL, async (event, asked: unknown) => {
     const guest = event.sender;
     const entry = entryOf(guest.id);
     const guide = guideOf(guest);
-    if (!entry || !guide || event.senderFrame !== guest.mainFrame) {
+    const call = guideCallOf(asked);
+    if (!entry || !guide || !call || event.senderFrame !== guest.mainFrame) {
       throw new Error("This page is not a guide");
     }
-    const file = filePathOf(guest);
-    const leave = await allowed({
-      call,
-      entry,
-      file,
-      guest,
-      title: await titleOf(file),
-    });
-    if (!leave) {
-      return call.op === "steps" ? {} : null;
-    }
+    // Read before anything is waited for: a press is the person's only for
+    // a moment, and a slow read must not outlast it.
+    const pressed = personUsedAt(guest.id);
+    const byPerson =
+      pressed !== undefined && Date.now() - pressed < PERSON_PRESSED_MS;
+    const byAgent = !byPerson && chatWorkingIn(entry.targetId) !== undefined;
     if (!open.has(guest.id)) {
       open.set(guest.id, { guest, id: guide.id });
       guest.once("destroyed", () => {
         open.delete(guest.id);
-        triedByAgent.delete(guest.id);
       });
     }
-    switch (call.op) {
-      case "steps": {
-        return stepsOf(guide.id);
-      }
-      case "check": {
-        await setStep(guide.id, call.step, { checked: call.done });
-        return null;
-      }
-      case "open": {
-        const url = URL.parse(call.url);
-        if (!url || !["file:", "http:", "https:"].includes(url.protocol)) {
-          throw new Error("A guide opens web pages and files");
-        }
-        windows.open(entry, guest, url.href);
-        return null;
-      }
-      case "start": {
-        const kept = await progressOf(guide.id);
-        const chat = call.continues
-          ? kept.steps[call.continues]?.chat
-          : undefined;
-        // A new chat is sent the files the guide carries, read from its
-        // file on disk as its declaration is.
-        const files = chat
-          ? []
-          : guideFilesIn(await fs.promises.readFile(file, "utf8"));
-        const started = await windows.start(entry, guest, {
-          ...(chat ? { chat } : {}),
-          ...(files.length > 0 ? { files } : {}),
-          words: call.words,
-        });
-        await setStep(guide.id, call.step, { chat: started, checked: false });
-        // The chat is this step's now, so the step it continues is done
-        // rather than showing where the chat stands.
-        if (call.continues && call.continues !== call.step && chat) {
-          await setStep(guide.id, call.continues, { checked: true });
-        }
-        log.info(
-          `guide step started guide=${guide.id} step=${call.step} byAgent=${String(leave === "agent")}`,
-        );
-        return { chat: started };
-      }
-    }
-  });
-
-  /**
-   * Whether the guide may make this call: `agent` when an agent is at work
-   * in its tab, true when the person allowed it, false when it may not.
-   * Reading its steps needs only the person's leave and never asks; any
-   * other call needs a press of theirs in the page just before, and asks
-   * for their leave when the guide has none.
-   */
-  async function allowed({
-    call,
-    entry,
-    file,
-    guest,
-    title,
-  }: {
-    call: GuideCall;
-    entry: BrowserEntry;
-    file: string;
-    guest: WebContents;
-    title: string;
-  }): Promise<"agent" | boolean> {
-    if (triedByAgent.get(guest.id) === file) {
-      return "agent";
-    }
-    const pressed = personUsedAt(guest.id);
-    const byPerson =
-      pressed !== undefined && Date.now() - pressed < PERSON_PRESSED_MS;
-    if (!byPerson && chatWorkingIn(entry.targetId)) {
-      triedByAgent.set(guest.id, file);
-      return "agent";
-    }
     if (call.op === "steps") {
-      return (await readGrants()).has(file);
+      return stepsOfGuide(guide.id);
     }
-    if (!byPerson) {
-      return false;
+    if (!byPerson && !byAgent) {
+      return null;
     }
-    if ((await readGrants()).has(file)) {
-      return true;
+    if (call.op === "check") {
+      await change(guide.id, (kept) => {
+        keepCheck(kept, call.step, call.done);
+      });
+      return null;
     }
-    const waiting = asking.get(file);
-    if (waiting) {
-      return waiting;
-    }
-    const ask = new Promise<boolean>((resolve) => {
-      dialogs.add(
-        { kind: "guide", message: title, site: "", targetId: entry.targetId },
-        guest.id,
-        (answer) => {
-          resolve(answer.accept);
-        },
-      );
-    }).then(async (allow) => {
-      log.info(
-        `guide ${allow ? "allowed" : "not allowed"} targetId=${entry.targetId}`,
-      );
-      if (allow) {
-        await writeGrant(file);
-      }
-      return allow;
+    const file = filePathOf(guest);
+    const html = await fs.promises.readFile(file, "utf8");
+    const place: GuidePlace = {
+      ...(call.choice === undefined ? {} : { choice: call.choice }),
+      step: call.step,
+    };
+    const guideTitle = titleIn(html) ?? path.basename(file);
+    const quote = call.title ? `${guideTitle} · ${call.title}` : guideTitle;
+    const digest = digestOf(call.words);
+    const where = placeFor(
+      progressFrom((await progressStore()).get(guide.id)),
+      written ?? [],
+      {
+        ...(call.continues === undefined ? {} : { continues: call.continues }),
+        digest,
+        place,
+        quote,
+      },
+    );
+    // Read before the request is written, so a guide whose files cannot be
+    // unpacked writes nothing. A new chat is sent the files the guide
+    // carries, read from its file on disk as its declaration is.
+    const files =
+      where.chat === undefined && !where.isAgain ? guideFilesIn(html) : [];
+    const draftId = await windows.start(entry, guest, {
+      ...where,
+      words: requestText(quote, call.words),
     });
-    asking.set(file, ask);
-    const done = () => asking.delete(file);
-    void ask.then(done, done);
-    return ask;
-  }
+    if (!where.isAgain) {
+      const draft = await writtenUnder(draftId, quote);
+      if (!draft) {
+        throw new Error("The request was not written into the chat");
+      }
+      // Given to the draft as a file the person adds is.
+      const had = new Set(
+        (draft.inFolder ?? []).map((each) => path.basename(each.path)),
+      );
+      for (const { content, filename } of files) {
+        if (!had.has(filename)) {
+          await drafts.stage({
+            content,
+            draftId,
+            itemId: `guide-${digestOf(`${guide.id}\n${filename}`)}`,
+            name: filename,
+          });
+        }
+      }
+      await change(guide.id, (kept) => {
+        keepRequest(kept, place, { digest, draft: draftId, quote });
+      });
+    }
+    log.info(
+      `guide step asked guide=${guide.id} step=${call.step} choice=${call.choice ?? ""} again=${String(where.isAgain)} byAgent=${String(byAgent)}`,
+    );
+    return (await stepsOfGuide(guide.id))[call.step] ?? null;
+  });
 }
 
 /** The guide a guest's page declares in its file, when guides are on and it is a local file. */
@@ -375,63 +397,11 @@ function filePathOf(guest: WebContents): string {
   return path.resolve(fileURLToPath(url));
 }
 
-/** A guide's name in the prompt: its page's title, or its file's name. */
-async function titleOf(file: string): Promise<string> {
-  try {
-    const title = /<title>([^<]*)<\/title>/i
-      .exec(await fs.promises.readFile(file, "utf8"))?.[1]
-      ?.trim();
-    if (title) {
-      return title;
-    }
-  } catch {
-    // Named by its file below.
-  }
-  return path.basename(file);
-}
-
-function grantsFile(): string {
-  return path.join(workspaceMachineDir(), GRANTS_FILE);
-}
-
-async function readGrants(): Promise<Set<string>> {
-  try {
-    const read: unknown = JSON.parse(
-      await fs.promises.readFile(grantsFile(), "utf8"),
-    );
-    if (
-      typeof read === "object" &&
-      read !== null &&
-      "paths" in read &&
-      Array.isArray(read.paths)
-    ) {
-      return new Set(read.paths.filter((each) => typeof each === "string"));
-    }
-  } catch {
-    // None allowed yet.
-  }
-  return new Set();
-}
-
-/** The grant being written, which the next one waits for so each adds to the other. */
-let writingGrant: Promise<void> = Promise.resolve();
-
-/** Adds a grant after any being written. */
-function writeGrant(file: string): Promise<void> {
-  const write = writingGrant.then(() => replaceGrants(file));
-  writingGrant = write.catch(() => {});
-  return write;
-}
-
-/** Writes through a sibling and renames, so a crash mid-write leaves the old file. */
-async function replaceGrants(file: string) {
-  const paths = (await readGrants()).add(file);
-  const target = grantsFile();
-  const temporary = `${target}.tmp-${process.pid.toString()}`;
-  await fs.promises.mkdir(path.dirname(target), { recursive: true });
-  await fs.promises.writeFile(
-    temporary,
-    `${JSON.stringify({ paths: [...paths] }, null, 2)}\n`,
-  );
-  await fs.promises.rename(temporary, target);
+/** The title a guide's page gives itself, on one line. */
+function titleIn(html: string): string | undefined {
+  const title = /<title>([^<]*)<\/title>/i
+    .exec(html)?.[1]
+    ?.replaceAll(/\s+/g, " ")
+    .trim();
+  return title === "" ? undefined : title;
 }

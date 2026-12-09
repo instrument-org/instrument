@@ -302,20 +302,23 @@ export type WindowCommand =
   /** Another window asked for what a tab here shows: bring it up and say so (`window.tabShown`). */
   | { href: string; requestId: string; type: "showTab" }
   /**
-   * A guide in a tab here (`tabId`) asked for a step's chat: send `words` to
-   * `chat` and bring it up beside the guide, or start a new chat beside it
-   * with them and the `files` the guide carries; then say which chat
-   * (`window.guideStarted`).
+   * A guide in a tab here (`tabId`) asked for a step: write `words` into the
+   * box of `chat`, or of a new chat, beside the guide, in place of what the
+   * box has; bring that chat's tab up and put the keyboard in its box; then
+   * say which draft the words are in (`window.guideStarted`). `draft` is the
+   * one a request of the guide already waits in, whose box takes this one;
+   * with `isAgain` the box has this request already, and is only lit again.
    */
   | {
       chat?: ChatId;
-      files?: { content: string; filename: string }[];
+      draft?: string;
+      isAgain: boolean;
       requestId: string;
       tabId: string;
       type: "guideStart";
       words: string;
     }
-  /** A guide in a tab here (`tabId`) asked to open an address beside itself. */
+  /** A link in a guide in a tab here (`tabId`) was followed: open its address beside the guide. */
   | { tabId: string; type: "guideOpen"; url: string }
   | { index: number; type: "selectTab" }
   | { index: number; type: "selectGroup" }

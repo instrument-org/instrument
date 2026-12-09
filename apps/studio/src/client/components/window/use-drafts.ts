@@ -267,8 +267,7 @@ export function useDrafts({
    * not in the tab's address yet. `fromPage` is for a box on a page the tab
    * shows (Help, an app's page): the chat is then a step on in the tab's
    * history, so back goes to the page. `withPage` sends that page as what
-   * the chat was started from. `onChat` hears the chat once the words are
-   * sent, or undefined when no chat started.
+   * the chat was started from.
    */
   const startChat = (
     id: string,
@@ -276,19 +275,13 @@ export function useDrafts({
     sentFrom: string,
     {
       fromPage = false,
-      onChat,
       withPage = false,
-    }: {
-      fromPage?: boolean;
-      onChat?: (chat: ChatId | undefined) => void;
-      withPage?: boolean;
-    } = {},
+    }: { fromPage?: boolean; withPage?: boolean } = {},
   ) => {
     // Read from the store rather than this render: a new chat's draft can be
     // made in the same press that sends it.
     const draft = store.get(draftsAtom).find((entry) => entry.id === id);
     if (!draft || !isOpen || startingIds.has(id)) {
-      onChat?.(undefined);
       return;
     }
     // Read at the press, while the draft's window and what its band has up
@@ -338,7 +331,6 @@ export function useDrafts({
         opened();
         setStartingIds((current) => withoutId(current, id));
         toast.error("Couldn’t start the chat", { cause: error });
-        onChat?.(undefined);
         return;
       }
       // The draft is claimed for its chat before anything is written to the
@@ -421,7 +413,6 @@ export function useDrafts({
       opened();
       setStartingIds((current) => withoutId(current, id));
       if (failed) {
-        onChat?.(undefined);
         return;
       }
       // The message naming this draft is written by now, which marked the
@@ -429,7 +420,6 @@ export function useDrafts({
       // message started ends, so a Stop before any answer gives it back.
       setArrived({ chatId, draftId: id });
       settleSent(chatId, { isAnswered: true });
-      onChat?.(chatId);
     })();
   };
   /** A tab sent to another address in place, its history's step replaced, or with `push` a step added. */

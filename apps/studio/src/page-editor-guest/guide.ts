@@ -12,8 +12,8 @@ import { contextBridge, ipcRenderer } from "electron";
  * Gives a local page that declares itself a guide `window.instrument.guide`,
  * asked of main before the page's first script, so the guide's own script
  * finds it there. Main reads the declaration from the file on disk and
- * decides every call: the first one the person makes asks them to allow the
- * guide, and nothing works until they do.
+ * decides every call. `start` writes a step's request into the box of a
+ * chat beside the guide, for the person to send.
  */
 export function offerGuide() {
   if (location.protocol !== "file:") {
@@ -51,14 +51,23 @@ export function offerGuide() {
           listeners.delete(listener);
         };
       },
-      open: (url: string) => call({ op: "open", url: String(url) }),
-      start: (step: string, words: string, options?: { continues?: string }) =>
+      start: (
+        step: string,
+        words: string,
+        options?: { choice?: string; continues?: string; title?: string },
+      ) =>
         call({
+          ...(typeof options?.choice === "string"
+            ? { choice: options.choice }
+            : {}),
           ...(typeof options?.continues === "string"
             ? { continues: options.continues }
             : {}),
           op: "start",
           step: String(step),
+          ...(typeof options?.title === "string"
+            ? { title: options.title }
+            : {}),
           words: String(words),
         }),
       steps: () => call({ op: "steps" }),

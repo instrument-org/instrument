@@ -59,7 +59,7 @@ At launch, a `bookmarks.json` an earlier build kept in `.instrument/` is taken i
 
 ## Guides
 
-Studio's main process owns the `guides` store (`electron-main/browser-view/page-guides.ts`): a key per guide id whose value is each step's chat and whether the person ticked it. See [guides.md](guides.md).
+Studio's main process owns the `guides` store (`electron-main/browser-view/page-guides.ts`): a key per guide id whose value is, for each step and each choice of a step, the chat it was sent to, whether the person ticked it, and the request waiting in a chat's box. See [guides.md](guides.md).
 
 ## Projects and memories
 

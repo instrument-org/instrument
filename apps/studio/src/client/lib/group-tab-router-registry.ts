@@ -44,33 +44,6 @@ export function getGroupTabRouter(id: string): TabRouter | undefined {
   return routers.get(id);
 }
 
-/** A tab's router once the app window has made it, or nothing after `ms`. */
-export function groupTabRouterWithin(
-  id: string,
-  ms: number,
-): Promise<TabRouter | undefined> {
-  const made = routers.get(id);
-  if (made) {
-    return Promise.resolve(made);
-  }
-  return new Promise((resolve) => {
-    const finish = (router: TabRouter | undefined) => {
-      clearTimeout(timer);
-      unsubscribe();
-      resolve(router);
-    };
-    const unsubscribe = subscribe(() => {
-      const router = routers.get(id);
-      if (router) {
-        finish(router);
-      }
-    });
-    const timer = setTimeout(() => {
-      finish(undefined);
-    }, ms);
-  });
-}
-
 /**
  * A tab's router for drawing it. A tab sent to another address keeps its id
  * and gets a new router, so a read memoized by the id alone (as the React

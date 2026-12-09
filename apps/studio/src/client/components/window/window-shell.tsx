@@ -419,14 +419,7 @@ export function WindowShell({
       ? []
       : windowTabs.layoutOf(group).sides.flatMap((side) => side.tabs);
   };
-  const guides = useGuideCommands({
-    defaultModelChoice,
-    defaultModelURI,
-    openPage,
-    openScreen,
-    startChat,
-    windowTabs,
-  });
+  const guides = useGuideCommands({ openPage, openScreen, windowTabs });
   useAppWindowCommands({
     appTabs,
     askToCloseGroups,

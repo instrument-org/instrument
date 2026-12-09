@@ -1,14 +1,14 @@
 import { type GuideWindow } from "./page-guides";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { type GuideStepStatus, type GuideSteps } from "@/shared/guides";
-import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/electron";
+import { ChatIdSchema } from "@instrument-org/workspace/electron";
 import { BrowserWindow, type WebContents } from "electron";
 
-/** How long a window has to start a guide's chat before the guide hears it failed. */
+/** How long a window has to write a guide's request into a box before the guide hears it failed. */
 const START_WAIT_MS = 30_000;
 
-/** The starts windows have yet to answer, by request. */
-const starting = new Map<string, (chat: ChatId | null) => void>();
+/** The requests windows have yet to answer, by request. */
+const starting = new Map<string, (draft: null | string) => void>();
 
 /** Where each chat a window has drawn stands, as a guide's step reads it. */
 const statuses = new Map<string, GuideStepStatus>();
@@ -38,27 +38,28 @@ export const guideWindow: GuideWindow = {
       url,
     });
   },
-  start(entry, guest, { chat, files, words }) {
+  start(entry, guest, { chat, draft, isAgain, words }) {
     const window = windowOf(guest);
     next += 1;
     const requestId = String(next);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         starting.delete(requestId);
-        reject(new Error("The window did not start the chat"));
+        reject(new Error("The window did not write the request"));
       }, START_WAIT_MS);
-      starting.set(requestId, (started) => {
+      starting.set(requestId, (written) => {
         clearTimeout(timer);
         starting.delete(requestId);
-        if (started) {
-          resolve(started);
+        if (written) {
+          resolve(written);
         } else {
-          reject(new Error("The window did not start the chat"));
+          reject(new Error("The window did not write the request"));
         }
       });
       commandWindow(window, {
         ...(chat ? { chat: ChatIdSchema.parse(chat) } : {}),
-        ...(files ? { files } : {}),
+        ...(draft ? { draft } : {}),
+        isAgain,
         requestId,
         tabId: entry.targetId,
         type: "guideStart",
@@ -81,9 +82,9 @@ export const guideWindow: GuideWindow = {
   },
 };
 
-/** A window's answer to a `guideStart` command. */
-export function guideStarted(requestId: string, chat: ChatId | null) {
-  starting.get(requestId)?.(chat);
+/** A window's answer to a `guideStart` command: the draft the request is in, or null when it wrote none. */
+export function guideStarted(requestId: string, draft: null | string) {
+  starting.get(requestId)?.(draft);
 }
 
 /** A window's word on where its chats stand, each as a guide's step reads it. */

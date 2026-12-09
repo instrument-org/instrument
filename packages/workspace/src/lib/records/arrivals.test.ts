@@ -362,6 +362,48 @@ describe("another device's records reaching a running app", () => {
       vi.useRealTimers();
     }
   });
+
+  // Windows' recursive watch, once its folder is deleted, names the folder
+  // itself by its absolute path, without end, and never errors.
+  it("closes the watch once the chats folder is gone, and says so", async () => {
+    let listener: (event: string, filename: null | string) => void = () =>
+      undefined;
+    let closed = 0;
+    const errors: unknown[] = [];
+    const watching = new RecordArrivals({
+      chatsDir,
+      device: DEVICE_A,
+      onArrival: (arrival) => {
+        arrived.push(arrival);
+      },
+      onError: (error) => {
+        errors.push(error);
+      },
+      platform: "win32",
+      watchFs: (_dir, _options, given) => {
+        listener = given;
+        return {
+          close: () => {
+            closed += 1;
+          },
+          on: () => undefined,
+        };
+      },
+    });
+    await watching.start();
+    try {
+      listener("rename", chatsDir);
+      expect(closed).toBe(0);
+
+      await fs.rm(chatsDir, { force: true, recursive: true });
+      listener("rename", chatsDir);
+
+      expect(closed).toBe(1);
+      expect(errors).toHaveLength(1);
+    } finally {
+      watching.stop();
+    }
+  });
 });
 
 describe("a chat's folder watched only while something shows it", () => {

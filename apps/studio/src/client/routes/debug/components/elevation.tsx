@@ -34,7 +34,7 @@ const ramps: { description: string; levels: Level[]; title: string }[] = [
       {
         className: "shadow-lg",
         name: "lg",
-        usedBy: "Dialogs, sheets, the omnibar",
+        usedBy: "The play button on a video preview",
       },
       {
         className: "shadow-xl",
@@ -101,6 +101,18 @@ const ramps: { description: string; levels: Level[]; title: string }[] = [
       },
     ],
     title: "Floating",
+  },
+  {
+    description:
+      "For a dialog over the dimmed window. It has no ring: the dialog draws its one hairline as a border, and a ringed shadow beside that border would draw a second line.",
+    levels: [
+      {
+        className: "border shadow-dialog",
+        name: "dialog",
+        usedBy: "Dialogs, alerts, the cards the browser puts over a page",
+      },
+    ],
+    title: "Dialog",
   },
 ];
 

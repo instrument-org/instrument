@@ -483,10 +483,14 @@ body {
   --shadow-3xl-soft: var(--elevation-3xl-soft);
   /* Same ramp for what floats over arbitrary content: menus, popovers,
    * tooltips. Its hairline is opaque, so nothing passing under it shows
-   * through the ring. */
+   * through the ring. That ring is the surface's whole edge: a border or
+   * ring beside it draws a second line (`studio/no-doubled-edge`). */
   --shadow-float-sm: var(--elevation-float-sm);
   --shadow-float-md: var(--elevation-float-md);
   --shadow-float-lg: var(--elevation-float-lg);
+  /* What a dialog casts over the dimmed window: wide and soft, with no ring,
+   * since `dialogSurface` draws the dialog's one hairline as its border. */
+  --shadow-dialog: var(--elevation-dialog);
 }
 
 /* =========================
@@ -592,6 +596,8 @@ body {
   --elevation-float-sm: var(--elevation-sm-soft), 0 0 0 1px rgb(10 13 18 / 0.1);
   --elevation-float-md: var(--elevation-md-soft), 0 0 0 1px rgb(10 13 18 / 0.1);
   --elevation-float-lg: var(--elevation-lg-soft), 0 0 0 1px rgb(10 13 18 / 0.1);
+  --elevation-dialog:
+    0 24px 56px -12px rgb(10 13 18 / 0.2), 0 8px 20px -8px rgb(10 13 18 / 0.1);
 
   /* Status ramps — 6 stops (50/100/300/500/700/900) per Figma. */
   --error-50: #fbeef0;
@@ -774,6 +780,8 @@ body {
   --elevation-float-lg:
     0 0 0 1px color-mix(in srgb, #fff 17%, var(--background)),
     var(--elevation-lg-soft);
+  --elevation-dialog:
+    0 24px 56px -12px rgb(0 0 0 / 0.5), 0 8px 20px -8px rgb(0 0 0 / 0.35);
 }
 
 /* The upgrade introduction's dialog and coach marks keep the setup pages'
@@ -1579,6 +1587,22 @@ body {
     [data-slot="alert-dialog-description"]
   ) {
     user-select: text;
+  }
+  /* Selected words wear the editors' tint (`markdown-editor.css`) everywhere,
+   * so words read in a chat select the way they do in the file they came from.
+   * A sent message's fill is a pale tint of the same color, so it takes more
+   * of it to show as much over the fill as the rest does over a plain one. */
+  ::selection {
+    background-color: color-mix(in srgb, var(--brand-500) 22%, transparent);
+  }
+  .dark ::selection {
+    background-color: color-mix(in srgb, var(--brand-400) 35%, transparent);
+  }
+  [data-slot="user-message-content"] ::selection {
+    background-color: color-mix(in srgb, var(--brand-500) 30%, transparent);
+  }
+  .dark [data-slot="user-message-content"] ::selection {
+    background-color: color-mix(in srgb, var(--brand-400) 46%, transparent);
   }
 }
 

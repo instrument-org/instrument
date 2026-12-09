@@ -6,18 +6,21 @@ import { useFindTarget } from "@/client/hooks/use-find-target";
 import { leaveField } from "@/client/lib/keyboard-home";
 import { cn } from "@/client/lib/utils";
 import { projectWellCommand } from "@/shared/project-wells";
+import { PROJECT_COLOR_HEXES } from "@instrument-org/shared/project-marks";
+import { FeatherIcon } from "@phosphor-icons/react/Feather";
 import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { chatListOptions } from "./chat-list-query";
 import { activityLabel, byNewestChat, hasWords, type Project } from "./chats";
 import { ProjectMark } from "./project-mark";
 import { ProjectMenu } from "./project-menu";
+import { projectTint } from "./project-tint";
 import { projectReadAs, projectWellsAtom } from "./project-wells";
 import { NoSearchResults } from "./search-field";
 import { useShell } from "./shell-context";
@@ -88,7 +91,6 @@ export function ProjectsPage() {
       searchRef.current?.select();
     },
   });
-  const isEmpty = entries.length === 0;
   return (
     <div
       className="h-full min-h-0 overflow-y-auto outline-none scroll-fade-none"
@@ -101,16 +103,13 @@ export function ProjectsPage() {
           <h1 className="font-serif text-3xl leading-tight font-normal tracking-tight">
             Projects
           </h1>
-          {!isEmpty && <NewProjectButton onNew={shell.newProject} />}
+          <Button onClick={shell.newProject} size="sm" variant="outline">
+            <PlusIcon className="size-3.5" weight="bold" />
+            New Project
+          </Button>
         </header>
-        {isEmpty ? (
-          <div className="mt-6 flex flex-col items-start gap-4">
-            <p className="text-[15px] leading-relaxed text-muted-foreground">
-              A project keeps related chats together, with a folder and
-              instructions they share.
-            </p>
-            <NewProjectButton onNew={shell.newProject} />
-          </div>
+        {entries.length === 0 ? (
+          <NoProjects />
         ) : (
           <>
             {/* Stays at the top as the page scrolls, over the page's own surface. */}
@@ -168,12 +167,70 @@ export function ProjectsPage() {
   );
 }
 
-function NewProjectButton({ onNew }: { onNew: () => void }) {
+/**
+ * The page with no project yet: three tiles held as a hand of cards, close to
+ * gray with a hint of a project's color, the two behind fanned out from under
+ * the front one so only their outer corners show. They arrive tucked in a
+ * little closer and open out once, slowly, as the page appears.
+ */
+function NoProjects() {
   return (
-    <Button onClick={onNew} size="sm" variant="outline">
-      <PlusIcon className="size-3.5" weight="bold" />
-      New Project
-    </Button>
+    <div className="mt-7 flex flex-col items-center rounded-2xl bg-black/2 px-6 pt-10 pb-11 dark:bg-white/3">
+      <div
+        aria-hidden
+        className="relative mb-5 grid size-14 place-items-center"
+      >
+        {/* Drawn at their own size rather than scaled down, which left the
+            feather and the front tile's edges between pixels. */}
+        <HintTile
+          className="absolute size-12 -translate-x-4 -rotate-12 rounded-xl shadow-xs-soft transition-[translate,rotate] delay-100 duration-700 ease-out motion-reduce:transition-none starting:-translate-x-2 starting:-rotate-4"
+          color={PROJECT_COLOR_HEXES["deep-violet"]}
+        />
+        <HintTile
+          className="absolute size-12 translate-x-4 rotate-12 rounded-xl shadow-xs-soft transition-[translate,rotate] delay-100 duration-700 ease-out motion-reduce:transition-none starting:translate-x-2 starting:rotate-4"
+          color={PROJECT_COLOR_HEXES["deep-blue"]}
+        />
+        <HintTile
+          className="relative grid size-14 place-items-center rounded-2xl shadow-md-soft"
+          color={PROJECT_COLOR_HEXES["deep-teal"]}
+        >
+          <FeatherIcon
+            className="size-6 text-(--project-tint-ink)/60"
+            weight="fill"
+          />
+        </HintTile>
+      </div>
+      <p className="text-sm font-medium text-foreground/80">No projects yet</p>
+      <p className="mt-1.5 text-center text-[13px] leading-6 text-muted-foreground/70">
+        Use projects to keep chats, files, and instructions in one place.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A tile in a card's color with a tenth of a project's mixed in, gray at a
+ * glance and a color on a second look, edged in a fainter line than a card's.
+ */
+function HintTile({
+  children,
+  className,
+  color,
+}: {
+  children?: ReactNode;
+  className: string;
+  color: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "bg-[color-mix(in_oklab,var(--project-tint-base)_10%,var(--card))] inset-ring inset-ring-border/60 project-tint",
+        className,
+      )}
+      style={projectTint(color)}
+    >
+      {children}
+    </span>
   );
 }
 

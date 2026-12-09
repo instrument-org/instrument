@@ -25,6 +25,23 @@ import { fetchForMcp } from "./fetch";
 const CLIENT_METADATA_URL = `https://${APP_DOMAIN}/oauth/client-metadata.json`;
 
 /**
+ * Why the SDK went on to a new authorization:
+ * - `no-sign-in`: no token is stored for this server.
+ * - `refresh-refused`: the token endpoint refused the refresh (`invalid_grant`)
+ *   or the client, and the SDK cleared what it refused.
+ * - `refresh-unanswered`: a refresh was tried and failed some other way (a
+ *   server error, a network failure, an answer it could not read). The SDK
+ *   goes on to authorize without saying so, but the refresh token stands.
+ * - `no-refresh-token`: the access token was refused and there is none to
+ *   refresh it with.
+ */
+export type AuthorizationWhy =
+  | "no-refresh-token"
+  | "no-sign-in"
+  | "refresh-refused"
+  | "refresh-unanswered";
+
+/**
  * Everything the OAuth flow must persist for one app, keyed by slug. The
  * host app backs this with its encrypted store (tokens, client secret) so
  * secrets never touch the apps store or the model. All methods are async
@@ -106,7 +123,7 @@ export function createMcpOAuthProvider({
 }: {
   authorizationParams?: Record<string, string>;
   clientId?: string;
-  openAuthorization: (url: URL) => Promise<void> | void;
+  openAuthorization: (url: URL, why: AuthorizationWhy) => Promise<void> | void;
   origin: string;
   redirectUrl: string;
   scope?: string;
@@ -144,6 +161,8 @@ export function createMcpOAuthProvider({
   // The tokens this provider last read or saved: the only ones it may
   // invalidate, since newer ones in the store came from another caller.
   let known: OAuthTokens | undefined;
+  // Whether the SDK cleared tokens this provider handed it, for a refusal.
+  let refused = false;
 
   return {
     clientInformation: async () =>
@@ -184,6 +203,7 @@ export function createMcpOAuthProvider({
           await store.clearTokens(slug);
         }
         known = undefined;
+        refused = true;
       }
       if (invalidateScope === "all" || invalidateScope === "verifier") {
         await store.clearTransient(slug);
@@ -203,7 +223,17 @@ export function createMcpOAuthProvider({
       for (const [name, value] of Object.entries(authorizationParams ?? {})) {
         authorizationUrl.searchParams.set(name, value);
       }
-      return openAuthorization(authorizationUrl);
+      // The SDK reaches here with a refresh token in hand only after that
+      // refresh failed in a way it does not treat as a refusal.
+      const why: AuthorizationWhy =
+        known?.refresh_token !== undefined
+          ? "refresh-unanswered"
+          : refused
+            ? "refresh-refused"
+            : known === undefined
+              ? "no-sign-in"
+              : "no-refresh-token";
+      return openAuthorization(authorizationUrl, why);
     },
     redirectUrl,
     saveClientInformation: (info: OAuthClientInformation) =>

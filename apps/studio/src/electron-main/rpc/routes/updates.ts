@@ -20,6 +20,13 @@ const live = {
 };
 
 export const updates = {
+  // Fixed for the life of the process, by which updater the app runs.
+  canCancelDownload: base.handler(
+    ({ context }) => context.appUpdater.canCancelDownload,
+  ),
+  cancelDownload: base.handler(({ context }) => {
+    context.appUpdater.cancelDownload();
+  }),
   // Fixed for the life of the process, by how the app was installed.
   installAsksForPassword: base.handler(
     ({ context }) => context.appUpdater.installAsksForPassword,

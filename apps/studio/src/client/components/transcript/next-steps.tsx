@@ -88,7 +88,7 @@ function Rows({ isBoxEmpty, isChordHere, lines, onSend }: NextSteps) {
     <div
       aria-label="Suggested next messages"
       className={cn(
-        "flex animate-in flex-col items-start transition-opacity duration-150 fade-in-0",
+        "flex animate-in flex-col items-start transition-opacity duration-150 fade-in-0 select-none",
         !isBoxEmpty && "opacity-60 hover:opacity-100",
       )}
       ref={ref}

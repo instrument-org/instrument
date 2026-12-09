@@ -163,8 +163,9 @@ it("offers a new project when there are none", async () => {
     .toMatchInlineSnapshot(`
     "- banner:
       - heading "Projects" [level=1]
-    - paragraph: A project keeps related chats together, with a folder and instructions they share.
-    - button "New Project""
+      - button "New Project"
+    - paragraph: No projects yet
+    - paragraph: Use projects to keep chats, files, and instructions in one place."
   `);
   await userEvent.click(page.getByRole("button", { name: "New Project" }));
   expect(newProject).toHaveBeenCalled();

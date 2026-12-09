@@ -10,12 +10,6 @@ import { type Span, type SteadyPick, steadyPick } from "./drag/landing";
 export const PINNED_SLOT = ":pinned-slot";
 
 /**
- * The empty well under Projects while no project is pinned, which takes a
- * well held there pinned, ringed rather than opening a room.
- */
-export const WELLS_SLOT = ":wells-slot";
-
-/**
  * Where a well held lands: among the pinned wells, in front of the well of
  * the project `next` names, or among the rows under New, in front of the
  * row or well whose first group it names; at the end without one.
@@ -34,8 +28,7 @@ interface WellPlace {
  * them with every row staying put, and where a whole group lands as it is,
  * in a room opened there, the rows past it moved aside; or a room a well
  * held opens among the wells or the rows under New (`wellRoom`). A room
- * before an empty slot (`PINNED_SLOT`, `WELLS_SLOT`) takes no room: the
- * slot is ringed.
+ * before the empty slot (`PINNED_SLOT`) takes no room: the slot is ringed.
  */
 export type SidebarDrop =
   | { group: string; kind: "into" }
@@ -151,8 +144,8 @@ export type DropCarry =
  * Where a well held with its head's top edge at `at` lands among `items`
  * (the list's as laid out, the well itself lifted out of them): in the room
  * between the wells, or between the rows under New for a well with groups,
- * whose edge is nearest; and with no well pinned, in the empty well under
- * Projects (`WELLS_SLOT`) when its top is nearest.
+ * whose edge is nearest. With no well pinned, the room among the wells
+ * opens under the Projects heading.
  */
 function wellDropAt(
   at: number,
@@ -174,7 +167,6 @@ function wellDropAt(
     );
   const slots: {
     before: HTMLElement | undefined;
-    isEmpty?: true;
     place: WellPlace;
     y: number;
   }[] = [];
@@ -186,17 +178,9 @@ function wellDropAt(
       y: top(each),
     });
   }
-  const emptyWell = items.find((each) => keyOf(each) === WELLS_SLOT);
   const projects = items.find((each) => keyOf(each) === ":projects");
   const lastWell = wells.at(-1) ?? projects;
-  if (emptyWell) {
-    slots.push({
-      before: emptyWell,
-      isEmpty: true,
-      place: { next: undefined, pinned: true },
-      y: top(emptyWell),
-    });
-  } else if (lastWell) {
+  if (lastWell) {
     slots.push({
       before: itemPast(lastWell),
       place: { next: undefined, pinned: true },
@@ -232,7 +216,7 @@ function wellDropAt(
   const last = items.at(-1);
   return {
     before: slot.before?.dataset.dropItem,
-    gap: slot.isEmpty ? 0 : carry.gap,
+    gap: carry.gap,
     kind: "wellRoom",
     place: slot.place,
     top: slot.before ? top(slot.before) : last ? bottom(last) + LIST_GAP_PX : 0,

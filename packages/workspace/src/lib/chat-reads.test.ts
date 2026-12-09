@@ -476,7 +476,7 @@ describe.skipIf(process.platform === "win32")(
       // Trying again waits on the read already under way, which ends once
       // the file comes down.
       const again = ChatReads.transcript({ chatId, promptly: true, sessionId });
-      file.release();
+      await file.releaseRead();
       expect((await again).isOk()).toBe(true);
     });
   },

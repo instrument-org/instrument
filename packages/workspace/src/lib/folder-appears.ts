@@ -2,6 +2,8 @@ import ms from "ms";
 import { type FSWatcher, statSync, watch } from "node:fs";
 import path from "node:path";
 
+import { watchedFolderGone } from "./watched-folder-gone";
+
 /**
  * How often the folder is looked for besides what the parent's watcher
  * reports. On macOS the watcher's stream starts on another thread after
@@ -53,7 +55,14 @@ export function afterFolderAppears(
     onAppear();
   };
   try {
-    watcher = watch(path.dirname(dir), look);
+    const parent = path.dirname(dir);
+    watcher = watch(parent, (_event, filename) => {
+      if (watchedFolderGone(parent, filename)) {
+        watcher?.close();
+        return;
+      }
+      look();
+    });
     watcher.on("error", () => {
       watcher?.close();
     });

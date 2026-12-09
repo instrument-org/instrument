@@ -1,3 +1,4 @@
+import { fieldSurface } from "@/client/components/ui/field-surface";
 import { useCaptures } from "@/client/components/captures/capture-store";
 import { CapturesGrid } from "@/client/components/captures/captures-grid";
 import { Button } from "@/client/components/ui/button";
@@ -119,9 +120,11 @@ export function NoteWithAttachments({
     >
       <div
         className={cn(
-          "flex min-h-0 flex-col rounded-xl bg-linear-to-b from-white to-[#fafaf9] shadow-sm",
-          "dark:border dark:border-input dark:bg-input/30 dark:bg-none dark:from-transparent dark:to-transparent",
-          "focus-within:outline-[3px] focus-within:outline-offset-0 focus-within:outline-ring/50 focus-within:[outline-style:solid]",
+          fieldSurface,
+          "flex min-h-0 flex-col rounded-xl",
+          // The note inside has the keyboard, so the field's focus is drawn
+          // here, as `fieldSurface` draws it for a field that has it itself.
+          "focus-within:outline-[3px] focus-within:outline-offset-0 focus-within:outline-ring/50 focus-within:[outline-style:solid] dark:focus-within:border-ring dark:focus-within:outline-ring/25",
         )}
       >
         {children}

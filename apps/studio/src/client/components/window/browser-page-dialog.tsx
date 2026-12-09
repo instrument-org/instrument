@@ -1,3 +1,4 @@
+import { dialogSurface } from "@/client/components/ui/dialog-surface";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
@@ -79,7 +80,8 @@ function PageDialogSheet({
       <form
         aria-label={title}
         className={cn(
-          "w-full space-y-4 rounded-2xl border bg-popover p-5 shadow-float-lg",
+          dialogSurface,
+          "w-full space-y-4 rounded-2xl bg-popover p-5",
           // Room for the keys beside Leave Page.
           leaveKeys ? "max-w-80" : "max-w-72",
         )}

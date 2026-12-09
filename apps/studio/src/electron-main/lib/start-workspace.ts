@@ -3,11 +3,16 @@ import { openBookmarks } from "../bookmarks/serve-bookmarks";
 import { call } from "@orpc/server";
 import {
   chatModelURI,
+  type CopierClient,
+  type DeviceId,
   draftMessagesIn,
+  localRecordsLayout,
+  settleSentDrafts,
   StoreId,
   turnEnds,
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
+import { workspaceLayout } from "@instrument-org/workspace/layout";
 
 import {
   sessionCookiesRestored,
@@ -16,6 +21,7 @@ import {
 import { askedDraftCarries } from "../drafts/asked-draft-carries";
 import { startFinishingAnsweredDrafts } from "../drafts/finish-answered-drafts";
 import { startSendingAskedDrafts } from "../drafts/send-asked-drafts";
+import { settleSentDraftsAtLaunch } from "../drafts/settle-sent-drafts";
 import {
   applyDraftOpsInMain,
   openDrafts,
@@ -34,7 +40,12 @@ import {
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
 import { createWorkspaceActor } from "./create-workspace-actor";
 import { startDeviceStatus } from "./device-status";
-import { getWorkspaceFolder } from "./get-workspace-folder";
+import { captureServerException } from "./capture-server-exception";
+import { logger } from "./electron-logger";
+import {
+  getWorkspaceFolder,
+  workspaceMachineDir,
+} from "./get-workspace-folder";
 import { chooseLaunchDeviceId, describeLaunchDevice } from "./launch-device-id";
 import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
@@ -70,9 +81,12 @@ export function startWorkspace(): Promise<void> {
     // under it.
     const deviceId = await timeBootStep("chooseDeviceId", chooseLaunchDeviceId);
     void logWorkspacePlace();
-    const { actor: workspaceRef, workspaceConfig } = await timeBootStep(
-      "createWorkspaceActor",
-      () => createWorkspaceActor(deviceId),
+    const {
+      actor: workspaceRef,
+      recordsCopier,
+      workspaceConfig,
+    } = await timeBootStep("createWorkspaceActor", () =>
+      createWorkspaceActor(deviceId),
     );
     // Written in the local copy, which the actor's start set up.
     void describeLaunchDevice(deviceId);
@@ -92,6 +106,7 @@ export function startWorkspace(): Promise<void> {
     timeBootStepSync("openDrafts", () => {
       openDrafts(deviceId);
     });
+    void settleLaunchSends(deviceId, recordsCopier);
     // Their session is in the workspace's machine folder, and a window's
     // extension buttons ask for them as soon as a tab's row is drawn.
     timeBootStepSync("startBrowserExtensions", startBrowserExtensions);
@@ -202,4 +217,43 @@ export function startWorkspace(): Promise<void> {
     throw error;
   });
   return starting;
+}
+
+/**
+ * Finishes or gives back each draft a launch finds on its way, by what its
+ * chat's records say, once the drafts are read and the copier's first look
+ * has taken in what the workspace folder had. In the background: until
+ * then a draft on its way is in no window's list or box.
+ */
+async function settleLaunchSends(
+  deviceId: DeviceId,
+  records: Pick<CopierClient, "lookedOnce">,
+) {
+  const rootDir = getWorkspaceFolder();
+  try {
+    const settled = await settleSentDraftsAtLaunch({
+      apply: applyDraftOpsInMain,
+      lookedOnce: () => records.lookedOnce(),
+      settle: (drafts) =>
+        settleSentDrafts({
+          chatsDir: localRecordsLayout(workspaceMachineDir()).chatsDir,
+          deviceId,
+          drafts,
+          folderChatsDir: workspaceLayout(rootDir).chatsDir,
+        }),
+      watch: watchDrafts,
+    });
+    if (settled.finished.length > 0) {
+      logger.info(
+        `Drafts: finished sending ${settled.finished.join(", ")}, whose messages were already written`,
+      );
+    }
+    if (settled.released.length > 0) {
+      logger.info(
+        `Drafts: gave back ${settled.released.join(", ")}, whose chats hold no message from them`,
+      );
+    }
+  } catch (error) {
+    captureServerException(error);
+  }
 }

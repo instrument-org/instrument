@@ -303,6 +303,40 @@ describe("the apps a session starts with", () => {
     `);
   });
 
+  it("lists a lapsed sign-in with the site that stands in for it, until the site is seen signed out", async () => {
+    await seedApp("slack", {
+      guide: "",
+      name: "Slack",
+      setup: {
+        auth: { kind: "oauth" },
+        type: "mcp",
+        url: "https://mcp.slack.com/mcp",
+      },
+    });
+    const lapsed = async (site?: "signed-in" | "signed-out") => {
+      await getWorkspaceConfig().apps.connections.set("slack", {
+        connectedAt: 1,
+        error: "The service no longer accepts the sign-in.",
+        ...(site && { site: { at: 2, by: "chat", state: site } }),
+        status: "needs-sign-in",
+        updatedAt: 3,
+      });
+      return (await buildAppsContextText())
+        .split("\n")
+        .find((line) => line.startsWith("- slack"));
+    };
+
+    expect(await lapsed()).toMatchInlineSnapshot(
+      `"- slack (Slack, mcp): its sign-in needs the user again; https://app.slack.com may still be signed in in Instrument's browser"`,
+    );
+    expect(await lapsed("signed-in")).toMatchInlineSnapshot(
+      `"- slack (Slack, mcp): its sign-in needs the user again; https://app.slack.com loaded signed in in Instrument's browser"`,
+    );
+    expect(await lapsed("signed-out")).toMatchInlineSnapshot(
+      `"- slack (Slack, mcp): needs the user to sign in"`,
+    );
+  });
+
   it.each([
     undefined,
     "declined",

@@ -181,6 +181,11 @@ export interface BesideAsk {
   chatTab: string;
   /** What the person did; left out for what the chat's agent opens. */
   gesture?: ChatGesture;
+  /**
+   * What is shown is a file a reply handed over, which opens only where no
+   * tab the person opened is up across from the chat (`agentPlacementOf`).
+   */
+  isHandedOver?: boolean;
   /** False for a group no window has on screen, where the person is working on neither side. */
   isOnScreen?: boolean;
   /**
@@ -334,12 +339,19 @@ function personPlacementOf(
  * it shows opens nowhere, since a tab nobody sees is no way in to it: only
  * when asked to (`behind`), or in a group no window has on screen, does
  * what it shows open there and wait behind as well.
+ *
+ * A file a reply handed over (`isHandedOver`) is shown without the agent
+ * having asked for it, so it opens only where nothing of the person's is
+ * up across from the chat: over the agent's own page there, and nowhere
+ * over a tab the person opened, wherever the keyboard is and whether or
+ * not a window has the group on screen. The reply's card is the way in.
  */
 export function agentPlacementOf(
   layout: GroupLayout,
   {
     behind = false,
     chatTab,
+    isHandedOver = false,
     isOnScreen = true,
     isShown = false,
     previous,
@@ -374,6 +386,9 @@ export function agentPlacementOf(
   const blank = isAfterPrevious ? undefined : onlyHomeTab(across.tabs);
   if (blank !== undefined) {
     return { kind: "replace", tab: blank.id };
+  }
+  if (isHandedOver && !isOwnUp) {
+    return { kind: "none" };
   }
   if (isShown && isWorkedOn && isOnScreen && !behind) {
     return { kind: "none" };
@@ -509,10 +524,13 @@ export function openBesideChat(
  * A file a chat's reply handed over, opened beside the chat as its turn ends:
  * the chat's group's tab already showing it brought up on its side
  * (`tabShowing`), the keyboard staying where it is, or else a tab of the
- * agent's own (`openedBy`), placed and shown as `window show` places one,
- * so none opens where it would wait behind the tab the person is working
- * in: the reply's card is the way in. `isNew` says which, and no `id` that
- * none opened; nothing happens for a chat's tab no group has.
+ * agent's own (`openedBy`), placed as `agentPlacementOf` places what is
+ * handed over. Neither covers a tab the person opened: a tab showing the
+ * file comes up only over the agent's own page on its side, and a new one
+ * opens only where nothing of the person's is up across from the chat. The
+ * reply's card is the way in otherwise. `isNew` says which, and no `id`
+ * that none opened or came up; nothing happens for a chat's tab no group
+ * has.
  */
 export function handOverBesideChat(
   state: WindowTabs,
@@ -541,6 +559,13 @@ export function handOverBesideChat(
   }
   const showing = tabShowing(state, [group], href);
   if (showing !== undefined) {
+    const layout = groupLayoutOf(state, group);
+    const index = sideIndexOf(layout, showing.id);
+    const side = index === undefined ? undefined : layout.sides[index];
+    const up = side?.tabs.find((tab) => tab.id === side.up);
+    if (up?.id !== showing.id && up?.openedBy !== openedBy) {
+      return { front: false, id: undefined, isNew: false, state };
+    }
     return {
       front: true,
       id: showing.id,
@@ -553,6 +578,7 @@ export function handOverBesideChat(
     { group, href, id, kind: "screen", openedBy },
     {
       chatTab,
+      isHandedOver: true,
       isShown: true,
       ...(isOnScreen === undefined ? {} : { isOnScreen }),
     },

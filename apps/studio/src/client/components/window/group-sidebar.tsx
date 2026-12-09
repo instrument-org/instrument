@@ -60,7 +60,7 @@ import { cssZoomOf } from "@/client/lib/middle-truncate";
 
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { HelpButton } from "./help-button";
-import { sidebarTopInset } from "./inbox-toggle";
+import { useSidebarTopInset } from "./inbox-toggle";
 import { isAsking } from "./chat-mark";
 import { type Project } from "./chats";
 import { type ProjectMarkSpec } from "./project-mark";
@@ -117,7 +117,6 @@ import {
   PINNED_SLOT,
   roomSnapsAtom,
   sidebarDropAtom,
-  WELLS_SLOT,
 } from "./sidebar-drop";
 import { windowTabGroupsAtom } from "./open-groups";
 import { type TabGroup } from "./tab-groups";
@@ -129,6 +128,14 @@ import {
 } from "./window-tabs";
 import { TabMenuAtPoint } from "./tab-menu-items";
 import { isOnEmptySpace, WindowSpaceMenu } from "./window-space-menu";
+
+/**
+ * The list's own ground, which moves the window as the top row does. From a
+ * press until a drag lets go it is the page's alone, so nothing carried onto
+ * it can be taken for moving the window.
+ */
+const LIST_GROUND =
+  "[-webkit-app-region:drag] in-data-pressing:[-webkit-app-region:no-drag] in-data-tab-held:[-webkit-app-region:no-drag]";
 
 /** Dragged narrower than this, the sidebar slides shut rather than stopping at its floor. */
 const SIDEBAR_COLLAPSE_THRESHOLD = 140;
@@ -155,14 +162,14 @@ export function sidebarBounds(width: number): RailBounds {
 
 /**
  * The sidebar of tab groups down the window's left: the window's own row at
- * its top (past the traffic lights, the update pill at its end), search,
- * the Projects row (the row of the group that only ever shows the Projects
+ * its top (past the traffic lights, search and the connection pill), the
+ * Projects row (the row of the group that only ever shows the Projects
  * page, lit while it is up) and the wells of the projects pinned on this
  * computer (`project-wells.ts`), each with this window's groups in it, the
  * pinned groups under a Pinned heading while there are any, a plain line, New, and the loose groups under it, newest
  * first, among them the dashed well of a project unpinned while this window
  * had groups in it, until its last group closes; at its foot, the account,
- * History and Help. A row dragged within
+ * the update pill, History and Help. A row dragged within
  * the list lands where it is let go, in a well, pinned among the pinned
  * rows, or loose under New, which moves its row and files no chat; one dragged out goes
  * to a window of its own or to another window's list (`pressGroupRow`). A
@@ -629,8 +636,6 @@ export function GroupSidebar({
       <AnimatePresence>
         <ListItem key=":projects" {...moves} {...place(":projects")}>
           <ProjectsHeading
-            hasWells={wells.length > 0}
-            isDropInto={room?.before === WELLS_SLOT}
             isUp={projectsGroup !== undefined && projectsGroup === groupUp}
             onNew={onNewProject}
           />
@@ -638,7 +643,12 @@ export function GroupSidebar({
         {wells.map((well) => wellItem(well, true))}
         {(pinned.length > 0 || showsPinnedSlot) && (
           <ListItem key=":pinned" {...moves} {...place(":pinned")}>
-            <h2 className="flex h-7 items-center pt-1 pl-2.5 text-xs font-medium text-muted-foreground">
+            <h2
+              className={cn(
+                "flex h-7 items-center pt-1 pl-2.5 text-xs font-medium text-muted-foreground",
+                LIST_GROUND,
+              )}
+            >
               Pinned
             </h2>
           </ListItem>
@@ -661,7 +671,9 @@ export function GroupSidebar({
         )}
         {pinned.map((entry) => listItem(entry, "pinned"))}
         <ListItem isInstant key=":divider" {...moves} {...place(":divider")}>
-          <div className="mx-2.5 my-1.5 h-px bg-border" />
+          <div className={cn("py-1.5", LIST_GROUND)}>
+            <div className="mx-2.5 h-px bg-border" />
+          </div>
         </ListItem>
         <ListItem key=":new" {...moves} {...place(":new")}>
           <NewRow onNew={newHere} />
@@ -677,14 +689,9 @@ export function GroupSidebar({
         <div className="shrink-0" style={{ height: room.gap - LIST_GAP_PX }} />
       )}
       {/* The list's empty space under the rows, where a tab held over it
-          becomes a group of its own at the list's end, and which moves the
-          window like the top row, being the window's own ground. From a
-          press until a drag lets go it is the page's alone, so nothing
-          carried onto it can be taken for moving the window. */}
-      <div
-        className="min-h-0 flex-1 [-webkit-app-region:drag] in-data-pressing:[-webkit-app-region:no-drag] in-data-tab-held:[-webkit-app-region:no-drag]"
-        data-drop-empty=""
-      />
+          becomes a group of its own at the list's end. It moves the window,
+          as do the Pinned heading and the line above New. */}
+      <div className={cn("min-h-0 flex-1", LIST_GROUND)} data-drop-empty="" />
     </>
   );
 
@@ -704,10 +711,6 @@ export function GroupSidebar({
       <div className="relative flex min-h-0 flex-1 flex-col">
         <SidebarTop />
         <div className="flex min-h-0 flex-1 flex-col">
-          {/* Search stays put while the list under it scrolls. */}
-          <div className="shrink-0 pr-1 pl-2">
-            <SidebarSearch />
-          </div>
           <ToolbarTooltipProvider>
             <GroupList>
               {body}
@@ -1406,7 +1409,7 @@ export function GroupRow({
  */
 const GROUP_PICTURE_LOOK: SharedTooltipLook = {
   align: "start",
-  className: "rounded-lg border border-foreground/8 shadow-float-lg",
+  className: "rounded-lg shadow-float-lg",
   delay: 450,
   kind: "group",
   side: "right",
@@ -1454,21 +1457,20 @@ function GroupRowPicture({
 /**
  * The sidebar's top row, which drags the window, centered on a Mac on the tab
  * strips beside it, and elsewhere on the ground above their card: room for
- * the window's corner, then, against the sidebar's right edge, whatever stays
- * until it is dealt with, the connection first and then the update, and empty
- * ground otherwise.
+ * the window's corner, then search, which takes the room the connection's
+ * pill leaves it while one shows.
  */
 function SidebarTop() {
   return (
     <div
       className={cn(
-        "relative flex shrink-0 items-center justify-end gap-1 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]",
+        "relative flex shrink-0 items-center gap-1.5 pr-1 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]",
         isMacOS() ? "h-12 pt-2" : "h-8",
       )}
-      style={{ paddingLeft: sidebarTopInset() }}
+      style={{ paddingLeft: useSidebarTopInset() }}
     >
+      <SidebarSearch />
       <NetworkStatusIndicator isSlim />
-      <UpdateStatusIndicator />
     </div>
   );
 }
@@ -1476,7 +1478,7 @@ function SidebarTop() {
 /**
  * The sidebar's foot: the person signed in, or Settings when nobody is,
  * either opening Settings and each a link to it as well (`useScreenLink`);
- * then History and Help, whose corner the window's notices toast from. The space around them moves the window, as the top
+ * then an update that needs seeing to, History and Help, whose corner the window's notices toast from. The space around them moves the window, as the top
  * row's does.
  */
 function SidebarFoot() {
@@ -1519,6 +1521,7 @@ function SidebarFoot() {
           )
         )}
       </button>
+      <UpdateStatusIndicator />
       <HistoryButton />
       <HelpButton />
       <NoticeToasts />

@@ -154,8 +154,10 @@ function useAppMenu({
   scope = "all",
 }: AppMenuProps & { scope?: MenuScope }) {
   const { slug } = app;
+  // Every app row mounts a menu, so it reads the directory's marks, which
+  // the window's shell keeps open anyway, rather than the whole directory.
   const catalog = useQuery(
-    rpcClient.apps.live.catalog.experimental_liveOptions(),
+    rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   );
   const entry = catalog.data?.find(
     (candidate) => candidate.slug === (app.service ?? slug),

@@ -360,11 +360,7 @@ async function runLaunchMigrations(): Promise<void> {
   const place = { device: deviceId, rootDir: clone };
   await makeHeldLegacyProjects({ machineDir, place });
   await recordHeldChatFolderMoves({ machineDir, place });
-  // A rehearsal moves nothing out of the clone: what a draft left stays.
-  await settleDrafts(
-    { deviceId, machineDir, rootDir: clone },
-    { moveToTrash: () => Promise.resolve() },
-  );
+  await settleDrafts({ machineDir, rootDir: clone });
 }
 
 /**

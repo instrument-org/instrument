@@ -2,9 +2,12 @@ import { APPS_HREF } from "@/client/atoms/window";
 import { Button } from "@/client/components/ui/button";
 import { Card } from "@/client/components/ui/card";
 import { Skeleton } from "@/client/components/ui/skeleton";
-import { AppIcon } from "@/client/components/window/app-icon";
+import { AppIcon, SignInBadge } from "@/client/components/window/app-icon";
 import { AppContextMenu } from "@/client/components/window/app-menu";
-import { isUncheckedWebApp } from "@/client/components/window/app-website";
+import {
+  isUncheckedWebApp,
+  isUsableOnSite,
+} from "@/client/components/window/app-website";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -131,7 +134,9 @@ function AppRow({ app }: { app: App }) {
       ? app.account
       : isUncheckedWebApp(app)
         ? "Added"
-        : waitingLine(app);
+        : isUsableOnSite(app)
+          ? "Using the website"
+          : waitingLine(app);
   return (
     <AppContextMenu app={app} name={app.name} opens={page.destinations}>
       <button
@@ -140,7 +145,10 @@ function AppRow({ app }: { app: App }) {
         onClick={page.onClick}
         type="button"
       >
-        <AppIcon icon={app.icon} name={app.name} site={app.site} />
+        <span className="relative inline-flex shrink-0">
+          <AppIcon icon={app.icon} name={app.name} site={app.site} />
+          {isUsableOnSite(app) && <SignInBadge className="ring-card" />}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{app.name}</span>
           {line ? (

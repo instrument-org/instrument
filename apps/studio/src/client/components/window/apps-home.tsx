@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { Skeleton } from "@/client/components/ui/skeleton";
-import { AppIcon } from "@/client/components/window/app-icon";
+import { AppIcon, SignInBadge } from "@/client/components/window/app-icon";
 import {
   appCategoryGroups,
   appsPartLabel,
@@ -44,6 +44,7 @@ import { PageSection } from "@/client/components/window/page-section";
 import {
   isUncheckedWebApp,
   isUsableApp,
+  isUsableOnSite,
   websiteOfApp,
 } from "@/client/components/window/app-website";
 import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
@@ -328,26 +329,30 @@ export function AppsHome({
     (isLast) => {
       const isConnected = app.status === "connected";
       const isUnchecked = isUncheckedWebApp(app);
+      const isOnSite = isUsableOnSite(app);
       const count = shown.count ?? 1;
       return (
         <AppRow
           end={
-            isConnected || isUnchecked ? (
+            isConnected || isUnchecked || isOnSite ? (
               <OpenPill app={app} onOpenApp={onOpenApp} />
             ) : undefined
           }
           href={`/apps/${app.slug}`}
           icon={
-            <AppIcon
-              className="size-10"
-              icon={app.icon ?? entry?.icon}
-              name={app.name}
-              plate
-              site={
-                app.site ??
-                (entry === undefined ? undefined : `https://${entry.domain}`)
-              }
-            />
+            <span className="relative inline-flex">
+              <AppIcon
+                className="size-10"
+                icon={app.icon ?? entry?.icon}
+                name={app.name}
+                plate
+                site={
+                  app.site ??
+                  (entry === undefined ? undefined : `https://${entry.domain}`)
+                }
+              />
+              {isOnSite && <SignInBadge />}
+            </span>
           }
           isLast={isLast}
           key={app.slug}
@@ -359,7 +364,9 @@ export function AppsHome({
                   signedInLine(app))
                 : isUnchecked
                   ? "Added"
-                  : waitingLine(app)
+                  : isOnSite
+                    ? "Using the website"
+                    : waitingLine(app)
           }
           name={app.name}
           onPress={() => {
@@ -799,7 +806,7 @@ function useDirectory() {
   // Connected and added first, since theirs are the fronts worth opening;
   // the ones still being set up follow, each saying what it waits for.
   const isUsable = (app: App) =>
-    app.status === "connected" || isUncheckedWebApp(app);
+    app.status === "connected" || isUncheckedWebApp(app) || isUsableOnSite(app);
   const own = [
     ...apps.filter((app) => isUsable(app)),
     ...apps.filter((app) => !isUsable(app)),
@@ -1124,7 +1131,7 @@ function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
     slug: app.slug,
     website: websiteOfApp(app),
   });
-  const isUsable = isUsableApp(app);
+  const isUsable = isUsableApp(app) || isUsableOnSite(app);
   return (
     <AppContextMenu
       app={app}
@@ -1141,13 +1148,16 @@ function OwnCell({ app, onOpen }: { app: App; onOpen: () => void }) {
         }}
         type="button"
       >
-        <AppIcon
-          className={cn("size-10", !isUsable && "opacity-50")}
-          icon={app.icon}
-          name={app.name}
-          plate
-          site={app.site}
-        />
+        <span className="relative inline-flex">
+          <AppIcon
+            className={cn("size-10", !isUsable && "opacity-50")}
+            icon={app.icon}
+            name={app.name}
+            plate
+            site={app.site}
+          />
+          {isUsableOnSite(app) && <SignInBadge />}
+        </span>
         {isUsable ? (
           <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
             {app.name}

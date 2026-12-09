@@ -8,7 +8,8 @@ import { AppMenuButton } from "./app-menu";
 /** What each mutation the menu ran was sent, by route. */
 const calls = vi.hoisted(() => ({ mutated: vi.fn() }));
 
-// Every query stays pending; a mutation records its route and input.
+// Every query stays pending but the directory's marks, which list Gmail; a
+// mutation records its route and input.
 vi.mock("@/client/rpc/client", () => {
   const pending = () => new Promise(() => undefined);
   const procedure = (path: string[]): unknown =>
@@ -16,7 +17,13 @@ vi.mock("@/client/rpc/client", () => {
       apply: () => pending(),
       get(_target, key) {
         if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({ queryFn: pending, queryKey: path });
+          return () => ({
+            queryFn:
+              path.join(".") === "apps.live.catalogMarks"
+                ? () => Promise.resolve([{ name: "Gmail", slug: "gmail" }])
+                : pending,
+            queryKey: path,
+          });
         }
         if (key === "mutationOptions") {
           return (options: object) => ({
@@ -102,5 +109,18 @@ describe("Rename App…", () => {
       name: "Hacker News",
       slug: "ycombinator",
     });
+  });
+});
+
+describe("Connect Another Account", () => {
+  // Every app row in the side panel mounts a menu, so the menu finds the
+  // service among the directory's marks; the whole directory, near a
+  // megabyte, would be sent again each time the rows mount.
+  it("is offered for a service the directory's marks list", async () => {
+    const items = await openMenu(
+      { ...SITE, name: "Gmail", service: "gmail", slug: "gmail" },
+      { scope: "all" },
+    );
+    expect(items).toContain("Connect Another Account");
   });
 });

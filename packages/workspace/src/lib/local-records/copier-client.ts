@@ -17,12 +17,22 @@ import {
   type TakenIn,
 } from "./records-copy";
 
+/** How a copier's process ended; a copier in memory says none of it. */
+export interface CopierExit {
+  code: number | null;
+  /** It could not be started. */
+  error?: Error;
+  signal: NodeJS.Signals | null;
+  /** The end of what it wrote to stderr. */
+  stderr: string;
+}
+
 /** A copier the client started: its channel, and the process behind it. */
 export interface CopierConnection extends CopierChannel<FromCopier, ToCopier> {
   /** Ends the copier at once, without waiting on anything it has under way. */
   kill(): void;
   /** Told once, when the copier has ended, however it ended. */
-  onExit(listener: () => void): void;
+  onExit(listener: (exit?: CopierExit) => void): void;
 }
 
 export interface CopierClientOptions {
@@ -107,9 +117,10 @@ export class CopierClient implements DevicesCopy {
     connection.onMessage((message) => {
       this.#heard(message);
     });
-    connection.onExit(() => {
+    connection.onExit((exit) => {
       if (this.#connection === connection) {
         this.#connection = undefined;
+        this.#onError(endedError(Date.now() - startedAt, exit));
         this.#ended(startedAt);
       }
     });
@@ -400,6 +411,20 @@ export class CopierClient implements DevicesCopy {
     }, delay);
     this.#restartTimer.unref();
   }
+}
+
+/** Says how a copier that was not stopped ended, for the log. */
+function endedError(ranMs: number, exit: CopierExit | undefined): Error {
+  const how = exit?.signal
+    ? ` by ${exit.signal}`
+    : exit?.code === null || exit?.code === undefined
+      ? ""
+      : ` with code ${exit.code}`;
+  const stderr = exit?.stderr.trim();
+  return new Error(
+    `The copier ended${how} after ${ms(ranMs)}${stderr ? `, its stderr ending:\n${stderr}` : ""}`,
+    { cause: exit?.error },
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

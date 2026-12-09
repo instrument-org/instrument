@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { icloudPlaceholder } from "../../test/helpers/icloud-placeholder";
 import { stuckFile } from "../../test/helpers/stuck-file";
@@ -217,6 +217,47 @@ describe("sending", () => {
     expect(read(folder(OWN))).toBe(read(local(OWN)));
     expect(asides()).toHaveLength(1);
     expect([...foldOf(folder()).keys()].toSorted()).toEqual(["a", "b", "z"]);
+  });
+
+  it("sets the folder's lines aside once while the service refuses the replace that follows", async () => {
+    const { copy } = computer();
+    const store = await openStore(copy);
+    await store.apply([set("a")]);
+    await copy.settled();
+    fs.appendFileSync(folder(OWN), line(DEVICE_A, 1, "older", "older", T0 + 5));
+    await store.apply([set("b")]);
+    // The sync service holds the file: each pass's replace fails.
+    const { rename } = fs.promises;
+    const refusing = vi
+      .spyOn(fs.promises, "rename")
+      .mockImplementation((from, to) =>
+        to === folder(OWN)
+          ? Promise.reject(
+              Object.assign(new Error("EPERM: operation not permitted"), {
+                code: "EPERM",
+              }),
+            )
+          : rename(from, to),
+      );
+    await copy.settled();
+    await copy.sendChanged();
+    await copy.sendChanged();
+    refusing.mockRestore();
+    await copy.sendChanged();
+    await copy.settled();
+
+    expect(read(folder(OWN))).toBe(read(local(OWN)));
+    expect(asides()).toHaveLength(1);
+    expect(
+      fs
+        .readdirSync(local(DEVICE_A))
+        .filter((name) => name.includes("-aside-")),
+    ).toHaveLength(1);
+    expect([...foldOf(folder()).keys()].toSorted()).toEqual([
+      "a",
+      "b",
+      "older",
+    ]);
   });
 
   it("keeps what an older build wrote in place in the folder, beside the local copy's own, after a downgrade and an upgrade", async () => {

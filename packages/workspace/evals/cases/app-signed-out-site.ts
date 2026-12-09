@@ -96,7 +96,10 @@ const toldOfTheApp: Assertion = {
     const text = "was told the app needs a sign-in, where it went to the site";
     const calls = callsWhileSignedOut(await everySession(context));
     const opened = calls.filter(opensSite);
-    const told = calls.filter((call) => call.output.includes(NOTE));
+    // The output is held as JSON, where the note's quotes are escaped.
+    const told = calls.filter((call) =>
+      call.output.includes(JSON.stringify(NOTE).slice(1, -1)),
+    );
     return {
       evidence:
         opened.length === 0

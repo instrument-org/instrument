@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { REST_MS, type Span, type Steady, steadyPick } from "./drag/landing";
-import {
-  type DropCarry,
-  PINNED_SLOT,
-  sidebarDropAt,
-  WELLS_SLOT,
-} from "./sidebar-drop";
+import { type DropCarry, PINNED_SLOT, sidebarDropAt } from "./sidebar-drop";
 
 /** Where the list starts down the window: the sidebar's top row stands above it. */
 const LIST_TOP = 40;
@@ -485,27 +480,22 @@ describe("a list with wells", () => {
       ).toEqual(room("row:chat-a", { next: undefined, pinned: true }, 168));
     });
 
-    it("with none pinned, pins one over the empty well under Projects, ringing it", () => {
-      // Projects 0-68 with the empty well 28-68, the line 70-83, New
-      // 85-121, x 123-175.
+    it("with none pinned, pins one in a room under Projects", () => {
+      // Projects 0-28, the line 30-43, New 45-81, x 83-135.
       const list = document.querySelector("[data-group-list]");
       if (list) {
         list.innerHTML = `
-          <div data-drop-item=":projects" style="flex-shrink: 0;">
-            <div style="height: 28px;"></div>
-            <div data-drop-item="${WELLS_SLOT}" style="height: 40px;"></div>
-          </div>
+          <div data-drop-item=":projects" style="height: 28px; flex-shrink: 0;"></div>
           <div data-drop-item=":divider" style="height: 13px; flex-shrink: 0;"></div>
           <div data-drop-item=":new" style="height: 36px; flex-shrink: 0;"></div>
           <div data-drop-item="row:x" data-drop-group="x" data-drop-section="rest" data-loose-item="x" style="height: 52px; flex-shrink: 0;"></div>
         `;
       }
-      expect(sidebarDropAt(...at(30), WELL).drop).toEqual({
-        ...room(WELLS_SLOT, { next: undefined, pinned: true }, 28),
-        gap: 0,
-      });
+      expect(sidebarDropAt(...at(20), WELL).drop).toEqual(
+        room(":divider", { next: undefined, pinned: true }, 30),
+      );
       expect(sidebarDropAt(...at(100), WELL).drop).toEqual(
-        room("row:x", { next: "x", pinned: false }, 123),
+        room("row:x", { next: "x", pinned: false }, 83),
       );
     });
   });

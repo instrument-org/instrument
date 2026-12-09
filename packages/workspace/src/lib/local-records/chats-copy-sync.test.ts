@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type DeviceId } from "../records/device-id";
-import { DEVICE_A } from "../records/test-records";
+import { DEVICE_A, DEVICE_B } from "../records/test-records";
 import { planDeliveries, simulateChat } from "../records/fake-sync";
 import { parseRecordFileName } from "../records/file-names";
 import { foldChat } from "../records/fold";
@@ -387,5 +387,55 @@ describe("a chat's files on their way", () => {
     await a.copy.settled();
     expect(fs.readFileSync(inFolder, "utf8")).toBe("half a photo");
     a.copy.close();
+  });
+
+  it("flushes a file written once to disk before it takes its place, sent or taken in", async () => {
+    const root = path.join(dir.path, "flushed");
+    const shared = workspaceFolder(root);
+    const a = computer(root, "a", DEVICE_A, shared);
+    const b = computer(root, "b", DEVICE_B, shared);
+    const blob = "blobs/sha256-0001.png";
+    write(path.join(a.chatDir, blob), Buffer.from("a picture"));
+
+    // Each file flushed, and each temporary file put in its place.
+    const events: string[] = [];
+    const { link, open, rename } = fs.promises;
+    vi.spyOn(fs.promises, "open").mockImplementation(async (file, ...rest) => {
+      const handle = await open(file, ...rest);
+      const sync = handle.sync.bind(handle);
+      handle.sync = () => {
+        events.push(`sync ${String(file)}`);
+        return sync();
+      };
+      return handle;
+    });
+    vi.spyOn(fs.promises, "rename").mockImplementation((from, to) => {
+      events.push(`place ${String(from)} ${String(to)}`);
+      return rename(from, to);
+    });
+    vi.spyOn(fs.promises, "link").mockImplementation((from, to) => {
+      events.push(`place ${String(from)} ${String(to)}`);
+      return link(from, to);
+    });
+    await a.settle();
+    await b.settle();
+    vi.restoreAllMocks();
+
+    const placedAt = (to: string) => {
+      const at = events.findIndex((event) => event.endsWith(` ${to}`));
+      const temp = events[at]?.split(" ")[1];
+      return { at, flushed: events.indexOf(`sync ${temp}`) };
+    };
+    for (const to of [
+      path.join(shared.folder, CHAT, blob),
+      path.join(b.arrivingDir, blob),
+    ]) {
+      const { at, flushed } = placedAt(to);
+      expect(at).toBeGreaterThan(-1);
+      expect(flushed).toBeGreaterThan(-1);
+      expect(flushed).toBeLessThan(at);
+    }
+    a.copy.close();
+    b.copy.close();
   });
 });

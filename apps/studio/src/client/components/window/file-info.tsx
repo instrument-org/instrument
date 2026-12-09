@@ -440,7 +440,7 @@ function FileInfoCard({
     <aside
       aria-label="Info"
       className={cn(
-        "absolute right-3 z-30 flex max-h-[calc(100%-4rem)] w-74 flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-float-md ring-1 ring-black/8",
+        "absolute right-3 z-30 flex max-h-[calc(100%-4rem)] w-74 flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-float-md",
         className,
       )}
     >

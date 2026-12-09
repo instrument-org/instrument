@@ -18,7 +18,7 @@ export function MessageVersions({
   const later = versions[at + 1];
   return (
     <div
-      className="flex items-center justify-end gap-0.5 text-xs text-muted-foreground tabular-nums"
+      className="flex items-center justify-end gap-0.5 text-xs text-muted-foreground tabular-nums select-none"
       data-slot="message-versions"
     >
       <button

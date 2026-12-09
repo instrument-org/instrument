@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { DEVICE_ID_PATTERN } from "../records/device-id";
+import { watchedFolderGone } from "../watched-folder-gone";
 
 const DEVICE_FOLDER = new RegExp(`^${DEVICE_ID_PATTERN}$`);
 
@@ -91,6 +92,11 @@ function watchOne(
   let watcher: fs.FSWatcher;
   try {
     watcher = fs.watch(dir, options, (_event, filename) => {
+      if (watchedFolderGone(dir, filename)) {
+        onError(new Error(`${dir} is gone`));
+        watcher.close();
+        return;
+      }
       onEvent(filename);
     });
   } catch (error) {

@@ -233,11 +233,16 @@ export async function pickFolder(
 /** A section's small heading over what it shows. */
 function SectionHead({ children }: { children: ReactNode }) {
   return (
-    <p className="pb-2 text-xs font-semibold text-muted-foreground">
-      {children}
-    </p>
+    <p className="pb-2 text-xs font-medium text-muted-foreground">{children}</p>
   );
 }
+
+/**
+ * One of the two folder choices: a card of its own, which takes a stronger
+ * edge and a faint fill while its radio is the one picked, all of it neutral.
+ */
+const FOLDER_CHOICE =
+  "flex min-w-0 cursor-default items-start gap-3 rounded-xl border p-3 not-has-data-[state=checked]:hover:bg-foreground/2 has-data-[state=checked]:border-foreground/20 has-data-[state=checked]:bg-foreground/3 dark:has-data-[state=checked]:border-foreground/25 dark:has-data-[state=checked]:bg-foreground/5";
 
 /**
  * A new project's folder: a new one in `Projects/` in the Instrument folder,
@@ -286,10 +291,10 @@ function NewProjectFolder({
         }}
         value={folder === undefined ? "new" : "existing"}
       >
-        <label className="flex min-w-0 cursor-default items-start gap-3 rounded-xl border p-3 has-data-[state=checked]:border-foreground/40">
+        <label className={FOLDER_CHOICE}>
           <RadioGroupItem className="mt-0.5" value="new" />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-sm">New folder</span>
+            <span className="text-sm font-medium">New folder</span>
             {suggested !== undefined && (
               <FolderTrail
                 className="text-xs text-muted-foreground"
@@ -299,13 +304,13 @@ function NewProjectFolder({
             )}
           </span>
         </label>
-        <label className="flex min-w-0 cursor-default items-start gap-3 rounded-xl border p-3 has-data-[state=checked]:border-foreground/40">
+        <label className={FOLDER_CHOICE}>
           <RadioGroupItem className="mt-0.5" value="existing" />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-sm">Use an existing folder</span>
+            <span className="text-sm font-medium">Use an existing folder</span>
             {picked === undefined ? (
               <span className="text-xs text-muted-foreground">
-                Its AGENTS.md, if it has one, becomes the instructions.
+                An AGENTS.md file in the folder is used as project instructions.
               </span>
             ) : (
               <FolderTrail
@@ -654,7 +659,10 @@ function ProjectForm({
 
   return (
     <DialogContent
-      className="gap-5"
+      // One step of 24px under the title and between sections, three times
+      // the 8px from a section's label to what it heads, and 32px over the
+      // buttons, so each group reads as one and the answer stands apart.
+      className="gap-6"
       edits={isEdited ? "unsaved" : undefined}
       maxWidth="32rem"
       // The name is what the dialog is for, so the caret starts in it, with
@@ -666,9 +674,9 @@ function ProjectForm({
         nameField.current?.select();
       }}
     >
-      <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
+      <DialogTitle>{title}</DialogTitle>
       <DialogDescription className="sr-only">{description}</DialogDescription>
-      <DialogBody className="flex flex-col gap-5">
+      <DialogBody className="flex flex-col gap-6">
         <div className="flex items-start gap-3">
           <ProjectMarkPicker
             color={color}
@@ -698,7 +706,9 @@ function ProjectForm({
                 project={{ color, emoji, icon, name }}
                 size="lg"
               />
-              <span className="absolute -right-1.5 -bottom-1.5 grid size-5.5 place-items-center rounded-full border bg-background text-muted-foreground shadow-xs">
+              {/* A solid chip with a gap of the dialog's own color around it,
+                so it sits on the mark's corner without an outline. */}
+              <span className="absolute -right-1 -bottom-1 grid size-5.5 place-items-center rounded-full bg-gray-200 text-foreground/70 ring-2 ring-background dark:bg-gray-700">
                 <PencilSimpleIcon className="size-3" />
               </span>
             </button>
@@ -706,7 +716,7 @@ function ProjectForm({
           <div className="min-w-0 flex-1">
             <Input
               aria-label="Name"
-              className="h-11 text-base font-semibold placeholder:text-muted-foreground/60 md:text-base"
+              className="h-11 text-base font-medium placeholder:font-normal placeholder:text-muted-foreground/60 md:text-base"
               maxLength={PROJECT_NAME_MAX}
               onChange={(event) => {
                 edit({ name: event.target.value });
@@ -777,7 +787,7 @@ function ProjectForm({
           </>
         )}
       </DialogBody>
-      <DialogFooter className="items-center sm:justify-between">
+      <DialogFooter className="items-center pt-2 sm:justify-between">
         <div>
           {editing && (
             <Button
@@ -797,6 +807,7 @@ function ProjectForm({
             onClick={() => {
               onOpenChange(false);
             }}
+            className="text-muted-foreground"
             variant="ghost"
           >
             Cancel
@@ -804,6 +815,7 @@ function ProjectForm({
           <Button
             disabled={!name.trim() || problem !== undefined || isSaving}
             onClick={commit}
+            variant="brand"
           >
             {action}
           </Button>

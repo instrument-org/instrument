@@ -11,6 +11,7 @@ import {
   type UpdaterEvents,
   type UpdaterPort,
 } from "./create-app-updater";
+import { WAIT_AFTER_MS } from "./download-rate";
 import {
   type AppUpdaterStatus,
   FAILED_POLL_RETRY_MS,
@@ -50,9 +51,11 @@ function createHarness({
   const published: AppUpdaterStatus[] = [];
   const checks = vi.fn<(options: { download: boolean }) => void>();
   const downloads = vi.fn();
+  const cancels = vi.fn();
   const recordCheck = vi.fn();
 
   const port: UpdaterPort = {
+    cancelDownload: cancels,
     checkForUpdates: (options) => {
       checks(options);
       return nextCheck();
@@ -91,6 +94,7 @@ function createHarness({
   }
 
   return {
+    cancels,
     checks,
     downloads,
     // Drives the updater into "an update is downloaded and ready to install".
@@ -1072,5 +1076,110 @@ describe("readiness", () => {
     expect(h.updater.readiness()).toEqual({ type: "busy" });
     await vi.advanceTimersByTimeAsync(VERIFY_TIMEOUT_MS * 10);
     expect(h.updater.readiness()).toMatchObject({ type: "ready" });
+  });
+});
+
+describe("download progress", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const bytes = (transferred: number): ProgressInfo => ({
+    bytesPerSecond: 0,
+    delta: 0,
+    percent: transferred / 1e6,
+    total: 100e6,
+    transferred,
+  });
+
+  it("names the version on its way and its speed over the last reports", async () => {
+    const h = createHarness({ now: Date.now });
+    h.events().available(updateInfo(NEWER));
+    h.events().progress(bytes(0));
+    expect(h.published.at(-1)).toMatchObject({
+      speed: undefined,
+      version: NEWER,
+    });
+
+    await vi.advanceTimersByTimeAsync(2000);
+    h.events().progress(bytes(2e6));
+    expect(h.published.at(-1)).toMatchObject({ speed: 1e6, version: NEWER });
+  });
+
+  it("says it is waiting once no bytes arrive for a while, and stops on the next report", async () => {
+    const h = createHarness({ now: Date.now });
+    h.events().available(updateInfo(NEWER));
+    h.events().progress(bytes(0));
+    await vi.advanceTimersByTimeAsync(1000);
+    h.events().progress(bytes(1e6));
+
+    await vi.advanceTimersByTimeAsync(WAIT_AFTER_MS - 1);
+    expect(h.published.at(-1)).not.toHaveProperty("waiting");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.published.at(-1)).toMatchObject({
+      type: "downloading",
+      waiting: true,
+    });
+
+    h.events().progress(bytes(2e6));
+    expect(h.published.at(-1)).not.toHaveProperty("waiting");
+  });
+
+  it("never says waiting once the download has failed", async () => {
+    const h = createHarness({ now: Date.now });
+    h.events().available(updateInfo(NEWER));
+    h.events().progress(bytes(0));
+    h.events().failed(new Error("connection reset"));
+
+    await vi.advanceTimersByTimeAsync(WAIT_AFTER_MS * 2);
+    expect(h.published.at(-1)).toMatchObject({ type: "error" });
+  });
+});
+
+describe("canceling a download", () => {
+  // The person cancels NEWER partway through its download.
+  function canceled() {
+    const h = createHarness();
+    h.events().available(updateInfo(NEWER));
+    h.events().progress(progressInfo(40));
+    h.updater.cancelDownload();
+    expect(h.cancels).toHaveBeenCalledOnce();
+    h.events().canceled(updateInfo(NEWER));
+    return h;
+  }
+
+  it("leaves the canceled version alone on later polls", async () => {
+    const h = canceled();
+    h.respondWith(NEWER);
+    await h.updater.checkForUpdates();
+    // electron-updater reports the version it found either way.
+    h.events().available(updateInfo(NEWER));
+
+    expect(h.checks).toHaveBeenLastCalledWith({ download: false });
+    expect(h.downloads).not.toHaveBeenCalled();
+    expect(h.published.at(-1)).toMatchObject({
+      type: "canceled",
+      updateInfo: { version: NEWER },
+    });
+  });
+
+  it("downloads a version newer than the canceled one", async () => {
+    const h = canceled();
+    h.respondWith(NEWEST);
+    await h.updater.checkForUpdates();
+
+    expect(h.downloads).toHaveBeenCalledOnce();
+  });
+
+  it("downloads the canceled version again once the person checks", async () => {
+    const h = canceled();
+    h.respondWith(NEWER);
+    await h.updater.checkForUpdates({ notify: true });
+
+    expect(h.checks).toHaveBeenLastCalledWith({ download: true });
   });
 });

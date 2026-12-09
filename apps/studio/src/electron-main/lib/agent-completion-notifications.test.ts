@@ -6,10 +6,11 @@ import { type Ask } from "@instrument-org/workspace/electron";
 
 import {
   cardNotice,
+  cardsAtRest,
   cardToAnswer,
   finalReplyText,
-  folderCardToAnswer,
   notificationText,
+  settledNotice,
   shouldShowAgentCompletionNotification,
 } from "./agent-completion-notifications";
 
@@ -33,6 +34,61 @@ function folderAsk(change: Partial<PermissionAsk> = {}): PermissionAsk {
     target: "/Users/mac-user/Documents",
     ...change,
   } as PermissionAsk; // the device id is branded
+}
+
+type QuestionAsk = Extract<Ask, { kind: "question" }>;
+
+function questionAsk(change: Partial<QuestionAsk> = {}): QuestionAsk {
+  return {
+    ...base,
+    answerable: true,
+    kind: "question",
+    messageId: "message-1",
+    question: "Which flight should I book?",
+    questions: ["Which flight should I book?"],
+    ...change,
+  } as QuestionAsk; // the device and message ids are branded
+}
+
+type SignInAsk = Extract<Ask, { kind: "sign-in" }>;
+
+function signInAsk(change: Partial<SignInAsk> = {}): SignInAsk {
+  return {
+    ...base,
+    answerable: true,
+    apps: [{ name: "Slack", slug: "slack", standing: "waiting" }],
+    kind: "sign-in",
+    messageId: "message-1",
+    partId: "part-1",
+    ...change,
+  } as SignInAsk; // the device, message and part ids are branded
+}
+
+type PickAsk = Extract<Ask, { kind: "pick" }>;
+
+function pickAsk(change: Partial<PickAsk> = {}): PickAsk {
+  return {
+    ...base,
+    kind: "pick",
+    messageId: "message-1",
+    of: "files",
+    partId: "part-1",
+    what: "your signed lease",
+    ...change,
+  } as PickAsk; // the device, message and part ids are branded
+}
+
+type PrintAsk = Extract<Ask, { kind: "print" }>;
+
+function printAsk(change: Partial<PrintAsk> = {}): PrintAsk {
+  return {
+    ...base,
+    file: "/Users/mac-user/Documents/lease.pdf",
+    kind: "print",
+    pageCount: 2,
+    settings: { copies: 1, printer: "Office" },
+    ...change,
+  } as PrintAsk; // the device id is branded
 }
 
 describe("cardNotice", () => {
@@ -62,20 +118,6 @@ describe("cardNotice", () => {
   });
 
   it.each([
-    ["an app", folderAsk({ kind: "app", target: "Slack" })],
-    ["an administrator command", folderAsk({ kind: "admin" })],
-    [
-      "a page",
-      folderAsk({
-        kind: "page",
-        page: { title: "", url: "https://www.example.com/a" },
-      }),
-    ],
-  ])("tells of %s card without buttons", (_name, ask) => {
-    expect(cardNotice(ask)).toMatchObject({ buttons: false });
-  });
-
-  it.each([
     ["waiting on the system", folderAsk({ status: "macos-asking" })],
     [
       "answered already",
@@ -84,37 +126,137 @@ describe("cardNotice", () => {
       }),
     ],
     ["another computer must answer", folderAsk({ answerable: false })],
+    ["to sign in on another computer", signInAsk({ here: false })],
+    ["to choose files on another computer", pickAsk({ here: false })],
+    [
+      "asking a question its turn still holds",
+      questionAsk({ answerable: false, held: true }),
+    ],
   ])("tells of nothing for a card %s", (_name, ask) => {
     expect(cardNotice(ask)).toBeUndefined();
   });
+
+  it("counts the apps on a sign-in card past two", () => {
+    const app = { name: "Slack", slug: "slack", standing: "waiting" } as const;
+    expect(
+      cardNotice(
+        signInAsk({
+          apps: [
+            app,
+            { ...app, name: "Notion", slug: "notion" },
+            { ...app, name: "Linear", slug: "linear" },
+          ],
+        }),
+      )?.line,
+    ).toBe("Connect 3 apps");
+  });
+
+  it("cuts a long question to one line", () => {
+    const line = cardNotice(
+      questionAsk({ question: `Which one?\n${"word ".repeat(60)}` }),
+    )?.line;
+    expect(line).toMatch(/^Which one\? word .*word…$/);
+  });
 });
 
-describe("folderCardToAnswer", () => {
-  it("offers the first card this computer can answer", () => {
+describe("settledNotice", () => {
+  const settled = (
+    asks: Ask[],
+    {
+      body,
+      offered = [],
+      platform = "darwin",
+    }: { body?: string; offered?: string[]; platform?: NodeJS.Platform } = {},
+  ) => settledNotice({ asks, body, offered: new Set(offered), platform });
+
+  it.each([
+    ["a folder", folderAsk(), true, "Can Instrument use “Documents”?"],
+    [
+      "an app",
+      folderAsk({ kind: "app", target: "Slack" }),
+      false,
+      "Can Instrument use Slack?",
+    ],
+    [
+      "an administrator command",
+      folderAsk({ kind: "admin" }),
+      false,
+      "Run as administrator?",
+    ],
+    [
+      "a page",
+      folderAsk({
+        kind: "page",
+        page: { title: "", url: "https://www.example.com/a" },
+      }),
+      false,
+      "Waiting for you on example.com",
+    ],
+    ["a question", questionAsk(), false, "Which flight should I book?"],
+    ["a sign-in", signInAsk(), false, "Connect Slack"],
+    ["a pick", pickAsk(), false, "Choose your signed lease"],
+    ["a print", printAsk(), false, "Print “lease.pdf”?"],
+  ])(
+    "tells of %s card a turn that said nothing left, by its line",
+    (_name, ask, buttons, line) => {
+      expect(settled([ask])).toEqual({
+        body: line,
+        card: { buttons, id: "ask-1" },
+      });
+    },
+  );
+
+  it.each([
+    [
+      "over the reply on macOS",
+      "darwin",
+      { body: "Two flights fit.", subtitle: "Which flight should I book?" },
+    ],
+    [
+      "in place of the reply elsewhere",
+      "win32",
+      { body: "Which flight should I book?" },
+    ],
+  ] as const)("puts a card’s line %s", (_name, platform, shown) => {
     expect(
-      folderCardToAnswer(
-        [folderAsk({ answerable: false }), folderAsk({ id: "ask-2" })],
-        new Set(),
-      ),
-    ).toMatchObject({ id: "ask-2" });
+      settled([questionAsk()], { body: "Two flights fit.", platform }),
+    ).toEqual({ ...shown, card: { buttons: false, id: "ask-1" } });
   });
 
-  it("offers nothing when the first card is not a folder", () => {
-    expect(
-      folderCardToAnswer(
-        [
-          folderAsk({ kind: "app", target: "Slack" }),
-          folderAsk({ id: "ask-2" }),
-        ],
-        new Set(),
-      ),
-    ).toBeUndefined();
+  it("says nothing for a turn that said nothing and left no card", () => {
+    expect(settled([])).toBeUndefined();
   });
 
-  it("never offers a card twice", () => {
+  it.each([
+    ["a folder card", folderAsk({ answerable: false })],
+    ["a print card", printAsk({ here: false })],
+  ])("says nothing of %s that is another computer’s", (_name, ask) => {
+    expect(settled([ask])).toBeUndefined();
+  });
+
+  it("tells of the first card this computer can answer", () => {
     expect(
-      folderCardToAnswer([folderAsk()], new Set(["ask-1"])),
-    ).toBeUndefined();
+      settled([folderAsk({ answerable: false }), questionAsk({ id: "ask-2" })]),
+    ).toMatchObject({ card: { id: "ask-2" } });
+  });
+
+  it("tells of the reply alone once a notification told of the card", () => {
+    expect(settled([folderAsk()], { offered: ["ask-1"] })).toBeUndefined();
+    expect(
+      settled([folderAsk()], { body: "Done.", offered: ["ask-1"] }),
+    ).toEqual({ body: "Done." });
+  });
+});
+
+describe("cardsAtRest", () => {
+  it("reads a question this computer’s turn still holds as let go", () => {
+    const held = questionAsk({ answerable: false, held: true });
+    expect(cardToAnswer(cardsAtRest([held]))?.id).toBe("ask-1");
+  });
+
+  it("leaves another computer’s held question held", () => {
+    const held = questionAsk({ answerable: false, held: true, here: false });
+    expect(cardToAnswer(cardsAtRest([held]))).toBeUndefined();
   });
 });
 

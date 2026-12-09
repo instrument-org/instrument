@@ -605,6 +605,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
 
   return {
     actor,
+    recordsCopier,
     workspaceConfig,
   };
 }

@@ -10,6 +10,7 @@ import { credentialOrigin } from "../origin-bound";
 import { webInsteadUrl } from "../site";
 import { webInsteadCommand } from "../web-instead";
 import {
+  type AuthorizationWhy,
   createMcpOAuthProvider,
   mcpSignInClient,
   type McpOAuthStore,
@@ -20,7 +21,25 @@ import {
  * give it again: its message says how, and where to go when that sign-in will
  * not take.
  */
-export class SignInAgainError extends UnauthorizedError {}
+export class SignInAgainError extends UnauthorizedError {
+  constructor(
+    message: string,
+    /** What left the app without a sign-in it can use. */
+    readonly why: Exclude<
+      AuthorizationWhy,
+      "refresh-unanswered"
+    > = "no-sign-in",
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * What a command meets when the stored sign-in's refresh failed without the
+ * service refusing it (a server error, a network failure): the sign-in may
+ * still hold, so nothing is written down and the call can be tried again.
+ */
+class RefreshFailedError extends Error {}
 
 /**
  * The OAuth provider an `app` command uses to reach an OAuth MCP app. It reads
@@ -57,9 +76,15 @@ export function mcpAuthProviderForCommand(
   });
   return createMcpOAuthProvider({
     ...signIn,
-    openAuthorization: () => {
+    openAuthorization: (_url, why) => {
+      if (why === "refresh-unanswered") {
+        throw new RefreshFailedError(
+          `The sign-in could not be refreshed just now, and the service did not refuse it. Try again in a moment; if it keeps failing, ask the user to sign in again with ${TOOL_NAMES.connectApp}.`,
+        );
+      }
       throw new SignInAgainError(
         `This app needs the user to sign in again. Ask with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`,
+        why,
       );
     },
     origin: credentialOrigin(manifest),

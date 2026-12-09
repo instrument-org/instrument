@@ -22,7 +22,7 @@ export function BranchedFromLine({
   const chat = ChatIdSchema.safeParse(part.data.chat);
   const title = part.data.title;
   return (
-    <p className="flex items-center justify-center gap-1.5 py-1 text-xs text-muted-foreground">
+    <p className="flex items-center justify-center gap-1.5 py-1 text-xs text-muted-foreground select-none">
       <GitBranchIcon className="shrink-0" size={13} />
       <span className="min-w-0 truncate">
         Branched from{" "}

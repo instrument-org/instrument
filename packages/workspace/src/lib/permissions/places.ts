@@ -304,6 +304,7 @@ const APP_FOLDER_PARENTS: Partial<Record<NodeJS.Platform, string[]>> = {
     "Library/Group Containers",
     "Library/Logs",
     "Library/Mobile Documents",
+    "Library/Preferences",
   ],
   win32: [
     "AppData/Roaming",

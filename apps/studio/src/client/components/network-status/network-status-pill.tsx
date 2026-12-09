@@ -19,10 +19,10 @@ const START_COMMAND = "pnpm --filter @instrument/api dev";
 const PILL_CLASS =
   "h-6 cursor-default gap-1.5 border-transparent bg-warning-500/10 px-2.5 text-xs text-warning-700 ring-1 ring-warning-500/25 ring-inset dark:text-warning-300 [&>svg]:size-3.5";
 
-// As tall as the update pill beside it in the sidebar's top row, and
-// shortened with an ellipsis where a narrow sidebar has no room for its words.
+// The icon alone, as tall as the update pill in the sidebar's foot, so it
+// takes the same few pixels from Search in the top row whatever it says.
 const SLIM_PILL_CLASS =
-  "h-5 min-w-0 shrink cursor-default gap-1 border-transparent bg-warning-500/10 px-1.5 text-xs leading-none font-semibold text-warning-700 ring-1 ring-warning-500/25 ring-inset dark:text-warning-300 [&>svg]:size-3 [&>svg]:shrink-0";
+  "size-5 shrink-0 cursor-default justify-center rounded-full border-transparent bg-warning-500/10 p-0 text-warning-700 ring-1 ring-warning-500/25 ring-inset dark:text-warning-300 [&>svg]:size-3";
 
 type Shown = Exclude<NetworkStatus, "online">;
 
@@ -55,8 +55,8 @@ export function SetupNetworkStatusPill() {
 
 /**
  * The app's word when the computer is offline or Instrument's servers don't
- * answer, opening a card that says what stops working: a pill, slimmer in
- * the sidebar's top row (`isSlim`). Goes away by itself. In developer
+ * answer, opening a card that says what stops working: a pill, just its icon
+ * in the sidebar's top row (`isSlim`). Goes away by itself. In developer
  * mode the unreachable card also names the API server it expected, and in a
  * development build the command that starts it.
  */
@@ -67,7 +67,7 @@ export function NetworkStatusIndicator({
     offline: "Offline",
   },
 }: {
-  /** As slim as the update pill, for the sidebar's top row. */
+  /** Just the icon, for the sidebar's top row beside search. */
   isSlim?: boolean;
   /** What the pill says for each status. */
   labels?: Record<Shown, string>;
@@ -94,7 +94,9 @@ export function NetworkStatusIndicator({
             buttons are carved out of it to take the pointer. */}
           <button onClick={() => setOpen(true)} type="button">
             <StatusIcon status={status} />
-            <span className="min-w-0 truncate">{labels[status]}</span>
+            <span className={isSlim ? "sr-only" : "min-w-0 truncate"}>
+              {labels[status]}
+            </span>
           </button>
         </Badge>
       </HoverCardTrigger>

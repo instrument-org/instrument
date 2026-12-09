@@ -71,7 +71,9 @@ const trigger = {
               total: 100 * 1024 * 1024,
               transferred: progress * 1024 * 1024,
             },
+            speed: 1024 * 1024,
             type: "downloading",
+            version: "1.0.0-test",
           },
         });
       } else {

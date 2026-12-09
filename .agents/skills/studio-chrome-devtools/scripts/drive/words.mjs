@@ -19,7 +19,7 @@ import { describeNode, findNodes, indexTree, outline, placeOf, ROLES } from "./a
 import { parseChord } from "./keys.mjs";
 import { describeLook, menuLines } from "./look.mjs";
 import { fold, nearest, quote, tierOf } from "./names.mjs";
-import { startModelStub } from "./model-stub.mjs";
+import { registerStub, startModelStub } from "./model-stub.mjs";
 
 /** How long a word looks for what it names before saying it is not there. */
 const FIND_MS = 5000;
@@ -1608,30 +1608,22 @@ export function createWords(app, config = {}) {
   };
 
   /**
-   * @word model.replies([...], { paceMs }): a stand-in model for the run that answers each agent turn with the next reply (text, or { tool, input }), set as the default model; returns what it was asked. With paceMs a reply streams a piece at a time, that far apart
+   * @word model.replies([...], { paceMs }): a stand-in model for the run that answers each agent turn with the next reply (text, or { tool, input }), the default model until the run ends; returns what it was asked. With paceMs a reply streams a piece at a time, that far apart
    */
   const model = {
     async replies(replies, options) {
       const stub = await startModelStub(replies, options);
       stubs.push(stub);
-      const name = "Studio drive stand-in";
-      const configs = await rpc("providerConfig.list", {});
-      for (const old of configs.filter((each) => each.displayName === name)) {
-        await rpc("providerConfig.remove", { id: old.id });
-      }
-      await rpc("providerConfig.create", {
-        config: { apiKey: "stand-in", baseURL: stub.baseURL, displayName: name, type: "openai-compatible" },
-        skipValidation: true,
-      });
-      const uri = await until(
-        async () => {
-          const listed = await rpc("gateway.models.list", {});
-          const models = Array.isArray(listed) ? listed : listed.models;
-          return models.find((each) => String(each.uri).includes(stub.modelId))?.uri;
-        },
-        { label: "stand-in model listed", timeout: 15_000, every: 250 },
-      );
-      await rpc("preferences.setDefaultModelURI", { modelURI: uri });
+      const { defaultModelURI } = await rpc("preferences.get", {});
+      const { id, uri } = await registerStub(rpc, stub, "Studio drive script");
+      // Ended with the run, so the instance goes back to the model it had
+      // (its own stand-in, booted with it) instead of naming a gone one.
+      stub.forget = async () => {
+        await rpc("providerConfig.remove", { id });
+        if (defaultModelURI && defaultModelURI !== uri) {
+          await rpc("preferences.setDefaultModelURI", { modelURI: defaultModelURI });
+        }
+      };
       await settle();
       return { requests: stub.requests, uri };
     },
@@ -1720,7 +1712,10 @@ export function createWords(app, config = {}) {
       await made.end();
       connection.close();
     }
-    for (const stub of stubs) await stub.close();
+    for (const stub of stubs) {
+      await stub.forget?.().catch(() => {});
+      await stub.close();
+    }
     for (const connection of guestCdps.values()) connection.close();
   };
 

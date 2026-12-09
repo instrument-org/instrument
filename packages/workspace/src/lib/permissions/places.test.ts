@@ -66,6 +66,7 @@ describe("the app-files place", () => {
             "Library/Group Containers",
             "Library/Logs",
             "Library/Mobile Documents",
+            "Library/Preferences",
           ],
           "paths": [
             "Library",

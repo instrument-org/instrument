@@ -108,6 +108,8 @@ interface MacModule {
   appWindows?: (bundleId: string) => Promise<string>;
   /** Missing from a module built before it was added. */
   preventActivation?: (windowNumber: number) => Promise<string>;
+  /** Missing from a module built before it was added. */
+  startWindowDrag?: (windowNumber: number) => Promise<string>;
   bundleIdentifier: () => Promise<string>;
 }
 
@@ -285,6 +287,25 @@ export async function macPreventActivation(
     ])
     .parse(JSON.parse(await native.preventActivation(windowNumber)));
   return "applied" in answer && answer.applied;
+}
+
+/**
+ * Moves one of the app's windows, named by its window number, with the
+ * pointer while the press that asked is held, as its title bar would. False
+ * where it did not start: a build without the module or one built before it
+ * answered this, or a press already let go.
+ */
+export async function macStartWindowDrag(
+  windowNumber: number,
+): Promise<boolean> {
+  const native = loadModule();
+  if (!native?.startWindowDrag) {
+    return false;
+  }
+  const answer = z
+    .object({ started: z.boolean() })
+    .parse(JSON.parse(await native.startWindowDrag(windowNumber)));
+  return answer.started;
 }
 
 let macModule: MacModule | null | undefined;

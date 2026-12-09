@@ -18,25 +18,17 @@ import { projectColor } from "./project-colors";
 import { ProjectMark } from "./project-mark";
 import { projectTint } from "./project-tint";
 import { useShowRightClickMenu } from "./right-click-menu";
-import { WELLS_SLOT } from "./sidebar-drop";
 
 /**
  * The Projects row, the heading over the wells: the row of the group that
  * only ever shows the Projects page, lit while that group is up, whose
  * press brings it up or opens it (`showProjects`), and whose + makes a
- * project, as a right click does. With no project pinned, an empty well
- * outlined in dashes stands where the wells would be, which takes a well
- * held over it (`isDropInto`).
+ * project, as a right click does.
  */
 export function ProjectsHeading({
-  hasWells,
-  isDropInto,
   isUp,
   onNew,
 }: {
-  hasWells: boolean;
-  /** Whether a well held would be pinned in the empty well. */
-  isDropInto: boolean;
   /** Whether the Projects group is the one on screen. */
   isUp: boolean;
   onNew: () => void;
@@ -78,32 +70,23 @@ export function ProjectsHeading({
           </button>
         </ToolbarTooltip>
       </div>
-      {!hasWells && (
-        <EmptySlot className="mb-1" isDropInto={isDropInto} item={WELLS_SLOT}>
-          No pinned projects
-        </EmptySlot>
-      )}
     </section>
   );
 }
 
 /**
- * An empty place in the list outlined in dashes, standing where pinned
- * things would be: the wells under Projects while no project is pinned, and
- * the pinned groups while a group is held with none pinned. Ringed as a row
- * a drop goes into is (`DROP_TONE`) while what is held would be pinned there.
+ * An empty place in the list outlined in dashes, standing where the pinned
+ * groups would be while a group is held with none pinned. Ringed as a row a
+ * drop goes into is (`DROP_TONE`) while what is held would be pinned there.
  */
 export function EmptySlot({
   children,
   className,
   isDropInto,
-  item,
 }: {
   children: ReactNode;
   className?: string;
   isDropInto: boolean;
-  /** What a drag over the list knows it by (`data-drop-item`), where the list's item around it does not say. */
-  item?: string;
 }) {
   return (
     <div
@@ -113,7 +96,6 @@ export function EmptySlot({
         className,
       )}
       data-drop-into={isDropInto ? "" : undefined}
-      data-drop-item={item}
     >
       {/* Drawn rather than a dashed border, whose dashes bunch up at
           the corners: short round dashes that run evenly all the way

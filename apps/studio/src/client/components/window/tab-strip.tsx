@@ -1245,7 +1245,7 @@ function Tab({
         <TooltipContent
           align="start"
           aria-label={tab.tooltip.title}
-          className="pointer-events-none overflow-hidden rounded-xl border p-0 shadow-float-lg"
+          className="pointer-events-none overflow-hidden rounded-xl p-0 shadow-float-lg"
           collisionPadding={8}
           side="bottom"
         >
@@ -1259,7 +1259,7 @@ function Tab({
 /** A tab's tooltip in the shared one (`ToolbarTooltipProvider`): from the tab's left edge, sliding along the strip. */
 const TAB_TOOLTIP_LOOK: SharedTooltipLook = {
   align: "start",
-  className: "rounded-xl border shadow-float-lg",
+  className: "rounded-xl shadow-float-lg",
   // Radix's default, which the strip's own tooltips open after.
   delay: 700,
   kind: "tab",

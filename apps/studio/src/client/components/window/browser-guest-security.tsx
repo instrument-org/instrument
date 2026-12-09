@@ -1,3 +1,5 @@
+import { dialogSurface } from "@/client/components/ui/dialog-surface";
+import { cn } from "@/client/lib/utils";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
@@ -41,7 +43,10 @@ export function SignInSheet({ signIn }: { signIn: GuestSignIn }) {
   return (
     <div className="absolute inset-0 flex items-start justify-center bg-card p-6 pt-[12%]">
       <form
-        className="w-full max-w-sm space-y-4 rounded-xl border bg-popover p-5 shadow-float-lg"
+        className={cn(
+          dialogSurface,
+          "w-full max-w-sm space-y-4 rounded-xl bg-popover p-5",
+        )}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
@@ -143,7 +148,10 @@ export function CertificatePickerSheet({
   return (
     <div className="absolute inset-0 flex items-start justify-center overflow-y-auto bg-card p-6 pt-[12%] scroll-fade-none">
       <form
-        className="w-full max-w-md space-y-4 rounded-xl border bg-popover p-5 shadow-float-lg"
+        className={cn(
+          dialogSurface,
+          "w-full max-w-md space-y-4 rounded-xl bg-popover p-5",
+        )}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();

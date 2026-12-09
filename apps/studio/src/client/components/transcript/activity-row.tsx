@@ -106,7 +106,10 @@ export function RowLine({
     </span>
   );
   return (
-    <div className="flex min-w-0 flex-col" data-transcript-row={rowId}>
+    <div
+      className="flex min-w-0 flex-col select-none"
+      data-transcript-row={rowId}
+    >
       <button
         aria-expanded={onClick ? (isOpen ?? false) : undefined}
         className={cn(

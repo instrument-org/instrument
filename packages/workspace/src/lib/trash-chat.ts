@@ -13,6 +13,11 @@ import { pathExists } from "./path-exists";
 import { forgetChatPermissions } from "./permissions/rules";
 import { chatGone } from "./chat-gone";
 import { installedRecordsCopier } from "./local-records/held-copies";
+import {
+  finishPutBackAsides,
+  mergePutBackAside,
+  putBackAsideDir,
+} from "./local-records/chat-files";
 import { chatDir, resolveChat, sessionOfChat } from "./record-folders";
 import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
@@ -202,8 +207,10 @@ export async function trashChat({
  * Puts a chat `trashChat` took back from the Trash: its records, then its
  * work folder, by the ids it answered, and the index finds it again, so it
  * is listed with its tasks. What it was allowed stays forgotten, and asks
- * again. Throws with why when its records can't come back; a work folder
- * that won't is reported and left.
+ * again. A folder of the chat made again meanwhile is merged into the one
+ * put back, and where a file differs the one put back is kept in
+ * `asides/`. Throws with why when its records can't come back; a work
+ * folder that won't is reported and left.
  */
 export async function putBackChat({
   id,
@@ -221,8 +228,35 @@ export async function putBackChat({
   }
   // Sent whole to the workspace folder once its local copy is back.
   const copier = installedRecordsCopier();
-  copier?.chatPutBack(id);
-  await putBackFromTrash(records);
+  const here = absolutePathJoin(workspaceConfig.chatsDir, id);
+  // One an earlier put back of the chat left when the app ended.
+  await finishPutBackAsides(workspaceConfig.chatsDir, id);
+  // A folder of the chat made while it was in the Trash (another device
+  // wrote in it, and the copier took that in) is moved out of the way
+  // under a temporary name the copier passes over, and merged into what
+  // comes back. The copier leaves the chat alone meanwhile.
+  let cameBack: string | undefined;
+  if (await pathExists(here)) {
+    copier?.chatTrashing(id);
+    cameBack = putBackAsideDir(workspaceConfig.chatsDir, id);
+    await fs.rename(here, cameBack);
+  } else {
+    copier?.chatPutBack(id);
+  }
+  try {
+    await putBackFromTrash(records);
+  } catch (error) {
+    if (cameBack !== undefined) {
+      await fs.rename(cameBack, here).catch((cause: unknown) => {
+        workspaceConfig.captureException(cause);
+      });
+      copier?.chatPutBack(id);
+    }
+    throw error;
+  }
+  if (cameBack !== undefined) {
+    await mergePutBackAside(workspaceConfig.chatsDir, id, cameBack);
+  }
   copier?.chatPutBack(id);
   for (const each of rest) {
     await putBackFromTrash(each).catch((error: unknown) => {

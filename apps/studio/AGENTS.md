@@ -80,6 +80,7 @@ The whole window scales with CSS `zoom` on `ZoomRoot` (`zoomAtom`, user-adjustab
 - A virtualizer inside self-zoomed content must measure in layout px: pass `measureElement: (el) => el.offsetHeight` and an `observeElementRect` reading `offsetWidth`/`offsetHeight`. The defaults read `getBoundingClientRect`, which is on-screen px.
 - Never add a `container-type` above a portal target. floating-ui counts it as a containing block for fixed content and Chrome doesn't, so every menu/popover silently shifts by that element's offset. `@container/app-content` sits below the portal target for exactly this reason.
 - Routes lay out against that `@container/app-content` container (`AppTabView` puts it around them), never viewport media queries.
+- Hiding a detail below a fixed container width is a guess at what sits beside it. Where that varies (a model or project name, an optional button), use `useDropToFit`, which drops details in order as they stop fitting and never folds and unfolds in a loop.
 - Both renderer roots (see Windows) use the same `ZoomRoot` + `zoomAtom`, wired via `WindowZoomRoot`, which also mounts `ZoomToast` (a transient corner readout on any zoom change) outside `ZoomRoot`. Each root also calls `useSyncZoom`, which is what re-centers a window's macOS traffic lights: they are real pixels drawn over a band of chrome whose height is the zoom the renderer draws it at (`windows/traffic-lights.ts`).
 
 ## Tests

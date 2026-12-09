@@ -20,7 +20,6 @@ import { TypedError } from "./errors";
 import { findAvailableName } from "./find-available-name";
 import { getMimeType } from "./get-mime-type";
 import { draftsFolderDir } from "./drafts/draft-folder";
-import { pathExists } from "./path-exists";
 import { pathIsWithin } from "./path-is-within";
 import { inWorkspaceFolderChats } from "./record-folders";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
@@ -231,17 +230,29 @@ function fileSystemError(error: unknown) {
   );
 }
 
+/**
+ * A name for a file going into `inputDirs` that no name there or in
+ * `reservedFilenames` has, in any case: the copier sends the local copy's
+ * files to a workspace folder that may be on a case-insensitive volume,
+ * where `Readme.md` beside `README.md` would be one file.
+ */
 async function getUniqueFilename(
   inputDirs: AbsolutePath[],
   filename: string,
   reservedFilenames: ReadonlySet<string>,
 ): Promise<string> {
+  const lower = (name: string) => name.toLowerCase();
+  const reserved = new Set([...reservedFilenames].map(lower));
   const { name } = await findAvailableName({
     isTaken: async (candidate) =>
-      reservedFilenames.has(candidate) ||
+      reserved.has(lower(candidate)) ||
       (
         await Promise.all(
-          inputDirs.map((dir) => pathExists(absolutePathJoin(dir, candidate))),
+          inputDirs.map(async (dir) =>
+            (await fs.readdir(dir).catch(() => [])).some(
+              (each) => lower(each) === lower(candidate),
+            ),
+          ),
         )
       ).some(Boolean),
     name: filename,

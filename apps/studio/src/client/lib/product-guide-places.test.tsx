@@ -265,6 +265,10 @@ rpc.answers["apps.live.catalog"] = [
     slug: "service",
   },
 ];
+rpc.answers["apps.live.catalogMarks"] = [
+  { name: "<app>", slug: "app" },
+  { domain: "example.org", name: "<service>", slug: "service" },
+];
 rpc.answers["apps.live.list"] = {
   apps: [{ ...APP, home: PAGE.url, type: "web" }],
   invalid: [],

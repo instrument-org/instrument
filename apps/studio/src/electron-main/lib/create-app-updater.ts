@@ -4,6 +4,7 @@ import {
   type UpdateInfo,
 } from "electron-updater";
 
+import { createDownloadRate } from "./download-rate";
 import {
   type AppUpdaterStatus,
   createUpdatePhase,
@@ -21,6 +22,11 @@ import {
 } from "./update-status";
 
 export interface AppUpdaterHandle {
+  // Whether the updater can stop a download partway (`cancelDownload`).
+  canCancelDownload: boolean;
+  // Stops the download in flight. Polls leave that version alone until the
+  // person checks for updates themselves.
+  cancelDownload: () => void;
   // Brings the next poll forward to just after the computer wakes.
   checkAfterWake: () => void;
   checkForUpdates: (options?: { notify?: boolean }) => Promise<void>;
@@ -71,6 +77,9 @@ export interface UpdaterEvents {
 // seam tests replace, and every member is a real side effect on a process-wide
 // singleton.
 export interface UpdaterPort {
+  // Stops the download in flight, which then reports `canceled`. Missing
+  // where the download can't be stopped partway (Velopack's).
+  cancelDownload?: () => void;
   // `download` gates electron-updater's auto-download for this check alone; see
   // `runCheck` for why a check is not always allowed to fetch what it finds.
   checkForUpdates: (options: {
@@ -155,6 +164,13 @@ export function createAppUpdater({
   let notify = false;
   let installRequest: null | Promise<InstallOutcome> = null;
   let pollTimer: NodeJS.Timeout | undefined;
+  // The version whose download the person canceled: polls neither download
+  // it nor show it as on its way, until the person checks for updates.
+  let declined: string | undefined;
+  const downloadRate = createDownloadRate();
+  // Fires when the download in flight has been quiet long enough to say it is
+  // waiting for the network.
+  let waitTimer: NodeJS.Timeout | undefined;
   let polling = false;
   let lastCheckFailed = false;
   // A check in flight, background polls included, which may be about to
@@ -232,6 +248,10 @@ export function createAppUpdater({
   };
 
   const setStatus = (next: AppUpdaterStatus) => {
+    if (next.type !== "downloading") {
+      clearTimeout(waitTimer);
+      downloadRate.reset();
+    }
     const settled = resolveStatus({ next, phase });
     const resolved =
       settled.type === "downloaded"
@@ -261,7 +281,7 @@ export function createAppUpdater({
     // Read before the check: the `available` handler clears `staged` as soon as
     // it sees a newer build.
     const stagedVersion = phase.staged?.version;
-    const autoDownload = !stagedVersion;
+    const autoDownload = !stagedVersion && !declined;
     checking += 1;
     const result = await updater
       .checkForUpdates({ download: autoDownload })
@@ -275,6 +295,10 @@ export function createAppUpdater({
       result?.isUpdateAvailable &&
       isNewerVersion({
         baseline: stagedVersion,
+        candidate: result.updateInfo.version,
+      }) &&
+      isNewerVersion({
+        baseline: declined,
         candidate: result.updateInfo.version,
       })
     ) {
@@ -297,6 +321,10 @@ export function createAppUpdater({
   updater.subscribe({
     available: (info) => {
       log.info(`Update available: ${info.version}`);
+      if (info.version === declined) {
+        setStatus({ notifyUser: notify, type: "canceled", updateInfo: info });
+        return;
+      }
       if (
         isNewerVersion({
           baseline: phase.staged?.version,
@@ -323,6 +351,7 @@ export function createAppUpdater({
     },
     downloaded: (info) => {
       log.info(`Update downloaded: ${info.version}`);
+      declined = undefined;
       phase.pendingNewer = null;
       phase.staged = info;
       stagedSince ??= now();
@@ -372,7 +401,19 @@ export function createAppUpdater({
       log.info(
         `Download progress: ${progress.percent}%, ${progress.transferred}/${progress.total}`,
       );
-      setStatus({ notifyUser: notify, progress, type: "downloading" });
+      downloadRate.add(now(), progress.transferred);
+      const downloading = {
+        notifyUser: notify,
+        progress,
+        speed: downloadRate.bytesPerSecond(),
+        type: "downloading",
+        version: phase.pendingNewer?.version,
+      } satisfies AppUpdaterStatus;
+      setStatus(downloading);
+      clearTimeout(waitTimer);
+      waitTimer = setTimeout(() => {
+        setStatus({ ...downloading, waiting: true });
+      }, downloadRate.waitAfterMs());
     },
   });
 
@@ -380,6 +421,9 @@ export function createAppUpdater({
     notify: shouldNotify,
   }: { notify?: boolean } = {}) => {
     notify = shouldNotify ?? false;
+    if (notify) {
+      declined = undefined;
+    }
     updater.configureFeed();
 
     setStatus({ notifyUser: notify, type: "checking" });
@@ -645,6 +689,16 @@ export function createAppUpdater({
   }
 
   return {
+    canCancelDownload: updater.cancelDownload !== undefined,
+    cancelDownload: () => {
+      const version = phase.pendingNewer?.version;
+      if (!version || !updater.cancelDownload) {
+        return;
+      }
+      log.info(`Canceling the download of ${version}`);
+      declined = version;
+      updater.cancelDownload();
+    },
     checkAfterWake: () => {
       if (polling) {
         log.info("Woke from sleep, checking for updates shortly");

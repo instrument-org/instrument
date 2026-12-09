@@ -52,7 +52,15 @@ interface AppUpdaterStatusChecking extends BaseAppUpdaterStatus {
 
 interface AppUpdaterStatusDownloading extends BaseAppUpdaterStatus {
   progress: ProgressInfo;
+  // Bytes a second over the last few reports (`download-rate.ts`), where the
+  // feed's own `progress.bytesPerSecond` is per chunk, and zero from the
+  // Windows bridge. Undefined until there is enough to tell.
+  speed?: number;
   type: "downloading";
+  // The version on its way, when the check that started it named one.
+  version?: string;
+  // No bytes have arrived for a while, as when the network dropped.
+  waiting?: boolean;
 }
 
 interface AppUpdaterStatusError extends BaseAppUpdaterStatus {

@@ -3,7 +3,6 @@ import { settingAnchor } from "@/client/components/settings/settings-index";
 import { ExternalLink } from "@/client/components/external-link";
 import { Button } from "@/client/components/ui/button";
 import { Card } from "@/client/components/ui/card";
-import { Progress } from "@/client/components/ui/progress";
 import { Spinner } from "@/client/components/ui/spinner";
 import {
   showsAsRestarting,
@@ -13,13 +12,15 @@ import {
 import { SCREEN_ROUTES } from "@/client/components/window/window-href";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
-import { isLinux } from "@/client/lib/utils";
+import { downloadLine } from "@/client/lib/update-progress";
+import { cn, isLinux } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   APP_NAME,
   APP_REPO_URL,
   MANUAL_DOWNLOAD_URL,
 } from "@instrument-org/shared";
+import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
@@ -46,6 +47,12 @@ export function About() {
 
   const checkForUpdatesMutation = useMutation(
     rpcClient.preferences.checkForUpdates.mutationOptions(),
+  );
+  const cancelDownloadMutation = useMutation(
+    rpcClient.updates.cancelDownload.mutationOptions(),
+  );
+  const { data: canCancelDownload } = useQuery(
+    rpcClient.updates.canCancelDownload.queryOptions({ staleTime: Infinity }),
   );
 
   const { data: updateState } = useQuery(
@@ -116,6 +123,26 @@ export function About() {
     </div>
   );
 
+  // The version an update brings, from the check that found it until it is
+  // installed.
+  const updateVersion =
+    updateState?.type === "downloading"
+      ? updateState.version
+      : updateState?.type === "available" ||
+          updateState?.type === "canceled" ||
+          updateState?.type === "downloaded"
+        ? updateState.updateInfo?.version
+        : undefined;
+
+  // How far along a download is, drawn as a line along the card's foot.
+  const downloadPercent = showRestarting
+    ? undefined
+    : updateState?.type === "downloading"
+      ? updateState.progress.percent
+      : updateState?.type === "available"
+        ? 0
+        : undefined;
+
   const getUpdateStatusContent = () => {
     if (showRestarting) {
       return restartingNote;
@@ -123,17 +150,12 @@ export function About() {
     switch (updateState?.type) {
       case "available": {
         return (
-          <div className="text-xs text-muted-foreground">
-            Version {updateState.updateInfo?.version ?? ""} is available.
-            Downloading...
-          </div>
+          <div className="text-xs text-muted-foreground">Downloading…</div>
         );
       }
       case "canceled": {
         return (
-          <div className="text-xs text-muted-foreground">
-            Update to version {updateState.updateInfo?.version} was canceled
-          </div>
+          <div className="text-xs text-muted-foreground">Download canceled</div>
         );
       }
       case "checking": {
@@ -146,30 +168,23 @@ export function About() {
         );
       }
       case "downloaded": {
-        const version = updateState.updateInfo?.version ?? "";
+        // Restart to update says the rest.
+        if (!isLinux() && !asksForPassword) {
+          return null;
+        }
         return (
           <div className="text-xs text-muted-foreground">
-            {isLinux()
-              ? `Version ${version} is ready to install. Installing takes a few minutes, and ${APP_NAME} restarts when it’s done.`
-              : `Version ${version} is ready to install. ${APP_NAME} restarts when you install it.`}
+            {isLinux() && "Installing takes a few minutes."}
+            {isLinux() && asksForPassword && " "}
             {asksForPassword &&
-              " Your computer will ask for your password first."}
+              "Your computer will ask for your password first."}
           </div>
         );
       }
       case "downloading": {
         return (
-          <div className="space-y-2">
-            <div className="text-xs text-muted-foreground">
-              Downloading update...
-            </div>
-            <Progress
-              className="h-1 w-full"
-              value={updateState.progress.percent}
-            />
-            <div className="text-right text-xs text-muted-foreground">
-              {updateState.progress.percent.toFixed(0)}%
-            </div>
+          <div className="text-xs text-muted-foreground tabular-nums">
+            {downloadLine(updateState)}
           </div>
         );
       }
@@ -230,18 +245,22 @@ export function About() {
     }
     switch (updateState?.type) {
       case "available":
-      case "checking":
       case "downloading": {
-        return (
-          <Button disabled>
-            {updateState.type === "checking" && "Checking..."}
-            {updateState.type === "downloading" && "Downloading..."}
-            {updateState.type === "available" && "Preparing..."}
+        return canCancelDownload ? (
+          <Button
+            onClick={() => {
+              cancelDownloadMutation.mutate(undefined);
+            }}
+          >
+            Cancel
           </Button>
-        );
+        ) : null;
+      }
+      case "checking": {
+        return <Button disabled>Checking...</Button>;
       }
       case "canceled": {
-        return <Button onClick={handleCheckForUpdates}>Try again</Button>;
+        return <Button onClick={handleCheckForUpdates}>Download</Button>;
       }
       case "downloaded": {
         return (
@@ -250,7 +269,7 @@ export function About() {
               void install();
             }}
           >
-            Install now
+            Restart to update
           </Button>
         );
       }
@@ -296,18 +315,31 @@ export function About() {
 
   return (
     <div className="space-y-3">
-      <Card className="p-4">
+      <Card className="relative overflow-hidden p-4">
         <div
           className="flex items-start justify-between gap-4"
           {...settingAnchor("version")}
         >
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="text-sm font-medium select-text">
-              Version{" "}
-              {isLoadingVersion
-                ? "Loading..."
-                : appVersion?.version || "Unknown"}
-            </div>
+            {updateVersion && appVersion?.version ? (
+              <div className="flex items-center gap-1.5 text-sm font-medium select-text">
+                <span className="text-muted-foreground">
+                  {appVersion.version}
+                </span>
+                <ArrowRightIcon
+                  aria-label="to"
+                  className="size-3 text-muted-foreground"
+                />
+                <span>{updateVersion}</span>
+              </div>
+            ) : (
+              <div className="text-sm font-medium select-text">
+                Version{" "}
+                {isLoadingVersion
+                  ? "Loading..."
+                  : appVersion?.version || "Unknown"}
+              </div>
+            )}
             {getUpdateStatusContent()}
             <Button
               className="h-auto p-0 text-xs font-normal text-foreground"
@@ -321,6 +353,19 @@ export function About() {
           </div>
           <div className="shrink-0">{getActionButton()}</div>
         </div>
+        {downloadPercent !== undefined && (
+          <div className="absolute inset-x-0 bottom-0 h-0.5 bg-muted">
+            <div
+              className={cn(
+                "h-full bg-primary transition-[width]",
+                updateState?.type === "downloading" &&
+                  updateState.waiting &&
+                  "bg-muted-foreground/40",
+              )}
+              style={{ width: `${downloadPercent}%` }}
+            />
+          </div>
+        )}
       </Card>
       <Card className="bg-muted/30 p-4">
         <div className="space-y-3" {...settingAnchor("open-source")}>

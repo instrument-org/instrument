@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -13,7 +14,8 @@ import { parseRecordFileName } from "../records/file-names";
 import {
   type CopiedKind,
   type CopiedLayout,
-  isTemporaryOrSystemName,
+  isTemporaryName,
+  mergeFolderKeepingBoth,
 } from "./records-copy";
 
 /**
@@ -74,12 +76,14 @@ export function chatKinds(device: DeviceId): CopiedKind[] {
       mode: "once",
     },
     {
-      // What a person sent, their hidden files (`.env`) included.
-      covers: (name) => !name.split("/").some(isTemporaryOrSystemName),
+      // What a person sent, their hidden and system files (`.env`,
+      // `.DS_Store`) included.
+      covers: (name) => !name.split("/").some(isTemporaryName),
       diverged: "set-aside",
       folder: CHAT_FOLDER_NAMES.attachments,
       id: "chat-attachments",
       isOwn: () => false,
+      keepsSystemFiles: true,
       mode: "once",
       nested: true,
     },
@@ -98,7 +102,9 @@ function notHidden(name: string): boolean {
  * A folder per chat. A chat new to this computer is taken in under
  * `arriving/` and moved into the local chats folder once nothing of its
  * logs, settings, state and notes is still to come; its blobs and
- * attachments may follow it there. A chat with a `trashed/` note is left
+ * attachments may follow it there. The copier never makes a chat's folder
+ * in the local chats folder by writing into it, so one trashed as a look
+ * takes a file into it stays gone. A chat with a `trashed/` note is left
  * alone. A chat the workspace folder no longer lists, once sent or taken
  * in, is gone from the local copy too.
  */
@@ -136,7 +142,11 @@ export function chatsLayout({
       fs.existsSync(placed(chat)) ? placed(chat) : arriving(chat),
     lookedAt: async (chat, behind) => {
       onLookedAt(chat, behind.any);
-      if (behind.records || !(await isDir(arriving(chat)))) {
+      if (
+        behind.records ||
+        fs.existsSync(path.join(trashedDir, chat)) ||
+        !(await isDir(arriving(chat)))
+      ) {
         return;
       }
       if (await isDir(placed(chat))) {
@@ -149,6 +159,7 @@ export function chatsLayout({
       await fs.promises.rename(arriving(chat), placed(chat));
     },
     passesOver: (chat) => fs.existsSync(path.join(trashedDir, chat)),
+    placedWhole: true,
     writesIn: () => true,
   };
 }
@@ -158,3 +169,71 @@ async function isDir(dir: string): Promise<boolean> {
     (await fs.promises.stat(dir).catch(() => undefined))?.isDirectory() ?? false
   );
 }
+
+/**
+ * Where a put back moves a folder of a chat made while the chat was in the
+ * Trash, until it merges it into the one put back: a temporary name in the
+ * chats folder, which the copier passes over.
+ */
+export function putBackAsideDir(chatsDir: string, chat: string): string {
+  return path.join(chatsDir, `.${chat}.${randomBytes(4).toString("hex")}.tmp`);
+}
+
+/**
+ * Merges a folder `putBackAsideDir` names into the chat's folder, losing
+ * nothing of either; where a file differs, the chat's is kept in
+ * `asides/chats/<id>/` beside the local copy.
+ */
+export async function mergePutBackAside(
+  chatsDir: string,
+  chat: string,
+  aside: string,
+): Promise<void> {
+  await mergeFolderKeepingBoth(aside, path.join(chatsDir, chat), {
+    asidesDir: path.join(
+      path.dirname(chatsDir),
+      "asides",
+      path.basename(chatsDir),
+      chat,
+    ),
+    isLog: (name) => parseRecordFileName(name) !== undefined,
+  });
+}
+
+/**
+ * Finishes each put back the app ended in the middle of (of `only`, given
+ * one): a folder `putBackAsideDir` named that is still there is merged
+ * into its chat where the chat is in the local copy, and moved back as the
+ * chat's folder where it is not. Answers the chats merged into, which are
+ * back from the Trash.
+ */
+export async function finishPutBackAsides(
+  chatsDir: string,
+  only?: string,
+): Promise<string[]> {
+  const merged: string[] = [];
+  const entries = await fs.promises
+    .readdir(chatsDir, { withFileTypes: true })
+    .catch(() => []);
+  for (const entry of entries) {
+    const chat = PUT_BACK_ASIDE.exec(entry.name)?.[1];
+    if (
+      !entry.isDirectory() ||
+      chat === undefined ||
+      !ChatIdSchema.safeParse(chat).success ||
+      (only !== undefined && chat !== only)
+    ) {
+      continue;
+    }
+    const aside = path.join(chatsDir, entry.name);
+    if (await isDir(path.join(chatsDir, chat))) {
+      await mergePutBackAside(chatsDir, chat, aside);
+      merged.push(chat);
+    } else {
+      await fs.promises.rename(aside, path.join(chatsDir, chat));
+    }
+  }
+  return merged;
+}
+
+const PUT_BACK_ASIDE = /^\.(.+)\.[0-9a-f]{8}\.tmp$/;

@@ -18,6 +18,10 @@ import {
 } from "@/client/components/window/app-ask";
 import { accountMention } from "@/client/lib/account-mention";
 import { AppIcon } from "@/client/components/window/app-icon";
+import {
+  isUsableOnSite,
+  siteHostOf,
+} from "@/client/components/window/app-website";
 import { useContentDrag } from "@/client/components/window/drag/content-drag";
 import {
   AccountRow,
@@ -860,13 +864,17 @@ function AppAccountRow({
           {menu}
         </>
       }
-      isWarning={!isConnected && waitingIn === undefined}
+      isWarning={
+        !isConnected && !isUsableOnSite(app) && waitingIn === undefined
+      }
       lead={lead}
       line={
         waitingIn !== undefined && !isConnected ? (
           <SignInWaitingLine where={waitingIn} />
         ) : isConnected ? (
           "Connected"
+        ) : isUsableOnSite(app) ? (
+          "Using the website"
         ) : isSignedOut ? (
           "Signed out"
         ) : (
@@ -1245,6 +1253,8 @@ function AppSetUp({
     ) : app?.elsewhere !== undefined ? (
       // "Connected on Sam's MacBook Air as sam@example.com."
       `${app.elsewhere.charAt(0).toUpperCase()}${app.elsewhere.slice(1)}.`
+    ) : app !== undefined && isUsableOnSite(app) ? (
+      `Chats use ${siteHostOf(app)} until you sign in again.`
     ) : app?.status === "needs-sign-in" &&
       app.connection?.connectedAt !== undefined ? (
       `You’ve been signed out of ${name}.`

@@ -1,3 +1,4 @@
+import { dialogSurface } from "@/client/components/ui/dialog-surface";
 import { Button } from "@/client/components/ui/button";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -42,7 +43,10 @@ export function ScreenShareSheet({ share }: { share: GuestScreenShare }) {
   return (
     <div className="absolute inset-0 flex items-start justify-center overflow-y-auto bg-card p-6 pt-[6%] scroll-fade-none">
       <form
-        className="w-full max-w-2xl space-y-4 rounded-xl border bg-popover p-5 shadow-float-lg"
+        className={cn(
+          dialogSurface,
+          "w-full max-w-2xl space-y-4 rounded-xl bg-popover p-5",
+        )}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();

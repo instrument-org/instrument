@@ -25,18 +25,23 @@ function RadioGroupItem({
   return (
     <RadioGroupPrimitive.Item
       className={cn(
-        "aspect-square size-4 shrink-0 rounded-full border border-input text-primary shadow-xs transition-[outline] outline-none focus-visible:border-ring focus-visible:outline-[3px] focus-visible:outline-offset-0 focus-visible:outline-ring/50 focus-visible:[outline-style:solid] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40",
+        // Picked, its ring and dot are full ink: white in dark, near black
+        // in light. No shadow in dark, where its ring would double the
+        // border.
+        "grid aspect-square size-4 shrink-0 place-items-center rounded-full border border-input text-primary shadow-xs transition-[outline] outline-none focus-visible:border-ring focus-visible:outline-[3px] focus-visible:outline-offset-0 focus-visible:outline-ring/50 focus-visible:[outline-style:solid] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-[1.5px] data-[state=checked]:border-foreground dark:bg-input/30 dark:shadow-none dark:aria-invalid:ring-destructive/40",
         className,
       )}
       data-slot="radio-group-item"
       {...props}
     >
       <RadioGroupPrimitive.Indicator
-        className="relative flex items-center justify-center"
+        // Centered by the grids rather than by a transform, which the dot's
+        // growing in would replace.
+        className="grid place-items-center"
         data-slot="radio-group-indicator"
       >
         <CircleIcon
-          className="absolute top-1/2 left-1/2 size-2 -translate-1/2 fill-primary"
+          className="size-2.5 animate-in fill-foreground duration-150 zoom-in-50"
           weight="fill"
         />
       </RadioGroupPrimitive.Indicator>

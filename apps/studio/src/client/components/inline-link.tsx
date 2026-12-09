@@ -69,6 +69,14 @@ import { InstrumentGlyph } from "./wordmark";
 import { UNBROKEN_LABEL_MAX } from "./reply-blocks/rehype-unbroken-inline";
 
 /**
+ * Selects with the words around a link or chip that drags. Chromium's own
+ * styles take `draggable="true"` out of selection, so a sentence selected
+ * across one would show and copy a gap where it is. `auto` takes the
+ * surrounding text's selection rather than turning it on everywhere.
+ */
+const DRAGGABLE_SELECTS = "select-auto";
+
+/**
  * A chip drawn inside a sentence: a small icon, then a short label naming what
  * it points at.
  *
@@ -97,6 +105,7 @@ import { UNBROKEN_LABEL_MAX } from "./reply-blocks/rehype-unbroken-inline";
  * sizing note on `Markdown`.
  */
 export const INLINE_CHIP_CLASS_NAME = [
+  DRAGGABLE_SELECTS,
   "inline rounded-md border border-border bg-muted/50 py-px pr-1 pl-[3px] box-decoration-clone leading-4 font-medium text-foreground no-underline! hover:bg-muted",
   // On a sent message's tinted bubble a gray fill muddies the tint, so the
   // chip lifts off it in white instead.
@@ -135,7 +144,7 @@ export const INLINE_CHIP_ICON_CLASS_NAME =
  * `no-underline` is for: the label inside it draws its own, and one declared
  * out here would run under the icon as well.
  */
-const INLINE_LINK_CLASS_NAME = "[font-weight:inherit]! no-underline!";
+const INLINE_LINK_CLASS_NAME = `[font-weight:inherit]! no-underline! ${DRAGGABLE_SELECTS}`;
 
 /**
  * The underline, on the label rather than on the anchor around it, which

@@ -1,4 +1,5 @@
 import { cn } from "@/client/lib/utils";
+import { fieldSurface } from "@/client/components/ui/field-surface";
 import { Slot } from "@radix-ui/react-slot";
 import * as React from "react";
 import { tv, type VariantProps } from "tailwind-variants";
@@ -39,8 +40,7 @@ export const buttonVariants = tv({
       // background and a plain ghost hover is invisible.
       "ghost-toolbar":
         "not-disabled:hover:bg-muted/60 not-disabled:hover:text-foreground",
-      "input-select":
-        "rounded-xl border-0 bg-linear-to-b from-white to-[#fafaf9] text-foreground shadow-sm not-disabled:hover:brightness-95 dark:border dark:border-input dark:bg-input/30 dark:bg-none dark:from-transparent dark:to-transparent dark:not-disabled:hover:bg-input/50",
+      "input-select": `${fieldSurface} rounded-xl text-foreground not-disabled:hover:brightness-95 dark:not-disabled:hover:bg-input/50`,
       link: "text-primary underline-offset-4 not-disabled:hover:underline",
       outline:
         "border border-black/5 text-muted-foreground not-disabled:hover:bg-foreground/4 not-disabled:hover:text-foreground not-disabled:active:bg-foreground/7 dark:border-white/10 dark:not-disabled:hover:bg-foreground/6 dark:not-disabled:active:bg-foreground/4",

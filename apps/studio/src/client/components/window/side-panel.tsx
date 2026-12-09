@@ -577,8 +577,10 @@ export function SidePanel({
   });
   // Gray and a little faint until the pointer or the keyboard is on it,
   // something is held over it, or a menu of its own is open, so its icons
-  // draw no eye away from the page. None of it moves the window, so the
-  // pointer coming onto any part of it, a gap between rows included, is seen.
+  // draw no eye away from the page. Between its head and the room under its
+  // last row none of it moves the window, so the pointer coming onto it, a
+  // gap between rows included, is seen; the head's ground and that room
+  // drag, as the tab strip and the sidebar's empty space do.
   return (
     <div
       className="@container flex min-h-0 flex-1 flex-col opacity-85 grayscale [-webkit-app-region:no-drag] has-focus-visible:opacity-100 has-focus-visible:grayscale-0 has-data-[state=open]:opacity-100 has-data-[state=open]:grayscale-0 data-pointer-in:opacity-100 data-pointer-in:grayscale-0"
@@ -658,7 +660,12 @@ function PanelHead({
   title?: string;
 }) {
   return (
-    <div className="flex h-10 shrink-0 items-center gap-0.5 pl-0.5 [&_button]:[-webkit-app-region:no-drag]">
+    <div
+      className={cn(
+        "flex h-10 shrink-0 items-center gap-0.5 pl-0.5 [&_button]:[-webkit-app-region:no-drag]",
+        WINDOW_DRAG,
+      )}
+    >
       <div className="flex min-w-0 flex-1 items-center gap-0.5" ref={shiftRef}>
         {onBack && (
           <TabRowControl
@@ -685,12 +692,15 @@ function PanelHead({
   );
 }
 
-/** What scrolls in the panel, fading out at an end with more past it. */
+/**
+ * What scrolls in the panel, fading out at an end with more past it. The
+ * room under its last row moves the window, as the sidebar's does.
+ */
 function PanelScroll({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y pb-2 [-webkit-app-region:no-drag]">
       {children}
-      <div className="min-h-2 flex-1" />
+      <div className={cn("min-h-2 flex-1", WINDOW_DRAG)} />
     </div>
   );
 }

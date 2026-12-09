@@ -133,8 +133,6 @@ export type GuideSteps = Record<string, GuideStep>;
  * any answer, which gives the draft back, finds it waiting again.
  */
 export interface GuideRequest {
-  /** The chat it was sent to, once it was. */
-  chat?: string;
   digest: string;
   draft: string;
   /**
@@ -144,6 +142,11 @@ export interface GuideRequest {
    * since is left as theirs.
    */
   files?: GuideStagedFile[];
+  /**
+   * The message it was sent as, once it was: sent again after a Stop or
+   * Undo send took it back, it is another message, counted again.
+   */
+  message?: string;
   quote: string;
 }
 

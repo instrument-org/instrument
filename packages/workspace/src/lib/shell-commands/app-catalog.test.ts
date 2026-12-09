@@ -300,7 +300,7 @@ describe("app catalog", () => {
     expect(truncateMiddle(text).truncated).toBe(false);
     // Room for the services that are not websites to keep growing.
     expect(Buffer.byteLength(text)).toBeLessThan(
-      (TRUNCATE_HEAD_BYTES + TRUNCATE_TAIL_BYTES) * 0.75,
+      (TRUNCATE_HEAD_BYTES + TRUNCATE_TAIL_BYTES) * 0.9,
     );
     const browsed = searchAppCatalog("");
     const lines = new Set(

@@ -93,6 +93,12 @@ export interface CopiedLayout {
   /** Whether a group is left alone, on its way out of both sides. */
   passesOver?(group: string): boolean;
   /**
+   * Whether a group's folder in the local copy is made only by moving it
+   * there whole (a chat placed from `arriving/`), so the copy never makes
+   * one by writing into it: one gone meanwhile went to the Trash or aside.
+   */
+  placedWhole?: boolean;
+  /**
    * Told once a look went through a group: whether some file of it is
    * still to come, and whether one is that is not written once (a blob or
    * an attachment, which may follow the group).
@@ -278,6 +284,40 @@ export class RecordsCopy implements DevicesCopy {
   readonly #trashedFromFolderDir: string | undefined;
   /** Groups `putBackGroup` is sending, which send while their kept folder is still there. */
   readonly #puttingBack = new Set<string>();
+
+  /**
+   * Makes a folder of the local copy a file goes in. Where the layout
+   * places groups whole, a group's own folder is never made here: a write
+   * into one gone meanwhile (to the Trash, or aside) fails rather than
+   * making it again with only that file in it.
+   */
+  readonly #makeLocalDir = async (dir: string): Promise<void> => {
+    const [group = "", ...rest] = path
+      .relative(this.localDir, dir)
+      .split(path.sep);
+    if (!this.#layout.placedWhole || !this.#layout.isGroup(group)) {
+      await makeDirs(dir);
+      return;
+    }
+    let made = path.join(this.localDir, group);
+    if (!(await exists(made))) {
+      throw new Error(`${group} is no longer in the local copy`);
+    }
+    for (const part of rest) {
+      made = path.join(made, part);
+      await fs.promises.mkdir(made).catch((error: unknown) => {
+        if (
+          !(
+            error instanceof Error &&
+            "code" in error &&
+            error.code === "EEXIST"
+          )
+        ) {
+          throw error;
+        }
+      });
+    }
+  };
 
   constructor(options: RecordsCopyOptions) {
     this.device = options.device;
@@ -519,7 +559,7 @@ export class RecordsCopy implements DevicesCopy {
           whole = false;
           continue;
         }
-        await this.#cloneOver(from, path.join(this.#keptDir(), file));
+        await this.#cloneOver(from, path.join(this.#keptDir(), file), makeDirs);
         const position = this.#positions.get(file);
         if (position !== undefined) {
           keptOwn.set(file, position);
@@ -542,6 +582,76 @@ export class RecordsCopy implements DevicesCopy {
       this.#forgetNotDownloaded(group);
       return true;
     });
+  }
+
+  /**
+   * Moves files of a group taken into the local copy after its local copy
+   * went to the Trash here (`dir`: the group's folder in `arriving/`, or
+   * one an earlier build made again in the local copy) in with what
+   * {@link removeGroup} keeps, so Put Back brings them back with the rest
+   * and nothing of them is deleted. Given `onlyCopies`, moves nothing
+   * unless the folder has every line of every file in `dir`, as it does
+   * of files that were only taken in. Answers whether `dir` is gone.
+   */
+  keepTakenInAfterTrash(
+    group: string,
+    dir: string,
+    onlyCopies = false,
+  ): Promise<boolean> {
+    return this.#enqueue(async () => {
+      const names = await filesUnder(dir);
+      if (names === undefined) {
+        return false;
+      }
+      if (onlyCopies && !(await this.#folderHasAll(group, dir, names))) {
+        return false;
+      }
+      const kept = path.join(this.#keptDir(), group);
+      await makeDirs(path.dirname(kept));
+      const moving = tempBeside(kept);
+      try {
+        await fs.promises.rename(dir, moving);
+      } catch (error) {
+        if (isMissing(error)) {
+          return true;
+        }
+        throw error;
+      }
+      await fs.promises.mkdir(kept, { recursive: true });
+      await mergeFolder(moving, kept, (name) =>
+        this.#kindOf(path.posix.join(group, name)),
+      );
+      return true;
+    });
+  }
+
+  /** Whether the folder has every line of every file of a group's in `dir`, named by `names`. */
+  async #folderHasAll(
+    group: string,
+    dir: string,
+    names: readonly string[],
+  ): Promise<boolean> {
+    for (const name of names) {
+      const file = path.posix.join(group, name);
+      const found = this.#kindOf(file);
+      const stats = await this.#folderStat(this.folderPath(file));
+      if (!found || !stats?.isFile() || this.#keptNow(file, stats)) {
+        return false;
+      }
+      const mine = await fs.promises.readFile(path.join(dir, name));
+      const mode = found.kind.mode ?? "lines";
+      if (mode === "once") {
+        if (stats.size !== mine.length) {
+          return false;
+        }
+        continue;
+      }
+      const theirs = await this.#folderRead(this.folderPath(file));
+      if (mode === "whole" ? !theirs.equals(mine) : !startsWith(theirs, mine)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -688,7 +798,11 @@ export class RecordsCopy implements DevicesCopy {
     const theirs = await fs.promises.readFile(kept);
     const mine = await readIfThere(local);
     if (mine === undefined) {
-      await placeNew(local, (temp) => fs.promises.writeFile(temp, theirs));
+      await placeNew(
+        local,
+        (temp) => fs.promises.writeFile(temp, theirs),
+        this.#makeLocalDir,
+      );
       this.#tell(new Set([file]));
       return;
     }
@@ -698,7 +812,7 @@ export class RecordsCopy implements DevicesCopy {
       }
       const position = this.#positions.get(file);
       if (position !== undefined && wholeHash(mine) === position.tail) {
-        await replaceFile(local, theirs);
+        await replaceFile(local, theirs, this.#makeLocalDir);
         this.#tell(new Set([file]));
       } else {
         await this.#keepAside(file, theirs);
@@ -1157,6 +1271,12 @@ export class RecordsCopy implements DevicesCopy {
       let recordsBehind = false;
       for (const kind of kinds) {
         const once = (kind.mode ?? "lines") === "once";
+        if (this.#layout.passesOver?.(group)) {
+          // Going to the Trash since the look began: left for it, unplaced.
+          groupBehind = true;
+          recordsBehind = true;
+          break;
+        }
         const names = await this.#folderNames(
           path.join(this.folderDir, group, kind.folder),
           kind.nested,
@@ -1175,6 +1295,11 @@ export class RecordsCopy implements DevicesCopy {
             continue;
           }
           await this.#runFirst();
+          if (this.#layout.passesOver?.(group)) {
+            groupBehind = true;
+            recordsBehind = true;
+            break;
+          }
           const file = path.posix.join(group, kind.folder, name);
           try {
             const result = await this.#takeInFile(file, group, kind, name);
@@ -1189,7 +1314,8 @@ export class RecordsCopy implements DevicesCopy {
             if (isKeptError(error)) {
               // Evicted between its stat and its read.
               void this.#fetch(file);
-            } else {
+            } else if (!this.#layout.passesOver?.(group)) {
+              // One going to the Trash meanwhile is no failure.
               this.#report(error, file);
             }
           }
@@ -1413,10 +1539,13 @@ export class RecordsCopy implements DevicesCopy {
       void this.#fetch(file);
       return "later";
     }
-    await placeNew(this.localPath(file), (temp) =>
-      this.#inFolder(from, () =>
-        fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
-      ),
+    await placeNew(
+      this.localPath(file),
+      (temp) =>
+        this.#inFolder(from, () =>
+          fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
+        ),
+      this.#makeLocalDir,
     );
     this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
     return "changed";
@@ -1473,10 +1602,13 @@ export class RecordsCopy implements DevicesCopy {
       void this.#fetch(file);
       return "later";
     }
-    await placeNew(this.localPath(file), (temp) =>
-      this.#inFolder(from, () =>
-        fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
-      ),
+    await placeNew(
+      this.localPath(file),
+      (temp) =>
+        this.#inFolder(from, () =>
+          fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
+        ),
+      this.#makeLocalDir,
     );
     const bytes = await fs.promises.readFile(this.localPath(file));
     this.#positions.set(file, { size: bytes.length, tail: wholeHash(bytes) });
@@ -1534,7 +1666,7 @@ export class RecordsCopy implements DevicesCopy {
       await this.#keepAside(file, theirs);
       return "same";
     }
-    await replaceFile(local, theirs);
+    await replaceFile(local, theirs, this.#makeLocalDir);
     this.#positions.set(file, { size: theirs.length, tail: wholeHash(theirs) });
     return "changed";
   }
@@ -1557,9 +1689,16 @@ export class RecordsCopy implements DevicesCopy {
     this.wrote(file);
   }
 
-  /** Puts a folder file in the local copy whole, over what is there, cloned where the volume can. */
-  async #cloneOver(from: string, to: string): Promise<void> {
-    await fs.promises.mkdir(path.dirname(to), { recursive: true });
+  /**
+   * Puts a folder file in the local copy (or beside it, given `makeDir`)
+   * whole, over what is there, cloned where the volume can.
+   */
+  async #cloneOver(
+    from: string,
+    to: string,
+    makeDir = this.#makeLocalDir,
+  ): Promise<void> {
+    await makeDir(path.dirname(to));
     const temp = tempBeside(to);
     try {
       await this.#inFolder(from, () =>
@@ -1655,8 +1794,10 @@ export class RecordsCopy implements DevicesCopy {
           // already writing from seq 0. A whole file is left for its writer,
           // since an empty one is not a file it can read.
           if (this.#kindOf(file)?.kind.mode !== "whole") {
-            await placeNew(this.localPath(file), (temp) =>
-              fs.promises.writeFile(temp, ""),
+            await placeNew(
+              this.localPath(file),
+              (temp) => fs.promises.writeFile(temp, ""),
+              this.#makeLocalDir,
             );
           }
           return true;
@@ -1665,10 +1806,13 @@ export class RecordsCopy implements DevicesCopy {
           void this.#fetch(file);
           return false;
         }
-        await placeNew(this.localPath(file), (temp) =>
-          this.#inFolder(from, () =>
-            fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
-          ),
+        await placeNew(
+          this.localPath(file),
+          (temp) =>
+            this.#inFolder(from, () =>
+              fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
+            ),
+          this.#makeLocalDir,
         );
         return true;
       })().finally(() => this.#seeding.delete(file));
@@ -1705,13 +1849,17 @@ export class RecordsCopy implements DevicesCopy {
     const mine = await readIfThere(to);
     let result: "changed" | "same" = "same";
     if (mine === undefined) {
-      await placeNew(to, async (temp) => {
-        await this.#inFolder(from, () =>
-          fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
-        );
-        const copied = await fs.promises.readFile(temp);
-        await fs.promises.truncate(temp, wholeLength(copied));
-      });
+      await placeNew(
+        to,
+        async (temp) => {
+          await this.#inFolder(from, () =>
+            fs.promises.copyFile(from, temp, fs.constants.COPYFILE_FICLONE),
+          );
+          const copied = await fs.promises.readFile(temp);
+          await fs.promises.truncate(temp, wholeLength(copied));
+        },
+        this.#makeLocalDir,
+      );
       result = "changed";
     } else {
       const theirs = wholeLines(await this.#folderRead(from));
@@ -1721,7 +1869,7 @@ export class RecordsCopy implements DevicesCopy {
           result = "changed";
         }
       } else {
-        await replaceFile(to, theirs);
+        await replaceFile(to, theirs, this.#makeLocalDir);
         result = "changed";
       }
     }
@@ -1894,7 +2042,7 @@ export class RecordsCopy implements DevicesCopy {
         stats && !kept ? wholeLines(await this.#folderRead(to)) : undefined;
       const missing = theirs ? linesMissing(theirs, [cleared, mine]) : [];
       if (missing.length > 0) {
-        await fs.promises.mkdir(path.dirname(local), { recursive: true });
+        await this.#makeLocalDir(path.dirname(local));
         await fs.promises.appendFile(local, Buffer.concat(missing));
         return this.#send(file);
       }
@@ -2002,8 +2150,10 @@ export class RecordsCopy implements DevicesCopy {
           at += 1;
         }
         const aside = asideOf(at);
-        await placeNew(this.localPath(aside), (temp) =>
-          fs.promises.writeFile(temp, whole),
+        await placeNew(
+          this.localPath(aside),
+          (temp) => fs.promises.writeFile(temp, whole),
+          this.#makeLocalDir,
         );
         const asideInFolder = this.folderPath(aside);
         await this.#inFolder(asideInFolder, () =>
@@ -2366,16 +2516,22 @@ function tempBeside(file: string): string {
   );
 }
 
+/** Makes a folder and every folder above it that is missing. */
+async function makeDirs(dir: string): Promise<void> {
+  await fs.promises.mkdir(dir, { recursive: true });
+}
+
 /**
  * Makes a file that is not there yet from what `fill` writes to a temporary
  * one, never over one that appeared meanwhile: a write here that got in
- * first is kept, and sending settles the two.
+ * first is kept, and sending settles the two. `makeDir` makes its folder.
  */
 async function placeNew(
   file: string,
   fill: (temp: string) => Promise<void>,
+  makeDir: (dir: string) => Promise<void> = makeDirs,
 ): Promise<void> {
-  await fs.promises.mkdir(path.dirname(file), { recursive: true });
+  await makeDir(path.dirname(file));
   const temp = tempBeside(file);
   try {
     await fill(temp);
@@ -2391,9 +2547,16 @@ async function placeNew(
   }
 }
 
-/** Replaces a file whole through a temporary file and a rename, which never downloads the one it replaces. */
-async function replaceFile(file: string, bytes: Uint8Array): Promise<void> {
-  await fs.promises.mkdir(path.dirname(file), { recursive: true });
+/**
+ * Replaces a file whole through a temporary file and a rename, which never
+ * downloads the one it replaces. `makeDir` makes its folder.
+ */
+async function replaceFile(
+  file: string,
+  bytes: Uint8Array,
+  makeDir: (dir: string) => Promise<void> = makeDirs,
+): Promise<void> {
+  await makeDir(path.dirname(file));
   const temp = tempBeside(file);
   try {
     const handle = await fs.promises.open(temp, "w");

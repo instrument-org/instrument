@@ -98,7 +98,9 @@ function notHidden(name: string): boolean {
  * A folder per chat. A chat new to this computer is taken in under
  * `arriving/` and moved into the local chats folder once nothing of its
  * logs, settings, state and notes is still to come; its blobs and
- * attachments may follow it there. A chat with a `trashed/` note is left
+ * attachments may follow it there. The copier never makes a chat's folder
+ * in the local chats folder by writing into it, so one trashed as a look
+ * takes a file into it stays gone. A chat with a `trashed/` note is left
  * alone. A chat the workspace folder no longer lists, once sent or taken
  * in, is gone from the local copy too.
  */
@@ -136,7 +138,11 @@ export function chatsLayout({
       fs.existsSync(placed(chat)) ? placed(chat) : arriving(chat),
     lookedAt: async (chat, behind) => {
       onLookedAt(chat, behind.any);
-      if (behind.records || !(await isDir(arriving(chat)))) {
+      if (
+        behind.records ||
+        fs.existsSync(path.join(trashedDir, chat)) ||
+        !(await isDir(arriving(chat)))
+      ) {
         return;
       }
       if (await isDir(placed(chat))) {
@@ -149,6 +155,7 @@ export function chatsLayout({
       await fs.promises.rename(arriving(chat), placed(chat));
     },
     passesOver: (chat) => fs.existsSync(path.join(trashedDir, chat)),
+    placedWhole: true,
     writesIn: () => true,
   };
 }

@@ -379,6 +379,96 @@ describe("the copier, through main's client", () => {
     ).toBe(logLine(0));
   });
 
+  it("takes a chat trashed here out of the folder while a look was taking a file into it", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    write(dataDir("chats", CHAT, mine), logLine(0));
+    const { client, copier } = copierAndClient();
+    await client.settled();
+    const chatHere = path.join(local().chatsDir, CHAT);
+
+    // Another device writes in the chat, and a look takes its files in.
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    write(dataDir("chats", CHAT, "state.dev_BBBBBBBB.json"), "{}");
+    const trash = path.join(dir.path, "Trash");
+    fs.mkdirSync(trash);
+    const { stat } = fs.promises;
+    let trashed = false;
+    vi.spyOn(fs.promises, "stat").mockImplementation((file, options) => {
+      // Main's trash lands just as the copier looks at the first of them.
+      if (!trashed && file === dataDir("chats", CHAT, theirs)) {
+        trashed = true;
+        client.chatTrashing(CHAT);
+        fs.renameSync(chatHere, path.join(trash, CHAT));
+      }
+      return stat(file, options);
+    });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    vi.restoreAllMocks();
+    expect(trashed).toBe(true);
+    client.chatTrashed(CHAT);
+    await client.settled();
+
+    expect(fs.existsSync(chatHere)).toBe(false);
+    expect(fs.existsSync(path.join(local().arrivingDir, CHAT))).toBe(false);
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+    expect(fs.readdirSync(local().trashedDir)).toEqual([]);
+
+    // Put back from the Trash: whole, with what was taken in as it went.
+    client.chatPutBack(CHAT);
+    fs.renameSync(path.join(trash, CHAT), chatHere);
+    client.chatPutBack(CHAT);
+    await client.settled();
+    expect(read(path.join(chatHere, theirs))).toBe(theirLine);
+    expect(read(dataDir("chats", CHAT, theirs))).toBe(theirLine);
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0));
+  });
+
+  it("takes a chat trashed here out of the folder once a folder an earlier build made again for it holds only what the folder has", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    write(dataDir("chats", CHAT, mine), logLine(0));
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    const { client } = copierAndClient();
+    await client.settled();
+    const chatHere = path.join(local().chatsDir, CHAT);
+    client.chatTrashing(CHAT);
+    const trash = path.join(dir.path, "Trash");
+    fs.mkdirSync(trash);
+    fs.renameSync(chatHere, path.join(trash, CHAT));
+    // The earlier build's look made the chat's folder again, and a line
+    // was written in it that the folder lacks.
+    write(path.join(chatHere, theirs), theirLine);
+    write(path.join(chatHere, mine), logLine(0) + logLine(1));
+    client.chatTrashed(CHAT);
+    await client.settled();
+    // Its trash may still be under way.
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(true);
+
+    const note = path.join(local().trashedDir, CHAT);
+    const hoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    fs.utimesSync(note, hoursAgo, hoursAgo);
+    await client.settled();
+    // The line only the local copy has keeps it where it is.
+    expect(read(path.join(chatHere, mine))).toBe(logLine(0) + logLine(1));
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(true);
+
+    write(path.join(chatHere, mine), logLine(0));
+    await client.settled();
+    expect(fs.existsSync(chatHere)).toBe(false);
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+    expect(fs.existsSync(note)).toBe(false);
+    expect(read(path.join(local().trashedFromFolderDir, CHAT, theirs))).toBe(
+      theirLine,
+    );
+  });
+
   it("puts back from the Trash the lines another device wrote that were never taken in here", async () => {
     const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
     const theirLine = (seq: number) =>

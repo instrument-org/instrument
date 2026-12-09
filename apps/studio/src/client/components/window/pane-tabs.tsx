@@ -531,7 +531,7 @@ export interface SplitMenuActions {
  * side and one tab; the sides joined; another tab group or a new one;
  * another window or a new one.
  */
-export function useTabPlacing({
+function useTabPlacing({
   split,
   tab,
   tabs,
@@ -628,7 +628,7 @@ export function useTabPlacing({
  * it. A chat's tab has the chat's own
  * items after those, and a new chat's tab with a draft has the draft's.
  */
-export function PaneTabMenu({
+function PaneTabMenu({
   isChosen,
   onClose,
   onDelete,

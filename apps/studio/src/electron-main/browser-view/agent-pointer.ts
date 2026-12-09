@@ -26,8 +26,9 @@ import { emulationScaleOf } from "./device-emulation";
  * a closed shadow root the page's styles cannot reach, hidden from assistive
  * technology and from hit testing, and put in the top layer so a page's dialog
  * or full-screen element does not cover it. Being part of the page, it is in
- * every picture taken of the page except the agent's own screenshots, which
- * hide it while they are taken.
+ * every picture taken of the page except the agent's own screenshots and
+ * PDFs, which hide it while they are taken, and no printed copy of the page
+ * has it.
  *
  * A page's own zoom scales everything drawn in it, so each act carries the
  * size to draw the pointer at (`pointerSize`), which keeps it one size on
@@ -532,7 +533,11 @@ const POINTER_SOURCE = String.raw`function (config) {
   };
   try {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(".words::after { content: attr(data-words); }");
+    // Printing leaves it out: the person's own print, the page's
+    // window.print() and the agent's PDF of the page all print the document.
+    sheet.replaceSync(
+      ".words::after { content: attr(data-words); } @media print { * { display: none !important; } }",
+    );
     root.adoptedStyleSheets = [sheet];
     say = (element, words) => {
       element.setAttribute("data-words", words);

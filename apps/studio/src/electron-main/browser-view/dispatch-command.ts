@@ -349,7 +349,8 @@ export const MAIN_OVERRIDES: {
     }
   },
 
-  "Page.printToPDF": ({ entry, params }) => handlePrintToPDF(entry, params),
+  "Page.printToPDF": ({ entry, params }) =>
+    withoutAgentPointer(entry, () => handlePrintToPDF(entry, params)),
 
   // A guest's debugger answers Page.reload by reloading the app window that
   // embeds it, which takes every tab and the guest itself with it. The guest's

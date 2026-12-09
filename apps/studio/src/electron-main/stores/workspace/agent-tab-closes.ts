@@ -1,4 +1,4 @@
-import { NEW_TAB_HREF } from "@/client/atoms/window";
+import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
 import {
   keptOf,
   withGroupClosed,
@@ -9,6 +9,7 @@ import {
   agentCloseKeeps,
   groupLayoutOf,
   isBlankNewTab,
+  isWorkedInTab,
   tabsIn,
   type WindowTabs,
 } from "@/client/components/window/tab-model";
@@ -28,18 +29,24 @@ import { type WindowTabRequest } from "@instrument-org/workspace/electron";
  * never used (`agentCloseKeeps`), and a pinned group whole. A page drawn
  * inside a tab (a file's page) names that tab, as it does when shown, so its
  * close is the tab's; any other id main does not keep is no open tab.
+ * Nothing closes where the tab, or a tab of the group, is the one the person
+ * is working in, in a group a window has on screen (`isWorkedInTab`),
+ * unless asked to (`anyway`): it answers that tab (`workedIn`).
  * Undefined for an ask this does not answer.
  */
 export function agentTabClose(
   state: WindowTabs,
-  { action }: Pick<WindowTabRequest, "action">,
+  { action, chatId: chat }: Pick<WindowTabRequest, "action" | "chatId">,
   {
     hostedPageOwner,
+    isOnScreen,
     newTabId,
     personUsed,
   }: {
     /** The tab a page drawn inside a tab is drawn for, by the page's id. */
     hostedPageOwner: (tabId: string) => string | undefined;
+    /** Whether some window shows a tab group. */
+    isOnScreen: (group: string) => boolean;
     /** The id a pinned group's new tab takes. */
     newTabId: string;
     /** Whether the person has used a tab's page. */
@@ -48,16 +55,36 @@ export function agentTabClose(
 ):
   | undefined
   | { error: string }
+  | { workedIn: string }
   | {
       answer: { isListed?: boolean; tabId?: string };
       closed?: AgentClosed;
       commands: TabCommand[];
     } {
+  if (action.kind !== "close" && action.kind !== "closeGroup") {
+    return undefined;
+  }
+  const workedIn = (tabs: readonly WindowTab[]) =>
+    action.anyway === true
+      ? undefined
+      : tabs.find(
+          (tab) =>
+            tab.group !== undefined &&
+            isOnScreen(tab.group) &&
+            isWorkedInTab(groupLayoutOf(state, tab.group), tab, {
+              chat,
+              personPressed: personUsed,
+            }),
+        );
   if (action.kind === "closeGroup") {
     const { group } = action;
     const tabs = tabsIn(state, group);
     if (tabs.length === 0) {
       return { error: `no tab group ${group} is open.` };
+    }
+    const working = workedIn(tabs);
+    if (working !== undefined) {
+      return { workedIn: agentIdOf(working) };
     }
     const keeps =
       state.groups?.[group]?.pinned === true ||
@@ -70,9 +97,6 @@ export function agentTabClose(
       commands: [{ args: [group], op: "dropGroup" }],
     };
   }
-  if (action.kind !== "close") {
-    return undefined;
-  }
   const named = (id: string) =>
     state.tabs.find((each) => agentIdOf(each) === id) ??
     state.tabs.find((each) => each.id === id);
@@ -81,6 +105,10 @@ export function agentTabClose(
     named(action.tabId) ?? (owner === undefined ? undefined : named(owner));
   if (tab === undefined) {
     return { error: `no tab ${action.tabId} is open.` };
+  }
+  const working = workedIn([tab]);
+  if (working !== undefined) {
+    return { workedIn: agentIdOf(working) };
   }
   const answer = { tabId: agentIdOf(tab) };
   const { group } = tab;

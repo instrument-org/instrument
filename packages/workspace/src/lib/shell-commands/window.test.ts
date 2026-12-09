@@ -288,6 +288,8 @@ const refusedShows = new Set<string>();
 let isSideWorkedOn = false;
 /** Tabs the window leaves where they are, since each would come up over the tab the user is working in. */
 const unshownTabs = new Set<string>();
+/** By the tab or group an ask names, the tab the user is working in that the window leaves as it is, unless `anyway`. */
+const workedIn = new Map<string, string>();
 let stopAnswering: () => void;
 
 /** Whether the turn is the person's (`isPersonsTurn`). */
@@ -350,14 +352,28 @@ function answeringWindow() {
       "tabId" in ask.action && ask.action.tabId === filePage
         ? { ...ask.action, tabId: fileTab }
         : ask.action;
-    if (action.kind === "close" && known.has(action.tabId)) {
+    const named = [
+      ...("tabId" in action ? [action.tabId] : []),
+      ...("tabIds" in action ? action.tabIds : []),
+      ...(action.kind === "closeGroup" ? [action.group] : []),
+    ];
+    const working =
+      "anyway" in action && action.anyway === true
+        ? undefined
+        : named.map((id) => workedIn.get(id)).find((id) => id !== undefined);
+    if (
+      action.kind === "close" &&
+      known.has(action.tabId) &&
+      working === undefined
+    ) {
       closed.add(action.tabId);
     }
     if (
-      action.kind === "groupTabs" ||
-      (action.kind === "moveTabs" &&
-        action.group !== undefined &&
-        action.group !== "group_a")
+      working === undefined &&
+      (action.kind === "groupTabs" ||
+        (action.kind === "moveTabs" &&
+          action.group !== undefined &&
+          action.group !== "group_a"))
     ) {
       for (const id of action.tabIds) {
         movedOut.add(id);
@@ -415,108 +431,111 @@ function answeringWindow() {
       ],
     };
     const answer =
-      action.kind === "open"
-        ? isSideWorkedOn && action.behind !== true && action.front !== true
-          ? { unopened: true }
-          : { tabId: `made-${made.push(`made-${made.length + 1}`)}` }
-        : action.kind === "list"
-          ? {
-              pages: [
-                {
-                  id: pageTab,
-                  title: "Suite plans",
-                  url: "https://www.zendesk.com/pricing/",
-                },
-                {
-                  id: fileTab,
-                  targetId: filePage,
-                  title: "Report",
-                  url: pathToFileURL(path.join(chatFolder, "report.html")).href,
-                },
-              ].filter((page) => !movedOut.has(page.id)),
-              read: { layout: open(own), movedIn: {}, movedOut: {} },
-              windows: [
-                {
-                  groups: [own, ...OTHER_GROUPS]
-                    .map(open)
-                    .filter((group) => group.sides.length > 0),
-                  isThisWindow: true,
-                },
-                { groups: [ELSEWHERE].map(open) },
-              ],
-            }
-          : action.kind === "closeGroup" ||
-              action.kind === "joinSides" ||
-              action.kind === "pinGroup" ||
-              action.kind === "nameGroup" ||
-              action.kind === "placeGroup"
-            ? groups.has(action.group)
-              ? action.kind === "closeGroup"
-                ? // The docs group holds only tabs an agent opened.
-                  { isListed: action.group !== "group:docs" }
-                : {}
-              : { error: `no tab group ${action.group} is open.` }
-            : action.kind === "newWindow"
-              ? { group: action.group ?? "group:new" }
-              : action.kind === "moveTabs"
-                ? action.group === undefined || groups.has(action.group)
-                  ? {}
-                  : { error: `no tab group ${action.group} is open.` }
-                : action.kind === "groupTabs"
-                  ? { group: "group:docs" }
-                  : action.kind === "history"
-                    ? { history: HISTORY.slice(0, action.limit) }
-                    : action.kind === "reopenClosed"
-                      ? action.entry === "tab_closed1" ||
-                        action.entry === "tab_closed2"
-                        ? {}
-                        : { error: `nothing in History is ${action.entry}.` }
-                      : action.kind === "handOver" ||
-                          action.kind === "bookmarks" ||
-                          action.kind === "addBookmark" ||
-                          action.kind === "changeBookmarks" ||
-                          action.kind === "look"
-                        ? {}
-                        : action.kind === "show" &&
-                            refusedShows.has(action.tabId)
-                          ? {
-                              error: `tab ${action.tabId} is in a window that is closing.`,
-                            }
-                          : known.has(action.tabId)
+      working !== undefined
+        ? { workedIn: working }
+        : action.kind === "open"
+          ? isSideWorkedOn && action.behind !== true && action.front !== true
+            ? { unopened: true }
+            : { tabId: `made-${made.push(`made-${made.length + 1}`)}` }
+          : action.kind === "list"
+            ? {
+                pages: [
+                  {
+                    id: pageTab,
+                    title: "Suite plans",
+                    url: "https://www.zendesk.com/pricing/",
+                  },
+                  {
+                    id: fileTab,
+                    targetId: filePage,
+                    title: "Report",
+                    url: pathToFileURL(path.join(chatFolder, "report.html"))
+                      .href,
+                  },
+                ].filter((page) => !movedOut.has(page.id)),
+                read: { layout: open(own), movedIn: {}, movedOut: {} },
+                windows: [
+                  {
+                    groups: [own, ...OTHER_GROUPS]
+                      .map(open)
+                      .filter((group) => group.sides.length > 0),
+                    isThisWindow: true,
+                  },
+                  { groups: [ELSEWHERE].map(open) },
+                ],
+              }
+            : action.kind === "closeGroup" ||
+                action.kind === "joinSides" ||
+                action.kind === "pinGroup" ||
+                action.kind === "nameGroup" ||
+                action.kind === "placeGroup"
+              ? groups.has(action.group)
+                ? action.kind === "closeGroup"
+                  ? // The docs group holds only tabs an agent opened.
+                    { isListed: action.group !== "group:docs" }
+                  : {}
+                : { error: `no tab group ${action.group} is open.` }
+              : action.kind === "newWindow"
+                ? { group: action.group ?? "group:new" }
+                : action.kind === "moveTabs"
+                  ? action.group === undefined || groups.has(action.group)
+                    ? {}
+                    : { error: `no tab group ${action.group} is open.` }
+                  : action.kind === "groupTabs"
+                    ? { group: "group:docs" }
+                    : action.kind === "history"
+                      ? { history: HISTORY.slice(0, action.limit) }
+                      : action.kind === "reopenClosed"
+                        ? action.entry === "tab_closed1" ||
+                          action.entry === "tab_closed2"
+                          ? {}
+                          : { error: `nothing in History is ${action.entry}.` }
+                        : action.kind === "handOver" ||
+                            action.kind === "bookmarks" ||
+                            action.kind === "addBookmark" ||
+                            action.kind === "changeBookmarks" ||
+                            action.kind === "look"
+                          ? {}
+                          : action.kind === "show" &&
+                              refusedShows.has(action.tabId)
                             ? {
-                                tabId: action.tabId,
-                                ...(action.kind === "show" &&
-                                unshownTabs.has(action.tabId) &&
-                                action.front !== true
-                                  ? { unshown: true }
-                                  : {}),
-                                ...(action.kind === "read"
-                                  ? { text: "Jar\nA rigid container." }
-                                  : {}),
-                                // The page that draws a tab on an HTML file,
-                                // and the page a replace leaves it showing.
-                                ...(action.tabId === fileTab
-                                  ? {
-                                      targetId:
-                                        action.kind === "replace"
-                                          ? replacedPage
-                                          : filePage,
-                                    }
-                                  : {}),
-                                // The page steps its own history; a tab
-                                // in another group steps to what it showed.
-                                ...(action.kind === "step"
-                                  ? {
-                                      stepped:
-                                        action.tabId === pageTab
-                                          ? ("page" as const)
-                                          : ("tab" as const),
-                                    }
-                                  : {}),
+                                error: `tab ${action.tabId} is in a window that is closing.`,
                               }
-                            : {
-                                error: `no tab ${action.tabId} is open in this chat.`,
-                              };
+                            : known.has(action.tabId)
+                              ? {
+                                  tabId: action.tabId,
+                                  ...(action.kind === "show" &&
+                                  unshownTabs.has(action.tabId) &&
+                                  action.front !== true
+                                    ? { unshown: true }
+                                    : {}),
+                                  ...(action.kind === "read"
+                                    ? { text: "Jar\nA rigid container." }
+                                    : {}),
+                                  // The page that draws a tab on an HTML file,
+                                  // and the page a replace leaves it showing.
+                                  ...(action.tabId === fileTab
+                                    ? {
+                                        targetId:
+                                          action.kind === "replace"
+                                            ? replacedPage
+                                            : filePage,
+                                      }
+                                    : {}),
+                                  // The page steps its own history; a tab
+                                  // in another group steps to what it showed.
+                                  ...(action.kind === "step"
+                                    ? {
+                                        stepped:
+                                          action.tabId === pageTab
+                                            ? ("page" as const)
+                                            : ("tab" as const),
+                                      }
+                                    : {}),
+                                }
+                              : {
+                                  error: `no tab ${action.tabId} is open in this chat.`,
+                                };
     publisher.publish("window.tabDone", {
       id: ask.id,
       requestId: ask.requestId,
@@ -559,6 +578,7 @@ beforeEach(() => {
   refusedShows.clear();
   isSideWorkedOn = false;
   unshownTabs.clear();
+  workedIn.clear();
   holders.clear();
   pageUrls = [];
   const config = getWorkspaceConfig();
@@ -827,6 +847,74 @@ describe("window show, for something new", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toBe("Opened https://example.com/.\n");
+  });
+});
+
+describe("a command on the tab the user is working in", () => {
+  it("leaves it as it is, says why, what to do instead and the flag that acts anyway", async () => {
+    workedIn.set("tab_hn", "tab_hn");
+    workedIn.set("group:notes", "tab_hn");
+    const said = async (...args: string[]) => {
+      const result = await run({}, ...args);
+      return `${result.exitCode} ${result.stderr || result.stdout}`;
+    };
+    // The exact words the model reads, so review shows a change to them.
+    expect({
+      back: await said("back", "tab_hn"),
+      close: await said("close", "tab_hn"),
+      closeGroup: await said("close", "group:notes"),
+      forward: await said("forward", "tab_hn"),
+      group: await said("group", "tab_hn"),
+      move: await said("move", "tab_hn", "--group", "group_a"),
+      showIn: await said("show", "https://example.com/", "--in", "tab_hn"),
+    }).toMatchInlineSnapshot(`
+      {
+        "back": "1 instrument window: Not taken back: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you take it back. To take it back anyway: instrument window back tab_hn --anyway
+      ",
+        "close": "1 instrument window: Not closed: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you close it. To close it anyway: instrument window close tab_hn --anyway
+      ",
+        "closeGroup": "1 instrument window: Not closed: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you close the group. To close the group anyway: instrument window close group:notes --anyway
+      ",
+        "forward": "1 instrument window: Not taken forward: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you take it forward. To take it forward anyway: instrument window forward tab_hn --anyway
+      ",
+        "group": "1 instrument window: Not moved: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you move it. To move it anyway: instrument window group tab_hn --anyway
+      ",
+        "move": "1 instrument window: Not moved: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Ask them in your reply before you move it. To move it anyway: instrument window move tab_hn --group group_a --anyway
+      ",
+        "showIn": "1 instrument window: Not shown: the user is working in news.ycombinator.com (tab_hn) on the right side of the tab group "Meeting notes" instrument://group/group:notes. Show it in a tab of its own instead, with \`instrument window show https://example.com/\`. To show it in tab_hn anyway: instrument window show https://example.com/ --in tab_hn --anyway
+      ",
+      }
+    `);
+  });
+
+  it("acts all the same with --anyway, which show takes only with --in", async () => {
+    workedIn.set("tab_hn", "tab_hn");
+    const results = [
+      await run({}, "back", "tab_hn", "--anyway"),
+      await run({}, "close", "tab_hn", "--anyway"),
+      await run({}, "move", "tab_hn", "--group", "group_a", "--anyway"),
+      await run(
+        {},
+        "show",
+        "https://example.com/",
+        "--in",
+        "tab_hn",
+        "--anyway",
+      ),
+    ];
+    expect(results.map((result) => result.exitCode)).toEqual([0, 0, 0, 0]);
+    expect(
+      asked
+        .filter(({ action }) => action.kind !== "list")
+        .map(({ action }) => "anyway" in action && action.anyway),
+    ).toEqual([true, true, true, true]);
+
+    const alone = await run({}, "show", "https://example.com/", "--anyway");
+    expect(alone.exitCode).toBe(1);
+    expect(alone.stderr).toMatchInlineSnapshot(`
+      "instrument window: --anyway goes with --in <id>; a tab of its own opens where the user is working with --behind or --front.
+      "
+    `);
   });
 });
 

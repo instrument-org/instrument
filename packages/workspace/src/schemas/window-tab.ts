@@ -23,6 +23,13 @@ const WindowTabTargetSchema = z.discriminatedUnion("kind", [
 export type WindowTabTarget = z.output<typeof WindowTabTargetSchema>;
 
 /**
+ * Acts even on the tab the user is working in, which is otherwise left as it
+ * is (`workedIn`): up on the side with the keyboard of a group on screen, and
+ * not an agent's own tab of this chat the user never used.
+ */
+const AnywaySchema = z.boolean().optional();
+
+/**
  * An agent's ask of the window's tabs. Opening makes a tab, on screen or
  * behind; the rest act on a tab already open, by its id.
  */
@@ -46,11 +53,16 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
    */
   z.object({ kind: z.literal("handOver"), path: z.string() }),
   z.object({
+    anyway: AnywaySchema,
     kind: z.literal("replace"),
     tabId: z.string(),
     target: WindowTabTargetSchema,
   }),
-  z.object({ kind: z.literal("close"), tabId: z.string() }),
+  z.object({
+    anyway: AnywaySchema,
+    kind: z.literal("close"),
+    tabId: z.string(),
+  }),
   /**
    * Brings a tab up on its side of its group. One that would come up over
    * the tab the user is working in stays where it is, unless `front`.
@@ -73,20 +85,30 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
    * opened it from, which closing it returns to.
    */
   z.object({
+    anyway: AnywaySchema,
     direction: z.enum(["back", "forward"]),
     kind: z.literal("step"),
     tabId: z.string(),
   }),
   /** Closes a tab group whole, as the sidebar's X does: onto the closed list, with an Undo, unless it is unpinned and every tab is an agent's own the person never used. */
-  z.object({ group: z.string(), kind: z.literal("closeGroup") }),
+  z.object({
+    anyway: AnywaySchema,
+    group: z.string(),
+    kind: z.literal("closeGroup"),
+  }),
   /** Makes a new tab group of tabs, moved there as Move to New Tab Group moves one; the window stays on the group it shows. */
-  z.object({ kind: z.literal("groupTabs"), tabIds: z.array(z.string()) }),
+  z.object({
+    anyway: AnywaySchema,
+    kind: z.literal("groupTabs"),
+    tabIds: z.array(z.string()),
+  }),
   /**
    * Moves tabs: into a tab group, as dropping each on its row does; onto a
    * side of one, as Move to Other Side does; or to just before or after a
    * tab, as dragging along a strip does, in the order given.
    */
   z.object({
+    anyway: AnywaySchema,
     /** The group they go into; without one, each stays in its own, or goes into the anchor's. */
     group: z.string().optional(),
     kind: z.literal("moveTabs"),
@@ -263,6 +285,12 @@ export const WindowTabAnswerSchema = z.object({
   stepped: z.enum(["page", "tab"]).optional(),
   /** The tab acted on or made, by the id agents name it by for its whole life. */
   tabId: z.string().optional(),
+  /**
+   * For a step, a close, a page shown in a tab's place or a move out of a
+   * group: nothing changed, since the tab named here, by the id agents name
+   * it by, is the one the user is working in (`anyway` acts all the same).
+   */
+  workedIn: z.string().optional(),
   /** For a show: the tab was not brought up. It would come up over the tab the user is working in, on a side of a group on screen. */
   unshown: z.boolean().optional(),
   /** For an open or a file handed over: no tab opened. What is shown would wait behind the tab up on the side the user is working on, or split the window beside a tab up over the chat in a group of one side; a file handed over would cover a tab the user opened. */

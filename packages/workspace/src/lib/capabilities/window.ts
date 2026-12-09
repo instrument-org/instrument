@@ -27,6 +27,7 @@ import {
 } from "../../schemas/window-tab";
 import {
   layoutTabName,
+  notChangedWorkedIn,
   notOpenedBehind,
   notShownOver,
   showingLine,
@@ -330,6 +331,11 @@ function outsideFile(tabId: string) {
 const TabField = (verb: string, form: string) =>
   z.string({ error: `${verb} takes one tab id: ${NAME} ${verb} ${form}.` });
 
+/** The flag that acts on the tab the user is working in, which is otherwise left as it is (`notChangedWorkedIn`). */
+const AnywayField = z.boolean().default(false).meta({
+  description: "Act even on the tab the user is working in.",
+});
+
 /** What a list prints from: the group it is of (none for `--all`), every window's groups, and which task is at work in each tab. */
 const ListedSchema = z.object({
   all: z.boolean(),
@@ -598,18 +604,30 @@ export const windowShow = defineCapability({
       description:
         "Open each, or bring up a tab named by its id, even while the user is working on that side, over their tab.",
     }),
+    anyway: AnywayField.meta({
+      description:
+        "With --in, show it there even in the tab the user is working in.",
+    }),
   }),
   name: "window.show",
   output: Outcomes,
   render: renderOutcomes,
-  async run({ behind, front, group, into, targets }, ctx) {
+  async run({ anyway, behind, front, group, into, targets }, ctx) {
     if (behind && front) {
       throw new Error(
         "show takes one of --behind and --front: behind the user's tab, or over it.",
       );
     }
     if (into !== undefined) {
-      return noteShownPages([await replace(into, targets, ctx)], ctx);
+      return noteShownPages(
+        [await replace(into, targets, { anyway }, ctx)],
+        ctx,
+      );
+    }
+    if (anyway) {
+      throw new Error(
+        "--anyway goes with --in <id>; a tab of its own opens where the user is working with --behind or --front.",
+      );
     }
     let inGroup: LayoutSnapshot | undefined;
     if (group !== undefined) {
@@ -628,7 +646,7 @@ export const windowShow = defineCapability({
     return noteShownPages(outcomes, ctx);
   },
   summary:
-    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and opens nothing while the user is working on the side it would open on, or in a tab covering you, unless --behind (behind their tab) or --front (over it); a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in, and brings nothing up over a tab the user is working in, unless --front. With --group, what opens goes into that group and the window stays where it is.",
+    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and opens nothing while the user is working on the side it would open on, or in a tab covering you, unless --behind (behind their tab) or --front (over it); a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in, and brings nothing up over a tab the user is working in, unless --front; with --in, it leaves the tab the user is working in as it is, unless --anyway. With --group, what opens goes into that group and the window stays where it is.",
   surfaces: {
     cli: {
       flagNames: { into: "in" },
@@ -790,22 +808,54 @@ async function notShownLine(
   tabId: string,
   ctx: CapabilityContext,
 ): Promise<string> {
+  const { inGroup, layout } = await layoutHaving(tabId, ctx);
+  return notShownOver(layout, {
+    again: `${NAME} show ${tabId} --front`,
+    ...(inGroup === undefined ? {} : { inGroup }),
+    tabId,
+  });
+}
+
+/**
+ * Why a command left a tab as it was (`notChangedWorkedIn`), read from the
+ * window: the tab the user is working in, in the chat's group or in another,
+ * named.
+ */
+async function workedInLine(
+  tabId: string,
+  ctx: CapabilityContext,
+  words: Omit<Parameters<typeof notChangedWorkedIn>[1], "inGroup" | "tabId">,
+): Promise<string> {
+  const { inGroup, layout } = await layoutHaving(tabId, ctx);
+  return notChangedWorkedIn(layout, {
+    ...words,
+    ...(inGroup === undefined ? {} : { inGroup }),
+    tabId,
+  });
+}
+
+/**
+ * The layout of the group a tab is in, as the window lists it: the chat's
+ * own, or another, with that group named (`inGroup`); none where no window
+ * lists it.
+ */
+async function layoutHaving(
+  tabId: string,
+  ctx: CapabilityContext,
+): Promise<{ inGroup?: string; layout?: LayoutSnapshot }> {
   const answer = await ask({ kind: "list" }, ctx);
   const has = (layout: LayoutSnapshot) =>
     layout.sides.some((side) => side.tabs.some((tab) => tab.id === tabId));
   const own = answer?.read?.layout;
-  const again = `${NAME} show ${tabId} --front`;
   if (own !== undefined && has(own)) {
-    return notShownOver(own, { again, tabId });
+    return { layout: own };
   }
   const listed = (answer?.windows ?? [])
     .flatMap((window) => window.groups)
     .find(has);
-  return notShownOver(listed, {
-    again,
-    ...(listed === undefined ? {} : { inGroup: groupWords(listed) }),
-    tabId,
-  });
+  return listed === undefined
+    ? {}
+    : { inGroup: groupWords(listed), layout: listed };
 }
 
 /** An argument as a command line takes it back: as it is, or in single quotes where the shell would read it apart. */
@@ -873,6 +923,7 @@ function isTabShown(layout: LayoutSnapshot, tabId: string): boolean {
 async function replace(
   tabId: string,
   targets: readonly string[],
+  { anyway }: { anyway: boolean },
   ctx: CapabilityContext,
 ): Promise<Outcome> {
   const [arg, ...extra] = targets;
@@ -886,10 +937,25 @@ async function replace(
     return { failed: true, said: target.error, target: arg };
   }
   const holder = await holderOf(tabId, ctx);
-  const answer = await ask({ kind: "replace", tabId, target }, ctx);
+  const answer = await ask(
+    { ...(anyway ? { anyway } : {}), kind: "replace", tabId, target },
+    ctx,
+  );
   const error = answer ? answer.error : NO_WINDOW;
   if (error !== undefined) {
     return { failed: true, said: error, target: arg };
+  }
+  if (answer?.workedIn !== undefined) {
+    return {
+      failed: true,
+      said: await workedInLine(answer.workedIn, ctx, {
+        again: `${NAME} show ${shellWord(arg)} --in ${tabId} --anyway`,
+        done: "shown",
+        instead: `Show it in a tab of its own instead, with \`${NAME} show ${shellWord(arg)}\`.`,
+        verb: `show it in ${tabId}`,
+      }),
+      target: arg,
+    };
   }
   // The chat's act in the tab, which the task's next command there reports,
   // on the page drawing it now, which the window names when the tab shows
@@ -923,16 +989,17 @@ export const windowClose = defineCapability({
         1,
         `close needs the id of a tab or a tab group (${NAME} close <id>...).`,
       ),
+    anyway: AnywayField,
   }),
   name: "window.close",
   output: Outcomes,
   render: renderOutcomes,
-  async run({ tabs }, ctx) {
+  async run({ anyway, tabs }, ctx) {
     const outcomes: Outcome[] = [];
     for (const arg of tabs) {
       const tabId = idOf(arg);
       if (isGroupId(tabId)) {
-        outcomes.push(await closeGroup(tabId, ctx));
+        outcomes.push(await closeGroup(tabId, { anyway }, ctx));
         continue;
       }
       const holder = await holderOf(tabId, ctx);
@@ -949,8 +1016,23 @@ export const windowClose = defineCapability({
         holder.targetId === null
           ? undefined
           : getWorkspaceConfig().browser.getTargetAddress(holder.targetId);
-      const answer = await ask({ kind: "close", tabId }, ctx);
+      const answer = await ask(
+        { ...(anyway ? { anyway } : {}), kind: "close", tabId },
+        ctx,
+      );
       const error = answer ? answer.error : NO_WINDOW;
+      if (answer?.workedIn !== undefined) {
+        outcomes.push({
+          failed: true,
+          said: await workedInLine(answer.workedIn, ctx, {
+            again: `${NAME} close ${tabId} --anyway`,
+            done: "closed",
+            verb: "close it",
+          }),
+          target: tabId,
+        });
+        continue;
+      }
       if (
         error === undefined &&
         holder.session !== undefined &&
@@ -976,7 +1058,7 @@ export const windowClose = defineCapability({
     }
     return outcomes;
   },
-  summary: `Close tabs, or a tab group whole by its id; the user can bring back from ${RECENTLY_CLOSED} what was theirs or a pinned group, not an agent's tab they never used; closing leaves its chats working. A pinned group whose last tab closes gets a new tab; its id closes it.`,
+  summary: `Close tabs, or a tab group whole by its id; the user can bring back from ${RECENTLY_CLOSED} what was theirs or a pinned group, not an agent's tab they never used; closing leaves its chats working, and leaves the tab the user is working in open, unless --anyway. A pinned group whose last tab closes gets a new tab; its id closes it.`,
   surfaces: {
     cli: { help: "", positional: ["tabs"], words: ["window", "close"] },
   },
@@ -992,14 +1074,27 @@ export const windowClose = defineCapability({
 async function stepTab(
   tabId: string,
   direction: "back" | "forward",
+  { anyway }: { anyway: boolean },
   ctx: CapabilityContext,
 ): Promise<string> {
-  const answer = await ask({ direction, kind: "step", tabId }, ctx);
+  const answer = await ask(
+    { ...(anyway ? { anyway } : {}), direction, kind: "step", tabId },
+    ctx,
+  );
   if (!answer) {
     throw new Error(NO_WINDOW);
   }
   if (answer.error !== undefined) {
     throw new Error(answer.error);
+  }
+  if (answer.workedIn !== undefined) {
+    throw new Error(
+      await workedInLine(answer.workedIn, ctx, {
+        again: `${NAME} ${direction} ${tabId} --anyway`,
+        done: `taken ${direction}`,
+        verb: `take it ${direction}`,
+      }),
+    );
   }
   const now = answer.tabId ?? tabId;
   const as = now === tabId ? "" : `, as tab ${now}`;
@@ -1017,12 +1112,12 @@ async function stepTab(
 const STEP_FORM = "<id>";
 
 export const windowBack = defineCapability({
-  input: z.object({ tab: TabField("back", STEP_FORM) }),
+  input: z.object({ tab: TabField("back", STEP_FORM), anyway: AnywayField }),
   name: "window.back",
   output: z.string(),
-  run: ({ tab }, ctx) => stepTab(idOf(tab), "back", ctx),
+  run: ({ anyway, tab }, ctx) => stepTab(idOf(tab), "back", { anyway }, ctx),
   summary:
-    "Take a tab back, as its Back button does: through its page's own history, then to the page or screen it showed before.",
+    "Take a tab back, as its Back button does: through its page's own history, then to the page or screen it showed before, leaving the tab the user is working in as it is unless --anyway.",
   surfaces: {
     cli: { help: "", positional: ["tab"], words: ["window", "back"] },
   },
@@ -1031,11 +1126,15 @@ export const windowBack = defineCapability({
 });
 
 export const windowForward = defineCapability({
-  input: z.object({ tab: TabField("forward", STEP_FORM) }),
+  input: z.object({
+    tab: TabField("forward", STEP_FORM),
+    anyway: AnywayField,
+  }),
   name: "window.forward",
   output: z.string(),
-  run: ({ tab }, ctx) => stepTab(idOf(tab), "forward", ctx),
-  summary: "Take a tab forward, as its Forward button does.",
+  run: ({ anyway, tab }, ctx) => stepTab(idOf(tab), "forward", { anyway }, ctx),
+  summary:
+    "Take a tab forward, as its Forward button does, leaving the tab the user is working in as it is unless --anyway.",
   surfaces: {
     cli: { help: "", positional: ["tab"], words: ["window", "forward"] },
   },
@@ -1101,15 +1200,30 @@ async function closedSideLine(
 /** Closes a group whole, as the sidebar's X does, naming it and its tabs. */
 async function closeGroup(
   group: string,
+  { anyway }: { anyway: boolean },
   ctx: CapabilityContext,
 ): Promise<Outcome> {
   const layout = (await windowsOf(ctx))
     .flatMap((window) => window.groups)
     .find((each) => each.group.id === group);
-  const answer = await ask({ group, kind: "closeGroup" }, ctx);
+  const answer = await ask(
+    { ...(anyway ? { anyway } : {}), group, kind: "closeGroup" },
+    ctx,
+  );
   const error = answer ? answer.error : NO_WINDOW;
   if (error !== undefined) {
     return { failed: true, said: error, target: group };
+  }
+  if (answer?.workedIn !== undefined) {
+    return {
+      failed: true,
+      said: await workedInLine(answer.workedIn, ctx, {
+        again: `${NAME} close ${group} --anyway`,
+        done: "closed",
+        verb: "close the group",
+      }),
+      target: group,
+    };
   }
   const count = layout?.sides.reduce((sum, side) => sum + side.tabs.length, 0);
   return {
@@ -1217,15 +1331,30 @@ const TabsField = (verb: string, form: string) =>
     .min(1, `${verb} needs the id of a tab (${NAME} ${verb} ${form}).`);
 
 export const windowGroup = defineCapability({
-  input: z.object({ tabs: TabsField("group", "<tab id>...") }),
+  input: z.object({
+    tabs: TabsField("group", "<tab id>..."),
+    anyway: AnywayField,
+  }),
   name: "window.group",
   output: z.string(),
-  async run({ tabs }, ctx) {
+  async run({ anyway, tabs }, ctx) {
     const ids = tabs.map(idOf);
     const holders = await holdersOfMoved(ids, ctx);
-    const answer = await ask({ kind: "groupTabs", tabIds: ids }, ctx);
+    const answer = await ask(
+      { ...(anyway ? { anyway } : {}), kind: "groupTabs", tabIds: ids },
+      ctx,
+    );
     if (!answer) {
       throw new Error(NO_WINDOW);
+    }
+    if (answer.workedIn !== undefined) {
+      throw new Error(
+        await workedInLine(answer.workedIn, ctx, {
+          again: `${NAME} group ${ids.join(" ")} --anyway`,
+          done: "moved",
+          verb: "move it",
+        }),
+      );
     }
     if (answer.error !== undefined || answer.group === undefined) {
       throw new Error(answer.error ?? NO_WINDOW);
@@ -1239,7 +1368,7 @@ export const windowGroup = defineCapability({
     const clauses = await holders.tellHolders();
     return `Made the tab group ${words} of ${ids.join(", ")}; ${shown}.${movedClauses(ids, clauses)}`;
   },
-  summary: `Make a new tab group of tabs, moved out of their groups as ${MOVE_TO_NEW_TAB_GROUP} moves one, in the window the chat works in; the window stays on the group it shows. The sidebar titles a group by its tabs.`,
+  summary: `Make a new tab group of tabs, moved out of their groups as ${MOVE_TO_NEW_TAB_GROUP} moves one, in the window the chat works in; the window stays on the group it shows, and the tab the user is working in stays in its group, unless --anyway. The sidebar titles a group by its tabs.`,
   surfaces: {
     cli: { help: "", positional: ["tabs"], words: ["window", "group"] },
   },
@@ -1266,10 +1395,11 @@ export const windowMove = defineCapability({
     after: z.string().optional().meta({
       description: "The tab they go just after in its strip, in order.",
     }),
+    anyway: AnywayField,
   }),
   name: "window.move",
   output: z.string(),
-  async run({ after, before, group, side, tabs }, ctx) {
+  async run({ after, anyway, before, group, side, tabs }, ctx) {
     const placed = [side, before, after].filter((each) => each !== undefined);
     if (placed.length > 1) {
       throw new Error(
@@ -1293,6 +1423,7 @@ export const windowMove = defineCapability({
     const anchor = before ?? after;
     const answer = await ask(
       {
+        ...(anyway ? { anyway } : {}),
         kind: "moveTabs",
         tabIds: ids,
         ...(named === undefined ? {} : { group: named.group.group.id }),
@@ -1317,6 +1448,21 @@ export const windowMove = defineCapability({
     if (answer.error !== undefined) {
       throw new Error(answer.error);
     }
+    if (answer.workedIn !== undefined) {
+      const placing =
+        side === undefined
+          ? anchor === undefined
+            ? ""
+            : ` --${before === undefined ? "after" : "before"} ${shellWord(anchor)}`
+          : ` --side ${side}`;
+      throw new Error(
+        await workedInLine(answer.workedIn, ctx, {
+          again: `${NAME} move ${ids.join(" ")}${group === undefined ? "" : ` --group ${shellWord(group)}`}${placing} --anyway`,
+          done: "moved",
+          verb: "move it",
+        }),
+      );
+    }
     const clauses = await holders.tellHolders();
     if (named !== undefined && placed.length === 0) {
       const into = await groupById(named.group.group.id, ctx);
@@ -1332,7 +1478,7 @@ export const windowMove = defineCapability({
     return lines.join("\n");
   },
   summary:
-    "Move tabs: into an existing tab group, by its id or name, as dropping each on its row does; with --side, onto its left or right side, beside what stays on the other, as Move to Other Side does; with --before or --after, beside a tab in its strip, in order, as dragging does. Where the user has the keyboard stays. A group left with no tab closes, or, pinned, gets a new tab.",
+    "Move tabs: into an existing tab group, by its id or name, as dropping each on its row does; with --side, onto its left or right side, beside what stays on the other, as Move to Other Side does; with --before or --after, beside a tab in its strip, in order, as dragging does. Where the user has the keyboard stays, and the tab the user is working in stays in its group, unless --anyway. A group left with no tab closes, or, pinned, gets a new tab.",
   surfaces: {
     cli: { help: "", positional: ["tabs"], words: ["window", "move"] },
   },

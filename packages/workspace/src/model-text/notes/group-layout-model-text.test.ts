@@ -5,6 +5,7 @@ import {
   groupLayoutModelNote,
   layoutChangesModelNote,
   layoutTabName,
+  notChangedWorkedIn,
   notOpenedBehind,
   notShownOver,
   tabGroupModelNote,
@@ -267,6 +268,43 @@ describe("notShownOver", () => {
         "overThisChat": "Not shown: the user is working in this chat, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
         "split": "Not shown: the user is working on the right side, in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
         "unread": "Not shown: the user is working in the tab up on its side, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
+      }
+    `);
+  });
+});
+
+describe("notChangedWorkedIn", () => {
+  const ask = {
+    again: "instrument window close tab_01ZEN --anyway",
+    done: "closed",
+    tabId: "tab_01ZEN",
+    verb: "close it",
+  };
+
+  it("names the tab the user is working in, its side and its group where it is another's, or its id alone where the window did not say", () => {
+    const split = {
+      focused: 1,
+      group: GROUP,
+      sides: [{ tabs: [CHAT] }, { tabs: [ZENDESK, G2] }],
+    };
+    // The exact words the model reads, so review shows a change to them.
+    expect({
+      oneSide: notChangedWorkedIn(
+        { focused: 0, group: GROUP, sides: [{ tabs: [ZENDESK, G2] }] },
+        ask,
+      ),
+      otherGroup: notChangedWorkedIn(split, {
+        ...ask,
+        inGroup: '"Pricing" instrument://group/group_b',
+      }),
+      split: notChangedWorkedIn(split, ask),
+      unread: notChangedWorkedIn(undefined, ask),
+    }).toMatchInlineSnapshot(`
+      {
+        "oneSide": "Not closed: the user is working in zendesk.com/pricing (tab_01ZEN). Ask them in your reply before you close it. To close it anyway: instrument window close tab_01ZEN --anyway",
+        "otherGroup": "Not closed: the user is working in zendesk.com/pricing (tab_01ZEN) on the right side of the tab group "Pricing" instrument://group/group_b. Ask them in your reply before you close it. To close it anyway: instrument window close tab_01ZEN --anyway",
+        "split": "Not closed: the user is working in zendesk.com/pricing (tab_01ZEN) on the right side. Ask them in your reply before you close it. To close it anyway: instrument window close tab_01ZEN --anyway",
+        "unread": "Not closed: the user is working in tab_01ZEN. Ask them in your reply before you close it. To close it anyway: instrument window close tab_01ZEN --anyway",
       }
     `);
   });

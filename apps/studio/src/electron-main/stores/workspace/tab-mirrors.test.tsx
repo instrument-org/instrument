@@ -468,11 +468,16 @@ async function play(steps: readonly Step[]) {
         },
         {
           hostedPageOwner: () => undefined,
+          isOnScreen: () => false,
           newTabId: fresh(),
           personUsed: () => false,
         },
       );
-      if (close !== undefined && !("error" in close)) {
+      if (
+        close !== undefined &&
+        !("error" in close) &&
+        !("workedIn" in close)
+      ) {
         for (const command of close.commands) {
           tell(undefined, { command, id: `agent-${fresh()}` });
         }
@@ -1995,11 +2000,12 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
           { action },
           {
             hostedPageOwner: () => undefined,
+            isOnScreen: () => false,
             newTabId: fresh("pinned-new-"),
             personUsed: () => false,
           },
         );
-        if (close === undefined || "error" in close) {
+        if (close === undefined || "error" in close || "workedIn" in close) {
           return undefined;
         }
         const id = fresh("agent-closed-") as TabId;

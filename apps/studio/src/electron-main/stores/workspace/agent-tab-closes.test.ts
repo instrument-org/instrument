@@ -31,6 +31,7 @@ const state: WindowTabs = {
 };
 const made = {
   hostedPageOwner: (id: string) => (id === "file-page" ? "b1" : undefined),
+  isOnScreen: () => false,
   newTabId: "new-tab",
   personUsed: () => false,
 };
@@ -102,6 +103,71 @@ describe("an agent's close as main makes it", () => {
         made,
       ),
     ).toEqual({ error: "no tab group group:gone is open." });
+  });
+
+  describe("in a group on screen with the keyboard on the tab", () => {
+    const working: WindowTabs = {
+      ...state,
+      activeByGroup: { "group:a": "page", "group:b": "b1" },
+    };
+    const onScreen = { ...made, isOnScreen: () => true };
+    const close = (tabId: string, chatId?: ChatId, anyway?: true) =>
+      agentTabClose(
+        working,
+        {
+          action: { ...(anyway ? { anyway } : {}), kind: "close", tabId },
+          ...(chatId === undefined ? {} : { chatId }),
+        },
+        onScreen,
+      );
+
+    it("leaves the tab the person is working in open", () => {
+      expect(close("b1", CHAT)).toEqual({ workedIn: "b1" });
+    });
+
+    it("leaves a whole group with that tab open", () => {
+      expect(
+        agentTabClose(
+          working,
+          { action: { group: "group:b", kind: "closeGroup" }, chatId: CHAT },
+          onScreen,
+        ),
+      ).toEqual({ workedIn: "b1" });
+    });
+
+    it("leaves another chat's page open", () => {
+      expect(close("page", "chat-b" as ChatId)).toEqual({ workedIn: "page" });
+    });
+
+    it("leaves the chat's own page open once the person used it", () => {
+      expect(
+        agentTabClose(
+          working,
+          { action: { kind: "close", tabId: "page" }, chatId: CHAT },
+          { ...onScreen, personUsed: (id) => id === "page" },
+        ),
+      ).toEqual({ workedIn: "page" });
+    });
+
+    it("closes the chat's own page the person never used", () => {
+      expect(close("page", CHAT)).toMatchObject({ answer: { tabId: "page" } });
+    });
+
+    it("closes the tab when asked to anyway", () => {
+      expect(close("b1", CHAT, true)).toMatchObject({
+        answer: { tabId: "b1" },
+      });
+    });
+
+    it("closes the tab in a group no window shows", () => {
+      expect(
+        agentTabClose(
+          working,
+          { action: { kind: "close", tabId: "b1" }, chatId: CHAT },
+          made,
+        ),
+      ).toMatchObject({ answer: { tabId: "b1" } });
+    });
   });
 
   it("answers a tab no group has as no open tab", () => {

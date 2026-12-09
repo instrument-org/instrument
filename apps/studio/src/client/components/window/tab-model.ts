@@ -970,6 +970,32 @@ export function agentCloseKeeps(
   );
 }
 
+/**
+ * Whether an agent's step, close, page shown in place or move out of its
+ * group would change the tab the person is working in: it is up on the side
+ * with the keyboard, and it is not the chat's agent's own scratch, a tab its
+ * chat opened (`openedBy`) whose page the person has not pressed in
+ * (`agentCloseKeeps`). `layout` is its group's; whether a window has the
+ * group on screen is the caller's to say.
+ */
+export function isWorkedInTab(
+  layout: GroupLayout,
+  tab: WindowTab,
+  {
+    chat,
+    personPressed,
+  }: { chat: string | undefined; personPressed: (id: string) => boolean },
+): boolean {
+  if (layout.sides[layout.focused]?.up !== tab.id) {
+    return false;
+  }
+  return (
+    chat === undefined ||
+    tab.openedBy !== chat ||
+    agentCloseKeeps([tab], personPressed)
+  );
+}
+
 /** Whether a tab is the one an id names: its own, the one agents name it by, or one it had before it was reopened. */
 export function isTabNamed(tab: WindowTab, id: string): boolean {
   return (

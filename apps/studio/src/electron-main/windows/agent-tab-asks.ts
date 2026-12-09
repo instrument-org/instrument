@@ -351,6 +351,7 @@ function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
   const state = keptGroups();
   const close = agentTabClose(state, request, {
     hostedPageOwner,
+    isOnScreen: isGroupUpOpen,
     newTabId: StoreId.newTabId(),
     personUsed: (tabId) => {
       const target = parseBrowserTargetId(tabId);
@@ -360,7 +361,7 @@ function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
       );
     },
   });
-  if (close === undefined || "error" in close) {
+  if (close === undefined || "error" in close || "workedIn" in close) {
     return close;
   }
   const { answer, closed, commands } = close;

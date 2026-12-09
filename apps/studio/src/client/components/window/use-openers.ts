@@ -3,7 +3,10 @@ import { openAddressBy } from "@/client/bookmarks/open-address";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { fileUrlOf } from "@/client/lib/file-url";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
-import { takeKeyboardOnArrival } from "@/client/lib/page-keyboard";
+import {
+  takeKeyboardOnArrival,
+  wasPagePressed,
+} from "@/client/lib/page-keyboard";
 import { captureException } from "@/client/lib/capture-exception";
 import { keepListening } from "@/client/lib/keep-listening";
 import { rpcClient } from "@/client/rpc/client";
@@ -76,6 +79,7 @@ import {
   isFreshTab,
   isSplit,
   isTabNamed,
+  isWorkedInTab,
   sideIndexOf,
 } from "./tab-model";
 import {
@@ -1343,6 +1347,32 @@ export function useOpeners({
     agentNamedTab(windowTabs.allTabs, id);
 
   /**
+   * The first of these tabs that is the one the person is working in, in a
+   * group some window shows (`isWorkedInTab`, `isGroupOnScreen`), which an
+   * agent's step, page shown in place or move out of its group leaves as it
+   * is unless asked to (`anyway`). A file's page is its file tab.
+   */
+  const workedInOf = async (
+    tabs: readonly WindowTab[],
+    chat: ChatId | undefined,
+  ): Promise<undefined | WindowTab> => {
+    for (const named of tabs) {
+      const tab = groupTabOf(named.id) ?? named;
+      if (
+        tab.group !== undefined &&
+        isWorkedInTab(windowTabs.layoutOf(tab.group), tab, {
+          chat,
+          personPressed: wasPagePressed,
+        }) &&
+        (await isGroupOnScreen(tab.group))
+      ) {
+        return tab;
+      }
+    }
+    return undefined;
+  };
+
+  /**
    * The first of these tabs in a group this window does not list: one
    * another window shows, which only that window closes or moves tabs out of,
    * so an agent here never leaves it empty.
@@ -1611,6 +1641,22 @@ export function useOpeners({
           error: `tab ${agentIdOf(elsewhere)} is in the tab group ${elsewhere.group}, which is open in another window; it moves only from its own window.`,
         };
       }
+      if (action.anyway !== true) {
+        const into =
+          action.kind === "moveTabs"
+            ? (action.group ??
+              (action.place && namedTab(action.place.anchor)?.group))
+            : undefined;
+        const working = await workedInOf(
+          action.kind === "groupTabs"
+            ? moving
+            : moving.filter((tab) => into !== undefined && tab.group !== into),
+          chat,
+        );
+        if (working !== undefined) {
+          return { workedIn: agentIdOf(working) };
+        }
+      }
       if (action.kind === "groupTabs") {
         return { group: groupTabs(moving.map(({ id }) => id)) };
       }
@@ -1740,6 +1786,11 @@ export function useOpeners({
             error: `tab ${agentIdOf(tab)} is a chat, which stays as it is; open the page in a tab of its own.`,
           };
         }
+        const working =
+          action.anyway === true ? undefined : await workedInOf([tab], chat);
+        if (working !== undefined) {
+          return { workedIn: agentIdOf(working) };
+        }
         const { target } = action;
         if (target.kind === "page") {
           if (target.url === undefined) {
@@ -1830,6 +1881,11 @@ export function useOpeners({
         return shown.error === undefined ? { tabId: agentIdOf(tab) } : shown;
       }
       case "step": {
+        const working =
+          action.anyway === true ? undefined : await workedInOf([tab], chat);
+        if (working !== undefined) {
+          return { workedIn: agentIdOf(working) };
+        }
         const stepped = stepTabNow(windowTabs, tab, action.direction);
         if (stepped !== undefined) {
           return {

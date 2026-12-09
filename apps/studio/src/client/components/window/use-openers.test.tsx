@@ -2,6 +2,7 @@ import { fileHref } from "@/shared/computer-href";
 import { hostGroupOf } from "@/shared/kept-state";
 import { TabIdSchema } from "@/shared/tabs";
 import {
+  type ChatId,
   ChatIdSchema,
   browserTargetOf,
   StoreId,
@@ -290,7 +291,7 @@ function windowOnTwoSides({
   /** The tab the person is in, on the left. */
   up?:
     | { href: string; id: string; kind: "screen" }
-    | { id: string; kind: "page"; openedAt: number };
+    | { id: string; kind: "page"; openedAt: number; openedBy?: ChatId };
 } = {}) {
   const store = createStore();
   const queryClient = new QueryClient();
@@ -693,8 +694,12 @@ beforeEach(() => {
 });
 
 /** Sends an ask down the tab stream and waits for the window's answer to it. */
-async function answerTo(action: WindowTabRequest["action"], requestId: string) {
-  agent.ask({ action, requestId });
+async function answerTo(
+  action: WindowTabRequest["action"],
+  requestId: string,
+  chatId?: ChatId,
+) {
+  agent.ask({ action, ...(chatId === undefined ? {} : { chatId }), requestId });
   await waitFor(() => {
     expect(tabDone).toHaveBeenCalledWith(
       expect.objectContaining({ requestId }),
@@ -1003,6 +1008,100 @@ describe("an agent and the window's other tab groups", () => {
       error: `tab ${page} has nothing to go forward to.`,
       requestId: "s3",
     });
+  });
+});
+
+describe("an agent's change to the tab the person is working in", () => {
+  const CHAT = ChatIdSchema.parse("2026-12-09-pricing");
+  const PERSONS = StoreId.newTabId();
+  const theirs = { id: PERSONS, kind: "page" as const, openedAt: 0 };
+  const moveOut = (anyway?: true): WindowTabRequest["action"] => ({
+    ...(anyway ? { anyway } : {}),
+    group: OTHER_GROUP,
+    kind: "moveTabs",
+    tabIds: [PERSONS],
+  });
+  const changes: [string, (anyway?: true) => WindowTabRequest["action"]][] = [
+    [
+      "a step back",
+      (anyway) => ({
+        ...(anyway ? { anyway } : {}),
+        direction: "back",
+        kind: "step",
+        tabId: PERSONS,
+      }),
+    ],
+    [
+      "a page shown in its place",
+      (anyway) => ({
+        ...(anyway ? { anyway } : {}),
+        kind: "replace",
+        tabId: PERSONS,
+        target: { kind: "page", url: "https://example.com/plans" },
+      }),
+    ],
+    ["a move out of its group", moveOut],
+    [
+      "a new group of it",
+      (anyway) => ({
+        ...(anyway ? { anyway } : {}),
+        kind: "groupTabs",
+        tabIds: [PERSONS],
+      }),
+    ],
+  ];
+  const ask = (action: WindowTabRequest["action"], requestId: string) =>
+    answerTo(action, requestId, CHAT);
+
+  it.each(changes)("leaves it as it is for %s", async (_label, action) => {
+    const { result } = windowOnTwoSides({ up: theirs });
+    const before = result.current.windowTabs.allTabs;
+    expect(await ask(action(), "w1")).toEqual({
+      requestId: "w1",
+      workedIn: PERSONS,
+    });
+    expect(result.current.windowTabs.allTabs).toEqual(before);
+    expect(spies.moveTabs).not.toHaveBeenCalled();
+    expect(spies.groupTabs).not.toHaveBeenCalled();
+  });
+
+  it.each(changes)(
+    "acts on it for %s when asked to anyway",
+    async (_label, action) => {
+      windowOnTwoSides({ up: theirs });
+      expect(await ask(action(true), "w2")).not.toHaveProperty("workedIn");
+    },
+  );
+
+  it("acts on the chat's own page the person never used", async () => {
+    windowOnTwoSides({ up: { ...theirs, openedBy: CHAT } });
+    expect(await ask(moveOut(), "w3")).not.toHaveProperty("workedIn");
+    expect(spies.moveTabs).toHaveBeenCalled();
+  });
+
+  it("acts on a tab the keyboard is on only in a group a window shows", async () => {
+    windowOnTwoSides();
+    const move: WindowTabRequest["action"] = {
+      group: GROUP,
+      kind: "moveTabs",
+      tabIds: [OTHER_UP],
+    };
+    expect(await ask(move, "w4")).toEqual({ requestId: "w4" });
+    spies.shownElsewhere.current = OTHER_GROUP;
+    expect(await ask(move, "w5")).toEqual({
+      requestId: "w5",
+      workedIn: OTHER_UP,
+    });
+  });
+
+  it("acts on a tab behind the one the person is working in", async () => {
+    windowOnTwoSides({ up: theirs });
+    expect(
+      await ask(
+        { group: OTHER_GROUP, kind: "moveTabs", tabIds: [LEFT_PAGE] },
+        "w6",
+      ),
+    ).toEqual({ requestId: "w6" });
   });
 });
 

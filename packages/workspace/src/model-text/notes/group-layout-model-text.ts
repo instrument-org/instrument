@@ -208,6 +208,51 @@ export function notShownOver(
 }
 
 /**
+ * Why a command left a tab as it was: it is the tab the user is working in,
+ * named with its side where its group has two, and its group (`inGroup`, as
+ * a result line names one) where that is not this chat's. Says what to do
+ * instead (`instead`, else asking in the reply) and the command that does it
+ * all the same (`again`). A layout that does not have the tab names it by
+ * its id alone.
+ */
+export function notChangedWorkedIn(
+  layout: LayoutSnapshot | undefined,
+  {
+    again,
+    done,
+    inGroup,
+    instead,
+    tabId,
+    verb,
+  }: {
+    again: string;
+    done: string;
+    inGroup?: string;
+    instead?: string;
+    tabId: string;
+    verb: string;
+  },
+): string {
+  const at =
+    layout?.sides.findIndex(({ tabs }) =>
+      tabs.some((tab) => tab.id === tabId),
+    ) ?? -1;
+  const tab = layout?.sides[at]?.tabs.find((each) => each.id === tabId);
+  const side =
+    layout?.sides.length === 2 && at !== -1 ? SIDE_NAMES[at] : undefined;
+  const name =
+    tab === undefined
+      ? tabId
+      : `${tab.isThisChat ? "this chat" : layoutTabName(tab)} (${tabId})`;
+  const group = inGroup === undefined ? "" : `the tab group ${inGroup}`;
+  const place =
+    side === undefined
+      ? group && ` in ${group}`
+      : ` on the ${side} side${group && ` of ${group}`}`;
+  return `Not ${done}: the user is working in ${name}${place}. ${instead ?? `Ask them in your reply before you ${verb}.`} To ${verb} anyway: ${again}`;
+}
+
+/**
  * A group that is this chat and nothing else but unwritten new chats:
  * nothing to say until it had something.
  */

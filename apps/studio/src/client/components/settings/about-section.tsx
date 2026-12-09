@@ -48,6 +48,12 @@ export function About() {
   const checkForUpdatesMutation = useMutation(
     rpcClient.preferences.checkForUpdates.mutationOptions(),
   );
+  const cancelDownloadMutation = useMutation(
+    rpcClient.updates.cancelDownload.mutationOptions(),
+  );
+  const { data: canCancelDownload } = useQuery(
+    rpcClient.updates.canCancelDownload.queryOptions({ staleTime: Infinity }),
+  );
 
   const { data: updateState } = useQuery(
     rpcClient.updates.live.status.experimental_liveOptions(),
@@ -122,7 +128,9 @@ export function About() {
   const updateVersion =
     updateState?.type === "downloading"
       ? updateState.version
-      : updateState?.type === "available" || updateState?.type === "downloaded"
+      : updateState?.type === "available" ||
+          updateState?.type === "canceled" ||
+          updateState?.type === "downloaded"
         ? updateState.updateInfo?.version
         : undefined;
 
@@ -147,9 +155,7 @@ export function About() {
       }
       case "canceled": {
         return (
-          <div className="text-xs text-muted-foreground">
-            Update to version {updateState.updateInfo?.version} was canceled
-          </div>
+          <div className="text-xs text-muted-foreground">Download canceled</div>
         );
       }
       case "checking": {
@@ -240,13 +246,21 @@ export function About() {
     switch (updateState?.type) {
       case "available":
       case "downloading": {
-        return null;
+        return canCancelDownload ? (
+          <Button
+            onClick={() => {
+              cancelDownloadMutation.mutate(undefined);
+            }}
+          >
+            Cancel
+          </Button>
+        ) : null;
       }
       case "checking": {
         return <Button disabled>Checking...</Button>;
       }
       case "canceled": {
-        return <Button onClick={handleCheckForUpdates}>Try again</Button>;
+        return <Button onClick={handleCheckForUpdates}>Download</Button>;
       }
       case "downloaded": {
         return (

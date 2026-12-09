@@ -462,6 +462,12 @@ function UpdateCard() {
   const installsUnattended = useInstallsUnattended();
   const asksForPassword = useInstallAsksForPassword();
   const whatsNew = useHelpPageGestures(SCREENS["release-notes"].href);
+  const { data: canCancelDownload } = useQuery(
+    rpcClient.updates.canCancelDownload.queryOptions({ staleTime: Infinity }),
+  );
+  const cancelDownload = useMutation(
+    rpcClient.updates.cancelDownload.mutationOptions(),
+  );
   if (!updateState?.notifyUser) {
     return null;
   }
@@ -476,6 +482,19 @@ function UpdateCard() {
       updateState.type === "downloading" ? updateState.progress.percent : 0;
     return (
       <HelpCard
+        actions={
+          canCancelDownload ? (
+            <Button
+              onClick={() => {
+                cancelDownload.mutate(undefined);
+              }}
+              size="sm"
+              variant="outline"
+            >
+              Cancel
+            </Button>
+          ) : undefined
+        }
         body={
           updateState.type === "downloading"
             ? downloadLine(updateState)

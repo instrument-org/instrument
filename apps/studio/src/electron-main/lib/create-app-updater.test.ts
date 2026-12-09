@@ -51,9 +51,11 @@ function createHarness({
   const published: AppUpdaterStatus[] = [];
   const checks = vi.fn<(options: { download: boolean }) => void>();
   const downloads = vi.fn();
+  const cancels = vi.fn();
   const recordCheck = vi.fn();
 
   const port: UpdaterPort = {
+    cancelDownload: cancels,
     checkForUpdates: (options) => {
       checks(options);
       return nextCheck();
@@ -92,6 +94,7 @@ function createHarness({
   }
 
   return {
+    cancels,
     checks,
     downloads,
     // Drives the updater into "an update is downloaded and ready to install".
@@ -1134,5 +1137,49 @@ describe("download progress", () => {
 
     await vi.advanceTimersByTimeAsync(WAIT_AFTER_MS * 2);
     expect(h.published.at(-1)).toMatchObject({ type: "error" });
+  });
+});
+
+describe("canceling a download", () => {
+  // The person cancels NEWER partway through its download.
+  function canceled() {
+    const h = createHarness();
+    h.events().available(updateInfo(NEWER));
+    h.events().progress(progressInfo(40));
+    h.updater.cancelDownload();
+    expect(h.cancels).toHaveBeenCalledOnce();
+    h.events().canceled(updateInfo(NEWER));
+    return h;
+  }
+
+  it("leaves the canceled version alone on later polls", async () => {
+    const h = canceled();
+    h.respondWith(NEWER);
+    await h.updater.checkForUpdates();
+    // electron-updater reports the version it found either way.
+    h.events().available(updateInfo(NEWER));
+
+    expect(h.checks).toHaveBeenLastCalledWith({ download: false });
+    expect(h.downloads).not.toHaveBeenCalled();
+    expect(h.published.at(-1)).toMatchObject({
+      type: "canceled",
+      updateInfo: { version: NEWER },
+    });
+  });
+
+  it("downloads a version newer than the canceled one", async () => {
+    const h = canceled();
+    h.respondWith(NEWEST);
+    await h.updater.checkForUpdates();
+
+    expect(h.downloads).toHaveBeenCalledOnce();
+  });
+
+  it("downloads the canceled version again once the person checks", async () => {
+    const h = canceled();
+    h.respondWith(NEWER);
+    await h.updater.checkForUpdates({ notify: true });
+
+    expect(h.checks).toHaveBeenLastCalledWith({ download: true });
   });
 });

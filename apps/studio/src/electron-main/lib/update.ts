@@ -15,7 +15,7 @@ import {
   VELOPACK_FEED_URL,
 } from "@instrument-org/shared";
 import { app, BrowserWindow, autoUpdater as nativeUpdater } from "electron";
-import pkg, { type UpdateInfo } from "electron-updater";
+import pkg, { type UpdateCheckResult, type UpdateInfo } from "electron-updater";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -129,13 +129,22 @@ export function createStudioAppUpdater({
   app.on("quit", checkBeforeInstallOnQuit);
 
   const windows = simulatedInstall ? undefined : createWindowsPort();
+  // What stops the download in flight. Every check that finds an update
+  // makes one, and hands it to the download it starts; one it leaves to
+  // `downloadUpdate` (which follows that check) gets the same one.
+  let downloadToken: UpdateCheckResult["cancellationToken"];
   const port: UpdaterPort = windows?.port ?? {
+    cancelDownload: () => {
+      downloadToken?.cancel();
+    },
     checkForUpdates: async ({ download }) => {
       // electron-updater reads `autoDownload` synchronously while the check
       // runs, so setting it around the call is enough to scope it to this check.
       autoUpdater.autoDownload = download;
       try {
-        return await autoUpdater.checkForUpdates();
+        const result = await autoUpdater.checkForUpdates();
+        downloadToken = result?.cancellationToken;
+        return result;
       } finally {
         autoUpdater.autoDownload = true;
       }
@@ -148,7 +157,7 @@ export function createStudioAppUpdater({
         url: ELECTRON_UPDATER_FEED,
       });
     },
-    downloadUpdate: () => autoUpdater.downloadUpdate(),
+    downloadUpdate: () => autoUpdater.downloadUpdate(downloadToken),
     install: simulatedInstall ?? installStagedUpdate,
     // A preview's feed would be the shipping app's, whose update replaces the
     // preview's identity with the real one, so a preview stays where it is

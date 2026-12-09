@@ -17,12 +17,13 @@ export function useBuiltInPageOpener({
   openScreen: ReturnType<typeof useOpeners>["openScreen"];
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
-  // Settings, asked for from anywhere, is a group of its own, as New Tab
-  // Group makes one (every other built-in page is a tab of the group up,
-  // `BuiltInPageOpener`): a group that is only a tab showing it comes up,
-  // and otherwise a blank new tab up takes it in place, as a browser's own
-  // pages do, whatever else its group has, unless the group is a split. A
-  // group the person added a tab or a side to is theirs, so Settings opens
+  // Settings and Help, asked for from anywhere, are each a group of their
+  // own, as New Tab Group makes one (every other built-in page is a tab of
+  // the group up, `BuiltInPageOpener`): a group that is only a tab showing
+  // it comes up, and otherwise a blank new tab up takes it in place, as a
+  // browser's own pages do, whatever else its group has, unless the group is
+  // a split. A
+  // group the person added a tab or a side to is theirs, so the page opens
   // apart from it. It goes back to the group it was opened from, as Back or
   // closing it. Settings asked for with no part named opens at General and
   // leaves a tab of it where it stands. The Projects page is only ever the

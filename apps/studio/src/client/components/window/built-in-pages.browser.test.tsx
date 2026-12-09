@@ -21,9 +21,9 @@ function hrefsIn(group: string | undefined) {
     .map((tab) => (tab.kind === "screen" ? tab.href : tab.kind));
 }
 
-it("opens a built-in page as a tab of the group up, and only Settings as a group of its own", async () => {
+it("opens a built-in page as a tab of the group up, and only Settings and Help as groups of their own", async () => {
   await renderAppWindow();
-  window.__studioDrive?.goto("/release-notes");
+  window.__studioDrive?.goto("/bookmarks");
   await settled();
   const working = up();
   const before = hrefsIn(working);
@@ -33,10 +33,19 @@ it("opens a built-in page as a tab of the group up, and only Settings as a group
   expect(up()).toBe(working);
   expect(hrefsIn(working)).toEqual([...before, "/extensions"]);
 
+  // Help leaves the group it was asked from as it was.
+  openBuiltInPage("/help");
+  await settled();
+  const help = up();
+  expect(help).not.toBe(working);
+  expect(hrefsIn(help)).toEqual(["/help"]);
+  expect(hrefsIn(working)).toEqual([...before, "/extensions"]);
+
   requestSettings({});
   await settled();
   const settings = up();
   expect(settings).not.toBe(working);
+  expect(settings).not.toBe(help);
   expect(hrefsIn(settings)).toEqual(["/settings/general"]);
 
   // A blank new tab up takes the page in place.

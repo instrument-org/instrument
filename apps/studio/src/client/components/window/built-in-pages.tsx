@@ -59,20 +59,21 @@ export function setBuiltInPageGroupOpener(open: (href: string) => void) {
 
 /**
  * Whether a built-in page opens as a tab group of its own rather than as a
- * tab of the group up: Settings, and the Projects page, which is the group
- * the sidebar's Projects row stands for.
+ * tab of the group up: Settings and Help (What's new among its pages), which
+ * a person visits and leaves rather than works in beside a chat, and the
+ * Projects page, which is the group the sidebar's Projects row stands for.
  */
 function opensAsGroup(href: string): boolean {
   const { kind } = matchScreen(href);
-  return kind === "settings" || kind === "projects";
+  return kind === "settings" || kind === "help" || kind === "projects";
 }
 
 /**
  * Opens the built-in pages asked for from anywhere in the window
  * (`openBuiltInPage`, `openSettings`), the one place that decides where each
  * lands. The tab of the group up already showing the page comes forward, at
- * the part asked for. Otherwise Settings and the Projects page come up as a
- * tab group of their own (`opensAsGroup`, `setBuiltInPageGroupOpener`), and
+ * the part asked for. Otherwise Settings, Help and the Projects page come
+ * up as a tab group of their own (`opensAsGroup`, `setBuiltInPageGroupOpener`), and
  * every other page opens as a browser opens its own pages: in place of a
  * blank New Tab up, else as a new tab right after the tab up. The Projects
  * page never comes forward as a tab of another group. Settings with no part

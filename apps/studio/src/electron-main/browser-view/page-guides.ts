@@ -274,6 +274,16 @@ export function serveGuides({
         : null;
     if (guide) {
       keepInItsTab(guest);
+      // Told its steps from here, so a page that only listens for them
+      // hears each change.
+      if (!open.has(guest.id)) {
+        guest.once("destroyed", () => {
+          open.delete(guest.id);
+        });
+      }
+      open.set(guest.id, { guest, id: guide.id });
+    } else if (event.senderFrame === guest.mainFrame) {
+      open.delete(guest.id);
     }
     event.returnValue = guide;
   });
@@ -319,12 +329,6 @@ export function serveGuides({
     const byPerson =
       pressed !== undefined && Date.now() - pressed < PERSON_PRESSED_MS;
     const byAgent = !byPerson && chatWorkingIn(entry.targetId) !== undefined;
-    if (!open.has(guest.id)) {
-      open.set(guest.id, { guest, id: guide.id });
-      guest.once("destroyed", () => {
-        open.delete(guest.id);
-      });
-    }
     if (call.op === "steps") {
       return stepsOfGuide(guide.id);
     }

@@ -40,7 +40,7 @@ There is no screen for it. While files are still coming in, a progress toast in 
 
 ## Fallbacks
 
-- A device's own file whose local copy and copy in `.instrument/` have both moved past the sent position (a downgrade to an older build that wrote in place, then an upgrade) starts a new log rather than merging the two, as `openLog` already does for an older copy. Before each send, a hash of the already sent part of the copy in `.instrument/` is compared with the local copy's, and a mismatch is handled the same way.
+- A device's own log whose local copy and copy in `.instrument/` have both moved past the sent position (a downgrade to an older build that wrote in place, then an upgrade) keeps the lines only the folder's copy has in an `-aside-<time>` copy of the same log beside it, in the local copy and the folder, a name every build reads as a conflict copy; the folder's copy is then replaced with the local one. The activity log appends those lines to the local copy instead. Before each send, a hash of the already sent part of the copy in `.instrument/` is compared with the local copy's, and a mismatch is handled the same way.
 - `workspace.json` gets a minimum app version, unused until a later change to the format needs older builds to stay out, as Joplin's `appMinVersion` does.
 
 ## Prior art

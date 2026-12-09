@@ -231,13 +231,27 @@ function matchesSearch(
 ) {
   return hasWords(search, [
     chat.title,
+    ...shownBesideTitle(chat, projectNames),
+  ]);
+}
+
+/**
+ * What a chat's row shows besides its title, which a search finds it by:
+ * the ask, the latest line, a project's name, and the names of the files,
+ * sites and apps it used.
+ */
+export function shownBesideTitle(
+  chat: Pick<Filterable, "firstAsk" | "holds" | "latest" | "project">,
+  projectNames: ReadonlyMap<string, string>,
+): string[] {
+  return [
     chat.firstAsk,
     chat.latest?.text ?? "",
     chat.project ? (projectNames.get(chat.project) ?? "") : "",
     ...chat.holds.files.map(nameOf),
     ...chat.holds.sites,
     ...chat.holds.apps,
-  ]);
+  ];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

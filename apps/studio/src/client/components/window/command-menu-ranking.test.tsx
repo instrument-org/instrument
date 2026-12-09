@@ -466,3 +466,21 @@ describe("a chat's row in the command menu", () => {
     expect(openScreen.mock.calls).toEqual([[chatHref(FARMERS.id), place]]);
   });
 });
+
+describe("a chat the words are not in the title of", () => {
+  it("is found by its first message, as the chat list finds it", async () => {
+    shell.chats = [
+      { ...FARMERS, firstAsk: "Find a stall for the heirloom tomatoes" },
+    ];
+    renderWithProviders(<MenuRows words="heirloom" />);
+
+    await screen.findByRole("button", { name: "Farmers market plan" });
+    expect(listed()).toMatchInlineSnapshot(`
+      [
+        "# Chats",
+        "Farmers market plan",
+        "Search the web for “heirloom”",
+      ]
+    `);
+  });
+});

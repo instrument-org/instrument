@@ -405,7 +405,7 @@ describe("the command menu's open tabs", () => {
 
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Open tabs",
+        "# Top result",
         "Suite plans · quotes.csv",
         "Search the web for “plans”",
       ]
@@ -563,7 +563,7 @@ describe("the command menu's tab groups", () => {
     await screen.findByRole("button", { name: "Suite plans" });
     expect(listed().slice(0, 6)).toMatchInlineSnapshot(`
       [
-        "# Currently open",
+        "# Open tabs",
         "Suite plans",
         "All chats",
         "# This tab",
@@ -593,7 +593,7 @@ describe("the command menu's tab groups", () => {
     const rows = listed();
     expect(rows.slice(0, rows.indexOf("All chats"))).toMatchInlineSnapshot(`
         [
-          "# Currently open",
+          "# Open tabs",
           "Suite plans",
           "Page g1",
           "Page g2",

@@ -223,3 +223,56 @@ describe("one wrong letter", () => {
     ).toEqual([`folder:wireframes ${MATCH_STEPS.wrongLetter}`]);
   });
 });
+
+describe("what is open", () => {
+  const GROUPS = [named("group:reading", "Reading list", { open: true })];
+  const READ_CHATS = [
+    named("chat:receipts", "Read receipts", {
+      use: usageOf({ at: NOW }, NOW),
+    }),
+  ];
+
+  it("goes over a closed one the words find as well, however much more that one is used", () => {
+    expect(
+      ordered("rea", [
+        { entries: GROUPS, label: "Open tabs" },
+        { entries: READ_CHATS, label: "Chats" },
+      ]).promoted,
+    ).toBe("group:reading");
+  });
+
+  it("is promoted when the words start a later word of its name", () => {
+    expect(
+      ordered("list", [{ entries: GROUPS, label: "Open tabs" }]).promoted,
+    ).toBe("group:reading");
+  });
+});
+
+describe("a chat's text", () => {
+  const ASKED = [
+    named("chat:market", "Farmers market plan", {
+      text: "Find a stall for the heirloom tomatoes",
+    }),
+    named("chat:tomato", "Tomato sauce", {}),
+  ];
+
+  it("finds it when every word is in the text, under one whose name the words find", () => {
+    expect(
+      findNamed(ASKED, foldWords("tomato")).map((found) => [
+        found.entry.id,
+        found.step,
+      ]),
+    ).toEqual([
+      ["chat:tomato", MATCH_STEPS.startsName],
+      ["chat:market", MATCH_STEPS.inside],
+    ]);
+  });
+
+  it("does not find it when a word is missing from the text", () => {
+    expect(findNamed(ASKED, foldWords("heirloom peppers"))).toEqual([]);
+  });
+
+  it("does not find it by the leading letters of its words", () => {
+    expect(findNamed(ASKED, foldWords("fas"))).toEqual([]);
+  });
+});

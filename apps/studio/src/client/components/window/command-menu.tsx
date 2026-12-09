@@ -1176,7 +1176,7 @@ export function useCommandMenuRows({
               .filter((row) => row.entry.group !== frontTab?.group)
               .slice(0, GROUPS_SHOWN)
               .map((row) => groupItem(row, `group:${row.entry.group}`)),
-            label: "Currently open",
+            label: "Open tabs",
           },
           {
             // In the chat list's order, less the ones the groups over them
@@ -1400,7 +1400,8 @@ export function useCommandMenuRows({
   }
 
   // A chat's row is the address field's: the mark and dot of its tab, its
-  // title, then the project it is filed under, ending with the marks of what
+  // title, then the tab group it is open in, as a page's row names it, or
+  // else the project it is filed under, ending with the marks of what
   // it holds and its day, as the chat list has them. It brings up the open
   // tab group the chat is in, whatever key is held for one open in a tab. A
   // chat in none opens where a held key asks, and a plain pick opens it as a
@@ -1410,8 +1411,16 @@ export function useCommandMenuRows({
     const isOpen = allTabs.some(
       (tab) => tab.group !== undefined && chatOfTab(tab) === chat.id,
     );
+    const openIn = sources.groupRows.find((row) =>
+      row.sides.some((side) =>
+        side.tabs.some((tab) => chatOfTab(tab) === chat.id),
+      ),
+    );
     return {
-      detail: project?.name ?? (chat.archived ? "Archived" : undefined),
+      detail:
+        openIn?.name ??
+        project?.name ??
+        (chat.archived ? "Archived" : undefined),
       dot: chatDotOf(chat),
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
       icon: isAsking(chat) ? <ChatAskIcon /> : <ChatCircleIcon />,

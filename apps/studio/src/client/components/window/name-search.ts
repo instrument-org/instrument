@@ -22,8 +22,16 @@ export type Named<T> = {
   /** The same from one launch to the next, since picks are remembered by it. */
   id: string;
   name: string;
+  /** It is open in a tab now. */
+  open?: boolean;
   /** The person pinned, bookmarked or starred it. */
   pinned?: boolean;
+  /**
+   * More of what it says, which it is found by when every typed word is
+   * somewhere in it: a chat's ask, latest line and what it used. A match
+   * by it counts as step `inside`.
+   */
+  text?: string;
   /** How much the person uses it (`usageOf`). */
   use?: number;
   value: T;
@@ -69,7 +77,8 @@ function folded(name: string): FoldedName {
 
 /**
  * The entries the words find, best first (`compareMatches`). An entry with a
- * second name is found by the better of the two. `wrongLetter` also takes a
+ * second name is found by the better of the two, and one with `text` by it
+ * too, when its names do no better. `wrongLetter` also takes a
  * name one wrong letter away (step 5), for when nothing else was found.
  */
 export function findNamed<T>(
@@ -94,12 +103,26 @@ export function findNamed<T>(
         position = positionOf(other);
       }
     }
+    const text =
+      entry.text !== undefined &&
+      (step === NO_MATCH || step > MATCH_STEPS.inside)
+        ? folded(entry.text).text
+        : undefined;
+    if (
+      text !== undefined &&
+      words.words.length > 0 &&
+      words.words.every((word) => text.includes(word))
+    ) {
+      step = MATCH_STEPS.inside;
+      position = entry.name.length;
+    }
     if (step === NO_MATCH) {
       continue;
     }
     found.push({
       entry,
       name: entry.name,
+      open: entry.open,
       pinned: entry.pinned,
       position,
       shownStep,
@@ -124,8 +147,8 @@ export function rangesOf<T>(
  * The command menu's results from what each kind found, the kinds in the
  * order ties keep. One row is promoted over every section: the remembered
  * pick (`rememberedPick`) when the words still find it, or else the best
- * match of any kind when it is exact or the words start its name, a pinned
- * one first. Each section lists its kind's best `perKind` without the
+ * match of any kind when it is exact or the words start its name, or start
+ * words of an open one's, a pinned one first. Each section lists its kind's best `perKind` without the
  * promoted row, and the sections go by the step of their kind's best match,
  * so a kind the words start a name in sits over one that only contains them.
  */
@@ -147,7 +170,11 @@ export function orderSearch<T>({
       ? undefined
       : all.find((found) => found.entry.id === remembered)) ??
     all
-      .filter((found) => found.step <= MATCH_STEPS.startsName)
+      .filter(
+        (found) =>
+          found.step <=
+          (found.open ? MATCH_STEPS.startsWords : MATCH_STEPS.startsName),
+      )
       .toSorted(
         (a, b) =>
           Number(b.pinned ?? false) - Number(a.pinned ?? false) ||

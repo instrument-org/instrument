@@ -68,6 +68,8 @@ export type FoldedWords = {
 export type Ranked = {
   /** The name as written. */
   name: string;
+  /** It is open in a tab now. */
+  open?: boolean;
   /** The person pinned or bookmarked it. */
   pinned?: boolean;
   /** Where in the folded name the match starts. */
@@ -781,14 +783,16 @@ export function matchName(
 
 /**
  * The order of two matches in one list of results, whatever their kinds: the
- * remembered pick, then the step, then what the person pinned, then what they
- * use most, then the earlier match, then the shorter name, then the name.
+ * remembered pick, then the step, then what the person pinned, then what is
+ * open, then what they use most, then the earlier match, then the shorter
+ * name, then the name.
  */
 export function compareMatches(a: Ranked, b: Ranked): number {
   return (
     Number(b.remembered ?? false) - Number(a.remembered ?? false) ||
     a.step - b.step ||
     Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
+    Number(b.open ?? false) - Number(a.open ?? false) ||
     (b.use ?? 0) - (a.use ?? 0) ||
     a.position - b.position ||
     a.name.length - b.name.length ||

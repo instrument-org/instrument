@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
 import { chatListOptions } from "./chat-list-query";
-import { type Chat, type Project } from "./chats";
+import { type Chat, type Project, shownBesideTitle } from "./chats";
 import { useKnownPages } from "./known-pages";
 import { type Named, usageOf } from "./name-search";
 import { searchedWordsOf } from "@/client/lib/resolve-url-or-search";
@@ -61,8 +61,10 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
  * pages visited. A tab on a page or file one of those rows lists is left to
  * that row, which says the tab is open (Switch to tab), so the page or file
  * is listed once as itself. Pinned is what the person marked: a bookmarked chat, a pinned group
- * and its tabs, a folder in the sidebar's Favorites, a bookmark. Use is how
- * lately and how often each was opened (`usageOf`). Read off the disk and
+ * and its tabs, a folder in the sidebar's Favorites, a bookmark. Open is
+ * what a tab of this window shows. Use is how lately and how often each was
+ * opened (`usageOf`). A chat is also found by what its row in the chat list
+ * shows besides its title (`shownBesideTitle`). Read off the disk and
  * history only while `enabled`.
  */
 export function useSearchSources({ enabled }: { enabled: boolean }) {
@@ -86,6 +88,11 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   const groupRows = useOpenGroupRows({ chatTitles, enabled });
   const groupRowOf = new Map(groupRows.map((row) => [row.entry.group, row]));
   const titleOfTab = useTabTitle(chatTitles);
+  const projectNames = new Map(
+    shell.projects.map((project) => [project.id, project.name]),
+  );
+  const textOfChat = (chat: Chat) =>
+    shownBesideTitle(chat, projectNames).join("\n");
 
   const visitsByUrl = new Map(visited.map((page) => [page.url, page]));
   const filesByPath = new Map(recentFiles.map((file) => [file.path, file]));
@@ -154,6 +161,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
       {
         id: `tab:${tab.id}`,
         name: titleOfTab(tab),
+        open: true,
         pinned: row.entry.pinned || standing.pinned,
         use: standing.use,
         value: { kind: "tab", tab, where: row.name },
@@ -184,6 +192,8 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
       {
         id: chat ? `chat:${chat.id}` : `group:${row.entry.group}`,
         name: row.name,
+        open: true,
+        ...(chat ? { text: textOfChat(chat) } : {}),
         pinned:
           row.entry.pinned ||
           (chat ? bookmarkedChats.has(chat.id) : standing.pinned),
@@ -192,6 +202,24 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
       },
     ];
   });
+
+  // The chats, pages and files the tabs of this window's groups show, but
+  // the one in front, which a pick has nowhere to go to.
+  const otherTabs = allTabs.filter(
+    (tab) => tab.group !== undefined && tab.id !== frontTab?.id,
+  );
+  const openChats = new Set(otherTabs.map(chatOfTab));
+  const openUrls = new Set<string>();
+  const openPaths = new Set<string>();
+  for (const tab of otherTabs) {
+    const { path, url } = standingOf(tab);
+    if (url !== undefined) {
+      openUrls.add(url);
+    }
+    if (path !== undefined) {
+      openPaths.add(path);
+    }
+  }
 
   // An archived chat is found in the chat list's search, unless it is kept
   // as a bookmark.
@@ -204,7 +232,9 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
     .map((chat) => ({
       id: `chat:${chat.id}`,
       name: chat.title,
+      open: openChats.has(chat.id),
       pinned: bookmarkedChats.has(chat.id),
+      text: textOfChat(chat),
       use: usageOf({ at: chat.lastUserMessageAt }, now),
       value: {
         chat,
@@ -266,6 +296,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
   const files: NamedOf<"file">[] = recentFiles.map((file) => ({
     id: `file:${file.path}`,
     name: file.name,
+    open: openPaths.has(file.path),
     pinned: keptPaths.has(file.path),
     use: usageOf({ at: file.openedAt, count: file.openCount }, now),
     value: { file, kind: "file", where: folderNameOf(file.path) },
@@ -277,6 +308,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
       also: { name: bareAddress(page.url) },
       id: `page:${page.url}`,
       name: page.title || bareAddress(page.url),
+      open: openUrls.has(page.url),
       pinned: isPinned,
       use:
         visits === undefined

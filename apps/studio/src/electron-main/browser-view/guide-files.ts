@@ -16,12 +16,39 @@ const MAX_FILES = 20;
 /** How large a guide's files may be together, unpacked. */
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** A script block naming a file: its attributes, then what it holds. */
-const BLOCK =
-  /<script\b([^>]*\bdata-guide-file\s*=[^>]*)>([\s\S]*?)<\/script>/gi;
-
 /** A plain file name: no folders, and nothing a file manager hides. */
 const NAME = /^[\w][\w .-]{0,99}$/;
+
+/** Base64 as a block holds it once its whitespace is out: whole groups of four, padded at the end. */
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/**
+ * The script blocks naming a file, each as its attributes and what it
+ * holds, in one pass over the page: a block with no end stops the scan,
+ * since nothing after it is outside a script.
+ */
+function* fileBlocks(
+  html: string,
+): Generator<{ attributes: string; body: string }> {
+  const open = /<script\b/gi;
+  const close = /<\/script>/gi;
+  for (let found = open.exec(html); found; found = open.exec(html)) {
+    const tagEnd = html.indexOf(">", found.index);
+    if (tagEnd === -1) {
+      return;
+    }
+    close.lastIndex = tagEnd + 1;
+    const end = close.exec(html);
+    if (!end) {
+      return;
+    }
+    const attributes = html.slice(found.index + "<script".length, tagEnd);
+    if (/\bdata-guide-file\s*=/i.test(attributes)) {
+      yield { attributes, body: html.slice(tagEnd + 1, end.index) };
+    }
+    open.lastIndex = close.lastIndex;
+  }
+}
 
 function attribute(attributes: string, name: string): string | undefined {
   const found = new RegExp(
@@ -46,7 +73,7 @@ function attribute(attributes: string, name: string): string | undefined {
 export function guideFilesIn(html: string): GuideFile[] {
   const files: GuideFile[] = [];
   let total = 0;
-  for (const [, attributes = "", body = ""] of html.matchAll(BLOCK)) {
+  for (const { attributes, body } of fileBlocks(html)) {
     const filename = attribute(attributes, "data-guide-file") ?? "";
     if (!NAME.test(filename)) {
       throw new Error(`A guide's file needs a plain name, not “${filename}”`);
@@ -61,12 +88,22 @@ export function guideFilesIn(html: string): GuideFile[] {
     if (encoding !== "base64" && encoding !== "gzip-base64") {
       throw new Error(`“${filename}” has an encoding that is not known`);
     }
-    const packed = Buffer.from(body.replaceAll(/\s+/g, ""), "base64");
+    // Node decodes what is not base64 to whatever bytes it can, an empty
+    // file at worst, so the text is checked first.
+    const text = body.replaceAll(/\s+/g, "");
+    if (!BASE64.test(text) || text.length % 4 !== 0) {
+      throw new Error(`“${filename}” is not base64`);
+    }
+    const packed = Buffer.from(text, "base64");
     let bytes: Buffer;
     try {
       bytes =
         encoding === "gzip-base64"
-          ? gunzipSync(packed, { maxOutputLength: MAX_BYTES - total })
+          ? // Node refuses a limit of 0, which an empty file after files
+            // filling the whole allowance would ask for.
+            gunzipSync(packed, {
+              maxOutputLength: Math.max(1, MAX_BYTES - total),
+            })
           : packed;
     } catch {
       throw new Error(`“${filename}” could not be unpacked`);

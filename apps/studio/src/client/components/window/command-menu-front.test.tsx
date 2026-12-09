@@ -247,7 +247,7 @@ describe("the command menu's actions for the tab in front", () => {
         "# This chat",
         "Rename",
         "Add to Bookmarks",
-        "Move to Project…",
+        "Add to Project…",
         "Archive",
         "Delete Chat",
         "New Tab Group",
@@ -300,7 +300,7 @@ describe("the command menu's actions for the tab in front", () => {
   });
 
   it.each([
-    ["Move to Project…", "project"],
+    ["Add to Project…", "project"],
     ["Delete Chat", "delete"],
   ])("asks the chat's own head for %s", async (label, ask) => {
     front.tab = CHAT_TAB;

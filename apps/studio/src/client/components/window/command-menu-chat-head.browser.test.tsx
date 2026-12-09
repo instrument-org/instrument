@@ -173,7 +173,7 @@ describe("the command menu's actions for the chat in front", () => {
   it("opens the project picker in the chat's head", async () => {
     await renderChatWithMenu();
     await userEvent.click(
-      page.getByRole("option", { name: "Move to Project…" }),
+      page.getByRole("option", { name: "Add to Project…" }),
     );
 
     await expect.element(page.getByText("House")).toBeVisible();

@@ -101,7 +101,7 @@ const commandMenu = ({ q = "", rows, top = 96 } = {}) => {
       ["square-split-horizontal", "New Tab in Split", "⌥⌘N"],
       ["pencil-simple", "Rename", ""],
       ["star", "Add to Bookmarks", ""],
-      ["stack", "Move to Project…", ""],
+      ["stack", "Add to Project…", ""],
       ["archive", "Archive", ""],
       "rule",
       ["browser", "New Tab Group", "⌘N"],

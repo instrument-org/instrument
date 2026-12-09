@@ -70,10 +70,13 @@ export function chatMenuGroups(actions: RowAction[]) {
  * them from here, beside `useChatActionsFor`'s.
  */
 export function chatHeadActions({
+  isFiled = false,
   onDelete,
   onProject,
   onRename,
 }: {
+  /** Whether the chat is filed under a project in use, which names the filing Change Project rather than Add to Project. */
+  isFiled?: boolean;
   onDelete: () => void;
   onProject?: () => void;
   onRename: () => void;
@@ -91,7 +94,7 @@ export function chatHeadActions({
           {
             icon: <CardsThreeIcon className="size-3.5" />,
             id: "project",
-            label: "Move to Project…",
+            label: isFiled ? "Change Project…" : "Add to Project…",
             menuOnly: true,
             run: onProject,
           },

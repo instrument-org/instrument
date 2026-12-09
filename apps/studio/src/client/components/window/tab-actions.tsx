@@ -22,7 +22,9 @@ import { toast } from "@/client/lib/toast";
 import { isPrintableFile } from "@/shared/print-file";
 import { osConventions } from "@/client/lib/utils";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
+import { rpcClient } from "@/client/rpc/client";
 import { expandHomePath } from "@instrument-org/shared";
+import { useQuery } from "@tanstack/react-query";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
@@ -34,6 +36,7 @@ import { StarIcon } from "@phosphor-icons/react/Star";
 import { chatHeadActions, useChatActionsFor } from "./chat-actions";
 import { askChatHead } from "./chat-head-requests";
 import { type Chat } from "./chats";
+import { liveProject } from "./project-wells";
 import { type RowAction } from "./row-shell";
 import { chatOfTab } from "./tab-model";
 import { useBookmarkEdits } from "./bookmark-edits";
@@ -138,6 +141,8 @@ export function useFrontTabActions({
 }): undefined | { actions: TabAction[]; kind: "chat" | "file" | "page" } {
   const chatActionsFor = useChatActionsFor();
   const tabActionsFor = useTabActionsFor();
+  const projects =
+    useQuery(rpcClient.workspace.projects.list.queryOptions()).data ?? [];
   const pageUrl = tab?.kind === "page" ? (tab.url ?? tab.openedUrl) : undefined;
   const filePath = tab === undefined ? undefined : fileOfTab(tab);
   const openIn = useOpenInApp(
@@ -168,6 +173,9 @@ export function useFrontTabActions({
           : action,
       ),
       ...chatHeadActions({
+        isFiled:
+          chat.project !== undefined &&
+          liveProject(chat.project, projects) !== undefined,
         onDelete: ask("delete"),
         onProject: ask("project"),
         onRename: ask("rename"),

@@ -75,6 +75,7 @@ import {
   isDrivenInstance,
   isHeldOffScreen,
   keepsOffScreen,
+  outOfSightOf,
   putOnScreen,
   showHeldWindows,
 } from "@/electron-main/windows/on-screen";
@@ -353,9 +354,14 @@ function windowListingGroupOf(
   return windowListingGroup(group, groupListsOf(among));
 }
 
-/** Whether an open window has a tab group up. */
-export function isGroupUpOpen(group: string) {
-  return groupListsOf(getAppWindows()).some((each) => each.up === group);
+/**
+ * Whether a tab group is on screen: up in an open window that is itself on
+ * screen, not minimized or hidden (`outOfSightOf`).
+ */
+export function isGroupOnScreen(group: string) {
+  return groupListsOf(getAppWindows()).some(
+    (each) => each.up === group && outOfSightOf(each.window) === undefined,
+  );
 }
 
 /** Each window's tab groups as it keeps them, and the group it has up. */
@@ -390,9 +396,9 @@ export function tabGroupsInOtherWindows(webContentsId: number): string[] {
 /**
  * Every open window's tab groups, the one in front first: each in its own
  * order, the group it shows, and which window asked. A window out of sight
- * (minimized, the app hidden, a driven instance kept off screen) is listed
- * too, saying so (`outOfSight`): its groups are still the person's, and a
- * chat names them by id.
+ * (minimized, the app hidden: `outOfSightOf`) is listed too, saying so
+ * (`outOfSight`): its groups are still the person's, and a chat names them
+ * by id.
  */
 export function tabGroupsByWindow(webContentsId: number) {
   return getAppWindows().flatMap((window) => {
@@ -403,11 +409,7 @@ export function tabGroupsByWindow(webContentsId: number) {
     const model = keptTabsOf(id);
     const up = model.tabs.find((tab) => tab.id === model.selectedId);
     const shown = up === undefined ? undefined : tabGroupOfAddress(up.pathname);
-    const outOfSight: "hidden" | "minimized" | undefined = window.isMinimized()
-      ? "minimized"
-      : window.isVisible()
-        ? undefined
-        : "hidden";
+    const outOfSight = outOfSightOf(window);
     return [
       {
         groups: keptTabGroupsOfWindow(id),

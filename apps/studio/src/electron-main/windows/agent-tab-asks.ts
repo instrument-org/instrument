@@ -45,7 +45,7 @@ import {
   askWindow,
   getAppWindows,
   hostWindowForGroup,
-  isGroupUpOpen,
+  isGroupOnScreen,
   isListedOpen,
   listChatGroupInNextWindow,
   windowWithClosed,
@@ -163,7 +163,7 @@ async function answerInMain(
       groupsWorkedInBy(chat),
       request,
       made,
-      isGroupUpOpen,
+      isGroupOnScreen,
     );
   let open = placeOpen();
   if (
@@ -257,7 +257,7 @@ function openInNamedGroup(
 ): Omit<WindowTabAnswer, "requestId"> {
   const open = agentPageInNamedGroup(
     keptGroups(),
-    { front, group, isOnScreen: isGroupUpOpen(group), url },
+    { front, group, isOnScreen: isGroupOnScreen(group), url },
     made,
   );
   if ("error" in open) {
@@ -343,7 +343,14 @@ function reopenForAgent({
   const isOpenStill =
     group !== undefined && keptGroups().tabs.some((tab) => tab.group === group);
   askWindow(found.window, {
-    ...(isPersonsTurn === true ? {} : { byAgent: true }),
+    ...(isPersonsTurn === true
+      ? {}
+      : {
+          byAgent: true,
+          ...(group === undefined
+            ? {}
+            : { isOnScreen: isGroupOnScreen(group) }),
+        }),
     entry,
     type: "reopenClosed",
   });
@@ -360,7 +367,7 @@ function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
   const state = keptGroups();
   const close = agentTabClose(state, request, {
     hostedPageOwner,
-    isOnScreen: isGroupUpOpen,
+    isOnScreen: isGroupOnScreen,
     newTabId: StoreId.newTabId(),
     personUsed: (tabId) => {
       const target = parseBrowserTargetId(tabId);

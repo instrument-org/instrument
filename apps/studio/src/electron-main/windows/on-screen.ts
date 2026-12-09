@@ -131,6 +131,23 @@ export function putOnScreen(
   }
 }
 
+/**
+ * Why nothing of a window is on screen, or undefined while it is: minimized,
+ * or hidden (the app hidden, a window not shown yet). An agent's own
+ * instance draws its windows held off screen, so there an unshown window
+ * still counts as on screen. The one fact for what the agent is told is on
+ * screen, where its tabs land and which of its commands are refused, and
+ * whether `window look` can see the window.
+ */
+export function outOfSightOf(
+  window: Pick<BrowserWindow, "isMinimized" | "isVisible">,
+): "hidden" | "minimized" | undefined {
+  if (window.isMinimized()) {
+    return "minimized";
+  }
+  return window.isVisible() || isDrivenInstance() ? undefined : "hidden";
+}
+
 /** Whether a window waits off screen for someone to ask for it. */
 export function isHeldOffScreen(window: ScreenWindow) {
   return held.has(window);

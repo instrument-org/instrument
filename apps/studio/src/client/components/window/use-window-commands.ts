@@ -163,7 +163,10 @@ export function useWindowCommands(
     receiveGroupTab: (key: string, landing: GroupTabLanding) => void;
     reopenTab: () => void;
     /** A tab, side or group on this window's closed list, by its entry, reopened; for an agent (`byAgent`), with what is in front left as it is. */
-    reopenClosed: (entry: string, options?: { byAgent?: boolean }) => void;
+    reopenClosed: (
+      entry: string,
+      options?: { byAgent?: boolean; isOnScreen?: boolean },
+    ) => void;
     /** The caret into the window's field, wherever it was. */
     search: () => void;
     /** The inbox's search, over every chat, brought up with the caret in it. */
@@ -728,7 +731,10 @@ type AskHandlers = {
   openFile: (hostPath: string, place?: string) => void;
   openGroup: (ask: GroupAsk) => void;
   openScreen: (href: string) => void;
-  reopenClosed: (entry: string, options?: { byAgent?: boolean }) => void;
+  reopenClosed: (
+    entry: string,
+    options?: { byAgent?: boolean; isOnScreen?: boolean },
+  ) => void;
 };
 
 /**
@@ -790,7 +796,14 @@ function put(
     case "reopenClosed": {
       handlers.reopenClosed(
         ask.entry,
-        ask.byAgent === true ? { byAgent: true } : {},
+        ask.byAgent === true
+          ? {
+              byAgent: true,
+              ...(ask.isOnScreen === undefined
+                ? {}
+                : { isOnScreen: ask.isOnScreen }),
+            }
+          : {},
       );
       break;
     }

@@ -71,13 +71,18 @@ export function useReopenClosed({
    * changes nothing of what is in front:
    * the window stays on the group it shows, no other window comes forward,
    * and the keyboard stays where it is. A tab comes up on its side unless
-   * that would cover the tab the person is working in (`comesUpOverWorkedIn`),
-   * where it waits behind; a side comes back beside what is up; a group is
+   * that would cover the tab the person is working in (`comesUpOverWorkedIn`)
+   * in a group on screen (`isOnScreen`, as main reads it, else whether this
+   * window shows it), where it waits behind; a side comes back beside what is up; a group is
    * listed where it was and not shown.
    */
   const reopenClosed = (
     id: TabId,
-    { byAgent = false, from }: { byAgent?: boolean; from?: string } = {},
+    {
+      byAgent = false,
+      from,
+      isOnScreen,
+    }: { byAgent?: boolean; from?: string; isOnScreen?: boolean } = {},
   ) => {
     const entry = store
       .get(appTabsAtom)
@@ -109,7 +114,7 @@ export function useReopenClosed({
       const { index, tab } = reopening.placing;
       windowTabs.reopen(tab, index, { select: false });
       const isOverWorkedIn =
-        reopening.group === windowTabs.groupOnScreen &&
+        (isOnScreen ?? reopening.group === windowTabs.groupOnScreen) &&
         comesUpOverWorkedIn(
           groupLayoutOf(store.get(windowTabsAtom), reopening.group),
           tab.id,

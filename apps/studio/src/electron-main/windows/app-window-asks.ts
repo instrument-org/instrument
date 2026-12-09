@@ -61,9 +61,16 @@ export type AppWindowAsk =
   /**
    * A tab, side or group on the window's closed list, by its entry, reopened.
    * One an agent asked for outside a turn the person started (`byAgent`)
-   * leaves the window on the group it shows and the keyboard where it is.
+   * leaves the window on the group it shows and the keyboard where it is,
+   * with whether the group it goes back into is on screen (`isOnScreen`,
+   * `isGroupOnScreen`) where main knows it.
    */
-  | { byAgent?: true; entry: string; type: "reopenClosed" };
+  | {
+      byAgent?: true;
+      entry: string;
+      isOnScreen?: boolean;
+      type: "reopenClosed";
+    };
 
 /**
  * The address of the tab that shows what an ask puts up, for finding the

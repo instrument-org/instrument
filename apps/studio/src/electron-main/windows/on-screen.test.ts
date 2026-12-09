@@ -173,3 +173,36 @@ describe("putting a window on screen", () => {
     expect(calls).toEqual(["show"]);
   });
 });
+
+describe("why a window is out of sight", () => {
+  const windowThat = ({
+    isMinimized = false,
+    isVisible = true,
+  }: {
+    isMinimized?: boolean;
+    isVisible?: boolean;
+  }) => ({ isMinimized: () => isMinimized, isVisible: () => isVisible });
+
+  it("says minimized, hidden, or nothing for a window on screen", async () => {
+    const { outOfSightOf } = await load({ dev: false });
+    expect(
+      [
+        windowThat({ isMinimized: true, isVisible: true }),
+        windowThat({ isVisible: false }),
+        windowThat({}),
+      ].map(outOfSightOf),
+    ).toEqual(["minimized", "hidden", undefined]);
+  });
+
+  it("counts an agent's instance's window held off screen as on screen, and not one minimized", async () => {
+    const { outOfSightOf } = await load({
+      dev: true,
+      env: { STUDIO_DRIVE_PURPOSE: "hotkeys" },
+    });
+    expect(
+      [windowThat({ isVisible: false }), windowThat({ isMinimized: true })].map(
+        outOfSightOf,
+      ),
+    ).toEqual([undefined, "minimized"]);
+  });
+});

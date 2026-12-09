@@ -100,6 +100,7 @@ const AskSchema = z.discriminatedUnion("type", [
   z.object({
     byAgent: z.literal(true).optional(),
     entry: z.string(),
+    isOnScreen: z.boolean().optional(),
     type: z.literal("reopenClosed"),
   }),
 ]);

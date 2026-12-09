@@ -199,7 +199,10 @@ export function useOpeners({
   /** Opens a chat as a new tab group of its own (`useTabGroupActions().openChat`). */
   openChat: (chat: ChatId) => void;
   /** Brings one entry of this window's closed list back, as Shift+Cmd+T does; for an agent (`byAgent`), with what is in front left as it is. */
-  reopenClosed: (entry: string, options?: { byAgent?: boolean }) => void;
+  reopenClosed: (
+    entry: string,
+    options?: { byAgent?: boolean; isOnScreen?: boolean },
+  ) => void;
   /** Brings a tab group up, here or in the window that has it open, or moves it to a window of its own. */
   showGroup: (group: string, options?: { newWindow?: boolean }) => void;
   windowTabs: ReturnType<typeof useWindowTabs>;
@@ -1040,19 +1043,19 @@ export function useOpeners({
     showReopened();
   }, [windowTabs.allTabs]);
   /**
-   * Whether some open window shows a tab group: this one, or another, as
-   * main says (`tabGroupsByWindow`). Main's own reading of it is
-   * `isGroupUpOpen`.
+   * Whether a tab group is on screen: shown by an open window, this one or
+   * another, that is not minimized or hidden, as main says
+   * (`tabGroupsByWindow`, `outOfSight`). Main's own reading of it is its
+   * `isGroupOnScreen`. Where main does not answer, whether this window
+   * shows it.
    */
   const isGroupOnScreen = async (group: string): Promise<boolean> => {
-    if (group === windowTabs.groupOnScreen) {
-      return true;
-    }
     const [, windows] = await safe(rpcClient.window.tabGroupsByWindow.call());
-    return (
-      windows?.some(
-        (window) => !window.isThisWindow && window.shown === group,
-      ) === true
+    if (windows === undefined) {
+      return group === windowTabs.groupOnScreen;
+    }
+    return windows.some(
+      (window) => window.shown === group && window.outOfSight === undefined,
     );
   };
   /**
@@ -1371,7 +1374,7 @@ export function useOpeners({
 
   /**
    * The first of these tabs that is the one the person is working in, in a
-   * group some window shows (`isWorkedInTab`, `isGroupOnScreen`), which an
+   * group on screen (`isWorkedInTab`, `isGroupOnScreen`), which an
    * agent's step, page shown in place or move out of its group leaves as it
    * is unless asked to (`anyway`). A file's page is its file tab.
    */
@@ -1760,7 +1763,14 @@ export function useOpeners({
         windowTabs.allTabs.some((tab) => tab.group === group);
       reopenClosed(
         entry.id,
-        action.isPersonsTurn === true ? {} : { byAgent: true },
+        action.isPersonsTurn === true
+          ? {}
+          : {
+              byAgent: true,
+              ...(group === undefined
+                ? {}
+                : { isOnScreen: await isGroupOnScreen(group) }),
+            },
       );
       return isOpenStill ? { group } : {};
     }
@@ -1893,8 +1903,8 @@ export function useOpeners({
         // group: a background chat would take the screen from the person.
         // A tab behind the chat comes up across from it, never over it.
         const behind = groupTabOf(tab.id);
-        // Nor over the tab the person is working in, in a group some window
-        // shows, unless asked to.
+        // Nor over the tab the person is working in, in a group on screen,
+        // unless asked to.
         if (
           behind?.group !== undefined &&
           action.front !== true &&

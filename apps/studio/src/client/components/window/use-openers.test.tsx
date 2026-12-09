@@ -120,6 +120,8 @@ const spies = vi.hoisted(() => ({
   shownElsewhere: { current: undefined as string | undefined },
   /** Why this window is out of sight, where main says it is. */
   outOfSightHere: { current: undefined as "hidden" | "minimized" | undefined },
+  /** The tab group main says this window shows. */
+  shownHere: { current: "group_a" as string },
   reopenClosed: vi.fn((_entry: string) => {}),
   /** The tasks a chat's list has, as the workspace reads them. */
   tasks: [] as unknown[],
@@ -184,7 +186,7 @@ vi.mock("@/client/rpc/client", () => ({
             ...(spies.outOfSightHere.current === undefined
               ? {}
               : { outOfSight: spies.outOfSightHere.current }),
-            shown: GROUP,
+            shown: spies.shownHere.current,
           },
           ...(spies.shownElsewhere.current === undefined
             ? []
@@ -702,6 +704,7 @@ beforeEach(() => {
   spies.closedEntry.current = undefined;
   spies.shownElsewhere.current = undefined;
   spies.outOfSightHere.current = undefined;
+  spies.shownHere.current = GROUP;
 });
 
 /** Sends an ask down the tab stream and waits for the window's answer to it. */
@@ -1123,6 +1126,16 @@ describe("an agent's change to the tab the person is working in", () => {
       workedIn: OTHER_UP,
     });
   });
+
+  it.each(["minimized", "hidden"] as const)(
+    "acts on it while the only window showing its group is %s",
+    async (outOfSight) => {
+      windowOnTwoSides({ up: theirs });
+      spies.outOfSightHere.current = outOfSight;
+      expect(await ask(moveOut(), "w7")).not.toHaveProperty("workedIn");
+      expect(spies.moveTabs).toHaveBeenCalled();
+    },
+  );
 
   it("acts on a tab behind the one the person is working in", async () => {
     windowOnTwoSides({ up: theirs });
@@ -2335,6 +2348,7 @@ describe("what a chat shows on the side the person is working on", () => {
 
   /** The window switched to another group, the chat's group left as it was. */
   function windowOnAnotherGroup(store: ReturnType<typeof createStore>) {
+    spies.shownHere.current = OTHER_GROUP;
     act(() => {
       store.set(seedAppTabsAtom, {
         recentlyClosed: [],
@@ -2379,6 +2393,28 @@ describe("what a chat shows on the side the person is working on", () => {
       });
     },
   );
+
+  it.each(["minimized", "hidden"] as const)(
+    "brings a file it shows up over their tab while the only window showing the group is %s",
+    async (outOfSight) => {
+      const { before, store, tabs } = windowWorkedInOnTheRight();
+      spies.outOfSightHere.current = outOfSight;
+      expect(await answerFrom(open, "w7")).toMatchObject({ behind: false });
+      const made = tabs().find((id) => !before.includes(id));
+      expect(groupLayoutOf(store.get(windowTabsAtom), GROUP)).toMatchObject({
+        focused: 1,
+        sides: [{}, { up: made }],
+      });
+    },
+  );
+
+  it("brings a tab up by its id over their tab while the window is minimized", async () => {
+    windowWorkedInOnTheRight();
+    spies.outOfSightHere.current = "minimized";
+    expect(
+      await answerFrom({ kind: "show", tabId: LEFT_PAGE }, "w8"),
+    ).not.toHaveProperty("unshown");
+  });
 
   it("leaves a tab of a side made across from the chat behind their tab there", async () => {
     // The chat is up on the left with LEFT_PAGE behind it, which a show

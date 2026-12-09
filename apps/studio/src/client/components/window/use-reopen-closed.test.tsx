@@ -182,6 +182,18 @@ describe("a closed tab reopened into a group on screen", () => {
     expect(layout().focused).toBe(1);
   });
 
+  it("comes up for an agent over that tab while no window has the group on screen, the keyboard staying", () => {
+    const { layout, pricing, reopens } = windowWithCloses();
+    act(() => {
+      reopens().reopenClosed(CLOSED_TAB, { byAgent: true, isOnScreen: false });
+    });
+    expect(layout().sides.map((side) => side.up)).toEqual([
+      CHAT_TAB,
+      pricing(),
+    ]);
+    expect(layout().focused).toBe(1);
+  });
+
   it("comes up for an agent on the side the person is not working on", () => {
     const { layout, pricing, reopens, store } = windowWithCloses();
     act(() => {

@@ -14,7 +14,7 @@ import { z } from "zod";
 import { captureFrame } from "../browser-view/capture-frame";
 import { guests } from "../browser-view/guest-registry";
 import { createScopedLogger } from "../lib/electron-logger";
-import { isDrivenInstance } from "./on-screen";
+import { outOfSightOf } from "./on-screen";
 import { drawPointer } from "./window-pointer";
 
 const log = createScopedLogger("WindowCamera");
@@ -95,13 +95,7 @@ export const windowCamera: WindowCamera = {
   capture: async (id) => {
     const contents = webContents.fromId(id);
     const window = contents ? BrowserWindow.fromWebContents(contents) : null;
-    if (
-      !contents ||
-      !window ||
-      window.isMinimized() ||
-      // An agent's own instance is drawn with its windows held off screen.
-      (!window.isVisible() && !isDrivenInstance())
-    ) {
+    if (!contents || !window || outOfSightOf(window) !== undefined) {
       return undefined;
     }
     try {

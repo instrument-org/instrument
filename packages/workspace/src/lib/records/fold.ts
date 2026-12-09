@@ -182,19 +182,25 @@ export class ChatFold {
   /** Every record folded so far, so a copy of one folds once. */
   #seen = new Set<string>();
   #sessions = new Map<string, SessionState>();
+  readonly #onMidRecord: (name: string, offset: number) => void;
   readonly #readPart: (
     part: SessionMessagePart.Type,
   ) => SessionMessagePart.Type;
 
   /**
    * `readPart` turns a part as its log keeps it into the part a reader is
-   * handed (`part-paths.ts`); none hands it over as kept.
+   * handed (`part-paths.ts`); none hands it over as kept. `onMidRecord` is
+   * told of each line folded that begins inside a record (`RecordsRead`'s
+   * `midRecord`), which no writer leaves.
    */
-  constructor(
-    readPart: (part: SessionMessagePart.Type) => SessionMessagePart.Type = (
-      part,
-    ) => part,
-  ) {
+  constructor({
+    onMidRecord = () => {},
+    readPart = (part) => part,
+  }: {
+    onMidRecord?: (name: string, offset: number) => void;
+    readPart?: (part: SessionMessagePart.Type) => SessionMessagePart.Type;
+  } = {}) {
+    this.#onMidRecord = onMidRecord;
     this.#readPart = readPart;
   }
 
@@ -204,11 +210,14 @@ export class ChatFold {
   }
 
   /**
-   * Folds a file from its cursor on: `bytes` is the file from there, so the
-   * whole file the first time and what it has grown by after. A name that is
-   * not a log or a settings file is left alone.
+   * Folds a file's bytes that start `at` bytes into it: the whole file at 0,
+   * or what it grew by from where a read began. Bytes before the cursor were
+   * folded already and are passed over; bytes that start past it leave a gap
+   * and are left for a read from the cursor. So a caller hands over what it
+   * read and where, whatever was folded while it read. A name that is not a
+   * log or a settings file is left alone.
    */
-  add(name: string, bytes: Uint8Array): void {
+  add(name: string, bytes: Uint8Array, at: number): void {
     const parsed = parseRecordFileName(name);
     if (!parsed) {
       return;
@@ -218,16 +227,22 @@ export class ChatFold {
     if (file.refused) {
       return;
     }
+    const folded = file.cursor.offset - at;
+    if (folded < 0 || folded >= bytes.length) {
+      return;
+    }
+    const fresh = bytes.subarray(folded);
     if (parsed.kind === "settings") {
-      const read = readSettings(bytes, file.cursor);
+      const read = readSettings(fresh, file.cursor);
       file.cursor = read.cursor;
       file.skipped += read.skipped;
+      this.#tellMidRecord(name, read.midRecord);
       for (const { line, record } of read.records) {
         this.#addSetting(record, line);
       }
       return;
     }
-    const read = readLog(bytes, file.cursor);
+    const read = readLog(fresh, file.cursor);
     if (read.kind === "refused") {
       file.refused = read.reason;
       return;
@@ -242,12 +257,19 @@ export class ChatFold {
     }
     file.cursor = read.cursor;
     file.skipped += read.skipped;
+    this.#tellMidRecord(name, read.midRecord);
     const { header } = file;
     if (header === undefined) {
       return;
     }
     for (const { line, record } of read.records) {
       this.#addLogRecord(header, parsed.stem, record, line);
+    }
+  }
+
+  #tellMidRecord(name: string, offsets: readonly number[]): void {
+    for (const offset of offsets) {
+      this.#onMidRecord(name, offset);
     }
   }
 
@@ -535,7 +557,7 @@ export function foldChat(
 ): FoldedChat {
   const fold = new ChatFold();
   for (const { bytes, name } of files) {
-    fold.add(name, bytes);
+    fold.add(name, bytes, 0);
   }
   return fold.chat();
 }

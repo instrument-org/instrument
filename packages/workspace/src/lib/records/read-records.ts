@@ -34,6 +34,13 @@ export interface RecordsRead<R> {
   records: ReadRecord<R>[];
   /** Whole lines that were not records, or not newer than the one before. */
   skipped: number;
+  /**
+   * Where each skipped line starts that begins inside a record rather than
+   * at one (its first byte is not `{`): a read handed bytes from the middle
+   * of a line, or a file damaged in place. A line a crash cut short still
+   * begins a record, so it is not among them.
+   */
+  midRecord: number[];
 }
 
 export type LogRead =
@@ -73,6 +80,8 @@ export function readSettings(
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
+const OPEN_BRACE = 0x7b;
+
 export function readLines<R extends { seq: number }>(
   bytes: Uint8Array,
   cursor: ReadCursor,
@@ -81,6 +90,7 @@ export function readLines<R extends { seq: number }>(
   const records: ReadRecord<R>[] = [];
   let { lastSeq } = cursor;
   let skipped = 0;
+  const midRecord: number[] = [];
   let end = 0;
   for (;;) {
     const newline = bytes.indexOf(0x0a, end);
@@ -90,9 +100,13 @@ export function readLines<R extends { seq: number }>(
     const offset = cursor.offset + end;
     const text = decode(bytes.subarray(end, newline));
     const record = text === undefined ? undefined : parse(text, offset);
+    const startsRecord = newline === end || bytes[end] === OPEN_BRACE;
     end = newline + 1;
     if (text === undefined || record === undefined || record.seq <= lastSeq) {
       skipped += 1;
+      if (!startsRecord) {
+        midRecord.push(offset);
+      }
       continue;
     }
     records.push({ line: text, offset, record });
@@ -100,6 +114,7 @@ export function readLines<R extends { seq: number }>(
   }
   return {
     cursor: { lastSeq, offset: cursor.offset + end },
+    midRecord,
     records,
     skipped,
   };

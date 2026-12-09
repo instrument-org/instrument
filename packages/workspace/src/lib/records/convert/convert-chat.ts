@@ -740,7 +740,7 @@ async function sameShape(
   const fold = new ChatFold();
   for (const name of (await fs.readdir(dir)).toSorted()) {
     if (parseRecordFileName(name)) {
-      fold.add(name, await fs.readFile(path.join(dir, name)));
+      fold.add(name, await fs.readFile(path.join(dir, name)), 0);
     }
   }
   const found: Difference[] = [];
@@ -794,7 +794,7 @@ async function verify(
   for (const name of (await fs.readdir(work)).toSorted()) {
     if (parseRecordFileName(name)) {
       const bytes = await fs.readFile(path.join(work, name));
-      fold.add(name, bytes);
+      fold.add(name, bytes, 0);
       addPartLines(lines, bytes);
     }
   }

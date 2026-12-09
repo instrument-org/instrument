@@ -429,8 +429,9 @@ describe("foldChat", () => {
     fold.add(
       logFileName(chatSession, DEVICE_B),
       log(DEVICE_A, [HEADER_A, messageRecord(1, user(1))]).bytes,
+      0,
     );
-    fold.add("settings.json", Buffer.from("{}"));
+    fold.add("settings.json", Buffer.from("{}"), 0);
 
     expect(fold.chat()).toEqual({ sessions: [] });
     expect(fold.problems()).toEqual([
@@ -455,7 +456,7 @@ describe("foldChat", () => {
       ]),
       log(DEVICE_A, [HEADER_A, messageRecord(1, user(1))]),
     ]) {
-      fold.add(name, bytes);
+      fold.add(name, bytes, 0);
     }
 
     expect(fold.continuesFor(chatSession)).toEqual({
@@ -480,7 +481,7 @@ describe("ChatFold", () => {
         { session: taskSession },
       ),
     ]) {
-      fold.add(name, bytes);
+      fold.add(name, bytes, 0);
     }
     const first = fold.chat();
     expect(fold.chat()).toBe(first);
@@ -489,6 +490,7 @@ describe("ChatFold", () => {
     fold.add(
       taskLog,
       Buffer.from(recordLine(messageRecord(2, user(3, 3, taskSession)))),
+      fold.cursor(taskLog).offset,
     );
     const second = fold.chat();
     expect(second.sessions[0]).toBe(first.sessions[0]);
@@ -508,6 +510,7 @@ describe("ChatFold", () => {
           device: DEVICE_A,
         }),
       ),
+      0,
     );
     const third = fold.chat();
     expect(third.sessions[0]).not.toBe(second.sessions[0]);
@@ -525,11 +528,14 @@ describe("ChatFold", () => {
         ],
         { session: taskSession },
       ).bytes,
+      0,
     );
     expect(fold.chat()).toBe(third);
   });
 
-  it("folds files fed a few bytes at a time to what it folds from scratch", () => {
+  // Each piece starts anywhere from the file's start to where the fold
+  // stopped, as a read that began before a write folded the same bytes does.
+  it("folds files fed a few bytes at a time, from at or before where it stopped, to what it folds from scratch", () => {
     const files = [
       log(DEVICE_A, [
         HEADER_A,
@@ -573,7 +579,8 @@ describe("ChatFold", () => {
           (delivered.get(name) ?? 0) + random.int(1, 120),
         );
         delivered.set(name, size);
-        fold.add(name, bytes.subarray(fold.cursor(name).offset, size));
+        const from = random.int(0, fold.cursor(name).offset);
+        fold.add(name, bytes.subarray(from, size), from);
 
         expect(fold.chat()).toEqual(
           foldChat(
@@ -590,5 +597,24 @@ describe("ChatFold", () => {
     function sizeOf(name: string) {
       return files.find((each) => each.name === name)?.bytes.length ?? 0;
     }
+  });
+
+  it("leaves bytes that start past where it stopped for a read from there", () => {
+    const { bytes, name } = log(DEVICE_A, [
+      HEADER_A,
+      messageRecord(1, user(1)),
+      messageRecord(2, user(2)),
+    ]);
+    const second = bytes.indexOf(0x0a) + 1;
+    const third = bytes.indexOf(0x0a, second) + 1;
+    const fold = new ChatFold();
+    fold.add(name, bytes.subarray(0, second), 0);
+
+    fold.add(name, bytes.subarray(third), third);
+    expect(fold.cursor(name).offset).toBe(second);
+    expect(fold.chat().sessions[0]?.messages).toHaveLength(0);
+
+    fold.add(name, bytes.subarray(second), second);
+    expect(fold.chat()).toEqual(foldChat([{ bytes, name }]));
   });
 });

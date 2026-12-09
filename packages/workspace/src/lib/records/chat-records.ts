@@ -266,6 +266,8 @@ export class ChatRecords {
   readonly #keepUnpinned: number;
   readonly #keepUnpinnedBytes: number;
   #live = new Map<ChatId, Map<StoreId.Session, LiveState>>();
+  /** Each line begun inside a record that a fold reported, by folder, file and byte. */
+  readonly #midRecordReported = new Set<string>();
   readonly #now: () => Date;
   readonly #onError: (error: unknown) => void;
   /** Chats being trashed, which take no reads or writes (`refuse`). */
@@ -299,12 +301,31 @@ export class ChatRecords {
     this.#onError = onError;
   }
 
-  /** A fold that reads a part's paths into the workspace and the chat's record folder (`dir`) as this computer's. */
+  /**
+   * A fold that reads a part's paths into the workspace and the chat's
+   * record folder (`dir`) as this computer's, and reports each line it
+   * folds that begins inside a record, once per process: a read of the chat
+   * handed bytes from the middle of a line, which loses that record.
+   */
   #newFold(dir: string): ChatFold {
     const root = this.#workspaceRoot;
-    return new ChatFold(
-      root === undefined ? undefined : (part) => localPart(part, root, dir),
-    );
+    return new ChatFold({
+      onMidRecord: (name, offset) => {
+        const key = `${dir}\0${name}\0${offset}`;
+        if (this.#midRecordReported.has(key)) {
+          return;
+        }
+        this.#midRecordReported.add(key);
+        this.#onError(
+          new Error(
+            `Chat records: ${path.basename(dir)}/${name} has a line at byte ${offset} that begins inside a record, which was not read`,
+          ),
+        );
+      },
+      ...(root !== undefined && {
+        readPart: (part) => localPart(part, root, dir),
+      }),
+    });
   }
 
   /** Folds the chat if it is not yet, and keeps it until released. */
@@ -470,7 +491,7 @@ export class ChatRecords {
     if (refold) {
       const fold = this.#newFold(chat.dir);
       for (const name of await recordFiles(chat.dir)) {
-        fold.add(name, await fs.readFile(path.join(chat.dir, name)));
+        fold.add(name, await fs.readFile(path.join(chat.dir, name)), 0);
       }
       chat.fold = fold;
     }
@@ -1345,7 +1366,7 @@ export class ChatRecords {
     const dir = this.#dirOf(chatId);
     const fold = this.#newFold(dir);
     for (const name of await recordFiles(dir)) {
-      fold.add(name, await fs.readFile(path.join(dir, name)));
+      fold.add(name, await fs.readFile(path.join(dir, name)), 0);
     }
     const chat: OpenChat = {
       catchingUp: new Map(),
@@ -1870,7 +1891,7 @@ function currentPart(
   return index.get(ids.partId);
 }
 
-/** Folds a write's bytes when they start where the fold stopped; a catch-up reads them otherwise. */
+/** Folds a write's bytes past where the fold stopped; a write that starts past that is left for a catch-up. */
 function wrote(
   chat: OpenChat,
   file: FileState<unknown>,
@@ -1878,11 +1899,8 @@ function wrote(
   offset: number,
 ): void {
   file.end = Math.max(file.end, offset + bytes.length);
-  if (
-    file.name !== undefined &&
-    chat.fold.cursor(file.name).offset === offset
-  ) {
-    chat.fold.add(file.name, bytes);
+  if (file.name !== undefined) {
+    chat.fold.add(file.name, bytes, offset);
   }
 }
 
@@ -1921,13 +1939,7 @@ function grownInto(
       }
       const bytes = Buffer.alloc(size - start);
       await handle.read(bytes, 0, bytes.length, start);
-      // A write of this device's folded while this read may have moved the
-      // fold on: bytes it already has, handed over again, would be read as
-      // the ones after them.
-      const now = chat.fold.cursor(name).offset;
-      if (now >= start && now < size) {
-        chat.fold.add(name, bytes.subarray(now - start));
-      }
+      chat.fold.add(name, bytes, start);
       return "grew";
     } finally {
       await handle.close();
@@ -1957,11 +1969,7 @@ async function caughtUp(
       }
       const bytes = Buffer.alloc(size - start);
       await handle.read(bytes, 0, bytes.length, start);
-      // A write folded while this read may have moved the fold on.
-      const now = chat.fold.cursor(name).offset;
-      if (now < size) {
-        chat.fold.add(name, bytes.subarray(now - start));
-      }
+      chat.fold.add(name, bytes, start);
     } finally {
       await handle.close();
     }

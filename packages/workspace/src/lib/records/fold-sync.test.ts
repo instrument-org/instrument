@@ -105,7 +105,7 @@ function deliver(
     }
     const bytes = folder.get(name);
     if (bytes && !evicted.has(name)) {
-      fold.add(name, bytes.subarray(fold.cursor(name).offset));
+      fold.add(name, bytes, 0);
     }
     after?.(state());
   }
@@ -304,7 +304,7 @@ describe("the fold, over a fake sync engine", { timeout: 30_000 }, () => {
         let size = 0;
         while (size < bytes.length) {
           size = Math.min(bytes.length, size + random.int(1, 200));
-          fold.add(name, bytes.subarray(fold.cursor(name).offset, size));
+          fold.add(name, bytes.subarray(0, size), 0);
         }
       }
 

@@ -194,7 +194,7 @@ for (const folder of folders) {
   };
 
   for (const [index, line] of lines.entries()) {
-    fold.add(line.name, line.bytes);
+    fold.add(line.name, line.bytes, fold.cursor(line.name).offset);
     const next = lines[index + 1];
     // Lines written in one moment are one frame.
     if (next && next.at === line.at) {

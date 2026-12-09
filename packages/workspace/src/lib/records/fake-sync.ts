@@ -120,7 +120,7 @@ class Device {
   fold(): ChatFold {
     const fold = new ChatFold();
     for (const [name, bytes] of this.files) {
-      fold.add(name, bytes);
+      fold.add(name, bytes, 0);
     }
     return fold;
   }

@@ -60,6 +60,26 @@ describe("readLog", () => {
     expect(seqs(read)).toEqual([0, 1, 3]);
   });
 
+  // A torn line begins a record, as a crash leaves it; the tail of one is
+  // what a read handed bytes from the middle of a line sees.
+  it("says where a skipped line begins inside a record, and not where a torn one begins", () => {
+    const whole = recordLine(message(2));
+    const torn = `${whole.slice(0, 25)}\n`;
+    const before = bytes(HEADER, recordLine(message(1)), torn);
+    const read = readOrThrow(
+      bytes(
+        HEADER,
+        recordLine(message(1)),
+        torn,
+        whole.slice(25),
+        recordLine(message(3)),
+      ),
+    );
+
+    expect(read.skipped).toBe(2);
+    expect(read.midRecord).toEqual([before.length]);
+  });
+
   it.each([
     ["a line that is not JSON", "not json\n"],
     ["a line that is not a record", '{"t":"later","seq":9}\n'],
@@ -145,6 +165,7 @@ describe("readLog", () => {
     expect(readLog(file)).toEqual({
       cursor: FILE_START,
       kind: "read",
+      midRecord: [],
       records: [],
       skipped: 0,
     });

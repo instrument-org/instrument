@@ -38,7 +38,7 @@ describe("the Apps page's categories", () => {
         "games": "Roblox, Steam, Minecraft, Xbox, PlayStation, Nintendo, Epic Games, EA, Battle.net",
         "home": "Verizon, AT&T, T-Mobile, Xfinity, Spectrum, Cox, DIRECTV, Consumer Cellular, Mint Mobile",
         "life": "AARP, Ancestry, FamilySearch, Find a Grave, Evite, Paperless Post, Partiful, Luma, SignUpGenius",
-        "mail": "Gmail, Slack, Outlook, Yahoo, AOL Mail, Messenger, Proton, Intercom, TextNow",
+        "mail": "Gmail, Slack, Outlook, WhatsApp, Yahoo, AOL Mail, Messenger, Proton, Intercom",
         "marketing": "YouTube Studio, Meta Ads Manager, Meta Business Suite, Mailchimp, Google Ads, TikTok Studio, Klaviyo, Ahrefs, Similarweb",
         "money": "Chase, Bank of America, Stripe, Wells Fargo, Capital One, Citi, U.S. Bank, PNC Bank, Truist",
         "notes": "Notion, Google Docs, Google Slides, Apple Notes, Google Keep, Docusign, Adobe Acrobat, Grammarly, OneNote",

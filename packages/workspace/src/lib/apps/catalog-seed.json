@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-09T17:29:07.248Z",
-  "entriesHash": "440e76509ba2726b",
+  "revision": "2026-12-09T19:54:57.985Z",
+  "entriesHash": "bd113984c78b4b32",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -23312,6 +23312,26 @@
         "Which orders arrive this week?",
         "What have I bought this year?",
         "What shows have I saved?"
+      ]
+    },
+    {
+      "slug": "whatsapp",
+      "name": "WhatsApp",
+      "tagline": "Chats, groups, and calls.",
+      "benefit": "catch up on your chats and groups",
+      "description": "WhatsApp is a messaging service with private chats, groups, and calls. A signed-in person has their conversations and the photos, links and documents shared in them on WhatsApp Web, linked by scanning a QR code with their phone. Reached on the web: the user signs in to web.whatsapp.com in Instrument's browser.",
+      "domain": "whatsapp.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://web.whatsapp.com",
+      "category": "mail",
+      "aliases": ["whatsapp web"],
+      "tier": "listed",
+      "rank": 5,
+      "examples": [
+        "What did I miss in my group chats?",
+        "Which messages haven't I answered?",
+        "Where did someone send me the address for Saturday?"
       ]
     },
     {

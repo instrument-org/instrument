@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type Content,
   contentOfAddress,
+  isOwnLinkSlip,
   ownLinkInAir,
   useContentDrag,
 } from "./content-drag";
@@ -195,5 +196,50 @@ describe("a link that drags after a hold", () => {
       vi.advanceTimersByTime(500);
     });
     expect(handle.getAttribute("draggable")).toBe("false");
+  });
+});
+
+describe("a link's drag let go where it started", () => {
+  const link = {
+    kind: "link",
+    title: "Example",
+    url: "https://example.com/",
+  } satisfies Content;
+
+  /** A drag of the link that goes over the window to `to` and ends there, as Blink sends it: started a few px from the press. */
+  function dragTo(to: { x: number; y: number }) {
+    const onClick = vi.fn();
+    renderWithProviders(
+      <div onClick={onClick}>
+        <Handle content={link} />
+      </div>,
+    );
+    const handle = screen.getByText("Handle");
+    fireEvent(
+      handle,
+      Object.assign(
+        new MouseEvent("dragstart", { bubbles: true, clientX: 3, clientY: 0 }),
+        { dataTransfer: transfer().dataTransfer },
+      ),
+    );
+    window.dispatchEvent(
+      new MouseEvent("dragover", { clientX: to.x, clientY: to.y }),
+    );
+    const isSlip = isOwnLinkSlip(to);
+    fireEvent(handle, new MouseEvent("dragend", { bubbles: true }));
+    return { isSlip, onClick };
+  }
+
+  it("is a click: nothing takes it there, and what was pressed is clicked", () => {
+    const { isSlip, onClick } = dragTo({ x: 10, y: 6 });
+    expect(isSlip).toBe(true);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(isOwnLinkSlip({ x: 10, y: 6 })).toBe(false);
+  });
+
+  it("is a drag once it goes farther", () => {
+    const { isSlip, onClick } = dragTo({ x: 60, y: 0 });
+    expect(isSlip).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
   });
 });

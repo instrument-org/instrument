@@ -393,7 +393,7 @@ it("lands a bookmark pressed over a page nowhere while the pointer wanders near 
   pointer("pointermove", 205, 405);
   expect(currentDrag()?.landing).toBeUndefined();
   pointer("pointerup", 205, 405);
-  expect(landed).toHaveBeenCalledWith(BOOKMARK, undefined);
+  expect(landed).not.toHaveBeenCalled();
 });
 
 it("lands a place nowhere on a page", async () => {

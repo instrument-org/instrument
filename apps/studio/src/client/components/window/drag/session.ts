@@ -9,6 +9,7 @@ import {
   FILE_GRAB_PX,
   holds,
   isOffWindow,
+  isSlip,
   type Point,
   type Rect,
   scrollSpeed,
@@ -464,15 +465,47 @@ function end(current: Session) {
   }
 }
 
-/** Keeps the click a drag's release makes from choosing what is under it. */
-function swallowNextClick() {
+/**
+ * Keeps the click a drag's release makes from choosing what is under it. A
+ * release that was a click that slipped (`SLIP_PX`) gives it to what was
+ * pressed instead, with the keys held at `up`, whether or not the window
+ * hears a click of its own.
+ */
+function swallowNextClick(slipped?: {
+  pressed: HTMLElement | null;
+  up: PointerEvent;
+}) {
+  let isGiven = false;
+  const give = () => {
+    if (isGiven || !slipped?.pressed?.isConnected) {
+      return;
+    }
+    isGiven = true;
+    const { pressed, up } = slipped;
+    pressed.dispatchEvent(
+      new MouseEvent("click", {
+        altKey: up.altKey,
+        bubbles: true,
+        button: 0,
+        cancelable: true,
+        clientX: up.clientX,
+        clientY: up.clientY,
+        ctrlKey: up.ctrlKey,
+        detail: 1,
+        metaKey: up.metaKey,
+        shiftKey: up.shiftKey,
+      }),
+    );
+  };
   const swallow = (click: MouseEvent) => {
     click.stopPropagation();
     click.preventDefault();
+    give();
   };
   window.addEventListener("click", swallow, { capture: true, once: true });
   setTimeout(() => {
     window.removeEventListener("click", swallow, { capture: true });
+    give();
   }, 0);
 }
 
@@ -481,6 +514,8 @@ interface Press {
   button: number;
   clientX: number;
   clientY: number;
+  /** What was pressed, which a slip's release clicks (`SLIP_PX`). */
+  currentTarget?: EventTarget | null;
   isPrimary: boolean;
 }
 
@@ -502,6 +537,9 @@ export function pressToDrag(
     return false;
   }
   const from = { x: press.clientX, y: press.clientY };
+  const at = Date.now();
+  const pressed =
+    press.currentTarget instanceof HTMLElement ? press.currentTarget : null;
   // A page the press brings up takes the keyboard once the press is over,
   // as a click or as the drag it becomes, which holds pages off for itself.
   const letGoOfKeyboard = holdKeyboardFromPages();
@@ -535,7 +573,11 @@ export function pressToDrag(
     stop();
     const started = begin();
     if (started) {
-      startPointerDrag(started.held, started.grab, move, from);
+      startPointerDrag(started.held, started.grab, move, {
+        at,
+        from,
+        pressed,
+      });
     }
     letGoOfKeyboard();
   };
@@ -583,8 +625,9 @@ function startPointerDrag(
   held: WindowHeld,
   grab: Point,
   event: PointerEvent,
-  from: Point,
+  press: { at: number; from: Point; pressed: HTMLElement | null },
 ) {
+  const { from } = press;
   if (session) {
     end(session);
   }
@@ -615,6 +658,14 @@ function startPointerDrag(
     }
     dragPoint.x = up.clientX;
     dragPoint.y = up.clientY;
+    // Let go where it started, it was a click that slipped: nothing lands,
+    // and the click goes to what was pressed rather than to whatever the
+    // drag drew under the pointer.
+    if (isSlip(from, dragPoint, Date.now() - press.at)) {
+      swallowNextClick({ pressed: press.pressed, up });
+      cancel(current);
+      return;
+    }
     swallowNextClick();
     void release(current, up);
   };

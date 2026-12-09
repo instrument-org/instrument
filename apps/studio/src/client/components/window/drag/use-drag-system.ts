@@ -85,7 +85,12 @@ import {
   setCarrier,
   setLander,
 } from "./session";
-import { endTabInAir, ownLinkInAir, ownTabInAir } from "./content-drag";
+import {
+  endTabInAir,
+  isOwnLinkSlip,
+  ownLinkInAir,
+  ownTabInAir,
+} from "./content-drag";
 import {
   type ContentHeld,
   type DroppedFile,
@@ -993,6 +998,21 @@ export function useSystemDrags() {
       }
       point = { x: event.clientX, y: event.clientY };
       altKey = event.altKey;
+      // A link of this window's own still where its press slipped from is a
+      // click, which letting go there gives back (`isOwnLinkSlip`), so
+      // nothing under it takes it.
+      if (isOwnLinkSlip(point)) {
+        if (held) {
+          unheard.stop();
+          held = undefined;
+          endFromElsewhere("native");
+        }
+        event.stopPropagation();
+        if (event.dataTransfer) {
+          event.dataTransfer.dropEffect = "none";
+        }
+        return;
+      }
       if (!held) {
         held = begin(event);
       }
@@ -1046,6 +1066,12 @@ export function useSystemDrags() {
     };
     const drop = (event: DragEvent) => {
       if (!carries(event)) {
+        return;
+      }
+      if (isOwnLinkSlip({ x: event.clientX, y: event.clientY })) {
+        event.preventDefault();
+        event.stopPropagation();
+        end();
         return;
       }
       const was = held;

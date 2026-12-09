@@ -217,6 +217,46 @@ it("lets pages take the keyboard once a press ends as a click", () => {
   expect(keyboard.holds).toBe(0);
 });
 
+it.each([
+  { after: 100, isClick: true },
+  { after: 600, isClick: false },
+])(
+  "takes a drag let go near its press $after ms later as a click: $isClick",
+  async ({ after, isClick }) => {
+    const lands = vi.fn();
+    setLander(lands);
+    const pressed = document.createElement("button");
+    const clicked = vi.fn();
+    pressed.addEventListener("click", clicked);
+    document.body.append(pressed);
+    const now = vi.spyOn(Date, "now");
+    now.mockReturnValue(1000);
+    pressToDrag(
+      {
+        button: 0,
+        clientX: AT.x,
+        clientY: AT.y,
+        currentTarget: pressed,
+        isPrimary: true,
+      },
+      () => ({ grab: { x: 0, y: 0 }, held: HELD }),
+    );
+    pointer("pointermove", AT.x + 12);
+    expect(currentDrag()?.held.kind).toBe("tab");
+
+    now.mockReturnValue(1000 + after);
+    pointer("pointerup", AT.x + 12);
+    await afterTasks();
+    now.mockRestore();
+
+    expect(currentDrag()).toBeUndefined();
+    expect(clicked).toHaveBeenCalledTimes(isClick ? 1 : 0);
+    expect(lands).toHaveBeenCalledTimes(isClick ? 0 : 1);
+    pressed.remove();
+    setLander(undefined);
+  },
+);
+
 function Target({ target }: { target: DropTarget }) {
   useDropTarget(target);
   return null;

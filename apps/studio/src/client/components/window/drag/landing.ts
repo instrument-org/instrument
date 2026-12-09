@@ -10,6 +10,25 @@ import { clamp } from "radashi";
 export const START_PX = 8;
 
 /**
+ * How close to where it started a drag can be let go and still mean the
+ * click it slipped from: nothing lands, and the click goes to what was
+ * pressed. A press drifts this far in an ordinary click, and Blink starts a
+ * link's drag 3px from it, too soon to wait out; a file's drag waits for
+ * this distance before it starts (`useFileDrag`).
+ */
+export const SLIP_PX = 20;
+
+/** How soon a slip (`SLIP_PX`) is let go to be the click it slipped from, rather than a drag brought back. */
+const SLIP_MS = 500;
+
+/** Whether a drag let go at `to` after `elapsed` ms was a click that slipped (`SLIP_PX`). */
+export function isSlip(from: Point, to: Point, elapsed: number) {
+  return (
+    elapsed < SLIP_MS && Math.hypot(to.x - from.x, to.y - from.y) < SLIP_PX
+  );
+}
+
+/**
  * How far from where it was pressed a link held by the pointer goes before
  * a page's middle opens it as a new tab: a press that wanders back, or a
  * short wiggle off a menu standing over a page, lands nothing.

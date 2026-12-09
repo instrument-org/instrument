@@ -1,5 +1,6 @@
 import { type FileDragProps, useFileDrag } from "@/client/hooks/use-file-drag";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { isSlip, type Point, SLIP_PX } from "./landing";
 import {
   type DragEvent,
   type PointerEvent as ReactPointerEvent,
@@ -31,12 +32,62 @@ export function contentOfAddress(url: string, title: string): Content {
   return { kind: "link", title, url };
 }
 
-/** The link this window's own drag carries while it is in the air, which the system's drag says only at the release. */
-let linkInAir: { title: string; url: string } | undefined;
+/**
+ * The link this window's own drag carries while it is in the air, which the
+ * system's drag says only at the release, with where and when it started
+ * and where over the window it was last (`isOwnLinkSlip`).
+ */
+let linkInAir:
+  | {
+      at: number;
+      from: Point;
+      last: Point | undefined;
+      source: HTMLElement | null;
+      title: string;
+      url: string;
+    }
+  | undefined;
+
+/**
+ * Whether this window's own link is over `point` close enough to where its
+ * drag started that letting go there would be a click that slipped rather
+ * than a drop: nothing takes it there.
+ */
+export function isOwnLinkSlip(point: Point) {
+  return (
+    linkInAir !== undefined &&
+    Math.hypot(point.x - linkInAir.from.x, point.y - linkInAir.from.y) < SLIP_PX
+  );
+}
+
+/** Follows this window's own link over the window, for `isOwnLinkSlip` at its end. */
+function followLink(event: globalThis.DragEvent) {
+  if (linkInAir) {
+    linkInAir.last =
+      event.type === "dragleave" && event.relatedTarget === null
+        ? undefined
+        : { x: event.clientX, y: event.clientY };
+  }
+}
+
+/**
+ * Ends this window's own link drag, which was the click it slipped from when
+ * it was let go quickly where it started: the click the drag took is given
+ * back to what was pressed.
+ */
+function endLinkDrag() {
+  const link = linkInAir;
+  linkInAir = undefined;
+  window.removeEventListener("dragover", followLink, { capture: true });
+  window.removeEventListener("dragleave", followLink, { capture: true });
+  if (link?.last && isSlip(link.from, link.last, Date.now() - link.at)) {
+    link.source?.click();
+  }
+}
 
 /** The link this window put in the system's drag, while it is in the air. */
-export function ownLinkInAir() {
-  return linkInAir;
+export function ownLinkInAir(): { title: string; url: string } | undefined {
+  return linkInAir && { title: linkInAir.title, url: linkInAir.url };
 }
 
 /**
@@ -145,7 +196,7 @@ export function useContentDrag(
     draggable: afterHold ? hold.isHeld : true,
     ...(afterHold ? { onPointerDown: hold.onPointerDown } : {}),
     onDragEnd: () => {
-      linkInAir = undefined;
+      endLinkDrag();
       endTabInAir();
     },
     onDragStart: (event: DragEvent) => {
@@ -175,7 +226,18 @@ function startLinkDrag(event: DragEvent, link: { title: string; url: string }) {
     transfer.setData(type, data);
   }
   transfer.effectAllowed = "copyLink";
-  linkInAir = { title: link.title, url: link.url };
+  const from = { x: event.clientX, y: event.clientY };
+  linkInAir = {
+    at: Date.now(),
+    from,
+    last: from,
+    source:
+      event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
+    title: link.title,
+    url: link.url,
+  };
+  window.addEventListener("dragover", followLink, { capture: true });
+  window.addEventListener("dragleave", followLink, { capture: true });
   const picture = linkPicture(link);
   transfer.setDragImage(picture, LINK_PICTURE_AT.x, LINK_PICTURE_AT.y);
   // The picture is taken as the drag starts, so it can go straight after.

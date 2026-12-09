@@ -54,8 +54,8 @@ export const SETTING_ANSWERS = {
   "dictation-language": "dictation-language",
   "dictation-microphone": "dictation-microphone",
   "dictation-sounds": "dictation-sounds",
-  // The row's other switch, send-error-reports, is read only.
-  "diagnostic-log": "offer-feedback",
+  "count-active-users": READ_ONLY,
+  "diagnostic-log": NO_SWITCH,
   "grok-account": SIGN_IN,
   "instrument-folder": {
     not: "moves where every chat, project and memory is stored, which is the person’s",
@@ -70,12 +70,14 @@ export const SETTING_ANSWERS = {
     not: "the computer’s permission, which only the person can give",
   },
   notifications: "notifications",
+  "offer-feedback": "offer-feedback",
   "open-source": NO_SWITCH,
   plan: SIGN_IN,
   "release-channel": DEVELOPER,
   "reset-permissions": PERMISSION,
   "search-engine": "search-engine",
   "secure-storage": NO_SWITCH,
+  "send-error-reports": READ_ONLY,
   "send-feedback": {
     not: "a chat offers to send a problem itself, and sends it only with the person’s yes",
   },

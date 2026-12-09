@@ -10,39 +10,90 @@ import { Button } from "@/client/components/ui/button";
 import { Switch } from "@/client/components/ui/switch";
 import { Card } from "@/client/components/ui/card";
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/client/components/ui/collapsible";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/client/components/ui/dialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/client/components/ui/tooltip";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react/ArrowElbowDownLeft";
 import { ArrowsHorizontalIcon } from "@phosphor-icons/react/ArrowsHorizontal";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "@/client/lib/toast";
 import { SettingsSection } from "@/client/components/settings/general-section";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 
-/** Telling the team what went wrong: sending feedback, what is sent without asking, and the log a report includes. */
+/**
+ * Telling the team what went wrong: sending feedback, what is sent without
+ * asking, the log a report includes, and whether this copy is counted among
+ * those in use.
+ */
 export function SupportSection() {
   return (
     <div className="space-y-4">
       <h3 className="text-base font-semibold">Support</h3>
       <SendFeedback />
       <SettingsSection title="Problem reports">
+        <Card className="gap-0 divide-y divide-border p-0">
+          <AutomaticErrorReports />
+          <FeedbackOffers />
+        </Card>
         <DiagnosticLog />
       </SettingsSection>
+      <SettingsSection title="Usage">
+        <Card className="gap-0 p-0">
+          <ActiveUsersCount />
+        </Card>
+      </SettingsSection>
+    </div>
+  );
+}
+
+/** One row of a card: what it is on the left, its control on the right. */
+function Row({
+  anchor,
+  children,
+  end,
+  line,
+  title,
+  top = false,
+}: {
+  /** Where a search's jump lands, `settingAnchor`'s marks. */
+  anchor: ReturnType<typeof settingAnchor>;
+  /** Shown under the line, such as a disclosure. */
+  children?: ReactNode;
+  end: ReactNode;
+  line: string;
+  title: string;
+  /** Lines the control up with the title, for a row taller than its line. */
+  top?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex justify-between gap-4 p-4",
+        top ? "items-start" : "items-center",
+      )}
+      {...anchor}
+    >
+      <div className="min-w-0 space-y-1">
+        <div className="text-sm font-medium">{title}</div>
+        <p className="text-xs text-muted-foreground">{line}</p>
+        {children}
+      </div>
+      <div className="shrink-0">{end}</div>
     </div>
   );
 }
@@ -58,10 +109,9 @@ function SendFeedback() {
           <ChatTeardropTextIcon className="size-5" weight="fill" />
         </span>
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-sm font-medium">Something isn&apos;t working?</p>
+          <p className="text-sm font-medium">Something isn’t working?</p>
           <p className="text-xs text-muted-foreground">
-            Tell the {APP_NAME} team what happened, and they&apos;ll look into
-            it.
+            Tell the {APP_NAME} team what happened, and they’ll look into it.
           </p>
         </div>
         <Button
@@ -163,17 +213,10 @@ function DiagnosticLog() {
   );
 
   return (
-    <Card className="p-4">
-      <div className="space-y-3" {...settingAnchor("diagnostic-log")}>
-        <div className="space-y-1">
-          <div className="text-sm font-medium">Diagnostic log</div>
-          <p className="text-xs text-muted-foreground">
-            {APP_NAME} keeps a private log on this computer. Problem reports
-            include its last lines, which can name your files, so you can read
-            them before you send one.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <Card className="gap-0 p-0">
+      <Row
+        anchor={settingAnchor("diagnostic-log")}
+        end={
           <Button
             onClick={() => {
               setViewerOpen(true);
@@ -183,16 +226,10 @@ function DiagnosticLog() {
           >
             View log
           </Button>
-          <DownloadLogButton
-            disabled={saveLogMutation.isPending}
-            onDownload={() => {
-              saveLogMutation.mutate();
-            }}
-          />
-        </div>
-        <AutomaticErrorReports />
-        <FeedbackOffers />
-      </div>
+        }
+        line={`${APP_NAME} keeps a private log on this computer. Problem reports include its last lines, which can name your files, so you can read them before you send one.`}
+        title="Diagnostic log"
+      />
 
       <Dialog onOpenChange={setViewerOpen} open={viewerOpen}>
         {/*
@@ -310,24 +347,21 @@ function AutomaticErrorReports() {
     }),
   );
   return (
-    <label className="flex items-start justify-between gap-4 border-t border-border pt-3">
-      <span className="space-y-1">
-        <span className="block text-sm font-medium">
-          Send error reports automatically
-        </span>
-        <span className="block text-xs text-muted-foreground">
-          When {APP_NAME} crashes or runs into an error, it sends a report
-          without asking. Chats are never sent automatically.
-        </span>
-      </span>
-      <Switch
-        checked={preferences?.sendErrorReportsAutomatically === true}
-        disabled={setSendAutomatically.isPending}
-        onCheckedChange={(enabled) => {
-          setSendAutomatically.mutate({ enabled });
-        }}
-      />
-    </label>
+    <Row
+      anchor={settingAnchor("send-error-reports")}
+      end={
+        <Switch
+          aria-label="Send error reports automatically"
+          checked={preferences?.sendErrorReportsAutomatically === true}
+          disabled={setSendAutomatically.isPending}
+          onCheckedChange={(enabled) => {
+            setSendAutomatically.mutate({ enabled });
+          }}
+        />
+      }
+      line={`When ${APP_NAME} crashes or runs into an error, it sends a report without asking. Chats are never sent automatically.`}
+      title="Send error reports automatically"
+    />
   );
 }
 
@@ -347,55 +381,85 @@ function FeedbackOffers() {
     }),
   );
   return (
-    <label className="flex items-start justify-between gap-4 border-t border-border pt-3">
-      <span className="space-y-1">
-        <span className="block text-sm font-medium">Ask for feedback</span>
-        <span className="block text-xs text-muted-foreground">
-          Now and then, {APP_NAME} asks how a chat went, and it can offer to
-          send the {APP_NAME} team what happened when something breaks. Nothing
-          is sent unless you say so.
-        </span>
-      </span>
-      <Switch
-        checked={preferences?.offerFeedback !== false}
-        disabled={setOfferFeedback.isPending}
-        onCheckedChange={(enabled) => {
-          setOfferFeedback.mutate({ enabled });
-        }}
-      />
-    </label>
+    <Row
+      anchor={settingAnchor("offer-feedback")}
+      end={
+        <Switch
+          aria-label="Ask for feedback"
+          checked={preferences?.offerFeedback !== false}
+          disabled={setOfferFeedback.isPending}
+          onCheckedChange={(enabled) => {
+            setOfferFeedback.mutate({ enabled });
+          }}
+        />
+      }
+      line={`Now and then, ${APP_NAME} asks how a chat went, and it can offer to send the ${APP_NAME} team what happened when something breaks. Nothing is sent unless you say so.`}
+      title="Ask for feedback"
+    />
   );
 }
 
 /**
- * Icon only, in both the card and the viewer.
- *
- * The action needs no label: a download glyph says it, and the words for it
- * ("save a copy", "export") each read as something slightly different from what
- * happens. The tooltip carries the name for anyone who wants one.
+ * Whether the day's first notices check counts this copy among those in use
+ * (`usageParams` in `notices.ts`). How it works opens in place, saying what
+ * the count includes and what it leaves out.
  */
-function DownloadLogButton({
-  disabled,
-  onDownload,
-}: {
-  disabled: boolean;
-  onDownload: () => void;
-}) {
+function ActiveUsersCount() {
+  const [howOpen, setHowOpen] = useState(false);
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const setCountActiveUsers = useMutation(
+    rpcClient.preferences.setCountActiveUsers.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change that setting", { cause: error });
+      },
+    }),
+  );
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          aria-label="Download log"
-          disabled={disabled}
-          onClick={onDownload}
-          size="icon-sm"
-          variant="ghost"
-        >
-          <DownloadSimpleIcon />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>Download log</TooltipContent>
-    </Tooltip>
+    <Row
+      anchor={settingAnchor("count-active-users")}
+      end={
+        <Switch
+          aria-label="Help count active users"
+          checked={preferences?.countActiveUsers !== false}
+          disabled={setCountActiveUsers.isPending}
+          onCheckedChange={(enabled) => {
+            setCountActiveUsers.mutate({ enabled });
+          }}
+        />
+      }
+      line={`Lets the ${APP_NAME} team see how many people use ${APP_NAME}.`}
+      title="Help count active users"
+      top={howOpen}
+    >
+      <Collapsible onOpenChange={setHowOpen} open={howOpen}>
+        <CollapsibleTrigger className="group flex items-center gap-1 pt-1 text-xs font-medium text-muted-foreground">
+          <CaretRightIcon className="size-3 transition-transform group-data-[state=open]:rotate-90" />
+          How it works
+        </CollapsibleTrigger>
+        <CollapsibleContent className="pt-1">
+          <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+            <li>
+              Once a day, {APP_NAME} adds one to a count of the copies in use.
+            </li>
+            <li>
+              It counts once a day, once a week and once a month, however much
+              you use {APP_NAME}.
+            </li>
+            <li>
+              It includes {APP_NAME}’s version, whether you’re on Mac, Windows
+              or Linux, the month you installed it, and whether you’re signed
+              in.
+            </li>
+            <li>
+              It doesn’t include your chats, files, anything you type, or
+              anything that identifies you. Your IP address isn’t kept with it.
+            </li>
+          </ul>
+        </CollapsibleContent>
+      </Collapsible>
+    </Row>
   );
 }
 

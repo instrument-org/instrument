@@ -21,6 +21,7 @@ const { env, prefs, sandbox, userData, workspace } = vi.hoisted(() => ({
   workspace: { defaultModelURI: undefined as string | undefined },
   sandbox: { browser: false, off: undefined as string | undefined },
   prefs: {
+    countActiveUsers: true,
     releaseChannel: undefined as string | undefined,
     runAnyway: false,
   },
@@ -49,7 +50,9 @@ vi.mock("@/electron-main/stores/machine/preferences", () => ({
     get: (key: string) =>
       key === "runProgramsWithoutSandbox"
         ? prefs.runAnyway
-        : prefs.releaseChannel,
+        : key === "countActiveUsers"
+          ? prefs.countActiveUsers
+          : prefs.releaseChannel,
   }),
 }));
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
@@ -107,6 +110,7 @@ describe("notices", () => {
     userData.dir = fs.mkdtempSync(path.join(os.tmpdir(), "notices-"));
     env.version = "2.0.0-beta.58";
     prefs.releaseChannel = undefined;
+    prefs.countActiveUsers = true;
     workspace.defaultModelURI = undefined;
     prefs.runAnyway = false;
     sandbox.off = undefined;
@@ -215,6 +219,21 @@ describe("notices", () => {
 
       expect(usage(1)).not.toHaveProperty("new");
       expect(usage(1)).toMatchObject({ daily: "1" });
+    });
+
+    it("leaves the flags out while switched off, and counts the next day once back on", async () => {
+      prefs.countActiveUsers = false;
+      const notices = await load();
+      at("2026-12-02T09:00:00Z");
+      answer([]);
+      await notices.fetchNotices();
+      prefs.countActiveUsers = true;
+      at("2026-12-03T09:00:00Z");
+      answer([]);
+      await notices.fetchNotices();
+
+      expect(usage(0)).toEqual({});
+      expect(usage(1)).toMatchObject({ daily: "1", monthly: "1", weekly: "1" });
     });
 
     it("flags the day again after a check that failed", async () => {

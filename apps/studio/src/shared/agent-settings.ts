@@ -95,7 +95,6 @@ export const AGENT_SETTINGS = {
   "offer-feedback": {
     changeable: true,
     detail: `${APP_NAME} now and then asks how a chat went, and a chat may offer to send a problem to the team. Nothing is sent without the user's yes.`,
-    row: "diagnostic-log",
     title: "Ask for feedback",
   },
   "keep-history": {
@@ -111,8 +110,12 @@ export const AGENT_SETTINGS = {
   "send-error-reports": {
     changeable: false,
     detail: "Crash and error reports are sent without asking. Chats never are.",
-    row: "diagnostic-log",
     title: "Send error reports automatically",
+  },
+  "count-active-users": {
+    changeable: false,
+    detail: `Once a day, ${APP_NAME} adds one to the ${APP_NAME} team's count of copies in use, with its version, system, install month and whether the user is signed in. No chats, files, typing or anything that identifies the user.`,
+    title: "Help count active users",
   },
 } as const satisfies Record<
   string,

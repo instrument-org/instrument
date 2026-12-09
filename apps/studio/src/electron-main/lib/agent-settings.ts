@@ -239,6 +239,9 @@ const ACCESS: Record<AgentSettingId, Access> = {
       );
     },
   },
+  "count-active-users": onOff(() =>
+    getMachinePreferences().get("countActiveUsers"),
+  ),
   "send-error-reports": onOff(() =>
     getMachinePreferences().get("sendErrorReportsAutomatically"),
   ),

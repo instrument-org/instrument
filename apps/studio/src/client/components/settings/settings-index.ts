@@ -162,6 +162,24 @@ export const SETTINGS_INDEX = [
     title: "Diagnostic log",
   },
   {
+    detail: "Send crash and error reports without asking. Chats never are.",
+    id: "send-error-reports",
+    tab: "Support",
+    title: "Send error reports automatically",
+  },
+  {
+    detail: `${APP_NAME} asks how a chat went, and offers to report a problem.`,
+    id: "offer-feedback",
+    tab: "Support",
+    title: "Ask for feedback",
+  },
+  {
+    detail: `A daily count of the copies of ${APP_NAME} in use, without anything that identifies you.`,
+    id: "count-active-users",
+    tab: "Support",
+    title: "Help count active users",
+  },
+  {
     detail: "Your free trial or subscription, and changing your plan",
     id: "plan",
     tab: "Account",
@@ -427,7 +445,7 @@ export const SETTINGS_PAGES: Record<
       "Where your Instrument folder is, how this computer’s chats sync with it, and chats in it that can’t be opened.",
   },
   Support: {
-    detail: `Sending feedback, what ${APP_NAME} sends when something goes wrong, and the diagnostic log.`,
+    detail: `Sending feedback, what ${APP_NAME} sends when something goes wrong, the diagnostic log, and the count of active users.`,
   },
   About: {
     detail: `Which version of ${APP_NAME} you have, updates, the source, and third-party licenses.`,

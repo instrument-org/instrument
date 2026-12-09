@@ -18,7 +18,8 @@ import { MACHINE_PREFERENCES_NAME } from "./names";
 
 /**
  * What a person chose for this computer, whichever workspace is open: which
- * builds it updates to, whether error reports are sent without asking, what
+ * builds it updates to, whether error reports are sent without asking and
+ * whether it is counted among the copies in use, what
  * the Files sidebar lists under Favorites, whose paths are this computer's, which platform API
  * server it talks to, and the microphone, language and sounds dictation uses.
  * Per-workspace choices are in `workspace/preferences.ts`.
@@ -44,6 +45,11 @@ export const MachinePreferencesSchema = z.object({
   // Whether the agent may offer, on a card in a chat, to send the team a
   // problem it found in the app. Turned off from that card or in Settings.
   offerFeedback: z.boolean().catch(true).default(true),
+  // Set in Settings › Support. Off, the notices check leaves out the day's
+  // usage flags, so this copy isn't counted among those in use. Each copy
+  // installed is counted once, so it is this computer's, whichever workspace
+  // is open.
+  countActiveUsers: z.boolean().catch(true).default(true),
   // Set in Settings › Permissions where no sandbox can hold the programs the
   // agent runs: they run anyway, reaching any file the person can. Off, they
   // don't run. A choice about this computer, so it never travels with a

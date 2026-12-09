@@ -164,13 +164,19 @@ export function fetchNotices(): Promise<void> {
     url.searchParams.set("channel", currentChannel());
     const today = new Date().toISOString().slice(0, 10);
     const testSource = noticesTestSource();
+    // Switched off in Settings › Support, the check still runs for its
+    // notices but adds no flags and leaves the counted day where it was.
+    const counting =
+      !testSource && getMachinePreferences().get("countActiveUsers");
     const params = testSource
       ? { test_source: testSource }
-      : usageParams(store.store, today);
+      : counting
+        ? usageParams(store.store, today)
+        : {};
     for (const [name, value] of Object.entries(params)) {
       url.searchParams.set(name, value);
     }
-    const counted = testSource ? {} : { countedDay: today };
+    const counted = counting ? { countedDay: today } : {};
     try {
       const response = await fetch(url, {
         headers: {

@@ -95,9 +95,12 @@ Where your Instrument folder is, how this computer’s chats sync with it, and c
 
 ### Support (`support`)
 
-Sending feedback, what Instrument sends when something goes wrong, and the diagnostic log.
+Sending feedback, what Instrument sends when something goes wrong, the diagnostic log, and the count of active users.
 
 - **Diagnostic log** (`diagnostic-log`): A log on this computer to send with a problem report. On it: View log (`view-log`).
+- **Send error reports automatically** (`send-error-reports`): Send crash and error reports without asking. Chats never are.
+- **Ask for feedback** (`offer-feedback`): Instrument asks how a chat went, and offers to report a problem. You can change it.
+- **Help count active users** (`count-active-users`): A daily count of the copies of Instrument in use, without anything that identifies you.
 - **Send feedback** (`send-feedback`): Tell the Instrument team about something that isn’t working.
 
 ### About (`about`)

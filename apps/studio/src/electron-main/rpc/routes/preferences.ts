@@ -239,6 +239,13 @@ const setDeveloperMode = base
     preferencesStore.set("developerMode", input.enabled);
   });
 
+/** Whether the notices check counts this copy among those in use. */
+const setCountActiveUsers = base
+  .input(z.object({ enabled: z.boolean() }))
+  .handler(({ input }) => {
+    getMachinePreferences().set("countActiveUsers", input.enabled);
+  });
+
 /** Turned back on, the update already found starts downloading. */
 const setDownloadUpdatesAutomatically = base
   .input(z.object({ on: z.boolean() }))
@@ -402,6 +409,7 @@ export const preferences = {
   setAppIconBounce,
   setBlockAds,
   setBlockAdsOnSite,
+  setCountActiveUsers,
   setRunProgramsWithoutSandbox,
   setDefaultModelURI,
   setDeveloperMode,

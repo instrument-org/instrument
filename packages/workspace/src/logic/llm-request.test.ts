@@ -2140,6 +2140,41 @@ describe("llmRequestLogic", () => {
     `);
   });
 
+  it("starts a new text part after a search xAI runs inside one text block", async () => {
+    const { messages } = await createAndRunTestMachine({
+      chunks: [
+        { id: "t", type: "text-start" },
+        { delta: "Looking it up.", id: "t", type: "text-delta" },
+        { id: "ws_1", toolName: "web_search", type: "tool-input-start" },
+        { id: "ws_1", type: "tool-input-end" },
+        {
+          input: "{}",
+          providerExecuted: true,
+          toolCallId: "ws_1",
+          toolName: "web_search",
+          type: "tool-call",
+        },
+        {
+          result: {},
+          toolCallId: "ws_1",
+          toolName: "web_search",
+          type: "tool-result",
+        },
+        { delta: "Found it.", id: "t", type: "text-delta" },
+        { id: "t", type: "text-end" },
+      ],
+      modelProvider: "grok-account",
+    });
+
+    expect(
+      messages
+        .at(-1)
+        ?.parts.flatMap((part) =>
+          part.type === "text" ? [`${part.state} ${part.text}`] : [],
+        ),
+    ).toEqual(["done Looking it up.", "done Found it."]);
+  });
+
   it("refuses a Grok model's call to a tool that does not exist, rather than taking it for a search", async () => {
     const { messages } = await createAndRunTestMachine({
       chunks: [

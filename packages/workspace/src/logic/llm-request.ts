@@ -413,6 +413,44 @@ export const llmRequestLogic = fromPromise<
   signal.addEventListener("abort", abortListener);
 
   let currentTextPart: SessionMessagePart.TextPart | undefined;
+  // xAI keeps one text block open across the searches it runs itself, and
+  // closes every block only when the step finishes. Words before a search and
+  // after it are separate paragraphs the model wrote, streamed back to back
+  // with nothing between them, so a search ends the text part and the words
+  // after it start another.
+  let isTextCutBySearch = false;
+  const startTextPart = (
+    providerMetadata: SessionMessagePart.TextPart["providerMetadata"],
+  ): SessionMessagePart.TextPart => ({
+    metadata: {
+      createdAt: getCurrentDate(),
+      id: StoreId.newPartId(),
+      messageId: assistantMessage.id,
+      sessionId: input.sessionId,
+    },
+    ...(providerMetadata !== undefined && { providerMetadata }),
+    state: "streaming",
+    text: "",
+    type: "text",
+  });
+  const endTextPart = async (
+    providerMetadata?: SessionMessagePart.TextPart["providerMetadata"],
+  ) => {
+    if (currentTextPart && currentTextPart.text.length > 0) {
+      const updatedPart: SessionMessagePart.TextPart = {
+        ...currentTextPart,
+        metadata: {
+          ...currentTextPart.metadata,
+          endedAt: getCurrentDate(),
+        },
+        ...(providerMetadata !== undefined && { providerMetadata }),
+        state: "done",
+        text: currentTextPart.text.trimEnd(),
+      };
+      await writes.savePart(updatedPart);
+    }
+    currentTextPart = undefined;
+  };
   const reasoningMap: Record<string, SessionMessagePart.ReasoningPart> = {};
   let msToFirstChunk: number | undefined;
   let msToFinish: number | undefined;
@@ -560,6 +598,10 @@ export const llmRequestLogic = fromPromise<
         repliedWithContent = true;
       }
       if (isNativeSearchPart(part, request.ownToolNames, nativeCallIds)) {
+        if (currentTextPart) {
+          await endTextPart();
+          isTextCutBySearch = true;
+        }
         continue;
       }
       // A search Claude Code ran itself is recorded as one of ours, so it
@@ -788,6 +830,10 @@ export const llmRequestLogic = fromPromise<
           break;
         }
         case "text-delta": {
+          if (!currentTextPart && isTextCutBySearch) {
+            currentTextPart = startTextPart(part.providerMetadata);
+            isTextCutBySearch = false;
+          }
           if (currentTextPart) {
             const textPart = currentTextPart;
             textPart.text += part.text;
@@ -802,39 +848,13 @@ export const llmRequestLogic = fromPromise<
           break;
         }
         case "text-end": {
-          if (currentTextPart && currentTextPart.text.length > 0) {
-            const updatedPart: SessionMessagePart.TextPart = {
-              ...currentTextPart,
-              metadata: {
-                ...currentTextPart.metadata,
-                endedAt: getCurrentDate(),
-              },
-              ...(part.providerMetadata !== undefined && {
-                providerMetadata: part.providerMetadata,
-              }),
-              state: "done",
-              text: currentTextPart.text.trimEnd(),
-            };
-            await writes.savePart(updatedPart);
-          }
-          currentTextPart = undefined;
+          await endTextPart(part.providerMetadata);
+          isTextCutBySearch = false;
           break;
         }
         case "text-start": {
-          currentTextPart = {
-            metadata: {
-              createdAt: getCurrentDate(),
-              id: StoreId.newPartId(),
-              messageId: assistantMessage.id,
-              sessionId: input.sessionId,
-            },
-            ...(part.providerMetadata !== undefined && {
-              providerMetadata: part.providerMetadata,
-            }),
-            state: "streaming",
-            text: "",
-            type: "text",
-          };
+          currentTextPart = startTextPart(part.providerMetadata);
+          isTextCutBySearch = false;
           break;
         }
         case "steering-message": {

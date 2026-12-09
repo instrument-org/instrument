@@ -631,7 +631,9 @@ function GroupSides({
     // Where its place is going. A side opening starts growing on the
     // click's own frame, as an empty card: what it shows is put up once
     // it has landed, so nothing heavy holds the motion back or takes its
-    // frames.
+    // frames. A web page is the exception (`showsPage`): its card is a
+    // toolbar over a guest laid out once at the width it lands at and cut
+    // to the place, so it slides in whole and loads on the way.
     let to: SidePlace;
     if (each === undefined || each.leaving) {
       to = { flexBasis: "0px", flexGrow: 0 };
@@ -763,7 +765,9 @@ function GroupSides({
               opensFrom={each.at === 0 ? "start" : "end"}
               to={to}
             >
-              {each.leaving || each.side === undefined || isEntering ? (
+              {each.leaving ||
+              each.side === undefined ||
+              (isEntering && !showsPage(each.side)) ? (
                 <div
                   className={cn("h-full shrink-0", WINDOW_CARD)}
                   data-side-empty=""
@@ -780,7 +784,9 @@ function GroupSides({
                   place={`${group}:${each.at}:${isTwo ? growOf(each.at) : 1}`}
                   side={each.side}
                   sideIndex={each.at}
-                  style={SIDE_FILLS_PLACE}
+                  style={
+                    isEntering ? { flexShrink: 0, width } : SIDE_FILLS_PLACE
+                  }
                 />
               )}
             </SideMotion>
@@ -885,6 +891,14 @@ function GroupSides({
         )}
     </div>
   );
+}
+
+/**
+ * Whether a side's tab up is a web page, which is cheap enough to mount on
+ * the click (a toolbar and a guest), where a file's editor or a chat is not.
+ */
+function showsPage(side: GroupSide) {
+  return side.tabs.find((tab) => tab.id === side.up)?.kind === "page";
 }
 
 /** A side's card fills its place, one object so the card is handed the same one each time. */

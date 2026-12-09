@@ -2144,30 +2144,59 @@ export class RecordsCopy implements DevicesCopy {
       if (kind.diverged === "merge") {
         await fs.promises.appendFile(local, Buffer.concat(missing));
       } else {
-        let at = this.#now();
-        const asideOf = (when: number) =>
-          path.posix.join(path.posix.dirname(file), asideName(name, when));
-        while (await exists(this.localPath(asideOf(at)))) {
-          at += 1;
+        // One set aside by an earlier try whose replace below failed (a
+        // sync service holding the file) is used again, so a replace
+        // refused pass after pass makes no more of them.
+        let aside = await this.#asideHolding(file, name, whole);
+        if (aside === undefined) {
+          let at = this.#now();
+          const asideOf = (when: number) =>
+            path.posix.join(path.posix.dirname(file), asideName(name, when));
+          while (await exists(this.localPath(asideOf(at)))) {
+            at += 1;
+          }
+          aside = asideOf(at);
+          await placeNew(
+            this.localPath(aside),
+            (temp) => fs.promises.writeFile(temp, whole),
+            this.#makeLocalDir,
+          );
         }
-        const aside = asideOf(at);
-        await placeNew(
-          this.localPath(aside),
-          (temp) => fs.promises.writeFile(temp, whole),
-          this.#makeLocalDir,
-        );
         const asideInFolder = this.folderPath(aside);
-        await this.#inFolder(asideInFolder, () =>
-          replaceFile(asideInFolder, whole),
-        );
-        this.#keep(aside, whole);
-        this.#tell(new Set([aside]));
+        const sent = this.#positions.get(aside);
+        if (sent?.size !== whole.length || sent.tail !== tailOf(whole)) {
+          await this.#inFolder(asideInFolder, () =>
+            replaceFile(asideInFolder, whole),
+          );
+          this.#keep(aside, whole);
+          this.#tell(new Set([aside]));
+        }
       }
     }
     const now = wholeLines((await readIfThere(local)) ?? new Uint8Array());
     const to = this.folderPath(file);
     await this.#inFolder(to, () => replaceFile(to, now));
     this.#keep(file, now);
+  }
+
+  /** The aside of a file of this device's (`#diverged`) in the local copy that holds `lines` and nothing else, if there is one. */
+  async #asideHolding(
+    file: string,
+    name: string,
+    lines: Uint8Array,
+  ): Promise<string | undefined> {
+    const prefix = asideName(name, 0).replace(/0\.jsonl$/, "");
+    const dir = path.dirname(this.localPath(file));
+    for (const each of (await namesIn(dir)) ?? []) {
+      if (
+        each.startsWith(prefix) &&
+        each.endsWith(".jsonl") &&
+        (await readIfThere(path.join(dir, each)))?.equals(lines)
+      ) {
+        return path.posix.join(path.posix.dirname(file), each);
+      }
+    }
+    return undefined;
   }
 
   /**

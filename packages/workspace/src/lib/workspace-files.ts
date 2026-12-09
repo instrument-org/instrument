@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { openOwnFileToRead } from "./own-file";
+import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 
 /**
  * The way to read the contents of a file under the workspace root.
@@ -176,6 +177,93 @@ export function readWithin<T>(
     timer = setTimeout(() => reject(late()), ms);
     read.then(resolve, reject);
   }).finally(() => clearTimeout(timer));
+}
+
+/**
+ * A file of the person's that is not on this computer to read at once: kept
+ * by name only by the service syncing its folder, which has been asked for
+ * its download, or not read within the time given.
+ */
+export class FileNotAtHand extends Error {}
+
+/**
+ * A file's text for a reader the person or the agent is waiting on, read
+ * where it is: refused with {@link FileNotAtHand} without a read when its
+ * contents are only in the cloud, after asking the service for them
+ * (`requestDownload`), and refused once `withinMs` pass otherwise. A read
+ * that outlasted its reader goes on, holding its thread, and until it ends
+ * the file is refused at once rather than waited on again.
+ */
+export async function readTextPromptly(
+  file: string,
+  withinMs: number,
+): Promise<string> {
+  const late = () =>
+    new FileNotAtHand(`${file} did not read within ${withinMs} ms`);
+  if (lateReads.has(file)) {
+    throw late();
+  }
+  const started = Date.now();
+  let stats: fs.Stats;
+  try {
+    stats = await readWithin(fs.promises.stat(file), withinMs, late);
+  } catch (error) {
+    // Before macOS 14, iCloud Drive evicts a file by replacing it with a placeholder.
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ENOENT" &&
+      (await fs.promises.stat(placeholderOf(file)).catch(() => undefined))
+    ) {
+      askForDownload(file);
+      throw new FileNotAtHand(`${file} is kept in the cloud only`);
+    }
+    throw error;
+  }
+  if (keptByNameOnly(stats)) {
+    askForDownload(file);
+    throw new FileNotAtHand(`${file} is kept in the cloud only`);
+  }
+  const reading = fs.promises.readFile(file, "utf8");
+  try {
+    return await readWithin(
+      reading,
+      Math.max(0, withinMs - (Date.now() - started)),
+      late,
+    );
+  } catch (error) {
+    if (error instanceof FileNotAtHand) {
+      lateReads.add(file);
+      void reading.catch(() => undefined).finally(() => lateReads.delete(file));
+    }
+    throw error;
+  }
+}
+
+/** Files whose read outlasted `readTextPromptly`'s reader and has not ended. */
+const lateReads = new Set<string>();
+
+/** How long after asking for a file's download it is asked for again. */
+const ASK_AGAIN_MS = 60_000;
+
+/** When each file's download was last asked for. */
+const askedAt = new Map<string, number>();
+
+/** Asks the service syncing the workspace for a file kept by name only, at most once a minute. */
+function askForDownload(file: string): void {
+  const requestDownload = hasWorkspaceConfig()
+    ? getWorkspaceConfig().requestDownload
+    : undefined;
+  const now = Date.now();
+  const last = askedAt.get(file);
+  if (!requestDownload || (last !== undefined && now - last < ASK_AGAIN_MS)) {
+    return;
+  }
+  askedAt.set(file, now);
+  requestDownload(file).catch((error: unknown) => {
+    askedAt.delete(file);
+    getWorkspaceConfig().captureException(error);
+  });
 }
 
 /** The whole file as text. */

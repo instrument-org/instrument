@@ -12,7 +12,7 @@ import { getAppCatalog } from "./apps/catalog";
 import { listProjects } from "./chat/projects";
 import { listApps } from "./apps/store";
 import { chatFilePathFromHref, isChatFileHref } from "./chat-file-href";
-import { memoryDir, readMemory } from "./memory/store";
+import { MemoryNotAtHand, memoryDir, readMemory } from "./memory/store";
 import { linkTargetsIn } from "./link-targets";
 import { filesNamedIn } from "./parse-files-block";
 import { resolveChat } from "./record-folders";
@@ -219,7 +219,13 @@ async function missingThing({
       return resolveChat(name) ? undefined : "no chat by that id";
     }
     case "memory": {
-      return (await readMemory(memoryDir(), name))
+      // A memory not on this computer to read yet is still there.
+      return (await readMemory(memoryDir(), name).catch((error: unknown) => {
+        if (error instanceof MemoryNotAtHand) {
+          return true;
+        }
+        throw error;
+      }))
         ? undefined
         : "no memory by that name";
     }

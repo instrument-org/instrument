@@ -84,6 +84,18 @@ export function recordsCopierLauncherPath(): string | undefined {
 }
 
 /**
+ * Asks the service syncing a folder to download a file it keeps by name
+ * only, without reading it, through the records copier's launcher
+ * (`download`); nothing where this build carries none.
+ */
+export async function requestDownload(file: string): Promise<void> {
+  const launcher = recordsCopierLauncherPath();
+  if (launcher) {
+    await execFileAsync(launcher, ["download", file]);
+  }
+}
+
+/**
  * The launcher every native command starts through under Seatbelt
  * (`native/mac-helper/seatbelt`), when this build carries it.
  */

@@ -1,16 +1,20 @@
+import { Dirent } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
+import { stuckFile } from "../../test/helpers/stuck-file";
 import {
   forgetMemories,
   forgetMemory,
   putBackMemories,
   listMemories,
+  listMemoriesAtHand,
   memoryDigests,
+  MemoryNotAtHand,
   memoryHeadline,
   MemoryNameSchema,
   readMemory,
@@ -500,5 +504,98 @@ describe("memoryHeadline", () => {
     expect(
       memoryHeadline("You like the short answer first.\n\nThe reasons after."),
     ).toBe("You like the short answer first.");
+  });
+});
+
+describe("listMemoriesAtHand", () => {
+  it.skipIf(process.platform === "win32")(
+    "lists the others at once while one memory's file never reads, and refuses that one at once after",
+    async () => {
+      await fs.writeFile(path.join(dir, "roofer.md"), "Your roofer is Dave.\n");
+      const stuck = stuckFile(path.join(dir, "pacific-time.md"));
+      // The pipe plays the read; a file kept by name only lists as a file.
+      const { isFile } = Dirent.prototype;
+      vi.spyOn(Dirent.prototype, "isFile").mockImplementation(
+        function (this: Dirent) {
+          return this.name === "pacific-time.md" || isFile.call(this);
+        },
+      );
+      try {
+        const listed = await listMemoriesAtHand(dir, { withinMs: 50 });
+        expect(listed.memories.map((memory) => memory.name)).toEqual([
+          "roofer",
+        ]);
+        expect(listed.notAtHand).toEqual(["pacific-time"]);
+        // The read still under way is not waited on again.
+        const started = Date.now();
+        await expect(readMemory(dir, "pacific-time")).rejects.toThrow(
+          MemoryNotAtHand,
+        );
+        expect(Date.now() - started).toBeLessThan(50);
+      } finally {
+        vi.restoreAllMocks();
+        await stuck.releaseRead();
+      }
+    },
+  );
+
+  it("asks for a memory iCloud keeps as a placeholder without reading it", async () => {
+    await fs.writeFile(path.join(dir, "roofer.md"), "Your roofer is Dave.\n");
+    await fs.writeFile(path.join(dir, ".pacific-time.md.icloud"), "bplist00");
+    const config = getWorkspaceConfig();
+    const requestDownload = vi.fn(async () => undefined);
+    setWorkspaceConfig({ ...config, requestDownload });
+    try {
+      const listed = await listMemoriesAtHand(dir);
+      expect(listed.memories.map((memory) => memory.name)).toEqual(["roofer"]);
+      expect(listed.notAtHand).toEqual(["pacific-time"]);
+      expect(requestDownload).toHaveBeenCalledWith(
+        path.join(dir, "pacific-time.md"),
+      );
+    } finally {
+      setWorkspaceConfig(config);
+    }
+  });
+
+  it.runIf(process.platform === "darwin")(
+    "asks for a memory whose contents are only in the cloud without reading it",
+    async () => {
+      const file = path.join(dir, "pacific-time.md");
+      await fs.writeFile(file, "You are on Pacific time.\n");
+      const stat = fs.stat.bind(fs);
+      vi.spyOn(fs, "stat").mockImplementation(async (at, ...rest) => {
+        const stats = await stat(at, ...rest);
+        // What macOS says of a dataless file: contents, and no blocks on disk.
+        return at === file ? Object.assign(stats, { blocks: 0 }) : stats;
+      });
+      const readFile = vi.spyOn(fs, "readFile");
+      const config = getWorkspaceConfig();
+      const requestDownload = vi.fn(async () => undefined);
+      setWorkspaceConfig({ ...config, requestDownload });
+      try {
+        expect(await listMemoriesAtHand(dir)).toEqual({
+          memories: [],
+          notAtHand: ["pacific-time"],
+        });
+        expect(readFile).not.toHaveBeenCalled();
+        expect(requestDownload).toHaveBeenCalledWith(file);
+      } finally {
+        vi.restoreAllMocks();
+        setWorkspaceConfig(config);
+      }
+    },
+  );
+});
+
+describe("saveMemory over a file not on this computer yet", () => {
+  it("refuses rather than writing over what it holds", async () => {
+    await fs.writeFile(path.join(dir, ".pacific-time.md.icloud"), "bplist00");
+    await expect(
+      saveMemory(dir, {
+        name: "pacific-time",
+        text: "You are on Eastern time.",
+      }),
+    ).rejects.toThrow(MemoryNotAtHand);
+    await expect(fs.stat(path.join(dir, "pacific-time.md"))).rejects.toThrow();
   });
 });

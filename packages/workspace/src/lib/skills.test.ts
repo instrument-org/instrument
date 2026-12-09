@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SKILLS_FOLDER_NAME } from "../constants";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
+import { renderSkillCatalog } from "./skill-catalog";
 import {
   findBrokenSkills,
   findSkills,
@@ -665,6 +666,35 @@ describe("findBrokenSkills", () => {
       `);
     const found = await findSkills(sourcesIn(root));
     expect(found.map((skill) => skill.name)).toEqual(["works"]);
+  });
+});
+
+describe("a skill whose SKILL.md iCloud keeps in the cloud", () => {
+  it("lists it as not downloaded, without reading it, and not as broken", async () => {
+    const root = await tempDir("skills-evicted-");
+    const workspace = path.join(root, "workspace");
+    const skills = path.join(workspace, SKILLS_FOLDER_NAME);
+    await writePackageFile(
+      path.join(skills, "tidy-notes"),
+      ".SKILL.md.icloud",
+      "bplist00",
+    );
+
+    const found = await findSkills(sourcesIn(root));
+    expect(
+      found.map(({ id, notDownloaded }) => ({ id, notDownloaded })),
+    ).toEqual([{ id: "workspace:tidy-notes", notDownloaded: true }]);
+    expect(renderSkillCatalog(found).entries).toMatchInlineSnapshot(`
+      [
+        {
+          "description": "Not downloaded to this computer yet; loads once it is.",
+          "name": "workspace:tidy-notes",
+        },
+      ]
+    `);
+    expect(await findBrokenSkills(WorkspaceDirSchema.parse(workspace))).toEqual(
+      [],
+    );
   });
 });
 

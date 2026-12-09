@@ -111,6 +111,11 @@ const loadSkillCapability = defineCapability({
         }
 
         const skill = resolved.skill;
+        if (skill.notDownloaded) {
+          return executeError(
+            `Skill "${skill.name}" isn't downloaded to this computer yet. Try again shortly.`,
+          );
+        }
 
         const runtime = await getSkillRuntime(skill.skillDir, skill.name);
         if ("error" in runtime) {

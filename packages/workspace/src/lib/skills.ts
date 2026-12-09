@@ -24,8 +24,16 @@ import {
   type SkippedSkillFolder,
 } from "./guarded-skill-folders";
 import { macosGuardedRoot, watchMacosPrompt } from "./permissions/macos";
+import { FileNotAtHand, readTextPromptly } from "./workspace-files";
 
 export const FILE_LIST_LIMIT = 50;
+
+/**
+ * How long a skill's `SKILL.md` may take to read. A skills folder may be in
+ * one a cloud service syncs, which can keep the file by name only, and a
+ * chat's first turn and every `load_skill` read them all.
+ */
+const SKILL_READ_MS = 3000;
 
 /**
  * Hard ceiling on the SKILL.md body `load_skill` inlines, in characters.
@@ -79,6 +87,12 @@ export interface SkillInfo {
    */
   modelInvocable: boolean;
   name: string;
+  /**
+   * True when its `SKILL.md` is not on this computer to read yet: kept in
+   * the cloud only, and asked for, or slow to read. Such a skill is listed by
+   * its folder's name alone, and loads once the file reads.
+   */
+  notDownloaded?: boolean;
   /**
    * Human-friendly invocation alias. Equal to `name` unless another source
    * ships a namesake. Accepted by `load_skill` for compatibility, but never
@@ -593,7 +607,8 @@ async function dedupeIdenticalCopies(
   await Promise.all(
     skills.map(async (skill) => {
       const manifestKey = skillManifestKey(skill);
-      if (manifestKeys.get(manifestKey) === 1) {
+      // A package not downloaded yet is not read for its fingerprint.
+      if (manifestKeys.get(manifestKey) === 1 || skill.notDownloaded) {
         return;
       }
       const fingerprint = await getSkillPackageFingerprint(
@@ -677,8 +692,26 @@ async function findSkillsInDir(
 
     let raw: string;
     try {
-      raw = await fs.readFile(skillFile, "utf8");
+      raw = await readTextPromptly(skillFile, SKILL_READ_MS);
     } catch (error) {
+      if (error instanceof FileNotAtHand) {
+        skills.push({
+          aliases: [`${id}:${entry.name}`],
+          compatibility: undefined,
+          content: "",
+          description: "",
+          id: `${id}:${entry.name}`,
+          modelInvocable: true,
+          name: entry.name,
+          notDownloaded: true,
+          skillDir,
+          source,
+          sourceId: id,
+          title: entry.name,
+          userInvocable: true,
+        });
+        continue;
+      }
       await forgetRefusedFolder(skillDir, error);
       continue;
     }
@@ -743,9 +776,15 @@ export async function findBrokenSkills(
     }
     let raw: string;
     try {
-      raw = await fs.readFile(path.join(folder, "SKILL.md"), "utf8");
-    } catch {
-      broken.push({ folder, name: entry.name, problem: "no-skill-file" });
+      raw = await readTextPromptly(
+        path.join(folder, "SKILL.md"),
+        SKILL_READ_MS,
+      );
+    } catch (error) {
+      // One not on this computer to read yet may well be whole.
+      if (!(error instanceof FileNotAtHand)) {
+        broken.push({ folder, name: entry.name, problem: "no-skill-file" });
+      }
       continue;
     }
     const parsed = parseFrontmatter(raw);

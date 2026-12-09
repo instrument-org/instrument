@@ -18,10 +18,22 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
+import { stuckFile } from "../test/helpers/stuck-file";
 import { runTool } from "../test/helpers/run-tool";
 import { LoadSkill } from "./load-skill";
 
 vi.mock(import("../lib/skill-environments"));
+
+/** A shorter time limit on reads of `SKILL.md` while one is set, for a read that never returns. */
+const readLimit = vi.hoisted(() => ({ ms: 0 }));
+vi.mock(import("../lib/workspace-files"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    readTextPromptly: (file: string, withinMs: number) =>
+      actual.readTextPromptly(file, readLimit.ms || withinMs),
+  };
+});
 
 const model = createMockAIGatewayModel();
 
@@ -181,6 +193,30 @@ describe("LoadSkill", () => {
     expect(typeof LoadSkill.description).toBe("string");
     expect(LoadSkill.description).toContain("<available_skills>");
   });
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a skill whose SKILL.md never reads, saying it isn't downloaded yet",
+    async () => {
+      await createSkill({ name: "stuck-skill" });
+      const stuck = stuckFile(path.join(skillsDir, "stuck-skill", "SKILL.md"));
+      readLimit.ms = 50;
+      try {
+        const result = await runTool(LoadSkill, {
+          ...baseExecuteArgs(),
+          input: { explanation: "loading", name: "stuck-skill" },
+        });
+        expect(result._unsafeUnwrapErr()).toMatchInlineSnapshot(`
+          {
+            "message": "Skill "stuck-skill" isn't downloaded to this computer yet. Try again shortly.",
+            "type": "execute-error",
+          }
+        `);
+      } finally {
+        readLimit.ms = 0;
+        await stuck.releaseRead();
+      }
+    },
+  );
 
   it("lists the skills there are when no skill answers to the name", async () => {
     await createSkill({ name: "existing-skill" });

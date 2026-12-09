@@ -11,7 +11,12 @@ import { MEMORY_FOLDER_NAME } from "../../constants";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
 import { rewriteFileSync } from "../rewrite-file";
-import { readText, readWithin } from "../workspace-files";
+import {
+  FileNotAtHand,
+  nameBehindPlaceholder,
+  readTextPromptly,
+  readWithin,
+} from "../workspace-files";
 import { utcStamp } from "../utc-stamp";
 import { chatIdNamedBy, splitFrontMatter } from "@instrument-org/shared";
 
@@ -46,6 +51,25 @@ const FILE_EXTENSION = ".md";
 const MEMORY_NAME_MAX = 48;
 /** How much one memory may hold. A memory is a fact, not a document. */
 const MEMORY_TEXT_MAX = 2000;
+
+/**
+ * How long a memory's file may take to read. `Memory/` is the person's,
+ * where a cloud service may keep a file by name only, and a turn reads
+ * every memory before it runs.
+ */
+const MEMORY_READ_MS = 3000;
+
+/**
+ * A memory whose file is not on this computer to read at once: kept in the
+ * cloud only, and asked for, or slow to read.
+ */
+export class MemoryNotAtHand extends Error {
+  constructor(name: string) {
+    super(
+      `memory "${name}" isn't downloaded to this computer yet. Try again shortly.`,
+    );
+  }
+}
 
 export const MemoryNameSchema = z
   .string()
@@ -170,21 +194,55 @@ export async function forgetMemory(
  * in. Files that are not Markdown, and hidden ones, are not memories.
  */
 export async function listMemories(dir: AbsolutePath): Promise<Memory[]> {
+  return (await listMemoriesAtHand(dir)).memories;
+}
+
+/**
+ * Every memory whose file reads at once, newest first, and the names of the
+ * rest: files a cloud service keeps by name only, whose download is asked
+ * for and which no read waits on, and files not read within `withinMs`.
+ */
+export async function listMemoriesAtHand(
+  dir: AbsolutePath,
+  { withinMs = MEMORY_READ_MS }: { withinMs?: number } = {},
+): Promise<{ memories: Memory[]; notAtHand: string[] }> {
   let entries;
   try {
     entries = await fs.readdir(dir, { withFileTypes: true });
   } catch {
-    return [];
+    return { memories: [], notAtHand: [] };
   }
-  const records = await readMemoryRecords(dir);
-  const memories = await Promise.all(
-    entries
-      .filter((entry) => entry.isFile() && isMemoryFileName(entry.name))
-      .map((entry) => readMemoryFile(dir, entry.name, records)),
+  const fileNames = new Set(
+    entries.flatMap((entry) => {
+      if (!entry.isFile()) {
+        return [];
+      }
+      // Before macOS 14, iCloud Drive keeps an evicted file as a hidden placeholder.
+      const name = nameBehindPlaceholder(entry.name) ?? entry.name;
+      return isMemoryFileName(name) ? [name] : [];
+    }),
   );
-  return memories
-    .flatMap((memory) => (memory ? [memory] : []))
-    .sort((a, b) => b.at - a.at || a.name.localeCompare(b.name));
+  const records = await readMemoryRecords(dir);
+  const notAtHand: string[] = [];
+  const memories = await Promise.all(
+    [...fileNames].map((fileName) =>
+      readMemoryFile(dir, fileName, records, withinMs).catch(
+        (error: unknown) => {
+          if (!(error instanceof FileNotAtHand)) {
+            throw error;
+          }
+          notAtHand.push(fileName.slice(0, -FILE_EXTENSION.length));
+          return undefined;
+        },
+      ),
+    ),
+  );
+  return {
+    memories: memories
+      .flatMap((memory) => (memory ? [memory] : []))
+      .sort((a, b) => b.at - a.at || a.name.localeCompare(b.name)),
+    notAtHand: notAtHand.toSorted(),
+  };
 }
 
 /**
@@ -218,7 +276,8 @@ export function memoryHeadline(text: string): string {
 /**
  * One memory by name, or nothing when there is no such file. A name the
  * schema refuses is no memory either, before it reaches the path: the name
- * is joined onto the folder, and only a slug stays inside it.
+ * is joined onto the folder, and only a slug stays inside it. Throws
+ * {@link MemoryNotAtHand} for a file not on this computer to read at once.
  */
 export async function readMemory(
   dir: AbsolutePath,
@@ -227,11 +286,16 @@ export async function readMemory(
   if (!MemoryNameSchema.safeParse(name).success) {
     return undefined;
   }
-  return readMemoryFile(
-    dir,
-    `${name}${FILE_EXTENSION}`,
-    await readMemoryRecords(dir),
-  );
+  try {
+    return await readMemoryFile(
+      dir,
+      `${name}${FILE_EXTENSION}`,
+      await readMemoryRecords(dir),
+      MEMORY_READ_MS,
+    );
+  } catch (error) {
+    throw error instanceof FileNotAtHand ? new MemoryNotAtHand(name) : error;
+  }
 }
 
 /**
@@ -262,9 +326,13 @@ export async function saveMemory(
   // Built from the file as it is when written: front matter in it that this
   // build does not know, left by the person or another program, stays.
   let replaced = false;
-  // A cloud service may keep the file by name only: downloaded here, off the
-  // main thread, so the write below does not wait on it.
-  await readText(filePath).catch(() => undefined);
+  // A cloud service may keep the file by name only: the write below reads
+  // it on the main thread, so a file not read here at once is not written.
+  await readTextPromptly(filePath, MEMORY_READ_MS).catch((error: unknown) => {
+    if (error instanceof FileNotAtHand) {
+      throw new MemoryNotAtHand(parsedName);
+    }
+  });
   rewriteFileSync(filePath, (held) => {
     replaced = held !== undefined;
     return memoryFile({ body, others: othersIn(held) });
@@ -298,21 +366,25 @@ function isMemoryFileName(name: string): boolean {
  * names. A file with no record (one the person wrote, or renamed) is dated
  * by the file, unless front matter an earlier build wrote says otherwise,
  * which the launch takes into the store (`moveMemoryFrontMatterToStore`).
+ * Throws {@link FileNotAtHand} for a file not read within `withinMs`, or
+ * kept in the cloud only.
  */
 async function readMemoryFile(
   dir: AbsolutePath,
   fileName: string,
   records: ReadonlyMap<string, MemoryRecord>,
+  withinMs: number,
 ): Promise<Memory | undefined> {
   const filePath = path.join(dir, fileName);
   let raw: string;
   let modifiedAt: number;
   try {
-    [raw, modifiedAt] = await Promise.all([
-      fs.readFile(filePath, "utf8"),
-      fs.stat(filePath).then((stat) => stat.mtimeMs),
-    ]);
-  } catch {
+    raw = await readTextPromptly(filePath, withinMs);
+    modifiedAt = (await fs.stat(filePath)).mtimeMs;
+  } catch (error) {
+    if (error instanceof FileNotAtHand) {
+      throw error;
+    }
     return undefined;
   }
   const name = fileName.slice(0, -FILE_EXTENSION.length);
@@ -531,7 +603,7 @@ export async function moveMemoryFrontMatterToStore(
       if (!stat.isFile()) {
         continue;
       }
-      const raw = await fs.readFile(filePath, "utf8");
+      const raw = await readTextPromptly(filePath, MEMORY_READ_MS);
       const { front, text } = splitMemoryFile(raw);
       if (!front || !Object.keys(front).some((key) => isOwnKey(front, key))) {
         continue;

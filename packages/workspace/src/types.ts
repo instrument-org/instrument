@@ -687,6 +687,11 @@ export interface WorkspaceConfig {
    * folders outside every one the agent reaches.
    */
   tempFolders?: readonly AbsolutePath[];
+  /**
+   * Asks the service syncing a folder to download a file it keeps by name
+   * only, without reading it, and answers once asked. Absent, nothing asks.
+   */
+  requestDownload?: (file: string) => Promise<void>;
   trashItem: (path: AbsolutePath) => Promise<void>;
   /**
    * Moves a thing to the Trash where Undo can put it back, answering the id

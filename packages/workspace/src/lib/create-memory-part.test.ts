@@ -136,6 +136,26 @@ describe("createMemoryPart", () => {
     expect(await build()).toBeUndefined();
   });
 
+  // Alone, its going would read as memory emptied; beside another, as one forgotten.
+  it.each([[[]], [["address"]]])(
+    "stays quiet about a memory evicted to the cloud and downloaded again, beside %j",
+    async (others) => {
+      for (const name of others) {
+        await saveMemory(memoryDir(), { name, text: "Portland." });
+      }
+      await saveMemory(memoryDir(), { name: "roofer", text: "Dale." });
+      await build();
+      const file = path.join(memoryDir(), "roofer.md");
+      const placeholder = path.join(memoryDir(), ".roofer.md.icloud");
+
+      await fs.rename(file, placeholder);
+      expect(await build()).toBeUndefined();
+
+      await fs.rename(placeholder, file);
+      expect(await build()).toBeUndefined();
+    },
+  );
+
   it("stays quiet about a change the chat was told of by its own command", async () => {
     const { memory } = await saveMemory(memoryDir(), {
       name: "one",

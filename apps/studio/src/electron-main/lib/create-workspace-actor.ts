@@ -50,6 +50,7 @@ import {
   macAppsServerPath,
   macHelperBinPath,
   macosPromptOnScreen,
+  requestDownload,
   seatbeltHelperPath,
   resolveAlias,
 } from "@/electron-main/lib/mac-native";
@@ -307,6 +308,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       systemSkillsDir: app.isPackaged
         ? path.join(process.resourcesPath, PACKAGED_RESOURCES.systemSkills)
         : UNPACKAGED_SYSTEM_SKILLS_DIR,
+      requestDownload,
       trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
       trashItemUndoably: (at) => trashJournaled(at, { onlyById: true }),
       putBackFromTrash: putBackJournaled,

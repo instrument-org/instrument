@@ -56,6 +56,10 @@ const BUNDLED_SOURCES = new Set<SkillSourceKind>([APP_NAME_SLUG, "system"]);
  */
 const NAMED_SKILLS = new Set<string>(Object.values(SKILL_NAMES));
 
+/** What the catalog says of a skill whose `SKILL.md` is not on this computer yet. */
+const NOT_DOWNLOADED_DESCRIPTION =
+  "Not downloaded to this computer yet; loads once it is.";
+
 /** The `<available_skills>` open and close tags plus the newline between them. */
 const WRAPPER_COST =
   `<${CATALOG_TAGS.availableSkills}>`.length +
@@ -117,18 +121,23 @@ export function renderSkillCatalog(
         SOURCE_PRIORITY[a.source] - SOURCE_PRIORITY[b.source] ||
         a.name.localeCompare(b.name),
     )
-    .map((skill) => ({
-      description: skill.description,
-      descriptionCost: escapedLength(skill.description),
-      // Stable identity, because catalog entries can be copied into persisted
-      // messages and must not retarget when a namesake is installed later.
-      bundled: BUNDLED_SOURCES.has(skill.source),
-      name: skill.id,
-      named: NAMED_SKILLS.has(skill.qualifiedName),
-      // Its own trailing newline, so the entry costs add up to `xml.length`
-      // once the wrapper is accounted for.
-      nameOnlyCost: renderEntry(skill.id, "").length + 1,
-    }));
+    .map((skill) => {
+      const description = skill.notDownloaded
+        ? NOT_DOWNLOADED_DESCRIPTION
+        : skill.description;
+      return {
+        description,
+        descriptionCost: escapedLength(description),
+        // Stable identity, because catalog entries can be copied into persisted
+        // messages and must not retarget when a namesake is installed later.
+        bundled: BUNDLED_SOURCES.has(skill.source),
+        name: skill.id,
+        named: NAMED_SKILLS.has(skill.qualifiedName),
+        // Its own trailing newline, so the entry costs add up to `xml.length`
+        // once the wrapper is accounted for.
+        nameOnlyCost: renderEntry(skill.id, "").length + 1,
+      };
+    });
 
   if (entries.length === 0) {
     return {

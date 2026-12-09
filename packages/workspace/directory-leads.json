@@ -8190,23 +8190,23 @@
   {
     "lead": "MindNode",
     "domain": "mindnode.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "held:needs-installed-copy",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: mcp-app: Settings › AI › Enable MCP Server.",
     "evidence": ["https://www.mindnode.com/support/guides/mcp"],
     "evidenceKind": "fetched",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 352 ratings.",
+    "note": "Its MCP server runs as a program inside the app, and the docs give neither its path nor its arguments; the app's Copy JSON Snippet button shows both.",
     "date": "2026-12-09"
   },
   {
     "lead": "Superwhisper",
     "domain": "superwhisper.com",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "held:server-outside-app",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: bundled CLI: superwhisper mcp.",
     "evidence": ["https://superwhisper.com/docs/get-started/cli"],
     "evidenceKind": "fetched",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 870 ratings (iOS). Dictation history and meetings.",
+    "note": "superwhisper mcp is a command-line tool installed by a script into /usr/local/bin or ~/.local/bin, not a program inside the app, so no row format fits yet.",
     "date": "2026-12-09"
   },
   {
@@ -8275,12 +8275,12 @@
   {
     "lead": "Affinity (by Canva)",
     "domain": "affinity.studio",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "held:unsupported-transport",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: mcp-app: local MCP served by the app.",
     "evidence": ["https://www.affinity.studio/help/ai-connector-setup/"],
     "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No rating count found.",
+    "note": "Third-party projects place its local server at localhost:6767/sse, the older SSE transport the app's MCP client lacks; the vendor documents no port.",
     "date": "2026-12-09"
   },
   {
@@ -8319,12 +8319,12 @@
   {
     "lead": "Anytype",
     "domain": "anytype.io",
-    "verdict": "held:awaiting-ruling",
+    "verdict": "held:server-outside-app",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: local HTTP API + vendor MCP package, pairing code.",
     "evidence": ["https://github.com/anyproto/anytype-mcp"],
     "evidenceKind": "indirect",
-    "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 254 ratings.",
+    "note": "The MCP server is the npm package @anyproto/anytype-mcp, whose key goes in an environment variable holding a JSON header string, which no key placement fits.",
     "date": "2026-12-09"
   },
   {

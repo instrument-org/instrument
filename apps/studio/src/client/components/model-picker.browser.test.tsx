@@ -254,8 +254,25 @@ describe("ModelPicker in a browser", () => {
       - listbox "Suggestions":
         - img
         - text: Auto Recommended Included with your plan
-        - option "Auto (chosen)" [selected]: In use"
+        - option "Auto (chosen)" [selected]: In use
+      - paragraph:
+        - text: Chats aren’t stored on Instrument servers or used to train AI.
+        - link "Privacy":
+          - /url: https://instrument.work/privacy"
     `);
+  });
+
+  it("ends only Instrument's own list on what its servers do with a chat", async () => {
+    await openPicker(sonnet);
+    await expect
+      .element(page.getByRole("link", { name: "Privacy" }))
+      .not.toBeInTheDocument();
+    await userEvent.click(
+      page.getByRole("button", { name: "Instrument models" }),
+    );
+    await expect
+      .element(page.getByRole("link", { name: "Privacy" }))
+      .toBeVisible();
   });
 
   it.each([
@@ -381,7 +398,11 @@ describe("ModelPicker in a browser", () => {
           - text: Auto Recommended (chosen)
         - option "Grok":
           - img
-          - text: Grok"
+          - text: Grok
+      - paragraph:
+        - text: Chats aren’t stored on Instrument servers or used to train AI.
+        - link "Privacy":
+          - /url: https://instrument.work/privacy"
     `);
   });
 
@@ -417,7 +438,11 @@ describe("ModelPicker in a browser", () => {
           - img
           - text: Auto Recommended Picks a model for each turn. (chosen)
         - option "Claude Recommended Fast on short edits. Claude Haiku"
-        - option "Grok Latest Grok""
+        - option "Grok Latest Grok"
+      - paragraph:
+        - text: Chats aren’t stored on Instrument servers or used to train AI.
+        - link "Privacy":
+          - /url: https://instrument.work/privacy"
     `);
   });
 

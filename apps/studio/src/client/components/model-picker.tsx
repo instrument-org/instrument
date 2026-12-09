@@ -1,4 +1,5 @@
 import { noResultsFor } from "@/client/lib/no-results";
+import { ExternalLink } from "@/client/components/external-link";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -46,10 +47,11 @@ import {
   modelNameFromURI,
   readModelURI,
 } from "@instrument-org/ai-gateway/client";
-import { APP_NAME, OUR_MODELS } from "@instrument-org/shared";
+import { APP_NAME, APP_URL, OUR_MODELS } from "@instrument-org/shared";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
 import { LightningIcon } from "@phosphor-icons/react/Lightning";
+import { LockSimpleIcon } from "@phosphor-icons/react/LockSimple";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { InfoIcon } from "@phosphor-icons/react/Info";
@@ -335,6 +337,7 @@ export function ModelPicker({
               closePopover();
               onAddProvider?.();
             }}
+            onOpenLink={closePopover}
             onPick={(model) => {
               onValueChange(model.uri);
               closePopover();
@@ -384,6 +387,7 @@ function PickerPanel({
   notice,
   onAction,
   onAddProvider,
+  onOpenLink,
   onPick,
   selectedModel,
   settings,
@@ -395,6 +399,8 @@ function PickerPanel({
   notice?: ModelNotice | null;
   onAction: (action: ModelAction) => void;
   onAddProvider: () => void;
+  /** Closes the panel as a link in it opens a page. */
+  onOpenLink: () => void;
   onPick: (model: AIGatewayModel.Type) => void;
   selectedModel?: AIGatewayModel.Type;
   /** Opens what can be chosen about the selected model, on its row. */
@@ -490,6 +496,16 @@ function PickerPanel({
     !searching && rows.length === 1 && rows[0]?.type === "auto"
       ? rows[0]
       : undefined;
+  // Instrument's own models run on Instrument's servers, the only ones the app
+  // can promise about, so only their list ends on what happens to a chat there.
+  const listsOurModels =
+    !searching &&
+    !isError &&
+    !heldBack &&
+    opened?.isOurs === true &&
+    !opened.failed &&
+    !opened.missing &&
+    rows.length > 0;
 
   return (
     <Command
@@ -580,77 +596,104 @@ function PickerPanel({
             </button>
           </nav>
         </div>
-        <div
-          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scroll-fade-y"
-          data-slot="model-picker-scroll"
-          ref={scrollRef}
-        >
-          <CommandList className="max-h-none! overflow-visible! p-2">
-            {opened?.failed && !searching ? (
-              <FailedConnection
-                error={opened.failed}
-                isOurs={opened.isOurs}
-                onRetry={() => {
-                  onAction({ kind: "retry", label: "Try again" });
-                }}
-              />
-            ) : opened?.missing && !searching ? (
-              <MissingConnection notice={opened.missing} onAction={onAction} />
-            ) : isError ? (
-              <EmptyMessage text="Couldn’t load models">
-                <Button
-                  onClick={() => {
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div
+            className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scroll-fade-y"
+            data-slot="model-picker-scroll"
+            ref={scrollRef}
+          >
+            <CommandList className="max-h-none! overflow-visible! p-2">
+              {opened?.failed && !searching ? (
+                <FailedConnection
+                  error={opened.failed}
+                  isOurs={opened.isOurs}
+                  onRetry={() => {
                     onAction({ kind: "retry", label: "Try again" });
                   }}
-                  size="sm"
-                  variant="outline"
+                />
+              ) : opened?.missing && !searching ? (
+                <MissingConnection
+                  notice={opened.missing}
+                  onAction={onAction}
+                />
+              ) : isError ? (
+                <EmptyMessage text="Couldn’t load models">
+                  <Button
+                    onClick={() => {
+                      onAction({ kind: "retry", label: "Try again" });
+                    }}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Try again
+                  </Button>
+                </EmptyMessage>
+              ) : rows.length === 0 ? (
+                <EmptyMessage
+                  text={
+                    searching
+                      ? noResultsFor(query)
+                      : "This provider lists no models"
+                  }
                 >
-                  Try again
-                </Button>
-              </EmptyMessage>
-            ) : rows.length === 0 ? (
-              <EmptyMessage
-                text={
-                  searching
-                    ? noResultsFor(query)
-                    : "This provider lists no models"
-                }
-              >
-                <AddProviderButton onClick={onAddProvider} />
-              </EmptyMessage>
-            ) : heldBack &&
-              !searching &&
-              opened?.provider === OUR_MODELS.providerType ? (
-              <PlanNeeded
-                models={rows.flatMap((row) =>
-                  row.type === "auto" || row.type === "model"
-                    ? [row.model.name.trim()]
-                    : [],
-                )}
-                step={heldBack}
-              />
-            ) : autoOnly ? (
-              <AutoOnly
-                chosen={selectedModel?.uri === autoOnly.model.uri}
-                model={autoOnly.model}
-                onPick={onPick}
-              />
-            ) : (
-              <VirtualRows
-                offer={offer}
-                onAction={onAction}
-                onPick={onPick}
-                onShowAll={setShowAll}
-                rows={rows}
-                scrollRef={scrollRef}
-                selectedModel={selectedModel}
-                settings={settings}
-              />
-            )}
-          </CommandList>
+                  <AddProviderButton onClick={onAddProvider} />
+                </EmptyMessage>
+              ) : heldBack &&
+                !searching &&
+                opened?.provider === OUR_MODELS.providerType ? (
+                <PlanNeeded
+                  models={rows.flatMap((row) =>
+                    row.type === "auto" || row.type === "model"
+                      ? [row.model.name.trim()]
+                      : [],
+                  )}
+                  step={heldBack}
+                />
+              ) : autoOnly ? (
+                <AutoOnly
+                  chosen={selectedModel?.uri === autoOnly.model.uri}
+                  model={autoOnly.model}
+                  onPick={onPick}
+                />
+              ) : (
+                <VirtualRows
+                  offer={offer}
+                  onAction={onAction}
+                  onPick={onPick}
+                  onShowAll={setShowAll}
+                  rows={rows}
+                  scrollRef={scrollRef}
+                  selectedModel={selectedModel}
+                  settings={settings}
+                />
+              )}
+            </CommandList>
+          </div>
+          {listsOurModels && <OurModelsPrivacy onOpenLink={onOpenLink} />}
         </div>
       </div>
     </Command>
+  );
+}
+
+/** What Instrument's servers do with a chat, under Instrument's own models. */
+function OurModelsPrivacy({ onOpenLink }: { onOpenLink: () => void }) {
+  return (
+    <div className="mx-3 mb-2 shrink-0 border-t px-1.5 pt-2.5 pb-1">
+      <p className="flex items-start gap-1.5 text-xs/4.5 text-muted-foreground">
+        <LockSimpleIcon className="mt-0.5 size-3.25 shrink-0" />
+        <span className="min-w-0 flex-1 text-pretty">
+          {`Chats aren’t stored on ${APP_NAME} servers or used to train AI. `}
+          <ExternalLink
+            className="font-medium text-foreground/70 underline underline-offset-2"
+            href={`${APP_URL}/privacy`}
+            onClick={onOpenLink}
+          >
+            Privacy
+          </ExternalLink>
+        </span>
+      </p>
+    </div>
   );
 }
 

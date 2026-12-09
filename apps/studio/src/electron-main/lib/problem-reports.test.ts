@@ -8,6 +8,8 @@ import {
   type ExceptionEvent,
 } from "@instrument-org/shared/exceptions";
 
+import { type ChatId } from "@instrument-org/workspace/electron";
+
 import { type EndedSession } from "./problem-reports";
 
 // Loaded fresh for each test, so its store opens in that test's folder.
@@ -15,6 +17,7 @@ let reports: typeof import("./problem-reports");
 
 const {
   appAccounts,
+  chats,
   electronApp,
   preferences,
   publish,
@@ -25,6 +28,8 @@ const {
 } = vi.hoisted(() => ({
   // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
   appAccounts: [] as string[],
+  // The workspace's chats, and the record folder `chatDir` gives for any of them.
+  chats: { dir: "", ids: [] as string[] },
   electronApp: { isPackaged: true },
   preferences: { sendErrorReportsAutomatically: false },
   publish: vi.fn(),
@@ -48,9 +53,12 @@ vi.mock("./exception-store", () => ({
 
 vi.mock("@instrument-org/workspace/electron", () => ({
   chatDir: () => {
-    throw new Error("No chat in these tests");
+    if (!chats.dir) {
+      throw new Error("No chat in this test");
+    }
+    return chats.dir;
   },
-  chatIds: () => [],
+  chatIds: () => chats.ids,
   chatSessions: () => Promise.resolve([]),
   chatStartedWithApp: () => Promise.resolve(undefined),
   listApps: () =>
@@ -78,6 +86,7 @@ vi.mock("electron", () => ({
   // The global `fetch` a test stubs stands in for Chromium's.
   net: { fetch: (...args: Parameters<typeof fetch>) => fetch(...args) },
   app: {
+    getLocale: () => "en-US",
     getPath: () => userData.dir,
     getVersion: () => "2.0.5",
     get isPackaged() {
@@ -510,6 +519,31 @@ describe("feedback", () => {
         .withProblemBreadcrumbs(event)
         .breadcrumbs.map((each) => each.message),
     ).toEqual(["slow read", "chats.get failed: gone"]);
+  });
+
+  it("leaves the chat's id out of the diagnostics sent without the chat", async () => {
+    // The id's brand, since the module that parses one is mocked here.
+    const chatId = "2026-11-17-give-me-five-names-for-zbe0" as ChatId;
+    chats.dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedback-chat-"));
+    chats.ids = [chatId];
+    stored.events = [crashEvent(THROW, `Couldn’t open ${chatId}`)];
+    try {
+      const described = await reports.describeFeedback(chatId);
+      const about = (item: typeof described.diagnostics | undefined) =>
+        item?.files.find((each) => each.path === "diagnostics/about.json")
+          ?.content;
+      const withoutChat = described.diagnosticsWithoutChat;
+      expect(about(described.diagnostics)).toContain(chatId);
+      expect(JSON.stringify(described.diagnostics.events)).toContain(chatId);
+      expect(about(withoutChat)).toContain("startedWith");
+      expect(JSON.stringify(withoutChat)).not.toContain(chatId);
+      expect(JSON.stringify(withoutChat?.events)).toContain("[other chat]");
+    } finally {
+      fs.rmSync(chats.dir, { force: true, recursive: true });
+      chats.dir = "";
+      chats.ids = [];
+      stored.events = [];
+    }
   });
 
   it("offers a chat as one item, its sessions in order and its settings last", () => {

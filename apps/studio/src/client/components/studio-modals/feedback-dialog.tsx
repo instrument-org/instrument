@@ -272,7 +272,10 @@ function partsOf({
     ...(described
       ? [
           {
-            item: described.diagnostics,
+            item:
+              chat && sendChat.on === false
+                ? (described.diagnosticsWithoutChat ?? described.diagnostics)
+                : described.diagnostics,
             line: `${APP_NAME}’s version, ${yourComputer} and recent errors.`,
             title: "Diagnostics",
           },

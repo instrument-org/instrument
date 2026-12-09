@@ -890,12 +890,12 @@ export async function describeFeedback(
   onScreen?: OnScreen,
 ): Promise<FeedbackDescription> {
   const { accounts, people } = await reportAccounts();
-  const redactor = reportRedactor({
+  const known = {
     accounts,
-    chatId,
     memories: await listMemories(memoryDir()),
     people,
-  });
+  };
+  const redactor = reportRedactor({ ...known, chatId });
   const chat = chatId
     ? await describeChatFeedback(chatId, redactor)
     : undefined;
@@ -911,6 +911,14 @@ export async function describeFeedback(
       onScreen,
       redactor,
     ),
+    // A chat id spells out its title, which goes only with the chat.
+    ...(chatId && {
+      diagnosticsWithoutChat: diagnosticsItem(
+        { startedWith: chat?.startedWith },
+        onScreen,
+        reportRedactor(known),
+      ),
+    }),
   };
 }
 
@@ -1124,9 +1132,9 @@ function diagnosticsItem(
   chat:
     | undefined
     | {
-        id: ChatId;
+        id?: ChatId;
         startedWith: string | undefined;
-        trimmed: ChatTrim | undefined;
+        trimmed?: ChatTrim;
       },
   onScreen: OnScreen | undefined,
   redactor: ReportRedactor,
@@ -1135,7 +1143,7 @@ function diagnosticsItem(
     app: { version: app.getVersion(), packaged: app.isPackaged },
     ...(chat && {
       chat: {
-        id: chat.id,
+        ...(chat.id && { id: chat.id }),
         startedWith: chat.startedWith ?? null,
         // A chat cut to fit the report, so whoever reads it knows it is partial.
         ...(chat.trimmed && { trimmed: chat.trimmed }),

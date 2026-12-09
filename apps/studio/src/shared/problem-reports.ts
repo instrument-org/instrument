@@ -170,6 +170,11 @@ export type FeedbackDescription = {
   /** The chat the feedback is about. */
   chat?: ChatFeedbackDescription;
   diagnostics: FeedbackItem;
+  /**
+   * The diagnostics for feedback that leaves the chat out: no chat id, and
+   * the chat's title taken out as another chat's is.
+   */
+  diagnosticsWithoutChat?: FeedbackItem;
 };
 
 /**

@@ -1848,6 +1848,34 @@ describe("window group, move, history and restore", () => {
     `);
   });
 
+  it("asks for a restore as the user's own in a turn they started, and as an agent's otherwise", async () => {
+    await run({}, "restore", "tab_closed1");
+    personsTurn = false;
+    await run({}, "restore", "tab_closed1");
+
+    expect(
+      asked.flatMap(({ action }) =>
+        action.kind === "reopenClosed" ? [action] : [],
+      ),
+    ).toEqual([
+      { entry: "tab_closed1", isPersonsTurn: true, kind: "reopenClosed" },
+      { entry: "tab_closed1", kind: "reopenClosed" },
+    ]);
+  });
+
+  it("links the group of a restore that is not on screen", async () => {
+    personsTurn = false;
+    ownOutOfSight = "minimized";
+
+    const result = await run({}, "restore", "tab_closed1");
+
+    // The exact words the model reads, so review shows a change to them.
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "Restored tab_closed1. Tab tab_back: showing on the right side, beside you; the window is minimized, so it is not on screen. Only the user puts the tab group on screen: link it in your reply (instrument://group/group_a), which takes them there when clicked.
+      "
+    `);
+  });
+
   it("names the tabs a restore brought back and whether they are on screen", async () => {
     const result = await run({}, "restore", "tab_closed2");
 

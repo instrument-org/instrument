@@ -1809,7 +1809,8 @@ function sightOf(layout: LayoutSnapshot): string {
 /**
  * The tabs a restore brought back, as a sentence: one tab's id and where it
  * stands, or several tabs' ids, their group where the sentence before did
- * not name it (`named`), and whether it is on screen.
+ * not name it (`named`), and whether it is on screen; for a group not on
+ * screen, its link for a reply, which is how the user gets to it.
  */
 async function restoredLine(
   restored: readonly string[],
@@ -1821,18 +1822,23 @@ async function restoredLine(
   if (first === undefined) {
     return "";
   }
-  if (restored.length === 1) {
-    const place = await placeOf(first, ctx);
-    return place ? ` Tab ${first}: ${place}.` : ` As tab ${first}.`;
-  }
   const layout = groups.find((each) =>
     each.sides.some((side) => side.tabs.some((tab) => tab.id === first)),
   );
+  const wayIn =
+    layout !== undefined &&
+    (layout.isShown === false || layout.outOfSight !== undefined)
+      ? ` Only the user puts the tab group on screen: link it in your reply (${groupAddressOf(layout.group.id)}), which takes them there when clicked.`
+      : "";
+  if (restored.length === 1) {
+    const place = await placeOf(first, ctx);
+    return `${place ? ` Tab ${first}: ${place}.` : ` As tab ${first}.`}${wayIn}`;
+  }
   const where =
     layout === undefined || layout.group.id === named
       ? ""
       : ` in the tab group ${groupWords(layout)}`;
-  return ` As tabs ${restored.join(", ")}${where}${layout ? `; ${sightOf(layout)}` : ""}.`;
+  return ` As tabs ${restored.join(", ")}${where}${layout ? `; ${sightOf(layout)}` : ""}.${wayIn}`;
 }
 
 /** Every tab id open in any window. */
@@ -2072,7 +2078,17 @@ export const windowRestore = defineCapability({
   output: z.string(),
   async run({ entry }, ctx) {
     const open = tabIdsOf(await windowsOf(ctx));
-    const answer = await ask({ entry, kind: "reopenClosed" }, ctx);
+    // Asked in a turn the user started, it is their "bring it back", and
+    // comes back as their own restore does.
+    const isPersonsAsk = await isPersonsTurn(ctx.chatId, ctx.sessionId);
+    const answer = await ask(
+      {
+        entry,
+        ...(isPersonsAsk ? { isPersonsTurn: true } : {}),
+        kind: "reopenClosed",
+      },
+      ctx,
+    );
     if (!answer) {
       throw new Error(NO_WINDOW);
     }
@@ -2091,7 +2107,7 @@ export const windowRestore = defineCapability({
     return `Restored ${entry}${back ? ` in the tab group ${groupWords(back)}` : ""}.${await restoredLine(restored, groups, back?.group.id, ctx)}`;
   },
   summary:
-    "Reopen a closed tab, side or tab group by its History id, where History's restore puts it, the window staying on the group the user is in.",
+    "Reopen a closed tab, side or tab group by its History id, where History's restore puts it: in a turn the user started, brought up as their own restore does; otherwise the window stays on the group the user is in.",
   surfaces: {
     cli: { help: "", positional: ["entry"], words: ["window", "restore"] },
   },

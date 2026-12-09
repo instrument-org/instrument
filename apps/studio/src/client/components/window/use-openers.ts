@@ -1758,7 +1758,10 @@ export function useOpeners({
       const isOpenStill =
         group !== undefined &&
         windowTabs.allTabs.some((tab) => tab.group === group);
-      reopenClosed(entry.id, { byAgent: true });
+      reopenClosed(
+        entry.id,
+        action.isPersonsTurn === true ? {} : { byAgent: true },
+      );
       return isOpenStill ? { group } : {};
     }
     if (action.kind === "list") {

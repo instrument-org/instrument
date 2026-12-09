@@ -67,7 +67,8 @@ export function useReopenClosed({
    * its group was (`reopeningOf`). Picked in a group that gives way (`from`,
    * `givesWay`), what comes back takes that group's place in the list.
    *
-   * One an agent asked for (`byAgent`) changes nothing of what is in front:
+   * One an agent asked for outside a turn the person started (`byAgent`)
+   * changes nothing of what is in front:
    * the window stays on the group it shows, no other window comes forward,
    * and the keyboard stays where it is. A tab comes up on its side unless
    * that would cover the tab the person is working in (`comesUpOverWorkedIn`),

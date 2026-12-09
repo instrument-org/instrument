@@ -120,7 +120,7 @@ async function answerInMain(
     return closeForAgent(request);
   }
   if (action.kind === "reopenClosed" && isWindowOpen) {
-    return reopenForAgent(action.entry);
+    return reopenForAgent(action);
   }
   if (
     action.kind === "joinSides" ||
@@ -323,12 +323,17 @@ async function changeBookmarksForAgent(
 
 /**
  * An agent's reopen of a close on the closed list, by its entry, sent to the
- * window whose list has it, which may be another than its chat's, and which
- * stays on the group it shows, where it is (`byAgent`). Answers
- * the group a tab or side went back into where that group is still open.
- * Undefined where no open window's list has it yet, for the chat's window.
+ * window whose list has it, which may be another than its chat's. Asked in
+ * a turn the person started (`isPersonsTurn`), the window reopens it as
+ * their own restore does, switching to it; otherwise it stays on the group
+ * it shows, where it is (`byAgent`). Answers the group a tab or side went
+ * back into where that group is still open. Undefined where no open
+ * window's list has it yet, for the chat's window.
  */
-function reopenForAgent(entry: string) {
+function reopenForAgent({
+  entry,
+  isPersonsTurn,
+}: Extract<WindowTabRequest["action"], { kind: "reopenClosed" }>) {
   const found = windowWithClosed(entry);
   if (found === undefined) {
     return undefined;
@@ -337,7 +342,11 @@ function reopenForAgent(entry: string) {
     closedSideOf(found.closed)?.group ?? closedGroupTabOf(found.closed)?.group;
   const isOpenStill =
     group !== undefined && keptGroups().tabs.some((tab) => tab.group === group);
-  askWindow(found.window, { byAgent: true, entry, type: "reopenClosed" });
+  askWindow(found.window, {
+    ...(isPersonsTurn === true ? {} : { byAgent: true }),
+    entry,
+    type: "reopenClosed",
+  });
   return isOpenStill ? { group } : {};
 }
 

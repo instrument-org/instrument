@@ -60,8 +60,8 @@ export type AppWindowAsk =
   | { type: "openNewChat" }
   /**
    * A tab, side or group on the window's closed list, by its entry, reopened.
-   * One an agent asked for (`byAgent`) leaves the window on the group it
-   * shows and the keyboard where it is.
+   * One an agent asked for outside a turn the person started (`byAgent`)
+   * leaves the window on the group it shows and the keyboard where it is.
    */
   | { byAgent?: true; entry: string; type: "reopenClosed" };
 

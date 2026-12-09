@@ -1452,6 +1452,28 @@ describe("an agent tidying tabs and reading History", () => {
     expect(spies.reopenClosed).toHaveBeenCalledWith("closed_1", {
       byAgent: true,
     });
+    // In a turn the person started, as their own reopen.
+    act(() => {
+      store.set(seedAppTabsAtom, (current) =>
+        closeTabGroup(current, {
+          id: TabIdSchema.parse("closed_2"),
+          pathname: groupHref("group_old"),
+          tabs: [
+            {
+              group: "group_old",
+              href: "/settings/",
+              id: "tab_old",
+              kind: "screen",
+            },
+          ],
+        }),
+      );
+    });
+    await answerTo(
+      { entry: "closed_2", isPersonsTurn: true, kind: "reopenClosed" },
+      "h4",
+    );
+    expect(spies.reopenClosed).toHaveBeenLastCalledWith("closed_2", {});
     const refused = await answerTo(
       { entry: "closed_nope", kind: "reopenClosed" },
       "h3",

@@ -154,8 +154,17 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
     kind: z.literal("history"),
     limit: z.number().int().min(1),
   }),
-  /** One entry of the window's closed list back, as History's restore and Shift+Cmd+T bring it. */
-  z.object({ entry: z.string(), kind: z.literal("reopenClosed") }),
+  /**
+   * One entry of the window's closed list back, as History's restore and
+   * Shift+Cmd+T bring it. Asked in a turn the person started
+   * (`isPersonsTurn`), it comes back as their own restore does, switching
+   * to it; otherwise what is in front stays as it is.
+   */
+  z.object({
+    entry: z.string(),
+    isPersonsTurn: z.literal(true).optional(),
+    kind: z.literal("reopenClosed"),
+  }),
   /** Reads the text of the page in a page tab, as the person sees it. */
   z.object({ kind: z.literal("read"), tabId: z.string() }),
   /**

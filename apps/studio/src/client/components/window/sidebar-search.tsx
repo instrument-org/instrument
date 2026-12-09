@@ -25,8 +25,8 @@ export function SidebarSearch() {
       {/* The button is the container, so what folds sits inside it. */}
       <span className="flex h-full items-center gap-2 @[5.5rem]:pr-2 @[5.5rem]:pl-8">
         <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-1/2 size-3.5 -translate-1/2 @[5.5rem]:left-3 @[5.5rem]:translate-x-0" />
-        <span className="sr-only min-w-0 flex-1 truncate text-left @[5.5rem]:not-sr-only">
-          Search
+        <span className="sr-only min-w-0 flex-1 text-left @[5.5rem]:not-sr-only">
+          <span className="block truncate">Search</span>
         </span>
         <span className="hidden @[8rem]:contents">
           <SoftKey>

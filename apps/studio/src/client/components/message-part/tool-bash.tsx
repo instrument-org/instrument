@@ -6,7 +6,7 @@ import {
 import { useNow } from "../../hooks/use-now";
 import { useStopBackgroundProcess } from "../../hooks/use-stop-background-process";
 import { useChatSession } from "../../hooks/use-chat-session";
-import { formatElapsed } from "../../lib/format-elapsed";
+import { formatElapsed } from "../../lib/format-time";
 import { getToolStreamingLabel } from "../../lib/tool-display";
 import { cn } from "../../lib/utils";
 import { StopProcessButton } from "../task/stop-process-button";
@@ -76,7 +76,7 @@ export function ToolBash({ part }: { part: BashPart }) {
         </p>
         {backgroundProcess && (
           <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {formatElapsed(backgroundProcess.startedAt, now)}
+            {formatElapsed(now - backgroundProcess.startedAt.getTime())}
           </span>
         )}
         {backgroundProcess && (

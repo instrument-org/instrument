@@ -1,4 +1,5 @@
 import { Button } from "@/client/components/ui/button";
+import { formatElapsed } from "@/client/lib/format-time";
 import { cn } from "@/client/lib/utils";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { StopIcon } from "@phosphor-icons/react/Stop";
@@ -8,7 +9,6 @@ import { use, useState } from "react";
 import { BashCommandPreview } from "../message-part/bash-command-section";
 import { type RunningItem } from "./running-work";
 import { TranscriptSurfaceContext } from "./surface";
-import { formatClock } from "./time";
 
 const CLOCK_TIME = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
@@ -117,7 +117,7 @@ function TaskRow({
         </span>
       </button>
       <ClockOrStop
-        clock={formatClock(now - item.startedAt.getTime())}
+        clock={formatElapsed(now - item.startedAt.getTime())}
         label="Stop this task"
         onStop={
           item.stoppable
@@ -163,7 +163,7 @@ function CommandRow({
           </span>
         </button>
         <ClockOrStop
-          clock={formatClock(
+          clock={formatElapsed(
             isDue && item.dueAt !== undefined
               ? item.dueAt - now
               : now - item.startedAt.getTime(),

@@ -26,7 +26,9 @@ import {
   useTaskFacts,
   useTaskMessages,
 } from "./transcript-data";
-import { formatRoughSpan, useTicking } from "./time";
+import { formatDuration, formatElapsed } from "@/client/lib/format-time";
+
+import { useTicking } from "./time";
 
 /** The dots after a working task's step. */
 function WorkingDots() {
@@ -311,7 +313,8 @@ function TaskCardFace({
                   {` · ${title}`}
                 </span>
               )}
-              {span !== undefined && ` · ${formatRoughSpan(span)}`}
+              {span !== undefined &&
+                ` · ${isWorking ? formatElapsed(span) : formatDuration(span)}`}
             </span>
           </span>
         </TaskButton>

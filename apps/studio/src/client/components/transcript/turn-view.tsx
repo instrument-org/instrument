@@ -45,6 +45,7 @@ import { SentFolderChips } from "../sent-folder-chips";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { MessageScrollerItem, ScrollPin } from "../ui/message-scroller";
 import { MessageBubble, UserMessage } from "../user-message";
+import { formatElapsed } from "@/client/lib/format-time";
 import { cn } from "@/client/lib/utils";
 import { EditMessageBox } from "./edit-message-box";
 import { MessageEditingContext, versionsOf } from "./message-editing";
@@ -76,7 +77,7 @@ import { PageTakeoverNote } from "./page-takeover-note";
 import { WorkCardView } from "./work-card";
 import { TranscriptActionsContext } from "./transcript-actions";
 import { TaskCardRow } from "./task-card";
-import { formatClock, usePassed, useTicking } from "./time";
+import { usePassed, useTicking } from "./time";
 import { useWorkingFloor } from "./use-working-floor";
 
 /** How long the agent may sit between things before the transcript says it is thinking. */
@@ -755,7 +756,7 @@ export function ThinkingRow({
         right={
           <>
             <MidDot />
-            {formatClock(now - since.getTime())}
+            {formatElapsed(now - since.getTime())}
           </>
         }
       >

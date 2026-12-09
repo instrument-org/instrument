@@ -1,5 +1,6 @@
 import { TaskUsageSummary } from "@/client/components/task/usage-summary";
-import { formatSpan, useTicking } from "@/client/components/transcript/time";
+import { useTicking } from "@/client/components/transcript/time";
+import { formatDuration, formatElapsed } from "@/client/lib/format-time";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
 import { ChildTranscript } from "@/client/components/window/child-tasks";
@@ -218,7 +219,9 @@ function TaskStatusLine({
             <span aria-hidden="true">·</span>
             <span>
               Done in{" "}
-              {formatSpan(task.updatedAt.getTime() - task.createdAt.getTime())}
+              {formatDuration(
+                task.updatedAt.getTime() - task.createdAt.getTime(),
+              )}
             </span>
           </>
         )}
@@ -238,7 +241,8 @@ function TaskStatusLine({
         >
           <StopIcon weight="fill" />
           Stop
-          {task.working && ` · ${formatSpan(now - task.createdAt.getTime())}`}
+          {task.working &&
+            ` · ${formatElapsed(now - task.createdAt.getTime())}`}
         </Button>
       )}
     </div>

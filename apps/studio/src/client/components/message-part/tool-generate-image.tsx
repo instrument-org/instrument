@@ -36,6 +36,7 @@ import {
   ToolCardSection,
 } from "./tool-card";
 import { ShimmerSweep } from "@/client/components/shimmer-sweep";
+import { formatElapsed } from "@/client/lib/format-time";
 
 /**
  * The room the picture takes, held from the moment the tool starts drawing.
@@ -245,13 +246,6 @@ function extractParameterTags(
       ? [{ label: humanizeParamKey(key), value: String(value) }]
       : [],
   );
-}
-
-function formatElapsed(ms: number): string {
-  const totalSeconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
 /**

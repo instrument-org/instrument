@@ -3,6 +3,7 @@ import {
   PopoverAnchor,
   PopoverContent,
 } from "@/client/components/ui/popover";
+import { formatElapsed } from "@/client/lib/format-time";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { useRef, useState } from "react";
 
@@ -10,7 +11,7 @@ import { WorkingMark } from "../icons/working-mark";
 import { MidDot, RowLine } from "./activity-row";
 import { type RunningItem, runningWorkLabel } from "./running-work";
 import { RunningWorkList } from "./running-work-list";
-import { formatClock, useTicking } from "./time";
+import { useTicking } from "./time";
 
 /** How long the oldest of what still runs has been going. */
 function longestRun(items: readonly RunningItem[], now: number): number {
@@ -52,7 +53,7 @@ export function RunningLine({ items }: { items: readonly RunningItem[] }) {
             right={
               <>
                 <MidDot />
-                {formatClock(longestRun(items, now))}
+                {formatElapsed(longestRun(items, now))}
               </>
             }
           />

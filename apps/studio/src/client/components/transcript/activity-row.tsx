@@ -36,7 +36,9 @@ import { useKeptOpen } from "./kept-open";
 import { RollingText } from "./rolling-text";
 import { useStepPart } from "./transcript-data";
 import { TranscriptActionsContext } from "./transcript-actions";
-import { formatClock, useTicking } from "./time";
+import { formatElapsed } from "@/client/lib/format-time";
+
+import { useTicking } from "./time";
 
 /**
  * A thought's words, set back from the work around them, with the space a
@@ -364,7 +366,7 @@ export function ActivityRowView({
           {isLive && (
             <>
               <MidDot />
-              {formatClock(now - row.startedAt.getTime())}
+              {formatElapsed(now - row.startedAt.getTime())}
             </>
           )}
         </>

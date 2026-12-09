@@ -94,15 +94,14 @@ describe("TaskCardRow for a task sent more work", () => {
   it("works at the bottom from the delivered message, leaving the first card as it ended", () => {
     expect(renderBoth(resumed(true))).toStrictEqual({
       bottom: "Reading 2025 plansTask · Pricing · 40s",
-      first: "Noted every tier on three pricing pagesTask · Pricing · 3 min",
+      first: "Noted every tier on three pricing pagesTask · Pricing · 3m",
     });
   });
 
   it("settles the bottom card on its own run's line and time", () => {
     expect(renderBoth(resumed(false))).toStrictEqual({
-      bottom:
-        "Compared this year's tiers with last year'sTask · Pricing · 1 min",
-      first: "Noted every tier on three pricing pagesTask · Pricing · 3 min",
+      bottom: "Compared this year's tiers with last year'sTask · Pricing · 1m",
+      first: "Noted every tier on three pricing pagesTask · Pricing · 3m",
     });
   });
 
@@ -115,7 +114,7 @@ describe("TaskCardRow for a task sent more work", () => {
     };
     expect(renderBoth(before)).toStrictEqual({
       bottom: "StartingTask · Pricing · 41s",
-      first: "Our Team plan is 18% under.Task · Pricing · 3 min",
+      first: "Our Team plan is 18% under.Task · Pricing · 3m",
     });
   });
 

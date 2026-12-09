@@ -8,7 +8,7 @@ Five blind readers took one area each, following `REVIEW.md`: the capability reg
 
 ### A. `memory show` reads any file a link in `Memory/` points at, and `memory save` writes through a linked `Memory/`, from the app process
 
-- Status: open
+- Status: fixed `ffeb9caa5`
 - Where: [store.ts:221](/packages/workspace/src/lib/memory/store.ts#L221), [store.ts:147](/packages/workspace/src/lib/memory/store.ts#L147), [memory.ts](/packages/workspace/src/lib/capabilities/memory.ts)
 - What: `readMemoryFile` reads with `fs.readFile` and `fs.stat`, both following links, and `memoryDir()` is never resolved. A chat that may write `Memory/` runs `ln -s ~/.ssh/id_ed25519 Memory/k.md`, then `instrument memory show k` (or `instrument.memory.show("k")` from a script) prints the key, read outside the sandbox that refuses `~/.ssh`. Replacing `Memory/` with a link to a refused folder makes `memory save notes …` overwrite `notes.md` there. The listing is safe (`isFile()` on the dirent), so the link only works by name.
 - Verification: probe by the reader against `readMemory` and `saveMemory` with `Memory` linked to a refused folder (`PROBE read: "secret text"`, then the refused folder's `notes.md` overwritten); the reviewer traced the reads statically.
@@ -36,7 +36,7 @@ Five blind readers took one area each, following `REVIEW.md`: the capability reg
 
 ### D. A link at a venv's `site-packages` has the app write `_instrument.pth` into a refused folder
 
-- Status: open
+- Status: fixed `08750347a`
 - Where: [python-runtime.ts:428](/packages/workspace/src/lib/capabilities/python-runtime.ts#L428), [runtime-file.ts:30](/packages/workspace/src/lib/capabilities/runtime-file.ts#L30), `linkPythonBase` in `python-base.ts`
 - What: `replaceFileIn` replaces a link at the file name, but its `writeFile(tmp, wx)` and `rename` follow a link at the folder. A chat that makes its `.venv/lib/python3.x/site-packages` a link to a Not allowed folder and runs `python x.py` gets the app, outside the sandbox, to create or replace `_instrument.pth` there. The content is fixed, so the harm is a write into a folder the person closed.
 - Verification: probe by the reader, the `linkPythonRuntime` test with `site-packages` linked to a temp folder: the file landed there.

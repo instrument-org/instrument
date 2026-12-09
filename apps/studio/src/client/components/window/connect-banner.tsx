@@ -23,7 +23,7 @@ import {
 } from "react";
 
 import { SITE_APP_CHIP_ARRIVED } from "./app-chip";
-import { isUsableApp } from "./app-website";
+import { isUsableApp, isUsableOnSite } from "./app-website";
 import { firstConnectNeed } from "./apps-home";
 import { AppIcon } from "./app-icon";
 import { PAGE_STRIP } from "./page-strip";
@@ -142,7 +142,8 @@ const waitingStripsHiddenAtom = atom<ReadonlyMap<string, string>>(new Map());
  * browser (`signInsDueAtom`), so the page sees it through to connected;
  * an app waiting on a key or a go-ahead gets its page, which asks for it.
  * A web app is left out, since the page under the strip already shows
- * whether it is signed in. Not now puts it away on that host in that tab.
+ * whether it is signed in, and so is a service whose app chats work on its
+ * site while its sign-in lapsed (`isUsableOnSite`). Not now puts it away on that host in that tab.
  */
 function WaitingAppStrip({
   tabId,
@@ -180,7 +181,11 @@ function WaitingAppStrip({
       app.neverConnected !== true &&
       app.status !== "declined",
   );
-  const waiting = ofService.some((app) => isUsableApp(app))
+  // An app whose sign-in lapsed while its site works asks for the sign-in
+  // where chats need it, never over the site itself.
+  const waiting = ofService.some(
+    (app) => isUsableApp(app) || isUsableOnSite(app),
+  )
     ? undefined
     : ofService.find((app) => app.type !== "web");
   if (

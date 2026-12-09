@@ -1,3 +1,4 @@
+import { withoutWww } from "@instrument-org/shared";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { type RPCOutput } from "@/client/rpc/client";
 
@@ -36,6 +37,29 @@ export function isUsableApp(
   app: Pick<App, "connection" | "status" | "type">,
 ): boolean {
   return app.status === "connected" || isUncheckedWebApp(app);
+}
+
+/**
+ * An app with a sign-in of its own that lapsed while its site was last seen
+ * signed in on this computer: chats work on the site until a chat needs what
+ * only the sign-in gives, so it shows as usable, with a badge
+ * (`SignInBadge`) where a press reaches the sign-in.
+ */
+export function isUsableOnSite(
+  app: Pick<App, "connection" | "status" | "type">,
+): boolean {
+  return (
+    app.type !== "web" &&
+    app.status === "needs-sign-in" &&
+    app.connection?.connectedAt !== undefined &&
+    app.connection.site?.state === "signed-in"
+  );
+}
+
+/** The host an app's site is on, as a line names it (`slack.com`), or "the website" with none. */
+export function siteHostOf(app: Pick<App, "site">): string {
+  const site = app.site === undefined ? null : URL.parse(app.site);
+  return site === null ? "the website" : withoutWww(site.hostname);
 }
 
 /**

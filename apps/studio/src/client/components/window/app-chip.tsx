@@ -26,7 +26,7 @@ import { ShapesIcon } from "@phosphor-icons/react/Shapes";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { type ComponentProps, type ComponentType, type ReactNode } from "react";
 
-import { AppIcon } from "./app-icon";
+import { AppIcon, SignInBadge } from "./app-icon";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "./folder-mark";
 import { segmentsOf } from "./host-path";
@@ -197,10 +197,12 @@ export const SITE_APP_CHIP_ARRIVED = "data-arrived";
  * The same chip ahead of the address of a page on an app's site: which app
  * the page is, and the press that opens its site card. `faded` for an app
  * that can't be used here yet, its icon gray and its name softer, and
- * `failed` adds a warning mark in the chip's own ink. The address after it
+ * `failed` adds a warning mark in the chip's own ink, and `badged` the
+ * badge of an app chats work on the site of while its sign-in lapsed. The address after it
  * gives way first; the name truncates only past half the field.
  */
 export function SiteAppChip({
+  badged = false,
   className,
   faded = false,
   failed = false,
@@ -209,6 +211,7 @@ export function SiteAppChip({
   site,
   ...button
 }: ComponentProps<"button"> & {
+  badged?: boolean;
   faded?: boolean;
   failed?: boolean;
   icon?: string | undefined;
@@ -222,13 +225,18 @@ export function SiteAppChip({
       type="button"
       {...button}
     >
-      <AppIcon
-        className={cn(faded && "opacity-45 grayscale")}
-        icon={icon}
-        name={name}
-        site={site}
-        size="sm"
-      />
+      <span className="relative inline-flex shrink-0">
+        <AppIcon
+          className={cn(faded && "opacity-45 grayscale")}
+          icon={icon}
+          name={name}
+          site={site}
+          size="sm"
+        />
+        {badged && (
+          <SignInBadge className="-top-1 -right-1 size-2 ring-[1.5px] ring-[var(--field-fill,var(--card))]" />
+        )}
+      </span>
       <span
         className={cn(
           "truncate @max-[28rem]/field:sr-only",

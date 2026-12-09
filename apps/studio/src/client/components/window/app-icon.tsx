@@ -43,6 +43,23 @@ import { type CSSProperties, useState } from "react";
  * its own (a Mac app's squircle) fills the box unclipped, since rounding
  * those corners again leaves a sliver of them and its shadow cut off.
  */
+/**
+ * The dot at the top right of an app's icon while its own sign-in needs the
+ * person again and chats work on its site (`isUsableOnSite`). The icon's
+ * parent is `relative`; `className` sets the ring to the ground it sits on.
+ */
+export function SignInBadge({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-warning-500 ring-2 ring-background",
+        className,
+      )}
+    />
+  );
+}
+
 export function AppIcon({
   className,
   icon,

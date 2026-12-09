@@ -35,7 +35,7 @@ import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
-import { atom, useAtom } from "jotai";
+import { atom, useAtom, useSetAtom } from "jotai";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   type ComponentType,
@@ -48,7 +48,12 @@ import {
 import { AppIcon } from "./app-icon";
 import { appsOfPage } from "./app-visits";
 import { useAppsBySlug } from "./apps-by-slug";
-import { isUncheckedWebApp } from "./app-website";
+import {
+  isUncheckedWebApp,
+  isUsableApp,
+  isUsableOnSite,
+  siteHostOf,
+} from "./app-website";
 import { waitingLine } from "./apps-home";
 import { FIELD_CHIP, FIELD_CHIP_PRESSED, SiteAppChip } from "./app-chip";
 import { addOfferLine, useAddOnSite } from "./connect-banner";
@@ -57,6 +62,7 @@ import { useSiteSignIn } from "./site-sign-in";
 import { useAppTest } from "./use-app-test";
 import { useAddSkills, useOfferToShow } from "./skill-offer";
 import { useOwnApps } from "./use-own-apps";
+import { signInsDueAtom } from "./use-connect-from-directory";
 import { useShowAppPage } from "./use-show-app-page";
 import { Added, Connected, WebsiteAndPlan } from "./website-and-plan";
 
@@ -150,10 +156,19 @@ export function SiteInfo({
   // the page is signed in to: the chip names the service, usable while any
   // account is, and the card has a box for each.
   const statuses = apps.map((each) =>
-    each.record === undefined || isUncheckedWebApp(each.record)
+    each.record === undefined ||
+    isUncheckedWebApp(each.record) ||
+    isUsableOnSite(each.record)
       ? "connected"
       : each.record.status,
   );
+  // Chats work on the site while the app's own sign-in lapsed: the chip
+  // wears the badge, and the card offers the sign-in.
+  const isBadged =
+    apps.some(
+      (each) => each.record !== undefined && isUsableOnSite(each.record),
+    ) &&
+    !apps.some((each) => each.record === undefined || isUsableApp(each.record));
   const status = statuses.includes("connected")
     ? "connected"
     : statuses.every((each) => each === "failed")
@@ -168,6 +183,7 @@ export function SiteInfo({
   const trigger =
     app !== undefined ? (
       <SiteAppChip
+        badged={isBadged}
         faded={status !== "connected"}
         failed={status === "failed"}
         icon={app.icon}
@@ -476,8 +492,11 @@ function AppBox({
     name,
     slug: app.slug,
   });
+  const showAppPage = useShowAppPage();
+  const setSignInsDue = useSetAtom(signInsDueAtom);
   const status = record?.status ?? "connected";
   const isUnchecked = record !== undefined && isUncheckedWebApp(record);
+  const isOnSite = record !== undefined && isUsableOnSite(record);
   const needsSignInHere =
     status === "needs-sign-in" && record?.type === "web" && !isUnchecked;
   return (
@@ -488,7 +507,9 @@ function AppBox({
           ? benefit === undefined
             ? `Sign in on this page to use ${name} in chats.`
             : `Sign in to ${benefit}.`
-          : undefined
+          : isOnSite
+            ? `Chats use ${siteHostOf(app)} until you sign in again.`
+            : undefined
       }
       name={name}
       site={app.site}
@@ -498,9 +519,11 @@ function AppBox({
           ? "Connected"
           : isUnchecked
             ? "Added"
-            : needsSignInHere
-              ? "Signed out"
-              : waitingLine(record),
+            : isOnSite
+              ? "Using the website"
+              : needsSignInHere
+                ? "Signed out"
+                : waitingLine(record),
       ]
         .filter((part) => part !== undefined)
         .join(" · ")}
@@ -533,6 +556,18 @@ function AppBox({
             {SITE_SIGN_IN_WORDS.signIn}
           </Button>
         )
+      ) : isOnSite ? (
+        <Button
+          onClick={() => {
+            onDone();
+            setSignInsDue((current) => new Map(current).set(app.slug, "app"));
+            showAppPage(app.slug);
+          }}
+          size="sm"
+          variant="outline"
+        >
+          Sign in again
+        </Button>
       ) : status === "failed" ? (
         <Button
           disabled={test.isPending}

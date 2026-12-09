@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { websiteOfApp, websiteOfService } from "./app-website";
+import { isUsableOnSite, websiteOfApp, websiteOfService } from "./app-website";
 
 describe("websiteOfApp", () => {
   it.each([
@@ -132,5 +132,40 @@ describe("websiteOfService", () => {
         interfaces: "interfaces" in entry ? [...entry.interfaces] : [],
       }),
     ).toBe(website);
+  });
+});
+
+describe("isUsableOnSite", () => {
+  const seen = { at: 2, by: "chat", state: "signed-in" } as const;
+  it.each([
+    [
+      "a lapsed sign-in whose site loaded signed in",
+      "mcp",
+      { connectedAt: 1, site: seen },
+      true,
+    ],
+    ["a sign-in never made", "mcp", { site: seen }, false],
+    [
+      "a lapsed sign-in whose site loaded signed out",
+      "mcp",
+      { connectedAt: 1, site: { ...seen, state: "signed-out" } },
+      false,
+    ],
+    [
+      "a lapsed sign-in with the site never looked at",
+      "mcp",
+      { connectedAt: 1 },
+      false,
+    ],
+    [
+      "a web app, whose site is the connection",
+      "web",
+      { connectedAt: 1, site: seen },
+      false,
+    ],
+  ] as const)("%s: %s", (_, type, connection, expected) => {
+    expect(isUsableOnSite({ connection, status: "needs-sign-in", type })).toBe(
+      expected,
+    );
   });
 });

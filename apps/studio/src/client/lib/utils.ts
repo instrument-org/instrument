@@ -7,11 +7,12 @@ import {
 import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-// The floating shadows (`globals.css`) join the shadow scale, so a caller's
-// `shadow-lg` replaces a primitive's `shadow-float-sm` rather than stacking.
+// The floating and dialog shadows (`globals.css`) join the shadow scale, so a
+// caller's `shadow-lg` replaces a primitive's `shadow-float-sm` rather than
+// stacking.
 const twMerge = extendTailwindMerge({
   extend: {
-    theme: { shadow: ["float-sm", "float-md", "float-lg"] },
+    theme: { shadow: ["float-sm", "float-md", "float-lg", "dialog"] },
   },
 });
 

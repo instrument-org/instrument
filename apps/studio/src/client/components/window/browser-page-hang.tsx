@@ -1,3 +1,5 @@
+import { dialogSurface } from "@/client/components/ui/dialog-surface";
+import { cn } from "@/client/lib/utils";
 import { Button } from "@/client/components/ui/button";
 import { rpcClient } from "@/client/rpc/client";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
@@ -30,7 +32,10 @@ export function PageHangCard({ targetId }: { targetId: BrowserTargetId }) {
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-6">
       <div
         aria-label={TITLE}
-        className="pointer-events-auto flex w-full max-w-sm flex-col items-center gap-3 rounded-xl border bg-popover p-5 text-center shadow-float-lg"
+        className={cn(
+          dialogSurface,
+          "pointer-events-auto flex w-full max-w-sm flex-col items-center gap-3 rounded-xl bg-popover p-5 text-center",
+        )}
         role="alertdialog"
       >
         <WarningCircleIcon className="size-8 text-muted-foreground" />

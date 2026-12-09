@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { rehypeAnimateWords } from "./rehype-animate-words";
+import { firstDrawnIn, rehypeAnimateWords } from "./rehype-animate-words";
 
 interface Node {
   children?: Node[];
@@ -117,5 +117,49 @@ describe("rehypeAnimateWords", () => {
     const before = words("Reading the");
     const after = words("Reading the config");
     expect(after.slice(0, before.length)).toEqual(before);
+  });
+});
+
+describe("rehypeAnimateWords with the words it drew before", () => {
+  const states = (tree: Node, firstDrawn: ReturnType<typeof firstDrawnIn>) => {
+    rehypeAnimateWords({ firstDrawn })(tree);
+    const found: string[] = [];
+    const walk = (node: Node) => {
+      if (
+        node.tagName === "span" &&
+        node.properties?.dataStreamWord !== undefined
+      ) {
+        found.push(
+          `${show(node.children?.[0] ?? text(""))}=${String(node.properties.dataStreamWord)}`,
+        );
+      }
+      node.children?.forEach(walk);
+    };
+    walk(tree);
+    return found;
+  };
+
+  it("marks a word faded in long ago as shown, wherever the markup moved it", () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const firstDrawn = firstDrawnIn("a-reply:0");
+    states(root(element("p", text("Open the feed"))), firstDrawn);
+    now = 100;
+    expect(
+      states(
+        root(element("p", text("Open "), element("a", text("the feed in")))),
+        firstDrawn,
+      ),
+    ).toEqual(["Open=", "the=", "feed=", "in="]);
+    now = 1000;
+    expect(
+      states(
+        root(
+          element("p", text("Open "), element("a", text("the feed in Reeder"))),
+        ),
+        firstDrawn,
+      ),
+    ).toEqual(["Open=shown", "the=shown", "feed=shown", "in=shown", "Reeder="]);
+    vi.restoreAllMocks();
   });
 });

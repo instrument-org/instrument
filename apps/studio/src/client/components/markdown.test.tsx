@@ -933,6 +933,40 @@ describe("Markdown streaming words", () => {
     expect(streamingWords("Then a **bold")).toEqual(["Then", "a", "bold"]);
   });
 
+  // Each of these mounts the words before it afresh: a link's words leave the
+  // paragraph for the link, and a list turning loose puts its items' words in
+  // paragraphs.
+  it.each([
+    ["Open [the feed](https://example.com/a", ")"],
+    ["1. First step\n", "\n2. Next"],
+  ])(
+    "leaves words already faded in shown when %j becomes %j",
+    (before, after) => {
+      let now = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      const draw = (markdown: string) => (
+        <Markdown assetVersion={before} isStreaming markdown={markdown} />
+      );
+      const { container, rerender } = renderWithProviders(draw(before));
+      const first = [...container.querySelectorAll("[data-stream-word]")];
+      now = 1000;
+      rerender(draw(before + after));
+
+      const fadingAgain = [
+        ...container.querySelectorAll('[data-stream-word=""]'),
+      ].filter(
+        (word) =>
+          !first.includes(word) &&
+          first.some((old) => old.textContent === word.textContent),
+      );
+      expect(first.some((word) => !word.isConnected)).toBe(true);
+      expect(fadingAgain).toEqual([]);
+    },
+  );
+
   it("holds a table's first row back until the row under it makes it a table", () => {
     const { container } = renderWithProviders(
       <Markdown isStreaming markdown={"One.\n\n| a | b |\n| - |"} />,

@@ -55,6 +55,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useState,
 } from "react";
@@ -106,7 +107,7 @@ import {
   withoutArrivingInlineOpener,
 } from "../lib/arriving-inline-opener";
 import { withoutArrivingTableHead } from "../lib/arriving-table-head";
-import { rehypeAnimateWords } from "../lib/rehype-animate-words";
+import { firstDrawnIn, rehypeAnimateWords } from "../lib/rehype-animate-words";
 import { remarkDropBreakAfterBr } from "../lib/remark-drop-break-after-br";
 import {
   FRONT_MATTER_ID,
@@ -1687,6 +1688,31 @@ export const Markdown = memo(
       [isStreaming, rehypePlugins],
     );
 
+    // A block's own word split, which knows the words it drew before: one
+    // mounted again because the markup around it changed shape (a link's
+    // address closing, a list turning loose) is not faded in a second time.
+    // One list per block, kept, so a settled block is still a memo hit.
+    const instanceId = useId();
+    const wordScope = assetVersion ?? instanceId;
+    const blockRehypePlugins = useMemo(() => {
+      const byBlock = new Map<number, PluginList>();
+      return (index: number) => {
+        const known = byBlock.get(index);
+        if (known) {
+          return known;
+        }
+        const plugins: PluginList = [
+          ...rehypePlugins,
+          [
+            rehypeAnimateWords,
+            { firstDrawn: firstDrawnIn(`${wordScope}:${index}`) },
+          ],
+        ];
+        byBlock.set(index, plugins);
+        return plugins;
+      };
+    }, [rehypePlugins, wordScope]);
+
     // Held apart from the render so a block that has not changed is a memo hit
     // rather than a re-parse; see `MarkdownBlock`.
     const components = useMemo<Components>(
@@ -1808,6 +1834,7 @@ export const Markdown = memo(
               <MarkdownBlock
                 {...parser}
                 isArriving={index === blocks.length - 1}
+                rehypePlugins={blockRehypePlugins(index)}
                 // The index is the right key here rather than a compromise: a
                 // block only changes identity by being the one still growing, and
                 // that one's contents have changed anyway.

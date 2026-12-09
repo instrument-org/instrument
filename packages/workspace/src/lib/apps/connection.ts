@@ -1,4 +1,5 @@
 import {
+  lapsedSignInOnSite,
   WEB_APP_NOT_SIGNED_IN,
   WEB_APP_UNMARKED,
 } from "../../model-text/commands/app-command";
@@ -128,7 +129,8 @@ export interface AppConnectionStore {
  * for an app with a sign-in of its own (`direct`), where that went through.
  * Without `nextSteps` it says only where the app stands, for the context every
  * chat starts with: a step there is one more thing to do in a chat about
- * something else.
+ * something else. `site` is where an app with a sign-in of its own is used
+ * on the web, which stands in for a sign-in that lapsed.
  */
 export function describeConnection(
   connection: AppConnection | undefined,
@@ -137,11 +139,13 @@ export function describeConnection(
     direct = false,
     nextSteps = true,
     role = "chat",
+    site,
     web = false,
   }: {
     direct?: boolean;
     nextSteps?: boolean;
     role?: "chat" | "task";
+    site?: { slug: string; url: string };
     web?: boolean;
   } = {},
 ): string {
@@ -181,6 +185,20 @@ export function describeConnection(
       return `needs a key from the user${next(TOOL_NAMES.connectApp)}`;
     }
     case "needs-sign-in": {
+      // A sign-in that lapsed, where the site may still be signed in: a
+      // site seen signed out leaves only the sign-in.
+      if (
+        site !== undefined &&
+        connection.connectedAt !== undefined &&
+        connection.site?.state !== "signed-out"
+      ) {
+        return lapsedSignInOnSite({
+          nextSteps: nextSteps && role === "chat",
+          seen: connection.site?.state,
+          site: site.url,
+          slug: site.slug,
+        });
+      }
       return `needs the user to sign in${next(TOOL_NAMES.connectApp)}`;
     }
     case "needs-steps": {

@@ -74,6 +74,23 @@ export function webInsteadUrl(
   return appHomeFor(slug, manifest);
 }
 
+/**
+ * Where an app with a sign-in of its own is used on the web, for a listing
+ * of where it stands: the site stands in while the sign-in has lapsed.
+ */
+export function siteOfSignIn({
+  manifest,
+  slug,
+}: {
+  manifest: AppManifest;
+  slug: string;
+}): { slug: string; url: string } | undefined {
+  const url = signsInDirectly(manifest)
+    ? webInsteadUrl(slug, manifest)
+    : undefined;
+  return url === undefined ? undefined : { slug, url };
+}
+
 /** Whether an app connects through a sign-in of its own, which the web can stand in for. */
 export function signsInDirectly(manifest: AppManifest): boolean {
   return (

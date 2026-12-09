@@ -44,6 +44,35 @@ export const WEB_APP_UNMARKED = `not checked on this computer yet: the user may 
 export const WEB_APP_NOT_SIGNED_IN = `not checked on this computer yet. Open its site in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} with it in \`signedIn\`, which records that and shows no card, and carry on there; if it loads signed out, ask with ${TOOL_NAMES.connectApp}`;
 
 /**
+ * An app whose own sign-in lapsed while its site may still be signed in, in
+ * the list every chat starts with and when a call is refused: where it
+ * stands, and with `nextSteps` what to do. The site is the way in until a
+ * chat needs what only the sign-in gives, so the card waits for that.
+ * `seen` is what was last recorded of the site on this computer.
+ */
+export function lapsedSignInOnSite({
+  nextSteps,
+  seen,
+  site,
+  slug,
+}: {
+  nextSteps: boolean;
+  seen: "signed-in" | "signed-out" | undefined;
+  site: string;
+  slug: string;
+}): string {
+  const record = `\`${APP_COMMAND.name} site ${slug} signed-in\` or \`signed-out\``;
+  if (seen === "signed-in") {
+    return nextSteps
+      ? `its sign-in needs the user again, but ${site} loaded signed in in ${APP_NAME}'s browser: work there, and ask with ${TOOL_NAMES.connectApp} only for what the site can't do`
+      : `its sign-in needs the user again; ${site} loaded signed in in ${APP_NAME}'s browser`;
+  }
+  return nextSteps
+    ? `its sign-in needs the user again, and ${site} may still be signed in in ${APP_NAME}'s browser. Open it in a tab; once it loads, before anything else there, record what you saw with ${record}. Signed in, work there, and ask with ${TOOL_NAMES.connectApp} only for what the site can't do; signed out, ask with ${TOOL_NAMES.connectApp}`
+    : `its sign-in needs the user again; ${site} may still be signed in in ${APP_NAME}'s browser`;
+}
+
+/**
  * What the list every chat starts with asks of the connected web apps it
  * marks as not named, said once under it: named only from a page that
  * already shows the account, since naming one can move it to that

@@ -58,7 +58,7 @@ import {
   standingElsewhere,
 } from "../apps/context";
 import { connectedElsewhere } from "../apps/elsewhere";
-import { webInsteadUrl } from "../apps/site";
+import { siteOfSignIn, webInsteadUrl } from "../apps/site";
 import { grokPlanSignedIn, isXApp, noteGrokPlanRefused } from "../apps/x-site";
 import { xToolsGuide } from "../../model-text/guides/x-guide";
 import { NoGrokPlan, X_TOOLS } from "./x";
@@ -126,7 +126,7 @@ export async function requireApp(
     const connection = await readConnection(app.slug);
     if (!isConnected(connection, app.manifestHash)) {
       throw new Error(
-        `"${app.slug}" is ${describeConnection(connection, app.manifestHash, { role, web: app.manifest.type === "web" })}.`,
+        `"${app.slug}" is ${describeConnection(connection, app.manifestHash, { role, site: siteOfSignIn(app), web: app.manifest.type === "web" })}.`,
       );
     }
   }

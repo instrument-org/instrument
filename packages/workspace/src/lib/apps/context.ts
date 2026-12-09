@@ -20,7 +20,7 @@ import {
 } from "./connection";
 import { connectedElsewhere } from "./elsewhere";
 import { connectionsAsMacosSays } from "./mac-app";
-import { signsInDirectly } from "./site";
+import { signsInDirectly, siteOfSignIn } from "./site";
 import { installedAppsHereAmong } from "./step-probes";
 import { grokPlanSignedIn, isXApp } from "./x-site";
 import { type AppInfo, listApps, readAppGuide } from "./store";
@@ -188,6 +188,7 @@ export function appStanding(
   const standing = describeConnection(connection, app.manifestHash, {
     direct: signsInDirectly(manifest),
     nextSteps,
+    site: siteOfSignIn(app),
     web: manifest.type === "web",
   });
   if (!isXApp(manifest) || manifest.type !== "web") {

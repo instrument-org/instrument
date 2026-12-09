@@ -112,7 +112,7 @@ function TaskHead({
   return (
     <div
       className={cn(
-        "flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background",
+        "@container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background",
         top ? "pr-1.5" : "pr-3",
         top?.lead ? "pl-0" : "pl-4",
         top && PANE_TOP_ROW,

@@ -38,7 +38,38 @@ describe("guideFilesIn", () => {
     ]);
   });
 
+  it("takes an empty file after files that fill the whole allowance", () => {
+    const html =
+      block(
+        `data-guide-file="a.bin" data-encoding="gzip-base64"`,
+        gzipSync(Buffer.alloc(8 * 1024 * 1024)).toString("base64"),
+      ) +
+      block(
+        `data-guide-file="b.txt" data-encoding="gzip-base64"`,
+        gzipSync(Buffer.alloc(0)).toString("base64"),
+      );
+    expect(guideFilesIn(html).map((file) => file.filename)).toEqual([
+      "a.bin",
+      "b.txt",
+    ]);
+  });
+
+  it("reads a page with a script block left open in one pass", () => {
+    // Each block with no end, scanned to the page's end from every start,
+    // takes seconds at this size.
+    const html =
+      block(`data-guide-file="a.py"`, base64("a")) +
+      `<script data-guide-file="b.py">`.repeat(40_000);
+    const started = performance.now();
+    expect(guideFilesIn(html).map((file) => file.filename)).toEqual(["a.py"]);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it.each([
+    [
+      "a body that is not base64",
+      block(`data-guide-file="a.py"`, "not base64!"),
+    ],
     [
       "a file that is not the one its hash names",
       block(

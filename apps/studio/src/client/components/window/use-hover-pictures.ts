@@ -37,7 +37,7 @@ const RETRIES = 5;
  * tooltips and popovers, a toast, the strip in the middle of a drag, or a side opening or closing.
  */
 const OVER =
-  "[data-radix-popper-content-wrapper], [data-sonner-toast], [data-side-empty]";
+  '[data-radix-popper-content-wrapper], [role="tooltip"], [data-sonner-toast], [data-side-empty]';
 
 /** What is up in the window: a group as it is laid out. */
 interface Up {
@@ -127,7 +127,14 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
     void safe(rpcClient.hoverPictures.take.call({ parts })).then(
       async ({ data: id }) => {
         isTaking = false;
-        if (id === null || id === undefined || changes !== before) {
+        // Something that came over the group while the frame was on its way,
+        // such as a hover card opening, may be in it.
+        if (
+          id === null ||
+          id === undefined ||
+          changes !== before ||
+          document.querySelector(OVER)
+        ) {
           return;
         }
         const { data } = await safe(rpcClient.hoverPictures.keep.call({ id }));

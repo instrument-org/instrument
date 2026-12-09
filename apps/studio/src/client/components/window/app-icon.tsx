@@ -128,7 +128,7 @@ export function AppIcon({
   const plateKind = !plate
     ? undefined
     : !icon && !site
-      ? "white"
+      ? "initial"
       : shape === undefined
         ? undefined
         : cutout || mark !== undefined
@@ -173,13 +173,15 @@ export function AppIcon({
         !icon && !site && "p-0",
         box,
         plate && "relative rounded-[22.37%] p-0",
+        // An initial's tile is its plate: a white ground under it would show
+        // at its antialiased corners.
         plateKind === "white" && "bg-white",
         plateKind === "dark" && "bg-gray-800",
         plateKind === "own" && "overflow-visible",
         className,
       )}
       style={
-        plateKind === "white"
+        plateKind === "white" || plateKind === "initial"
           ? PLATE_EDGE
           : plateKind === "dark"
             ? DARK_PLATE_EDGE

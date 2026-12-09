@@ -36,6 +36,7 @@ import {
 } from "./page-capture";
 import { listenForPageEdits } from "./page-edits";
 import { pageCertificates } from "./page-certificates";
+import { pageIdentities } from "./page-identity";
 import { watchPageMedia } from "./page-media";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
 import { refusePasskeys } from "./passkey-policy";
@@ -101,6 +102,7 @@ export function configureGuestSession(profileDir: string): Session {
     guestSession,
     (contents) => (contents.getType() === "webview" ? "webview" : "popup"),
     (record) => {
+      pageIdentities.follow(record.contents);
       watchPageMedia(record);
       reportConsoleErrors(record.contents);
       dropScreenSharesOnLeave(record.contents);
@@ -261,11 +263,12 @@ export function configureGuestSession(profileDir: string): Session {
         !!wc &&
         grantedTo(wc, originOf(requestingOrigin))),
   );
-  // Normalize the guest's User-Agent to the shape an ordinary Chromium-derived
-  // browser ships (and matching client hints) so third-party services treat it
-  // like one. Branded with the app's own name because the guest's pages get the
-  // matching metadata over CDP; see applyProductBrandedMetadata.
-  applyStandardUserAgent(guestSession, { productBranded: true });
+  // The identity of stock Chrome for this engine on every page but the origins
+  // `identity-exceptions.ts` lists, decided per top-level page and the same in
+  // its requests and in the page (`page-identity.ts`).
+  applyStandardUserAgent(guestSession, {
+    identityOf: pageIdentities.requestIdentity,
+  });
   applySpellCheckerLanguages(guestSession);
   confineLocalPagesToTheirFolder(guestSession, blockedRequestResponse);
   enableContentBlocking(guestSession, (id) => guests.isAdBlockExempt(id));

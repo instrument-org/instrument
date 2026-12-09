@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  identityUserAgent,
   isPotentiallyTrustworthy,
   normalizeUserAgent,
   platformHint,
@@ -52,11 +53,54 @@ describe("normalizeUserAgent", () => {
     );
   });
 
-  // The bare-Chrome shape this used to produce is the one Google's sign-in
-  // refuses: a UA claiming to be Chrome from a runtime that fails Chrome's own
-  // checks. Any honest product token clears it.
-  it("leaves a product token in place, which is what the identity rests on", () => {
+  // The app's own session and the product-branded identity both carry it.
+  it("leaves a product token in place", () => {
     expect(productBrand(normalizeUserAgent(ELECTRON_UA))).not.toBeNull();
+  });
+});
+
+describe("identityUserAgent", () => {
+  it.each([
+    {
+      expected:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+      identity: "chrome",
+    },
+    {
+      expected:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Studio/1.3.1 Chrome/128.0.0.0 Safari/537.36",
+      identity: "product-branded",
+    },
+  ] as const)("sends the $identity identity's UA", ({ expected, identity }) => {
+    expect(identityUserAgent(ELECTRON_UA, identity)).toBe(expected);
+  });
+
+  it("drops a dev-suffixed product token for the chrome identity", () => {
+    const dev =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
+      "(KHTML, like Gecko) Instrument(Dev)/1.3.1-beta.0 Chrome/148.0.7778.218 " +
+      "Electron/40.0.0 Safari/537.36";
+    expect(identityUserAgent(dev, "chrome")).toBe(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
+    );
+  });
+
+  // The page's brands come from the UA it is given, and the chrome identity's
+  // has no product token to name a brand from.
+  it("gives the chrome identity's page the Chromium brands alone", () => {
+    expect(
+      userAgentMetadata({
+        arch: "arm64",
+        chromeVersion: "128.0.6613.120",
+        platform: "darwin",
+        systemVersion: "15.0",
+        userAgent: identityUserAgent(ELECTRON_UA, "chrome"),
+      })?.brands,
+    ).toEqual([
+      { brand: "Not;A=Brand", version: "24" },
+      { brand: "Chromium", version: "128" },
+    ]);
   });
 });
 

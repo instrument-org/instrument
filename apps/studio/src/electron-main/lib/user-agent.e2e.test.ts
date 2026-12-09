@@ -47,16 +47,19 @@ const HARNESS = `
 import { app, BrowserWindow, session } from "electron";
 import http from "node:http";
 import {
-  applyProductBrandedMetadata,
+  applyPageIdentity,
   applyStandardUserAgent,
 } from "./user-agent.mjs";
 
 // Name the app the way the real bootstrap does. An Electron left with its
-// default name omits the product token entirely, and that token is what the
-// identity now rests on, so an unnamed harness would test a shape we do not
-// ship.
+// default name omits the product token entirely, which the app session and
+// the product-branded identity carry and the chrome identity drops, so an
+// unnamed harness would test a shape we do not ship.
 app.setName("Instrument");
-const productBranded = process.argv.includes("--product-branded");
+// The in-app browser's identity to serve, or none for the app's own session.
+const identity = process.argv
+  .find((arg) => arg.startsWith("--identity="))
+  ?.slice("--identity=".length);
 const captured = {};
 const server = http.createServer((req, res) => {
   Object.assign(captured, req.headers);
@@ -79,16 +82,19 @@ async function main() {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address();
   const guestSession = session.fromPartition(
-    productBranded ? "user-agent-e2e-branded" : "user-agent-e2e-check",
+    "user-agent-e2e-" + (identity ?? "app"),
   );
-  applyStandardUserAgent(guestSession, { productBranded });
+  applyStandardUserAgent(
+    guestSession,
+    identity ? { identityOf: () => identity } : {},
+  );
   const win = new BrowserWindow({
     show: false,
     webPreferences: { session: guestSession },
   });
-  if (productBranded) {
+  if (identity) {
     win.webContents.debugger.attach("1.3");
-    applyProductBrandedMetadata(win.webContents);
+    applyPageIdentity(win.webContents, identity);
   }
   await win.loadURL(\`http://127.0.0.1:\${port}/\`);
   const page = await win.webContents.executeJavaScript(PAGE_IDENTITY, true);
@@ -117,24 +123,43 @@ interface HarnessResult {
   };
 }
 
-function runHarness({ productBranded = false } = {}): HarnessResult {
+function runHarness({
+  identity,
+}: { identity?: "chrome" | "product-branded" } = {}): HarnessResult {
   const source = fs.readFileSync(
     path.join(import.meta.dirname, "user-agent.ts"),
     "utf8",
   );
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "user-agent-e2e-"));
   try {
+    // The one workspace import goes beside it, since the temporary folder
+    // resolves no workspace package.
     fs.writeFileSync(
       path.join(dir, "user-agent.mjs"),
-      stripTypeScriptTypes(source, { mode: "strip" }),
+      stripTypeScriptTypes(source, { mode: "strip" }).replace(
+        "@instrument-org/shared/windows-version",
+        "./windows-version.mjs",
+      ),
+    );
+    fs.writeFileSync(
+      path.join(dir, "windows-version.mjs"),
+      stripTypeScriptTypes(
+        fs.readFileSync(
+          createRequire(import.meta.url).resolve(
+            "@instrument-org/shared/windows-version",
+          ),
+          "utf8",
+        ),
+        { mode: "strip" },
+      ),
     );
     const harnessPath = path.join(dir, "harness.mjs");
     fs.writeFileSync(harnessPath, HARNESS);
 
     const childEnv: Env = { ...env };
     delete childEnv.ELECTRON_RUN_AS_NODE;
-    const args = productBranded
-      ? [harnessPath, "--product-branded"]
+    const args = identity
+      ? [harnessPath, `--identity=${identity}`]
       : [harnessPath];
     const stdout = execFileSync(electronExecutable(), args, {
       encoding: "utf8",
@@ -167,9 +192,9 @@ describe.runIf(ENABLED)("applyStandardUserAgent against real Electron", () => {
     const { headers, page } = runHarness();
     const userAgent = headers["user-agent"] ?? "";
 
-    // The framework token goes, the app's own token stays, and the Chrome
-    // version is reduced the way every shipping Chromium browser reduces it. A
-    // UA with no product token is the shape Google's sign-in refuses.
+    // The app's own session: the framework token goes, the app's own token
+    // stays, and the Chrome version is reduced the way every shipping Chromium
+    // browser reduces it.
     expect(userAgent).not.toMatch(/Electron\//);
     expect(userAgent).toMatch(/ Instrument\/\S+ Chrome\/\d+\.0\.0\.0 /);
     expect(userAgent).toMatch(/ Safari\/537\.36$/);
@@ -191,10 +216,26 @@ describe.runIf(ENABLED)("applyStandardUserAgent against real Electron", () => {
     expect(headers["accept-language"]).toContain(page.languages[0] ?? "");
   }, 90_000);
 
-  // The guest session's configuration: the app names itself in the brand list
-  // too, which only holds together because the page-side metadata moves with it.
-  it("names the app on both surfaces for a product-branded session", () => {
-    const { headers, page } = runHarness({ productBranded: true });
+  // The in-app browser's default: stock Chrome's UA for this engine and the
+  // engine's own brands, the same in the headers and the page.
+  it("sends stock Chrome's UA and Chromium's brands for the chrome identity", () => {
+    const { headers, page } = runHarness({ identity: "chrome" });
+    const userAgent = headers["user-agent"] ?? "";
+
+    expect(userAgent).toMatch(
+      /\(KHTML, like Gecko\) Chrome\/\d+\.0\.0\.0 Safari\/537\.36$/,
+    );
+    expect(headers["sec-ch-ua"]).not.toMatch(/Instrument|Google Chrome/);
+    expect(headers["sec-ch-ua"]).toBe(page.brands);
+    expect(userAgent).toBe(page.userAgent);
+    expect(page.languages.length).toBeGreaterThan(0);
+  }, 90_000);
+
+  // The identity the listed origins get: the app names itself in the brand
+  // list too, which only holds together because the page-side metadata moves
+  // with it.
+  it("names the app on both surfaces for the product-branded identity", () => {
+    const { headers, page } = runHarness({ identity: "product-branded" });
     const major =
       / Chrome\/(\d+)\./.exec(headers["user-agent"] ?? "")?.[1] ?? "";
 

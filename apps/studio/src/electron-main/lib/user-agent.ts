@@ -24,18 +24,19 @@ import { app, type Session, type WebContents } from "electron";
 // AppleWebKit/Chrome/Safari tokens and the real Chromium major stay accurate and
 // feature detection keeps working.
 //
-// The identity obeys one rule: it names what this browser is. The app's own
-// product token stays in the UA, which is what makes this a browser that names
-// itself rather than one impersonating Chrome -- and that claim is checkable, so
-// a browser making it has to survive the check. Google's consumer sign-in refuses a
-// UA with no product token for exactly that reason.
+// The in-app browser's pages get one of two identities (`BrowserIdentity`).
+// `chrome` is the default: the UA stock Chrome sends for this engine, with no
+// product token, and the engine's own `Chromium` brands, so it names no brand
+// the browser is not. `product-branded` keeps the app's product token in the UA
+// and names the app beside Chromium in the brands; only the origins in
+// `identity-exceptions.ts` get it. Header and page carry the same identity: the
+// headers are written here per request, the page's through applyPageIdentity.
+// Neither path writes to the page.
 //
-// The brand list follows the UA. A session whose pages can also move -- one with
-// an attached debugger, through applyProductBrandedMetadata -- names the app
-// alongside Chromium on both surfaces, the way every other Chromium-derived
-// browser does. One without keeps the engine's own brands on both, because a
-// header naming a brand the page denies is the contradiction this module exists
-// to prevent. Neither path writes to the page.
+// The app's own session keeps the product token with the engine's brands: no
+// debugger is attached there, so its page's brands cannot move, and a header
+// naming a brand the page denies is the contradiction this module exists to
+// prevent.
 
 const CHROME_VERSION = /\b(?:Chrome|Chromium)\/(\d+)\./;
 
@@ -77,9 +78,19 @@ const BRAND_ORDERS: Record<number, number[][]> = {
 // Chromium counts the whole 127.0.0.0/8 range and every `.localhost` name.
 const LOOPBACK_HOST = /^(?:\[::1\]|127(?:\.\d{1,3}){3}|localhost)$/;
 
-// Give a guest's pages the userAgentData its headers claim. Requires an attached
-// debugger, so this is the half of the pair that the app's own session cannot
-// have, and it must run before the first real navigation.
+/**
+ * What a page in the in-app browser says it is. `chrome` is the default for
+ * every page; `product-branded` is for the origins `identity-exceptions.ts`
+ * lists.
+ */
+export type BrowserIdentity = "chrome" | "product-branded";
+
+// Give a guest's page the identity its headers carry: navigator.userAgent and
+// navigator.userAgentData, which only CDP can set without writing to the page.
+// Requires an attached debugger, so this is the half of the pair the app's own
+// session cannot have. It reaches the document a pending navigation commits, so
+// it is sent as a navigation starts or redirects; it reloads and cancels
+// nothing, unlike webContents.setUserAgent.
 //
 // `acceptLanguage` rides along because it is the only thing that moves
 // navigator.languages: session.setUserAgent's own accept-language argument
@@ -88,10 +99,14 @@ const LOOPBACK_HOST = /^(?:\[::1\]|127(?:\.\d{1,3}){3}|localhost)$/;
 // so Blink keeps its own navigator.platform, which is already right.
 //
 // The override lives on the page target for as long as the debugger stays
-// attached, so one call per guest is enough -- but it does not reach
-// out-of-process subframes, which keep reporting the engine's own brands.
-export function applyProductBrandedMetadata(wc: WebContents): void {
-  const userAgent = normalizeUserAgent(wc.getUserAgent());
+// attached, across navigations, until the next call replaces it. It does not
+// reach out-of-process subframes, which report the session's UA and the
+// engine's own brands: the `chrome` identity.
+export function applyPageIdentity(
+  wc: WebContents,
+  identity: BrowserIdentity,
+): void {
+  const userAgent = identityUserAgent(app.userAgentFallback, identity);
   const metadata = userAgentMetadata({
     arch: process.arch,
     chromeVersion: process.versions.chrome,
@@ -119,28 +134,60 @@ export function applyProductBrandedMetadata(wc: WebContents): void {
 // client hints. Re-callable: setUserAgent and the single onBeforeSendHeaders
 // listener are both overwriting, so re-invoking on a session just re-applies
 // the same values.
-// `productBranded` belongs only to a session whose pages also get the matching
-// metadata through applyProductBrandedMetadata. The app's own session cannot: no
-// debugger is attached to it, so its page would keep reporting Chromium alone
-// while its headers named the app too.
+//
+// `identityOf` belongs to the in-app browser's session, whose pages also get
+// their identity through applyPageIdentity: it names each request's identity,
+// and the session's own UA becomes the `chrome` one, which is what a frame or
+// worker no override reaches reports. Without it (the app's own session) the UA
+// keeps the product token and the brands stay the engine's.
 export function applyStandardUserAgent(
   ses: Session,
-  { productBranded = false }: { productBranded?: boolean } = {},
+  {
+    identityOf,
+  }: {
+    identityOf?: (details: {
+      resourceType: string;
+      url: string;
+      webContentsId?: number;
+    }) => BrowserIdentity;
+  } = {},
 ): void {
-  const cleanUserAgent = normalizeUserAgent(ses.getUserAgent());
-  ses.setUserAgent(cleanUserAgent, preferredAcceptLanguage());
+  const electronUserAgent = app.userAgentFallback;
+  ses.setUserAgent(
+    identityOf == null
+      ? normalizeUserAgent(ses.getUserAgent())
+      : identityUserAgent(electronUserAgent, "chrome"),
+    preferredAcceptLanguage(),
+  );
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    const identity = identityOf?.(details);
     callback({
       requestHeaders: standardUserAgentHeaders({
         acceptLanguage: preferredAcceptLanguage(),
         platform: process.platform,
-        productBranded,
+        productBranded: identity === "product-branded",
         requestHeaders: details.requestHeaders,
         url: details.url,
-        userAgent: ses.getUserAgent(),
+        userAgent:
+          identity == null
+            ? ses.getUserAgent()
+            : identityUserAgent(electronUserAgent, identity),
       }),
     });
   });
+}
+
+// The UA an identity sends, from Electron's own. `product-branded` is the
+// normalized UA, product token and all; `chrome` drops the token too, leaving
+// what stock Chrome sends for this engine and platform.
+export function identityUserAgent(
+  electronUserAgent: string,
+  identity: BrowserIdentity,
+): string {
+  const normalized = normalizeUserAgent(electronUserAgent);
+  return identity === "product-branded"
+    ? normalized
+    : normalized.replace(PRODUCT_TOKEN, "");
 }
 
 // Whether Chromium would attach client hints to a request for this URL. It
@@ -165,10 +212,8 @@ export function isPotentiallyTrustworthy(url: string): boolean {
 // Remove the Electron token, which names the framework and not the browser, and
 // reduce `Chrome/<full>` to `<major>.0.0.0` -- the build and patch numbers
 // Chromium froze in the Chrome 110 UA reduction, which no shipping Chromium
-// browser has sent since. What is left is the shape they all ship: a product
-// token, a reduced Chrome version, and the real AppleWebKit/Safari tokens.
-//
-// The app-name token stays, and is the point rather than an oversight.
+// browser has sent since. The app-name token stays; identityUserAgent drops it
+// for the `chrome` identity.
 //
 // Idempotent: an already-reduced version re-reduces to itself, and a UA with no
 // Electron token no-ops.
@@ -211,11 +256,11 @@ export function productBrand(
 // generates it. `sec-ch-ua` has to serialize whatever the page reports through
 // navigator.userAgentData for the two surfaces to describe the same browser.
 //
-// `product` adds the app's own brand beside Chromium, which is what every
-// Chromium-derived browser does with its own name. It belongs only to a session
-// whose page-side metadata we also set (see userAgentMetadata); without that
-// second half it would name a brand the page denies, which is the mismatch this
-// module exists to prevent -- so it travels with the override, never on its own.
+// `product` adds the app's own brand beside Chromium, which is what the
+// `product-branded` identity names. It belongs only to a request whose page also
+// gets that identity's metadata (applyPageIdentity); without that second half it
+// would name a brand the page denies, which is the mismatch this module exists
+// to prevent -- so it travels with the override, never on its own.
 export function secChUaBrands(
   major: number,
   { product }: { product: null | { brand: string; version: string } },

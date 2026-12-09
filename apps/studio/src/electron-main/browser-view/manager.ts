@@ -47,7 +47,6 @@ import {
 } from "electron";
 import { noop, sleep, throttle } from "radashi";
 
-import { applyProductBrandedMetadata } from "../lib/user-agent";
 import { pageEditorPreloadPath } from "../page-editor/sessions";
 import { isDrivenInstance } from "../windows/on-screen";
 import {
@@ -129,6 +128,7 @@ import {
 import { getHistoryStore } from "./history-store";
 import { humanCheckOf } from "./human-check";
 import { pageLayoutOf } from "./page-layout";
+import { pageIdentities } from "./page-identity";
 import {
   createSavedHistories,
   historyToSave,
@@ -691,10 +691,10 @@ function createBrowserViewManager(): BrowserViewManager {
     entry.focusEmulated = false;
     entry.frameSessions.clear();
     forgetPickerHold(entry);
-    // Pairs with the guest session's product-branded client hints: the headers
-    // and navigator.userAgentData have to name the same browser, and this is
-    // the only side that needs the debugger.
-    applyProductBrandedMetadata(wc);
+    // The page's half of its identity, which its requests already carry: the
+    // headers and navigator.userAgentData have to name the same browser, and
+    // this is the only side that needs the debugger.
+    pageIdentities.attached(wc);
 
     // An event from a frame the debugger attached under a session of its own
     // carries that session's id; the page's own carry an empty one.
@@ -1474,7 +1474,11 @@ function createBrowserViewManager(): BrowserViewManager {
     advanceEntry(entry, "didAttach");
     // Before its events are heard, since its page may already be on its way.
     noteSignInOpened(opener.targetId, targetId, url);
+    pageIdentities.goingTo(popup, url);
     bindGuest(entry, popup, { adopted: true });
+    // Attached before its page commits, so the page reads the identity its
+    // request carried (`page-identity.ts`) rather than the default.
+    ensureDebuggerAttached(entry);
     forwardPopupEvents(targetId, popup);
     popup.once("destroyed", () => {
       publisher.publish("browser.popup-closed", {

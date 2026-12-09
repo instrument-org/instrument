@@ -291,6 +291,83 @@ describe("createMcpOAuthProvider", () => {
     expect(await second.tokens()).toMatchObject({ refresh_token: "rt-2" });
   });
 
+  describe("says why the SDK went on to authorize", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      { refresh: "server error", stored: "rt", why: "refresh-unanswered" },
+      { refresh: "invalid_grant", stored: "rt", why: "refresh-refused" },
+      { refresh: undefined, stored: "none", why: "no-sign-in" },
+      {
+        refresh: undefined,
+        stored: "no refresh token",
+        why: "no-refresh-token",
+      },
+    ])(
+      "$why: stored $stored, refresh answered $refresh",
+      async ({ refresh, stored, why }) => {
+        vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+          const url = input instanceof Request ? input.url : input.toString();
+          if (url.endsWith("/.well-known/oauth-protected-resource")) {
+            return Promise.resolve(
+              Response.json({
+                authorization_servers: ["https://auth.example"],
+                resource: "https://mcp.example/",
+              }),
+            );
+          }
+          if (url.endsWith("/.well-known/oauth-authorization-server")) {
+            return Promise.resolve(
+              Response.json({
+                authorization_endpoint: "https://auth.example/authorize",
+                code_challenge_methods_supported: ["S256"],
+                issuer: "https://auth.example",
+                response_types_supported: ["code"],
+                token_endpoint: "https://auth.example/token",
+              }),
+            );
+          }
+          if (url === "https://auth.example/token") {
+            return Promise.resolve(
+              refresh === "invalid_grant"
+                ? Response.json({ error: "invalid_grant" }, { status: 400 })
+                : new Response("Bad gateway", { status: 502 }),
+            );
+          }
+          return Promise.resolve(new Response(null, { status: 404 }));
+        });
+        const store = inMemoryStore();
+        const openAuthorization = vi.fn<(url: URL, why: string) => void>();
+        const provider = createMcpOAuthProvider({
+          ...base,
+          openAuthorization,
+          origin: "https://mcp.example",
+          store,
+        });
+        await provider.saveClientInformation?.({
+          client_id: "c1",
+          redirect_uris: [base.redirectUrl],
+        });
+        if (stored !== "none") {
+          await provider.saveTokens({
+            access_token: "at",
+            ...(stored === "rt" && { refresh_token: "rt" }),
+            token_type: "Bearer",
+          });
+        }
+
+        await auth(provider, {
+          fetchFn: fetchForMcp,
+          serverUrl: "https://mcp.example",
+        });
+
+        expect(openAuthorization.mock.calls[0]?.[1]).toBe(why);
+      },
+    );
+  });
+
   it("throws a clear error when the code verifier is missing", async () => {
     const provider = createMcpOAuthProvider({
       ...base,
@@ -309,7 +386,7 @@ describe("createMcpOAuthProvider", () => {
     });
     const url = new URL("https://mcp.linear.app/authorize?x=1");
     await provider.redirectToAuthorization(url);
-    expect(openAuthorization).toHaveBeenCalledWith(url);
+    expect(openAuthorization).toHaveBeenCalledWith(url, "no-sign-in");
   });
 
   it("uses a registered client as it stands and puts the prefix in front of the state", async () => {

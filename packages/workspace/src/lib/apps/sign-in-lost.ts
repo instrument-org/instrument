@@ -84,10 +84,10 @@ export async function checkAppSignIns({
   signal,
 }: {
   signal?: AbortSignal;
-} = {}): Promise<string[]> {
+} = {}): Promise<{ slug: string; why: string }[]> {
   const { apps } = await listApps();
   const connections = await getWorkspaceConfig().apps.connections.list();
-  const lost: string[] = [];
+  const lost: { slug: string; why: string }[] = [];
   for (const app of apps) {
     if (signal?.aborted) {
       break;
@@ -101,24 +101,26 @@ export async function checkAppSignIns({
     }
     const deadline = AbortSignal.timeout(CHECK_TIMEOUT_MS);
     const checkSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
-    if (
-      await signInStillHolds({
-        manifest,
-        manifestHash,
-        signal: checkSignal,
-        slug,
-      })
-    ) {
+    const why = await whySignInLost({
+      manifest,
+      manifestHash,
+      signal: checkSignal,
+      slug,
+    });
+    if (why === undefined) {
       continue;
     }
     await noteSignInLost(slug);
-    lost.push(slug);
+    lost.push({ slug, why });
   }
   return lost;
 }
 
-/** Whether one app's sign-in is still taken, or might be: false only on a clear refusal. */
-async function signInStillHolds({
+/**
+ * Why one app's sign-in is gone, for the log, on a clear refusal alone;
+ * undefined while it is still taken, or might be.
+ */
+async function whySignInLost({
   manifest,
   manifestHash,
   signal,
@@ -128,10 +130,10 @@ async function signInStillHolds({
   manifestHash: string;
   signal: AbortSignal;
   slug: string;
-}): Promise<boolean> {
+}): Promise<string | undefined> {
   if (manifest.type === "mcp") {
     if (mcpAuthProviderForCommand(slug, manifest) === undefined) {
-      return true;
+      return undefined;
     }
     const result = await withAppMcpClient({
       keys: [],
@@ -141,10 +143,14 @@ async function signInStillHolds({
       signal,
       slug,
     });
-    return result.isOk() || !signInLost(manifest, result.error);
+    if (result.isOk() || !signInLost(manifest, result.error)) {
+      return undefined;
+    }
+    const { cause } = result.error;
+    return cause instanceof SignInAgainError ? cause.why : "unauthorized";
   }
   if (manifest.type !== "api") {
-    return true;
+    return undefined;
   }
   try {
     const { result } = await performSignedInRequest({
@@ -158,8 +164,10 @@ async function signInStillHolds({
     });
     // A 401 after the refresh is the service refusing the sign-in it was
     // just handed; any other answer, or no answer, leaves it standing.
-    return result.isErr() || result.value.status !== 401;
+    return result.isErr() || result.value.status !== 401
+      ? undefined
+      : "unauthorized";
   } catch (error) {
-    return !(error instanceof SignInNeededError);
+    return error instanceof SignInNeededError ? "no-sign-in" : undefined;
   }
 }

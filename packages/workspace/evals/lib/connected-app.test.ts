@@ -29,7 +29,7 @@ it("a signed-out app is refused as a lost sign-in until it has the card's token"
     { apps },
   ));
 
-  expect(await checkAppSignIns()).toEqual(["beacon"]);
+  expect(await checkAppSignIns()).toMatchObject([{ slug: "beacon" }]);
   expect(await apps.connections.get("beacon")).toMatchObject({
     status: "needs-sign-in",
   });

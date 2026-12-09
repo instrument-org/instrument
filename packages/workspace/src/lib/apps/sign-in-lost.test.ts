@@ -149,7 +149,7 @@ describe("checkAppSignIns", () => {
 
     const lost = await checkAppSignIns({});
 
-    expect(lost).toEqual(["refused"]);
+    expect(lost).toEqual([{ slug: "refused", why: "no-sign-in" }]);
     const connections = await getWorkspaceConfig().apps.connections.list();
     expect(connections["refused"]?.status).toBe("needs-sign-in");
     expect(connections["unreachable"]?.status).toBe("connected");

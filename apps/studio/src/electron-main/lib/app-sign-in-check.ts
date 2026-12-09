@@ -54,7 +54,9 @@ function checkNow(): Promise<void> {
       const lost = await checkAppSignIns();
       checkedAt = Date.now();
       if (lost.length > 0) {
-        log.info(`Signed out of ${lost.join(", ")}`);
+        log.info(
+          `Signed out of ${lost.map(({ slug, why }) => `${slug} (${why})`).join(", ")}`,
+        );
       }
     } catch (error) {
       log.warn(new Error("Could not check app sign-ins", { cause: error }));

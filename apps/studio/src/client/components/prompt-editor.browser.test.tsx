@@ -560,7 +560,7 @@ describe("PromptEditor in a browser", () => {
       await userEvent.click(page.getByRole("button", { name: "Insert" }));
 
       expect(ref.current?.getValue()).toBe(`Why ${log} again?`);
-      await userEvent.keyboard("{Meta>}z{/Meta}");
+      await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
       expect(ref.current?.getValue()).toBe(
         `Why ${pastedTextToken(log)} again?`,
       );

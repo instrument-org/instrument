@@ -173,7 +173,12 @@ async function answerInMain(
     action.group !== undefined
   ) {
     return openInNamedGroup(
-      { chat, group: action.group, url: action.target.url },
+      {
+        chat,
+        front: action.front === true,
+        group: action.group,
+        url: action.target.url,
+      },
       made,
     );
   }
@@ -239,14 +244,20 @@ async function answerInMain(
 function openInNamedGroup(
   {
     chat,
+    front,
     group,
     url,
-  }: { chat: ChatId | undefined; group: string; url: string | undefined },
+  }: {
+    chat: ChatId | undefined;
+    front: boolean;
+    group: string;
+    url: string | undefined;
+  },
   made: { id: StoreId.Tab; now: number },
 ): Omit<WindowTabAnswer, "requestId"> {
   const open = agentPageInNamedGroup(
     keptGroups(),
-    { group, isOnScreen: isGroupUpOpen(group), url },
+    { front, group, isOnScreen: isGroupUpOpen(group), url },
     made,
   );
   if ("error" in open) {

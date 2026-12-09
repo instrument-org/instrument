@@ -6,6 +6,7 @@ import {
   layoutChangesModelNote,
   layoutTabName,
   notOpenedBehind,
+  notShownOver,
   tabGroupModelNote,
   tabPlace,
 } from "./group-layout-model-text";
@@ -193,7 +194,7 @@ describe("groupLayoutModelNote", () => {
 
 describe("notOpenedBehind", () => {
   const ask = {
-    again: "instrument window show notes.html --behind",
+    again: "instrument window show notes.html",
     shows: "file",
   } as const;
 
@@ -211,8 +212,52 @@ describe("notOpenedBehind", () => {
       unread: notOpenedBehind(undefined, ask),
     }).toMatchInlineSnapshot(`
       {
-        "chatOnTheRight": "Not opened: the user is working on the left side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show notes.html --behind",
-        "unread": "Not opened: the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen. Put the file in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show notes.html --behind",
+        "chatOnTheRight": "Not opened: the user is working on the left side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
+        "unread": "Not opened: the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
+      }
+    `);
+  });
+});
+
+describe("notShownOver", () => {
+  const ask = {
+    again: "instrument window show tab_01G2 --front",
+    tabId: "tab_01G2",
+  } as const;
+
+  it("names the tab the user is working in, its side and its group where it is another's, or none where the window did not say", () => {
+    const split = {
+      focused: 1,
+      group: GROUP,
+      sides: [{ tabs: [CHAT] }, { tabs: [ZENDESK, G2] }],
+    };
+    // The exact words the model reads, so review shows a change to them.
+    expect({
+      oneSide: notShownOver(
+        { focused: 0, group: GROUP, sides: [{ tabs: [ZENDESK, G2] }] },
+        ask,
+      ),
+      otherGroup: notShownOver(split, {
+        ...ask,
+        inGroup: '"Pricing" instrument://group/group_b',
+      }),
+      overThisChat: notShownOver(
+        {
+          focused: 0,
+          group: GROUP,
+          sides: [{ tabs: [CHAT, G2] }],
+        },
+        ask,
+      ),
+      split: notShownOver(split, ask),
+      unread: notShownOver(undefined, ask),
+    }).toMatchInlineSnapshot(`
+      {
+        "oneSide": "Not shown: the user is working in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
+        "otherGroup": "Not shown: the user is working on the right side of the tab group "Pricing" instrument://group/group_b, in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
+        "overThisChat": "Not shown: the user is working in this chat, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
+        "split": "Not shown: the user is working on the right side, in zendesk.com/pricing, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
+        "unread": "Not shown: the user is working in the tab up on its side, and tab_01G2 would come up over it. Link it in your reply (instrument://tab/tab_01G2) and they open it from there. To bring it up over their tab anyway: instrument window show tab_01G2 --front",
       }
     `);
   });

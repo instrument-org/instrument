@@ -1045,7 +1045,7 @@ function PageWaitCard({
               pending={false}
               variant="ghost"
             >
-              Show Page
+              {WAIT_CARD_WORDS.show}
             </AnswerButton>
           )}
           <AnswerButton

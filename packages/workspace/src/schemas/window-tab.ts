@@ -30,6 +30,8 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
   z.object({
     /** Opens what is shown behind the tab up on the side the user is working on, where it otherwise does not open. */
     behind: z.boolean().optional(),
+    /** Opens what is shown up over the tab up on the side the user is working on, where it otherwise does not open. */
+    front: z.boolean().optional(),
     /** A tab group to open it in, by its id, in place of beside the chat; the window stays on the group it shows. */
     group: z.string().optional(),
     kind: z.literal("open"),
@@ -49,7 +51,15 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
     target: WindowTabTargetSchema,
   }),
   z.object({ kind: z.literal("close"), tabId: z.string() }),
-  z.object({ kind: z.literal("show"), tabId: z.string() }),
+  /**
+   * Brings a tab up on its side of its group. One that would come up over
+   * the tab the user is working in stays where it is, unless `front`.
+   */
+  z.object({
+    front: z.boolean().optional(),
+    kind: z.literal("show"),
+    tabId: z.string(),
+  }),
   /**
    * Moves a tab behind its chat, on the chat's own side of a group of one
    * side, across to a side made for it and up there, as an agent first
@@ -253,6 +263,8 @@ export const WindowTabAnswerSchema = z.object({
   stepped: z.enum(["page", "tab"]).optional(),
   /** The tab acted on or made, by the id agents name it by for its whole life. */
   tabId: z.string().optional(),
+  /** For a show: the tab was not brought up. It would come up over the tab the user is working in, on a side of a group on screen. */
+  unshown: z.boolean().optional(),
   /** For an open or a file handed over: no tab opened. What is shown would wait behind the tab up on the side the user is working on; a file handed over would cover a tab the user opened. */
   unopened: z.boolean().optional(),
   /**

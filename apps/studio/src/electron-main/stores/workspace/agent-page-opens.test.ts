@@ -3,7 +3,11 @@ import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
-import { agentPageOpen, chatGroupGiven } from "./agent-page-opens";
+import {
+  agentPageInNamedGroup,
+  agentPageOpen,
+  chatGroupGiven,
+} from "./agent-page-opens";
 
 const CHAT = "chat-a" as ChatId;
 const ID = StoreId.TabSchema.parse(`tab_${"1".padStart(26, "0")}`);
@@ -45,31 +49,56 @@ describe("an agent's page as main places it", () => {
     });
   });
 
-  it("says whether a window has the chat's group up, and that the page may open behind", () => {
-    expect(
-      agentPageOpen(
-        tabs,
-        () => true,
-        {
-          action: { behind: true, kind: "open", show: true, target: page },
-          chatId: CHAT,
-        },
-        made,
-        () => false,
-      ),
-    ).toMatchObject({
-      command: {
-        args: [
+  it.each(["behind", "front"] as const)(
+    "says whether a window has the chat's group up, and that the page may open %s",
+    (flag) => {
+      expect(
+        agentPageOpen(
+          tabs,
+          () => true,
           {
-            ask: {
-              behind: true,
-              chatTab: "chat-tab",
-              isOnScreen: false,
-              isShown: true,
-            },
+            action: { [flag]: true, kind: "open", show: true, target: page },
+            chatId: CHAT,
           },
-        ],
-      },
+          made,
+          () => false,
+        ),
+      ).toMatchObject({
+        command: {
+          args: [
+            {
+              ask: {
+                chatTab: "chat-tab",
+                [flag]: true,
+                isOnScreen: false,
+                isShown: true,
+              },
+            },
+          ],
+        },
+      });
+    },
+  );
+
+  it("opens into a group it named behind what a window has up there, or up when asked to", () => {
+    const state = { activeByGroup: { "group:b": "b1" }, tabs };
+    const opened = (front: boolean) => {
+      const open = agentPageInNamedGroup(
+        state,
+        { front, group: "group:b", isOnScreen: true, url: page.url },
+        made,
+      );
+      return "error" in open
+        ? open
+        : { behind: open.behind, placing: open.command.args[1] };
+    };
+    expect(opened(false)).toEqual({
+      behind: true,
+      placing: { after: "b1", group: "group:b", select: false },
+    });
+    expect(opened(true)).toEqual({
+      behind: false,
+      placing: { after: "b1", group: "group:b", select: true },
     });
   });
 

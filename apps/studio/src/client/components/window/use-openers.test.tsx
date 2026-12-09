@@ -378,12 +378,29 @@ describe("an agent showing a tab already open", () => {
     expect(store.get(windowTabsAtom).activeByGroup[GROUP]).toBe(CHAT_TAB);
   });
 
-  it("brings one on the keyboard's own side up there", async () => {
+  it("leaves one on the keyboard's own side behind the tab the person is in", async () => {
     const { result } = windowOnTwoSides();
     agent.ask({ action: { kind: "show", tabId: LEFT_PAGE }, requestId: "r2" });
     await waitFor(() => {
       expect(tabDone).toHaveBeenCalledWith({
         requestId: "r2",
+        tabId: LEFT_PAGE,
+        unshown: true,
+      });
+    });
+    const layout = result.current.windowTabs.layoutOf(GROUP);
+    expect(layout.sides.map((side) => side.up)).toEqual([CHAT_TAB, RIGHT_UP]);
+  });
+
+  it("brings one on the keyboard's own side up over their tab when asked to", async () => {
+    const { result } = windowOnTwoSides();
+    agent.ask({
+      action: { front: true, kind: "show", tabId: LEFT_PAGE },
+      requestId: "r2f",
+    });
+    await waitFor(() => {
+      expect(tabDone).toHaveBeenCalledWith({
+        requestId: "r2f",
         tabId: LEFT_PAGE,
       });
     });
@@ -564,13 +581,13 @@ describe("an agent's asks after one that goes wrong", () => {
         requestId: "unanswered",
       });
       agent.ask({
-        action: { kind: "show", tabId: LEFT_PAGE },
+        action: { kind: "show", tabId: RIGHT_BEHIND },
         requestId: "r3",
       });
       await act(() => vi.advanceTimersByTimeAsync(1000));
       expect(tabDone).toHaveBeenCalledWith({
         requestId: "r3",
-        tabId: LEFT_PAGE,
+        tabId: RIGHT_BEHIND,
       });
     } finally {
       vi.useRealTimers();
@@ -584,11 +601,14 @@ describe("an agent's asks after one that goes wrong", () => {
     } as Partial<BrowserTabsHandle> as BrowserTabsHandle;
     windowOnTwoSides({ browser });
     agent.ask({ action: { kind: "read", tabId: RIGHT_UP }, requestId: "r4" });
-    agent.ask({ action: { kind: "show", tabId: LEFT_PAGE }, requestId: "r5" });
+    agent.ask({
+      action: { kind: "show", tabId: RIGHT_BEHIND },
+      requestId: "r5",
+    });
     await waitFor(() => {
       expect(tabDone).toHaveBeenCalledWith({
         requestId: "r5",
-        tabId: LEFT_PAGE,
+        tabId: RIGHT_BEHIND,
       });
     });
     expect(tabDone).toHaveBeenCalledWith({
@@ -859,6 +879,26 @@ describe("an agent and the window's other tab groups", () => {
       opened?.id,
     );
     expect(spies.showGroup).not.toHaveBeenCalled();
+  });
+
+  it("opens into a named group on screen behind what is up there, or up when asked to", async () => {
+    const { result } = windowOnTwoSides();
+    const open = {
+      group: GROUP,
+      kind: "open",
+      show: true,
+      target: { address: "instrument://app/github", kind: "app" },
+    } as const;
+    const behind = await answerTo(open, "o2");
+    expect(behind).toMatchObject({ behind: true });
+    expect(result.current.windowTabs.layoutOf(GROUP).sides[0]?.up).toBe(
+      CHAT_TAB,
+    );
+    const front = await answerTo({ ...open, front: true }, "o3");
+    expect(front).toMatchObject({ behind: false });
+    expect(result.current.windowTabs.layoutOf(GROUP).sides[0]?.up).toBe(
+      (front as { tabId?: string }).tabId,
+    );
   });
 
   it.each([false, true])(
@@ -2080,6 +2120,26 @@ describe("what a chat shows on the side the person is working on", () => {
     const answer = await answerFrom({ ...open, behind: true }, "w2");
     expect(answer).toMatchObject({ behind: true });
     expect(tabs()).toHaveLength(before.length + 1);
+  });
+
+  it("opens the file over their tab when asked to", async () => {
+    const { before, tabs } = windowWorkedInOnTheRight();
+    const answer = await answerFrom({ ...open, front: true }, "w3");
+    expect(answer).toMatchObject({ behind: false });
+    expect(tabs()).toHaveLength(before.length + 1);
+  });
+
+  it("leaves a tab of a side made across from the chat behind their tab there", async () => {
+    // The chat is up on the left with LEFT_PAGE behind it, which a show
+    // moves across to the right, where the person is working.
+    windowWorkedInOnTheRight();
+    spies.moveTabs.mockClear();
+    expect(await answerFrom({ kind: "show", tabId: LEFT_PAGE }, "w4")).toEqual({
+      requestId: "w4",
+      tabId: LEFT_PAGE,
+      unshown: true,
+    });
+    expect(spies.moveTabs).not.toHaveBeenCalled();
   });
 });
 

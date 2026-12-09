@@ -28,6 +28,7 @@ import {
 import {
   layoutTabName,
   notOpenedBehind,
+  notShownOver,
   showingLine,
   tabPlace,
 } from "../../model-text/notes/group-layout-model-text";
@@ -593,11 +594,20 @@ export const windowShow = defineCapability({
       description:
         "Open each even while the user is working on the side it opens on, hidden behind their tab.",
     }),
+    front: z.boolean().default(false).meta({
+      description:
+        "Open each, or bring up a tab named by its id, even while the user is working on that side, over their tab.",
+    }),
   }),
   name: "window.show",
   output: Outcomes,
   render: renderOutcomes,
-  async run({ behind, group, into, targets }, ctx) {
+  async run({ behind, front, group, into, targets }, ctx) {
+    if (behind && front) {
+      throw new Error(
+        "show takes one of --behind and --front: behind the user's tab, or over it.",
+      );
+    }
     if (into !== undefined) {
       return noteShownPages([await replace(into, targets, ctx)], ctx);
     }
@@ -613,12 +623,12 @@ export const windowShow = defineCapability({
     // file or folder opens in a tab of its own.
     const outcomes: Outcome[] = [];
     for (const arg of targets) {
-      outcomes.push(await showOne(idOf(arg), ctx, { behind, inGroup }));
+      outcomes.push(await showOne(idOf(arg), ctx, { behind, front, inGroup }));
     }
     return noteShownPages(outcomes, ctx);
   },
   summary:
-    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and opens nothing while the user is working on the side it would open on, unless --behind; a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in. With --group, what opens goes into that group and the window stays where it is.",
+    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and opens nothing while the user is working on the side it would open on, unless --behind (behind their tab) or --front (over it); a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in, and brings nothing up over a tab the user is working in, unless --front. With --group, what opens goes into that group and the window stays where it is.",
   surfaces: {
     cli: {
       flagNames: { into: "in" },
@@ -660,7 +670,11 @@ async function noteShownPages(
 async function showOne(
   arg: string,
   ctx: CapabilityContext,
-  { behind, inGroup }: { behind: boolean; inGroup: LayoutSnapshot | undefined },
+  {
+    behind,
+    front,
+    inGroup,
+  }: { behind: boolean; front: boolean; inGroup: LayoutSnapshot | undefined },
 ): Promise<Outcome> {
   // Only the user switches the window to a group: one switched by a chat
   // working out of sight takes the screen from what they are doing.
@@ -683,10 +697,21 @@ async function showOne(
           };
   }
   if (isTabId(arg)) {
-    const answer = await ask({ kind: "show", tabId: arg }, ctx);
+    const answer = await ask(
+      { ...(front ? { front } : {}), kind: "show", tabId: arg },
+      ctx,
+    );
     const error = answer ? answer.error : NO_WINDOW;
     // By the id agents name the tab by, where the agent named its page's.
     const shown = answer?.tabId ?? arg;
+    if (answer?.unshown) {
+      return {
+        failed: true,
+        said: await notShownLine(shown, ctx),
+        tab: shown,
+        target: arg,
+      };
+    }
     return error === undefined
       ? {
           failed: false,
@@ -703,6 +728,7 @@ async function showOne(
   const answer = await ask(
     {
       ...(behind ? { behind } : {}),
+      ...(front ? { front } : {}),
       kind: "open",
       show: true,
       target,
@@ -718,7 +744,7 @@ async function showOne(
     return {
       failed: true,
       said: notOpenedBehind(listed?.read?.layout, {
-        again: `${NAME} show ${shellWord(arg)} --behind`,
+        again: `${NAME} show ${shellWord(arg)}`,
         shows:
           target.kind !== "path"
             ? "link"
@@ -753,6 +779,33 @@ async function showOne(
     ...(tabId ? { tab: tabId } : {}),
     target: arg,
   };
+}
+
+/**
+ * Why a tab was not brought up (`notShownOver`), read from the window: the
+ * tab the user is working in on its side, in the chat's group or in another,
+ * named.
+ */
+async function notShownLine(
+  tabId: string,
+  ctx: CapabilityContext,
+): Promise<string> {
+  const answer = await ask({ kind: "list" }, ctx);
+  const has = (layout: LayoutSnapshot) =>
+    layout.sides.some((side) => side.tabs.some((tab) => tab.id === tabId));
+  const own = answer?.read?.layout;
+  const again = `${NAME} show ${tabId} --front`;
+  if (own !== undefined && has(own)) {
+    return notShownOver(own, { again, tabId });
+  }
+  const listed = (answer?.windows ?? [])
+    .flatMap((window) => window.groups)
+    .find(has);
+  return notShownOver(listed, {
+    again,
+    ...(listed === undefined ? {} : { inGroup: groupWords(listed) }),
+    tabId,
+  });
 }
 
 /** An argument as a command line takes it back: as it is, or in single quotes where the shell would read it apart. */
@@ -1121,6 +1174,8 @@ export const windowWait = defineCapability({
     }
     // Up on its side, so the page they are asked to use is the one they see
     // once they come to the chat; the window stays on the group they are in.
+    // A page that would come up over the tab they are working in stays
+    // behind it, and the card brings it up when they press for it.
     const shown = await ask({ kind: "show", tabId: page.id }, ctx);
     const failed = shown ? shown.error : NO_WINDOW;
     if (failed !== undefined) {
@@ -1128,6 +1183,7 @@ export const windowWait = defineCapability({
         `tab ${page.id} could not be shown, so no card was raised: ${failed}`,
       );
     }
+    const isLeftBehind = shown?.unshown === true;
     const place = await placeOf(page.id, ctx);
     const askId = await recordAsk(
       { ...ctx.asker, reason: reason.trim(), title: title.trim() },
@@ -1136,7 +1192,7 @@ export const windowWait = defineCapability({
       { page: { title: page.title, url: page.url } },
     );
     recordRaisedAsk(askId);
-    return `Brought up tab ${page.id} ("${page.title || page.url}") with a card ${ABOVE_REPLY_BOX} titled "${title.trim()}", your reason, ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}.${place ? ` Tab ${page.id}: ${place}.` : ""} Your turn ends here; their answer wakes you.`;
+    return `${isLeftBehind ? "Left" : "Brought up"} tab ${page.id} ("${page.title || page.url}") ${isLeftBehind ? "behind the tab the user is working in, " : ""}with a card ${ABOVE_REPLY_BOX} titled "${title.trim()}", your reason, ${isLeftBehind ? `${WAIT_CARD_WORDS.show}, ` : ""}${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}.${place ? ` Tab ${page.id}: ${place}.` : ""} Your turn ends here; their answer wakes you.`;
   },
   summary: `Hand the user a page of this chat's for what only they can do there (sign in, prove they are a person) and wait: a card shows your title and reason with ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}, your turn ends, and their answer wakes you.`,
   surfaces: {

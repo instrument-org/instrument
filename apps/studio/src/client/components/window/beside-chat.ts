@@ -179,6 +179,11 @@ export interface BesideAsk {
   behind?: boolean;
   /** The chat's tab it is placed against. */
   chatTab: string;
+  /**
+   * What the agent shows comes up over the tab up on the side the person is
+   * working on, where it otherwise does not open (`window show --front`).
+   */
+  front?: boolean;
   /** What the person did; left out for what the chat's agent opens. */
   gesture?: ChatGesture;
   /**
@@ -338,7 +343,8 @@ function personPlacementOf(
  * stays up. There a page the agent opens to work in waits behind, and what
  * it shows opens nowhere, since a tab nobody sees is no way in to it: only
  * when asked to (`behind`), or in a group no window has on screen, does
- * what it shows open there and wait behind as well.
+ * what it shows open there and wait behind as well, and only when asked to
+ * (`front`) does it come up over the tab the person is working in.
  *
  * A file a reply handed over (`isHandedOver`) is shown without the agent
  * having asked for it, so it opens only where nothing of the person's is
@@ -351,6 +357,7 @@ export function agentPlacementOf(
   {
     behind = false,
     chatTab,
+    front: isAskedInFront = false,
     isHandedOver = false,
     isOnScreen = true,
     isShown = false,
@@ -380,7 +387,7 @@ export function agentPlacementOf(
   const upTab = across.tabs.find((tab) => tab.id === across.up);
   const isOwnUp = chat !== undefined && upTab?.openedBy === chat;
   const isWorkedOn = layout.focused === across.side;
-  const front = !isWorkedOn && (isShown || isOwnUp);
+  const front = isWorkedOn ? isShown && isAskedInFront : isShown || isOwnUp;
   const isAfterPrevious =
     previous !== undefined && across.tabs.some((tab) => tab.id === previous);
   const blank = isAfterPrevious ? undefined : onlyHomeTab(across.tabs);
@@ -390,7 +397,7 @@ export function agentPlacementOf(
   if (isHandedOver && !isOwnUp) {
     return { kind: "none" };
   }
-  if (isShown && isWorkedOn && isOnScreen && !behind) {
+  if (isShown && isWorkedOn && isOnScreen && !behind && !isAskedInFront) {
     return { kind: "none" };
   }
   return {
@@ -422,6 +429,30 @@ export function sideAcrossFromChat(
     return undefined;
   }
   return acrossFrom(layout, chatTab).side;
+}
+
+/**
+ * Whether a tab an agent brings up by its id would come up over the tab the
+ * person is working in: it is not up already, and the side it comes up on
+ * has the keyboard, with another tab up there. That side is its own, or the
+ * one across from its chat for a tab moved there first (`chatTab`,
+ * `sideAcrossFromChat`), where a side made for it covers nothing.
+ */
+export function comesUpOverWorkedIn(
+  layout: GroupLayout,
+  tabId: string,
+  { chatTab }: { chatTab?: string } = {},
+): boolean {
+  const own = sideIndexOf(layout, tabId);
+  if (own === undefined) {
+    return false;
+  }
+  const side =
+    (chatTab === undefined
+      ? undefined
+      : sideAcrossFromChat(layout, chatTab, tabId)) ?? own;
+  const up = layout.sides[side]?.up;
+  return layout.focused === side && up !== undefined && up !== tabId;
 }
 
 /** Where an open from a chat lands: the person's (`personPlacementOf`) or the agent's (`agentPlacementOf`). */

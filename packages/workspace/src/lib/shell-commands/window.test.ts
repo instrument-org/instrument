@@ -286,6 +286,8 @@ let asked: { action: WindowTabAction; chatId?: ChatId }[];
 const refusedShows = new Set<string>();
 /** Whether the window opens no tab for what is shown, the user working on the side it would open on. */
 let isSideWorkedOn = false;
+/** Tabs the window leaves where they are, since each would come up over the tab the user is working in. */
+const unshownTabs = new Set<string>();
 let stopAnswering: () => void;
 
 /** Whether the turn is the person's (`isPersonsTurn`). */
@@ -414,7 +416,7 @@ function answeringWindow() {
     };
     const answer =
       action.kind === "open"
-        ? isSideWorkedOn && action.behind !== true
+        ? isSideWorkedOn && action.behind !== true && action.front !== true
           ? { unopened: true }
           : { tabId: `made-${made.push(`made-${made.length + 1}`)}` }
         : action.kind === "list"
@@ -483,6 +485,11 @@ function answeringWindow() {
                           : known.has(action.tabId)
                             ? {
                                 tabId: action.tabId,
+                                ...(action.kind === "show" &&
+                                unshownTabs.has(action.tabId) &&
+                                action.front !== true
+                                  ? { unshown: true }
+                                  : {}),
                                 ...(action.kind === "read"
                                   ? { text: "Jar\nA rigid container." }
                                   : {}),
@@ -551,6 +558,7 @@ beforeEach(() => {
   raised.length = 0;
   refusedShows.clear();
   isSideWorkedOn = false;
+  unshownTabs.clear();
   holders.clear();
   pageUrls = [];
   const config = getWorkspaceConfig();
@@ -748,25 +756,25 @@ describe("window show, for something new", () => {
       {
         "appAddress": {
           "exitCode": 1,
-          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Link it in your reply and they open it from there. To open it behind their tab anyway: instrument window show instrument://app/notion --behind
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Link it in your reply and they open it from there. To open it there anyway: instrument window show instrument://app/notion --behind (behind their tab) or --front (over it)
       ",
           "stdout": "",
         },
         "file": {
           "exitCode": 1,
-          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show /Users/me/Instrument/report.md --behind
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show /Users/me/Instrument/report.md --behind (behind their tab) or --front (over it)
       ",
           "stdout": "",
         },
         "folder": {
           "exitCode": 1,
-          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the folder in your reply's files fence and they open it from there. To open it behind their tab anyway: instrument window show /Users/me/Instrument --behind
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the folder in your reply's files fence and they open it from there. To open it there anyway: instrument window show /Users/me/Instrument --behind (behind their tab) or --front (over it)
       ",
           "stdout": "",
         },
         "page": {
           "exitCode": 1,
-          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Link it in your reply and they open it from there. To open it behind their tab anyway: instrument window show 'https://example.com/trip?day=2' --behind
+          "stderr": "instrument window: Not opened: the user is working on the right side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Link it in your reply and they open it from there. To open it there anyway: instrument window show 'https://example.com/trip?day=2' --behind (behind their tab) or --front (over it)
       ",
           "stdout": "",
         },
@@ -785,6 +793,32 @@ describe("window show, for something new", () => {
       show: true,
       target: { kind: "page", url: "https://example.com/" },
     });
+  });
+
+  it("opens it over their tab with --front, and takes only one of the two", async () => {
+    isSideWorkedOn = true;
+    const result = await run({}, "show", "https://example.com/", "--front");
+
+    expect(result.exitCode).toBe(0);
+    expect(asked[0]?.action).toEqual({
+      front: true,
+      kind: "open",
+      show: true,
+      target: { kind: "page", url: "https://example.com/" },
+    });
+
+    const both = await run(
+      {},
+      "show",
+      "https://example.com/",
+      "--front",
+      "--behind",
+    );
+    expect(both.exitCode).toBe(1);
+    expect(both.stderr).toMatchInlineSnapshot(`
+      "instrument window: show takes one of --behind and --front: behind the user's tab, or over it.
+      "
+    `);
   });
 
   it("still opens the page when no window answers", async () => {
@@ -905,6 +939,40 @@ describe("window close, show and read on a tab", () => {
       "Tab <page>: showing on the right side, beside you.\n",
     );
     expect(asked[0]?.action).toEqual({ kind: "show", tabId: pageTab });
+  });
+
+  it("brings no tab up over the one the user is working in, and says the way in", async () => {
+    unshownTabs.add(fileTab).add("tab_hn");
+    const { exitCode, stderr, stdout } = await run({}, "show", fileTab);
+
+    // The exact words the model reads at the refusal, so review shows a change to them.
+    expect({ exitCode, stderr: stderr.replaceAll(fileTab, "<file>"), stdout })
+      .toMatchInlineSnapshot(`
+        {
+          "exitCode": 1,
+          "stderr": "instrument window: Not shown: the user is working on the right side, in zendesk.com/pricing, and <file> would come up over it. Link it in your reply (instrument://tab/<file>) and they open it from there. To bring it up over their tab anyway: instrument window show <file> --front
+        ",
+          "stdout": "",
+        }
+      `);
+
+    // A tab of another group is refused with that group named.
+    const elsewhere = await run({}, "show", "tab_hn");
+    expect(elsewhere.stderr).toContain(
+      'of the tab group "Meeting notes" instrument://group/group:notes,',
+    );
+  });
+
+  it("brings it up over their tab with --front", async () => {
+    unshownTabs.add(fileTab);
+    const result = await run({}, "show", fileTab, "--front");
+
+    expect(result.exitCode).toBe(0);
+    expect(asked[0]?.action).toEqual({
+      front: true,
+      kind: "show",
+      tabId: fileTab,
+    });
   });
 
   it("steps a tab back and forward, saying where it went", async () => {
@@ -1696,6 +1764,28 @@ describe("window group, move, history and restore", () => {
     expect(raised).toHaveLength(1);
     expect(pinnedList(result.stdout)).toMatchInlineSnapshot(`
       "Brought up tab <page> ("Suite plans") with a card above the reply box titled "Log in", your reason, Done and Skip. Tab <page>: showing on the right side, beside you. Your turn ends here; their answer wakes you.
+      "
+    `);
+  });
+
+  it("leaves the page it waits on behind the tab the user is working in, and still raises the card", async () => {
+    unshownTabs.add(fileTab);
+
+    const result = await run(
+      {},
+      "wait",
+      fileTab,
+      "--title",
+      "Log in",
+      "--reason",
+      "Only you can sign in.",
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(raised).toHaveLength(1);
+    // The exact words the model reads, so review shows a change to them.
+    expect(result.stdout.replaceAll(fileTab, "<file>")).toMatchInlineSnapshot(`
+      "Left tab <file> ("Report") behind the tab the user is working in, with a card above the reply box titled "Log in", your reason, Show Page, Done and Skip. Tab <file>: hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side. Your turn ends here; their answer wakes you.
       "
     `);
   });

@@ -8,6 +8,7 @@ import {
   type BesideAsk,
   type ChatGesture,
   CLICK_PLACES,
+  comesUpOverWorkedIn,
   handOverBesideChat,
   openBesideChat,
   pageTypeOf,
@@ -160,6 +161,12 @@ describe("where an agent's open from its chat lands", () => {
       { after: "b", front: false, kind: "insert", side: 1 },
     ],
     [
+      "B: with the keyboard in the right side, in front when asked",
+      windowOf([chatTab, page("a", 1), page("b", 1)], "b", "chat"),
+      { ...SHOWN, front: true },
+      { after: "b", front: true, kind: "insert", side: 1 },
+    ],
+    [
       "B: with the keyboard in the right side of a group not on screen, behind",
       windowOf([chatTab, page("a", 1), page("b", 1)], "b", "chat"),
       { ...SHOWN, isOnScreen: false },
@@ -257,6 +264,68 @@ describe("where an agent's open from its chat lands", () => {
     ],
   ])("%s", (_label, state, ask, expected) => {
     expect(agentPlacementOf(groupLayoutOf(state, G), ask)).toEqual(expected);
+  });
+});
+
+describe("whether a tab an agent brings up comes up over the tab the person is working in", () => {
+  it.each<[string, WindowTabs, string, string | undefined, boolean]>([
+    [
+      "behind the tab with the keyboard: over it",
+      windowOf([chatTab, page("a", 1), page("b", 1)], "a", "chat"),
+      "b",
+      "chat",
+      true,
+    ],
+    [
+      "behind a tab on the side without the keyboard: not",
+      windowOf([chatTab, page("a", 1), page("b", 1)], "chat", "a"),
+      "b",
+      "chat",
+      false,
+    ],
+    [
+      "up already on the side with the keyboard: not",
+      windowOf([chatTab, page("a", 1), page("b", 1)], "a", "chat"),
+      "a",
+      "chat",
+      false,
+    ],
+    [
+      "behind its chat alone, moved to a side made for it: not",
+      windowOf([chatTab, page("mine")], "chat"),
+      "mine",
+      "chat",
+      false,
+    ],
+    [
+      "behind its chat, moved across to the side with the keyboard: over the tab there",
+      windowOf([chatTab, page("mine"), page("a", 1)], "a", "chat"),
+      "mine",
+      "chat",
+      true,
+    ],
+    [
+      "behind a chat with the keyboard that it is not moved across from: over the chat",
+      windowOf([chatTab, page("mine"), page("a", 1)], "chat", "a"),
+      "mine",
+      undefined,
+      true,
+    ],
+    [
+      "in one side, behind a page with the keyboard: over it",
+      windowOf([chatTab, page("a"), page("b")], "a"),
+      "b",
+      "chat",
+      true,
+    ],
+  ])("%s", (_label, state, tab, chat, expected) => {
+    expect(
+      comesUpOverWorkedIn(
+        groupLayoutOf(state, G),
+        tab,
+        chat === undefined ? {} : { chatTab: chat },
+      ),
+    ).toBe(expected);
   });
 });
 

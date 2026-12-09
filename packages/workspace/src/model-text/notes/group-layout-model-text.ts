@@ -5,6 +5,7 @@ import {
   type LayoutTab,
 } from "../../schemas/group-layout";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { tabAddressOf } from "@instrument-org/shared";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 
 import { systemNote } from "./system-note";
@@ -140,8 +141,9 @@ export function tabPlace(
  * Why `window show` opened nothing: the user is working on the side across
  * from this chat, named with the tab up there, where a tab opened would wait
  * behind theirs. Says the way a reply gives them in instead, by what was to
- * be shown, and the command that opens it there anyway. A layout that does
- * not say the side leaves it unnamed.
+ * be shown, and the command (`again`) with the flags that open it there
+ * anyway, behind their tab or over it. A layout that does not say the side
+ * leaves it unnamed.
  */
 export function notOpenedBehind(
   layout: LayoutSnapshot | undefined,
@@ -163,7 +165,35 @@ export function notOpenedBehind(
     shows === "link"
       ? "Link it in your reply and they open it from there."
       : `Put the ${shows} in your reply's files fence and they open it from there.`;
-  return `Not opened: ${where}. ${wayIn} To open it behind their tab anyway: ${again}`;
+  return `Not opened: ${where}. ${wayIn} To open it there anyway: ${again} --behind (behind their tab) or --front (over it)`;
+}
+
+/**
+ * Why `window show <tab id>` brought nothing up: the tab would come up over
+ * the tab the user is working in, named with its side, and with its group
+ * (`inGroup`, as a result line names one) where that is not this chat's.
+ * Says the link a reply gives them in by, and the command that brings it up
+ * anyway (`again`). A layout that does not say the tab up on the side with
+ * the keyboard leaves it unnamed.
+ */
+export function notShownOver(
+  layout: LayoutSnapshot | undefined,
+  { again, inGroup, tabId }: { again: string; inGroup?: string; tabId: string },
+): string {
+  const up = layout?.sides[layout.focused]?.tabs.find((tab) => tab.isUp);
+  const side =
+    layout?.sides.length === 2 ? SIDE_NAMES[layout.focused] : undefined;
+  const place =
+    side === undefined
+      ? inGroup === undefined
+        ? ""
+        : ` in the tab group ${inGroup},`
+      : ` on the ${side} side${inGroup === undefined ? "" : ` of the tab group ${inGroup}`},`;
+  const where =
+    up === undefined
+      ? `the user is working in the tab up on its side, and ${tabId} would come up over it`
+      : `the user is working${place} in ${up.isThisChat ? "this chat" : layoutTabName(up)}, and ${tabId} would come up over it`;
+  return `Not shown: ${where}. Link it in your reply (${tabAddressOf(tabId)}) and they open it from there. To bring it up over their tab anyway: ${again}`;
 }
 
 /**

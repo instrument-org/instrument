@@ -66,6 +66,7 @@ export function agentPageOpen(
             ask: {
               ...(action.behind === true ? { behind: true } : {}),
               chatTab: place.after,
+              ...(action.front === true ? { front: true } : {}),
               isOnScreen: isOnScreen(place.group),
               isShown: action.show,
             },
@@ -174,16 +175,22 @@ export function chatGroupGiven(
  * Where a page an agent opens into a tab group it named, not its chat's,
  * goes: after the tab up on the side with the keyboard there, up on its side
  * unless a window shows the group (`isOnScreen`), where it waits behind so
- * the person's view stays. Answers the change and whether it waits, or why
- * nothing opens.
+ * the person's view stays, or comes up all the same when asked to (`front`).
+ * Answers the change and whether it waits, or why nothing opens.
  */
 export function agentPageInNamedGroup(
   state: WindowTabs,
   {
+    front = false,
     group,
     isOnScreen,
     url,
-  }: { group: string; isOnScreen: boolean; url: string | undefined },
+  }: {
+    front?: boolean;
+    group: string;
+    isOnScreen: boolean;
+    url: string | undefined;
+  },
   made: { id: StoreId.Tab; now: number },
 ): { behind: boolean; command: TabCommand } | { error: string } {
   if (!state.tabs.some((tab) => tab.group === group)) {
@@ -194,8 +201,9 @@ export function agentPageInNamedGroup(
   }
   const layout = groupLayoutOf(state, group);
   const after = layout.sides[layout.focused]?.up;
+  const behind = isOnScreen && !front;
   return {
-    behind: isOnScreen,
+    behind,
     command: {
       args: [
         {
@@ -209,7 +217,7 @@ export function agentPageInNamedGroup(
         {
           ...(after === undefined ? {} : { after }),
           group,
-          select: !isOnScreen,
+          select: !behind,
         },
       ],
       guest: { id: made.id, url },

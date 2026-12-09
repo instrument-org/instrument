@@ -45,6 +45,7 @@ import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import {
   type ClickOpens,
   clickPlaceOf,
+  comesUpOverWorkedIn,
   isAcross,
   pageTypeOf,
   sideAcrossFromChat,
@@ -1035,8 +1036,9 @@ export function useOpeners({
   /**
    * Opens a screen an agent asked for in a tab group it named, not the one
    * its chat is in: after the tab up on the side with the keyboard, up there
-   * unless the group is on screen, where it waits behind. The window stays
-   * on the group it shows. A page main opens (`agentPageInNamedGroup`).
+   * unless the group is on screen, where it waits behind, or comes up all
+   * the same when asked to (`front`). The window stays on the group it
+   * shows. A page main opens (`agentPageInNamedGroup`).
    */
   const openInNamedGroup = async (
     group: string,
@@ -1044,14 +1046,14 @@ export function useOpeners({
       Extract<WindowTabRequest["action"], { kind: "open" }>["target"],
       { kind: "page" }
     >,
-    chat: ChatId | undefined,
+    { chat, front }: { chat: ChatId | undefined; front: boolean },
   ): Promise<ActAnswer> => {
     if (!windowTabs.allTabs.some((tab) => tab.group === group)) {
       return { error: `no tab group ${group} is open.` };
     }
     const layout = windowTabs.layoutOf(group);
     const after = layout.sides[layout.focused]?.up;
-    const isOnScreen = group === windowTabs.groupOnScreen;
+    const behind = group === windowTabs.groupOnScreen && !front;
     const href =
       target.kind === "app"
         ? tabHrefOfAppAddress(target.address)
@@ -1067,10 +1069,10 @@ export function useOpeners({
     const id = newScreenId();
     windowTabs.openIn(
       { group, href, id, kind: "screen" },
-      { ...(after === undefined ? {} : { after }), group, select: !isOnScreen },
+      { ...(after === undefined ? {} : { after }), group, select: !behind },
     );
     return {
-      behind: isOnScreen,
+      behind,
       made: id,
       ...agentAnswerOf(id, agentPageOf({ group, href, id, kind: "screen" })),
     };
@@ -1338,7 +1340,24 @@ export function useOpeners({
   };
 
   /**
-   * Moves a tab behind the chat's tab main names (`askedChatTab`), on the
+   * The chat's tab main names (`askedChatTab`) for a tab of its group, which
+   * a tab behind it is moved across from (`moveAcrossFromChat`). None for a
+   * tab of another group, or of a group another window shows.
+   */
+  const chatTabBeside = (
+    request: Pick<WindowTabRequest, "chatTab">,
+    tab: WindowTab,
+  ) => {
+    const chatTab = askedChatTab(request);
+    return chatTab === undefined ||
+      tab.group !== chatTab.group ||
+      tabOfOtherWindow([tab]) !== undefined
+      ? undefined
+      : chatTab;
+  };
+
+  /**
+   * Moves a tab behind the chat's tab main names (`chatTabBeside`), on the
    * chat's own side, across from it (`sideAcrossFromChat`), where it comes up
    * without covering the chat; with `onlyAlone`, only in a group of one side.
    * Any other tab, or one in a group another window shows, stays where it is.
@@ -1348,12 +1367,8 @@ export function useOpeners({
     tab: WindowTab,
     { onlyAlone }: { onlyAlone: boolean },
   ) => {
-    const chatTab = askedChatTab(request);
-    if (
-      chatTab === undefined ||
-      tab.group !== chatTab.group ||
-      tabOfOtherWindow([tab]) !== undefined
-    ) {
+    const chatTab = chatTabBeside(request, tab);
+    if (chatTab === undefined) {
       return;
     }
     const layout = windowTabs.layoutOf(chatTab.group);
@@ -1486,7 +1501,10 @@ export function useOpeners({
       }
       if (action.group !== undefined) {
         if (action.group !== askedChatTab(request)?.group) {
-          return openInNamedGroup(action.group, target, chat);
+          return openInNamedGroup(action.group, target, {
+            chat,
+            front: action.front === true,
+          });
         }
       }
       // Only beside the chat's tab, in its group: never a group of its own.
@@ -1509,6 +1527,7 @@ export function useOpeners({
       const opened = windowTabs.openAgentScreenBeside(href, {
         ...(action.behind === true ? { behind: true } : {}),
         chatTab: place.after,
+        ...(action.front === true ? { front: true } : {}),
         isOnScreen: place.group === windowTabs.groupOnScreen,
         isShown: action.show,
         openedBy: chat,
@@ -1767,6 +1786,18 @@ export function useOpeners({
         // group: a background chat would take the screen from the person.
         // A tab behind the chat comes up across from it, never over it.
         const behind = groupTabOf(tab.id);
+        // Nor over the tab the person is working in, in a group on screen,
+        // unless asked to.
+        if (
+          behind?.group !== undefined &&
+          action.front !== true &&
+          behind.group === windowTabs.groupOnScreen &&
+          comesUpOverWorkedIn(windowTabs.layoutOf(behind.group), behind.id, {
+            chatTab: chatTabBeside(request, behind)?.id,
+          })
+        ) {
+          return { tabId: agentIdOf(tab), unshown: true };
+        }
         if (behind !== undefined) {
           moveAcrossFromChat(request, behind, { onlyAlone: false });
         }

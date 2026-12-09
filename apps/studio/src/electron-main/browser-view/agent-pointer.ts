@@ -17,7 +17,7 @@ import { emulationScaleOf } from "./device-emulation";
  * person watching the tab sees where it moves, clicks, types and scrolls. It
  * comes in when an agent starts working in the page, stays at the last place
  * it acted for as long as an agent with a turn running has driven the tab,
- * floating while the agent thinks, and goes once none has. It rings what it
+ * floating while the agent thinks, and goes once none has. It ripples where it
  * presses, draws a caret where the agent's typing goes, and names the
  * shortcuts it presses.
  *
@@ -491,8 +491,6 @@ const POINTER_SOURCE = String.raw`function (config) {
   // How long after typing or a key the caret keeps finding where the page
   // put the text, which it does once the input reaches it.
   const CARET_FOLLOW_MS = 400;
-  // What a press rings when it lands in one, rather than the bare element.
-  const PRESSABLE = "a[href], button, input, select, textarea, label, summary, [contenteditable=''], [contenteditable='true'], [role='button'], [role='link'], [role='tab'], [role='menuitem'], [role='option'], [role='checkbox'], [role='radio'], [role='switch']";
   // The field styles the caret's measuring copy of an input takes.
   const MIRRORED = ["box-sizing", "width", "height", "padding-top", "padding-right", "padding-bottom", "padding-left", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "border-style", "font-family", "font-size", "font-weight", "font-style", "font-stretch", "font-variant", "font-feature-settings", "letter-spacing", "word-spacing", "line-height", "text-indent", "text-transform", "text-align", "tab-size", "direction"];
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -555,18 +553,6 @@ const POINTER_SOURCE = String.raw`function (config) {
     "border-radius": "50%",
     border: "2px solid " + COLOR,
     "box-sizing": "border-box",
-    opacity: "0",
-  });
-  // The ring drawn around what a press lands in.
-  const outline = document.createElement("div");
-  set(outline, {
-    position: "absolute",
-    left: "0",
-    top: "0",
-    "box-sizing": "border-box",
-    "border-style": "solid",
-    "border-color": COLOR,
-    "box-shadow": "0 0 0 3px " + COLOR + "2e, 0 0 10px " + COLOR + "40",
     opacity: "0",
   });
   // The agent's own caret, where its typing goes, in the page's px.
@@ -657,7 +643,7 @@ const POINTER_SOURCE = String.raw`function (config) {
   });
   sized.append(pose, tag);
   body.append(sized);
-  root.append(mirror, outline, caret, ring, body);
+  root.append(mirror, caret, ring, body);
   document.documentElement.append(host);
 
   const s = {
@@ -955,57 +941,6 @@ const POINTER_SOURCE = String.raw`function (config) {
     );
   };
 
-  // What a press at a point lands in: the control it is part of, through the
-  // page's open shadow roots, or the outermost of the elements around it
-  // that show a hand. Null for a press on the page's text or background, and
-  // for one so large a ring would only frame the page.
-  const pressed = (x, y) => {
-    let element = document.elementFromPoint(x, y);
-    while (element && element.shadowRoot) {
-      const inner = element.shadowRoot.elementFromPoint(x, y);
-      if (!inner || inner === element) break;
-      element = inner;
-    }
-    if (!element || element === document.body || element === document.documentElement) {
-      return null;
-    }
-    let hit = element.closest(PRESSABLE);
-    if (!hit && getComputedStyle(element).cursor === "pointer") {
-      hit = element;
-      while (hit.parentElement && getComputedStyle(hit.parentElement).cursor === "pointer") {
-        hit = hit.parentElement;
-      }
-    }
-    if (!hit) return null;
-    const r = hit.getBoundingClientRect();
-    const view = (document.documentElement.clientWidth || innerWidth) * (document.documentElement.clientHeight || innerHeight);
-    if (r.width < 4 || r.height < 4 || r.width * r.height > view / 4) return null;
-    return { r, radius: parseFloat(getComputedStyle(hit).borderTopLeftRadius) || 0 };
-  };
-  // Rings what a press lands in, popping in and fading after about a second.
-  const ringPressed = (x, y) => {
-    const hit = pressed(x, y);
-    if (!hit) return;
-    const pad = 4 * s.size;
-    set(outline, {
-      left: hit.r.left - pad + "px",
-      top: hit.r.top - pad + "px",
-      width: hit.r.width + pad * 2 + "px",
-      height: hit.r.height + pad * 2 + "px",
-      "border-width": 2 * s.size + "px",
-      "border-radius": hit.radius + pad + "px",
-    });
-    outline.animate(
-      [
-        { opacity: 0, transform: still() ? "none" : "scale(1.04)" },
-        { opacity: 1, transform: "none", offset: 0.15 },
-        { opacity: 1, transform: "none", offset: 0.75 },
-        { opacity: 0, transform: "none" },
-      ],
-      { duration: 1200, easing: "ease-out" },
-    );
-  };
-
   // Where typing goes: the focused element, through open shadow roots. Null
   // when nothing but the page itself has focus.
   const focusedElement = () => {
@@ -1159,7 +1094,6 @@ const POINTER_SOURCE = String.raw`function (config) {
           else settle(s.float);
           raise();
           pulse(act.x, act.y);
-          ringPressed(act.x, act.y);
           // The press may move the focus; the caret comes back with typing.
           hideCaret();
           verb("Clicking");

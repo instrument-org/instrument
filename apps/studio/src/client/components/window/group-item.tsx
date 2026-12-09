@@ -10,7 +10,6 @@ import { offerScreenField } from "@/client/lib/screen-fields";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { answerForPage } from "@/client/lib/page-chords";
 import { getFileType } from "@/client/lib/get-file-type";
-import { cn } from "@/client/lib/utils";
 import { PageFrameContext } from "@/client/lib/page-height-hold";
 import { refetchTranscripts } from "@/client/components/transcript/use-transcript-feed";
 import { browserTargetOf } from "@instrument-org/workspace/client";
@@ -480,7 +479,6 @@ export function GroupItem({
     return (
       <Bare
         anchorRef={anchorRef}
-        hasPage
         head={
           <>
             {row(pageLocation)}
@@ -734,18 +732,10 @@ function AskedField({
 function Bare({
   anchorRef,
   children,
-  hasPage = false,
   head,
 }: {
   anchorRef?: Ref<HTMLDivElement>;
   children: ReactNode;
-  /**
-   * Whether it shows a web page, whose guest stands on the body at the
-   * window's page layer (`showOverSlot`): what is drawn over the page (the
-   * agent's glow and chip) has to stack with the guest, so the frame is no
-   * stack of its own then.
-   */
-  hasPage?: boolean;
   head?: ReactNode;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
@@ -753,10 +743,7 @@ function Bare({
     <div
       // Its own stack, so what a screen draws under everything (a project
       // page's wash) stays over its ground.
-      className={cn(
-        "relative flex h-full flex-col bg-background",
-        !hasPage && "isolate",
-      )}
+      className="relative isolate flex h-full flex-col bg-background"
       ref={anchorRef}
     >
       <PageFrameContext value={frameRef}>{head}</PageFrameContext>

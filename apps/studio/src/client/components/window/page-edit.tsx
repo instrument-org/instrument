@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "@/client/lib/toast";
 import { createActor, fromCallback } from "xstate";
 
+import { OverPage } from "./over-page";
 import {
   pageEditSessionMachine,
   type PageEditServeEvent,
@@ -219,11 +220,13 @@ export function PageEditSession({
 
   usePullOnDiskChange(path, session);
   return cover && isShown ? (
-    <img
-      alt=""
-      className="pointer-events-none absolute inset-0 z-20 size-full object-cover object-top-left"
-      src={cover}
-    />
+    <OverPage target={target}>
+      <img
+        alt=""
+        className="pointer-events-none absolute inset-0 size-full rounded-[inherit] object-cover object-top-left"
+        src={cover}
+      />
+    </OverPage>
   ) : null;
 }
 

@@ -118,6 +118,9 @@ interface PooledWebview {
   // through.
   blankStart: boolean;
   container: HTMLDivElement;
+  // What the window draws over the page (`overPageOf`): the container's last
+  // child, so it stands over the webview wherever the container goes.
+  overPage: HTMLDivElement;
   // A size the agent asked this guest to lay out at, which outranks the size
   // it parks at otherwise (see `lastVisibleBounds`). Null for a guest nobody
   // has asked about.
@@ -465,6 +468,21 @@ export function takeSpareId({
     }
   }
   return undefined;
+}
+
+/**
+ * The element what the window draws over a target's page goes in (the
+ * agent's glow and chip, a cover held through a reload), through `OverPage`:
+ * a layer inside the guest's own container, so it has the page's box, corners
+ * and clip, parks with it, and stands over it whatever the tree around the
+ * slot does. The slot's tree cannot promise that, since the guest stands on
+ * the body and any stacking context around the slot falls under it. Null
+ * until the guest is ready, for a popup (whose page is main's view), and once
+ * it is gone; `subscribeAttachedTargets` tells of each change.
+ */
+export function overPageOf(targetId: BrowserTargetId): HTMLElement | null {
+  const pooled = pool.get(targetId);
+  return pooled?.handle ? pooled.overPage : null;
 }
 
 /** A target's guest, once it is ready to be driven; null until then and once it is gone. */
@@ -1304,7 +1322,14 @@ function ensureWebview(
       });
   });
 
-  container.append(webview);
+  const overPage = document.createElement("div");
+  Object.assign(overPage.style, {
+    borderRadius: "inherit",
+    inset: "0",
+    pointerEvents: "none",
+    position: "absolute",
+  } satisfies Partial<CSSStyleDeclaration>);
+  container.append(webview, overPage);
   document.body.append(container);
 
   const pooled: PooledWebview = {
@@ -1317,6 +1342,7 @@ function ensureWebview(
     lastReportedShown: undefined,
     lastReportedSurface: null,
     lastVisibleBounds: null,
+    overPage,
     shownAbovePane: false,
     spare,
     targetId,

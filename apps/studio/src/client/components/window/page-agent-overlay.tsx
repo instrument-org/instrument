@@ -5,6 +5,7 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import { shakeInPlace } from "@/client/components/ui/dialog-dismiss";
+import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useTargetsAgentActivity } from "@/client/hooks/use-target-agent-activity";
 import { captureException } from "@/client/lib/capture-exception";
 import { isPopupTarget } from "@/client/lib/popup-pool";
@@ -22,15 +23,15 @@ import { atom, useAtom, useSetAtom } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { type WindowTab } from "@/client/atoms/window";
 
+import { OverPage } from "./over-page";
 import { usePageWait } from "./page-wait";
 import { agentIdOf } from "./tab-history";
 
 /**
- * The overlay's box, its bottom corners cut to the side card's own
- * (`WINDOW_CARD`), which the page fills to its foot: the glow inherits them,
- * so its edges follow the card's corners rather than run on square past them.
+ * The overlay's box: the page's, in `OverPage`, with the page's corners, which
+ * the glow inherits so its edges follow them.
  */
-const OVER_PAGE = "pointer-events-none absolute inset-0 z-10 rounded-b-pane";
+const OVER_PAGE = "pointer-events-none absolute inset-0 rounded-[inherit]";
 
 const USING_WORDS = "Instrument is using this page";
 /** The chip's X: what pressing it lets the person do. */
@@ -102,21 +103,25 @@ export function PageAgentOverlay({
   const isWaiting = usePageWait(askingChat ?? usingChat, tabId) !== undefined;
   if (isWaiting) {
     return (
-      // The fade is the box's, since the glow's own opacity breathes.
-      <div
-        className={cn(
-          OVER_PAGE,
-          "transition-opacity duration-300",
-          hasKeyboard && "opacity-0",
-        )}
-        data-page-wait-glow={hasKeyboard ? "away" : "shown"}
-      >
-        <div className="page-glow" data-tone="waiting" />
-      </div>
+      <OverPage target={target}>
+        {/* The fade is the box's, since the glow's own opacity breathes. */}
+        <div
+          className={cn(
+            OVER_PAGE,
+            "transition-opacity duration-300",
+            hasKeyboard && "opacity-0",
+          )}
+          data-page-wait-glow={hasKeyboard ? "away" : "shown"}
+        >
+          <div className="page-glow" data-tone="waiting" />
+        </div>
+      </OverPage>
     );
   }
   return usingChat === undefined ? null : (
-    <UsingOverlay target={target} usingChat={usingChat} />
+    <OverPage target={target}>
+      <UsingOverlay target={target} usingChat={usingChat} />
+    </OverPage>
   );
 }
 
@@ -133,6 +138,7 @@ function UsingOverlay({
     setDismissed((now) => new Map(now).set(target, usingChat));
   };
 
+  const zoomStyle = useAppZoomStyle();
   const over = useRef<HTMLDivElement>(null);
   const glow = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLDivElement>(null);
@@ -215,6 +221,8 @@ function UsingOverlay({
             className="flex h-8 items-center gap-1 rounded-full border border-border bg-background/95 pr-1 pl-3 text-[12.5px] shadow-md"
             ref={chip}
             role="status"
+            // `OverPage` stands outside the window's zoomed root.
+            style={zoomStyle}
           >
             <CursorClickIcon className="size-3.5 text-muted-foreground" />
             <span className="pr-1.5 text-foreground/80" ref={label}>

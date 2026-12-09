@@ -5,6 +5,7 @@ import {
   LEGACY_APP_DOMAIN,
 } from "./constants";
 import { expandHomePath } from "./folder-paths";
+import { withoutUnseen } from "./unseen-characters";
 
 // The one reading of an `instrument://` address, for the window that opens
 // it and the check that tells the agent a link in its reply opens nothing.
@@ -290,15 +291,6 @@ const PAGE_ID = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 const LINK_TOKEN = /^[a-z2-7]{16}$/;
 
 /**
- * Characters that change nothing a person sees but reach the model: zero
- * width spaces and joiners other than the emoji joiner, the marks that turn
- * text around, the soft hyphen and the byte-order mark, and the tag block,
- * which spells whole hidden sentences.
- */
-const UNSEEN =
-  /[\u00AD\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\u{E0000}-\u{E007F}]/gu;
-
-/**
  * Reads a link handed to the app from outside: a browser, another app, a
  * note. Everything a noun names is a screen, `file` a path, `files` several
  * (`instrument://files?path=<path>&path=<path>`, which Instrument's website
@@ -337,9 +329,7 @@ export function outsideLinkOf(url: string): OutsideLink | undefined {
   if (host !== "new") {
     return undefined;
   }
-  const words = (parsed.searchParams.get("text") ?? "")
-    .replaceAll(UNSEEN, "")
-    .trim();
+  const words = withoutUnseen(parsed.searchParams.get("text") ?? "").trim();
   if (words.length > OUTSIDE_WORDS_MAX) {
     return undefined;
   }
@@ -457,7 +447,7 @@ function tabOf(value: string): OutsideTab | undefined {
  * Empty, or longer than `GROUP_NAME_MAX`, it is no name.
  */
 export function plainGroupName(name: string): string | undefined {
-  const plain = name.replaceAll(UNSEEN, "").replaceAll(/\s+/g, " ").trim();
+  const plain = withoutUnseen(name).replaceAll(/\s+/g, " ").trim();
   return plain === "" || plain.length > GROUP_NAME_MAX ? undefined : plain;
 }
 

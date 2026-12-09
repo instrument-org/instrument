@@ -175,6 +175,12 @@ function servePage({
   };
   let listener: ((snapshot: DraftsSnapshot) => void) | undefined;
   const open = vi.fn();
+  const start = vi.fn(
+    (_entry: unknown, _guest: unknown, _ask: { words: string }) =>
+      startsIn === undefined
+        ? Promise.reject(new Error("not started here"))
+        : Promise.resolve(startsIn),
+  );
   const takeOut = vi.fn();
   const unstage = vi.fn(() => Promise.resolve(true));
   vi.mocked(ipcMain.handle).mockClear();
@@ -191,10 +197,7 @@ function servePage({
     personUsedAt: () => Date.now() - pressedMsAgo,
     windows: {
       open,
-      start: () =>
-        startsIn === undefined
-          ? Promise.reject(new Error("not started here"))
-          : Promise.resolve(startsIn),
+      start,
       statusOf: () => ({}),
       takeOut,
       watch: () => {},
@@ -236,7 +239,7 @@ function servePage({
     willNavigate?.({ isMainFrame: true, preventDefault, url });
     return preventDefault.mock.calls.length === 0;
   };
-  return { call, change, file, navigate, open, takeOut, unstage };
+  return { call, change, file, navigate, open, start, takeOut, unstage };
 }
 
 describe("starting a guide over", () => {
@@ -402,6 +405,50 @@ describe("the note on a message a guide's request is sent as", () => {
         { id: "table", title: "Make the comparison" },
         { id: "pick", title: "Pick one" },
       ],
+    });
+  });
+
+  it("takes the characters no one sees out of the guide's title, its steps and the request's words", async () => {
+    const hidden = "\u{E0049}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}";
+    const page = servePage({
+      body: `<section data-step="plans"><h2>Collect\u200B the plans${hidden}</h2></section>`,
+      startsIn: "d6",
+    });
+    fs.writeFileSync(
+      page.file,
+      fs
+        .readFileSync(page.file, "utf8")
+        .replace("Compare pricing", `Compare\u202E pricing${hidden}`),
+    );
+    const quoted = "Compare pricing · Step 1 · Collect the plans";
+    const starting = page.call("start", {
+      step: "plans",
+      title: `Step 1 · Collect the plans${hidden}`,
+      words: `Find each plan's price.${hidden}`,
+    });
+    await vi.waitFor(() => {
+      page.change([
+        {
+          createdAt: 1,
+          id: "d6",
+          updatedAt: 1,
+          words: requestText(quoted, "Find each plan's price."),
+        },
+      ]);
+      return starting;
+    });
+
+    expect(page.start.mock.calls[0]?.[2].words).toBe(
+      requestText(quoted, "Find each plan's price."),
+    );
+    expect(
+      await guideStepOf({
+        draftId: "d6",
+        prompt: requestText(quoted, "Find each plan's price."),
+      }),
+    ).toMatchObject({
+      guide: { title: "Compare pricing" },
+      steps: [{ id: "plans", title: "Collect the plans" }],
     });
   });
 

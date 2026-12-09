@@ -1,3 +1,4 @@
+import { withoutUnseen } from "@instrument-org/shared";
 import { type DefaultTreeAdapterTypes, parse } from "parse5";
 
 type Node = DefaultTreeAdapterTypes.ChildNode;
@@ -31,7 +32,8 @@ function textOf(node: Node, skip: (element: Element) => boolean): string {
  * `[data-step]` element by that id, named by its `h2` (an "Optional" mark
  * in it left out), else its `data-title`, else its id. These ids are what
  * the guide kit marks each step's place with (`#step-<id>`). Nothing inside
- * a `<template>`, which the page never shows as it is written.
+ * a `<template>`, which the page never shows as it is written, and none of
+ * the characters a person cannot see but the agent reads.
  */
 export function guideStepsIn(html: string): GuideStepInFile[] {
   const steps: GuideStepInFile[] = [];
@@ -62,13 +64,16 @@ export function guideStepsIn(html: string): GuideStepInFile[] {
       }
       const heading = firstH2(child);
       const named = heading
-        ? textOf(heading, (each) => hasClass(each, "g-optional"))
+        ? withoutUnseen(textOf(heading, (each) => hasClass(each, "g-optional")))
             .replaceAll(/\s+/g, " ")
             .trim()
         : "";
       steps.push({
-        id,
-        title: named || attributeOf(child, "data-title")?.trim() || id,
+        id: withoutUnseen(id),
+        title:
+          named ||
+          withoutUnseen(attributeOf(child, "data-title") ?? "").trim() ||
+          withoutUnseen(id),
       });
     }
   };

@@ -46,6 +46,7 @@ import {
   storeFolders,
   type SyncedStore,
 } from "@instrument-org/workspace/electron";
+import { withoutUnseen } from "@instrument-org/shared";
 import { ipcMain, type WebContents } from "electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -356,7 +357,7 @@ export function serveGuides({
           title: titleIn(html) ?? path.basename(request.file),
           url: pathToFileURL(request.file).href,
         },
-        step: place.step,
+        step: withoutUnseen(place.step),
         steps: guideStepsIn(html),
       };
     }
@@ -544,7 +545,8 @@ export function serveGuides({
       step: call.step,
     };
     const guideTitle = titleIn(html) ?? path.basename(file);
-    const quote = call.title ? `${guideTitle} · ${call.title}` : guideTitle;
+    const stepTitle = withoutUnseen(call.title ?? "");
+    const quote = stepTitle ? `${guideTitle} · ${stepTitle}` : guideTitle;
     const digest = digestOf(call.words);
     const before = progressFrom((await progressStore()).get(guide.id));
     const where = placeFor(before, written ?? [], {
@@ -560,7 +562,7 @@ export function serveGuides({
       where.chat === undefined && !where.isAgain ? guideFilesIn(html) : [];
     const draftId = await windows.start(entry, guest, {
       ...where,
-      words: requestText(quote, call.words),
+      words: requestText(quote, withoutUnseen(call.words)),
     });
     if (!where.isAgain) {
       const draft = await writtenUnder(draftId, quote);
@@ -655,11 +657,10 @@ function filePathOf(guest: WebContents): string {
   return path.resolve(fileURLToPath(url));
 }
 
-/** The title a guide's page gives itself, on one line. */
+/** The title a guide's page gives itself, on one line, with the characters no one sees taken out. */
 function titleIn(html: string): string | undefined {
-  const title = /<title>([^<]*)<\/title>/i
-    .exec(html)?.[1]
-    ?.replaceAll(/\s+/g, " ")
+  const title = withoutUnseen(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? "")
+    .replaceAll(/\s+/g, " ")
     .trim();
   return title === "" ? undefined : title;
 }

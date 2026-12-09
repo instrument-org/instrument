@@ -108,7 +108,8 @@ export function DragLayer({
       {shown && (
         <div
           className={cn(
-            "absolute rounded-xl transition-opacity duration-150 ease-out motion-reduce:transition-none",
+            // A side's page, whose card's corners it keeps.
+            "absolute rounded-pane transition-opacity duration-150 ease-out motion-reduce:transition-none",
             DROP_LOOK.open,
             !isLit && "opacity-0",
           )}

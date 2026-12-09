@@ -5,7 +5,7 @@ import path from "node:path";
 import { type ChatId } from "../../schemas/chat-id";
 import { sessionLayout } from "../session-layout";
 import { shellPath } from "../shell-path";
-import { unsandboxedOperandRefusal } from "../workspace-fs-layout";
+import { reachedPath } from "../workspace-fs-layout";
 
 /**
  * Writes a file the app loads into the programs a chat runs, whenever what
@@ -39,19 +39,18 @@ export async function replaceFileIn(
   content: string,
   chatId: ChatId,
 ): Promise<void> {
-  const folder = await fs.realpath(path.dirname(file));
-  if (
-    unsandboxedOperandRefusal(
-      await sessionLayout({ chatId }),
-      shellPath(folder),
-      "write",
-    ) !== undefined
-  ) {
-    throw new Error(`${folder}: Permission denied`);
+  const folder = reachedPath(
+    await sessionLayout({ chatId }),
+    shellPath(path.dirname(file)),
+    "write",
+  );
+  if ("refusal" in folder) {
+    throw new Error(`${path.dirname(file)}: Permission denied`);
   }
-  const current = await fs.readFile(file, "utf8").catch(() => undefined);
+  const reached = path.join(folder.hostPath, path.basename(file));
+  const current = await fs.readFile(reached, "utf8").catch(() => undefined);
   if (current !== content) {
-    await replaceFile(file, content);
+    await replaceFile(reached, content);
   }
 }
 

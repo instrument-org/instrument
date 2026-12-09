@@ -34,7 +34,9 @@ import {
   outsideFolderRefusal,
   shellPath,
   shellPathOfHostSpelling,
+  reachedPath,
   unsandboxedOperandRefusal,
+  type WorkspaceFsLayout,
 } from "./workspace-fs-layout";
 import { beginSetupChangeTracking, consumeSetupChanges } from "./setup-changes";
 
@@ -1048,6 +1050,100 @@ describe.runIf(process.platform !== "win32")(
     });
   },
 );
+
+// The app reads or writes, or hands a program, the path `reachedPath`
+// answers, so a link the agent put in a path leads it nowhere the rules
+// close.
+describe.runIf(process.platform !== "win32")("reachedPath", () => {
+  let tmpDir: string;
+  let home: string;
+  let work: string;
+  let closed: string;
+  let layout: WorkspaceFsLayout;
+
+  beforeEach(async () => {
+    tmpDir = await fs.realpath(
+      await fs.mkdtemp(path.join(os.tmpdir(), "reached-")),
+    );
+    home = path.join(tmpDir, "home");
+    work = path.join(home, ".instrument", "work", "ws", "chat");
+    closed = path.join(home, "closed");
+    await fs.mkdir(work, { recursive: true });
+    await fs.mkdir(closed, { recursive: true });
+    await fs.writeFile(path.join(closed, "secret.md"), "secret");
+    await fs.writeFile(path.join(home, "notes.md"), "notes");
+    layout = buildWorkspaceFsLayout({
+      chatHostRoot: WorkDirSchema.parse(work),
+      rules: {
+        ...rulesFor({
+          home,
+          settings: {
+            apps: [],
+            chats: {},
+            dangerouslyAllowEveryFolder: false,
+            folders: [
+              {
+                addedAt: new Date(),
+                level: "never",
+                path: AbsolutePathSchema.parse(closed),
+              },
+            ],
+            places: {},
+            projects: {},
+          },
+        }),
+        asker: {
+          chatId: ChatIdSchema.parse("reached-test"),
+          sessionId: StoreId.newSessionId(),
+        },
+      },
+    });
+  });
+
+  afterEach(async () => {
+    await fs.rm(tmpDir, { force: true, recursive: true });
+  });
+
+  const reach = (named: string, op: "read" | "write") => {
+    const reached = reachedPath(layout, shellPath(named), op);
+    return "refusal" in reached ? "refused" : reached.hostPath;
+  };
+
+  it("answers where a link leads, so that is what gets used", async () => {
+    await fs.symlink(path.join(home, "notes.md"), path.join(work, "notes.md"));
+
+    expect(reach(path.join(work, "notes.md"), "read")).toBe(
+      path.join(home, "notes.md"),
+    );
+  });
+
+  it("refuses a link at the name, or in a folder above it, that leads into a closed folder", async () => {
+    await fs.symlink(path.join(closed, "secret.md"), path.join(work, "k.md"));
+    await fs.symlink(closed, path.join(work, "sub"));
+
+    expect({
+      atName: reach(path.join(work, "k.md"), "read"),
+      inParent: reach(path.join(work, "sub", "secret.md"), "read"),
+      writeThrough: reach(path.join(work, "sub", "new.md"), "write"),
+    }).toEqual({
+      atName: "refused",
+      inParent: "refused",
+      writeThrough: "refused",
+    });
+  });
+
+  it("refuses a path whose links can't be followed, rather than taking it as spelled", async () => {
+    await fs.symlink(path.join(work, "loop"), path.join(work, "loop"));
+
+    expect(reach(path.join(work, "loop", "file.md"), "read")).toBe("refused");
+  });
+
+  it("answers a file not made yet in the folder it goes in", () => {
+    expect(reach(path.join(work, "out", "new.md"), "write")).toBe(
+      path.join(work, "out", "new.md"),
+    );
+  });
+});
 
 describe("shellPath on Windows", () => {
   const platform = process.platform;

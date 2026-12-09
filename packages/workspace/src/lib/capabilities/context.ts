@@ -9,11 +9,7 @@ import { chatModelURI } from "../chat-settings";
 import { readModelWindow } from "../model-window";
 import { type CommandShell } from "./argv";
 import { getWorkspaceConfig } from "../workspace-config";
-import {
-  hostPathOf,
-  unsandboxedOperandRefusal,
-  type WorkspaceFsLayout,
-} from "../workspace-fs-layout";
+import { reachedPath, type WorkspaceFsLayout } from "../workspace-fs-layout";
 import {
   type CapabilityContext,
   CapabilityFailure,
@@ -80,7 +76,8 @@ async function shellFileKind(
  * A file named for an app to read outside every sandbox, as the absolute
  * path the chat may read: held to the folder rules for reading, as the
  * shell's own commands hold a path, and to them again where a link leads;
- * then it has to be a file. A shell resolves it from its folder; a script
+ * then it has to be a file. Answered where it really is, so the app hands
+ * over what was checked. A shell resolves it from its folder; a script
  * names it by its full path.
  */
 async function readableFile(
@@ -95,13 +92,13 @@ async function readableFile(
     throw new Error(`${named}: a script names a file by its full path.`);
   }
   const resolved = shell ? shell.fs.resolvePath(shell.cwd, named) : named;
-  const refusal = unsandboxedOperandRefusal(layout, resolved, "read");
-  if (refusal !== undefined) {
-    throw new Error(`${named}: Permission denied\n${refusal}`);
+  const reached = reachedPath(layout, resolved, "read");
+  if ("refusal" in reached) {
+    throw new Error(`${named}: Permission denied\n${reached.refusal}`);
   }
   const found = shell
     ? await shellFileKind(shell, resolved)
-    : await stat(hostPathOf(resolved)).then(
+    : await stat(reached.hostPath).then(
         (each) => (each.isDirectory() ? "folder" : "file"),
         () => "none",
       );
@@ -111,14 +108,15 @@ async function readableFile(
   if (found === "folder") {
     throw new Error(`${named} is a folder; attach the files in it instead.`);
   }
-  return hostPathOf(resolved);
+  return reached.hostPath;
 }
 
 /**
  * A folder named for an app to write into outside every sandbox, as the
  * absolute path the chat may write: held to the folder rules for writing,
  * as the shell's own commands hold a path, and to them again where a link
- * leads; then it has to be a folder. A shell resolves it from its folder; a
+ * leads; then it has to be a folder. Answered where it really is, so the
+ * app hands over what was checked. A shell resolves it from its folder; a
  * script names it by its full path.
  */
 async function writableFolder(
@@ -133,13 +131,13 @@ async function writableFolder(
     throw new Error(`${named}: a script names a folder by its full path.`);
   }
   const resolved = shell ? shell.fs.resolvePath(shell.cwd, named) : named;
-  const refusal = unsandboxedOperandRefusal(layout, resolved, "write");
-  if (refusal !== undefined) {
-    throw new Error(`${named}: Permission denied\n${refusal}`);
+  const reached = reachedPath(layout, resolved, "write");
+  if ("refusal" in reached) {
+    throw new Error(`${named}: Permission denied\n${reached.refusal}`);
   }
   const found = shell
     ? await shellFileKind(shell, resolved)
-    : await stat(hostPathOf(resolved)).then(
+    : await stat(reached.hostPath).then(
         (each) => (each.isDirectory() ? "folder" : "file"),
         () => "none",
       );
@@ -148,7 +146,7 @@ async function writableFolder(
       `no folder at ${named}; make it with mkdir -p ${named}, then try again.`,
     );
   }
-  return hostPathOf(resolved);
+  return reached.hostPath;
 }
 
 /** What is at a path the command line names, from the shell's folder. */

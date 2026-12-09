@@ -1214,6 +1214,22 @@ export function unsandboxedOperandRefusal(
   path: string,
   op: "read" | "write",
 ): string | undefined {
+  const reached = reachedPath(layout, path, op);
+  return "refusal" in reached ? reached.refusal : undefined;
+}
+
+/**
+ * Where a path the agent named really is, when the chat may `op` it there:
+ * held to the rules as spelled, and again where its links lead. A path
+ * whose links cannot be followed is refused. The app's work outside the
+ * sandbox, or the program it hands the path to, uses `hostPath` and never
+ * the spelling given, so what was checked is what is used.
+ */
+export function reachedPath(
+  layout: WorkspaceFsLayout,
+  path: string,
+  op: "read" | "write",
+): { hostPath: string } | { refusal: string } {
   const inMount = resolveHostPath(layout, path);
   const hostPath = inMount?.hostPath ?? hostPathOf(path);
   const spelled =
@@ -1221,17 +1237,24 @@ export function unsandboxedOperandRefusal(
       ? outsideFolderRefusal(layout, path, op, { unsandboxed: true })
       : ruleRefusal({ hostPath, op, rules: layout.rules, spell: shellPath });
   if (spelled !== undefined) {
-    return spelled;
+    return { refusal: spelled };
   }
   const real = canonicalizeThroughMissing(hostPath);
-  return real === null || real === hostPath
-    ? undefined
-    : ruleRefusal({
-        hostPath: real,
-        op,
-        rules: layout.rules,
-        spell: shellPath,
-      });
+  if (real === null) {
+    return {
+      refusal: `${shellPath(hostPath)}: a link in this path leads somewhere that can't be read`,
+    };
+  }
+  if (real === hostPath) {
+    return { hostPath };
+  }
+  const refusal = ruleRefusal({
+    hostPath: real,
+    op,
+    rules: layout.rules,
+    spell: shellPath,
+  });
+  return refusal === undefined ? { hostPath: real } : { refusal };
 }
 
 /**

@@ -47,7 +47,7 @@ import {
 import { sessionOfChat } from "../record-folders";
 import { sessionLayout } from "../session-layout";
 import { shellPath } from "../shell-path";
-import { unsandboxedOperandRefusal } from "../workspace-fs-layout";
+import { reachedPath } from "../workspace-fs-layout";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   cancelPrint,
@@ -729,15 +729,15 @@ function startPrint(
         // Read again now, outside every sandbox: a link put at the file
         // since the card opened is held to the chat's folders, as the
         // file was then.
-        const refusal = unsandboxedOperandRefusal(
+        const reached = reachedPath(
           await sessionLayout({ chatId, sessionId: ask.askers[0]?.sessionId }),
           shellPath(ask.file),
           "read",
         );
-        if (refusal !== undefined) {
+        if ("refusal" in reached) {
           throw new Error(`${ask.file}: Permission denied`);
         }
-        sent = await sendPrint(chatId, ask.id, ask.file, settings);
+        sent = await sendPrint(chatId, ask.id, reached.hostPath, settings);
       } catch (error) {
         await failTaken(chatId, ask.id, answer, error);
         return;

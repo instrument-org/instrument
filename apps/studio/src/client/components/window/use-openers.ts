@@ -192,8 +192,8 @@ export function useOpeners({
   ) => Promise<{ error: string } | { group: string }>;
   /** Opens a chat as a new tab group of its own (`useTabGroupActions().openChat`). */
   openChat: (chat: ChatId) => void;
-  /** Brings one entry of this window's closed list back, as Shift+Cmd+T does. */
-  reopenClosed: (entry: string) => void;
+  /** Brings one entry of this window's closed list back, as Shift+Cmd+T does; for an agent (`byAgent`), with what is in front left as it is. */
+  reopenClosed: (entry: string, options?: { byAgent?: boolean }) => void;
   /** Brings a tab group up, here or in the window that has it open, or moves it to a window of its own. */
   showGroup: (group: string, options?: { newWindow?: boolean }) => void;
   windowTabs: ReturnType<typeof useWindowTabs>;
@@ -1662,7 +1662,7 @@ export function useOpeners({
       const isOpenStill =
         group !== undefined &&
         windowTabs.allTabs.some((tab) => tab.group === group);
-      reopenClosed(entry.id);
+      reopenClosed(entry.id, { byAgent: true });
       return isOpenStill ? { group } : {};
     }
     if (action.kind === "list") {

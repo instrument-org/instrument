@@ -97,7 +97,11 @@ const AskSchema = z.discriminatedUnion("type", [
     words: z.string(),
   }),
   z.object({ type: z.literal("openNewChat") }),
-  z.object({ entry: z.string(), type: z.literal("reopenClosed") }),
+  z.object({
+    byAgent: z.literal(true).optional(),
+    entry: z.string(),
+    type: z.literal("reopenClosed"),
+  }),
 ]);
 
 const events = {

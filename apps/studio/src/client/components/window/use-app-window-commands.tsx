@@ -610,8 +610,8 @@ export function useAppWindowCommands({
       },
       receiveGroupTab: groupTabMoves.receive,
       receiveTab,
-      reopenClosed: (entry) => {
-        reopenClosed(TabIdSchema.parse(entry));
+      reopenClosed: (entry, options) => {
+        reopenClosed(TabIdSchema.parse(entry), options);
       },
       reopenTab,
       search: focusField,

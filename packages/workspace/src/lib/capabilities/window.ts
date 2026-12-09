@@ -1644,11 +1644,13 @@ function sightOf(layout: LayoutSnapshot): string {
 
 /**
  * The tabs a restore brought back, as a sentence: one tab's id and where it
- * stands, or several tabs' ids and whether their group is on screen.
+ * stands, or several tabs' ids, their group where the sentence before did
+ * not name it (`named`), and whether it is on screen.
  */
 async function restoredLine(
   restored: readonly string[],
-  groups: readonly LayoutSnapshot[],
+  groups: readonly ListedGroup[],
+  named: string | undefined,
   ctx: CapabilityContext,
 ): Promise<string> {
   const [first] = restored;
@@ -1662,7 +1664,11 @@ async function restoredLine(
   const layout = groups.find((each) =>
     each.sides.some((side) => side.tabs.some((tab) => tab.id === first)),
   );
-  return ` As tabs ${restored.join(", ")}${layout ? `; ${sightOf(layout)}` : ""}.`;
+  const where =
+    layout === undefined || layout.group.id === named
+      ? ""
+      : ` in the tab group ${groupWords(layout)}`;
+  return ` As tabs ${restored.join(", ")}${where}${layout ? `; ${sightOf(layout)}` : ""}.`;
 }
 
 /** Every tab id open in any window. */
@@ -1918,10 +1924,10 @@ export const windowRestore = defineCapability({
         ? undefined
         : groups.find((each) => each.group.id === answer.group);
     const restored = [...tabIdsOf(windows)].filter((id) => !open.has(id));
-    return `Restored ${entry}${back ? ` in the tab group ${groupWords(back)}` : ""}, as History's restore does.${await restoredLine(restored, groups, ctx)}`;
+    return `Restored ${entry}${back ? ` in the tab group ${groupWords(back)}` : ""}.${await restoredLine(restored, groups, back?.group.id, ctx)}`;
   },
   summary:
-    "Reopen a closed tab, side or tab group by its History id, exactly as History's restore does.",
+    "Reopen a closed tab, side or tab group by its History id, where History's restore puts it, the window staying on the group the user is in.",
   surfaces: {
     cli: { help: "", positional: ["entry"], words: ["window", "restore"] },
   },

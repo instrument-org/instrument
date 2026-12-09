@@ -288,8 +288,8 @@ export function WindowShell({
     openChat: (chat) => {
       groups.openChat(chat, { returns: "untilUnrelated" });
     },
-    reopenClosed: (entry) => {
-      reopenClosed(TabIdSchema.parse(entry));
+    reopenClosed: (entry, options) => {
+      reopenClosed(TabIdSchema.parse(entry), options);
     },
     showGroup: (group, { newWindow = false } = {}) => {
       if (newWindow) {

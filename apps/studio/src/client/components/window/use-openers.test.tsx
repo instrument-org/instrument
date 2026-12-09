@@ -1269,7 +1269,9 @@ describe("an agent tidying tabs and reading History", () => {
       ["visit", ""],
     ]);
     await answerTo({ entry: "closed_1", kind: "reopenClosed" }, "h2");
-    expect(spies.reopenClosed).toHaveBeenCalledWith("closed_1");
+    expect(spies.reopenClosed).toHaveBeenCalledWith("closed_1", {
+      byAgent: true,
+    });
     const refused = await answerTo(
       { entry: "closed_nope", kind: "reopenClosed" },
       "h3",

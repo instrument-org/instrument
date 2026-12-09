@@ -58,8 +58,12 @@ export type AppWindowAsk =
   | { fromOutside?: true; project?: string; type: "newChat"; words: string }
   /** New Chat pressed with no window open, for the window it opens. */
   | { type: "openNewChat" }
-  /** A tab, side or group on the window's closed list, by its entry, reopened. */
-  | { entry: string; type: "reopenClosed" };
+  /**
+   * A tab, side or group on the window's closed list, by its entry, reopened.
+   * One an agent asked for (`byAgent`) leaves the window on the group it
+   * shows and the keyboard where it is.
+   */
+  | { byAgent?: true; entry: string; type: "reopenClosed" };
 
 /**
  * The address of the tab that shows what an ask puts up, for finding the

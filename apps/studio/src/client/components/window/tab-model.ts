@@ -1917,11 +1917,16 @@ export function restoreGroup(
 /**
  * A closed tab back in its group, on the side it had, at the place it had
  * among that side's tabs (as near as the tabs left allow), and up in it
- * with the keyboard. A tab of a side since gone makes that side again.
+ * with the keyboard, unless it is not to be (`select`), where what is up
+ * and the keyboard stay. A tab of a side since gone makes that side again.
  */
 export function reopenTab(
   state: WindowTabs,
-  { index, tab }: { index: number; tab: WindowTab },
+  {
+    index,
+    select = true,
+    tab,
+  }: { index: number; select?: boolean; tab: WindowTab },
 ): WindowTabs {
   const { group } = tab;
   if (group === undefined) {
@@ -1936,7 +1941,8 @@ export function reopenTab(
     index: Math.min(index, sideTabs.length),
     side,
   });
-  return selectTab(normalizeSides({ ...state, tabs }, group), tab.id);
+  const reopened = normalizeSides({ ...state, tabs }, group);
+  return select ? selectTab(reopened, tab.id) : reopened;
 }
 
 /**

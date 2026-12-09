@@ -775,9 +775,13 @@ export function useWindowTabs() {
     ) => {
       run("restoreGroup", group, tabs, ups);
     },
-    /** A closed tab back where it stood in its group, up in it. */
-    reopen: (tab: WindowTab, index: number) => {
-      run("reopenTab", { index, tab });
+    /** A closed tab back where it stood in its group, up in it with the keyboard unless it is not to be (`select`). */
+    reopen: (
+      tab: WindowTab,
+      index: number,
+      { select = true }: { select?: boolean } = {},
+    ) => {
+      run("reopenTab", { index, ...(select ? {} : { select }), tab });
     },
     /** The person sent a tab to an address of their own (`startedOver`). */
     startedOver: (id: string) => {

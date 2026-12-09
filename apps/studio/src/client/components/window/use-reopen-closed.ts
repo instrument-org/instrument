@@ -4,11 +4,12 @@ import { reopeningOf } from "./closed-tabs";
 import { useStore } from "jotai";
 import { appTabCommand } from "./app-tab-ops";
 import { appTabsAtom } from "./app-tabs";
-import { isHomeTab, reopenedTab } from "./tab-model";
+import { comesUpOverWorkedIn } from "./beside-chat";
+import { groupLayoutOf, isHomeTab, reopenedTab } from "./tab-model";
 import { closedTabsOf } from "./closed-entry";
 import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
 import { matchScreen } from "./window-href";
-import { type useWindowTabs, newScreenId } from "./window-tabs";
+import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
 import { type useWindowCloses } from "./use-window-closes";
 
 export function useReopenClosed({
@@ -65,8 +66,18 @@ export function useReopenClosed({
    * there, or as a group of its own when its group has closed, listed where
    * its group was (`reopeningOf`). Picked in a group that gives way (`from`,
    * `givesWay`), what comes back takes that group's place in the list.
+   *
+   * One an agent asked for (`byAgent`) changes nothing of what is in front:
+   * the window stays on the group it shows, no other window comes forward,
+   * and the keyboard stays where it is. A tab comes up on its side unless
+   * that would cover the tab the person is working in (`comesUpOverWorkedIn`),
+   * where it waits behind; a side comes back beside what is up; a group is
+   * listed where it was and not shown.
    */
-  const reopenClosed = (id: TabId, { from }: { from?: string } = {}) => {
+  const reopenClosed = (
+    id: TabId,
+    { byAgent = false, from }: { byAgent?: boolean; from?: string } = {},
+  ) => {
     const entry = store
       .get(appTabsAtom)
       .recentlyClosed.find((each) => each.id === id);
@@ -87,6 +98,24 @@ export function useReopenClosed({
         windowTabs.allTabs.some((each) => each.group === group),
     });
     if (!reopening) {
+      return;
+    }
+    if (reopening.kind !== "group" && byAgent) {
+      if (reopening.kind === "side") {
+        windowTabs.reopenSide({ ...reopening.placing, focused: false });
+        return;
+      }
+      const { index, tab } = reopening.placing;
+      windowTabs.reopen(tab, index, { select: false });
+      const isOverWorkedIn =
+        reopening.group === windowTabs.groupOnScreen &&
+        comesUpOverWorkedIn(
+          groupLayoutOf(store.get(windowTabsAtom), reopening.group),
+          tab.id,
+        );
+      if (!isOverWorkedIn) {
+        windowTabs.raise(tab.id);
+      }
       return;
     }
     if (reopening.kind !== "group") {
@@ -110,6 +139,7 @@ export function useReopenClosed({
           windowTabs.setGroupOwn(group, { name: reopening.name });
         }
       },
+      ...(byAgent ? { isShownHere: false } : {}),
       // A whole group goes back to the project it was in, or the root, and
       // pinned if it was.
       ...(reopening.isWholeGroup
@@ -121,6 +151,10 @@ export function useReopenClosed({
           : { place: reopening.place }
         : { place: { after: leaving }, replace: true }),
     });
+    if (byAgent) {
+      // A group made out of sight is listed by no window until placed.
+      groups.place(made, reopening.place ?? {});
+    }
     if (leaving !== undefined) {
       groups.closeAll([leaving], made);
     }

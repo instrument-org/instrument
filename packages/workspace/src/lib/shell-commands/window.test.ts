@@ -1721,7 +1721,7 @@ describe("window group, move, history and restore", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatchInlineSnapshot(`
-      "Restored tab_closed1, as History's restore does. Tab tab_back: showing on the right side, beside you.
+      "Restored tab_closed1. Tab tab_back: showing on the right side, beside you.
       "
     `);
   });
@@ -1730,7 +1730,7 @@ describe("window group, move, history and restore", () => {
     const result = await run({}, "restore", "tab_closed2");
 
     expect(result.stdout).toMatchInlineSnapshot(`
-      "Restored tab_closed2, as History's restore does. As tabs tab_b1, tab_b2; it is on screen.
+      "Restored tab_closed2. As tabs tab_b1, tab_b2 in the tab group "Prices" instrument://group/group_a; it is on screen.
       "
     `);
   });

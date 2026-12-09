@@ -584,6 +584,15 @@ describe("reopenTab", () => {
     expect(shape(state)[OTHER]).toBe("*x");
   });
 
+  it("puts a tab back behind what is up when it is not to come up", () => {
+    const state = reopenTab(THREE, {
+      index: 1,
+      select: false,
+      tab: screenTab("r", "/apps", CHAT),
+    });
+    expect(shape(state)[CHAT]).toBe("*a r b c");
+  });
+
   it("puts a tab back in a group with none left", () => {
     const state = reopenTab(windowOf([screenTab("x", "/apps", OTHER)]), {
       index: 2,

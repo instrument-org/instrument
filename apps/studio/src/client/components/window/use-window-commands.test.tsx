@@ -217,6 +217,21 @@ describe("useWindowCommands", () => {
     );
   });
 
+  it("reopens a closed entry as an agent asked, or as the person did", async () => {
+    renderWithDefaultStore(<Window />);
+    stream.push({ byAgent: true, entry: "closed_1", type: "reopenClosed" });
+    stream.push({ entry: "closed_2", type: "reopenClosed" });
+    await vi.waitFor(
+      () => {
+        expect(handlers.reopenClosed).toHaveBeenCalledWith("closed_2", {});
+      },
+      { interval: 1 },
+    );
+    expect(handlers.reopenClosed).toHaveBeenCalledWith("closed_1", {
+      byAgent: true,
+    });
+  });
+
   it("starts a new chat's draft with the words a link brought", async () => {
     renderWithDefaultStore(<Window />);
     stream.push({

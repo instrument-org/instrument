@@ -323,7 +323,8 @@ async function changeBookmarksForAgent(
 
 /**
  * An agent's reopen of a close on the closed list, by its entry, sent to the
- * window whose list has it, which may be another than its chat's. Answers
+ * window whose list has it, which may be another than its chat's, and which
+ * stays on the group it shows, where it is (`byAgent`). Answers
  * the group a tab or side went back into where that group is still open.
  * Undefined where no open window's list has it yet, for the chat's window.
  */
@@ -336,7 +337,7 @@ function reopenForAgent(entry: string) {
     closedSideOf(found.closed)?.group ?? closedGroupTabOf(found.closed)?.group;
   const isOpenStill =
     group !== undefined && keptGroups().tabs.some((tab) => tab.group === group);
-  askWindow(found.window, { entry, type: "reopenClosed" });
+  askWindow(found.window, { byAgent: true, entry, type: "reopenClosed" });
   return isOpenStill ? { group } : {};
 }
 

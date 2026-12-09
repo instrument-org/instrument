@@ -262,8 +262,8 @@ export interface PromptEditorRef {
   getValue: () => string;
   /**
    * Replaces what is written with words handed over for the person to send,
-   * as one edit undo takes back. The words write in, and the box is lit
-   * once.
+   * as one edit undo takes back, or none where the box has those words
+   * already. The words write in, and the box is lit once.
    */
   handOver: (text: string) => void;
   /** Whether the selection ends at the end of the words, where Down has no line or letter left to move to. */
@@ -1157,11 +1157,16 @@ export function PromptEditor({
     if (!view) {
       return;
     }
-    const tr = closeHistory(view.state.tr).replaceWith(
-      0,
-      view.state.doc.content.size,
-      promptDocFromText(text).content,
-    );
+    // Words the box already has write in with no edit, so undo has nothing
+    // of theirs to take back.
+    const tr =
+      text === promptTextFromDoc(view.state.doc)
+        ? view.state.tr
+        : closeHistory(view.state.tr).replaceWith(
+            0,
+            view.state.doc.content.size,
+            promptDocFromText(text).content,
+          );
     tr.setSelection(TextSelection.atEnd(tr.doc)).setMeta(writeInKey, "start");
     isShownFromStartRef.current = true;
     view.dispatch(tr);

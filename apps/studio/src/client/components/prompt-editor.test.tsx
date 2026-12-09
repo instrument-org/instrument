@@ -268,6 +268,21 @@ describe("words handed over to the box", () => {
     expect(onChange).toHaveBeenLastCalledWith("my own words ");
   });
 
+  it("the box already has write in with no edit for undo to take back", () => {
+    const { editor, ref, writingIn } = renderInBox("");
+    act(() => {
+      ref.current?.insertText("my own words");
+    });
+    act(() => {
+      ref.current?.handOver("my own words ");
+    });
+    expect(writingIn()).toBe(3);
+    act(() => {
+      fireEvent.keyDown(editor, { ctrlKey: true, key: "z" });
+    });
+    expect(ref.current?.getValue()).toBe("");
+  });
+
   it("are left alone when only the light is asked for", () => {
     const { box, onChange, ref, writingIn } = renderInBox(REQUEST);
     act(() => {

@@ -142,7 +142,13 @@ describe("the directory's sites", () => {
 
 describe("services past passes missed", () => {
   // Each was missing from the directory once. Append any later pass misses.
-  const MISSED = ["Google Maps", "Google Voice", "Monarch", "Muse"];
+  const MISSED = [
+    "GoodLinks",
+    "Google Maps",
+    "Google Voice",
+    "Monarch",
+    "Muse",
+  ];
 
   it("are all listed", () => {
     const names = new Set(

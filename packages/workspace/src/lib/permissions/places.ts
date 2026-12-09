@@ -67,7 +67,8 @@ export const PLACE_DEFAULTS = {
  * here when a program keeps a sign-in in it under a name people know.
  *
  * `~/.npmrc` and `~/.gitconfig` are left out: pnpm and uv read them for
- * registry and proxy settings, and git's own env already ignores the config.
+ * registry and proxy settings, git reads the user's identity from its own,
+ * and the credential helper it names is reset in git's env.
  */
 const SIGN_IN_PLACES = [
   ".ssh",

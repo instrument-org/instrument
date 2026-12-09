@@ -92,14 +92,15 @@ const FORCED_CONFIG = [
   // spends up to half that budget, so a clone of a repository with any depth to
   // it fails with "Filename too long" without this. It has to arrive as
   // command-line config: a clone has no repository config to read yet, and
-  // GIT_CONFIG_GLOBAL is deliberately empty.
+  // runs without the user's global config.
   "core.longpaths=true",
   // core.quotepath=false keeps non-ASCII filenames raw instead of
   // octal-escaped and quoted, so they parse and stat correctly on every OS.
   "core.quotepath=false",
-  // An empty helper resets the list built from config files, so a
-  // `git config credential.helper store` cannot reach the user's saved tokens
-  // (nor osxkeychain, nor the credential manager dugite ships on GIT_EXEC_PATH).
+  // An empty helper resets the list built from config files, so neither the
+  // helper in the user's ~/.gitconfig nor a `git config credential.helper
+  // store` can reach their saved tokens (nor osxkeychain, nor the credential
+  // manager dugite ships on GIT_EXEC_PATH).
   "credential.helper=",
 ];
 
@@ -117,9 +118,10 @@ const PATH_VALUE_FLAGS = new Set([
 ]);
 
 /**
- * `git config` scopes that name a file outside the task. `--global` is already
- * empty via GIT_CONFIG_GLOBAL and `--system` is off, but both would otherwise
- * report success while writing nowhere useful, or read a file we meant to hide.
+ * `git config` scopes that name a file outside the task. `--global` would
+ * change the user's own config for every repository on the computer, and
+ * `--system` is off, so a write there would report success and change
+ * nothing.
  */
 const BLOCKED_CONFIG_SCOPES = new Set(["--global", "--system"]);
 
@@ -259,9 +261,14 @@ export function createGitCommand({
       {
         cancelSignal: ctx.signal,
         cwd: hostCwd,
-        // Isolation from the user's git config and credentials comes from
-        // gitSubprocessEnv, which resolveCommandContext applies to every hatch.
-        env,
+        // Isolation from the user's credentials comes from gitSubprocessEnv,
+        // which resolveCommandContext applies to every hatch. A clone also
+        // skips the user's global config, whose `url.<base>.insteadOf` can
+        // rewrite a public https address to an ssh one that is not allowed.
+        env:
+          findSubcommand(args)?.name === "clone"
+            ? { ...env, GIT_CONFIG_GLOBAL: "" }
+            : env,
         ...stdinFor(ctx.stdin),
       },
       (result) => ({

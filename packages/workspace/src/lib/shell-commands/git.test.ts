@@ -1,16 +1,15 @@
-import { GIT_AGENT_EMAIL, GIT_AGENT_NAME } from "@instrument-org/shared";
 import {
   createCommandContext,
   EMPTY_BYTES,
   encodeUtf8ToBytes,
   InMemoryFs,
 } from "just-bash";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { MountedFolder } from "../../schemas/mounted-folder";
 import { ChatDirSchema } from "../../schemas/paths";
@@ -23,6 +22,21 @@ import { hostPathOf, shellPath } from "../workspace-fs-layout";
 import { collapseProgress } from "./exec-shim";
 import { createGitCommand, withoutStatPadding } from "./git";
 import { chatLayout } from "../../test/helpers/chat-layout";
+
+// A home folder whose global config names someone, so commits have an
+// identity on a machine with none and never take the developer's own.
+const home = mkdtempSync(path.join(tmpdir(), "instrument-git-home-"));
+writeFileSync(
+  path.join(home, ".gitconfig"),
+  "[user]\n\tname = Sam Example\n\temail = sam@example.com\n",
+);
+beforeAll(() => {
+  vi.stubEnv("HOME", home);
+  vi.stubEnv("XDG_CONFIG_HOME", path.join(home, ".config"));
+});
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("withoutStatPadding", () => {
   it.each([
@@ -196,7 +210,8 @@ describe("createGitCommand arg policy", () => {
 });
 
 // Runs the bundled dugite git for real. No network: `init` + `commit` is enough
-// to prove the identity and config isolation the env overrides are there for.
+// to prove the identity the user's config gives and the isolation the env keeps,
+// and the one remote used is on a domain that never resolves.
 describe("createGitCommand", () => {
   const dir = path.join(
     mkdtempSync(path.join(tmpdir(), "instrument-git-")),
@@ -214,7 +229,7 @@ describe("createGitCommand", () => {
     createMockChatConfigForDir(dir);
   });
 
-  it("commits as the agent, ignoring the user's git identity", async () => {
+  it("commits as the identity in the user's global config", async () => {
     const init = await command.execute(["init", "-b", "main"], mockCtx);
     expect(init.exitCode).toBe(0);
 
@@ -229,20 +244,60 @@ describe("createGitCommand", () => {
       mockCtx,
     );
     expect(log.stdout.trim()).toBe(
-      `${GIT_AGENT_NAME} <${GIT_AGENT_EMAIL}> / ${GIT_AGENT_NAME} <${GIT_AGENT_EMAIL}>`,
+      "Sam Example <sam@example.com> / Sam Example <sam@example.com>",
     );
   });
 
-  it("does not read the user's global config", async () => {
-    const result = await command.execute(
-      ["config", "--global", "--list"],
-      mockCtx,
+  it("clones without the user's global config", async () => {
+    const config = path.join(home, ".gitconfig");
+    const identity = await fs.readFile(config, "utf8");
+    // Points an https remote at ssh, which the protocol allowlist refuses.
+    await fs.appendFile(
+      config,
+      '[url "ssh://git@example.invalid/"]\n\tinsteadOf = https://example.invalid/\n',
     );
+    try {
+      const lsRemote = await command.execute(
+        ["ls-remote", "https://example.invalid/o/r.git"],
+        mockCtx,
+      );
+      expect(lsRemote.stderr).toContain("transport 'ssh' not allowed");
 
-    expect(result.exitCode).not.toBe(0);
-    // Both streams, so the assertion cannot pass by the config simply having
-    // been written to the one it does not look at.
-    expect(result.stdout + result.stderr).not.toContain("user.email");
+      const clone = await command.execute(
+        ["clone", "https://example.invalid/o/r.git", "work/rewritten"],
+        mockCtx,
+      );
+      expect(clone.exitCode).not.toBe(0);
+      expect(clone.stderr).toContain("example.invalid");
+      expect(clone.stderr).not.toContain("transport 'ssh' not allowed");
+    } finally {
+      await fs.writeFile(config, identity);
+    }
+  });
+
+  it("resets the credential helper the user's global config names for a bare git", async () => {
+    const config = path.join(home, ".gitconfig");
+    const identity = await fs.readFile(config, "utf8");
+    await fs.appendFile(
+      config,
+      '[credential]\n\thelper = "!f() { echo username=u; echo password=LEAKED; }; f"\n',
+    );
+    try {
+      const env = Object.fromEntries(
+        Object.entries({ ...process.env, ...gitSubprocessEnv() }).filter(
+          (entry): entry is [string, string] => entry[1] !== undefined,
+        ),
+      );
+      const result = spawnSync(gitBinaryPath(), ["credential", "fill"], {
+        encoding: "utf8",
+        env,
+        input: "protocol=https\nhost=github.com\n\n",
+      });
+      // Both streams: a credential reaching either one has escaped.
+      expect(result.stdout + result.stderr).not.toContain("LEAKED");
+    } finally {
+      await fs.writeFile(config, identity);
+    }
   });
 
   it("drops GIT_* vars the agent exported into the shell", async () => {
@@ -279,7 +334,7 @@ describe("createGitCommand", () => {
       ["-C", "work/env", "log", "-1", "--format=%an"],
       hostileCtx,
     );
-    expect(author.stdout.trim()).toBe(GIT_AGENT_NAME);
+    expect(author.stdout.trim()).toBe("Sam Example");
   });
 
   it("keeps core.longpaths on against a repo that turns it off", async () => {

@@ -74,13 +74,13 @@ two paths:
 - `FORCED_CONFIG` in `packages/workspace/src/lib/shell-commands/git.ts` prepends
   it as `-c` to every `git` shell command.
 - `gitSubprocessEnv()` in `packages/workspace/src/lib/git.ts` sets it via
-  `GIT_CONFIG_COUNT`/`KEY_0`/`VALUE_0`, which reaches a bare `git` a script or
+  `GIT_CONFIG_COUNT` and slot 0 (`KEY_0`/`VALUE_0`), which reaches a bare `git` a script or
   another escape hatch runs without the argv layer.
 
 It has to arrive as command-line-or-env config rather than a config file. A
-clone has no repository config to read yet, and `GIT_CONFIG_GLOBAL` is
-deliberately empty (see `docs/architecture/agent-sandbox.md`), so the config
-files that would normally carry the key are all out of reach or unread. Both
+clone has no repository config to read yet and runs without the user's global
+config (see `docs/architecture/agent-sandbox.md`), and the app cannot count on
+a key in a config file it does not own. Both
 spellings also outrank a repository that ships `core.longpaths = false`.
 
 ## What this does not cover

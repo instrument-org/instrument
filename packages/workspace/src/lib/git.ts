@@ -1,4 +1,3 @@
-import { GIT_AGENT_EMAIL, GIT_AGENT_NAME } from "@instrument-org/shared";
 import { resolveGitBinary, setupEnvironment } from "dugite";
 import path from "node:path";
 
@@ -27,8 +26,9 @@ export function gitBinaryPath() {
 const ALLOWED_PROTOCOLS = "http:https";
 
 /**
- * Env that isolates git from the user's configuration, credentials, and
- * identity. Merged into every task subprocess's env (`resolveCommandContext`,
+ * Env that keeps git off the user's credentials, ssh keys and transports
+ * beyond http(s), while it reads their own global config as a terminal would,
+ * so commits carry their identity. Merged into every task subprocess's env (`resolveCommandContext`,
  * `execaNodeForChat`), not just the `git` shell command: `<userData>/bin` and
  * `/usr/bin` both carry a `git` that a script can invoke by bare name, so
  * anchoring the isolation to one command shim would leave those uncovered. The
@@ -56,23 +56,19 @@ export function gitSubprocessEnv(
       GIT_ASKPASS: "",
       // System gitattributes can name a diff/merge driver to run.
       GIT_ATTR_NOSYSTEM: "1",
-      GIT_AUTHOR_EMAIL: GIT_AGENT_EMAIL,
-      GIT_AUTHOR_NAME: GIT_AGENT_NAME,
-      GIT_COMMITTER_EMAIL: GIT_AGENT_EMAIL,
-      GIT_COMMITTER_NAME: GIT_AGENT_NAME,
-      // core.longpaths for a bare `git` a script reaches without going through
-      // the shell command (which forces the same key on its own argv). Owning
-      // all three keys is also what keeps them out of disownedGitVars' reach:
-      // COUNT pinned at 1 means a KEY_1 the agent exported names nothing, and
-      // its KEY_0/VALUE_0 lose to these. See FORCED_CONFIG for why the key is
-      // needed and why config files cannot carry it.
-      GIT_CONFIG_COUNT: "1",
-      // Skip ~/.gitconfig and the XDG config. Task subprocesses run with the
-      // real HOME restored (see uvSubprocessEnv), so git would otherwise pick
-      // up the user's identity, credential helpers, and url.insteadOf rewrites.
-      GIT_CONFIG_GLOBAL: "",
+      // core.longpaths and an empty credential.helper for a bare `git` a
+      // script reaches without going through the shell command (which forces
+      // the same keys on its own argv). Env config outranks every config file,
+      // so the user's own ~/.gitconfig, which git reads, cannot hand a script
+      // their credential helper. Owning COUNT and each KEY_n/VALUE_n is also
+      // what keeps them out of disownedGitVars' reach: COUNT pinned at 2 means
+      // a KEY_2 the agent exported names nothing, and its KEY_0/KEY_1 lose to
+      // these. See FORCED_CONFIG for why each key is needed.
+      GIT_CONFIG_COUNT: "2",
       GIT_CONFIG_KEY_0: "core.longpaths",
+      GIT_CONFIG_KEY_1: "credential.helper",
       GIT_CONFIG_VALUE_0: "true",
+      GIT_CONFIG_VALUE_1: "",
       // dugite points GIT_CONFIG_SYSTEM at its own bundled gitconfig, but on
       // macOS and Linux that file is an `include` of the host /etc/gitconfig,
       // so ignore system config outright there. On Windows dugite ships minGit,

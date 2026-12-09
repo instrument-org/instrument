@@ -155,11 +155,6 @@ export const SUPPORT_EMAIL = `support@${APP_DOMAIN}`;
 export const COMPANY_NAME = "Old Habit Software, LLC";
 export const MANUAL_DOWNLOAD_URL = `${APP_URL}/download`;
 export const AI_GATEWAY_API_KEY_NOT_NEEDED = "NOT_NEEDED";
-// Identity every commit the agent makes is authored and committed under, so a
-// repository's history never attributes agent work to the user. On the
-// earlier domain, so the agent's commits keep one author across the move.
-export const GIT_AGENT_EMAIL = `agent@${LEGACY_APP_DOMAIN}`;
-export const GIT_AGENT_NAME = `${APP_NAME} Agent`;
 export const SETTINGS_FILE_NAME = `settings.json`;
 export const RELEASES_BUCKET_URL = `https://releases.${APP_DOMAIN}`;
 /**

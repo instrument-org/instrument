@@ -178,12 +178,16 @@ export function TabLocationRow({
     ? contentOfAddress(address, title || bookmarkTitleOf(location, iCloudApps))
     : undefined;
   // A press on the field is a click that edits it, so a link drags out of
-  // it only once held.
-  const fieldDrag = useContentDrag(fieldContent, {
-    afterHold: true,
-    isOff: isEditing,
-    tab: tabId,
-  });
+  // it only once held. A web page's drags from its site button alone, as a
+  // browser's does (`SiteInfo`).
+  const fieldDrag = useContentDrag(
+    location.kind === "page" ? undefined : fieldContent,
+    {
+      afterHold: true,
+      isOff: isEditing,
+      tab: tabId,
+    },
+  );
   // The words at rest, which take the field's box only under the pointer
   // and are as wide as they are; with the caret they are the field, as wide
   // as the row lets it be.
@@ -312,7 +316,7 @@ export function TabLocationRow({
             // included, a press that moves carries what the address names
             // out by the system's drag (`fieldDrag`), the file itself for a
             // file or folder and the link, once the press is held, for
-            // anything else; one that goes nowhere is a click, which
+            // anything but a web page; one that goes nowhere is a click, which
             // edits the field or does what the part pressed does.
             fieldDrag.onPointerDown?.(event);
             if (
@@ -357,6 +361,7 @@ export function TabLocationRow({
                 <Field
                   location={location}
                   spare={spare}
+                  title={title || bookmarkTitleOf(location, iCloudApps)}
                   {...(onVisit ? { onVisit } : {})}
                   {...(tabId === undefined ? {} : { tabId })}
                 />
@@ -470,12 +475,15 @@ function Field({
   onVisit,
   spare,
   tabId,
+  title,
 }: {
   location: TabLocation;
   onVisit?: (href: string) => void;
   /** The room after words at rest, which their trail takes as it unfolds (`FoldingTrail`'s `spare`). */
   spare: HTMLElement | null;
   tabId?: string;
+  /** What the place is called, which its link carries when it is dragged out. */
+  title: string;
 }) {
   // The disks the sidebar lists, which name where a path outside the home
   // folder starts. Asked for only where a path is on screen, and answered
@@ -556,7 +564,12 @@ function Field({
         {isExtensionPage ? (
           <ExtensionPageBadge url={location.url} />
         ) : (
-          <SiteInfo onVisit={onVisit} tabId={tabId} url={location.url} />
+          <SiteInfo
+            onVisit={onVisit}
+            tabId={tabId}
+            title={title}
+            url={location.url}
+          />
         )}
         <span className="min-w-0 flex-1 truncate select-text">
           <span className="text-muted-foreground">{host}</span>

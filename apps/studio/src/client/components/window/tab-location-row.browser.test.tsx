@@ -79,35 +79,14 @@ async function renderSiteField() {
   return field;
 }
 
-it("carries a site's address out of the field by the system's drag once the press is held, never the pointer's", async () => {
+it("carries nothing out of a web page's field, even from a held press: its site button drags the link", async () => {
   const field = await renderSiteField();
   const { dropped, zone } = dropZone();
 
   await holdAndDrag(page.elementLocator(field), page.elementLocator(zone));
 
-  expect(dropped).toEqual([
-    {
-      types: expect.arrayContaining(["text/uri-list", "text/plain"]),
-      uri: "https://example.com/a",
-    },
-  ]);
-  expect(currentDrag()).toBeUndefined();
-});
-
-it("carries nothing out of the field from a press that moves at once", async () => {
-  const field = await renderSiteField();
-  const { dropped, zone } = dropZone();
-
-  // The hold is a timer (`LINK_HOLD_MS`); with it stopped, the press moves
-  // before it however slow the machine running the test.
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    await userEvent.dragAndDrop(field, zone);
-  } finally {
-    vi.useRealTimers();
-  }
-
   expect(dropped).toEqual([]);
+  expect(currentDrag()).toBeUndefined();
 });
 
 it("leaves a press on a menu opened from the field to the menu", async () => {

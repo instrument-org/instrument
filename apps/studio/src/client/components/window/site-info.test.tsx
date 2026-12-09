@@ -470,3 +470,42 @@ describe("a site that publishes skills", () => {
     );
   });
 });
+
+describe("a site's button", () => {
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) {
+      mock.mockReset();
+    }
+    mocks.ownApps.mockReturnValue([]);
+    mocks.service.mockResolvedValue(null);
+  });
+
+  it("drags the page's link out, by its address and title", async () => {
+    renderWithProviders(
+      <SiteInfo title="Guide" url="https://docs.example/guide" />,
+    );
+    const button = await screen.findByRole("button", {
+      name: "View site information",
+    });
+    expect(button.getAttribute("draggable")).toBe("true");
+
+    const data = new Map<string, string>();
+    fireEvent.dragStart(button, {
+      dataTransfer: {
+        clearData: () => {
+          data.clear();
+        },
+        setData: (type: string, value: string) => {
+          data.set(type, value);
+        },
+        setDragImage: vi.fn(),
+      },
+    });
+    fireEvent.dragEnd(button);
+
+    expect(data.get("text/uri-list")).toBe("https://docs.example/guide");
+    expect(data.get("text/html")).toBe(
+      '<a href="https://docs.example/guide">Guide</a>',
+    );
+  });
+});

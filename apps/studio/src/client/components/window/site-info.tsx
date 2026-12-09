@@ -11,6 +11,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/client/components/ui/popover";
+import {
+  contentOfAddress,
+  useContentDrag,
+} from "@/client/components/window/drag/content-drag";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { type PlanProvider } from "@/client/hooks/use-connected-plans";
 import { planOfApp } from "@/client/lib/ai-apps";
@@ -83,14 +87,22 @@ type Page = "certificate" | "connection" | "main";
 export function SiteInfo({
   onVisit,
   tabId,
+  title,
   url,
 }: {
   /** Goes to an app address in place, a step Back undoes; with none, an app's page comes up as its own tab. */
   onVisit?: ((href: string) => void) | undefined;
   /** The group's tab the page is in, beside which the site's skills are asked for. */
   tabId?: string | undefined;
+  /** The page's title, which its link carries when the button drags it out. */
+  title?: string;
   url: string;
 }) {
+  // The button drags the page's link out, as a browser's site button does;
+  // the address beside it is a click that edits it.
+  const drag = useContentDrag(contentOfAddress(url, title ?? ""), {
+    tab: tabId,
+  });
   const [isOpen, setOpen] = useState(false);
   const [page, setPage] = useState<Page>("main");
   const [isDataOpen, setDataOpen] = useState(false);
@@ -227,7 +239,9 @@ export function SiteInfo({
   return (
     <>
       <Popover onOpenChange={open} open={isOpen}>
-        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+        <PopoverTrigger asChild {...drag}>
+          {trigger}
+        </PopoverTrigger>
         <PopoverContent
           align="start"
           className="w-88 p-0 text-sm"

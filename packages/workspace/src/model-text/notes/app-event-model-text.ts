@@ -47,7 +47,7 @@ export function appEventModelNote(
         if (event.web !== undefined) {
           return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${cookies}`;
         }
-        return `- The user signed in to ${event.name} (${event.slug})${signedInWhere(event.signedInFrom)}. It is connected${detail ? `: ${detail}` : ""}. Use it now: \`${APP_COMMAND.name} tools ${event.slug}\`, then \`${APP_COMMAND.name} call\`.${nameIt(event)}${cookies}`;
+        return `- The user signed in to ${event.name} (${event.slug})${signedInWhere(event.signedInFrom)}. It is connected${detail ? `: ${detail}` : ""}. Use it now: ${event.api ? `\`${APP_COMMAND.name} request ${event.slug} GET /path\`` : `\`${APP_COMMAND.name} tools ${event.slug}\`, then \`${APP_COMMAND.name} call\``}.${nameIt(event)}${cookies}`;
       }
       case "declined": {
         if (event.plan !== undefined) {

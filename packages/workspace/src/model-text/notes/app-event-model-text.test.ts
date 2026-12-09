@@ -95,6 +95,30 @@ describe("the note an app event wakes the chat with", () => {
     `);
   });
 
+  it("points an API app at requests, since it has no tools to list", () => {
+    expect(
+      appEventModelNote({
+        apps: {},
+        events: [
+          {
+            account: "Library",
+            api: true,
+            event: "connected",
+            name: "Links",
+            slug: "links",
+          },
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      An app changed:
+      - The user signed in to Links (links). It is connected. Use it now: \`instrument app request links GET /path\`. It is signed in as Library.
+      Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.
+      </instrument-system-note>"
+    `);
+  });
+
   it("says which browser a direct sign-in went through", () => {
     const note = (signedInFrom: "app" | "external") =>
       appEventModelNote({

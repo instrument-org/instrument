@@ -82,6 +82,7 @@ export async function appEventOf(
   const cookieSites = connection?.signInCookieSites ?? [];
   return {
     ...(manifest?.account === undefined ? {} : { account: manifest.account }),
+    ...(manifest?.type === "api" ? { api: true as const } : {}),
     ...(happened.detail === undefined ? {} : { detail: happened.detail }),
     event: happened.event,
     name: app?.name ?? slug,

@@ -465,7 +465,8 @@ body {
   --shadow-3xl-soft: var(--elevation-3xl-soft);
   /* Same ramp for what floats over arbitrary content: menus, popovers,
    * tooltips. Its hairline is opaque, so nothing passing under it shows
-   * through the ring. */
+   * through the ring. That ring is the surface's whole edge: a border or
+   * ring beside it draws a second line (`studio/no-doubled-edge`). */
   --shadow-float-sm: var(--elevation-float-sm);
   --shadow-float-md: var(--elevation-float-md);
   --shadow-float-lg: var(--elevation-float-lg);

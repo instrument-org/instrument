@@ -38,7 +38,7 @@ function DebugIndex() {
             containerClassName="h-8 rounded-lg border px-2"
           />
           {words ? (
-            <CommandList className="absolute top-9 right-0 z-30 max-h-80 w-80 rounded-xl bg-popover p-1 shadow-float-md ring-1 ring-black/8">
+            <CommandList className="absolute top-9 right-0 z-30 max-h-80 w-80 rounded-xl bg-popover p-1 shadow-float-md">
               <CommandEmpty>No state matches.</CommandEmpty>
               <StateItems onPick={open} />
             </CommandList>

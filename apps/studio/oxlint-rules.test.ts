@@ -68,6 +68,27 @@ new RuleTester({
   ],
 });
 
+const edgeRule = plugin.rules["no-doubled-edge"];
+if (!edgeRule) {
+  throw new Error("The plugin has no studio/no-doubled-edge rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-doubled-edge", edgeRule, {
+  invalid: [
+    `const c = "rounded-xl border bg-popover shadow-float-lg";`,
+    `const c = "bg-popover shadow-float-md ring-1 ring-border";`,
+  ].map((code) => ({ code, errors: [{ messageId: "doubledEdge" }] })),
+  valid: [
+    `const c = "rounded-xl bg-popover shadow-float-lg";`,
+    // A border with a shadow that has no ring is the dialog's card.
+    `const c = "border bg-background shadow-dialog";`,
+    // One side's divider and a state's own edge are not the surface's edge.
+    `const c = "border-b bg-popover shadow-float-sm dark:border";`,
+  ],
+});
+
 const commandKeyRule = plugin.rules["no-either-command-key"];
 if (!commandKeyRule) {
   throw new Error("The plugin has no studio/no-either-command-key rule");

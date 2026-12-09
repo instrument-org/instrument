@@ -1399,7 +1399,7 @@ export function GroupRow({
  */
 const GROUP_PICTURE_LOOK: SharedTooltipLook = {
   align: "start",
-  className: "rounded-lg border border-foreground/8 shadow-float-lg",
+  className: "rounded-lg shadow-float-lg",
   delay: 450,
   kind: "group",
   side: "right",

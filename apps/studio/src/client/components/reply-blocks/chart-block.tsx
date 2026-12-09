@@ -486,7 +486,7 @@ function Column({
         })}
       <span
         className={cn(
-          "pointer-events-none absolute z-10 mb-2 rounded-md bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground opacity-0 shadow-float-md ring-1 ring-border transition-opacity group-hover/column:opacity-100",
+          "pointer-events-none absolute z-10 mb-2 rounded-md bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground opacity-0 shadow-float-md transition-opacity group-hover/column:opacity-100",
           tooltipSide,
         )}
         role="tooltip"

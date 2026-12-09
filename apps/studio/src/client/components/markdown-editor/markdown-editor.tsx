@@ -244,7 +244,7 @@ function FenceView({
           <MermaidDiagram code={content} language={language} />
         )}
         <button
-          className="absolute top-2 right-2 rounded-md border border-border bg-popover px-2 py-0.5 text-xs text-muted-foreground opacity-0 shadow-float-sm group-hover/fence:opacity-100 hover:text-foreground"
+          className="absolute top-2 right-2 rounded-md bg-popover px-2 py-0.5 text-xs text-muted-foreground opacity-0 shadow-float-sm group-hover/fence:opacity-100 hover:text-foreground"
           onClick={(event) => {
             onEditSource(event.currentTarget);
           }}
@@ -398,8 +398,7 @@ function LiveDocument({
       onUnsaveable,
       // A web image the file's kinds take is fetched by main.
       findImageSrc: (src) =>
-        fetchedImageSrc(src, { hostPath, kinds: imageKinds }) ??
-        findImage(src),
+        fetchedImageSrc(src, { hostPath, kinds: imageKinds }) ?? findImage(src),
       resolveSrc: (src) =>
         fetchedImageSrc(src, { hostPath, kinds: imageKinds }) ??
         resolveImageSrc(src, folder),

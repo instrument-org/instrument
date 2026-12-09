@@ -415,6 +415,37 @@ const noSharedShadowOnFloat = defineRule({
   },
 });
 
+// A float shadow carries the surface's hairline as an opaque ring. A border or
+// ring written beside it draws a second line, just inside the first or on top
+// of it. A variant's own (`dark:border`, `focus-visible:ring-1`) is a state's
+// edge and is left alone, as is a divider on one side (`border-b`).
+const floatShadow = /(?:^|\s)shadow-float-(?:sm|md|lg)(?:\s|$)/;
+const ownEdge = /(?:^|\s)(?:border|ring|ring-1)(?:\s|$)/;
+
+const noDoubledEdge = defineRule({
+  create(context) {
+    return {
+      Literal(node) {
+        if (
+          typeof node.value === "string" &&
+          floatShadow.test(node.value) &&
+          ownEdge.test(node.value)
+        ) {
+          context.report({ messageId: "doubledEdge", node });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      doubledEdge:
+        "shadow-float-{sm,md,lg} already draws this surface's hairline, so a border or ring beside it makes a second line. Drop the border or ring. A surface that keeps a border of its own takes a shadow with no ring: shadow-dialog (the dialogSurface card) or shadow-{xs,sm,md,lg}-soft.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 const noShellOpenPath = defineRule({
   create(context) {
     return {
@@ -1702,6 +1733,7 @@ export default definePlugin({
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,
     "no-chmod-denial-on-windows": noChmodDenialOnWindows,
+    "no-doubled-edge": noDoubledEdge,
     "no-either-command-key": noEitherCommandKey,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,

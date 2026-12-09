@@ -553,7 +553,9 @@ async function forwardToDebugger({
           `refused ${method} targetId=${targetId}: guest does not hold keyboard focus and could not reclaim it`,
         );
         throw new Error(
-          "Keyboard input was not delivered: this browser tab does not hold keyboard focus, so the keystrokes would go to the desktop app's own window instead of the page. Click the element you want to type into first (e.g. `agent-browser click @e5`), then send the keys again.",
+          typed === "no text field has focus" && method === "Input.insertText"
+            ? "Text was not typed: no text field in the page has focus. Click the field first (e.g. `agent-browser click @e5`), or fill it by its ref (`agent-browser fill @e5 '<text>'`), then type again."
+            : "Keyboard input was not delivered: this browser tab does not hold keyboard focus, so the keystrokes would go to the desktop app's own window instead of the page. Click the element you want to type into first (e.g. `agent-browser click @e5`), then send the keys again.",
         );
       }
     }

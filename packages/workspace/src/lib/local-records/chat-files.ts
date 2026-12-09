@@ -13,7 +13,7 @@ import { parseRecordFileName } from "../records/file-names";
 import {
   type CopiedKind,
   type CopiedLayout,
-  isTemporaryOrSystemName,
+  isTemporaryName,
 } from "./records-copy";
 
 /**
@@ -74,12 +74,14 @@ export function chatKinds(device: DeviceId): CopiedKind[] {
       mode: "once",
     },
     {
-      // What a person sent, their hidden files (`.env`) included.
-      covers: (name) => !name.split("/").some(isTemporaryOrSystemName),
+      // What a person sent, their hidden and system files (`.env`,
+      // `.DS_Store`) included.
+      covers: (name) => !name.split("/").some(isTemporaryName),
       diverged: "set-aside",
       folder: CHAT_FOLDER_NAMES.attachments,
       id: "chat-attachments",
       isOwn: () => false,
+      keepsSystemFiles: true,
       mode: "once",
       nested: true,
     },

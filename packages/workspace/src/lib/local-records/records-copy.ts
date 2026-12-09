@@ -80,6 +80,12 @@ export interface CopiedKind {
   nested?: boolean;
   /** Whether only this device's files are copied: sent, and never taken in from another device, for files only a phone reads. */
   ownOnly?: boolean;
+  /**
+   * Whether a system file in its folders (`.DS_Store`, a `._<name>` with
+   * no `<name>` beside it) is one of its files, as anything a person sent
+   * is; elsewhere they are left out ({@link isTemporaryOrSystemName}).
+   */
+  keepsSystemFiles?: boolean;
 }
 
 /** How a copy's files are grouped at the top of each side: a folder per device, or per chat. */
@@ -566,7 +572,9 @@ export class RecordsCopy implements DevicesCopy {
       ) {
         return true;
       }
-      const names = await this.#folderNames(dir, true);
+      const names = await this.#folderNames(dir, true, (name) =>
+        this.#keepsSystemFile(group, name),
+      );
       if (names === undefined) {
         return false;
       }
@@ -625,7 +633,9 @@ export class RecordsCopy implements DevicesCopy {
     onlyCopies = false,
   ): Promise<boolean> {
     return this.#enqueue(async () => {
-      const names = await filesUnder(dir);
+      const names = await filesUnder(dir, (name) =>
+        this.#keepsSystemFile(group, name),
+      );
       if (names === undefined) {
         return false;
       }
@@ -767,7 +777,9 @@ export class RecordsCopy implements DevicesCopy {
   }
 
   async #putBack(group: string, kept: string): Promise<boolean> {
-    const names = (await filesUnder(kept)) ?? [];
+    const names =
+      (await filesUnder(kept, (name) => this.#keepsSystemFile(group, name))) ??
+      [];
     for (const name of names) {
       const file = path.posix.join(group, name);
       const found = this.#kindOf(file);
@@ -806,7 +818,9 @@ export class RecordsCopy implements DevicesCopy {
 
   /** Whether the folder has every file of a group's local copy it is sent, an empty log aside. */
   async #inFolderWhole(group: string): Promise<boolean> {
-    for (const name of (await filesUnder(this.localPath(group))) ?? []) {
+    for (const name of (await filesUnder(this.localPath(group), (each) =>
+      this.#keepsSystemFile(group, each),
+    )) ?? []) {
       const file = path.posix.join(group, name);
       const found = this.#kindOf(file);
       if (
@@ -902,8 +916,10 @@ export class RecordsCopy implements DevicesCopy {
    * copy that the folder lacks: a group put back after it was taken out.
    */
   async #sendOthers(group: string): Promise<void> {
-    for (const name of (await filesUnder(path.join(this.localDir, group))) ??
-      []) {
+    for (const name of (await filesUnder(
+      path.join(this.localDir, group),
+      (each) => this.#keepsSystemFile(group, each),
+    )) ?? []) {
       const file = path.posix.join(group, name);
       const found = this.#kindOf(file);
       if (
@@ -1157,10 +1173,11 @@ export class RecordsCopy implements DevicesCopy {
   async #folderNames(
     dir: string,
     nested = false,
+    keepsSystemFile?: (name: string) => boolean,
   ): Promise<string[] | undefined> {
     try {
       return await this.#inFolder(dir, () =>
-        nested ? filesUnder(dir) : namesIn(dir),
+        nested ? filesUnder(dir, keepsSystemFile) : namesIn(dir),
       );
     } catch {
       return undefined;
@@ -1213,6 +1230,13 @@ export class RecordsCopy implements DevicesCopy {
         this.#notDownloaded.delete(file);
       }
     }
+  }
+
+  /** Whether a system file at `name` in a group's folder is one of a kind's that keeps them. */
+  #keepsSystemFile(group: string, name: string): boolean {
+    return (
+      this.#kindOf(path.posix.join(group, name))?.kind.keepsSystemFiles === true
+    );
   }
 
   /** Whether a file is one of this device's own, which only sending writes in the folder. */
@@ -1360,6 +1384,7 @@ export class RecordsCopy implements DevicesCopy {
         const names = await this.#folderNames(
           path.join(this.folderDir, group, kind.folder),
           kind.nested,
+          () => kind.keepsSystemFiles === true,
         );
         if (names === undefined) {
           groupBehind = true;
@@ -1576,8 +1601,9 @@ export class RecordsCopy implements DevicesCopy {
     const listed = new Set(names);
     const gone: string[] = [];
     const dir = path.join(this.localPath(group), kind.folder);
-    for (const name of (await (kind.nested ? filesUnder(dir) : namesIn(dir))) ??
-      []) {
+    for (const name of (await (kind.nested
+      ? filesUnder(dir, () => kind.keepsSystemFiles === true)
+      : namesIn(dir))) ?? []) {
       const file = path.posix.join(group, kind.folder, name);
       if (
         listed.has(name) ||
@@ -2004,7 +2030,7 @@ export class RecordsCopy implements DevicesCopy {
         const dir = path.join(this.localPath(group), kind.folder);
         const once = (kind.mode ?? "lines") === "once";
         for (const name of (await (kind.nested
-          ? filesUnder(dir)
+          ? filesUnder(dir, () => kind.keepsSystemFiles === true)
           : namesIn(dir))) ?? []) {
           const base = name.endsWith(CLEARED_SUFFIX)
             ? name.slice(0, -CLEARED_SUFFIX.length)
@@ -2043,7 +2069,7 @@ export class RecordsCopy implements DevicesCopy {
         const mode = kind.mode ?? "lines";
         const dir = path.join(this.localPath(group), kind.folder);
         for (const name of (await (kind.nested
-          ? filesUnder(dir)
+          ? filesUnder(dir, () => kind.keepsSystemFiles === true)
           : namesIn(dir))) ?? []) {
           const base = name.endsWith(CLEARED_SUFFIX)
             ? name.slice(0, -CLEARED_SUFFIX.length)
@@ -2571,12 +2597,12 @@ async function readRange(
  * leaves in a folder (`.DS_Store`, AppleDouble's `._<name>`). Any other
  * name, a person's `.env` among them, is a file like any.
  */
-export function isTemporaryOrSystemName(name: string): boolean {
+function isTemporaryOrSystemName(name: string): boolean {
   return isTemporaryName(name) || name === ".DS_Store" || name.startsWith("._");
 }
 
 /** Whether a name is one the app writes a file under while it is still writing it: `.<name>.<8 hex>.tmp`, a blob's `.~<name>.tmp`. */
-function isTemporaryName(name: string): boolean {
+export function isTemporaryName(name: string): boolean {
   return /^\..+\.[0-9a-f]{8}\.tmp$/.test(name) || /^\.~.+\.tmp$/.test(name);
 }
 
@@ -2585,26 +2611,50 @@ function isTemporaryName(name: string): boolean {
  * when it is not there, `undefined` when it could not be listed. A
  * temporary or system file ({@link isTemporaryOrSystemName}) is left out,
  * and so is every file in a temporary folder, but an iCloud Drive
- * placeholder is listed as the name it stands for.
+ * placeholder is listed as the name it stands for. A system file at a
+ * path `keepsSystemFile` names is listed, but for a `._<name>` beside
+ * `<name>`: the AppleDouble file macOS writes for it where a volume keeps
+ * no extended attributes.
  */
-async function filesUnder(dir: string): Promise<string[] | undefined> {
+async function filesUnder(
+  dir: string,
+  keepsSystemFile: (name: string) => boolean = () => false,
+): Promise<string[] | undefined> {
   try {
     const entries = await fs.promises.readdir(dir, {
       recursive: true,
       withFileTypes: true,
     });
+    const namesBy = new Map<string, Set<string>>();
+    for (const entry of entries) {
+      const name = nameBehindPlaceholder(entry.name) ?? entry.name;
+      const names = namesBy.get(entry.parentPath) ?? new Set<string>();
+      names.add(name);
+      namesBy.set(entry.parentPath, names);
+    }
     const files = new Set<string>();
     for (const entry of entries) {
       const name = nameBehindPlaceholder(entry.name) ?? entry.name;
-      if (!entry.isFile() || isTemporaryOrSystemName(name)) {
+      if (!entry.isFile()) {
         continue;
       }
       const relative = path
         .relative(dir, path.join(entry.parentPath, name))
         .split(path.sep);
-      if (!relative.some(isTemporaryOrSystemName)) {
-        files.add(relative.join("/"));
+      const file = relative.join("/");
+      if (relative.some(isTemporaryName)) {
+        continue;
       }
+      const appleDouble =
+        name.startsWith("._") &&
+        (namesBy.get(entry.parentPath)?.has(name.slice(2)) ?? false);
+      if (
+        relative.some(isTemporaryOrSystemName) &&
+        (appleDouble || !keepsSystemFile(file))
+      ) {
+        continue;
+      }
+      files.add(file);
     }
     return [...files];
   } catch (error) {
@@ -2750,7 +2800,10 @@ async function mergeFolder(
   to: string,
   kindOf: (name: string) => { kind: CopiedKind } | undefined,
 ): Promise<void> {
-  for (const name of (await filesUnder(from)) ?? []) {
+  for (const name of (await filesUnder(
+    from,
+    (each) => kindOf(each)?.kind.keepsSystemFiles === true,
+  )) ?? []) {
     const found = kindOf(name);
     const mode = name.endsWith(CLEARED_SUFFIX)
       ? "lines"

@@ -340,7 +340,7 @@ describe("the copier, through main's client", () => {
     expect((await copier()?.status())?.arriving).toEqual([]);
   });
 
-  it("sends and takes in a sent folder's hidden files, and no temporary or system file", async () => {
+  it("sends and takes in a sent folder's hidden and system files, and no temporary file or AppleDouble beside its file", async () => {
     const sent = (...parts: string[]) =>
       path.join(local().chatsDir, CHAT, "attachments", "m1", "Plan", ...parts);
     write(
@@ -350,6 +350,10 @@ describe("the copier, through main's client", () => {
     write(sent(".env"), "KEY=1");
     write(sent(".config", "settings.json"), "{}");
     write(sent(".DS_Store"), "finder");
+    write(sent("._lone"), "a person's file");
+    write(sent("photo.jpg"), "photo");
+    write(sent("._photo.jpg"), "apple double");
+    write(path.join(local().chatsDir, CHAT, ".DS_Store"), "finder at the top");
     write(sent(".notes.md.1a2b3c4d.tmp"), "half");
     const theirs = dataDir(
       "chats",
@@ -360,6 +364,7 @@ describe("the copier, through main's client", () => {
       ".gitignore",
     );
     write(theirs, "node_modules");
+    write(path.join(path.dirname(theirs), ".DS_Store"), "their finder");
     const { client } = copierAndClient();
     await client.settled();
 
@@ -367,7 +372,11 @@ describe("the copier, through main's client", () => {
       dataDir("chats", CHAT, "attachments", "m1", "Plan", ...parts);
     expect(read(inFolder(".env"))).toBe("KEY=1");
     expect(read(inFolder(".config", "settings.json"))).toBe("{}");
-    expect(fs.existsSync(inFolder(".DS_Store"))).toBe(false);
+    expect(read(inFolder(".DS_Store"))).toBe("finder");
+    expect(read(inFolder("._lone"))).toBe("a person's file");
+    expect(read(inFolder("photo.jpg"))).toBe("photo");
+    expect(fs.existsSync(inFolder("._photo.jpg"))).toBe(false);
+    expect(fs.existsSync(dataDir("chats", CHAT, ".DS_Store"))).toBe(false);
     expect(fs.existsSync(inFolder(".notes.md.1a2b3c4d.tmp"))).toBe(false);
     expect(
       read(
@@ -381,6 +390,18 @@ describe("the copier, through main's client", () => {
         ),
       ),
     ).toBe("node_modules");
+    expect(
+      read(
+        path.join(
+          local().chatsDir,
+          CHAT,
+          "attachments",
+          "m2",
+          "Site",
+          ".DS_Store",
+        ),
+      ),
+    ).toBe("their finder");
   });
 
   it("takes a chat trashed here out of the folder, and never takes it back in", async () => {

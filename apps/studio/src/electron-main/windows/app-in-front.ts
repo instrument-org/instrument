@@ -1,5 +1,5 @@
 import { logger } from "@/electron-main/lib/electron-logger";
-import { BrowserWindow } from "electron";
+import { BrowserWindow, powerMonitor } from "electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -27,18 +27,22 @@ $owner
  * the foreground but still made its thread's active window, so Electron,
  * and the page's `document.hasFocus()`, call it focused until it is brought
  * forward and left. An OS answer naming another process outranks it.
- * Without one (not asked, or the lookup failed), Electron's stands.
+ * Without one (not asked, or the lookup failed), Electron's stands. A locked
+ * screen hides every window, and Electron's focus outlasts the lock, so a
+ * locked screen is never the app in front.
  */
 export function readsAsInFront({
   electronFocused,
   foregroundProcessId,
+  isLocked,
   ownProcessId,
 }: {
   electronFocused: boolean;
   foregroundProcessId: number | undefined;
+  isLocked: boolean;
   ownProcessId: number;
 }) {
-  if (!electronFocused) {
+  if (!electronFocused || isLocked) {
     return false;
   }
   return (
@@ -54,7 +58,9 @@ export function readsAsInFront({
  * alike, belongs to this process.
  */
 export async function isAppInFront(): Promise<boolean> {
-  const electronFocused = BrowserWindow.getFocusedWindow() !== null;
+  const isLocked = powerMonitor.getSystemIdleState(1) === "locked";
+  const electronFocused =
+    !isLocked && BrowserWindow.getFocusedWindow() !== null;
   const foregroundProcessId =
     electronFocused && process.platform === "win32"
       ? await windowsForegroundProcessId()
@@ -62,6 +68,7 @@ export async function isAppInFront(): Promise<boolean> {
   return readsAsInFront({
     electronFocused,
     foregroundProcessId,
+    isLocked,
     ownProcessId: process.pid,
   });
 }

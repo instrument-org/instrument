@@ -20,8 +20,21 @@ describe("readsAsInFront", () => {
       readsAsInFront({
         electronFocused,
         foregroundProcessId,
+        isLocked: false,
         ownProcessId: OWN,
       }),
     ).toBe(expected);
+  });
+
+  // macOS keeps a window focused through the lock.
+  it("reads a locked screen as not in front, whatever Electron says", () => {
+    expect(
+      readsAsInFront({
+        electronFocused: true,
+        foregroundProcessId: undefined,
+        isLocked: true,
+        ownProcessId: OWN,
+      }),
+    ).toBe(false);
   });
 });

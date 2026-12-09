@@ -232,7 +232,13 @@ export { chatModelURI } from "./lib/chat-settings";
 export { moveChatFoldersToFiles } from "./lib/chats-folder/move-chat-folders-to-files";
 export { recordHeldChatFolderMoves } from "./lib/chats-folder/folder-moves";
 export { type DraftsSettled, settleDrafts } from "./lib/drafts/boot";
-export { type DraftMessage, draftMessagesIn } from "./lib/drafts/send";
+export {
+  type DraftMessage,
+  draftMessagesIn,
+  type DraftToSettle,
+  type SentDraftsSettled,
+  settleSentDrafts,
+} from "./lib/drafts/send";
 export { writeDataDirReadme } from "./lib/data-dir-readme";
 export { type MemoriesMoved, moveMemoriesToFolder } from "./lib/memory/move";
 export {

@@ -23,25 +23,24 @@ import {
 import { workspaceLayout } from "../workspace-layout";
 import { type DraftFile } from "./draft-file";
 import {
-  draftsFolderDir,
-  makeDraftFolder,
   findDraft,
+  makeDraftFolder,
   readDrafts,
   writeDraftFile,
 } from "./draft-folder";
 import {
   draftMessagesInFolder,
-  finishSentDrafts,
+  type DraftToSettle,
   OTHER_SENDER_WAIT_MS,
+  settleSentDrafts,
 } from "./send";
 
 /**
- * A send, step by step, with the app stopped between each: the person must
- * lose nothing wherever it stops, and the next launch must either finish the
- * send or leave a draft that can be sent again.
+ * A send, step by step, with the app stopped between each: the next launch
+ * must either finish the send or leave a draft that can be sent again.
  *
- * Over a real folder, since what is being checked is what is on disk after
- * each step.
+ * Over a real folder, since what is being checked is what a launch reads
+ * there after each step.
  */
 
 const CHAT = ChatIdSchema.parse("2026-10-14-quiet-dishwashers");
@@ -49,30 +48,39 @@ const ZONE = "America/New_York";
 const WORDS = "Find a quiet dishwasher under $900.";
 
 let rootDir: string;
-/** Where the test's Trash is, outside the workspace. */
-let trashDir: string;
 
 beforeEach(() => {
   rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "drafts-send-"));
-  trashDir = fs.mkdtempSync(path.join(os.tmpdir(), "drafts-send-trash-"));
 });
 
 afterEach(() => {
   fs.rmSync(rootDir, { force: true, recursive: true });
-  fs.rmSync(trashDir, { force: true, recursive: true });
 });
 
-/** The launch's sweep over the drafts on DEVICE_A, with the test's Trash. */
-function finish({ now }: { now?: number } = {}) {
-  return finishSentDrafts({
+/** A draft's file as the drafts' writer hands it to the rule. */
+function toSettle({ draft: file }: { draft: DraftFile }): DraftToSettle[] {
+  const chat = ChatIdSchema.safeParse(file.sending ?? file.chat);
+  if (!chat.success) {
+    return [];
+  }
+  return [
+    {
+      chatId: chat.data,
+      id: file.id,
+      isOnItsWay: file.sending !== undefined,
+      ...(file.sender === undefined ? {} : { sender: file.sender }),
+      updatedAt: file.updated.getTime(),
+    },
+  ];
+}
+
+/** The launch's rule over the drafts on DEVICE_A. */
+async function finish({ now }: { now?: number } = {}) {
+  return settleSentDrafts({
     chatsDir: chatsDir(),
     deviceId: DEVICE_A,
-    moveToTrash: (target) => {
-      fs.renameSync(target, path.join(trashDir, path.basename(target)));
-      return Promise.resolve();
-    },
+    drafts: (await readDrafts(rootDir)).flatMap(toSettle),
     ...(now === undefined ? {} : { now }),
-    rootDir,
   });
 }
 
@@ -81,19 +89,9 @@ function draft(more: Partial<DraftFile> = {}): DraftFile {
   return { created, id: "d1", updated: created, words: WORDS, ...more };
 }
 
-/**
- * Step 1 of a send: the draft, with a file dropped into its folder, which
- * goes with it without a line naming it, as the person left it when they
- * pressed Send.
- */
+/** Step 1 of a send: the draft, as the person left it when they pressed Send. */
 function waitingDraft(more: Partial<DraftFile> = {}) {
-  const made = makeDraftFolder({
-    draft: draft(more),
-    rootDir,
-    timeZone: ZONE,
-  });
-  fs.writeFileSync(path.join(made.dir, "sink.png"), "the bytes");
-  return made;
+  return makeDraftFolder({ draft: draft(more), rootDir, timeZone: ZONE });
 }
 
 /**
@@ -102,7 +100,10 @@ function waitingDraft(more: Partial<DraftFile> = {}) {
  */
 async function pointAtChat(
   draftId: string,
-  { sender = DEVICE_A }: { sender?: string } = {},
+  {
+    sender = DEVICE_A,
+    updated = new Date(),
+  }: { sender?: string; updated?: Date } = {},
 ) {
   const found = await findDraft(rootDir, draftId);
   if (found) {
@@ -110,7 +111,7 @@ async function pointAtChat(
       ...found.draft,
       sender,
       sending: CHAT,
-      updated: new Date(),
+      updated,
     });
   }
 }
@@ -165,97 +166,34 @@ function takeBack() {
   });
 }
 
-/** What is left in the drafts folder, by draft id and words. */
-async function drafts(): Promise<{ id: string; words: string }[]> {
-  return (await readDrafts(rootDir)).map((entry) => ({
-    id: entry.draft.id,
-    words: entry.draft.words,
-  }));
-}
-
-/** Whether what was pasted into the draft is still beside it. */
-function pastedStillThere(dir: string): boolean {
-  return fs.existsSync(path.join(dir, "sink.png"));
-}
-
 describe("a send stopped between its steps", () => {
-  it("leaves the draft whole when it stops before the draft names its chat", async () => {
-    const made = waitingDraft();
+  it("leaves the draft alone when it stops before the draft names its chat", async () => {
+    waitingDraft();
+
+    expect(await finish()).toEqual({ finished: [], left: [], released: [] });
+  });
+
+  it("gives the draft back to be sent again when it stops before the message", async () => {
+    waitingDraft();
+    await pointAtChat("d1");
 
     expect(await finish()).toEqual({
       finished: [],
       left: [],
-      untrashed: [],
+      released: ["d1"],
     });
-    expect(await drafts()).toEqual([{ id: "d1", words: WORDS }]);
-    expect(pastedStillThere(made.dir)).toBe(true);
-  });
-
-  it("leaves the draft to be sent again when it stops before the message", async () => {
-    const made = waitingDraft();
-    await pointAtChat("d1");
-
-    const finished = await finish();
-
-    expect(finished.finished).toEqual([]);
-    expect(finished.left).toMatchInlineSnapshot(`
-      [
-        {
-          "id": "d1",
-          "reason": "2026-10-14-quiet-dishwashers holds no message from it",
-        },
-      ]
-    `);
-    expect(await drafts()).toEqual([{ id: "d1", words: WORDS }]);
-    expect(pastedStillThere(made.dir)).toBe(true);
-    // And it is no longer on its way: the person sends it again, or not.
-    expect((await findDraft(rootDir, "d1"))?.draft.sending).toBeUndefined();
   });
 
   it("finishes the send when it stops after the message, before the folder goes", async () => {
-    const made = waitingDraft();
+    waitingDraft();
     await pointAtChat("d1");
     messageNaming("d1");
 
     expect(await finish()).toEqual({
       finished: ["d1"],
       left: [],
-      untrashed: [],
+      released: [],
     });
-    // Never moved out by the send that stopped, so it goes to the Trash.
-    expect(fs.readdirSync(trashDir)).toEqual(["sink.png"]);
-    expect(await drafts()).toEqual([]);
-    expect(fs.existsSync(made.dir)).toBe(false);
-  });
-
-  it("has nothing left to do when the send finished", async () => {
-    waitingDraft();
-    await pointAtChat("d1");
-    messageNaming("d1");
-    await finish();
-
-    expect(await finish()).toEqual({
-      finished: [],
-      left: [],
-      untrashed: [],
-    });
-    expect(fs.readdirSync(draftsFolderDir(rootDir))).toEqual([]);
-  });
-
-  it("comes to the same place however often a launch runs it", async () => {
-    waitingDraft();
-    waitingDraft({ id: "d2", words: "And a quiet fridge." });
-    await pointAtChat("d1");
-    messageNaming("d1");
-
-    const once = await finish();
-    const left = await drafts();
-    const again = await finish();
-
-    expect(once.finished).toEqual(["d1"]);
-    expect(again.finished).toEqual([]);
-    expect(await drafts()).toEqual(left);
-    expect(left).toEqual([{ id: "d2", words: "And a quiet fridge." }]);
   });
 });
 
@@ -269,48 +207,51 @@ describe("finishing the sends a launch finds", () => {
     }
     messageNaming("d2");
 
-    expect((await finish()).finished).toEqual(["d2"]);
-    expect((await drafts()).map((entry) => entry.id)).toEqual(["d1", "d3"]);
+    const settled = await finish();
+
+    expect(settled.finished).toEqual(["d2"]);
+    expect(settled.released.toSorted()).toEqual(["d1", "d3"]);
   });
 
-  it("leaves a draft whose chat holds another draft's message", async () => {
+  it("gives back a draft whose chat holds another draft's message", async () => {
     waitingDraft();
     await pointAtChat("d1");
     messageNaming("some-other-draft");
 
-    expect((await finish()).finished).toEqual([]);
-    expect(await drafts()).toEqual([{ id: "d1", words: WORDS }]);
+    expect(await finish()).toEqual({
+      finished: [],
+      left: [],
+      released: ["d1"],
+    });
   });
 
-  it("leaves a draft whose chat has messages from no draft at all", async () => {
+  it("gives back a draft whose chat has messages from no draft at all", async () => {
     waitingDraft();
     await pointAtChat("d1");
     messageNaming(undefined);
 
-    expect((await finish()).finished).toEqual([]);
-    expect(await drafts()).toEqual([{ id: "d1", words: WORDS }]);
+    expect((await finish()).released).toEqual(["d1"]);
   });
 
-  it("leaves a draft whose chat was deleted, so it can be salvaged", async () => {
-    waitingDraft();
-    await pointAtChat("d1");
-
-    const finished = await finish();
-
-    expect(finished.finished).toEqual([]);
-    expect(await drafts()).toEqual([{ id: "d1", words: WORDS }]);
-  });
-
-  it("never reads a draft that names no chat as sent", async () => {
-    waitingDraft();
+  it("finishes a reply not on its way only where its chat holds its message", async () => {
+    waitingDraft({ chat: CHAT });
+    waitingDraft({ chat: CHAT, id: "d2", words: "Still typing this one." });
     messageNaming("d1");
 
-    expect(await finish()).toEqual({
-      finished: [],
-      left: [],
-      untrashed: [],
-    });
-    expect(await drafts()).toEqual([{ id: "d1", words: WORDS }]);
+    expect(await finish()).toMatchInlineSnapshot(`
+      {
+        "finished": [
+          "d1",
+        ],
+        "left": [
+          {
+            "id": "d2",
+            "reason": "2026-10-14-quiet-dishwashers holds no message from it",
+          },
+        ],
+        "released": [],
+      }
+    `);
   });
 
   it("says so and leaves the draft where its chat's records cannot be read", async () => {
@@ -322,22 +263,39 @@ describe("finishing the sends a launch finds", () => {
     // cannot read at all.
     fs.writeFileSync(dir, "not a folder");
 
-    const finished = await finish();
+    const settled = await finish();
 
-    expect(finished.finished).toEqual([]);
-    expect(finished.left[0]?.reason).toContain(
+    expect(settled.finished).toEqual([]);
+    expect(settled.released).toEqual([]);
+    expect(settled.left[0]?.reason).toContain(
       "its chat's records could not be read",
     );
-    expect(await drafts()).toEqual([{ id: "d1", words: WORDS }]);
+  });
+
+  it("leaves a draft whose chat is in the workspace folder and not yet in the local copy", async () => {
+    waitingDraft();
+    await pointAtChat("d1");
+    messageNaming("d1");
+
+    const settled = await settleSentDrafts({
+      chatsDir: path.join(rootDir, "local-copy"),
+      deviceId: DEVICE_A,
+      drafts: (await readDrafts(rootDir)).flatMap(toSettle),
+      folderChatsDir: chatsDir(),
+    });
+
+    expect(settled).toEqual({
+      finished: [],
+      left: [{ id: "d1", reason: "its chat is not on this computer yet" }],
+      released: [],
+    });
   });
 
   it("leaves a draft another computer is sending to it, its message maybe still syncing", async () => {
-    const made = waitingDraft();
+    waitingDraft();
     await pointAtChat("d1", { sender: DEVICE_B });
 
-    const finished = await finish();
-
-    expect(finished.left).toMatchInlineSnapshot(`
+    expect((await finish()).left).toMatchInlineSnapshot(`
       [
         {
           "id": "d1",
@@ -345,70 +303,40 @@ describe("finishing the sends a launch finds", () => {
         },
       ]
     `);
-    expect((await findDraft(rootDir, "d1"))?.draft).toMatchObject({
-      sender: DEVICE_B,
-      sending: CHAT,
-    });
-    expect(pastedStillThere(made.dir)).toBe(true);
   });
 
   it("gives the person back a draft another computer claimed over a day ago", async () => {
     waitingDraft();
     await pointAtChat("d1", { sender: DEVICE_B });
 
-    await finish({ now: Date.now() + OTHER_SENDER_WAIT_MS });
-
-    const found = (await findDraft(rootDir, "d1"))?.draft;
-    expect(found?.sending).toBeUndefined();
-    expect(found?.sender).toBeUndefined();
-  });
-
-  it("leaves a draft pointed at something that is no chat's id", async () => {
-    const made = waitingDraft();
-    writeDraftFile(made.file, { ...made.draft, chat: "../elsewhere" });
-
-    const finished = await finish();
-
-    expect(finished.left).toMatchInlineSnapshot(`
-      [
-        {
-          "id": "d1",
-          "reason": "elsewhere holds no message from it",
-        },
-      ]
-    `);
-    expect(await drafts()).toEqual([{ id: "d1", words: WORDS }]);
+    expect(
+      (await finish({ now: Date.now() + OTHER_SENDER_WAIT_MS })).released,
+    ).toEqual(["d1"]);
   });
 });
 
 describe("a draft whose message was written", () => {
   it("is finished at a launch, its turn being over", async () => {
-    const made = waitingDraft();
+    waitingDraft();
     await pointAtChat("d1");
     messageNaming("d1");
     await markSent("d1");
 
     expect((await finish()).finished).toEqual(["d1"]);
-    expect(await drafts()).toEqual([]);
-    expect(fs.existsSync(made.dir)).toBe(false);
   });
 
-  it("is the person's again, folder and all, where its message was taken back", async () => {
-    const made = waitingDraft();
+  it("is the person's again where its message was taken back", async () => {
+    waitingDraft();
     await pointAtChat("d1");
     messageNaming("d1");
     await markSent("d1");
     takeBack();
 
-    const finished = await finish();
-
-    expect(finished.finished).toEqual([]);
-    expect(await drafts()).toEqual([{ id: "d1", words: WORDS }]);
-    expect(pastedStillThere(made.dir)).toBe(true);
-    const back = (await findDraft(rootDir, "d1"))?.draft;
-    expect(back?.sending).toBeUndefined();
-    expect(back?.sent).toBeUndefined();
-    expect(fs.readdirSync(trashDir)).toEqual([]);
+    expect(await finish()).toEqual({
+      finished: [],
+      left: [],
+      released: ["d1"],
+    });
   });
 });
 

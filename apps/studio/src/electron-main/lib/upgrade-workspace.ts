@@ -175,11 +175,8 @@ export async function upgradeWorkspace({
   await timeBootStep("upgrade.moveChatFoldersToFiles", () =>
     moveChatFolders({ inAppData, rootDir }),
   );
-  // And the drafts come into `.instrument/drafts/`, where a send the app was
-  // interrupted partway through is finished from the records just converted.
-  await timeBootStep("upgrade.moveDraftsIn", () =>
-    moveDraftsIn(deviceId, rootDir),
-  );
+  // And the drafts come into `.instrument/drafts/`, in this build's shape.
+  await timeBootStep("upgrade.moveDraftsIn", () => moveDraftsIn(rootDir));
   // Last, the guide for another coding agent opened in the workspace, once
   // `.instrument/` is in this build's shape.
   await timeBootStep("upgrade.writeDataDirReadme", () => writeGuide(rootDir));
@@ -605,18 +602,15 @@ function workspaceOutputDir({
 
 /**
  * Move the drafts a build before kept in the top-level `Drafts/` into
- * `.instrument/drafts/`, convert the ones an early beta left there in its own
- * shape, and finish any send the app was interrupted partway through:
- * a draft whose chat already holds the message naming it was sent, and only
- * its folder was left behind. Runs after the converter, so that message can
- * be read. Idempotent; a failure must not block boot.
+ * `.instrument/drafts/`, and convert the ones an early beta left there in its
+ * own shape. Idempotent; a failure must not block boot.
  */
-async function moveDraftsIn(deviceId: DeviceId, rootDir: string) {
+async function moveDraftsIn(rootDir: string) {
   try {
-    const { converted, finished, movedIn } = await settleDrafts(
-      { deviceId, machineDir: workspaceMachineDir(), rootDir },
-      { moveToTrash: (target) => shell.trashItem(target) },
-    );
+    const { converted, movedIn } = await settleDrafts({
+      machineDir: workspaceMachineDir(),
+      rootDir,
+    });
     for (const moved of [movedIn, converted]) {
       for (const step of moved.done) {
         logger.info(`Drafts: ${step}`);
@@ -624,14 +618,6 @@ async function moveDraftsIn(deviceId: DeviceId, rootDir: string) {
       for (const { reason, where } of moved.left) {
         logger.warn(`Drafts: left ${where} where it is: ${reason}`);
       }
-    }
-    if (finished.finished.length > 0) {
-      logger.info(
-        `Drafts: finished sending ${finished.finished.join(", ")}, whose messages were already written`,
-      );
-    }
-    for (const { path: where, reason } of finished.untrashed) {
-      logger.warn(`Drafts: left ${where} where it is: ${reason}`);
     }
   } catch (error) {
     captureServerException(error);

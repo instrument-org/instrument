@@ -19,6 +19,7 @@ import { type StoredAppKey } from "./lib/apps/origin-bound";
 import { type FinderEntry } from "./lib/chat/finder-entries";
 import { type SentFromDraft } from "./lib/drafts/send-from-folder";
 import { type DeviceId } from "./lib/records/device-id";
+import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./machines/page-lifetime";
 import { type BrowserSite } from "./schemas/browser-site";
 import { type ChatId } from "./schemas/chat-id";
@@ -463,6 +464,12 @@ export interface WorkspaceConfig {
    * Absent or false, such a model searches through its provider.
    */
   isPlatformSearchForEveryModel?: () => boolean;
+  /**
+   * Whether one of the app's Developer flags is on now, read when a session
+   * writes its skill catalog and when a skill loads (`skill-features.ts`).
+   * Absent, every flag is off.
+   */
+  isFeatureOn?: (feature: SkillFeature) => boolean;
   /** The app's own settings, which `instrument settings` reads and sets. Absent where no app is behind the workspace. */
   appSettings?: AppSettings;
   /**

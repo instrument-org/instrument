@@ -237,6 +237,44 @@ describe("LoadSkill", () => {
     `);
   });
 
+  it("lists and loads a skill tied to a Developer flag only while the flag is on", async () => {
+    await createSkill({ name: "existing-skill" });
+    await createSkill({ name: "guide-page" });
+    const args = baseExecuteArgs();
+    const catalog = async () => {
+      const { buildAvailableSkillsContext } =
+        await import("../model-text/context/available-skills-context");
+      return buildAvailableSkillsContext();
+    };
+
+    expect(await catalog()).not.toContain("guide-page");
+    expect(
+      (
+        await runTool(LoadSkill, {
+          ...args,
+          input: { explanation: "loading", name: "guide-page" },
+        })
+      )._unsafeUnwrap(),
+    ).toMatchObject({
+      available: [{ name: "instrument:existing-skill" }],
+      state: "not-found",
+    });
+
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      isFeatureOn: (feature) => feature === "guides",
+    });
+    expect(await catalog()).toContain(`name="instrument:guide-page"`);
+    expect(
+      (
+        await runTool(LoadSkill, {
+          ...args,
+          input: { explanation: "loading", name: "guide-page" },
+        })
+      )._unsafeUnwrap(),
+    ).toMatchObject({ skillName: "guide-page", state: "success" });
+  });
+
   it("lists and loads no skill meant for agents outside the app, bundled or in another agent's folder", async () => {
     await createSkill({ name: "existing-skill" });
     await createSkill({ name: "open-in-instrument" });

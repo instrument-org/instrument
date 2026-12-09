@@ -2,6 +2,7 @@ import { dedent } from "radashi";
 
 import { TOOL_NAMES } from "../../tools/name";
 import { renderSkillCatalog } from "../../lib/skill-catalog";
+import { offeredSkills } from "../../lib/skill-features";
 import { findSkills, getSkillSources, type SkillInfo } from "../../lib/skills";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 
@@ -16,7 +17,9 @@ import { getWorkspaceConfig } from "../../lib/workspace-config";
  * later turn rather than by rewriting this block.
  */
 export async function buildAvailableSkillsContext() {
-  const skills = await findSkills(getSkillSources(getWorkspaceConfig()));
+  const skills = offeredSkills(
+    await findSkills(getSkillSources(getWorkspaceConfig())),
+  );
   return renderAvailableSkillsContext(skills);
 }
 

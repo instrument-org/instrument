@@ -32,6 +32,7 @@ import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
 import { recordPlatformRefusal } from "@/electron-main/lib/platform-refusals";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import {
+  getWorkspaceFeatures,
   getWorkspacePreferences,
   keepsHistory,
 } from "@/electron-main/stores/workspace/preferences";
@@ -285,6 +286,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       hostedLimiter,
       isHostedFeatureAvailable,
       isPlatformSearchForEveryModel,
+      isFeatureOn: (feature) => getWorkspaceFeatures()[feature] === true,
       mayOfferFeedback: () => getMachinePreferences().get("offerFeedback"),
       mayShareActions: () =>
         getWorkspacePreferences().get("shareActionsWithChats"),

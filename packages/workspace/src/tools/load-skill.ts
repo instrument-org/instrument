@@ -14,6 +14,7 @@ import { PNPM_COMMAND } from "../lib/shell-commands/pnpm";
 import { PYTHON_COMMAND } from "../lib/shell-commands/python";
 import { SKILL_COPY_IGNORE } from "../lib/skill-artifact-ignore";
 import { SKILL_NAMES } from "../lib/skill-names";
+import { offeredSkills } from "../lib/skill-features";
 import { renderSkillCatalog } from "../lib/skill-catalog";
 import {
   ensureNodeEnvironment,
@@ -94,7 +95,7 @@ const loadSkillCapability = defineCapability({
   `.trim(),
       execute: async ({ input, sessionId, signal, chatId }) => {
         const workspaceConfig = getWorkspaceConfig();
-        const all = await chatSkills(chatId, workspaceConfig);
+        const all = offeredSkills(await chatSkills(chatId, workspaceConfig));
         const resolved = resolveSkillName(all, input.name);
 
         if (!("skill" in resolved)) {

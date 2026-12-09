@@ -1,6 +1,6 @@
 # Guides
 
-A guide is a local HTML page that declares itself one and works with the app: a step's button writes the step's request into the box of a chat beside the guide, for the person to read, change and send, and the page shows where each step stands. It stays a plain file: without the app (a browser, another computer without Instrument), its own script falls back to copying each step's words. Guides are behind the Developer flag Guides (`features.guides`), off by default.
+A guide is a local HTML page that declares itself one and works with the app: a step's button writes the step's request into the box of a chat beside the guide, for the person to read, change and send, and the page shows where each step stands. It stays a plain file: without the app (a browser, another computer without Instrument), its own script falls back to copying each step's words. Guides are behind the Developer flag Guides (`features.guides`), off by default. So is the skill that writes them, `guide-page`: while the flag is off a new session's skill catalog leaves it out and `load_skill` does not find it (`skill-features.ts` in the workspace package, told the flags through `isFeatureOn`). A session keeps the catalog it began with, so turning the flag on reaches new sessions.
 
 ## The declaration
 

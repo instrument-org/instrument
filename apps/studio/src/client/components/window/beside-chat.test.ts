@@ -806,11 +806,12 @@ describe("a side panel pick", () => {
 
 describe("a file a reply handed over, opened as the turn ends", () => {
   const REPORT = fileHref("/Users/mac-user/report.html");
-  const hand = (state: WindowTabs) =>
+  const hand = (state: WindowTabs, isOnScreen = true) =>
     handOverBesideChat(state, {
       chatTab: "chat",
       href: REPORT,
       id: "handed",
+      isOnScreen,
       openedBy: CHAT,
     });
 
@@ -838,12 +839,12 @@ describe("a file a reply handed over, opened as the turn ends", () => {
       },
     ],
   ])(
-    "brings up %s already showing it, opening none and leaving it the person's",
+    "brings up %s already showing it over the agent's own page, opening none and leaving it the person's",
     (_label, mine) => {
       const state = windowOf(
-        [chatTab, mine, onRight(page("other"))],
+        [chatTab, mine, page("own", 1, CHAT)],
         "chat",
-        "other",
+        "own",
       );
       const opened = hand(state);
       expect(opened).toMatchObject({ id: "mine", isNew: false });
@@ -865,23 +866,65 @@ describe("a file a reply handed over, opened as the turn ends", () => {
     expect(opened).toMatchObject({ id: "handed", isNew: true });
   });
 
-  it("opens no tab where the person is working, and still brings up one already showing it", () => {
-    const working = windowOf(
-      [chatTab, onRight(page("other"))],
-      "other",
-      "chat",
+  it("opens in front over the agent's own page across from the chat", () => {
+    const opened = hand(
+      windowOf([chatTab, page("own", 1, CHAT)], "chat", "own"),
     );
-    expect(hand(working)).toEqual({
+    expect(opened).toMatchObject({ front: true, id: "handed", isNew: true });
+  });
+
+  it("takes the place of an unwritten New Tab that is all the other side has", () => {
+    const opened = hand(
+      windowOf([chatTab, newTab("blank", 1)], "chat", "blank"),
+    );
+    expect(opened.isNew).toBe(true);
+    expect(groupLayoutOf(opened.state, G).sides[1]?.tabs).toMatchObject([
+      { href: REPORT },
+    ]);
+  });
+
+  it.each<[string, string, string, boolean]>([
+    ["the keyboard in the chat", "chat", "other", true],
+    ["the group on no window's screen", "chat", "other", false],
+  ])(
+    "opens no tab over a tab the person opened, with %s",
+    (_label, keyboard, beside, isOnScreen) => {
+      const state = windowOf(
+        [chatTab, onRight(page("other"))],
+        keyboard,
+        beside,
+      );
+      expect(hand(state, isOnScreen)).toEqual({
+        front: false,
+        id: undefined,
+        isNew: false,
+        state,
+      });
+    },
+  );
+
+  it("leaves a tab already showing it behind a tab the person opened", () => {
+    const mine = onRight({ ...screenAt(REPORT), id: "mine" });
+    const state = windowOf(
+      [chatTab, mine, onRight(page("other"))],
+      "chat",
+      "other",
+    );
+    expect(hand(state)).toEqual({
       front: false,
       id: undefined,
       isNew: false,
-      state: working,
+      state,
     });
+  });
+
+  it("answers the tab already up showing it", () => {
     const mine = onRight({ ...screenAt(REPORT), id: "mine" });
-    const showing = hand(
-      windowOf([chatTab, mine, onRight(page("other"))], "other", "chat"),
-    );
-    expect(showing).toMatchObject({ front: true, id: "mine", isNew: false });
-    expect(groupLayoutOf(showing.state, G).sides[1]?.up).toBe("mine");
+    const state = windowOf([chatTab, mine], "chat", "mine");
+    expect(hand(state)).toMatchObject({
+      front: true,
+      id: "mine",
+      isNew: false,
+    });
   });
 });

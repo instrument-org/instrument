@@ -40,7 +40,7 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
    * A file a chat's reply handed over, opened beside the chat as the turn
    * ends: in a tab of the agent's own, or the chat's group's tab already
    * showing it brought up. By its path as the reply wrote it. None opens
-   * where it would wait behind the tab the user is working in.
+   * or comes up over a tab the user opened.
    */
   z.object({ kind: z.literal("handOver"), path: z.string() }),
   z.object({
@@ -253,7 +253,7 @@ export const WindowTabAnswerSchema = z.object({
   stepped: z.enum(["page", "tab"]).optional(),
   /** The tab acted on or made, by the id agents name it by for its whole life. */
   tabId: z.string().optional(),
-  /** For an open or a file handed over: no tab opened, since it would wait behind the tab up on the side the user is working on. */
+  /** For an open or a file handed over: no tab opened. What is shown would wait behind the tab up on the side the user is working on; a file handed over would cover a tab the user opened. */
   unopened: z.boolean().optional(),
   /**
    * The page an agent drives in that tab, by the page's own id, which a

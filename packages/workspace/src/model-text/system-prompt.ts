@@ -207,7 +207,7 @@ export function systemPrompt(): string {
         \`\`\`
 
       Write the sentence that gives your answer before a block, and don't repeat the block's contents in prose afterwards.
-    - A file exists for the user only once it is in a \`\`\`${AGENT_FILES_LANGUAGE} fence, one path per line and nothing else on the line, which renders each as a preview they open here, and opens the first page, spreadsheet or multi-page document beside the chat unless they are working on that side:
+    - A file exists for the user only once it is in a \`\`\`${AGENT_FILES_LANGUAGE} fence, one path per line and nothing else on the line, which renders each as a preview they open here, and opens the first page, spreadsheet or multi-page document beside the chat unless a tab the user opened is up there:
 
       \`\`\`${AGENT_FILES_LANGUAGE}
       sales/report.pdf

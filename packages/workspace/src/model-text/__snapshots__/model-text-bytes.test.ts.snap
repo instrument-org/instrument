@@ -1886,7 +1886,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
     \`\`\`
 
   Write the sentence that gives your answer before a block, and don't repeat the block's contents in prose afterwards.
-- A file exists for the user only once it is in a \`\`\`files fence, one path per line and nothing else on the line, which renders each as a preview they open here, and opens the first page, spreadsheet or multi-page document beside the chat unless they are working on that side:
+- A file exists for the user only once it is in a \`\`\`files fence, one path per line and nothing else on the line, which renders each as a preview they open here, and opens the first page, spreadsheet or multi-page document beside the chat unless a tab the user opened is up there:
 
   \`\`\`files
   sales/report.pdf
@@ -2116,7 +2116,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
     \`\`\`
 
   Write the sentence that gives your answer before a block, and don't repeat the block's contents in prose afterwards.
-- A file exists for the user only once it is in a \`\`\`files fence, one path per line and nothing else on the line, which renders each as a preview they open here, and opens the first page, spreadsheet or multi-page document beside the chat unless they are working on that side:
+- A file exists for the user only once it is in a \`\`\`files fence, one path per line and nothing else on the line, which renders each as a preview they open here, and opens the first page, spreadsheet or multi-page document beside the chat unless a tab the user opened is up there:
 
   \`\`\`files
   sales/report.pdf
@@ -3503,7 +3503,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
     \`\`\`
 
   Write the sentence that gives your answer before a block, and don't repeat the block's contents in prose afterwards.
-- A file exists for the user only once it is in a \`\`\`files fence, one path per line and nothing else on the line, which renders each as a preview they open here, and opens the first page, spreadsheet or multi-page document beside the chat unless they are working on that side:
+- A file exists for the user only once it is in a \`\`\`files fence, one path per line and nothing else on the line, which renders each as a preview they open here, and opens the first page, spreadsheet or multi-page document beside the chat unless a tab the user opened is up there:
 
   \`\`\`files
   sales/report.pdf

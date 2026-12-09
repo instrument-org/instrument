@@ -6,6 +6,7 @@ import {
   ProjectMention,
   ProjectMenuRow,
 } from "@/client/components/app-mention";
+import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { setComposeFocus } from "@/client/lib/type-to-compose";
 import { setOwnUndo } from "@/client/lib/undo-toast";
 import {
@@ -82,6 +83,11 @@ import {
   writeAhead,
 } from "./prompt-editor-ahead";
 import { dictationKey, dictationPlugin } from "./prompt-editor-dictation";
+import {
+  WRITE_IN_MS,
+  writeInKey,
+  writeInPlugin,
+} from "./prompt-editor-write-in";
 import {
   linkAtCaret,
   linkAtPos,
@@ -197,6 +203,7 @@ const editorPlugins = () => [
   aheadPlugin(),
   slashMenuPlugin(),
   dictationPlugin(),
+  writeInPlugin(),
   pathsPlugin(window.electron.process.platform),
   pastedPathsPlugin(),
   pathQuoteKeys(),
@@ -249,8 +256,16 @@ export interface PromptEditorRef {
    * nothing selected, and answers whether it wrote.
    */
   completeAhead: (rest: string) => boolean;
+  /** Lights the box once, for words in it that were asked for again. */
+  flash: () => void;
   focus: () => void;
   getValue: () => string;
+  /**
+   * Replaces what is written with words handed over for the person to send,
+   * as one edit undo takes back. The words write in, and the box is lit
+   * once.
+   */
+  handOver: (text: string) => void;
   /** Whether the selection ends at the end of the words, where Down has no line or letter left to move to. */
   isCaretAtEnd: () => boolean;
   /** Whether the words are drawn on one line: no line break, and no wrap at the box's width. */
@@ -262,6 +277,8 @@ export interface PromptEditorRef {
   moveCaretToEnd: () => void;
   /** The UTF-8 bytes the words carry as paste tokens, all of them together. */
   pastedBytes: () => number;
+  /** Replaces what is written as an edit, which undo takes back. */
+  replace: (text: string) => void;
   /**
    * Replace the whole document with words loaded from elsewhere (a draft, a
    * reply, another window): undo starts again from them.
@@ -494,6 +511,7 @@ export function PromptEditor({
   const mountRef = useRef<HTMLDivElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView>(null);
+  const writeInEndRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The view below is built once, so its callbacks read the props as they
   // stand through these rather than as the build captured them.
   const currentSkills = useEffectEvent(() => skills);
@@ -1092,6 +1110,57 @@ export function PromptEditor({
     );
   };
 
+  // The ring is the box's, which is drawn around the editor by whatever
+  // hosts it. Taken off and put back with a layout read between, so a box
+  // still lit starts over.
+  const flash = () => {
+    const box = viewRef.current?.dom.closest<HTMLElement>(
+      '[data-slot="composer-frame"]',
+    );
+    if (!box) {
+      return;
+    }
+    box.removeAttribute("data-box-flash");
+    box.getBoundingClientRect();
+    box.setAttribute("data-box-flash", "");
+    const done = (event: AnimationEvent) => {
+      if (event.animationName === "box-flash") {
+        box.removeAttribute("data-box-flash");
+        box.removeEventListener("animationend", done);
+      }
+    };
+    box.addEventListener("animationend", done);
+  };
+
+  const handOver = (text: string) => {
+    const view = viewRef.current;
+    if (!view) {
+      return;
+    }
+    const tr = closeHistory(view.state.tr).replaceWith(
+      0,
+      view.state.doc.content.size,
+      promptDocFromText(text).content,
+    );
+    tr.setSelection(TextSelection.atEnd(tr.doc)).setMeta(writeInKey, "start");
+    view.dispatch(tr);
+    flash();
+    // Words longer than the box are read from the first, once the quote
+    // over them is drawn and the caret after them has been brought into view.
+    void afterNextPaint().then(() => {
+      if (mountRef.current) {
+        mountRef.current.scrollTop = 0;
+      }
+    });
+    clearTimeout(writeInEndRef.current);
+    writeInEndRef.current = setTimeout(() => {
+      const shown = viewRef.current;
+      if (shown === view) {
+        shown.dispatch(shown.state.tr.setMeta(writeInKey, "end"));
+      }
+    }, WRITE_IN_MS);
+  };
+
   useImperativeHandle(ref, () => ({
     appendDictation: (text) => {
       const view = viewRef.current;
@@ -1123,11 +1192,13 @@ export function PromptEditor({
       view.dispatch(writeAhead(view.state, rest));
       return true;
     },
+    flash,
     focus: () => viewRef.current?.focus(),
     getValue: () => {
       const view = viewRef.current;
       return view ? promptTextFromDoc(view.state.doc) : "";
     },
+    handOver,
     appendQuote: (words) => {
       const view = viewRef.current;
       if (view) {
@@ -1164,6 +1235,7 @@ export function PromptEditor({
         view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)),
       );
     },
+    replace: replaceDocument,
     setValue: (text) => {
       replaceDocument(text);
       const view = viewRef.current;

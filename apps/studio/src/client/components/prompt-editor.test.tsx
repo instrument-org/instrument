@@ -1,3 +1,4 @@
+import { fireEvent } from "@testing-library/react";
 import {
   act,
   Activity,
@@ -14,6 +15,7 @@ import { renderWithProviders } from "../../tests/render";
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
 import { promptDocFromText } from "./prompt-editor-model";
 import { pathDecorations } from "./prompt-editor-paths";
+import { WRITE_IN_MS } from "./prompt-editor-write-in";
 
 // The window's apps by slug, which a chip draws its icon and name from.
 const appsBySlug = vi.hoisted(() => ({
@@ -177,6 +179,102 @@ describe("PromptEditor", () => {
       ref.current?.moveCaretToEnd();
     });
 
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("words handed over to the box", () => {
+  const REQUEST = "> Compare pricing · Step 2\n\nMake the table for ten";
+
+  function renderInBox(defaultValue: string) {
+    const onChange = vi.fn();
+    const ref = createRef<PromptEditorRef>();
+    const { container } = renderWithProviders(
+      <div data-slot="composer-frame">
+        <PromptEditor
+          apps={[]}
+          {...editorProps}
+          autoFocus={false}
+          defaultValue={defaultValue}
+          onChange={onChange}
+          ref={ref}
+        />
+      </div>,
+    );
+    const editor = container.querySelector<HTMLElement>(".prompt-editor");
+    const box = container.querySelector<HTMLElement>(
+      '[data-slot="composer-frame"]',
+    );
+    if (!editor || !box) {
+      throw new Error("The editor was not drawn in its box");
+    }
+    return {
+      box,
+      editor,
+      onChange,
+      ref,
+      writingIn: () => container.querySelectorAll(".write-in-word").length,
+    };
+  }
+
+  it("take the place of what was written, write in a word at a time, and light the box", () => {
+    vi.useFakeTimers();
+    try {
+      const { box, editor, onChange, ref, writingIn } =
+        renderInBox("my own words");
+      act(() => {
+        ref.current?.handOver(REQUEST);
+      });
+
+      expect(onChange).toHaveBeenLastCalledWith(REQUEST);
+      // The quote, then each of the five words under it.
+      expect(writingIn()).toBe(6);
+      expect(editor.classList.contains("write-in")).toBe(true);
+      expect(box.hasAttribute("data-box-flash")).toBe(true);
+
+      act(() => {
+        vi.advanceTimersByTime(WRITE_IN_MS);
+      });
+      expect(writingIn()).toBe(0);
+      expect(editor.classList.contains("write-in")).toBe(false);
+      expect(ref.current?.getValue()).toBe(REQUEST);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stand as they are from the person's first edit", () => {
+    const { ref, writingIn } = renderInBox("");
+    act(() => {
+      ref.current?.handOver(REQUEST);
+    });
+    act(() => {
+      ref.current?.insertText("please");
+    });
+    expect(writingIn()).toBe(0);
+  });
+
+  it("are one edit, which undo takes back to what the person had", () => {
+    const { editor, onChange, ref } = renderInBox("");
+    act(() => {
+      ref.current?.insertText("my own words");
+    });
+    act(() => {
+      ref.current?.handOver(REQUEST);
+    });
+    act(() => {
+      fireEvent.keyDown(editor, { ctrlKey: true, key: "z" });
+    });
+    expect(onChange).toHaveBeenLastCalledWith("my own words ");
+  });
+
+  it("are left alone when only the light is asked for", () => {
+    const { box, onChange, ref, writingIn } = renderInBox(REQUEST);
+    act(() => {
+      ref.current?.flash();
+    });
+    expect(box.hasAttribute("data-box-flash")).toBe(true);
+    expect(writingIn()).toBe(0);
     expect(onChange).not.toHaveBeenCalled();
   });
 });

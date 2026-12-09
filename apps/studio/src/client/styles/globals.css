@@ -141,6 +141,24 @@ img:not([draggable="true"]) {
   }
 }
 
+/* Words handed over to the box for the person to send; see `writeInPlugin`,
+   which gives each word its delay. The stream's fade, a word at a time, so
+   the request is read as written for them. With reduced motion the words
+   are there at once. */
+.prompt-editor .write-in-word {
+  animation: stream-word-in 140ms ease-out both;
+}
+
+.prompt-editor.write-in {
+  caret-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt-editor .write-in-word {
+    animation: none;
+  }
+}
+
 /* An empty ProseMirror paragraph is not `:empty`: the view appends a trailing
    `<br>` hack so the block stays focusable, so match that shape too. */
 .prompt-editor:has(p:only-child:empty)::before,
@@ -1810,6 +1828,27 @@ code:has(> [data-stream-word]) {
   }
   100% {
     outline: 3px solid transparent;
+  }
+}
+
+/* The box words were just handed over to, or asked for again; see `flash` in
+ * `prompt-editor.tsx`. The side flash's ring in the brand's color around the
+ * box's own corners, coming up as the words start and held while they write
+ * in. A color and no movement, so it shows with reduced motion too. */
+[data-box-flash] {
+  animation: box-flash 1.4s ease-out both;
+}
+
+@keyframes box-flash {
+  0% {
+    outline: 2px solid transparent;
+  }
+  10%,
+  40% {
+    outline: 2px solid --alpha(var(--brand-500) / 70%);
+  }
+  100% {
+    outline: 2px solid transparent;
   }
 }
 

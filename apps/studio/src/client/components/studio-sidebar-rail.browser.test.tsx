@@ -3,6 +3,7 @@ import { heldThroughSlides } from "@/client/lib/page-width-hold";
 import { renderInBrowser } from "@/tests/render-browser";
 import { atom } from "jotai";
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { expect, it } from "vitest";
 
 const WIDTH = 176;
@@ -142,8 +143,12 @@ it("lets the page go when a drag stops the slide short", async () => {
   const { frame, page, toggle } = await besidePage();
   await toggle.click();
   await expect.poll(() => frame.offsetWidth).toBe(600);
-  await toggle.click();
-  await nextFrame();
+  // Clicked in the page and rendered at once, rather than through the
+  // browser's driver, whose answer can come back after the slide has
+  // landed: the drag below comes before the slide's first frame.
+  flushSync(() => {
+    toggle.element().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
   expect(page.style.width).toBe(`${600 - WIDTH}px`);
   document.querySelector("[role=separator]")?.dispatchEvent(
     new PointerEvent("pointerdown", {

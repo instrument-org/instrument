@@ -5078,5 +5078,55 @@
     "source": "app-store",
     "id": 349160522,
     "license": "trademark"
+  },
+  "care-com": {
+    "source": "app-store",
+    "id": 328453619,
+    "license": "trademark"
+  },
+  "factor": {
+    "source": "app-store",
+    "id": 1015997735,
+    "license": "trademark"
+  },
+  "goat": {
+    "source": "app-store",
+    "id": 966758561,
+    "license": "trademark"
+  },
+  "plaud": {
+    "source": "app-store",
+    "id": 6450364080,
+    "license": "trademark"
+  },
+  "taskrabbit": {
+    "source": "app-store",
+    "id": 374165361,
+    "license": "trademark"
+  },
+  "toggl-track": {
+    "source": "app-store",
+    "id": 1291898086,
+    "license": "trademark"
+  },
+  "turkish-airlines": {
+    "source": "app-store",
+    "id": 1283414961,
+    "license": "trademark"
+  },
+  "wispr-flow": {
+    "source": "app-store",
+    "id": 6497229487,
+    "license": "trademark"
+  },
+  "workflowy": {
+    "source": "app-store",
+    "id": 551139514,
+    "license": "trademark"
+  },
+  "zoho-mail": {
+    "source": "app-store",
+    "id": 909262651,
+    "license": "trademark"
   }
 }

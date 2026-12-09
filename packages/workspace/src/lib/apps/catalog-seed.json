@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-09T16:43:20.337Z",
-  "entriesHash": "843c6365b62f914a",
+  "revision": "2026-12-09T16:55:05.854Z",
+  "entriesHash": "813c55c31708eb8d",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -3446,6 +3446,25 @@
       ]
     },
     {
+      "slug": "care-com",
+      "name": "Care.com",
+      "tagline": "Caregivers, job posts and messages.",
+      "benefit": "check your job posts and messages with caregivers",
+      "description": "Care.com's marketplace for child care, senior care, pet care and housekeeping: a family's job posts, the applications they get, saved caregivers and messages. Reading applications and messaging caregivers takes a paid plan. Reached on the web: the user signs in to care.com in Instrument's browser.",
+      "domain": "care.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.care.com",
+      "signIn": "https://www.care.com/login",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "Who applied to my job post this week?",
+        "Which caregivers haven’t I answered yet?",
+        "What did the sitter I messaged yesterday say?"
+      ]
+    },
+    {
       "slug": "carfax",
       "name": "CARFAX",
       "tagline": "Car care, service history, and reports.",
@@ -6050,6 +6069,26 @@
       ]
     },
     {
+      "slug": "factor",
+      "name": "Factor",
+      "tagline": "Prepared meals, deliveries and plan.",
+      "benefit": "pick your meals and check your next delivery",
+      "description": "Factor's prepared meal delivery: the upcoming deliveries and the meals chosen for each, skipping or rescheduling a week, past orders and plan settings. A HelloFresh login also signs in. Reached on the web: the user signs in to factor75.com in Instrument's browser.",
+      "domain": "factor75.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.factor75.com/my-deliveries",
+      "signIn": "https://www.factor75.com/login",
+      "category": "food",
+      "aliases": ["factor75", "factor meals"],
+      "tier": "listed",
+      "examples": [
+        "What meals are in my next Factor box?",
+        "Skip next week’s delivery",
+        "When does my next box arrive?"
+      ]
+    },
+    {
       "slug": "fantasypros",
       "name": "FantasyPros",
       "tagline": "Rankings, leagues, and plan.",
@@ -6385,6 +6424,24 @@
         "Which GIFs have I favorited lately?",
         "What have I uploaded to my channel?",
         "What is in my collections?"
+      ]
+    },
+    {
+      "slug": "goat",
+      "name": "GOAT",
+      "tagline": "Sneaker and apparel orders and offers.",
+      "benefit": "check your orders and offers",
+      "description": "GOAT's marketplace for sneakers, apparel and accessories: a buyer's orders and the offers they have made. Reached on the web: the user signs in to goat.com in Instrument's browser.",
+      "domain": "goat.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.goat.com",
+      "category": "shopping",
+      "tier": "listed",
+      "examples": [
+        "Where is my GOAT order?",
+        "Which of my offers are still open?",
+        "What have I bought on GOAT this year?"
       ]
     },
     {
@@ -8519,6 +8576,38 @@
       ]
     },
     {
+      "slug": "plaud",
+      "name": "Plaud",
+      "tagline": "Recordings, transcripts and AI notes from Plaud.",
+      "benefit": "search your recordings and read their transcripts",
+      "description": "Recordings from Plaud's recorders and app, through Plaud's own MCP server: the list of recordings, each one's transcript with speakers and timestamps, and its AI notes (summary, action items, key topics). Read only: it can't record, edit or delete. The same recordings are on web.plaud.ai.",
+      "domain": "plaud.ai",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Plaud MCP server",
+          "endpoint": "https://mcp.plaud.ai/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://web.plaud.ai",
+      "docsUrl": "https://docs.plaud.ai/plaud-mcp-cli/mcp",
+      "category": "calendar",
+      "tier": "listed",
+      "examples": [
+        "What were the action items from my last recording?",
+        "Find the recording where we talked about the budget",
+        "Summarize what I recorded yesterday"
+      ]
+    },
+    {
       "slug": "plenty-of-fish",
       "name": "Plenty of Fish",
       "tagline": "Matches, messages, and profile.",
@@ -9505,6 +9594,25 @@
         "What's unread in my library?",
         "Which series have new episodes?",
         "How many points do I have?"
+      ]
+    },
+    {
+      "slug": "taskrabbit",
+      "name": "Taskrabbit",
+      "tagline": "Booked tasks, Taskers and chats.",
+      "benefit": "check your booked tasks and message your Tasker",
+      "description": "Taskrabbit's marketplace for handyman, moving, mounting and assembly help: the person's booked and past tasks, the chat with each Tasker, and canceling a task. Reached on the web: the user signs in to taskrabbit.com in Instrument's browser.",
+      "domain": "taskrabbit.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.taskrabbit.com/dashboard",
+      "signIn": "https://www.taskrabbit.com/login",
+      "category": "life",
+      "tier": "listed",
+      "examples": [
+        "When is my next Taskrabbit task?",
+        "What did my Tasker say last?",
+        "Which Taskers have I booked before?"
       ]
     },
     {
@@ -21193,6 +21301,26 @@
       "registryName": "net.todoist/mcp"
     },
     {
+      "slug": "toggl-track",
+      "name": "Toggl Track",
+      "tagline": "Time entries, projects and reports.",
+      "benefit": "track your time and see where it went",
+      "description": "Toggl Track's time tracker: the running timer, time entries, projects, clients, tags and reports. Toggl Track is the earlier Toggl app, kept for the people who use it; the newer Toggl, at app.toggl.com, signs in with the same account. Reached on the web: the user signs in to track.toggl.com in Instrument's browser.",
+      "domain": "track.toggl.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://track.toggl.com/timer",
+      "signIn": "https://track.toggl.com/login",
+      "category": "tasks",
+      "aliases": ["toggl"],
+      "tier": "listed",
+      "examples": [
+        "How many hours did I track this week?",
+        "Start a timer for the Acme project",
+        "What did I work on yesterday?"
+      ]
+    },
+    {
       "slug": "total-wine",
       "name": "Total Wine & More",
       "tagline": "Orders, purchase history, and rewards.",
@@ -21518,6 +21646,38 @@
         "What was my refund last year?",
         "What tax years have I filed?",
         "Which tax documents have I saved?"
+      ]
+    },
+    {
+      "slug": "turkish-airlines",
+      "name": "Turkish Airlines",
+      "tagline": "Flights, bookings and Miles&Smiles.",
+      "benefit": "check your trips and search flights",
+      "description": "Turkish Airlines' own MCP server, signed in to with the person's Miles&Smiles account: flight search, their bookings and the member profile. Its sign-in asks to read the profile and bookings and to search flights, so booking, changing a trip or checking in is done on turkishairlines.com.",
+      "domain": "turkishairlines.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "Miles&Smiles sign-in",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Turkish Airlines MCP server",
+          "endpoint": "https://mcp-app.turkishtechlab.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://www.turkishairlines.com",
+      "category": "travel",
+      "aliases": ["miles&smiles", "miles and smiles", "thy"],
+      "tier": "listed",
+      "examples": [
+        "When is my next Turkish Airlines flight?",
+        "Find flights to Istanbul next month",
+        "What’s on my booking?"
       ]
     },
     {
@@ -23064,6 +23224,38 @@
       ]
     },
     {
+      "slug": "wispr-flow",
+      "name": "Wispr Flow",
+      "tagline": "Meeting notes and transcripts from Wispr Flow’s Notetaker.",
+      "benefit": "search your meeting notes and transcripts",
+      "description": "Wispr Flow's own MCP server: Notetaker meetings with their summaries, notes, to-dos, transcripts and attendees, the calendars connected to Wispr Flow, and Scratchpad notes. Read only, and never the dictation history. It takes Notetaker and MCP on the account, with Cloud Sync on; on the free plan after its trial, meetings older than 30 days show only their title, date and attendees.",
+      "domain": "wisprflow.ai",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Wispr Flow MCP server",
+          "endpoint": "https://api.wisprflow.ai/connect/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "docsUrl": "https://docs.wisprflow.ai/articles/9551372685-connect-an-mcp-client-to-wispr-flow-remote-mcp-server",
+      "category": "calendar",
+      "aliases": ["wispr"],
+      "tier": "listed",
+      "examples": [
+        "What did we decide in my last meeting?",
+        "What are my to-dos from this week’s meetings?",
+        "Find the meeting where we talked about pricing"
+      ]
+    },
+    {
       "slug": "withings",
       "name": "Withings",
       "tagline": "Weight, sleep, and activity.",
@@ -23183,6 +23375,25 @@
       "aliases": ["wordpress"],
       "home": "https://wordpress.com/home",
       "docsUrl": "https://developer.wordpress.com/docs/mcp/"
+    },
+    {
+      "slug": "workflowy",
+      "name": "Workflowy",
+      "tagline": "Notes, lists and tasks in one outline.",
+      "benefit": "search, read and add to your outline",
+      "description": "Workflowy's single nested outline: notes, tasks and projects as bullets, with tags, dates, mirrors and boards. Reached on the web: the user signs in to workflowy.com in Instrument's browser.",
+      "domain": "workflowy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://workflowy.com",
+      "signIn": "https://workflowy.com/login/",
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "What’s on my today list in Workflowy?",
+        "Find my notes tagged #ideas",
+        "Add this to my project list"
+      ]
     },
     {
       "slug": "workos",
@@ -23630,6 +23841,39 @@
         "Which jobs have I applied to?",
         "What jobs have I saved?",
         "Which job alerts do I have?"
+      ]
+    },
+    {
+      "slug": "zoho-mail",
+      "name": "Zoho Mail",
+      "tagline": "Mail, folders and tags in Zoho Mail.",
+      "benefit": "search your mail and draft replies",
+      "description": "Zoho Mail through Zoho's own MCP server: search, read, send and organize mail, with folders, tags, tasks and reminders. Works with a free personal mailbox (@zohomail.com) or a business one. Its sign-in is Zoho's US accounts page (zoho.com).",
+      "domain": "mail.zoho.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Zoho Mail MCP server",
+          "endpoint": "https://mail.zohomcp.com/mcp/message",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://mail.zoho.com",
+      "docsUrl": "https://www.zoho.com/mail/help/mcp/mcp-claude.html",
+      "category": "mail",
+      "aliases": ["zoho", "zohomail"],
+      "tier": "listed",
+      "examples": [
+        "What’s unread today?",
+        "What needs a reply from me?",
+        "Find the email from Sam about the invoice"
       ]
     },
     {

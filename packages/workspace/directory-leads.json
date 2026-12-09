@@ -508,17 +508,20 @@
   {
     "lead": "Wispr Flow",
     "domain": "wisprflow.ai",
-    "verdict": "excluded:phone-only",
+    "verdict": "added",
+    "slug": "wispr-flow",
     "appStoreId": "6497229487",
     "webSignIn": null,
-    "webCanDo": "Home page lists only Mac, Windows, iPhone and Android apps; dictation history, notes and dictionary live in the desktop app's local database.",
+    "webCanDo": "No web app (wisprflow.ai/login only hands a sign-in back to the desktop app). Through Wispr Flow's MCP server: Notetaker meetings with summaries, notes, to-dos, transcripts and attendees, connected calendars and Scratchpad notes; read only, never dictation history.",
     "evidence": [
-      "https://wisprflow.ai",
-      "https://github.com/iamnikolie/wispr-cli"
+      "https://docs.wisprflow.ai/articles/9551372685-connect-an-mcp-client-to-wispr-flow-remote-mcp-server?lang=en",
+      "https://claude.com/marketplace/connectors/wispr-flow",
+      "https://mcp-auth.wisprflow.com/.well-known/oauth-authorization-server",
+      "https://wisprflow.ai/login"
     ],
     "evidenceKind": "fetched",
-    "note": "Desktop-and-phone app, no web account area found. A /login page exists (likely billing); not opened signed in. Low confidence.",
-    "date": "2026-12-05"
+    "note": "Overturns excluded:phone-only (2026-12-05, low confidence): the account has meetings and notes a hosted MCP server serves. Needs Notetaker and MCP on the account and Cloud Sync on; a free plan after its trial gets only titles for meetings older than 30 days. MCP probed at https://api.wisprflow.ai/connect/mcp: 401, metadata read, dynamic registration answered 201 with Instrument's loopback redirect, the authorization page redirected to Wispr's sign-in; script:try-directory-sign-ins accepted. App Store 21,316 ratings.",
+    "date": "2026-12-09"
   },
   {
     "lead": "Gamma",
@@ -577,15 +580,21 @@
   },
   {
     "lead": "Plaud",
-    "domain": "web.plaud.ai",
-    "verdict": "held:needs-evidence",
+    "domain": "plaud.ai",
+    "verdict": "added",
+    "slug": "plaud",
     "appStoreId": "6450364080",
-    "webSignIn": null,
-    "webCanDo": "web.plaud.ai answers with title 'Plaud Web'; recordings/transcripts on web not confirmed (help center 403).",
-    "evidence": ["https://web.plaud.ai"],
+    "webSignIn": "https://web.plaud.ai",
+    "webCanDo": "Through Plaud's MCP server: the list of recordings, each one's transcript with speakers and timestamps, and its AI notes. Read only. web.plaud.ai is the web app its sign-in opens.",
+    "evidence": [
+      "https://docs.plaud.ai/plaud-mcp-cli/mcp",
+      "https://claude.com/marketplace/connectors/plaud",
+      "https://mcp.plaud.ai/.well-known/oauth-authorization-server",
+      "https://web.plaud.ai"
+    ],
     "evidenceKind": "fetched",
-    "note": "Productivity #30. Companion to a hardware recorder.",
-    "date": "2026-12-05"
+    "note": "Overturns held:needs-evidence (2026-12-05), which waited on proof that recordings are reachable: Plaud's own MCP server serves them. MCP probed at https://mcp.plaud.ai/mcp: 401, metadata read, dynamic registration answered 201 with Instrument's loopback redirect, the authorization page redirected to web.plaud.ai/platform/oauth; script:try-directory-sign-ins accepted. Productivity #30; App Store 24,781 ratings.",
+    "date": "2026-12-09"
   },
   {
     "lead": "Pixelcut",
@@ -7999,6 +8008,142 @@
     ],
     "evidenceKind": "fetched",
     "note": "Found by a chat that looked for it and didn't find it. Row uses the server in the app (no token to paste) rather than the REST API. Bundle id com.ngocluu.goodlinks and team 9CR7T2DMDG read from GoodLinks 4.1.2's signature; tools/list answered with no token from a bare environment.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Care.com",
+    "domain": "care.com",
+    "verdict": "added",
+    "slug": "care-com",
+    "appStoreId": "328453619",
+    "webSignIn": "https://www.care.com/login",
+    "webCanDo": "A family's job posts, applications, saved caregivers and messages; posting a job and messaging from desktop are in the help center. Reading applications and messaging take a paid plan.",
+    "evidence": [
+      "https://www.care.com/login",
+      "https://www.care.com/",
+      "https://help.care.com/families/s/article/How-do-I-post-a-job-1560430846998?language=en_US",
+      "https://help.care.com/families/s/article/How-do-I-message-or-contact-a-caregiver-about-a-booking?language=en_US"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Sign-in page and home page fetched (email, Google, Apple, SSO). The help center is a Salesforce app curl gets only a shell of; its two articles were read through a search tool. App Store: 44,085 ratings for the family app, 168,215 for the caregiver app (id 1367528046); Lifestyle #93 grossing.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Factor",
+    "domain": "factor75.com",
+    "verdict": "added",
+    "slug": "factor",
+    "appStoreId": "1015997735",
+    "webSignIn": "https://www.factor75.com/login",
+    "webCanDo": "Upcoming deliveries and meal selection, skipping or rescheduling a week, order history, subscription settings and payment methods (paths /my-deliveries and /account-settings/* in the sign-in page's own bundle).",
+    "evidence": ["https://www.factor75.com/login"],
+    "evidenceKind": "fetched",
+    "note": "Its own account on factor75.com, not covered by the hellofresh row; the sign-in page also offers \"Log in with HelloFresh\". App Store 237,397 ratings; Food & Drink #91 free.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "GOAT",
+    "domain": "goat.com",
+    "verdict": "added",
+    "slug": "goat",
+    "appStoreId": "966758561",
+    "webSignIn": null,
+    "webCanDo": "Buying on the website as well as the app, with orders and offers in the account (help center). Not seen signed in.",
+    "evidence": [
+      "https://support.goat.com/hc/en-us/articles/360023485932-How-do-I-place-an-order",
+      "https://support.goat.com/hc/en-us/articles/115004770728-I-placed-an-order-but-didn-t-receive-a-confirmation-email"
+    ],
+    "evidenceKind": "bot-check",
+    "note": "goat.com, its /login and support.goat.com all answer curl with 403, so the row has no signIn and was written from help articles read through the Zendesk search API. Whether goat.com lets Instrument's browser sign in is unchecked; check it in the app and record excluded:refuses-browser if it does not. App Store 2,050,286 ratings; Shopping #73 free.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Taskrabbit",
+    "domain": "taskrabbit.com",
+    "verdict": "added",
+    "slug": "taskrabbit",
+    "appStoreId": "374165361",
+    "webSignIn": "https://www.taskrabbit.com/login",
+    "webCanDo": "Booking a Tasker on the website, the online dashboard of tasks, canceling a task there, and the chat with a Tasker.",
+    "evidence": [
+      "https://www.taskrabbit.com/",
+      "https://support.taskrabbit.com/hc/en-us/articles/46260428230939-How-Do-I-Cancel-a-Task",
+      "https://support.taskrabbit.com/hc/en-us/articles/46260409256859-Can-I-Book-a-Same-Day-Task",
+      "https://support.taskrabbit.com/hc/en-us/articles/46260413103259-How-Do-I-Chat-with-my-Tasker-After-a-Task-Is-Completed"
+    ],
+    "evidenceKind": "fetched",
+    "note": "/login redirects to login.taskrabbit.com (Auth0); /dashboard redirects to sign-in. Web way only: its Claude connector at https://mcp.taskrabbit.com/mcp answers initialize only for protocol 2026-07-28 (the SDK speaks 2025-11-25), its resource is /v1/client/mcp, which wants an Mcp-Method header, and its authorization server (login.taskrabbit.com) has no registration endpoint or CIMD. Revisit when the SDK speaks that protocol and Taskrabbit registers clients. App Store 45,751 ratings; Lifestyle #56 free.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Toggl Track",
+    "domain": "track.toggl.com",
+    "verdict": "added",
+    "slug": "toggl-track",
+    "appStoreId": "1291898086",
+    "webSignIn": "https://track.toggl.com/login",
+    "webCanDo": "Timer, time entries, projects, clients, tags and reports. Toggl Track stays supported with no sunset date; the newer Toggl (app.toggl.com) uses the same login.",
+    "evidence": [
+      "https://track.toggl.com/login",
+      "https://docs.toggl.com/toggl-faq-for-toggl-track-users",
+      "https://docs.toggl.com/toggl-mcp-and-cli"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Web way only. Toggl's hosted MCP (https://app.toggl.com/mcp) is the newer Toggl's, scope focus, and its authorization server (accounts.toggl.com) takes a client metadata document only, no registration; the consent page checks the client after sign-in, so Instrument's document is untried without a Toggl account. See the held lead for Toggl. App Store 9,636 ratings, now named Toggl Track (Legacy).",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Turkish Airlines",
+    "domain": "turkishairlines.com",
+    "verdict": "added",
+    "slug": "turkish-airlines",
+    "appStoreId": "1283414961",
+    "webSignIn": null,
+    "webCanDo": "Through its MCP server, signed in with Miles&Smiles: flight search, the member's bookings and profile (scopes profile:read, bookings:read, flights:search).",
+    "evidence": [
+      "https://claude.com/marketplace/connectors/turkish-airlines",
+      "https://mcp-app.turkishtechlab.com/.well-known/oauth-protected-resource/mcp",
+      "https://mcp-app.turkishtechlab.com/.well-known/oauth-authorization-server",
+      "https://turkishtechnology.com/en/blog/ai-and-machine-learning/revolutionizing-travel-ai-how-we-built-turkish-airlines"
+    ],
+    "evidenceKind": "fetched",
+    "note": "MCP probed: 401 to initialize, protected-resource and authorization-server metadata read, dynamic registration with Instrument's loopback redirect answered 201, the authorization page answered 200; script:try-directory-sign-ins accepted. mcp-app.turkishtechlab.com is the Claude connector's host; the older mcp.turkishtechlab.com answers the same way. turkishairlines.com drops curl's connection, so its sign-in page was not seen. App Store 103,164 ratings; Travel #98 free.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Workflowy",
+    "domain": "workflowy.com",
+    "verdict": "added",
+    "slug": "workflowy",
+    "appStoreId": "551139514",
+    "webSignIn": "https://workflowy.com/login/",
+    "webCanDo": "The whole outline: notes, tasks, tags, dates, mirrors, boards, search; it is a web app first.",
+    "evidence": [
+      "https://workflowy.com/login/",
+      "https://community.workflowy.com/t/get-started/1650",
+      "https://community.workflowy.com/t/workflowy-desktop-mcp/1695"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Web way only. The desktop app's Local MCP serves at a Connection Link that carries a private token and a port the person can change, so the directory has no fixed address for it; and Workflowy is not installed here to check. App Store 8,269 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Zoho Mail",
+    "domain": "mail.zoho.com",
+    "verdict": "added",
+    "slug": "zoho-mail",
+    "appStoreId": "909262651",
+    "webSignIn": "https://mail.zoho.com",
+    "webCanDo": "Mail in the web app for free personal (@zohomail.com) and business mailboxes; through MCP, messages, folders, tags, tasks and reminders.",
+    "evidence": [
+      "https://mail.zoho.com",
+      "https://www.zoho.com/mail/how-to/create-an-email-account.html",
+      "https://www.zoho.com/mail/help/mcp/mcp-claude.html",
+      "https://claude.com/marketplace/connectors/zohomail",
+      "https://mail.zohomcp.com/.well-known/oauth-authorization-server"
+    ],
+    "evidenceKind": "fetched",
+    "note": "MCP probed at https://mail.zohomcp.com/mcp/message (the Claude connector's, published by Zoho): 401, metadata read, dynamic registration answered 200 with Instrument's loopback redirect, the authorization page redirected to Zoho's sign-in; script:try-directory-sign-ins accepted. The authorization server is on Zoho's US accounts (mcp.zoho.com). Zoho's other apps (about 15 connectors) have no rows. App Store 8,048 ratings.",
     "date": "2026-12-09"
   }
 ]

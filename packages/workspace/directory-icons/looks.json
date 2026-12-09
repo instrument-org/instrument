@@ -1591,6 +1591,17 @@
       "y": 0
     }
   },
+  "care-com.png": {
+    "digest": "7e65fc1f8c2b61242101fbeab179a6d68b5a87e541d2efadacd9fe9de9d0341a",
+    "ink": {
+      "height": 1,
+      "light": 0.23,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "carfax.png": {
     "digest": "400080397f4ab015b763cc23633c09cfc6ae3de1c6d4c0cac88bf042c604349d",
     "ink": {
@@ -3446,6 +3457,17 @@
       "y": 0
     }
   },
+  "factor.png": {
+    "digest": "9d6867107e3990b823d5e9708ad1c3d51bf9dc3401ff9a1d36afdfd2b1a779d1",
+    "ink": {
+      "height": 1,
+      "light": 0.079,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "fal.svg": {
     "digest": "a0b409fbabaa82bc938575b5ffeee50bbb4b06a50e269e8898644b976dfdb66a",
     "ink": {
@@ -4167,6 +4189,17 @@
       "y": 0.141
     }
   },
+  "goat.png": {
+    "digest": "7201beccd00bd2d51a87b8a01954cdd5f17fc33ea73b240fa7171f3e206807e4",
+    "ink": {
+      "height": 1,
+      "light": 0.006,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "godaddy.png": {
     "digest": "26d44561d5d9d919ac20c4df4c96b6254c70895a063b31e77887a8d17ef66d17",
     "ink": {
@@ -4302,7 +4335,7 @@
     }
   },
   "google-analytics.svg": {
-    "digest": "8c10e8dedc66162ffb3d026bf1ff1c0629723d223915d9061c8d61c20ecf80e3",
+    "digest": "e0049f055055d2cc6e0c97b8167a0a299ab34ef5a464130d1cd6ebcc1622f979",
     "ink": {
       "height": 1,
       "light": 1,
@@ -7871,6 +7904,17 @@
       "y": 0
     }
   },
+  "plaud.png": {
+    "digest": "c97c4153baa5456d6c5fc88b8ba73b21feeaf43770042b263dd5546c96b65da0",
+    "ink": {
+      "height": 1,
+      "light": 0.85,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "playstation.png": {
     "cutoutInk": {
       "height": 0.688,
@@ -9974,6 +10018,17 @@
       "y": 0
     }
   },
+  "taskrabbit.png": {
+    "digest": "a5b70663de820ec661d2b8dea0e86244ab072b903661090e606355cc19ad7959",
+    "ink": {
+      "height": 1,
+      "light": 0.173,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "tavily.svg": {
     "digest": "05b8aa1490d7fafa29aa4f125d150fcb079aac449e4be6f7fcf5bc33db3155aa",
     "ink": {
@@ -10443,6 +10498,25 @@
       "y": 0
     }
   },
+  "toggl-track.png": {
+    "cutoutInk": {
+      "height": 0.625,
+      "light": 0.828,
+      "solidity": 0.809,
+      "width": 0.625,
+      "x": 0.188,
+      "y": 0.188
+    },
+    "digest": "97896f28410ee09c003b8863ae8acab57612445a08ea4170a17e27454be88882",
+    "ink": {
+      "height": 1,
+      "light": 0.946,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "total-wine.png": {
     "digest": "ac98f5b049a09f930a6b97adcc8587039f552a264c6015847b558a606d31dd18",
     "ink": {
@@ -10613,6 +10687,17 @@
     "ink": {
       "height": 1,
       "light": 0.129,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "turkish-airlines.png": {
+    "digest": "95905d4dcd4e822dac6fdab903db7efc63a763da82cd1d2de2d19a3d35d2c2e7",
+    "ink": {
+      "height": 1,
+      "light": 0.601,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -11426,6 +11511,17 @@
       "y": 0
     }
   },
+  "wispr-flow.png": {
+    "digest": "3fe3b100def386769b8d0ee49cc1a70e6440b2323ed01f913ec80e061c1a99a3",
+    "ink": {
+      "height": 1,
+      "light": 0.199,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
   "withings.png": {
     "cutoutInk": {
       "height": 0.672,
@@ -11491,6 +11587,17 @@
     "ink": {
       "height": 1,
       "light": 0.835,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "workflowy.png": {
+    "digest": "c8668e699d81c9c16ac4c7a15b68b816d6e5eca9a7bc19e4ab9344c0a82d8515",
+    "ink": {
+      "height": 1,
+      "light": 1,
       "solidity": 1,
       "width": 1,
       "x": 0,
@@ -11762,6 +11869,25 @@
     "ink": {
       "height": 1,
       "light": 0.146,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "zoho-mail.png": {
+    "cutoutInk": {
+      "height": 0.688,
+      "light": 0.521,
+      "solidity": 0.323,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0.156
+    },
+    "digest": "2ef0b045e64579e0a40c944629df8d16ab07f37e42975410dcb56b04212504ae",
+    "ink": {
+      "height": 1,
+      "light": 0.977,
       "solidity": 1,
       "width": 1,
       "x": 0,

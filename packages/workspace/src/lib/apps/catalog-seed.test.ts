@@ -143,11 +143,21 @@ describe("the directory's sites", () => {
 describe("services past passes missed", () => {
   // Each was missing from the directory once. Append any later pass misses.
   const MISSED = [
+    "Care.com",
+    "Factor",
+    "GOAT",
     "GoodLinks",
     "Google Maps",
     "Google Voice",
     "Monarch",
     "Muse",
+    "Plaud",
+    "Taskrabbit",
+    "Toggl Track",
+    "Turkish Airlines",
+    "Wispr Flow",
+    "Workflowy",
+    "Zoho Mail",
   ];
 
   it("are all listed", () => {
@@ -176,7 +186,7 @@ describe("the directory's Chrome extensions", () => {
 describe("the directory's web apps", () => {
   it("names a web app for every service that has one, so a press never opens a front page", () => {
     // Services with no web app at all: a press opens their page in Instrument.
-    const noWebApp = new Set(["enpass"]);
+    const noWebApp = new Set(["enpass", "wispr-flow"]);
     const missing = getAppCatalog()
       .filter(
         (entry) =>

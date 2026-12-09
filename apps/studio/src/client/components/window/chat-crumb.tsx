@@ -13,14 +13,18 @@ import { projectTint } from "./project-tint";
 const SEGMENT =
   "flex h-8 items-center outline-none group-hover/crumb:bg-foreground/5 group-has-data-[state=open]/crumb:bg-foreground/5 hover:bg-foreground/8 focus-visible:outline-[3px] focus-visible:-outline-offset-3 focus-visible:outline-ring/50 focus-visible:[outline-style:solid]";
 
+/** What a chat's or task's head lets go of as it narrows: the project's name. */
+export const HEAD_DROPS = ["[data-project-name]"];
+
 /**
  * What a chat is under, ahead of its title as a step of a path: its project,
  * or Chats for one in none. A press on a project's name opens the project's
  * page; on Chats, it shows every chat in the side panel, or puts it away
  * when it shows them already. The slash
  * after it turns into a caret under the pointer or the keyboard, in the same
- * space, and opens the list that files the chat elsewhere. On a narrow head
- * the mark stands alone.
+ * space, and opens the list that files the chat elsewhere. The head drops
+ * the name, marked `data-project-name`, where it doesn't fit beside the
+ * title (`HEAD_DROPS`), leaving the mark alone.
  */
 export function ChatCrumb({
   isPicking,
@@ -51,7 +55,7 @@ export function ChatCrumb({
     <ScreenMark className="size-4" name="chats" />
   );
   return (
-    <div className="group/crumb mr-1.5 -ml-1.5 flex h-8 max-w-1/2 min-w-0 shrink-0 items-center">
+    <div className="group/crumb mr-1.5 -ml-1.5 flex h-8 min-w-0 shrink-0 items-center">
       <button
         aria-label={project ? `Open “${name}”` : "Show all chats"}
         className={cn(
@@ -73,7 +77,7 @@ export function ChatCrumb({
         type="button"
       >
         {mark}
-        <span className="max-w-40 min-w-0 truncate @max-sm/chathead:hidden">
+        <span className="max-w-40 min-w-0 truncate" data-project-name="">
           {name}
         </span>
       </button>

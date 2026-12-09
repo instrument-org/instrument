@@ -33,7 +33,8 @@ import {
   useChatBookmarkChord,
 } from "./chat-actions";
 import { type ChatHeadAsk, listChatHead } from "./chat-head-requests";
-import { ChatCrumb } from "./chat-crumb";
+import { useDropToFit } from "../../hooks/use-drop-to-fit";
+import { ChatCrumb, HEAD_DROPS } from "./chat-crumb";
 import {
   CHAT_TITLE_GROUP,
   ChatMenuCaret,
@@ -206,6 +207,18 @@ function ChatHeading({
       chatRename.start();
     },
   };
+  // The project's name goes once it and the title no longer fit side by side,
+  // the title counted up to a cap so a long one truncates before it takes
+  // the name.
+  const headRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const titleNeedRef = useRef<HTMLSpanElement>(null);
+  useDropToFit({
+    content: titleNeedRef,
+    dropOrder: HEAD_DROPS,
+    row: headRef,
+    slot: headingRef,
+  });
   // The project picker, open from the caret before the title or asked for
   // from outside the head.
   const [isPickingProject, setPickingProject] = useState(false);
@@ -237,7 +250,7 @@ function ChatHeading({
     [tabId],
   );
   return (
-    <div className="@container/chathead flex min-w-0 flex-1 items-center">
+    <div className="relative flex min-w-0 flex-1 items-center" ref={headRef}>
       <ChatCrumb
         isPicking={isPickingProject}
         onNewProject={onNewProject}
@@ -248,7 +261,19 @@ function ChatHeading({
         project={filed}
         projects={projects}
       />
-      <h2 className="flex min-w-0">
+      <h2 className="flex min-w-0" ref={headingRef}>
+        {/* The room the title asks for: its words up to the cap, and the
+            padding and caret its group adds past its own pulled-back edges. */}
+        <span
+          aria-hidden
+          className={cn(
+            titleClassName,
+            "pointer-events-none invisible absolute right-0 w-max max-w-48 truncate pr-4",
+          )}
+          ref={titleNeedRef}
+        >
+          {chat.title}
+        </span>
         {rename.isEditing ? (
           // Pulled out and padded in by what the title's own segment takes, so
           // the words stay where they were as the press turns them into a field.

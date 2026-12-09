@@ -19,9 +19,10 @@ import {
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { ChatCrumb } from "./chat-crumb";
+import { useDropToFit } from "../../hooks/use-drop-to-fit";
+import { ChatCrumb, HEAD_DROPS } from "./chat-crumb";
 import { useListedChat } from "./chat-tab-menu";
 import { useWindow } from "./context";
 import { FeedbackButton } from "./feedback-button";
@@ -96,6 +97,15 @@ function TaskHead({
   const windowTabs = useWindowTabs();
   const { openScreen } = useWindow();
   const [isPickingProject, setPickingProject] = useState(false);
+  const headRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const titleNeedRef = useRef<HTMLSpanElement>(null);
+  useDropToFit({
+    content: titleNeedRef,
+    dropOrder: HEAD_DROPS,
+    row: headRef,
+    slot: headingRef,
+  });
   const project = shell.projects.find(
     (entry) => entry.id === chat?.project && !entry.retired,
   );
@@ -109,7 +119,10 @@ function TaskHead({
       )}
     >
       {top?.lead}
-      <div className="@container/chathead flex h-8 min-w-0 flex-1 items-center text-sm">
+      <div
+        className="relative @container/chathead flex h-8 min-w-0 flex-1 items-center text-sm"
+        ref={headRef}
+      >
         <ChatCrumb
           isPicking={isPickingProject}
           onNewProject={(name) => {
@@ -148,7 +161,15 @@ function TaskHead({
         >
           /
         </span>
-        <h2 className="flex min-w-0 items-center gap-1.5">
+        <h2 className="flex min-w-0 items-center gap-1.5" ref={headingRef}>
+          {/* The room the title asks for, up to a cap, its mark included. */}
+          <span
+            aria-hidden
+            className="pointer-events-none invisible absolute right-0 w-max max-w-48 truncate pl-5 font-medium"
+            ref={titleNeedRef}
+          >
+            {title ?? "Task"}
+          </span>
           <CheckSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 truncate font-medium">
             {title ?? "Task"}

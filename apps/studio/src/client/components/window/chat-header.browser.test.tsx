@@ -47,8 +47,14 @@ const CHAT: Chat = {
   working: false,
 };
 
+// The drop zones a test adds to the page. The renders' own cleanup unmounts
+// the rest, which it can't once their nodes are taken out from under it.
+const zones = new Set<HTMLElement>();
 afterEach(() => {
-  document.body.replaceChildren();
+  for (const zone of zones) {
+    zone.remove();
+  }
+  zones.clear();
 });
 
 async function renderHeader() {
@@ -90,6 +96,7 @@ function dropZone() {
     });
   });
   document.body.append(zone);
+  zones.add(zone);
   return { dropped, zone };
 }
 
@@ -151,3 +158,44 @@ it("bookmarks the chat on ⌘D, and opens its bookmark's editor on a second ⌘D
     .toBeVisible();
   expect(kept()).toEqual(["Roofer quotes"]);
 });
+
+it.each([
+  // A short name and title share a narrow head.
+  { project: "Work", shown: true, title: "Roofer quotes", width: 360 },
+  // A long name gives way to the title.
+  {
+    project: "Quarterly planning and budget notes",
+    shown: false,
+    title: "Roofer quotes",
+    width: 320,
+  },
+  // A long title truncates first: it counts only up to its cap.
+  {
+    project: "Work",
+    shown: true,
+    title:
+      "Comparing the three roofer quotes against last year’s repair invoices",
+    width: 560,
+  },
+])(
+  "shows the project’s name “$project” beside “$title” at $width px: $shown",
+  async ({ project, shown, title, width }) => {
+    await renderInBrowser(
+      <div style={{ display: "flex", width }}>
+        <ChatHeader
+          chat={{ ...CHAT, project: "work", title }}
+          onDeleted={() => undefined}
+          onNewProject={() => undefined}
+          onOpenProject={() => undefined}
+          onShowChats={() => undefined}
+          onSetProject={() => undefined}
+          projects={[{ created: new Date(0), id: "work", name: project }]}
+        />
+      </div>,
+    );
+    const crumb = page.getByRole("button", { name: `Open “${project}”` });
+    await expect.element(crumb).toBeInTheDocument();
+    const name = crumb.element().querySelector("[data-project-name]");
+    expect(name?.checkVisibility({ visibilityProperty: true })).toBe(shown);
+  },
+);

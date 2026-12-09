@@ -1,6 +1,6 @@
 # Guides
 
-A guide is a local HTML page that declares itself one and works with the app: a step's button writes the step's request into the box of a chat beside the guide, for the person to read, change and send, and the page shows where each step stands. It stays a plain file: without the app (a browser, another computer without Instrument), its own script falls back to copying each step's words. Guides are behind the Developer flag Guides (`features.guides`).
+A guide is a local HTML page that declares itself one and works with the app: a step's button writes the step's request into the box of a chat beside the guide, for the person to read, change and send, and the page shows where each step stands. It stays a plain file: without the app (a browser, another computer without Instrument), its own script falls back to copying each step's words.
 
 ## The declaration
 
@@ -56,7 +56,7 @@ A draft is still a step's request while it opens with the request's quote and ha
 
 - While that draft is unsent, the step is `unsent`. The person may edit the words; an edited request still starts the step.
 - Taking out the words or the quote, or undoing back to what was there before, makes the draft the person's alone: the request is forgotten and the step is `not-started`. So is a draft that is gone, once this computer has seen it with the request: a request another device wrote waits for its draft to sync here. The quote card's × takes off only the quote: the words stay as an ordinary message of the person's, and so does the file chip a guide's file has in the box.
-- Once the draft is sent under its quote, the step is given the chat it went to and its place among the guide's sent requests (`settle`, run over every guide at each change to the drafts while Guides is on) and stands where that chat does. A request taken back by Stop or Undo send and sent again is another message, and counts again. Every other step or choice that chat was for is done, since the chat is this one's from here. A request sent while its chat is at work is queued as any message is.
+- Once the draft is sent under its quote, the step is given the chat it went to and its place among the guide's sent requests (`settle`, run over every guide that keeps a request at each change to the drafts; a workspace where no device kept a guide's progress opens no store for it) and stands where that chat does. A request taken back by Stop or Undo send and sent again is another message, and counts again. Every other step or choice that chat was for is done, since the chat is this one's from here. A request sent while its chat is at work is queued as any message is.
 - The request is kept until its draft is gone, which is when the turn it started ends. A Stop before any answer gives the draft back to the box, and the step is `unsent` again.
 - `check` sets `checked`, which reads `done`.
 

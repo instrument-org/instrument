@@ -5,6 +5,7 @@ import {
   type GuidePlace,
   keepCheck,
   keepRequest,
+  keepsARequest,
   placeFor,
   progressFrom,
   requestIn,
@@ -14,7 +15,6 @@ import {
 } from "./guide-progress";
 import { log } from "./log";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import { splitLeadingQuotes } from "@/client/lib/leading-quotes";
 import {
   type Draft,
@@ -36,6 +36,7 @@ import {
 import {
   chatWorkingIn,
   type DeviceId,
+  isSyncedFileName,
   openSyncedStore,
   storeFolders,
   type SyncedStore,
@@ -157,6 +158,33 @@ export function serveGuides({
     });
     return progress;
   };
+  /** Whether a device's file of the guides' progress was on disk when first looked for. */
+  let progressWasOnDisk: Promise<boolean> | undefined;
+  /**
+   * Whether a guide keeps a request the drafts may settle. Read from the
+   * store once it is open; before then, from whether any device ever kept
+   * a guide's progress, looked for once, so a workspace no guide was used
+   * in opens no store at a change to its drafts.
+   */
+  const mayKeepRequests = async () => {
+    const device = guidesDevice;
+    if (!progress) {
+      if (!device) {
+        return false;
+      }
+      progressWasOnDisk ??= progressOnDisk(
+        storeFolders("guides", { device, rootDir: getWorkspaceFolder() })
+          .devicesDir,
+      );
+      if (!(await progressWasOnDisk)) {
+        return false;
+      }
+    }
+    const store = await progressStore();
+    return [...store.entries().values()].some((value) =>
+      keepsARequest(progressFrom(value)),
+    );
+  };
   const stepsOfGuide = async (id: string): Promise<GuideSteps> => {
     const kept = progressFrom((await progressStore()).get(id));
     return stepsOf(kept, written ?? [], windows.statusOf(chatsOf(kept)));
@@ -195,6 +223,9 @@ export function serveGuides({
    * takes back the files a guide gave a draft its request is no longer in.
    */
   const settleAll = async (now: readonly Draft[]) => {
+    if (!(await mayKeepRequests())) {
+      return;
+    }
     const store = await progressStore();
     const takenBack: DraftUnstageRequest[] = [];
     await store.exclusive(async () => {
@@ -253,9 +284,6 @@ export function serveGuides({
     written = snapshot.drafts;
     for (const listener of onDrafts) {
       listener();
-    }
-    if (!getWorkspaceFeatures().guides) {
-      return;
     }
     // A step's standing is read from the drafts, so its page hears of every
     // change to them, kept or not.
@@ -412,11 +440,8 @@ export function serveGuides({
   });
 }
 
-/** The guide a guest's page declares in its file, when guides are on and it is a local file. */
+/** The guide a guest's page declares in its file, when it is a local file. */
 function guideOf(guest: WebContents): GuideBoot | null {
-  if (!getWorkspaceFeatures().guides) {
-    return null;
-  }
   const file = filePathOf(guest);
   if (!file) {
     return null;
@@ -427,6 +452,25 @@ function guideOf(guest: WebContents): GuideBoot | null {
   } catch {
     return null;
   }
+}
+
+/** Whether any device's folder has a file of the guides' progress. */
+async function progressOnDisk(devicesDir: string): Promise<boolean> {
+  const devices = await fs.promises
+    .readdir(devicesDir, { withFileTypes: true })
+    .catch(() => []);
+  for (const device of devices) {
+    if (!device.isDirectory()) {
+      continue;
+    }
+    const names = await fs.promises
+      .readdir(path.join(devicesDir, device.name))
+      .catch(() => []);
+    if (names.some((name) => isSyncedFileName(name, "guides"))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function filePathOf(guest: WebContents): string {

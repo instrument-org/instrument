@@ -222,7 +222,7 @@ export const TurnView = memo(function TurnView({
           />
           {/* One label under the last of the messages that wait. */}
           {turn.queued && isLast && (
-            <p className="pr-1 text-right text-xs text-muted-foreground">
+            <p className="pr-1 text-right text-xs text-muted-foreground select-none">
               Queued
             </p>
           )}
@@ -311,7 +311,7 @@ function OpenerView({
       {(seen !== undefined ||
         chips.length + folders.length + files.length > 0) && (
         <div
-          className="flex w-full flex-wrap justify-end gap-1.5"
+          className="flex w-full flex-wrap justify-end gap-1.5 select-none"
           data-slot="sent-with-message"
         >
           {seen && <SentChips chatId={chatId} chips={[seen]} isSeen />}
@@ -365,7 +365,7 @@ function AssignmentBubble({
 }) {
   return (
     <div className="group flex w-full flex-col items-end gap-1">
-      <span className="pr-1 text-xs text-muted-foreground">
+      <span className="pr-1 text-xs text-muted-foreground select-none">
         {fromChat.kind === "assignment"
           ? "Assignment from the chat"
           : "From the chat"}

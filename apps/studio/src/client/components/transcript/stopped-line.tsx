@@ -21,7 +21,7 @@ export function StoppedLine() {
     return null;
   }
   return (
-    <p className="mt-0.5 text-xs/5 text-muted-foreground">
+    <p className="mt-0.5 text-xs/5 text-muted-foreground select-none">
       You stopped {APP_NAME}.
       {stopped.onSendFeedback && (
         <>

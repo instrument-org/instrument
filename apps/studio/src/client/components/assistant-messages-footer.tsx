@@ -178,7 +178,7 @@ export function AssistantMessagesFooter({
           className={cn(
             // Positioned, for the details `useDropToFit` drops: the row keeps
             // to one line as it narrows, and the buttons always stay.
-            "relative flex min-w-0 items-center gap-2",
+            "relative flex min-w-0 items-center gap-2 select-none",
             // `invisible` rather than an opacity of nought: a turn still being
             // written should not answer a click or a tab stop, and the row is
             // only here to hold the height.

@@ -169,6 +169,47 @@ describe("where an agent's open from its chat lands", () => {
       { after: "mine", front: true, kind: "insert", side: 1 },
     ],
     [
+      "B: an agent's page waits behind a page it showed up there",
+      windowOf(
+        [
+          chatTab,
+          page("a", 1),
+          { ...page("report", 1, CHAT), shownToPerson: true },
+        ],
+        "chat",
+        "report",
+      ),
+      AGENT,
+      { after: "report", front: false, kind: "insert", side: 1 },
+    ],
+    [
+      "B: an agent's page waits behind a file it showed up there",
+      windowOf(
+        [
+          chatTab,
+          {
+            ...screenAt(fileHref("/Users/mac-user/report.md")),
+            openedBy: CHAT,
+            side: 1,
+          },
+        ],
+        "chat",
+        "screen",
+      ),
+      AGENT,
+      { after: "screen", front: false, kind: "insert", side: 1 },
+    ],
+    [
+      "B: what it shows still comes up over a page it showed up there",
+      windowOf(
+        [chatTab, { ...page("report", 1, CHAT), shownToPerson: true }],
+        "chat",
+        "report",
+      ),
+      SHOWN,
+      { after: "report", front: true, kind: "insert", side: 1 },
+    ],
+    [
       "B: another chat's page up there is not its own",
       windowOf(
         [chatTab, page("theirs", 1, ChatIdSchema.parse("2026-11-14-other"))],

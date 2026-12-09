@@ -344,9 +344,10 @@ function personPlacementOf(
  * - Else in place of an unwritten New Tab that is all that side has, else
  *   as that side's last tab.
  *
- * It comes up when shown or when what is up there is the agent's own page,
- * and never while the keyboard is on that side, so a tab the person has up
- * stays up. There a page the agent opens to work in waits behind, and what
+ * It comes up when shown, or when what is up there is the agent's own page
+ * it opened to work in and never showed the person (`wasShownToPerson`),
+ * and never while the keyboard is on that side, so a tab the person has up,
+ * or one the agent showed them, stays up. There a page the agent opens to work in waits behind, and what
  * it shows opens nowhere, since a tab nobody sees is no way in to it: only
  * when asked to (`behind`), or in a group no window has on screen, does
  * what it shows open there and wait behind as well, and only when asked to
@@ -408,8 +409,14 @@ export function agentPlacementOf(
   }
   const upTab = across.tabs.find((tab) => tab.id === across.up);
   const isOwnUp = chat !== undefined && upTab?.openedBy === chat;
+  // What the agent showed the person stays up over a page it opens to work
+  // in, as a tab of theirs does.
+  const isOwnScratchUp =
+    upTab !== undefined && isOwnUp && !wasShownToPerson(upTab);
   const isWorkedOn = layout.focused === across.side;
-  const front = isWorkedOn ? isShown && isAskedInFront : isShown || isOwnUp;
+  const front = isWorkedOn
+    ? isShown && isAskedInFront
+    : isShown || isOwnScratchUp;
   const isAfterPrevious =
     previous !== undefined && across.tabs.some((tab) => tab.id === previous);
   const blank = isAfterPrevious ? undefined : onlyHomeTab(across.tabs);
@@ -428,6 +435,17 @@ export function agentPlacementOf(
     kind: "insert",
     side: across.side,
   };
+}
+
+/**
+ * Whether a tab an agent opened was one it showed the person: a page it
+ * opened with `window show` (`shownToPerson`), or a screen, which an agent
+ * opens only to show (a file, folder or app address it showed, a file a
+ * reply handed over). A page it opened to work in is not, even once it
+ * brought it up by its id, which no tab keeps.
+ */
+function wasShownToPerson(tab: WindowTab): boolean {
+  return tab.kind === "screen" || tab.shownToPerson === true;
 }
 
 /**

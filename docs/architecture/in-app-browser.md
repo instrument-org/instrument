@@ -76,6 +76,58 @@ Every guest opens the workspace's one browser profile, so they share a session, 
 
 [`guest-session.ts`](../../apps/studio/src/electron-main/browser-view/guest-session.ts) opens the profile and registers everything the session does, once per process: the registry's watch, the permission policy, the user agent, the one request listener (the local-file rule, then ad blocking), the one headers listener (the note of a main-frame response that asks for a human check, ad blocking's CSP filter, then a Permissions-Policy that turns passkeys off in every document, from [`passkey-policy.ts`](../../apps/studio/src/electron-main/browser-view/passkey-policy.ts)), downloads, and for each new contents either the popup policy or the page editor's navigation watch.
 
+## Browser identity
+
+What a page is told about the browser: the User-Agent header, the `sec-ch-ua*` client hints, `navigator.userAgent` and `navigator.userAgentData`. The code is [`user-agent.ts`](../../apps/studio/src/electron-main/lib/user-agent.ts), the exceptions are [`identity-exceptions.ts`](../../apps/studio/src/electron-main/lib/identity-exceptions.ts), and which page has which identity is [`page-identity.ts`](../../apps/studio/src/electron-main/browser-view/page-identity.ts). Why the default is Chrome's is in the [decision record](../decisions/2026-12-09-the-in-app-browser-sends-chrome-s-identity.md).
+
+Every page gets one identity, derived from the engine rather than written by hand:
+
+| Surface | `chrome` (the default) | `product-branded` (listed origins only) |
+| --- | --- | --- |
+| User-Agent | Chromium's reduced desktop UA (`Chrome/<major>.0.0.0`), byte for byte what stock Chrome sends for this engine and platform: the `Electron/` token and the app's product token removed | the same, with the app's product token before `Chrome/` |
+| `sec-ch-ua` | Chromium's own list for that major: GREASE and `Chromium`, in Chromium's derived order | the same list with the app's brand |
+| `navigator.userAgent`, `navigator.userAgentData`, `navigator.languages` | equal to the headers, set through CDP's `Emulation.setUserAgentOverride` rather than from page script | the same |
+
+The app's own session (`app-session.ts`) is not a browser and keeps its own shape: the product token, with the engine's brands, since no debugger is attached to its page to move the brands with the header.
+
+### Which page has which identity
+
+The identity is decided per top-level navigation, by the origin it goes to:
+
+- **A top-level request** takes the identity of its own URL. Electron's `onBeforeSendHeaders` hears each redirect hop as a request of its own, so a redirect into or out of a listed origin changes the headers at the hop.
+- **Every other request** (subresources, subframes, workers' fetches) takes the identity of the web contents that made it, so a sign-in page's scripts from another host carry the sign-in page's identity, and a frame from a listed origin embedded in another site carries that site's. A request no web contents made is `chrome`.
+- **The page** gets its half over CDP as a top-level navigation starts and at each redirect, before the document commits, on `did-start-navigation` and `did-redirect-navigation`. When loading stops, it is set again from the main frame's committed URL, for a navigation that never committed. `Emulation.setUserAgentOverride` reaches the document a pending navigation commits and neither reloads nor cancels anything, unlike `webContents.setUserAgent`, which reloads a page mid-load.
+- **A popup** that becomes a tab (`adoptPopup` in `manager.ts`) gets its debugger and its first page's identity as it is made, before that page commits. A tab's guest gets its debugger once its first `about:blank` loads.
+- **The session's own UA** is the `chrome` one, so a frame or worker the override does not reach reports the default.
+
+Subframes follow the top-level page rather than their own URL. The one listed origin's sign-in steps refuse to be framed (`X-Frame-Options: DENY`), so the step that reads the browser always runs top level, and what that origin puts in other sites' pages only opens a popup or a redirect to it. A frame given its own URL's identity would send headers its page contradicts.
+
+Known gaps: an out-of-process iframe reports Electron's unmodified UA and the engine's brands in its page, whatever its headers say, since the override is per page target and the app attaches to no frame targets; a page a tab restores from history (`returnTo`) commits before its debugger attaches, so a listed origin's page restored that way reports the default until its next navigation; a service worker reports the default identity on every origin.
+
+### Rules a change to the identity follows
+
+Each comes from browsers with a public record of getting it wrong first, and each precedent below is in their source or issue trackers.
+
+1. **Claim only what the runtime can back up.** No `Google Chrome` brand, no other browser's UA, no object only another browser has. A site that reads a claim can check it, and a claim that fails reads as automation. Firefox shipped a site-specific Chrome UA and pulled it when the site's bot protection flagged a browser claiming Chrome while every other signal said Firefox ([Bug 2031600](https://bugzilla.mozilla.org/show_bug.cgi?id=2031600)); Brave's iOS UA that replaced Safari's `Version/` token failed a bot check and was turned off ([brave-browser#46007](https://github.com/brave/brave-browser/issues/46007)).
+2. **Header and page tell the same story.** The UA header, `navigator.userAgent`, the client-hint headers and `navigator.userAgentData` change together, on subresources, workers, popups and redirects too. Brave's first per-site UA rewrote the header only ([brave-browser#6441](https://github.com/brave/brave-browser/issues/6441)) and was applied again on every redirect hop until sign-in redirects looped ([brave-browser#6966](https://github.com/brave/brave-browser/issues/6966)); its per-site brand change needed a second change for `navigator.userAgentData`, and subframes are still open there ([brave-browser#47688](https://github.com/brave/brave-browser/issues/47688)). Min sends a Firefox UA on one host while Electron keeps sending Chromium's client hints beside it (`main/UASwitcher.js`).
+3. **Derive every value from the engine.** The Chrome major, the GREASE brand, the brand order, the platform version and the full versions come from the running engine, so an Electron upgrade moves every surface at once. Station shipped a Chrome version fixed in its source and bumped by hand (getstation/desktop-app, `session.ts`); Supermium claims a newer major than its engine and was refused for the version alone ([supermium#1692](https://github.com/win32ss/supermium/issues/1692)).
+4. **Name the framework nowhere, and the app only where measurement says to.** The `Electron/` token comes out; every Electron browser surveyed removes it. Small browsers that put their own name in the UA were refused by sites that allowlist browsers by name and took it out again: Brave reverted `Brave/<major>` two weeks after adding it ([brave-core#2583](https://github.com/brave/brave-core/pull/2583)), and Vivaldi dropped its token because "we can't possibly discover all the websites who have blocks set against us" ([Vivaldi blog](https://vivaldi.com/blog/user-agent-changes/)). So the default names no product, and a listed origin that admits only a browser naming itself gets the app's name.
+5. **Change identity between navigations, never during one.** Min gave up per-site UA switching because changing the UA reloaded the page and broke Back ([min#657](https://github.com/minbrowser/min/issues/657)); Ferdium switched the UA in `will-navigate`, which cancels the pending navigation, and broke every cross-origin form POST to a sign-in host for over a year ([ferdium-app#2396](https://github.com/ferdium/ferdium-app/pull/2396)).
+6. **Never disguise the page.** No values written from page script, no stand-in browser objects. Min's fake `navigator.userAgentData` broke the web app it was for, and its stand-in `window.chrome` broke two others on the same host (`js/preload/siteUnbreak.js`).
+7. **Measure before believing, and again on every engine upgrade.** Sites do not publish what their checks read. A change is made against a controlled comparison (same host, same moment, only the identity varied, repeated), and re-run when the engine changes. Min's one sign-in exception went from Edge's UA to Firefox's within a year and users now report neither working ([min#868](https://github.com/minbrowser/min/issues/868)).
+
+### Exceptions
+
+An origin gets an identity other than the default only when the default is measured to fail there and nothing narrower works. Firefox's webcompat interventions are the model: the most maintained per-site list in an open-source browser, with a documented decision rule and hundreds of retirements (`browser/extensions/webcompat`).
+
+- **One list, data not code**: every exception is an entry in `identity-exceptions.ts`, read by the same code. No origin is named in a branch elsewhere.
+- **Every entry carries its reason, its evidence and when it can go**, and a test fails on an entry missing one. Brave's list (`brave-checks.txt`) is bare domains with no reasons, and has entries that can never match.
+- **The narrowest scope that works**: one origin, scheme and host.
+- **The smallest change to identity**: an entry may add the app's own name back. It never adds a name the browser is not, which rule 1 forbids for every origin.
+- **Retired, not kept**: entries are rechecked on engine upgrades and removed when the default passes.
+
+Lists from other browsers are leads, not data. Brave's swaps its brand for `Google Chrome`, which rule 1 forbids here, and measured against the default it admitted no site the default did not.
+
 ## How the agent reaches it
 
 ```

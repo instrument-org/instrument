@@ -599,3 +599,32 @@ describe("saveMemory over a file not on this computer yet", () => {
     await expect(fs.stat(path.join(dir, "pacific-time.md"))).rejects.toThrow();
   });
 });
+
+describe.skipIf(process.platform === "win32")(
+  "a link in the memory folder",
+  () => {
+    it("reads no memory through a link at its name", async () => {
+      const closed = path.join(root, "closed");
+      await fs.mkdir(closed);
+      await fs.writeFile(path.join(closed, "key.md"), "secret text");
+      await fs.symlink(path.join(closed, "key.md"), path.join(dir, "k.md"));
+
+      expect(await readMemory(dir, "k")).toBeUndefined();
+    });
+
+    it("refuses to save into a memory folder that is a link", async () => {
+      const closed = path.join(root, "closed");
+      await fs.mkdir(closed);
+      await fs.writeFile(path.join(closed, "notes.md"), "theirs\n");
+      await fs.rm(dir, { recursive: true });
+      await fs.symlink(closed, dir);
+
+      await expect(
+        saveMemory(dir, { name: "notes", text: "mine" }),
+      ).rejects.toThrow(/symbolic link/);
+      expect(await fs.readFile(path.join(closed, "notes.md"), "utf8")).toBe(
+        "theirs\n",
+      );
+    });
+  },
+);

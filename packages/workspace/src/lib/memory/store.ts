@@ -10,6 +10,7 @@ import { AbsolutePathSchema } from "../../schemas/paths";
 import { MEMORY_FOLDER_NAME } from "../../constants";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
+import { ownFolder } from "../own-file";
 import { rewriteFileSync } from "../rewrite-file";
 import {
   FileNotAtHand,
@@ -326,6 +327,7 @@ export async function saveMemory(
   // Built from the file as it is when written: front matter in it that this
   // build does not know, left by the person or another program, stays.
   let replaced = false;
+  await refuseLinked(dir, filePath, { make: true });
   // A cloud service may keep the file by name only: the write below reads
   // it on the main thread, so a file not read here at once is not written.
   await readTextPromptly(filePath, MEMORY_READ_MS).catch((error: unknown) => {
@@ -356,6 +358,24 @@ export async function saveMemory(
   };
 }
 
+/**
+ * Refuses a memory file where the memory folder or the file is a link. The
+ * app reads and writes memories outside every sandbox, in a folder a chat
+ * may write, so a link there could lead it to a file the chat may not reach.
+ */
+async function refuseLinked(
+  dir: AbsolutePath,
+  filePath: string,
+  { make = false }: { make?: boolean } = {},
+): Promise<void> {
+  ownFolder({ dir, folder: dir, make });
+  if ((await fs.lstat(filePath).catch(() => undefined))?.isSymbolicLink()) {
+    throw Object.assign(new Error(`ELOOP: ${filePath} is a symbolic link`), {
+      code: "ELOOP",
+    });
+  }
+}
+
 /** Whether a name in the memory folder is a memory's: Markdown, and not hidden. */
 function isMemoryFileName(name: string): boolean {
   return name.endsWith(FILE_EXTENSION) && !name.startsWith(".");
@@ -379,6 +399,7 @@ async function readMemoryFile(
   let raw: string;
   let modifiedAt: number;
   try {
+    await refuseLinked(dir, filePath);
     raw = await readTextPromptly(filePath, withinMs);
     modifiedAt = (await fs.stat(filePath)).mtimeMs;
   } catch (error) {

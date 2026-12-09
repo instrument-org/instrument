@@ -17,9 +17,11 @@ import {
   trimVersions,
 } from "../file-versions";
 import { sessionOfChat } from "../record-folders";
+import { copyOnto, statReached } from "../reached-fs";
+import { sessionLayout } from "../session-layout";
 import { sessionToolFs } from "../tool-fs";
 import { workDir, workFoldersRoot } from "../work-dir";
-import { shellPath } from "../workspace-fs-layout";
+import { reachedPath, shellPath } from "../workspace-fs-layout";
 import { thisDevice } from "./asks";
 import { keptOf, versionRecords } from "./version-records";
 import { VERSIONS_FOLDER, VERSIONS_FOLDERS } from "./versions-folder";
@@ -174,6 +176,18 @@ export async function restoreFileVersion({
       "That file is now a link, so it can't be restored.",
     );
   }
+  // Written back as the app, outside every sandbox: a link put in a folder
+  // on the way since leads it only where the chat may write.
+  const reached = reachedPath(
+    await sessionLayout({ chatId }),
+    shellPath(file),
+    "write",
+  );
+  if ("refusal" in reached) {
+    throw new RestoreRefusal(
+      "A folder on the way to that file now leads somewhere this chat can’t write, so it wasn’t restored.",
+    );
+  }
   await refuseUnwritable(file);
   const folder = path.join(workDir(chatId), VERSIONS_FOLDER);
   const { kept, taken } = keptOf(records, file, folder);
@@ -202,7 +216,7 @@ export async function restoreFileVersion({
         record.copy === before.copy,
     );
   try {
-    await fs.copyFile(copy, file, fs.constants.COPYFILE_FICLONE);
+    await copyOnto(copy, reached.hostPath);
   } catch (error) {
     // No record names the copy just kept, so it would be left as a stray.
     if (isNew && before.copy !== undefined) {
@@ -210,7 +224,7 @@ export async function restoreFileVersion({
     }
     throw refusalFor(error, file) ?? error;
   }
-  const { mtimeMs: modifiedAt } = await fs.stat(file);
+  const { mtimeMs: modifiedAt } = await statReached(reached.hostPath);
   const restored = await keepVersion({
     file,
     folder,

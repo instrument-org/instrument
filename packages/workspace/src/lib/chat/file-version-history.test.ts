@@ -43,6 +43,20 @@ vi.mock("../work-dir", () => ({
   workDir: () => path.join(dir, "work"),
   workFoldersRoot: () => dir,
 }));
+// The test's folder is the chat's own, open to write; anywhere else is not.
+vi.mock("../session-layout", async () => {
+  const { buildWorkspaceFsLayout } = await import("../workspace-fs-layout");
+  const { ChatDirSchema, WorkDirSchema } = await import("../../schemas/paths");
+  return {
+    sessionLayout: () =>
+      Promise.resolve(
+        buildWorkspaceFsLayout({
+          chatHostRoot: WorkDirSchema.parse(dir),
+          recordHostRoot: ChatDirSchema.parse(path.join(dir, "records")),
+        }),
+      ),
+  };
+});
 vi.mock("./asks", () => ({ thisDevice: () => "mac" }));
 vi.mock("../chat-reads", () => ({
   ChatReads: {
@@ -363,6 +377,32 @@ describe("restoreFileVersion", () => {
     ).rejects.toThrow("not a version");
     expect(await fs.readFile(b, "utf8")).toBe("B1");
   });
+
+  // Undo writes as the app, outside every sandbox, where the agent wrote.
+  it.skipIf(process.platform === "win32")(
+    "refuses a file whose folder now links somewhere the chat can't write",
+    async () => {
+      const file = path.join(dir, "site", "index.html");
+      const first = await kept(file, "A");
+      turn("s-chat", "m1", [[[first]]]);
+      turn("s-chat", "m2", [[[await kept(file, "B")]]]);
+      const closed = await fs.mkdtemp(path.join(os.tmpdir(), "closed-"));
+      await fs.writeFile(path.join(closed, "index.html"), "theirs");
+      await fs.rm(path.join(dir, "site"), { recursive: true });
+      await fs.symlink(closed, path.join(dir, "site"));
+      await expect(
+        restoreFileVersion({
+          chatId: "c" as never,
+          copy: first.copy ?? "",
+          file,
+        }),
+      ).rejects.toThrow("can’t write");
+      expect(await fs.readFile(path.join(closed, "index.html"), "utf8")).toBe(
+        "theirs",
+      );
+      await fs.rm(closed, { force: true, recursive: true });
+    },
+  );
 
   it("puts back a copy edited since it was kept as it is now, and records that", async () => {
     const file = path.join(dir, "notes.md");

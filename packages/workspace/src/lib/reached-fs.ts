@@ -27,6 +27,14 @@ export function statReached(file: ReachedPath) {
 }
 
 /**
+ * Copies `from`, a file of the app's own, over `to`, as a clone where the
+ * disk makes one.
+ */
+export async function copyOnto(from: string, to: ReachedPath): Promise<void> {
+  await fs.copyFile(from, to, constants.COPYFILE_FICLONE);
+}
+
+/**
  * Makes the folders `file` goes in, where they are missing. Each is on the
  * way to a path reached for writing, and a missing folder has no link in
  * it to follow.

@@ -16,9 +16,9 @@ A link the agent planted is in the threat model ([`threat-model.md`](../architec
 
 ## Enforcement
 
-An oxlint `no-restricted-imports` override forbids `node:fs` and `node:fs/promises` in the code that acts for a chat: `src/tools/`, `src/lib/capabilities/`, `src/lib/shell-commands/`, `src/lib/memory/`, `src/lib/printing/`, `src/lib/apps/`. Its message names the three ways in. A file there that touches only the app's or the person's own places is listed in the override after it, grouped by reason, as `studio/no-sync-content-read` lists its files; the list only shrinks. The compiler does the rest: `reached-fs.ts` takes only a `ReachedPath`, so a reader that skips the check does not build.
+An oxlint `no-restricted-imports` override forbids `node:fs` and `node:fs/promises` in the code that acts for a chat: `src/tools/`, `src/lib/capabilities/`, `src/lib/chat/`, `src/lib/shell-commands/`, `src/lib/memory/`, `src/lib/printing/`, `src/lib/apps/`, and `src/lib/skills.ts`. Its message names the three ways in. A file there that touches only the app's or the person's own places is listed in the override after it, grouped by reason, as `studio/no-sync-content-read` lists its files; the list only shrinks. The compiler does the rest: `reached-fs.ts` takes only a `ReachedPath`, so a reader that skips the check does not build.
 
-`src/lib/chat/` is left out: most of it is records (`ChatWrites`) and the person's own Files views. Its files that act on a chat's paths move under one of the three ways in by hand in this work.
+Most of `src/lib/chat/` is records (`ChatWrites`) and the person's own Files views, listed under their own reason; Undo's restore moved onto `reachedPath`. The rest of `src/lib/` stays outside the rule.
 
 ## Steps
 

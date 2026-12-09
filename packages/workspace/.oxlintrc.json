@@ -18,9 +18,11 @@
         "src/tools/**",
         "src/lib/apps/**",
         "src/lib/capabilities/**",
+        "src/lib/chat/**",
         "src/lib/memory/**",
         "src/lib/printing/**",
-        "src/lib/shell-commands/**"
+        "src/lib/shell-commands/**",
+        "src/lib/skills.ts"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -66,6 +68,10 @@
         // app programs and icons, an app's local server, CUPS, the browser
         // CLI's own config, temp folders, the programs the shell runs.
         "src/lib/apps/app-program.ts",
+        "src/lib/chat/branch-chat.ts",
+        "src/lib/chat/output-folder.ts",
+        "src/lib/chat/turn-file-versions.ts",
+        "src/lib/chat/work-dir-reap.ts",
         "src/lib/apps/directory-icon.ts",
         "src/lib/apps/mcp/local-server.ts",
         "src/lib/capabilities/channel.ts",
@@ -85,17 +91,37 @@
         "src/lib/apps/step-probes.ts",
         "src/lib/memory/sources.ts",
         "src/lib/shell-commands/validate-skill.ts",
+        // The person's own folders, for the person: the Files views, a path
+        // they typed, their projects' folders and the launch's moves of them.
+        "src/lib/chat/adopt-project-folders.ts",
+        "src/lib/chat/computer-places.ts",
+        "src/lib/chat/computer-titles.ts",
+        "src/lib/chat/computer.ts",
+        "src/lib/chat/finder-entries.ts",
+        "src/lib/chat/folder-look.ts",
+        "src/lib/chat/hidden-entries.ts",
+        "src/lib/chat/legacy-projects.ts",
+        "src/lib/chat/live-computer-folder.ts",
+        "src/lib/chat/locate-computer-path.ts",
+        "src/lib/chat/projects.ts",
+        "src/lib/chat/restore-project-names.ts",
         // Only whether a path is there or is a folder, to word a refusal or
         // a card, or to shape a command the sandbox then runs.
         "src/lib/capabilities/projects.ts",
+        "src/lib/chat/handed-file-open.ts",
         "src/lib/shell-commands/du.ts",
         "src/lib/shell-commands/native-text.ts",
         "src/lib/shell-commands/rg.ts",
         "src/lib/shell-commands/uv.ts",
         "src/tools/ask-permission.ts",
         // A way in itself: the uutils operand open checks the file it opened
-        // is the one it checked, and the memory store refuses a link in its
-        // folder before each read and write (own-file.ts's check).
+        // is the one it checked, the memory store refuses a link in its
+        // folder before each read and write (own-file.ts's check), skill
+        // discovery asks the chat's rules where a folder skill really is,
+        // and Undo writes back at the path reachedPath answers, its kept
+        // copies in the work folder.
+        "src/lib/chat/file-version-history.ts",
+        "src/lib/skills.ts",
         "src/lib/memory/store.ts",
         "src/lib/shell-commands/unsandboxed-uutils-operand.ts"
       ],

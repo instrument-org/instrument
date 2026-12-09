@@ -26,7 +26,7 @@ import {
   projectName,
   updateProject,
 } from "../chat/projects";
-import { withoutDataVolume } from "../host-path";
+import { canonicalizeThroughMissing, withoutDataVolume } from "../host-path";
 import { chatReach } from "../permissions/chat-rules";
 import { folderAsk } from "../permissions/rules-fs";
 import { ABOVE_REPLY_BOX } from "../screen-words";
@@ -589,6 +589,15 @@ export const projectsInstructions = defineCapability({
     const had = [PROJECT_FILE_NAME, CLAUDE_FILE_NAME]
       .map((name) => path.join(folder, name))
       .find((each) => fs.existsSync(each));
+    const target = had ?? path.join(folder, PROJECT_FILE_NAME);
+    // Written as the app, outside every sandbox: a link the agent put at
+    // the file, or at a folder on the way, leads the write nowhere outside
+    // the project's folder.
+    if (!leadsInside(folder, target)) {
+      throw new Error(
+        `${shellPath(target)} leads outside ${found.name}'s folder, so nothing was written.`,
+      );
+    }
     await updateProject(found.id, { instructions: text });
     recordSetupTouch({ existedBefore: true, kind: "project", name: found.id });
     const file = shellPath(had ?? path.join(folder, PROJECT_FILE_NAME));
@@ -705,3 +714,19 @@ export const projectsIcons = defineCapability({
       ? `No icon fits those words. ${NAME} icons with other words, or with none for every icon.`
       : icons.map((icon) => `  ${icon.name}  (${icon.group})`).join("\n"),
 });
+
+/** Whether `file` is in `folder` where both really are, links followed. */
+function leadsInside(folder: string, file: string): boolean {
+  const real = canonicalizeThroughMissing(file);
+  const realFolder = canonicalizeThroughMissing(folder);
+  if (real === null || realFolder === null) {
+    return false;
+  }
+  const relative = path.relative(realFolder, real);
+  return (
+    relative !== "" &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+}

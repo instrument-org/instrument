@@ -454,6 +454,27 @@ EOF`);
     expect((await project("Kitchen"))?.instructions).toBe("Vegetarian only.");
   });
 
+  // The app writes the file as itself, outside every sandbox.
+  it.skipIf(process.platform === "win32")(
+    "writes nothing through an AGENTS.md linked out of the project's folder",
+    async () => {
+      const kitchen = await createProject({ name: "Kitchen" });
+      const folder = kitchen.folder ?? "";
+      const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "elsewhere-"));
+      const theirs = path.join(elsewhere, "notes.md");
+      fs.writeFileSync(theirs, "theirs\n");
+      fs.symlinkSync(theirs, path.join(folder, "AGENTS.md"));
+
+      const { results } = await turn(
+        "instrument projects instructions Kitchen Vegetarian only.",
+      );
+
+      expect(results[0]?.stderr).toContain("leads outside Kitchen's folder");
+      expect(fs.readFileSync(theirs, "utf8")).toBe("theirs\n");
+      fs.rmSync(elsewhere, { force: true, recursive: true });
+    },
+  );
+
   it("writes nothing for a project whose folder is not on this computer", async () => {
     const kitchen = await createProject({ name: "Kitchen" });
     fs.rmSync(kitchen.folder ?? "", { recursive: true });

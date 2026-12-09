@@ -775,11 +775,7 @@ function rowsOf(
             part.status === "writing");
         if (started.length === 0 && sent.length === 0 && !pending) {
           stepInto(part, {
-            endsRun: endsRun(part, message, {
-              isLive,
-              isLastMessage,
-              next,
-            }),
+            endsRun: endsRun(part, message, next),
           });
           continue;
         }
@@ -891,29 +887,22 @@ function endedOnClosedCall(
 }
 
 /**
- * Whether the agent's run stopped on this call: nothing follows it in its
- * message, and a wake comes next or the turn is over. Such a call raised
- * something to wait on (a card, a print), so the words before it are the
- * reply to it rather than a line along the way.
+ * Whether the agent's run stopped on this call, as far as the messages so
+ * far say: nothing follows it in its message, and the agent has not started
+ * another step after it. The run that stops on a card (a print) never does,
+ * so the words before it stay the reply to it; a run that goes on keeps its
+ * words in view until the next step starts.
  */
 function endsRun(
   step: StepPart,
   message: TranscriptMessage,
-  {
-    isLastMessage,
-    isLive,
-    next,
-  }: {
-    isLastMessage: boolean;
-    isLive: boolean;
-    next: TranscriptMessage | undefined;
-  },
+  next: TranscriptMessage | undefined,
 ): boolean {
   const after = message.parts.slice(message.parts.indexOf(step) + 1);
-  if (after.some((part) => part.type === "text" || isStepPart(part))) {
-    return false;
-  }
-  return next?.role === "user" || (isLastMessage && !isLive);
+  return (
+    !after.some((part) => part.type === "text" || isStepPart(part)) &&
+    next?.role !== "assistant"
+  );
 }
 
 function isThought(step: StepPart): boolean {

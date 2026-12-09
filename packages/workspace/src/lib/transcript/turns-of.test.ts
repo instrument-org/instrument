@@ -274,6 +274,39 @@ describe("turnsOf", () => {
     `);
   });
 
+  it("keeps the words before a call in view until the agent starts another step after it", () => {
+    const words = (isRunning: boolean, ...more: TranscriptMessage[]) => {
+      const [turn] = turnsOf(
+        [
+          typed("Print it"),
+          message("assistant", (id) => [
+            call(id, "bash", { activity: "Making" }, { exitCode: 0 }),
+            said(id, "Here is the sheet."),
+            call(id, "bash", { activity: "Printing" }, { exitCode: 0 }),
+          ]),
+          ...more,
+        ],
+        { isRunning },
+      );
+      return turn?.rows.filter((row) => row.kind === "text").length;
+    };
+    expect(words(true)).toBe(1);
+    expect(
+      words(
+        true,
+        message("assistant", (id) => [
+          call(
+            id,
+            "bash",
+            { activity: "Checking" },
+            undefined,
+            "input-streaming",
+          ),
+        ]),
+      ),
+    ).toBe(0);
+  });
+
   it("does not open a row per keystroke while an activity's name is written", () => {
     const [turn] = turnsOf(
       [

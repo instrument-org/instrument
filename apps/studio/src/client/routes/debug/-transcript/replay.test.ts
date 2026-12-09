@@ -362,8 +362,8 @@ describe("a long thought", () => {
     ];
     const frames = chatFrames(stored);
     const thinking = frames.filter((frame) => frame.mark.kind === "reasoning");
-    expect(thinking.map((frame) => frame.at - T0)).toEqual([1000, 3000]);
+    expect(thinking.map((frame) => (frame.at ?? 0) - T0)).toEqual([1000, 3000]);
     const done = frames.findLast((frame) => frame.mark.kind === "prose");
-    expect(done && done.at - T0).toBe(200_000 - 178_000);
+    expect(done && (done.at ?? 0) - T0).toBe(200_000 - 178_000);
   });
 });

@@ -4,6 +4,7 @@ import {
   type UpdateInfo,
 } from "electron-updater";
 
+import { createDownloadRate } from "./download-rate";
 import {
   type AppUpdaterStatus,
   createUpdatePhase,
@@ -155,6 +156,10 @@ export function createAppUpdater({
   let notify = false;
   let installRequest: null | Promise<InstallOutcome> = null;
   let pollTimer: NodeJS.Timeout | undefined;
+  const downloadRate = createDownloadRate();
+  // Fires when the download in flight has been quiet long enough to say it is
+  // waiting for the network.
+  let waitTimer: NodeJS.Timeout | undefined;
   let polling = false;
   let lastCheckFailed = false;
   // A check in flight, background polls included, which may be about to
@@ -232,6 +237,10 @@ export function createAppUpdater({
   };
 
   const setStatus = (next: AppUpdaterStatus) => {
+    if (next.type !== "downloading") {
+      clearTimeout(waitTimer);
+      downloadRate.reset();
+    }
     const settled = resolveStatus({ next, phase });
     const resolved =
       settled.type === "downloaded"
@@ -372,7 +381,19 @@ export function createAppUpdater({
       log.info(
         `Download progress: ${progress.percent}%, ${progress.transferred}/${progress.total}`,
       );
-      setStatus({ notifyUser: notify, progress, type: "downloading" });
+      downloadRate.add(now(), progress.transferred);
+      const downloading = {
+        notifyUser: notify,
+        progress,
+        speed: downloadRate.bytesPerSecond(),
+        type: "downloading",
+        version: phase.pendingNewer?.version,
+      } satisfies AppUpdaterStatus;
+      setStatus(downloading);
+      clearTimeout(waitTimer);
+      waitTimer = setTimeout(() => {
+        setStatus({ ...downloading, waiting: true });
+      }, downloadRate.waitAfterMs());
     },
   });
 

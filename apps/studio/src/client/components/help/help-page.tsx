@@ -33,6 +33,7 @@ import {
 } from "@/client/lib/problem-reports";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { type Release, versionLabel } from "@/client/lib/release-notes";
+import { downloadLine } from "@/client/lib/update-progress";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -465,12 +466,21 @@ function UpdateCard() {
     return null;
   }
   const version =
-    "updateInfo" in updateState ? updateState.updateInfo?.version : undefined;
+    "updateInfo" in updateState
+      ? updateState.updateInfo?.version
+      : updateState.type === "downloading"
+        ? updateState.version
+        : undefined;
   if (updateState.type === "available" || updateState.type === "downloading") {
     const percent =
       updateState.type === "downloading" ? updateState.progress.percent : 0;
     return (
       <HelpCard
+        body={
+          updateState.type === "downloading"
+            ? downloadLine(updateState)
+            : undefined
+        }
         extra={
           <div className="mt-2.5 h-1 max-w-90 overflow-hidden rounded-full bg-foreground/10">
             <div

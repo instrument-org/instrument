@@ -11,6 +11,7 @@ import {
   type UpdaterEvents,
   type UpdaterPort,
 } from "./create-app-updater";
+import { WAIT_AFTER_MS } from "./download-rate";
 import {
   type AppUpdaterStatus,
   FAILED_POLL_RETRY_MS,
@@ -1072,5 +1073,66 @@ describe("readiness", () => {
     expect(h.updater.readiness()).toEqual({ type: "busy" });
     await vi.advanceTimersByTimeAsync(VERIFY_TIMEOUT_MS * 10);
     expect(h.updater.readiness()).toMatchObject({ type: "ready" });
+  });
+});
+
+describe("download progress", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const bytes = (transferred: number): ProgressInfo => ({
+    bytesPerSecond: 0,
+    delta: 0,
+    percent: transferred / 1e6,
+    total: 100e6,
+    transferred,
+  });
+
+  it("names the version on its way and its speed over the last reports", async () => {
+    const h = createHarness({ now: Date.now });
+    h.events().available(updateInfo(NEWER));
+    h.events().progress(bytes(0));
+    expect(h.published.at(-1)).toMatchObject({
+      speed: undefined,
+      version: NEWER,
+    });
+
+    await vi.advanceTimersByTimeAsync(2000);
+    h.events().progress(bytes(2e6));
+    expect(h.published.at(-1)).toMatchObject({ speed: 1e6, version: NEWER });
+  });
+
+  it("says it is waiting once no bytes arrive for a while, and stops on the next report", async () => {
+    const h = createHarness({ now: Date.now });
+    h.events().available(updateInfo(NEWER));
+    h.events().progress(bytes(0));
+    await vi.advanceTimersByTimeAsync(1000);
+    h.events().progress(bytes(1e6));
+
+    await vi.advanceTimersByTimeAsync(WAIT_AFTER_MS - 1);
+    expect(h.published.at(-1)).not.toHaveProperty("waiting");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.published.at(-1)).toMatchObject({
+      type: "downloading",
+      waiting: true,
+    });
+
+    h.events().progress(bytes(2e6));
+    expect(h.published.at(-1)).not.toHaveProperty("waiting");
+  });
+
+  it("never says waiting once the download has failed", async () => {
+    const h = createHarness({ now: Date.now });
+    h.events().available(updateInfo(NEWER));
+    h.events().progress(bytes(0));
+    h.events().failed(new Error("connection reset"));
+
+    await vi.advanceTimersByTimeAsync(WAIT_AFTER_MS * 2);
+    expect(h.published.at(-1)).toMatchObject({ type: "error" });
   });
 });

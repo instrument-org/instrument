@@ -52,7 +52,8 @@ const HOUSE: Project = {
   name: "House",
 };
 
-vi.mock("./shell-context", () => ({
+vi.mock("./shell-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./shell-context")>()),
   useShell: () => ({
     onNewDraftProject: calls.onNewDraftProject,
     onNewProject: calls.onNewProject,

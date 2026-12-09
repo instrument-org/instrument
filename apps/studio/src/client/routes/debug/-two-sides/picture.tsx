@@ -587,9 +587,11 @@ function Side({
           onMoveToNewGroup: undefined,
           onMoveToNewWindow: undefined,
           onMoveToOtherSide: noop,
+          onMoveToGroup: noop,
           onMoveToWindow: noop,
           onNewChatInSplit: noop,
           onOpenInSplit: noop,
+          onSwapSides: undefined,
         }}
         tabs={drawn.tabs}
         taskTitles={shell.childTitles}

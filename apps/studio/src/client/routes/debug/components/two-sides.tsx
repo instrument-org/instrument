@@ -3,7 +3,7 @@ import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { dragPoint } from "@/client/components/window/drag/session";
 import { PageFavicon } from "@/client/components/favicon";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
-import { ScreenMark } from "@/client/components/window/pane-tabs";
+import { ScreenMark } from "@/client/components/window/screen-mark";
 import { useShell } from "@/client/components/window/shell-context";
 import { chatHref } from "@/client/components/window/window-href";
 import { TabStrip } from "@/client/components/window/tab-strip";

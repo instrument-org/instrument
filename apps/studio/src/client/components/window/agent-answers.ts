@@ -62,6 +62,8 @@ export const WINDOW_CHANGE_ANSWERS = {
   joinSides: "joinSides",
   keepPageWithNoGroup: AGENTS_OWN,
   pageBackToNoGroup: AGENTS_OWN,
+  // Each side's tabs moved to the other side.
+  swapSides: "moveTabs",
   markOpenedBy: FOLLOWING,
   markPrompted: FOLLOWING,
   markSignIn: FOLLOWING,

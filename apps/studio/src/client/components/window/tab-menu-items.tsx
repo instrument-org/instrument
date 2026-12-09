@@ -96,9 +96,10 @@ function TabMenuContent({
 /**
  * What a tab's menu offers, in every place a tab is drawn, in one order:
  * the tab's place among the group's sides and the window's groups (moved to
- * the other side, or a copy opened there where nothing would be left to
- * move; a new tab there; the two sides joined; the tab to a group or a
- * window of its own), then
+ * the other side, the sides swapped where it is its side's only tab, or a
+ * copy opened there where nothing would be left to move; a new tab there;
+ * the two sides joined; the tab to another tab group or a new one, or to
+ * another window or a new one), then
  * the tab copied and what it offers for its address (`useTabActionsFor`:
  * kept as a bookmark, reloaded, its address copied), then closing it, the
  * tabs around it or its whole side,
@@ -109,8 +110,9 @@ function TabMenuContent({
  */
 export function TabMenuItems({
   actions,
-  components: { Item, Separator, Shortcut, Sub, SubContent, SubTrigger },
+  components,
   isSelected,
+  moveToGroup,
   moveToWindow,
   onClose,
   onCloseOthers,
@@ -124,6 +126,7 @@ export function TabMenuItems({
   onMoveToOtherSide,
   onNewChatInSplit,
   onOpenInSplit,
+  onSwapSides,
   own,
 }: {
   /** What the tab offers for its address (`useTabActionsFor`). */
@@ -131,13 +134,10 @@ export function TabMenuItems({
   components: MenuComponents;
   /** The tab up on the side with the keyboard, whose chords the rows show. */
   isSelected: boolean;
+  /** The window's other tab groups the tab can move to. */
+  moveToGroup?: MoveToGroup;
   /** The other open windows the tab can move to, each by its title; none while this is the only window. */
-  moveToWindow?:
-    | {
-        onMove: (windowId: string) => void;
-        windows: readonly { id: string; title: string }[];
-      }
-    | undefined;
+  moveToWindow?: MoveToWindow;
   onClose: () => void;
   onCloseOthers: (() => void) | undefined;
   /** The whole side the tab is on closed; none for a group of one side. */
@@ -154,20 +154,30 @@ export function TabMenuItems({
   onNewChatInSplit: (() => void) | undefined;
   /** A copy of the tab on the other side, for a tab with nothing beside it to leave behind. */
   onOpenInSplit: (() => void) | undefined;
+  /** The group's two sides traded, in place of moving a side's only tab over, which would join them. */
+  onSwapSides?: (() => void) | undefined;
   /** What only this tab has, after the rest under a divider: a chat's own items. */
   own?: ReactNode;
 }) {
+  const { Item, Separator, Shortcut } = components;
   const placing =
+    onSwapSides ??
     onMoveToOtherSide ??
     onJoinSides ??
     onOpenInSplit ??
     onNewChatInSplit ??
     onMoveToNewGroup ??
     onMoveToNewWindow ??
-    moveToWindow;
+    moveToWindow ??
+    (moveToGroup && moveToGroup.groups.length > 0 ? moveToGroup : undefined);
   return (
     <>
-      {onMoveToOtherSide ? (
+      {onSwapSides ? (
+        <Item onClick={onSwapSides}>
+          <ArrowsLeftRightIcon className="size-4" />
+          <span>Swap Sides</span>
+        </Item>
+      ) : onMoveToOtherSide ? (
         <Item onClick={onMoveToOtherSide}>
           <ArrowsLeftRightIcon className="size-4" />
           <span>Move to Other Side</span>
@@ -197,45 +207,16 @@ export function TabMenuItems({
           <span>Join Sides</span>
         </Item>
       )}
-      {onMoveToNewGroup && (
-        <Item onClick={onMoveToNewGroup}>
-          <TabGroupIcon className="size-4" />
-          <span>{MOVE_TO_NEW_TAB_GROUP}</span>
-        </Item>
-      )}
-      {moveToWindow ? (
-        <Sub>
-          <SubTrigger>
-            <AppWindowIcon className="size-4" />
-            <span>Move to Another Window</span>
-          </SubTrigger>
-          <SubContent>
-            {onMoveToNewWindow && (
-              <>
-                <Item onClick={onMoveToNewWindow}>
-                  <span>New Window</span>
-                </Item>
-                <Separator />
-              </>
-            )}
-            {moveToWindow.windows.map((other) => (
-              <Item
-                key={other.id}
-                onClick={() => {
-                  moveToWindow.onMove(other.id);
-                }}
-              >
-                <span className="truncate">{other.title}</span>
-              </Item>
-            ))}
-          </SubContent>
-        </Sub>
-      ) : onMoveToNewWindow ? (
-        <Item onClick={onMoveToNewWindow}>
-          <AppWindowIcon className="size-4" />
-          <span>Move to New Window</span>
-        </Item>
-      ) : null}
+      <MoveToGroupItems
+        components={components}
+        moveToGroup={moveToGroup}
+        onMoveToNewGroup={onMoveToNewGroup}
+      />
+      <MoveToWindowItems
+        components={components}
+        moveToWindow={moveToWindow}
+        onMoveToNewWindow={onMoveToNewWindow}
+      />
       {placing && <Separator />}
       <Item onClick={onDuplicate}>
         <DuplicateIcon className="size-4" />
@@ -295,6 +276,187 @@ export function TabMenuItems({
           {own}
         </>
       )}
+    </>
+  );
+}
+
+/** The other open windows a tab can move to, each by its title; none while this is the only window. */
+type MoveToWindow =
+  | {
+      onMove: (windowId: string) => void;
+      windows: readonly { id: string; title: string }[];
+    }
+  | undefined;
+
+/** The window's other tab groups a tab can move to, by id, each drawn as its sidebar row (`useGroupsToMoveTo`). */
+export type MoveToGroup =
+  | {
+      groups: readonly { group: string; row: ReactNode }[];
+      onMove: (group: string) => void;
+    }
+  | undefined;
+
+/**
+ * The tab to another tab group: a submenu of New Tab Group and the
+ * window's other groups, each drawn as its sidebar row, or New Tab Group
+ * alone while there are no others.
+ */
+function MoveToGroupItems({
+  components: { Item, Separator, Sub, SubContent, SubTrigger },
+  moveToGroup,
+  onMoveToNewGroup,
+}: {
+  components: MenuComponents;
+  moveToGroup: MoveToGroup;
+  onMoveToNewGroup: (() => void) | undefined;
+}) {
+  if (moveToGroup === undefined || moveToGroup.groups.length === 0) {
+    return onMoveToNewGroup ? (
+      <Item onClick={onMoveToNewGroup}>
+        <TabGroupIcon className="size-4" />
+        <span>{MOVE_TO_NEW_TAB_GROUP}</span>
+      </Item>
+    ) : null;
+  }
+  return (
+    <Sub>
+      <SubTrigger>
+        <TabGroupIcon className="size-4" />
+        <span>Move to Tab Group</span>
+      </SubTrigger>
+      {/* As wide as the sidebar, whose two-line rows it lists. */}
+      <SubContent className="w-80">
+        {onMoveToNewGroup && (
+          <>
+            <Item onClick={onMoveToNewGroup}>
+              <PlusIcon className="size-4" />
+              <span>New Tab Group</span>
+            </Item>
+            <Separator />
+          </>
+        )}
+        {moveToGroup.groups.map(({ group, row }) => (
+          <Item
+            className="flex-col items-stretch gap-0 rounded-lg py-1.5"
+            key={group}
+            onClick={() => {
+              moveToGroup.onMove(group);
+            }}
+          >
+            {row}
+          </Item>
+        ))}
+      </SubContent>
+    </Sub>
+  );
+}
+
+/** The tab to another window: a submenu of New Window and the others, or New Window alone while there are no others. */
+function MoveToWindowItems({
+  components: { Item, Separator, Sub, SubContent, SubTrigger },
+  moveToWindow,
+  onMoveToNewWindow,
+}: {
+  components: MenuComponents;
+  moveToWindow: MoveToWindow;
+  onMoveToNewWindow: (() => void) | undefined;
+}) {
+  return moveToWindow ? (
+    <Sub>
+      <SubTrigger>
+        <AppWindowIcon className="size-4" />
+        <span>Move to Another Window</span>
+      </SubTrigger>
+      <SubContent>
+        {onMoveToNewWindow && (
+          <>
+            <Item onClick={onMoveToNewWindow}>
+              <span>New Window</span>
+            </Item>
+            <Separator />
+          </>
+        )}
+        {moveToWindow.windows.map((other) => (
+          <Item
+            key={other.id}
+            onClick={() => {
+              moveToWindow.onMove(other.id);
+            }}
+          >
+            <span className="truncate">{other.title}</span>
+          </Item>
+        ))}
+      </SubContent>
+    </Sub>
+  ) : onMoveToNewWindow ? (
+    <Item onClick={onMoveToNewWindow}>
+      <AppWindowIcon className="size-4" />
+      <span>Move to New Window</span>
+    </Item>
+  ) : null;
+}
+
+/**
+ * What a side of one tab, which draws no strip, puts at the top of its
+ * page's ⋮ menu from its tab's menu: the sides swapped and joined, then
+ * the tab to another tab group or window, with a divider under them. None
+ * where the tab has nowhere to go.
+ */
+export function TabPlaceItems({
+  components,
+  moveToGroup,
+  moveToWindow,
+  onJoinSides,
+  onMoveToNewGroup,
+  onMoveToNewWindow,
+  onSwapSides,
+}: {
+  components: MenuComponents;
+  moveToGroup: MoveToGroup;
+  moveToWindow: MoveToWindow;
+  onJoinSides: (() => void) | undefined;
+  onMoveToNewGroup: (() => void) | undefined;
+  onMoveToNewWindow: (() => void) | undefined;
+  onSwapSides: (() => void) | undefined;
+}) {
+  const { Item, Separator } = components;
+  const hasGroups =
+    onMoveToNewGroup !== undefined ||
+    (moveToGroup !== undefined && moveToGroup.groups.length > 0);
+  if (
+    !hasGroups &&
+    onSwapSides === undefined &&
+    onJoinSides === undefined &&
+    onMoveToNewWindow === undefined &&
+    moveToWindow === undefined
+  ) {
+    return null;
+  }
+  return (
+    <>
+      {onSwapSides && (
+        <Item onClick={onSwapSides}>
+          <ArrowsLeftRightIcon className="size-4" />
+          <span>Swap Sides</span>
+        </Item>
+      )}
+      {onJoinSides && (
+        <Item onClick={onJoinSides}>
+          <JoinSidesIcon className="size-4" />
+          <span>Join Sides</span>
+        </Item>
+      )}
+      <MoveToGroupItems
+        components={components}
+        moveToGroup={moveToGroup}
+        onMoveToNewGroup={onMoveToNewGroup}
+      />
+      <MoveToWindowItems
+        components={components}
+        moveToWindow={moveToWindow}
+        onMoveToNewWindow={onMoveToNewWindow}
+      />
+      <Separator />
     </>
   );
 }

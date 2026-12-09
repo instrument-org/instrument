@@ -70,6 +70,7 @@ import {
   type TabLocation,
 } from "./tab-location";
 import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
+import { TabMenuAtPoint } from "./tab-menu-items";
 import { rowFold, type RowFold } from "./tab-row-folds";
 
 /**
@@ -171,6 +172,8 @@ export function TabLocationRow({
   // Whether the field's words have the caret, where a press selects in them
   // rather than carrying the address out.
   const [isEditing, setIsEditing] = useState(false);
+  // Where the field was right-clicked for the tab's menu, while it is up.
+  const [tabMenuAt, setTabMenuAt] = useState<{ x: number; y: number }>();
   const fieldKey = `${location.kind}:${place}`;
   // The field's key from when words were typed into it until the caret
   // leaves them: a place that changes under words half typed, as a page its
@@ -278,6 +281,16 @@ export function TabLocationRow({
                 ),
           )}
           {...fieldDrag}
+          onContextMenu={(event) => {
+            // A side with no strip has no tab to right-click, so the field
+            // raises the tab's menu, where no part of the place raised its
+            // own and the words are not being edited.
+            if (!top || isEditing || event.defaultPrevented) {
+              return;
+            }
+            event.preventDefault();
+            setTabMenuAt({ x: event.clientX, y: event.clientY });
+          }}
           onBlur={(event) => {
             if (event.target instanceof HTMLInputElement) {
               setIsEditing(false);
@@ -389,6 +402,16 @@ export function TabLocationRow({
       {trailing}
       {chat}
       {top?.corner}
+      {top && (
+        <TabMenuAtPoint
+          at={tabMenuAt}
+          onDismiss={() => {
+            setTabMenuAt(undefined);
+          }}
+        >
+          {top.tabMenu(title || bookmarkTitleOf(location, iCloudApps))}
+        </TabMenuAtPoint>
+      )}
     </div>
   );
 }

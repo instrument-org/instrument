@@ -80,6 +80,7 @@ const config: KnipConfig = {
         "dugite", // Needed to ensure the git binary is available
         "just-bash", // Kept external by electron.vite.config.ts and loaded by the bundled workspace package, so it ships as a dependency
         "@anthropic-ai/claude-agent-sdk", // Resolved at runtime by ai-gateway's createRequire for the Claude Code manifest
+        "undici", // Imported by the bundled workspace package's system proxy, which the build keeps external, so it ships as a dependency
       ],
       paths: {
         "@/*": ["src/*"],

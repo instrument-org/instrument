@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { claudeCodeEnvironment } from "./environment";
+import { claudeCodeEnvironment, setClaudeCodeSystemProxy } from "./environment";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -48,5 +48,58 @@ describe("claudeCodeEnvironment", () => {
       DISABLE_AUTO_COMPACT: "1",
       ENABLE_TOOL_SEARCH: "false",
     });
+  });
+});
+
+describe("claudeCodeEnvironment under a system proxy", () => {
+  beforeEach(() => {
+    for (const name of [
+      "HTTPS_PROXY",
+      "https_proxy",
+      "HTTP_PROXY",
+      "http_proxy",
+      "NO_PROXY",
+      "no_proxy",
+    ]) {
+      vi.stubEnv(name, undefined);
+    }
+  });
+  afterEach(() => {
+    setClaudeCodeSystemProxy(() => undefined);
+  });
+
+  it("adds no proxy variables when the system names none", () => {
+    setClaudeCodeSystemProxy(() => undefined);
+    const env = claudeCodeEnvironment(undefined);
+    expect(Object.keys(env).filter((name) => /proxy/i.test(name))).toEqual([]);
+  });
+
+  it("hands Claude Code the proxy the system names for its API", () => {
+    const proxyFor = vi.fn((_url: string) => "http://corp:8080");
+    setClaudeCodeSystemProxy(proxyFor);
+    const env = claudeCodeEnvironment(undefined);
+    expect(proxyFor).toHaveBeenCalledWith("https://api.anthropic.com/");
+    expect({
+      HTTP_PROXY: env.HTTP_PROXY,
+      HTTPS_PROXY: env.HTTPS_PROXY,
+      NO_PROXY: env.NO_PROXY,
+    }).toEqual({
+      HTTP_PROXY: "http://corp:8080",
+      HTTPS_PROXY: "http://corp:8080",
+      NO_PROXY: "localhost,127.0.0.1,::1",
+    });
+  });
+
+  it("keeps the proxy variables the person set", () => {
+    vi.stubEnv("https_proxy", "http://mine:3128");
+    vi.stubEnv("NO_PROXY", ".internal");
+    setClaudeCodeSystemProxy(() => "http://corp:8080");
+    const env = claudeCodeEnvironment(undefined);
+    expect(
+      Object.keys(env)
+        .filter((name) => /proxy/i.test(name))
+        .toSorted(),
+    ).toEqual(["NO_PROXY", "https_proxy"]);
+    expect(env.NO_PROXY).toBe(".internal");
   });
 });

@@ -1,7 +1,8 @@
 import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
+import { systemProxyFor } from "@/electron-main/lib/system-proxy";
 import { type DictationStreamEvent } from "@/shared/dictation";
 import { createServer } from "node:http";
-import { type AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer } from "ws";
 
@@ -25,6 +26,9 @@ vi.mock(import("./headers"), () => ({
   }),
 }));
 vi.mock(import("./utils"), () => ({ getToken: vi.fn() }));
+vi.mock(import("@/electron-main/lib/system-proxy"), () => ({
+  systemProxyFor: vi.fn(async () => undefined),
+}));
 vi.mock(import("./base-url"), () => ({ platformApiBaseUrl: vi.fn() }));
 
 const mockGetToken = vi.mocked(getToken);
@@ -261,4 +265,53 @@ describe("listenForDictation", () => {
       { failure: { kind: "connection" }, type: "unavailable" },
     ]);
   });
+
+  it("opens through the proxy the system names for the stream", async () => {
+    api = await fakeApi("words");
+    const proxy = await connectProxy();
+    vi.mocked(systemProxyFor).mockResolvedValueOnce(proxy.uri);
+
+    const events = await listen(["take"]);
+    await proxy.close();
+
+    const apiOrigin = new URL(mockPlatformApiBaseUrl());
+    expect(vi.mocked(systemProxyFor)).toHaveBeenCalledWith(
+      `ws://${apiOrigin.host}/dictation/stream?language=en`,
+    );
+    expect(proxy.connected).toEqual([apiOrigin.host]);
+    expect(events.at(-1)).toMatchObject({ reason: "stopped", type: "end" });
+  });
 });
+
+/** A proxy that tunnels CONNECT requests, keeping each target it was asked for. */
+async function connectProxy() {
+  const connected: string[] = [];
+  const server = createServer();
+  server.on("connect", (request, client, head) => {
+    const target = request.url ?? "";
+    connected.push(target);
+    const [host = "", port = ""] = target.split(":");
+    const upstream = connect(Number(port), host, () => {
+      client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+      upstream.write(head);
+      upstream.pipe(client);
+      client.pipe(upstream);
+    });
+    upstream.on("error", () => client.destroy());
+    client.on("error", () => upstream.destroy());
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  // `as`: listening on a port, so the address is an AddressInfo.
+  const { port } = server.address() as AddressInfo;
+  return {
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(resolve);
+      }),
+    connected,
+    uri: `http://127.0.0.1:${port}`,
+  };
+}

@@ -25,6 +25,11 @@ import { handChat } from "../record-folders";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { withShellOutputSink } from "../shell-commands/output-sink";
 import { setSubprocessTreeObserver } from "../subprocess-tree";
+import {
+  createProxyRoutes,
+  installProxyDispatcher,
+  type ProxyRoute,
+} from "../system-proxy";
 import { setWorkspaceConfig } from "../workspace-config";
 import { setMacosForwarder } from "../permissions/macos";
 import { setProtectionForwarder } from "../permissions/windows-protection";
@@ -171,6 +176,23 @@ setPythonBaseRefresher(() => {
   post({ type: "python-base-refresh" });
 });
 
+// The shell's `curl` goes through this thread's `fetch` (just-bash hands
+// guarded-fetch the global one while private ranges are allowed), so it
+// follows the system proxy as main's `fetch` does. The worker cannot call
+// Electron, so each origin's route is asked of main, which keeps them.
+const proxyRouteRequests = new Map<number, (route: ProxyRoute) => void>();
+let nextProxyRouteRequestId = 0;
+installProxyDispatcher({
+  routes: createProxyRoutes({
+    lookUp: (origin) =>
+      new Promise((resolve) => {
+        const requestId = nextProxyRouteRequestId++;
+        proxyRouteRequests.set(requestId, resolve);
+        post({ origin, requestId, type: "proxy-route" });
+      }),
+  }),
+});
+
 port.on("message", (message: ToWorker) => {
   switch (message.type) {
     case "abort": {
@@ -209,6 +231,11 @@ port.on("message", (message: ToWorker) => {
     case "app-command-result": {
       appCommandRequests.get(message.requestId)?.(message.refusal);
       appCommandRequests.delete(message.requestId);
+      return;
+    }
+    case "proxy-route-result": {
+      proxyRouteRequests.get(message.requestId)?.(message.route);
+      proxyRouteRequests.delete(message.requestId);
       return;
     }
     case "venv-result": {

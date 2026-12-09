@@ -18,6 +18,7 @@ import { type ShellProjects } from "../chat/folder-reach";
 import { type Asker } from "../chat/asks";
 import { type SetupTouch } from "../setup-changes";
 import { type CommandRun } from "../shell-commands/command-runs";
+import { type ProxyRoute } from "../system-proxy";
 import { type VenvError } from "../venv";
 import { type Original } from "../chat/turn-originals";
 import { SubprocessTreeTerminationError } from "../subprocess-tree";
@@ -131,6 +132,8 @@ export type FromWorker =
     }
   /** A due check of the base Python packages, which main runs. */
   | { type: "python-base-refresh" }
+  /** The system proxy's route to an origin, which only main can ask Electron for. */
+  | { origin: string; requestId: number; type: "proxy-route" }
   /**
    * What a file held before a write first replaces it, kept on main, which
    * records the turn; the write waits for `keep-original-done`.
@@ -169,6 +172,7 @@ export type ToWorker =
       type: "venv-result";
     }
   | { refusal?: string; requestId: number; type: "app-command-result" }
+  | { requestId: number; route: ProxyRoute; type: "proxy-route-result" }
   | {
       requestId: number;
       result: { error: VenvError } | { venv: AbsolutePath };

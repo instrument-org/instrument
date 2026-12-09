@@ -80,7 +80,9 @@ import {
   DEV_INSTANCE_COLORS,
   isDevInstanceColor,
 } from "@/shared/dev-instance-colors";
+import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { optimizer } from "@electron-toolkit/utils";
+import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway";
 import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
 import {
   closeAgentBrowserSessionsOfEndedApps,
@@ -408,6 +410,10 @@ async function bootstrapPrimaryInstance() {
   // The browser daemons of an app that crashed or was killed, which its own
   // quit never closed.
   void closeAgentBrowserSessionsOfEndedApps().catch(captureServerException);
+
+  // Claude Code reads only the proxy environment variables, so each process
+  // of it is started with the proxy the system names for its API.
+  setClaudeCodeSystemProxy(lastKnownSystemProxyFor);
 
   // A workspace with a folder starts before any window, whose preload reads
   // its drafts as it loads. A first launch's starts once

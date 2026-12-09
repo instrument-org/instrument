@@ -90,6 +90,7 @@
     "electron-store": "^10.1.0",
     "electron-updater": "^6.8.11",
     "hono": "catalog:",
+    "https-proxy-agent": "^7.0.6",
     "image-size": "^2.0.2",
     "isbinaryfile": "^6.0.0",
     "just-bash": "^3.6.1",

@@ -42,11 +42,38 @@ const INHERITED = [
   "CLAUDE_PID",
 ];
 
+/** Where Claude Code sends its requests, whose route the proxy is looked up by. */
+const CLAUDE_API_URL = "https://api.anthropic.com/";
+
+/** Proxy settings the person may have given this process, which Claude Code then reads as they are. */
+const PROXY_VARIABLES = [
+  "HTTPS_PROXY",
+  "https_proxy",
+  "HTTP_PROXY",
+  "http_proxy",
+];
+
+let systemProxyFor: ((url: string) => string | undefined) | undefined;
+
+/**
+ * Says where the system proxy for a URL comes from. Claude Code reads only
+ * the proxy environment variables, not the system's settings, so it is given
+ * the proxy the system names for its API. The answer has to come at once, so
+ * the host gives the last one it knows; asking here starts the first lookup.
+ */
+export function setClaudeCodeSystemProxy(
+  proxyFor: (url: string) => string | undefined,
+) {
+  systemProxyFor = proxyFor;
+  proxyFor(CLAUDE_API_URL);
+}
+
 /**
  * The environment Instrument runs Claude Code in, for every request and every
  * status check alike: this process's own, less anything in `SCRUBBED`,
  * `OVERRIDES` or `INHERITED`, with the config folder holding the account's
- * sign-in when there is one.
+ * sign-in when there is one, and the system proxy for its API when one is
+ * named and the person set no proxy variables of their own.
  */
 export function claudeCodeEnvironment(
   configDir: string | undefined,
@@ -64,6 +91,18 @@ export function claudeCodeEnvironment(
   }
   if (configDir) {
     env.CLAUDE_CONFIG_DIR = configDir;
+  }
+  const proxy = systemProxyFor?.(CLAUDE_API_URL);
+  if (
+    proxy !== undefined &&
+    !PROXY_VARIABLES.some((name) => env[name] !== undefined)
+  ) {
+    env.HTTPS_PROXY = proxy;
+    env.HTTP_PROXY = proxy;
+    // Loopback goes direct, as it does for this process's own requests.
+    if (env.NO_PROXY === undefined && env.no_proxy === undefined) {
+      env.NO_PROXY = "localhost,127.0.0.1,::1";
+    }
   }
   // Claude Code cuts an MCP tool's description at 2,048 characters and its
   // result at 25,000 tokens. Our tools are served to it over MCP, and some of

@@ -35,6 +35,7 @@ import {
 } from "../permissions/macos";
 import { raiseProtectionCard } from "../permissions/windows-protection";
 import { recordSetupTouch } from "../setup-changes";
+import { installedRoute } from "../system-proxy";
 import {
   fromWireError,
   type FromWorker,
@@ -416,6 +417,14 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
         ...(refusal !== undefined && { refusal }),
         requestId: message.requestId,
         type: "app-command-result",
+      });
+      return;
+    }
+    case "proxy-route": {
+      instance.post({
+        requestId: message.requestId,
+        route: await installedRoute(message.origin),
+        type: "proxy-route-result",
       });
       return;
     }

@@ -2,14 +2,16 @@ import type { Dispatcher } from "undici";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("electron", () => ({}));
-
-const {
+import {
+  createProxyRoutes,
   createSystemProxyDispatcher,
+  lastKnownProxyFor,
+  proxyFor,
   RESOLVE_TIMEOUT_MS,
   ROUTE_TTL_MS,
   routeFromPac,
-} = await import("./system-proxy");
+  routeLookupFromPac,
+} from "./system-proxy";
 
 describe("routeFromPac", () => {
   it.each([
@@ -42,12 +44,16 @@ function setUp(resolveProxy: (url: string) => Promise<string> | undefined) {
   const makeProxyAgent = vi.fn(async (_uri: string) => proxy as never);
   const resolve = vi.fn(resolveProxy);
   let time = 0;
+  const routes = createProxyRoutes({
+    log: () => {},
+    lookUp: routeLookupFromPac(resolve, () => {}),
+    now: () => time,
+  });
   const dispatcher = createSystemProxyDispatcher({
     direct: direct as never,
     log: () => {},
     makeProxyAgent,
-    now: () => time,
-    resolveProxy: resolve,
+    routes,
   });
   return {
     advance: (ms: number) => (time += ms),
@@ -56,6 +62,7 @@ function setUp(resolveProxy: (url: string) => Promise<string> | undefined) {
     makeProxyAgent,
     proxy,
     resolve,
+    routes,
     send: (origin: string) =>
       dispatcher.dispatch({ method: "GET", origin, path: "/" }, handler),
   };
@@ -146,5 +153,49 @@ describe("createSystemProxyDispatcher", () => {
     send("http://[::1]:4100");
     expect(direct.dispatch).toHaveBeenCalledTimes(3);
     expect(resolve).not.toHaveBeenCalled();
+  });
+});
+
+describe("proxyFor", () => {
+  it.each([
+    ["PROXY corp:8080", "wss://api.example.com/stream", "http://corp:8080"],
+    ["DIRECT", "wss://api.example.com/stream", undefined],
+    ["PROXY corp:8080", "ws://localhost:4100/stream", undefined],
+  ])("%s for %s", async (pac, url, proxy) => {
+    const { resolve, routes } = setUp(async () => pac);
+    expect(await proxyFor(routes, url)).toBe(proxy);
+    if (proxy) {
+      expect(resolve).toHaveBeenCalledWith("https://api.example.com/");
+    }
+  });
+
+  it("shares the answer the dispatcher keeps", async () => {
+    const { proxy, resolve, routes, send } = setUp(async () => "PROXY corp:1");
+    send("https://api.example.com");
+    await vi.waitFor(() => expect(proxy.dispatch).toHaveBeenCalledTimes(1));
+    expect(await proxyFor(routes, "wss://api.example.com/x")).toBe(
+      "http://corp:1",
+    );
+    expect(resolve).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("lastKnownProxyFor", () => {
+  it("answers nothing until a lookup comes back, then the last answer, stale or not", async () => {
+    let pac = "PROXY corp:1";
+    const { advance, resolve, routes } = setUp(async () => pac);
+    const url = "https://api.example.com/v1";
+    expect(lastKnownProxyFor(routes, url)).toBeUndefined();
+    await vi.waitFor(() =>
+      expect(routes.kept(new URL(url).origin)).toBeDefined(),
+    );
+    expect(lastKnownProxyFor(routes, url)).toBe("http://corp:1");
+    pac = "DIRECT";
+    advance(ROUTE_TTL_MS);
+    expect(lastKnownProxyFor(routes, url)).toBe("http://corp:1");
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(lastKnownProxyFor(routes, url)).toBeUndefined(),
+    );
   });
 });

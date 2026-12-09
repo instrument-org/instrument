@@ -1,4 +1,5 @@
 import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
+import { systemProxyFor } from "@/electron-main/lib/system-proxy";
 import {
   type DictationLanguage,
   type DictationStreamEvent,
@@ -96,7 +97,10 @@ async function* streamDictation({
 }): AsyncGenerator<DictationStreamEvent> {
   const base = platformApiBaseUrl().replace(/^http/, "ws");
   const query = language ? `?${new URLSearchParams({ language })}` : "";
-  const socket = new WebSocket(`${base}/dictation/stream${query}`, {
+  const url = `${base}/dictation/stream${query}`;
+  const agent = await proxyAgentFor(url);
+  const socket = new WebSocket(url, {
+    ...(agent && { agent }),
     handshakeTimeout: OPEN_TIMEOUT_MS,
     headers: {
       ...getPlatformApiHeaders(),
@@ -234,6 +238,27 @@ async function* streamDictation({
     ) {
       socket.terminate();
     }
+  }
+}
+
+/**
+ * An agent that opens the socket through the proxy the system names for
+ * `url`, as main's `fetch` goes, or `undefined` to open it directly. `ws`
+ * connects through Node's `http`, which no proxy setting reaches; the agent
+ * tunnels through the proxy with CONNECT, and is loaded only once a proxy is
+ * named. One that can't be loaded goes direct, as main's `fetch` does.
+ */
+async function proxyAgentFor(url: string) {
+  const proxy = await systemProxyFor(url);
+  if (proxy === undefined) {
+    return undefined;
+  }
+  try {
+    const { HttpsProxyAgent } = await import("https-proxy-agent");
+    return new HttpsProxyAgent(proxy);
+  } catch (error) {
+    console.warn(`System proxy: could not use ${proxy} for dictation`, error);
+    return undefined;
   }
 }
 

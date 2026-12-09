@@ -82,7 +82,7 @@ patchedDependencies:
   conf@14.0.0: 56254a98f20461a96d6b30db95d31a459ca15443a73844e166da79dcb6392d02
   electron-chrome-extensions@4.10.0: 82847631a2a5ea87ba446a0d2d22cc9bf9ae913441a436dc331a00e9c32c2528
   electron-chrome-web-store@0.13.0: 1d5c861e90f365b7b5710dd9db6a9c0a0e0d82bc72ffa4921c8a482d406e262a
-  just-bash@3.6.1: 93ee7f3c73003aa70d41081d44ff89e4e3034094546916bc09f1a9426847fb2e
+  just-bash@3.6.1: d42da709b75d69932832ccd7d81c17f92c5bdb650cb66e7b6196c2f4dc25bb9e
   sonner@2.0.7: 818c476ad2cc99c02030f98fa6a5bfe80737406b81613aeb90e545efb7e4ecdf
 
 importers:
@@ -223,7 +223,7 @@ importers:
         version: 6.0.0
       just-bash:
         specifier: ^3.6.1
-        version: 3.6.1(patch_hash=93ee7f3c73003aa70d41081d44ff89e4e3034094546916bc09f1a9426847fb2e)(supports-color@10.1.0)
+        version: 3.6.1(patch_hash=d42da709b75d69932832ccd7d81c17f92c5bdb650cb66e7b6196c2f4dc25bb9e)(supports-color@10.1.0)
       ms:
         specifier: ^2.1.3
         version: 2.1.3
@@ -982,7 +982,7 @@ importers:
         version: 6.0.0
       just-bash:
         specifier: ^3.6.1
-        version: 3.6.1(patch_hash=93ee7f3c73003aa70d41081d44ff89e4e3034094546916bc09f1a9426847fb2e)(supports-color@10.1.0)
+        version: 3.6.1(patch_hash=d42da709b75d69932832ccd7d81c17f92c5bdb650cb66e7b6196c2f4dc25bb9e)(supports-color@10.1.0)
       lru-cache:
         specifier: ^11.5.2
         version: 11.5.3
@@ -16385,7 +16385,7 @@ snapshots:
 
   jsonrepair@3.15.0: {}
 
-  just-bash@3.6.1(patch_hash=93ee7f3c73003aa70d41081d44ff89e4e3034094546916bc09f1a9426847fb2e)(supports-color@10.1.0):
+  just-bash@3.6.1(patch_hash=d42da709b75d69932832ccd7d81c17f92c5bdb650cb66e7b6196c2f4dc25bb9e)(supports-color@10.1.0):
     dependencies:
       diff: 8.0.4
       fast-xml-parser: 5.11.0

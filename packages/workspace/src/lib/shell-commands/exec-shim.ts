@@ -60,30 +60,49 @@ type ShimOptions = Omit<
  * Under MXC the program's environment, the token's included, goes in a
  * request file deleted once the program connects, and the launcher's own
  * environment leaves the channel out.
+ *
+ * With `stderrToStdout`, outside Windows, the launch runs under `/bin/sh`,
+ * which points the program's fd 2 at its fd 1 and execs it, so the two share
+ * one pipe and the bytes arrive in the order the program wrote them, as
+ * under bash's `2>&1`. `stderrJoined` says that happened; Node has no other
+ * way to hand a child one pipe for both, and Windows has no `/bin/sh`.
  */
 export function launchWithChannel(
   spawned: WrappedCommand,
   env: Record<string, string | undefined>,
   channel: ScriptChannel | undefined,
-  context: { cwd?: string; windowsVerbatimArguments?: boolean },
+  context: {
+    cwd?: string;
+    stderrToStdout?: boolean;
+    windowsVerbatimArguments?: boolean;
+  },
 ): {
   launch: { args: string[]; file: string };
   spawnEnv: Record<string, string | undefined>;
+  stderrJoined: boolean;
   tokenLine?: Buffer;
 } {
+  const { stderrToStdout, ...launchContext } = context;
   const handOver = channel?.handOver;
   const programEnv = { ...env, ...handOver?.env };
   const launch = launchNative(spawned, {
-    ...context,
+    ...launchContext,
     env: programEnv,
     ...(handOver && spawned.kind === "mxc" ? { privateRequest: true } : {}),
   });
   if (launch.request !== undefined) {
     channel?.removeOnceConnected(launch.request);
   }
+  const stderrJoined = stderrToStdout === true && process.platform !== "win32";
   return {
-    launch,
+    launch: stderrJoined
+      ? {
+          args: ["-c", 'exec "$@" 2>&1', "sh", launch.file, ...launch.args],
+          file: "/bin/sh",
+        }
+      : launch,
     spawnEnv: spawned.kind === "mxc" ? env : programEnv,
+    stderrJoined,
     ...(handOver?.tokenLine && { tokenLine: handOver.tokenLine }),
   };
 }
@@ -118,7 +137,9 @@ export function collapseProgress(output: string) {
  *   costs far more: `cmd > file` writes the diagnostics into the file and
  *   leaves the agent an empty result to explain a non-zero exit, and
  *   `2>/dev/null` silences nothing because nothing is on stderr to silence.
- *   Real bash separates them under redirection too.
+ *   Real bash separates them under redirection too. Where the shell joined
+ *   them (`2>&1`, `|&`), `stderrToStdout` gives the program one pipe for
+ *   both, so the interleaving is kept exactly when it was asked for.
  * - `stripFinalNewline` is off. execa drops a subprocess's trailing newline by
  *   default; because the interpreter concatenates each command's output, losing
  *   it runs one command's last line into the next command's first.
@@ -147,6 +168,11 @@ export async function execShim(
      * program run outside the sandbox on an environment built for it.
      */
     ownEnvOnly?: true;
+    /**
+     * The shell put the command's fd 2 on its fd 1 (`2>&1`, `|&`): what the
+     * program writes to either comes back as `stdout`, in write order.
+     */
+    stderrToStdout?: boolean;
   },
 ) {
   const sink = currentShellOutputSink();
@@ -154,6 +180,7 @@ export async function execShim(
     cancelSignal,
     scriptChannel,
     ownEnvOnly,
+    stderrToStdout,
     unsandboxed,
     ...subprocessOptions
   } = options;
@@ -184,7 +211,7 @@ export async function execShim(
   // Only what a program needs of the app's own environment, so a key or
   // token set for the app never reaches a script the agent runs.
   const { input, stdin, ...spawnOptions } = subprocessOptions;
-  const { launch, spawnEnv, tokenLine } = launchWithChannel(
+  const { launch, spawnEnv, stderrJoined, tokenLine } = launchWithChannel(
     spawned,
     {
       ...(ownEnvOnly ? {} : inheritedEnv(process.env, spawned)),
@@ -196,6 +223,7 @@ export async function execShim(
         typeof subprocessOptions.cwd === "string"
           ? subprocessOptions.cwd
           : undefined,
+      stderrToStdout,
       windowsVerbatimArguments: subprocessOptions.windowsVerbatimArguments,
     },
   );
@@ -246,8 +274,13 @@ export async function execShim(
   scriptChannel?.close();
   await streamed;
   await finishTreeTermination?.();
-  const stderr = decodeForDisplay(asBuffer(result.stderr));
-  const stdoutBytes = asBuffer(result.stdout);
+  // Where the program could not be given one pipe for both (Windows), the
+  // two are merged in the order their chunks arrived.
+  const mergedByArrival = stderrToStdout === true && !stderrJoined;
+  const stderr = mergedByArrival
+    ? ""
+    : decodeForDisplay(asBuffer(result.stderr));
+  const stdoutBytes = asBuffer(mergedByArrival ? result.all : result.stdout);
   const stdout = stdoutBytes.toString("utf8");
   const noted = withShimNotes({
     exitCode: result.exitCode,

@@ -1,0 +1,477 @@
+diff --git a/packages/just-bash/src/Bash.ts b/packages/just-bash/src/Bash.ts
+index 8727ee2..9e86a31 100644
+--- a/packages/just-bash/src/Bash.ts
++++ b/packages/just-bash/src/Bash.ts
+@@ -882,6 +882,8 @@ export class Bash {
+         localScopes: [...this.state.localScopes],
+         options: { ...this.state.options },
+         shoptOptions: { ...shellSource.shoptOptions },
++        // A nested shell or a command's own run inherits the caller's fds.
++        stderrJoinsStdout: callerState?.stderrJoinsStdout,
+         readonlyVars: new Set(shellSource.readonlyVars),
+         hashTable: new Map(shellSource.hashTable),
+         // Pass stdin through to commands (for bash -c with piped input).
+diff --git a/packages/just-bash/src/interpreter/builtin-dispatch.ts b/packages/just-bash/src/interpreter/builtin-dispatch.ts
+index a421552..8b4effb 100644
+--- a/packages/just-bash/src/interpreter/builtin-dispatch.ts
++++ b/packages/just-bash/src/interpreter/builtin-dispatch.ts
+@@ -1012,6 +1012,7 @@ export async function executeExternalCommand(
+     stdinConnected,
+     offerPipeHandoff: dispatchPipe?.offer === true,
+     stdinHandoff,
++    stderrJoinsStdout: ctx.state.stderrJoinsStdout === true,
+     limits: ctx.limits,
+     executionScope: cmd.internalIsExtension
+       ? createCommandExecutionBudget(ctx.executionScope)
+diff --git a/packages/just-bash/src/interpreter/expansion.ts b/packages/just-bash/src/interpreter/expansion.ts
+index 2ff37cd..4989da6 100644
+--- a/packages/just-bash/src/interpreter/expansion.ts
++++ b/packages/just-bash/src/interpreter/expansion.ts
+@@ -831,6 +831,9 @@ async function expandPart(
+       // bash only prints verbose output for the main script
+       const savedSuppressVerbose = ctx.state.suppressVerbose;
+       ctx.state.suppressVerbose = true;
++      // The substitution's fd 1 is the capture; its fd 2 is the shell's.
++      const savedStderrJoinsStdout = ctx.state.stderrJoinsStdout;
++      ctx.state.stderrJoinsStdout = false;
+       try {
+         const result = await ctx.executeScript(part.body);
+         // Restore environment but preserve exit code
+@@ -839,6 +842,7 @@ async function expandPart(
+         ctx.state.arrays = savedArrays;
+         ctx.state.cwd = savedCwd;
+         ctx.state.suppressVerbose = savedSuppressVerbose;
++        ctx.state.stderrJoinsStdout = savedStderrJoinsStdout;
+         // Store the exit code for $?
+         recordSubstitutionExit(ctx.state, exitCode);
+         // Command substitution stderr should go to the shell's stderr at expansion time,
+@@ -865,6 +869,7 @@ async function expandPart(
+         ctx.state.bashPid = savedBashPid;
+         ctx.substitutionDepth = savedDepth;
+         ctx.state.suppressVerbose = savedSuppressVerbose;
++        ctx.state.stderrJoinsStdout = savedStderrJoinsStdout;
+         // ExecutionLimitError must always propagate - these are safety limits
+         if (error instanceof ExecutionLimitError) {
+           throw error;
+diff --git a/packages/just-bash/src/interpreter/expansion/pattern-expansion.ts b/packages/just-bash/src/interpreter/expansion/pattern-expansion.ts
+index cfe07c2..4282d2a 100644
+--- a/packages/just-bash/src/interpreter/expansion/pattern-expansion.ts
++++ b/packages/just-bash/src/interpreter/expansion/pattern-expansion.ts
+@@ -124,6 +124,9 @@ async function executeCommandSubstitutionFromString(
+   const savedCwd = ctx.state.cwd;
+   const savedSuppressVerbose = ctx.state.suppressVerbose;
+   ctx.state.suppressVerbose = true;
++  // The substitution's fd 1 is the capture; its fd 2 is the shell's.
++  const savedStderrJoinsStdout = ctx.state.stderrJoinsStdout;
++  ctx.state.stderrJoinsStdout = false;
+ 
+   try {
+     const result = await ctx.executeScript(ast);
+@@ -133,6 +136,7 @@ async function executeCommandSubstitutionFromString(
+     ctx.state.arrays = savedArrays;
+     ctx.state.cwd = savedCwd;
+     ctx.state.suppressVerbose = savedSuppressVerbose;
++    ctx.state.stderrJoinsStdout = savedStderrJoinsStdout;
+     recordSubstitutionExit(ctx.state, exitCode);
+     if (result.stderr) {
+       ctx.state.expansionStderr =
+@@ -146,6 +150,7 @@ async function executeCommandSubstitutionFromString(
+     ctx.state.cwd = savedCwd;
+     ctx.state.bashPid = savedBashPid;
+     ctx.state.suppressVerbose = savedSuppressVerbose;
++    ctx.state.stderrJoinsStdout = savedStderrJoinsStdout;
+     if (error instanceof ExecutionLimitError) {
+       throw error;
+     }
+diff --git a/packages/just-bash/src/interpreter/functions.ts b/packages/just-bash/src/interpreter/functions.ts
+index 5738c62..35c8807 100644
+--- a/packages/just-bash/src/interpreter/functions.ts
++++ b/packages/just-bash/src/interpreter/functions.ts
+@@ -21,6 +21,7 @@ import {
+   preparedRedirectionError,
+   routeControlFlowError,
+   SIMPLE_REDIRECTION_POLICY,
++  withStderrJoinFor,
+ } from "./redirections.js";
+ import type { InterpreterContext } from "./types.js";
+ 
+@@ -199,11 +200,14 @@ export async function callFunction(
+     // not "read the enclosing shell's stdin".
+     const stdinOwned =
+       stdinRedirected || prepared.stdin !== undefined || stdin !== "";
+-    const execResult = await ctx.executeCommand(
+-      func.body,
+-      effectiveStdin,
+-      stdinOwned,
+-      ownedStdinClosed(prepared, stdin, stdinClosed),
++    const ready = prepared;
++    const execResult = await withStderrJoinFor(ctx, ready.outputRoutes, () =>
++      ctx.executeCommand(
++        func.body,
++        effectiveStdin,
++        stdinOwned,
++        ownedStdinClosed(ready, stdin, stdinClosed),
++      ),
+     );
+     // Apply output redirections from the function definition using pre-expanded targets
+     // e.g., fun() { echo hi; } 1>&2 should redirect output to stderr when called
+diff --git a/packages/just-bash/src/interpreter/interpreter.ts b/packages/just-bash/src/interpreter/interpreter.ts
+index 12e6257..7932f2d 100644
+--- a/packages/just-bash/src/interpreter/interpreter.ts
++++ b/packages/just-bash/src/interpreter/interpreter.ts
+@@ -26,6 +26,7 @@ import {
+   decodedTextFromResult,
+   latin1FromBytes,
+   stdoutAsBytes,
++  utf8ByteLength,
+ } from "../encoding.js";
+ import { ExecutionOutputAccumulator } from "../execution-output.js";
+ import type { ExecutionScope } from "../execution-scope.js";
+@@ -143,6 +144,7 @@ import {
+   type RedirectionTransaction,
+   SIMPLE_REDIRECTION_POLICY,
+   withPreparedRedirections,
++  withStderrJoinFor,
+ } from "./redirections.js";
+ import { processAssignments } from "./simple-command-assignments.js";
+ import {
+@@ -546,7 +548,29 @@ export class Interpreter {
+         // before concatenating, so a statement that joins text-shaped and
+         // byte-shaped pipelines with && / || does not interleave raw byte and
+         // Unicode chunks (which would defeat the output-boundary UTF-8 decode).
+-        statementOutput.appendResult(result, decodedTextFromResult(result));
++        if (this.ctx.state.stderrJoinsStdout && result.stderr) {
++          // fd 2 is fd 1 here: the pipeline's stderr goes after its stdout,
++          // before the next pipeline writes.
++          const accounted = result.internalOutputAccounting;
++          statementOutput.appendResult(
++            {
++              ...result,
++              stderr: "",
++              internalOutputAccounting: {
++                stdout: accounted?.stdout ?? 0,
++                stderr: 0,
++              },
++            },
++            decodedTextFromResult(result),
++          );
++          statementOutput.append(
++            "stdout",
++            result.stderr,
++            Math.min(accounted?.stderr ?? 0, utf8ByteLength(result.stderr)),
++          );
++        } else {
++          statementOutput.appendResult(result, decodedTextFromResult(result));
++        }
+         exitCode = result.exitCode;
+         lastExecutedIndex = i;
+         lastPipelineNegated = pipeline.negated;
+@@ -1075,18 +1099,23 @@ export class Interpreter {
+         offer: pipeOutputOffer,
+         handoff: stdinHandoff,
+       };
+-      cmdResult = await this.runCommand(
+-        commandName,
+-        args,
+-        quotedArgs,
+-        stdin,
+-        false,
+-        false,
+-        stdinSourceFd,
+-        stdinRedirected,
+-        directStdinProvided,
+-        preparedRedirections.stdinUnavailable,
+-        stdinConnected,
++      cmdResult = await withStderrJoinFor(
++        this.ctx,
++        preparedRedirections.outputRoutes,
++        () =>
++          this.runCommand(
++            commandName,
++            args,
++            quotedArgs,
++            stdin,
++            false,
++            false,
++            stdinSourceFd,
++            stdinRedirected,
++            directStdinProvided,
++            preparedRedirections.stdinUnavailable,
++            stdinConnected,
++          ),
+       );
+     } catch (error) {
+       // For break/continue, we still need to apply redirections before propagating
+diff --git a/packages/just-bash/src/interpreter/pipeline-execution.ts b/packages/just-bash/src/interpreter/pipeline-execution.ts
+index 1734bab..2fa1ec8 100644
+--- a/packages/just-bash/src/interpreter/pipeline-execution.ts
++++ b/packages/just-bash/src/interpreter/pipeline-execution.ts
+@@ -80,6 +80,10 @@ export async function executePipeline(
+   // stages so the pipeline can hand it back afterwards.
+   let sharedStdin = ctx.state.groupStdin;
+   let sharedStdinSourceFd = ctx.state.groupStdinSourceFd;
++  // A stage before the last writes its stdout into the pipe, so its fd 2
++  // joins that only through `|&`; the last stage writes where the pipeline
++  // does.
++  const scopeJoinsStderr = ctx.state.stderrJoinsStdout;
+ 
+   // Stages that returned while still writing, by index. Each is settled once
+   // the last stage has finished, for its exit status and stderr.
+@@ -131,6 +135,9 @@ export async function executePipeline(
+       ctx.state.pipeOutputOffer = offersHandoff;
+       ctx.state.pendingStdinHandoff = pendingHandoff;
+       pendingHandoff = undefined;
++      ctx.state.stderrJoinsStdout = isLast
++        ? scopeJoinsStderr
++        : (node.pipeStderr?.[i] ?? false);
+       // Every stage after the first owns its fd 0: the previous stage's
+       // stdout is its stdin even when that output is empty, the same way a
+       // redirection from an empty file is. Passing the bytes alone loses
+@@ -173,6 +180,7 @@ export async function executePipeline(
+     } finally {
+       ctx.state.pipeOutputOffer = false;
+       ctx.state.pendingStdinHandoff = undefined;
++      ctx.state.stderrJoinsStdout = scopeJoinsStderr;
+       if (isMultiCommandPipeline) {
+         // The first stage held the shell's stdin, so whatever it consumed
+         // (a `read` builtin advances the position, `true` does not) is now
+diff --git a/packages/just-bash/src/interpreter/process-substitution.ts b/packages/just-bash/src/interpreter/process-substitution.ts
+index 9d49469..c2956b2 100644
+--- a/packages/just-bash/src/interpreter/process-substitution.ts
++++ b/packages/just-bash/src/interpreter/process-substitution.ts
+@@ -272,6 +272,7 @@ async function runBody(
+   const savedBashPid = ctx.state.bashPid;
+   const savedSuppressVerbose = ctx.state.suppressVerbose;
+   const savedGroupStdin = ctx.state.groupStdin;
++  const savedStderrJoinsStdout = ctx.state.stderrJoinsStdout;
+   const savedExitCode = ctx.state.lastExitCode;
+   const savedExitCodeVar = ctx.state.env.get("?");
+   const savedSubstitutionExitCode = ctx.state.lastSubstitutionExitCode;
+@@ -280,6 +281,8 @@ async function runBody(
+   ctx.state.bashPid = ctx.state.nextVirtualPid++;
+   ctx.state.suppressVerbose = true;
+   if (stdin !== undefined) ctx.state.groupStdin = stdin;
++  // The body's fd 1 is its pipe; its fd 2 is the shell's.
++  ctx.state.stderrJoinsStdout = false;
+ 
+   let result: ExecResult;
+   try {
+@@ -305,6 +308,7 @@ async function runBody(
+     ctx.state.bashPid = savedBashPid;
+     ctx.state.suppressVerbose = savedSuppressVerbose;
+     ctx.state.groupStdin = savedGroupStdin;
++    ctx.state.stderrJoinsStdout = savedStderrJoinsStdout;
+     // The body's status is never the shell's `$?` (bash forks it away), and
+     // a substitution inside it must not become the enclosing command's status
+     // either — `x=<(echo $(false))` is still 0.
+diff --git a/packages/just-bash/src/interpreter/redirections.stderr-joins-stdout.test.ts b/packages/just-bash/src/interpreter/redirections.stderr-joins-stdout.test.ts
+new file mode 100644
+index 0000000..3a92d89
+--- /dev/null
++++ b/packages/just-bash/src/interpreter/redirections.stderr-joins-stdout.test.ts
+@@ -0,0 +1,101 @@
++import { describe, expect, it } from "vitest";
++import { Bash } from "../Bash.js";
++import type { Command } from "../types.js";
++
++/**
++ * Says on stderr whether the shell told it that its fd 2 is its fd 1, so
++ * the answer shows whatever its stdout is sent to.
++ */
++const probe: Command = {
++  name: "probe",
++  trusted: true,
++  async execute(_args, ctx) {
++    return {
++      stdout: "",
++      stderr: `joined=${ctx.stderrJoinsStdout === true}\n`,
++      exitCode: 0,
++    };
++  },
++};
++
++describe("a statement's stderr joined onto its stdout", () => {
++  it.each([
++    ["{ echo one; echo two >&2; echo three; } 2>&1", "one\ntwo\nthree\n"],
++    ["( echo one; echo two >&2; echo three ) 2>&1", "one\ntwo\nthree\n"],
++    ["{ echo one; echo two >&2; echo three; } &> /dev/stdout", "one\ntwo\nthree\n"],
++    ["{ echo one; echo two >&2; echo three; } 2>&1 | cat", "one\ntwo\nthree\n"],
++    ["{ echo one; echo two >&2; echo three; } |& cat", "one\ntwo\nthree\n"],
++    [
++      "f() { echo one; echo two >&2; echo three; }; f 2>&1",
++      "one\ntwo\nthree\n",
++    ],
++    [
++      "for i in 1 2; do echo o$i; echo e$i >&2; done 2>&1",
++      "o1\ne1\no2\ne2\n",
++    ],
++    [
++      "bash -c 'echo one; echo two >&2; echo three' 2>&1",
++      "one\ntwo\nthree\n",
++    ],
++    [
++      "{ { echo one; echo two >&2; }; echo three; } 2>&1",
++      "one\ntwo\nthree\n",
++    ],
++  ])("%s keeps write order", async (script, stdout) => {
++    const result = await new Bash().exec(script);
++    expect(result.stdout).toBe(stdout);
++    expect(result.stderr).toBe("");
++  });
++
++  it("writes both streams into one file in write order", async () => {
++    const bash = new Bash();
++    await bash.exec("{ echo one; echo two >&2; echo three; } > f 2>&1");
++    expect((await bash.exec("cat f")).stdout).toBe("one\ntwo\nthree\n");
++    await bash.exec("{ echo one; echo two >&2; echo three; } 2> g 1>&2");
++    expect((await bash.exec("cat g")).stdout).toBe("one\ntwo\nthree\n");
++  });
++
++  it("keeps the streams apart where nothing joins them", async () => {
++    const result = await new Bash().exec(
++      "{ echo one; echo two >&2; echo three; }; { echo four >&2; } 2>&1 >/dev/null",
++    );
++    expect(result.stdout).toBe("one\nthree\nfour\n");
++    expect(result.stderr).toBe("two\n");
++  });
++
++  it("keeps a substitution's stderr out of what it captures", async () => {
++    const result = await new Bash().exec(
++      'x=$(echo out; echo err >&2); echo "[$x]"',
++    );
++    expect(result.stdout).toBe("[out]\n");
++    expect(result.stderr).toBe("err\n");
++  });
++
++  it.each([
++    ["probe", false],
++    ["probe 2>&1", true],
++    ["probe &> /dev/stdout", true],
++    ["probe > f 2>&1", true],
++    ["probe 2>&1 > f", false],
++    ["probe 2>&1 >/dev/null", false],
++    ["probe >&2", true],
++    ["{ probe; } 2>&1", true],
++    ["{ probe > f; } 2>&1", false],
++    ["{ probe >&2; } 2>&1", true],
++    ["probe 2>&1 | cat", true],
++    ["probe |& cat", true],
++    ["probe | cat", false],
++    ["{ probe | cat; } 2>&1", false],
++    ["{ cat | probe; } 2>&1", true],
++    ["x=$(probe 2>&1); echo \"$x\"", true],
++    ["{ x=$(probe); } 2>&1", false],
++    ["f() { probe; }; f 2>&1", true],
++    ["f() { probe; } 2>&1; f", true],
++    ["bash -c probe 2>&1", true],
++    ["exec 2>&1; probe", true],
++  ])("tells %s that its stderr joins stdout: %s", async (script, joined) => {
++    const bash = new Bash({ customCommands: [probe] });
++    const result = await bash.exec(`${script}; cat f 2>/dev/null; true`);
++    expect(`${result.stdout}${result.stderr}`).toBe(`joined=${joined}\n`);
++  });
++});
+diff --git a/packages/just-bash/src/interpreter/redirections.ts b/packages/just-bash/src/interpreter/redirections.ts
+index c735dec..9eafdd3 100644
+--- a/packages/just-bash/src/interpreter/redirections.ts
++++ b/packages/just-bash/src/interpreter/redirections.ts
+@@ -152,6 +152,50 @@ function descriptorSink(source: PreparedDupSource, fd: 1 | 2): RedirectSink {
+   return { kind: "invalid-output", fd };
+ }
+ 
++/**
++ * Whether fd 2 writes to fd 1's descriptor under these routes: one sink for
++ * both (`2>&1`, `&>`, `> f 2>&1`), or both on the caller's streams where
++ * the caller's own fd 2 is its fd 1 (`joined`, the enclosing scope's
++ * answer).
++ */
++export function routesJoinStderrToStdout(
++  routes: PreparedOutputRoutes,
++  joined: boolean,
++): boolean {
++  if (routes.stdout === routes.stderr) return true;
++  const callerStream = (sink: RedirectSink): number | undefined =>
++    sink.kind === "live-stdout"
++      ? 1
++      : sink.kind === "live-stderr"
++        ? joined
++          ? 1
++          : 2
++        : undefined;
++  const stdout = callerStream(routes.stdout);
++  return stdout !== undefined && stdout === callerStream(routes.stderr);
++}
++
++/**
++ * Run `run` with the scope's `stderrJoinsStdout` set for these routes, so
++ * statements and commands inside see where their fd 2 goes.
++ */
++export async function withStderrJoinFor<T>(
++  ctx: InterpreterContext,
++  routes: PreparedOutputRoutes,
++  run: () => Promise<T>,
++): Promise<T> {
++  const saved = ctx.state.stderrJoinsStdout;
++  ctx.state.stderrJoinsStdout = routesJoinStderrToStdout(
++    routes,
++    saved === true,
++  );
++  try {
++    return await run();
++  } finally {
++    ctx.state.stderrJoinsStdout = saved;
++  }
++}
++
+ export type PreparedRedirections = {
+   outputRoutes: PreparedOutputRoutes;
+   standardRoutes: Map<number, FdEntry>;
+@@ -1253,7 +1297,10 @@ export async function withPreparedRedirections(
+       ctx.state.groupStdinClosed = closesStdin(prepared);
+     }
+     try {
+-      const result = await run(prepared);
++      const ready = prepared;
++      const result = await withStderrJoinFor(ctx, ready.outputRoutes, () =>
++        run(ready),
++      );
+       return await applyRedirections(
+         ctx,
+         result,
+diff --git a/packages/just-bash/src/interpreter/types.ts b/packages/just-bash/src/interpreter/types.ts
+index 3187c60..7d75757 100644
+--- a/packages/just-bash/src/interpreter/types.ts
++++ b/packages/just-bash/src/interpreter/types.ts
+@@ -329,6 +329,14 @@ export interface IOState {
+    * whether fd 0 is connected gets the difference.
+    */
+   groupStdinClosed?: boolean;
++  /**
++   * The running scope's fd 2 is its fd 1's descriptor: an enclosing
++   * `2>&1`, `&>`, or `|&` put it there and nothing since moved either fd.
++   * Each statement in such a scope writes its stderr after its stdout to
++   * fd 1, so a scope's output keeps the order its statements wrote in, and
++   * a command is told through `stderrJoinsStdout`.
++   */
++  stderrJoinsStdout?: boolean;
+   /**
+    * Pipeline plumbing for handoffs, each set just before the step that takes
+    * it and cleared by that step: the pipeline offers a stage's stdout and
+diff --git a/packages/just-bash/src/types.ts b/packages/just-bash/src/types.ts
+index 87602c3..5bbd201 100644
+--- a/packages/just-bash/src/types.ts
++++ b/packages/just-bash/src/types.ts
+@@ -246,6 +246,13 @@ export interface RuntimeCommandContext {
+    * whole output.
+    */
+   offerPipeHandoff?: boolean;
++  /**
++   * True when this command's fd 2 is its fd 1's descriptor (`2>&1`, `&>`,
++   * `> f 2>&1`, `|&`, or an enclosing scope's own `2>&1`). A command that
++   * runs a program can then give it one stream for both, so what it writes
++   * to each keeps its order, and return it all as `stdout`.
++   */
++  stderrJoinsStdout?: boolean;
+   /**
+    * The token of the previous stage's `pipeHandoff`, for a command that sets
+    * `acceptsPipeHandoff`. When set, `stdin` is empty: the bytes are behind

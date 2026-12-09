@@ -36,6 +36,7 @@ export function createFfprobeCommand(
         // an ignored stdin is what makes those inputs fail fast rather than
         // block on a stream that will never arrive.
         ...(stdin ? { input: stdin } : { stdin: "ignore" }),
+        stderrToStdout: ctx.stderrJoinsStdout === true,
       },
     );
 

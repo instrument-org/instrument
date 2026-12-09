@@ -50,6 +50,7 @@ export function createFfmpegCommand(
           ...env,
         },
         ...(stdin ? { input: stdin } : { stdin: "ignore" }),
+        stderrToStdout: ctx.stderrJoinsStdout === true,
       },
     );
 

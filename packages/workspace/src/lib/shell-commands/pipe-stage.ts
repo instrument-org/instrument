@@ -98,6 +98,8 @@ export interface StageOptions {
   stdinFd?: number;
   /** The environment is `env` alone, with nothing of the app's own. */
   ownEnvOnly?: true;
+  /** Give the program one pipe for fd 1 and fd 2, as `execShim`'s option. */
+  stderrToStdout?: boolean;
   unsandboxed?: true;
   windowsVerbatimArguments?: boolean;
 }
@@ -273,6 +275,7 @@ export function startPipeStage(
       options.scriptChannel,
       {
         cwd: options.cwd,
+        stderrToStdout: options.stderrToStdout,
         windowsVerbatimArguments: options.windowsVerbatimArguments,
       },
     );
@@ -492,7 +495,10 @@ export function stdinFor(stdin: ByteString): StageStdin {
  * shell settles the handoff.
  */
 export async function runNative(
-  ctx: Pick<CommandContext, "offerPipeHandoff" | "signal" | "stdinHandoff">,
+  ctx: Pick<
+    CommandContext,
+    "offerPipeHandoff" | "signal" | "stdinHandoff" | "stderrJoinsStdout"
+  >,
   file: string,
   args: string[],
   options: Omit<StageOptions, "input" | "offerHandoff" | "stdinHandoff"> &
@@ -514,6 +520,7 @@ export async function runNative(
     const result = await execShim(file, args, {
       ...shimOptions,
       ...(maxBuffer ? { maxBuffer } : {}),
+      stderrToStdout: ctx.stderrJoinsStdout === true,
     });
     return report({ ...result, isMaxBuffer: result.isMaxBuffer === true });
   }
@@ -522,6 +529,7 @@ export async function runNative(
     input: "input" in options ? options.input : undefined,
     maxStdout: options.maxBuffer?.stdout ?? options.maxStdout,
     offerHandoff: ctx.offerPipeHandoff === true && pipeHandoffsSupported(),
+    stderrToStdout: ctx.stderrJoinsStdout === true,
     stdinHandoff: ctx.stdinHandoff,
   });
   if (!("token" in stage)) {

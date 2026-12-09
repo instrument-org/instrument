@@ -135,6 +135,10 @@
     {
       "name": "file ids",
       "diff": "file-ids-3.6.1.diff"
+    },
+    {
+      "name": "stderr joins stdout",
+      "diff": "stderr-joins-stdout-3.6.1.diff"
     }
   ]
 }

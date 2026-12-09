@@ -12,6 +12,7 @@ import {
   requestText,
   settle as settleIn,
   stepsOf,
+  takeWaiting,
 } from "./guide-progress";
 
 const CHAT = "2026-12-08-pricing-comparison" as ChatId;
@@ -428,4 +429,21 @@ it("keeps a step a page names __proto__ as any other", () => {
   expect(JSON.stringify(progress)).toContain(
     '"__proto__":{"chat":"c","request"',
   );
+});
+
+describe("clearing a guide", () => {
+  it("takes out only the requests still waiting unsent in a box", () => {
+    const progress = asked(
+      [{ step: "plans" }, one],
+      [{ step: "table" }, { draft: "b", quote: TABLE }],
+    );
+    const drafts = [
+      draft("a", requestText(COMPARE, "Find each plan's price.")),
+      sent("b", requestText(TABLE, "Make the table.")),
+    ];
+
+    expect(takeWaiting(progress, drafts)).toEqual([one]);
+    expect(requestIn(progress, "a")).toBeUndefined();
+    expect(requestIn(progress, "b")).toMatchObject({ draft: "b" });
+  });
 });

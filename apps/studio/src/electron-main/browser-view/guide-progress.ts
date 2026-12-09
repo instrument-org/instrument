@@ -337,6 +337,27 @@ export function placeFor(
   };
 }
 
+/**
+ * The requests of a guide still waiting in a box, unsent, which clearing
+ * its progress takes out of their boxes. Each is forgotten from
+ * `progress` in place, so what is left is the progress an undo puts back.
+ */
+export function takeWaiting(
+  progress: GuideProgress,
+  drafts: readonly Draft[],
+): GuideRequest[] {
+  const taken: GuideRequest[] = [];
+  for (const { kept } of keptIn(progress)) {
+    const { request } = kept;
+    const draft = request && drafts.find((each) => each.id === request.draft);
+    if (request && draft && isWaitingIn(draft, request)) {
+      taken.push(request);
+      delete kept.request;
+    }
+  }
+  return taken;
+}
+
 /** The request a guide keeps for a draft, when it keeps one. */
 export function requestIn(
   progress: GuideProgress,

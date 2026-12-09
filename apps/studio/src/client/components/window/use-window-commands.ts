@@ -134,6 +134,8 @@ export function useWindowCommands(
       waitingElsewhere: string[];
       words: string;
     }) => void;
+    /** A guide was started over: take its requests out of the boxes of these drafts. */
+    guideTakeOut: (drafts: string[]) => void;
     newTab: () => void;
     /** How many files a link from outside named past the most one link opens: said. */
     notOpened: (count: number) => void;
@@ -575,6 +577,8 @@ export function useWindowCommands(
               latest.current.guideStart(command);
             } else if (command.type === "guideOpen") {
               latest.current.guideOpen(command.tabId, command.url);
+            } else if (command.type === "guideTakeOut") {
+              latest.current.guideTakeOut(command.drafts);
             } else {
               answer(latest.current, command);
             }

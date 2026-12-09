@@ -12,6 +12,7 @@ import {
   requestText,
   settle,
   stepsOf,
+  takeWaiting,
 } from "./guide-progress";
 import { log } from "./log";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
@@ -31,6 +32,7 @@ import {
   guideCallOf,
   guideDeclaredIn,
   type GuideProgress,
+  type GuideRequest,
   type GuideStagedFile,
   type GuideSteps,
 } from "@/shared/guides";
@@ -77,7 +79,8 @@ interface GuideAsk {
  * of a chat beside the guide, a new chat's unless the ask names one, brings
  * that chat's tab up and puts the keyboard in its box, takes the guide's
  * request out of any other box it waits in, and answers the draft the
- * request is in; opens an address beside the guide.
+ * request is in; opens an address beside the guide; takes the guide's
+ * requests out of the boxes they wait in.
  */
 export interface GuideWindow {
   open(entry: BrowserEntry, guest: WebContents, url: string): void;
@@ -86,6 +89,8 @@ export interface GuideWindow {
     guest: WebContents,
     ask: GuideAsk,
   ): Promise<string>;
+  /** Empties the boxes of these drafts, each of which a request of the guide waits in. */
+  takeOut(guest: WebContents, drafts: readonly string[]): void;
   /** Where each of these chats stands, by chat. */
   statusOf(chats: readonly string[]): GuideSteps;
   /** Hears every change to where chats stand. */
@@ -133,6 +138,17 @@ export function serveGuides({
   const seen = new Set<string>();
   /** Who waits to hear the drafts change. */
   const onDrafts = new Set<() => void>();
+  /**
+   * What each guide's last reset cleared, by guide, for its undo, with when
+   * the store said the guide changed once it was cleared: a change since,
+   * from this computer or another, makes it no longer the one to put back.
+   * Kept in memory only, so an undo is this computer's, and lasts until the
+   * app quits.
+   */
+  const cleared = new Map<
+    string,
+    { changedAt: number | undefined; progress: GuideProgress }
+  >();
   let progress: Promise<SyncedStore> | undefined;
   const progressStore = () => {
     const device = guidesDevice;
@@ -198,6 +214,20 @@ export function serveGuides({
     }
     guide.guest.send(GUIDE_STEPS_CHANNEL, await stepsOfGuide(guide.id));
   };
+  /** Takes back the guide's files each request gave its draft, as a forgotten request's are. */
+  const takeBackFiles = async (requests: readonly GuideRequest[]) => {
+    for (const { draft, files = [] } of requests) {
+      for (const file of files) {
+        await drafts
+          .unstage({ ...file, draftId: draft })
+          .catch((error: unknown) => {
+            log.warn(
+              `guides: could not take a file back from a draft ${String(error)}`,
+            );
+          });
+      }
+    }
+  };
   const tellAll = () => {
     for (const guestId of open.keys()) {
       void tell(guestId).catch(() => {});
@@ -228,7 +258,7 @@ export function serveGuides({
       return;
     }
     const store = await progressStore();
-    const takenBack: DraftUnstageRequest[] = [];
+    const takenBack: GuideRequest[] = [];
     await store.exclusive(async () => {
       await store.caughtUp();
       for (const [id, value] of store.entries()) {
@@ -238,9 +268,7 @@ export function serveGuides({
           continue;
         }
         await store.apply([{ key: id, t: "set", value: kept }]);
-        for (const { draft, files = [] } of settled.emptied) {
-          takenBack.push(...files.map((file) => ({ ...file, draftId: draft })));
-        }
+        takenBack.push(...settled.emptied);
         for (const { chat, choice, step } of settled.sent) {
           log.info(
             `guide step sent guide=${id} step=${step} choice=${choice ?? ""} chat=${chat}`,
@@ -248,13 +276,7 @@ export function serveGuides({
         }
       }
     });
-    for (const file of takenBack) {
-      await drafts.unstage(file).catch((error: unknown) => {
-        log.warn(
-          `guides: could not take a file back from a draft ${String(error)}`,
-        );
-      });
-    }
+    await takeBackFiles(takenBack);
   };
   /** The draft once it opens with `quote`, or undefined when it has not within the wait. */
   const writtenUnder = (id: string, quote: string) =>
@@ -361,8 +383,61 @@ export function serveGuides({
     if (call.op === "steps") {
       return stepsOfGuide(guide.id);
     }
+    if (call.op === "changedAt") {
+      return (await progressStore()).changedAt(guide.id)?.getTime() ?? null;
+    }
     if (!byPerson && !byAgent) {
       return null;
+    }
+    if (call.op === "reset") {
+      const store = await progressStore();
+      const taken = await store.exclusive(async () => {
+        await store.caughtUp();
+        if (store.get(guide.id) === undefined) {
+          return [];
+        }
+        const kept = progressFrom(store.get(guide.id));
+        const waiting = takeWaiting(kept, written ?? []);
+        await store.apply([{ key: guide.id, t: "del" }]);
+        cleared.set(guide.id, {
+          changedAt: store.changedAt(guide.id)?.getTime(),
+          progress: kept,
+        });
+        return waiting;
+      });
+      // Out of the boxes as a request written into another box is, with
+      // the files the guide gave their drafts.
+      if (taken.length > 0) {
+        windows.takeOut(
+          guest,
+          taken.map(({ draft }) => draft),
+        );
+        await takeBackFiles(taken);
+      }
+      log.info(
+        `guide reset guide=${guide.id} takenOut=${taken.length} byAgent=${String(byAgent)}`,
+      );
+      return stepsOfGuide(guide.id);
+    }
+    if (call.op === "restore") {
+      const undo = cleared.get(guide.id);
+      if (!undo) {
+        return null;
+      }
+      cleared.delete(guide.id);
+      const store = await progressStore();
+      const isRestored = await store.exclusive(async () => {
+        await store.caughtUp();
+        if (store.changedAt(guide.id)?.getTime() !== undo.changedAt) {
+          return false;
+        }
+        await store.apply([{ key: guide.id, t: "set", value: undo.progress }]);
+        return true;
+      });
+      log.info(
+        `guide restored guide=${guide.id} restored=${String(isRestored)} byAgent=${String(byAgent)}`,
+      );
+      return isRestored ? stepsOfGuide(guide.id) : null;
     }
     if (call.op === "check") {
       await change(guide.id, (kept) => {

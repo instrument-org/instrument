@@ -33,6 +33,7 @@ describe("guideDeclaredIn", () => {
 describe("guideCallOf", () => {
   it.each([
     ["a read of the steps", { op: "steps", step: 4 }, { op: "steps" }],
+    ["a reset", { op: "reset", step: "plans" }, { op: "reset" }],
     [
       "a tick",
       { done: false, op: "check", step: "plans" },

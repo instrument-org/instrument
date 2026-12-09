@@ -21,9 +21,12 @@ The page guest preload (`page-editor-guest/guide.ts`) asks main at document star
 - `start(step, words, { choice, continues, title })` writes `words` into a chat's box as a request for the person to send: a new chat's, in a tab beside the guide, or with `continues` the box of the chat that step was sent to. `title` is the step's name as the page shows it ("Step 2 · Make the comparison"), and `choice` names one of several requests a step offers. Answers the step as `steps()` gives it, or null when the call was refused.
 - `check(step, done)` marks a step the person does themselves.
 - `steps()` and `on("steps", fn)` give each step's `{ chat?, status, sentOrder?, choices? }`: `not-started`, `unsent` (its request is in the box and not sent), `working`, `waiting` (on the person), `done`, or `stopped`. `choices` has the same `{ chat?, status, sentOrder? }` for each choice the step was started with, and the step itself then stands where the furthest along of them does. `sentOrder` counts the guide's sent requests from 1, so a page can tell which choice of a step was sent last, and whether a later step was sent before or after it. A page written before `unsent` draws it as it draws a status it does not know.
+- `reset()` starts the guide over: it clears every step's progress and answers the steps, all `not-started` ([Starting over](#starting-over)).
+- `restore()` puts back what the last `reset()` cleared, answering the steps, or null when there is nothing to put back.
+- `changedAt()` answers when the guide's progress last changed on any computer, in milliseconds since the epoch, or null before it ever did, so a page can say when it was last used.
 - `id` is the guide's id.
 
-Every call goes to main over `guide:call` (`electron-main/browser-view/page-guides.ts`), which reads it through `guideCallOf` and decides it. Nothing a guide does is sent without the person, so a guide asks for no permission. Writing a request or marking a step takes a press of the person's in the page within the two seconds before it, so a page can do nothing on load, or a chat at work in the guide's tab (`chatWorkingIn`), so the agent that wrote a guide can try it. Reading the steps needs neither.
+Every call goes to main over `guide:call` (`electron-main/browser-view/page-guides.ts`), which reads it through `guideCallOf` and decides it. Nothing a guide does is sent without the person, so a guide asks for no permission. Writing a request, marking a step, starting over or undoing it takes a press of the person's in the page within the two seconds before it, so a page can do nothing on load, or a chat at work in the guide's tab (`chatWorkingIn`), so the agent that wrote a guide can try it. Reading the steps needs neither.
 
 A link in a guide is an ordinary link: main keeps the guide in its tab (`keepInItsTab`) and opens the web page or file beside it.
 
@@ -61,6 +64,14 @@ A draft is still a step's request while it opens with the request's quote and ha
 - `check` sets `checked`, which reads `done`.
 
 Known: a choice reads `done` as soon as a later choice of the step is sent into the same chat, while the chat may still be working on it. Main knows the chat a request went to and not which of its queued messages the chat is on.
+
+## Starting over
+
+`reset` deletes the guide's value from the `guides` store, through the store's own write, so the clear reaches every computer. The chats its steps went to stay as they are, and the next press of a step's button starts a new chat. A request of the guide still waiting unsent in a box is taken out of it (`takeWaiting`, then the window's `guideTakeOut` command), as one written into another box is, and the files the guide gave that draft are taken back, as a forgotten request's are ([Files](#files)).
+
+Main keeps what it cleared in memory for an undo, one per guide, with when the store said the guide changed once it was cleared (`changedAt`). `restore` writes it back only while that is still the guide's latest change: a step pressed since, here or on another computer, or a quit, leaves nothing to put back. What it puts back is the progress without the requests it took out of their boxes, which stay out.
+
+`changedAt` is read from the store (`SyncedStore.changedAt`, the newest record of the guide's key on any device), so it needs no stored field: any write to the guide's value moves it, a step's request kept, sent or forgotten, a tick, or a reset.
 
 ## Files
 

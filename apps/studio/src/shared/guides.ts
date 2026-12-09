@@ -32,6 +32,12 @@ export type GuideCall =
       words: string;
     }
   | { done: boolean; op: "check"; step: string }
+  /** Clears every step's progress, kept on this computer for `restore`. */
+  | { op: "reset" }
+  /** Puts back what the guide's last `reset` cleared, while nothing changed since. */
+  | { op: "restore" }
+  /** When the guide's progress last changed, on any computer. */
+  | { op: "changedAt" }
   | { op: "steps" };
 
 /** The longest name a page may give a step or a choice. */
@@ -51,8 +57,13 @@ export function guideCallOf(value: unknown): GuideCall | null {
   if (typeof value !== "object" || value === null || !("op" in value)) {
     return null;
   }
-  if (value.op === "steps") {
-    return { op: "steps" };
+  if (
+    value.op === "steps" ||
+    value.op === "reset" ||
+    value.op === "restore" ||
+    value.op === "changedAt"
+  ) {
+    return { op: value.op };
   }
   if (!("step" in value) || !isName(value.step)) {
     return null;

@@ -45,6 +45,7 @@ function Commands({
       newChatFromLink: vi.fn(),
       guideOpen: vi.fn(),
       guideStart: vi.fn(),
+      guideTakeOut: vi.fn(),
       notOpened: vi.fn(),
       pageNotOpened: vi.fn(),
       linkNotOpened: vi.fn(),

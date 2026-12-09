@@ -13,7 +13,8 @@ import { contextBridge, ipcRenderer } from "electron";
  * asked of main before the page's first script, so the guide's own script
  * finds it there. Main reads the declaration from the file on disk and
  * decides every call. `start` writes a step's request into the box of a
- * chat beside the guide, for the person to send.
+ * chat beside the guide, for the person to send; `reset` clears every
+ * step's progress, and `restore` puts it back.
  */
 export function offerGuide() {
   if (location.protocol !== "file:") {
@@ -39,6 +40,7 @@ export function offerGuide() {
     ipcRenderer.invoke(GUIDE_CALL_CHANNEL, request);
   contextBridge.exposeInMainWorld("instrument", {
     guide: {
+      changedAt: () => call({ op: "changedAt" }),
       check: (step: string, done: boolean) =>
         call({ done: done !== false, op: "check", step: String(step) }),
       id: guide.id,
@@ -51,6 +53,8 @@ export function offerGuide() {
           listeners.delete(listener);
         };
       },
+      reset: () => call({ op: "reset" }),
+      restore: () => call({ op: "restore" }),
       start: (
         step: string,
         words: string,

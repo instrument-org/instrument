@@ -68,6 +68,12 @@ export const guideWindow: GuideWindow = {
       });
     });
   },
+  takeOut(guest, drafts) {
+    commandWindow(windowOf(guest), {
+      drafts: [...drafts],
+      type: "guideTakeOut",
+    });
+  },
   statusOf(chats) {
     const steps: GuideSteps = {};
     for (const chat of chats) {

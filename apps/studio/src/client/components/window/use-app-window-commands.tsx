@@ -292,6 +292,7 @@ export function useAppWindowCommands({
       newChatFromLink: draftFromLink,
       guideOpen: guides.guideOpen,
       guideStart: guides.guideStart,
+      guideTakeOut: guides.guideTakeOut,
       // A group a link or files from outside the app bring up settles in and
       // its row washes as it comes up (`GroupView`); links in a row only
       // wash, and one into the group on screen washes its row and the tab it

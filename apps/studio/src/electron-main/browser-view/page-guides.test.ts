@@ -9,6 +9,9 @@ import {
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { type BrowserEntry } from "./entry";
+import { ipcMain, type IpcMainInvokeEvent } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestText } from "./guide-progress";
@@ -76,6 +79,7 @@ function serve() {
       open: () => {},
       start: () => Promise.reject(new Error("not started here")),
       statusOf: () => ({}),
+      takeOut: () => {},
       watch: () => {},
     },
   });
@@ -134,5 +138,142 @@ describe("the guides at a change to the drafts", () => {
         steps: { plans: { chat: CHAT } },
       });
     });
+  });
+});
+
+describe("starting a guide over", () => {
+  const GUIDE = "pricing-comparison";
+  const store = (device = DEVICE) =>
+    openSyncedStore({ device, devicesDir: devicesDir(), domain: "guides" });
+
+  /**
+   * Serves a guide open in a tab, pressed by the person `pressedMsAgo`
+   * before each call, and answers a call from its page.
+   */
+  function servePage({ pressedMsAgo = 0 } = {}) {
+    const file = path.join(workspace.dir, "guide.html");
+    fs.writeFileSync(
+      file,
+      `<title>Compare pricing</title><script type="application/json" id="instrument-page">{"kind":"guide","id":"${GUIDE}"}</script>`,
+    );
+    const mainFrame = {};
+    const guest = {
+      getURL: () => pathToFileURL(file).href,
+      id: 7,
+      isDestroyed: () => false,
+      mainFrame,
+      on: vi.fn(),
+      once: vi.fn(),
+      send: vi.fn(),
+    };
+    let listener: ((snapshot: DraftsSnapshot) => void) | undefined;
+    const takeOut = vi.fn();
+    const unstage = vi.fn(() => Promise.resolve(true));
+    vi.mocked(ipcMain.handle).mockClear();
+    serveGuides({
+      drafts: {
+        stage: () => Promise.reject(new Error("not staged here")),
+        unstage,
+        watch: (each) => {
+          listener = each;
+        },
+      },
+      entryOf: () => ({ targetId: "tab" }) as unknown as BrowserEntry,
+      personUsedAt: () => Date.now() - pressedMsAgo,
+      windows: {
+        open: () => {},
+        start: () => Promise.reject(new Error("not started here")),
+        statusOf: () => ({}),
+        takeOut,
+        watch: () => {},
+      },
+    });
+    const handler = vi.mocked(ipcMain.handle).mock.calls[0]?.[1];
+    const call = (op: string, more: object = {}): Promise<unknown> =>
+      Promise.resolve(
+        handler?.(
+          {
+            sender: guest,
+            senderFrame: mainFrame,
+          } as unknown as IpcMainInvokeEvent,
+          { op, ...more },
+        ),
+      );
+    const change = (drafts: Draft[]) => listener?.({ acks: {}, drafts });
+    return { call, change, takeOut, unstage };
+  }
+
+  const kept = {
+    steps: {
+      plans: { chat: CHAT, sentOrder: 1 },
+      table: {
+        request: {
+          digest: "d",
+          draft: "d2",
+          files: [{ name: "plans.csv", sha256: "abc" }],
+          quote: "Compare pricing · Step 2 · Make the comparison",
+        },
+      },
+    },
+  } satisfies GuideProgress;
+  const waiting: Draft = {
+    createdAt: 1,
+    id: "d2",
+    updatedAt: 1,
+    words: requestText(kept.steps.table.request.quote, "Make the table."),
+  };
+
+  it("clears every step and takes a waiting request out of its box, and an undo puts the steps back", async () => {
+    await (await store()).apply([{ key: GUIDE, t: "set", value: kept }]);
+    const page = servePage();
+    page.change([waiting]);
+
+    expect(await page.call("reset")).toEqual({});
+    expect((await store()).get(GUIDE)).toBeUndefined();
+    expect(page.takeOut).toHaveBeenCalledWith(expect.anything(), ["d2"]);
+    expect(page.unstage).toHaveBeenCalledWith({
+      draftId: "d2",
+      name: "plans.csv",
+      sha256: "abc",
+    });
+
+    expect(await page.call("restore")).toMatchObject({
+      plans: { chat: CHAT, status: "working" },
+    });
+    expect((await store()).get(GUIDE)).toEqual({
+      steps: { plans: kept.steps.plans, table: {} },
+    });
+    expect(await page.call("restore")).toBeNull();
+  });
+
+  it("puts nothing back once another computer changed the guide after it was cleared", async () => {
+    await (await store()).apply([{ key: GUIDE, t: "set", value: kept }]);
+    const page = servePage();
+    await page.call("reset");
+    const progress = { steps: { plans: { checked: true } } };
+    await (
+      await store("dev_BBBBBBBB" as DeviceId)
+    ).apply([{ key: GUIDE, t: "set", value: progress }]);
+
+    expect(await page.call("restore")).toBeNull();
+    expect((await store()).get(GUIDE)).toEqual(progress);
+  });
+
+  it("clears nothing without a press of the person's", async () => {
+    await (await store()).apply([{ key: GUIDE, t: "set", value: kept }]);
+    const page = servePage({ pressedMsAgo: 5000 });
+
+    expect(await page.call("reset")).toBeNull();
+    expect((await store()).get(GUIDE)).toEqual(kept);
+  });
+
+  it("answers when the guide's progress last changed", async () => {
+    const page = servePage();
+    expect(await page.call("changedAt")).toBeNull();
+    await page.call("check", { done: true, step: "plans" });
+
+    expect(await page.call("changedAt")).toBe(
+      (await store()).changedAt(GUIDE)?.getTime(),
+    );
   });
 });

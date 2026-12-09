@@ -262,6 +262,11 @@ export function useGuideCommands({
         openPage(address.href, { from });
       }
     },
+    guideTakeOut: (drafts: string[]) => {
+      for (const draft of drafts) {
+        takeOut(draft);
+      }
+    },
     guideStart: ({
       chat,
       draft,

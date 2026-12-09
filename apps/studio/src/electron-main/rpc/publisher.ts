@@ -323,6 +323,8 @@ export type WindowCommand =
     }
   /** A link in a guide in a tab here (`tabId`) was followed: open its address beside the guide. */
   | { tabId: string; type: "guideOpen"; url: string }
+  /** A guide was started over: take its requests out of the boxes of these drafts. */
+  | { drafts: string[]; type: "guideTakeOut" }
   | { index: number; type: "selectTab" }
   | { index: number; type: "selectGroup" }
   /** An extension's shortcut for its button: press it, as a click does. */

@@ -60,7 +60,8 @@ import {
   writeAppGuide,
   writeAppSetup,
 } from "../apps/store";
-import { checkAppIcon, setAppIcon } from "../apps/icon";
+import { checkAppIcon, findAppIcon, setAppIcon } from "../apps/icon";
+import { appSiteFor } from "../apps/site";
 import { mcpSignInSupport, packageExists } from "../apps/preflight";
 import { entrySignsInDirectly } from "../apps/update-connection";
 import { catalogKeyPlacement, catalogWayIn, parseAuths } from "../apps/way-in";
@@ -414,6 +415,7 @@ async function runGuide(slug: string, text: string | undefined, role: Role) {
       );
     }
     await writeAppGuide(app.slug, written);
+    recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
     const stored = await readAppGuide(app.slug);
     if (stored !== null) {
       recordAppGuideHandOff({ app: app.slug, guide: stored });
@@ -461,6 +463,7 @@ async function runIcon(
     throw new Error(`${source} cannot be ${app.slug}'s icon: ${checked.error}`);
   }
   await setAppIcon(app.slug, bytes, checked.fileName);
+  recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
   await appChanged(app.slug);
   return ok(
     `${app.slug} is drawn with ${source} now, everywhere it appears.\n`,
@@ -474,6 +477,7 @@ async function runRename(slug: string, name: string) {
       ? new CapabilityFailure(error.message, "refused")
       : error;
   });
+  recordSetupTouch({ existedBefore: true, kind: "app", name: named });
   await appChanged(app.slug);
   return ok(`${app.slug} is ${named} wherever it appears now.\n`);
 }
@@ -515,6 +519,7 @@ async function runAccount(
   }
   if (clear) {
     await nameAppAccount(app.slug, undefined);
+    recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
     await appChanged(app.slug);
     return ok(`${app.slug} no longer names an account.\n`);
   }
@@ -532,6 +537,7 @@ async function runAccount(
         : error;
     },
   );
+  recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
   await appChanged(app.slug);
   const moved =
     manifest.type === "web" &&
@@ -859,9 +865,9 @@ async function runNew(input: z.output<typeof NewInput>) {
     );
   }
   const macApp = input.mac_app?.trim() ?? bundled?.bundleId;
-  if (macApp && !local && !command) {
+  if (macApp && web) {
     throw new Error(
-      "--mac-app goes with --local or --command: only a server or a program on this machine drives a Mac app.",
+      "--mac-app goes with --local, --command, or an --api or --mcp address on localhost: only one on this machine is a Mac app's.",
     );
   }
   const service = fromDirectory ? { service: fromDirectory.service } : {};
@@ -892,10 +898,17 @@ async function runNew(input: z.output<typeof NewInput>) {
             type: "mcp-local",
           }
         : mcp
-          ? { auth, ...service, type: "mcp", url: mcp }
+          ? {
+              auth,
+              ...(macApp ? { macApp } : {}),
+              ...service,
+              type: "mcp",
+              url: mcp,
+            }
           : {
               auth,
               ...(Object.keys(headers).length > 0 ? { headers } : {}),
+              ...(macApp ? { macApp } : {}),
               ...service,
               test: { path: test ?? "" },
               type: "api",
@@ -965,12 +978,32 @@ async function runNew(input: z.output<typeof NewInput>) {
                 : stored?.kind === "moved"
                   ? credentialMovedMessage({ noun: "key", ...stored })
                   : `Ask the user for the ${appKeySlots(manifest).length > 1 ? `${appKeySlots(manifest).length} keys, on one card,` : "key"} with ${TOOL_NAMES.connectApp}, then \`${APP_COMMAND.name} test ${slug}\` after the note.`;
+  const iconLine = (await drawnWithInitial(slug, manifest))
+    ? ` It has no site or Mac app to take an icon from, so it shows as its initial: ${
+        manifest.type === "api" || manifest.type === "mcp"
+          ? `when an app on this Mac serves it, add --mac-app <bundle id> to this line with --force; otherwise `
+          : ""
+      }give it one with \`${APP_COMMAND.name} icon ${slug} <file>\`, the service's own icon or a square SVG of its initial in its colors.`
+    : "";
   const another =
     siblings.length > 0
       ? ` It is another ${name} account beside ${siblings.map((app) => (app.manifest.account ? `${app.slug} (${app.manifest.account})` : app.slug)).join(", ")}, so it keeps the name ${name}${givenName === name ? "" : ` rather than "${givenName}"`}: its account is what tells them apart, named when the user has signed in.`
       : "";
   return ok(
-    `Wrote ${slug} (${named}): its setup, ${existing.isOk() && !reachChanged ? "keeping the guide it had" : "and its guide"}.${signedOut}${another}${!existing.isOk() && prompts.length > 0 ? ` The guide has ${prompts.length} prompts to answer before it connects: read it with \`${APP_COMMAND.name} guide ${slug}\`, then write the whole guide back with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, a few lines each from what you know about the service.` : ""} ${next}\n`,
+    `Wrote ${slug} (${named}): its setup, ${existing.isOk() && !reachChanged ? "keeping the guide it had" : "and its guide"}.${signedOut}${another}${!existing.isOk() && prompts.length > 0 ? ` The guide has ${prompts.length} prompts to answer before it connects: read it with \`${APP_COMMAND.name} guide ${slug}\`, then write the whole guide back with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, a few lines each from what you know about the service.` : ""}${iconLine} ${next}\n`,
+  );
+}
+
+/**
+ * Whether the app has nothing to draw it but its initial: no icon of its
+ * own, no Mac app, no directory entry and no site.
+ */
+async function drawnWithInitial(slug: AppSlug, manifest: AppManifest) {
+  return (
+    (manifest.type === "web" || manifest.macApp === undefined) &&
+    catalogEntryForApp(slug, manifest) === undefined &&
+    appSiteFor(slug, manifest) === undefined &&
+    (await findAppIcon(slug)) === undefined
   );
 }
 
@@ -1161,7 +1194,7 @@ const NewInput = z.object({
   }),
   mac_app: z.string().optional().meta({
     description:
-      "With --local, the bundle identifier of the Mac app it drives.",
+      "With --local or --command, the bundle identifier of the Mac app it drives; with an --api or --mcp address on localhost, of the Mac app serving it.",
   }),
   test: z.string().optional().meta({
     description: "An API app's cheap GET that proves the key.",
@@ -1208,7 +1241,8 @@ and the user has to allow it to run before it does. When it drives an
 app on this Mac, --mac-app takes that app's bundle identifier
 (\`plutil -extract CFBundleIdentifier raw /Applications/Drafts.app/Contents/Info.plist\`
 prints it), and the app is drawn
-with that app's icon. --service names the directory's entry the app is
+with that app's icon, as is an --api or --mcp app on localhost given the
+--mac-app of the app serving it. --service names the directory's entry the app is
 for, when its slug and address leave that open (one API serving several
 services). --web names a service worked on its own site in
 ${APP_NAME}'s browser, for one with no sign-in the card can open: the

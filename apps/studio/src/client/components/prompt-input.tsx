@@ -404,7 +404,7 @@ export const PromptInput = ({
   const [pickerOpen, setPickerOpen] = useState(false);
   // What the chat's note asked to run on a model picked from its Change model.
   const [afterNotePick, setAfterNotePick] = useState<{
-    then: (modelURI: AIGatewayModelURI.Type) => void;
+    onPick: (modelURI: AIGatewayModelURI.Type) => void;
   }>();
   // Whether the picker's close follows a pick, which takes the caret back to the words.
   const hasPicked = useRef(false);
@@ -659,7 +659,7 @@ export const PromptInput = ({
       ? note.render({
           nudge: noticeNudge,
           openModelPicker: (then) => {
-            setAfterNotePick(then && { then });
+            setAfterNotePick(then && { onPick: then });
             setPickerOpen(true);
           },
         })
@@ -1367,7 +1367,7 @@ export const PromptInput = ({
                       setAfterNotePick(undefined);
                       changeModel(uri);
                       if (afterNotePick && uri !== reached.uri) {
-                        afterNotePick.then(uri);
+                        afterNotePick.onPick(uri);
                       }
                     }}
                     open={pickerOpen}

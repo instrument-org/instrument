@@ -80,6 +80,7 @@ import {
   type Carry,
   endFromElsewhere,
   followNative,
+  followNativeNowhere,
   followRemote,
   releaseNative,
   setCarrier,
@@ -1000,13 +1001,13 @@ export function useSystemDrags() {
       altKey = event.altKey;
       // A link of this window's own still where its press slipped from is a
       // click, which letting go there gives back (`isOwnLinkSlip`), so
-      // nothing under it takes it.
+      // nothing under it takes it; it is still drawn at the pointer.
       if (isOwnLinkSlip(point)) {
-        if (held) {
-          unheard.stop();
-          held = undefined;
-          endFromElsewhere("native");
+        if (!held) {
+          held = begin(event);
         }
+        unheard.heard();
+        followNativeNowhere(held, point);
         event.stopPropagation();
         if (event.dataTransfer) {
           event.dataTransfer.dropEffect = "none";

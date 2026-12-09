@@ -209,13 +209,10 @@ export function useContentDrag(
 }
 
 /**
- * Where the pointer holds the picture of a link, from its top left corner:
- * outside it, so the picture rides below and right of the pointer and the
- * tabs, rows and line under the pointer stay in sight.
+ * Puts a link in the system's drag with a blank picture: over the window it
+ * rides as a chip with what letting go does under it, as a tab does
+ * (`DragLayer`), and past the window the pointer alone carries it.
  */
-const LINK_PICTURE_AT = { x: -10, y: -18 };
-
-/** Puts a link in the system's drag, under a picture of its name. */
 function startLinkDrag(event: DragEvent, link: { title: string; url: string }) {
   const transfer = event.dataTransfer;
   // A link inside something else that drags (a chip inside a row) is the
@@ -238,34 +235,26 @@ function startLinkDrag(event: DragEvent, link: { title: string; url: string }) {
   };
   window.addEventListener("dragover", followLink, { capture: true });
   window.addEventListener("dragleave", followLink, { capture: true });
-  const picture = linkPicture(link);
-  transfer.setDragImage(picture, LINK_PICTURE_AT.x, LINK_PICTURE_AT.y);
+  const picture = blankPicture();
+  transfer.setDragImage(picture, 0, 0);
   // The picture is taken as the drag starts, so it can go straight after.
   setTimeout(() => {
     picture.remove();
   }, 0);
 }
 
-/** A chip of a link's name, off screen, for the system to picture the drag by. */
-function linkPicture({ title, url }: { title: string; url: string }) {
-  const chip = document.createElement("div");
-  chip.textContent = title || url;
-  Object.assign(chip.style, {
-    background: "var(--popover)",
-    borderRadius: "10px",
-    color: "var(--foreground)",
-    font: "500 13px/32px var(--font-sans)",
+/** A transparent pixel, off screen, for the system to picture the drag by. */
+function blankPicture() {
+  const pixel = document.createElement("div");
+  Object.assign(pixel.style, {
+    height: "1px",
     left: "-1000px",
-    maxWidth: "256px",
-    overflow: "hidden",
-    padding: "0 12px",
     position: "fixed",
-    textOverflow: "ellipsis",
     top: "-1000px",
-    whiteSpace: "nowrap",
+    width: "1px",
   } satisfies Partial<CSSStyleDeclaration>);
-  document.body.append(chip);
-  return chip;
+  document.body.append(pixel);
+  return pixel;
 }
 
 /**

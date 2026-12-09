@@ -33,9 +33,6 @@ const NATIVE_LINE_GRAB_PX = { x: -14, y: -34 };
 /** Where what is held rides over a strip or list that stands still: below and right of the pointer, as a grab. */
 const BELOW_GRAB_PX = { x: -10, y: -18 };
 
-/** Where the line stands under this app's own picture of a link (`LINK_PICTURE_AT`), as a grab: under the picture's 32px chip. */
-const OWN_PICTURE_LINE_GRAB_PX = { x: -10, y: -54 };
-
 /** How wide a whole group's row is held, where no list says. */
 const ROW_WIDTH_PX = 240;
 
@@ -209,10 +206,12 @@ function AtPointer({
   // so it is never lost: everywhere but a strip, which stands it among its
   // tabs at the pointer itself, a whole group as all its tabs. Off the
   // window main shows its picture. The system's drag shows its own, so
-  // under it goes only the line.
+  // under it goes only the line; this window's own link shows none
+  // (`startLinkDrag`), so it rides here as a piece of the window does.
   const isShown =
     !drag.isOff && !(landing?.kind === "strip" && landing.line === undefined);
-  const isNative = drag.input === "native";
+  const isOwnLink = drag.input === "native" && ownLinkInAir() !== undefined;
+  const isNative = drag.input === "native" && !isOwnLink;
   const isDocked = isGroup && landing?.kind === "sidebar";
   const isWindow = landing?.kind === "window";
   // Over a strip or the list that stands still, it rides below the pointer,
@@ -265,10 +264,8 @@ function AtPointer({
       return;
     }
     const grab = isNative
-      ? ownLinkInAir()
-        ? OWN_PICTURE_LINE_GRAB_PX
-        : NATIVE_LINE_GRAB_PX
-      : isBelow
+      ? NATIVE_LINE_GRAB_PX
+      : isBelow || isOwnLink
         ? BELOW_GRAB_PX
         : isGroup
           ? { x: Math.min(drag.grab.x, 48), y: Math.min(drag.grab.y, 20) }

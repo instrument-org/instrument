@@ -853,6 +853,35 @@ export function followNative(
 }
 
 /**
+ * The system's drag held where letting go is a click that slipped
+ * (`isSlip`): drawn at the pointer, landing nowhere.
+ */
+export function followNativeNowhere(
+  held: ContentHeld | Extract<Held, { kind: "tab" }>,
+  point: Point,
+) {
+  dragPoint.x = point.x;
+  dragPoint.y = point.y;
+  const current =
+    session?.drag.input === "native"
+      ? session
+      : startSession(held, { x: FILE_GRAB_PX, y: 0 }, "native");
+  current.landedBy = undefined;
+  current.drag = {
+    ...current.drag,
+    held,
+    isOff: false,
+    isRefused: false,
+    landing: undefined,
+  };
+  showDrop(undefined);
+  publish(current.drag);
+  for (const listener of frameListeners) {
+    listener();
+  }
+}
+
+/**
  * The system's drag let go over the window, and the drag over: where it
  * lands, which the caller lands with `land`, the target's own or else the
  * window's; or "refused" where nothing changes.

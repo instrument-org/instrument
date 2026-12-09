@@ -6,7 +6,6 @@ import {
   recordAutomaticInstall,
 } from "../stores/machine/state";
 import { getAppWindows } from "../windows/app-window";
-import { readCaptureInUse } from "./capture-in-use";
 import { type AppUpdaterHandle } from "./create-app-updater";
 import { logger } from "./electron-logger";
 import {
@@ -85,20 +84,19 @@ export function startIdleRestart({
     return lockedAt ?? lockSeenAt;
   };
 
-  // Agents, jobs and dictation, then the microphone and camera; any that fails
-  // or takes longer than `checkTimeoutMs` makes the whole answer unknown.
+  // Agents, jobs and dictation; a check that fails or takes longer than
+  // `checkTimeoutMs` makes the answer unknown.
   const readWork = async (): Promise<IdleRestartFacts["work"]> => {
-    const answer = await withTimeout(
-      Promise.all([readRunningWork(), readCaptureInUse()]),
+    const work = await withTimeout(
+      readRunningWork(),
       timings.checkTimeoutMs,
     ).catch(() => undefined);
-    if (!answer) {
+    if (!work) {
       return "unknown";
     }
-    const [work, capture] = answer;
-    // A page in the app's own browser using either is a call a restart
-    // would cut off, which the system's answer does not cover on macOS.
-    if (work === "busy" || capture === "busy" || anyPageCapturing()) {
+    // A page in the app's own browser using the microphone or camera is a
+    // call a restart would cut off. Another app's call goes on through it.
+    if (work === "busy" || anyPageCapturing()) {
       return "busy";
     }
     return work;

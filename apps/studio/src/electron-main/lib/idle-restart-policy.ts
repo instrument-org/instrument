@@ -40,8 +40,8 @@ export type IdleRestartFacts = {
   /** Attempts already made at the staged version from the running one. */
   attempts: number;
   /**
-   * Agents, jobs, dictation, and the microphone or camera where the system
-   * says; `unknown` when a check failed or took too long.
+   * Agents, jobs, dictation, and a page of the app's own browser using the
+   * microphone or camera; `unknown` when a check failed or took too long.
    */
   work: "busy" | "idle" | "unknown";
   windows: { focused: boolean; fullScreen: boolean; shown: boolean };

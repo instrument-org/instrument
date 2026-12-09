@@ -700,17 +700,17 @@ function rowsOf(
   // second copy is the same words twice.
   let lastSaid: string | undefined;
 
-  // The activity the words at the end of `rows` were said after: the next
-  // call takes them into it, and the call joins it.
+  // The activity the words at the end of `rows` were said after: in a turn
+  // whose work folds, the next call takes them into it and joins it.
   let saidAfter: ActivityRow | undefined;
 
-  const stepInto = (step: StepPart, { endsRun }: { endsRun: boolean }) => {
+  const stepInto = (step: StepPart, { isRunEnd }: { isRunEnd: boolean }) => {
     const at = saidAfter ? rows.indexOf(saidAfter) : -1;
     const words = rows.slice(at + 1);
     if (
       tucksWords &&
       saidAfter &&
-      !endsRun &&
+      !isRunEnd &&
       words.every((row) => row.kind === "text")
     ) {
       rows.splice(at + 1);
@@ -793,7 +793,7 @@ function rowsOf(
             part.status === "writing");
         if (started.length === 0 && sent.length === 0 && !pending) {
           stepInto(part, {
-            endsRun: endsRun(part, message, next),
+            isRunEnd: endsRun(part, message, next),
           });
           continue;
         }

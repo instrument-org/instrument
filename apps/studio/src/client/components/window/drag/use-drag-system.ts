@@ -85,7 +85,7 @@ import {
   setCarrier,
   setLander,
 } from "./session";
-import { ownLinkInAir } from "./content-drag";
+import { endTabInAir, ownLinkInAir, ownTabInAir } from "./content-drag";
 import {
   type ContentHeld,
   type DroppedFile,
@@ -898,8 +898,9 @@ function useRemoteDrags() {
  * lander (`releaseNative`).
  */
 export function useSystemDrags() {
+  const store = useStore();
   useEffect(() => {
-    let held: ContentHeld | undefined;
+    let held: ContentHeld | Extract<Held, { kind: "tab" }> | undefined;
     // Entering one element leaves another, so what the drag is over in the
     // window empties only as it leaves the window, or goes over a page,
     // which takes it. One taken out from under it, as a tab making way for
@@ -920,8 +921,26 @@ export function useSystemDrags() {
       carriesFiles(event) ||
       (event.dataTransfer?.types.includes("text/uri-list") ?? false);
 
+    /** A tab of this window by its address field, which moves as its strip's tab would, so it is never opened again beside itself. */
+    const ownTab = (): Extract<Held, { kind: "tab" }> | undefined => {
+      const id = ownTabInAir();
+      const tab = store.get(windowTabsAtom).tabs.find((each) => each.id === id);
+      return tab?.group === undefined
+        ? undefined
+        : {
+            group: tab.group,
+            id: tab.id,
+            key: stripKeyOf(tab),
+            kind: "tab",
+            side: sideOf(tab),
+          };
+    };
     /** A drag first seen: how many it carries now, and what they are once main says; a link, which says nothing until it is let go. */
     const begin = (event: DragEvent): NonNullable<typeof held> => {
+      const tab = ownTab();
+      if (tab) {
+        return tab;
+      }
       if (!carriesFiles(event)) {
         // This window's own link is known by name from the start.
         const own = ownLinkInAir();
@@ -977,7 +996,7 @@ export function useSystemDrags() {
       if (!held) {
         held = begin(event);
       }
-      if (held.kind === "files") {
+      if (held.kind !== "link") {
         sawOwnFileDrag();
       }
       unheard.heard();
@@ -1048,6 +1067,13 @@ export function useSystemDrags() {
         return;
       }
       const { land, landing } = released;
+      if (was.kind === "tab") {
+        releaseSelfFileDrag();
+        endOwnFileDrag();
+        endTabInAir();
+        land(was, landing);
+        return;
+      }
       if (was.kind === "link") {
         const link = linkOfDrop(event.dataTransfer);
         if (link) {
@@ -1078,7 +1104,7 @@ export function useSystemDrags() {
       window.removeEventListener("dragleave", leave, options);
       window.removeEventListener("drop", drop, options);
     };
-  }, []);
+  }, [store]);
 }
 
 /**

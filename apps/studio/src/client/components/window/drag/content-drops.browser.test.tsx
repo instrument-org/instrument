@@ -1,7 +1,9 @@
 import { renderInBrowser } from "@/tests/render-browser";
+import { createStore } from "jotai";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { seedWindowTabsAtom } from "../window-tabs";
 import { useContentDrag } from "./content-drag";
 import { currentDrag, type DropTarget, useDropTarget } from "./session";
 import { type Landing } from "./types";
@@ -28,20 +30,30 @@ function Window({
   answer,
   link = LINK,
   onLand,
+  tab,
 }: {
   answer: Landing | "native";
   link?: { kind: "link"; title: string; url: string };
   onLand: (url: string, landing: Landing) => void;
+  /** The tab whose address field the link is dragged from. */
+  tab?: string;
 }) {
   useSystemDrags();
   useDropTarget({
     land: (held, landing) => {
-      onLand(held.kind === "link" ? held.url : "", landing);
+      onLand(
+        held.kind === "link"
+          ? held.url
+          : held.kind === "tab"
+            ? `tab:${held.id}`
+            : "",
+        landing,
+      );
     },
     landingAt: () => answer,
     rect: () => PAGE,
   } satisfies DropTarget);
-  const dragProps = useContentDrag(link);
+  const dragProps = useContentDrag(link, tab === undefined ? {} : { tab });
   return (
     <>
       <div
@@ -184,4 +196,45 @@ it("lands nothing for an address that names nothing a tab shows, as a picture of
 
   expect(onLand).not.toHaveBeenCalled();
   expect(currentDrag()).toBeUndefined();
+});
+
+it("moves the tab whose address field a link was dragged from, rather than opening it again", async () => {
+  const onLand = vi.fn();
+  const side: Landing = {
+    group: "group",
+    kind: "side",
+    lit: PAGE,
+    side: 0,
+    split: false,
+  };
+  const store = createStore();
+  store.set(seedWindowTabsAtom, {
+    activeByGroup: { group: "tab-2" },
+    groups: {},
+    tabs: [
+      { group: "group", href: "/chats", id: "tab-1", kind: "screen" },
+      { group: "group", href: "/chats", id: "tab-2", kind: "screen", side: 1 },
+    ],
+  });
+  const screen = await renderInBrowser(
+    <Window answer={side} onLand={onLand} tab="tab-2" />,
+    { store },
+  );
+  const ground = document.createElement("div");
+  ground.textContent = "ground";
+  Object.assign(ground.style, {
+    height: `${String(PAGE.height)}px`,
+    left: `${String(PAGE.left)}px`,
+    position: "fixed",
+    top: `${String(PAGE.top)}px`,
+    width: `${String(PAGE.width)}px`,
+  });
+  document.body.append(ground);
+
+  await userEvent.dragAndDrop(
+    screen.getByText("Example"),
+    screen.getByText("ground"),
+  );
+
+  expect(onLand).toHaveBeenCalledWith("tab:tab-2", side);
 });

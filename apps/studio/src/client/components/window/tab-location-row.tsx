@@ -182,6 +182,7 @@ export function TabLocationRow({
   const fieldDrag = useContentDrag(fieldContent, {
     afterHold: true,
     isOff: isEditing,
+    tab: tabId,
   });
   // The words at rest, which take the field's box only under the pointer
   // and are as wide as they are; with the caret they are the field, as wide

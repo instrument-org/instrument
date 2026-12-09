@@ -39,6 +39,42 @@ export function ownLinkInAir() {
   return linkInAir;
 }
 
+/**
+ * The tab whose address field the drag in the air was pressed on, with
+ * what the field carried: a drop in this window moves that tab, where the
+ * same content from anywhere else opens as a new one.
+ */
+let tabInAir: { content: Content; tab: string } | undefined;
+
+/**
+ * The tab an address field's drag still in the air was pressed on. The
+ * page hears no pointer events while the system's drag is in the air, so
+ * the press let go or a new one ends it: a file's drag hands the page
+ * nothing else at its end. A link's is over once this window's own drag no
+ * longer carries it.
+ */
+export function ownTabInAir(): string | undefined {
+  if (!tabInAir) {
+    return undefined;
+  }
+  const { content, tab } = tabInAir;
+  return content.kind === "file" || linkInAir?.url === content.url
+    ? tab
+    : undefined;
+}
+
+/** Lets go of the tab an address field's drag was pressed on (`ownTabInAir`). */
+export function endTabInAir() {
+  tabInAir = undefined;
+}
+
+function holdTabInAir(tab: string, content: Content) {
+  tabInAir = { content, tab };
+  for (const type of ["pointerdown", "pointerup"] as const) {
+    window.addEventListener(type, endTabInAir, { capture: true, once: true });
+  }
+}
+
 /** The pieces of a link a drop target reads: its address listed, as text, and as markup carrying its name. */
 function linkTransfer({ title, url }: { title: string; url: string }) {
   const anchor = document.createElement("a");
@@ -77,7 +113,13 @@ export function useContentDrag(
   {
     afterHold = false,
     isOff = false,
-  }: { afterHold?: boolean; isOff?: boolean } = {},
+    tab,
+  }: {
+    afterHold?: boolean;
+    isOff?: boolean;
+    /** The tab whose address the content is, which a drop in this window moves rather than opening the content again (`ownTabInAir`). */
+    tab?: string | undefined;
+  } = {},
 ): Partial<FileDragProps> & { onDragEnd?: () => void } {
   const file =
     !isOff && content?.kind === "file"
@@ -89,16 +131,28 @@ export function useContentDrag(
     return {};
   }
   if (content.kind === "file") {
-    return fileDrag;
+    return tab === undefined
+      ? fileDrag
+      : {
+          ...fileDrag,
+          onDragStart: (event: DragEvent) => {
+            fileDrag.onDragStart(event);
+            holdTabInAir(tab, content);
+          },
+        };
   }
   return {
     draggable: afterHold ? hold.isHeld : true,
     ...(afterHold ? { onPointerDown: hold.onPointerDown } : {}),
     onDragEnd: () => {
       linkInAir = undefined;
+      endTabInAir();
     },
     onDragStart: (event: DragEvent) => {
       startLinkDrag(event, content);
+      if (tab !== undefined) {
+        holdTabInAir(tab, content);
+      }
     },
   };
 }

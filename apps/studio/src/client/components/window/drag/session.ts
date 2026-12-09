@@ -781,10 +781,10 @@ export function followRemote(
  * Files or a link from elsewhere held over the window by the system's drag,
  * as it says where the pointer is: where it lands, or "refused" where what
  * is under it would change nothing, which the system's drag says with its
- * pointer.
+ * pointer. A tab is one of this window's, held by its address field.
  */
 export function followNative(
-  held: ContentHeld,
+  held: ContentHeld | Extract<Held, { kind: "tab" }>,
   point: Point,
   altKey: boolean,
 ): Landing | "refused" | undefined {

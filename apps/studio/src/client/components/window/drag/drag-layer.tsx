@@ -291,8 +291,12 @@ function AtPointer({
     return null;
   }
   const { line } = outcomeOf(held, landing, {
-    groupTitle: (group) =>
-      entries.find((each) => each.group === group)?.title || undefined,
+    // A group of tabs alone has no title of its own: its row is titled by
+    // the tab up, so the line names no group rather than "New Tab".
+    groupTitle: (group) => {
+      const entry = entries.find((each) => each.group === group);
+      return entry?.kind === "tabs" ? undefined : entry?.title || undefined;
+    },
     tabCount:
       held.kind === "group"
         ? layoutOf(held.group).sides.reduce(

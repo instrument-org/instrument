@@ -227,11 +227,11 @@ export class ChatFold {
     if (file.refused) {
       return;
     }
-    const folded = file.cursor.offset - at;
-    if (folded < 0 || folded >= bytes.length) {
+    const alreadyRead = file.cursor.offset - at;
+    if (alreadyRead < 0 || alreadyRead >= bytes.length) {
       return;
     }
-    const fresh = bytes.subarray(folded);
+    const fresh = bytes.subarray(alreadyRead);
     if (parsed.kind === "settings") {
       const read = readSettings(fresh, file.cursor);
       file.cursor = read.cursor;

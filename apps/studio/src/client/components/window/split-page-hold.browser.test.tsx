@@ -123,7 +123,7 @@ it("fills the row with the side that stays once the other has closed through a s
   expect(shortOfRow).toBe(0);
 });
 
-it("slides a web page opened beside a chat in whole, laid out at the width it lands at", async () => {
+it("slides a web page opened beside a chat in as a drawing of its toolbar, and puts the page up once it lands", async () => {
   await renderAppWindow();
   window.__studioDrive?.goto("/chats/a-chat");
   await settled();
@@ -135,25 +135,30 @@ it("slides a web page opened beside a chat in whole, laid out at the width it la
     throw new TypeError("no chat tab");
   }
   MotionGlobalConfig.skipAnimations = false;
-  /** The widths the opening side's card lays its page's frame out at, and whether it ever stood as an empty card. */
-  const widths: number[] = [];
-  let wasEmpty = false;
-  const observer = new ResizeObserver(([entry]) => {
-    if (entry) {
-      widths.push(entry.contentRect.width);
-    }
-  });
-  let watched: Element | undefined;
+  /** What the opening side showed while it moved: the drawing's words, and whether its page was already up. */
+  const seen = { pageWhileMoving: false, standIn: new Set<string>() };
+  // The opening side's place, which cuts what it shows until it lands.
+  const moving = () =>
+    document.querySelector(
+      "[data-group-up] [data-group-sides] > [data-guest-clip]",
+    );
   const watch = () => {
-    wasEmpty ||= document.querySelector("[data-side-empty]") !== null;
-    const page = document.querySelector('[data-group-up] [data-side-page="1"]');
-    if (page && !watched) {
-      watched = page;
-      observer.observe(page);
+    if (!moving()) {
+      return;
     }
+    const standIn = document.querySelector("[data-toolbar-stand-in]");
+    if (standIn) {
+      seen.standIn.add(standIn.textContent);
+    }
+    seen.pageWhileMoving ||=
+      document.querySelector('[data-group-up] [data-side-page="1"]') !== null;
   };
   const mutations = new MutationObserver(watch);
-  mutations.observe(document.body, { childList: true, subtree: true });
+  mutations.observe(document.body, {
+    attributes: true,
+    childList: true,
+    subtree: true,
+  });
 
   store.set(tabsChangeAtom, {
     args: [
@@ -161,23 +166,24 @@ it("slides a web page opened beside a chat in whole, laid out at the width it la
         ask: { chatTab: chatTab.id, gesture: "click" },
         id: StoreId.newTabId(),
         openedAt: Date.now(),
-        url: "https://example.com/",
+        url: "https://example.com/a",
       },
     ],
     op: "openPageBesideChat",
   });
-  // The opening side's place cuts what it shows until it lands.
-  const moving = () =>
-    document.querySelector(
-      "[data-group-up] [data-group-sides] [data-guest-clip]",
-    );
   await expect.poll(moving).not.toBe(null);
   await expect.poll(moving, { timeout: 2000 }).toBe(null);
-  await nextFrame();
+  await expect
+    .poll(() => document.querySelector('[data-group-up] [data-side-page="1"]'))
+    .not.toBe(null);
   mutations.disconnect();
-  observer.disconnect();
-  expect({ wasEmpty, widths: widths.length }).toEqual({
-    wasEmpty: false,
-    widths: 1,
+  expect({
+    ...seen,
+    standIn: [...seen.standIn],
+    standInAfter: document.querySelector("[data-toolbar-stand-in]"),
+  }).toEqual({
+    pageWhileMoving: false,
+    standIn: ["example.com"],
+    standInAfter: null,
   });
 });

@@ -5,9 +5,13 @@ import {
 } from "@/client/atoms/tab-groups";
 import { type WindowTab } from "@/client/atoms/window";
 import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
+import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
+import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ResizeHandle } from "@/client/components/resize-handle";
+import { TOOLBAR_FIELD_CLASSNAME } from "@/client/components/toolbar-control";
 import {
   ActiveTabProvider,
   useIsActiveTab,
@@ -631,9 +635,8 @@ function GroupSides({
     // Where its place is going. A side opening starts growing on the
     // click's own frame, as an empty card: what it shows is put up once
     // it has landed, so nothing heavy holds the motion back or takes its
-    // frames. A web page is the exception (`showsPage`): its card is a
-    // toolbar over a guest laid out once at the width it lands at and cut
-    // to the place, so it slides in whole and loads on the way.
+    // frames. A web page's card carries a drawing of its toolbar
+    // (`PageToolbarStandIn`), so it reads as the page arriving.
     let to: SidePlace;
     if (each === undefined || each.leaving) {
       to = { flexBasis: "0px", flexGrow: 0 };
@@ -765,14 +768,16 @@ function GroupSides({
               opensFrom={each.at === 0 ? "start" : "end"}
               to={to}
             >
-              {each.leaving ||
-              each.side === undefined ||
-              (isEntering && !showsPage(each.side)) ? (
+              {each.leaving || each.side === undefined || isEntering ? (
                 <div
                   className={cn("h-full shrink-0", WINDOW_CARD)}
                   data-side-empty=""
                   style={{ width }}
-                />
+                >
+                  {isEntering && each.side && (
+                    <PageToolbarStandIn side={each.side} />
+                  )}
+                </div>
               ) : (
                 <SideCard
                   group={group}
@@ -784,9 +789,7 @@ function GroupSides({
                   place={`${group}:${each.at}:${isTwo ? growOf(each.at) : 1}`}
                   side={each.side}
                   sideIndex={each.at}
-                  style={
-                    isEntering ? { flexShrink: 0, width } : SIDE_FILLS_PLACE
-                  }
+                  style={SIDE_FILLS_PLACE}
                 />
               )}
             </SideMotion>
@@ -894,11 +897,45 @@ function GroupSides({
 }
 
 /**
- * Whether a side's tab up is a web page, which is cheap enough to mount on
- * the click (a toolbar and a guest), where a file's editor or a chat is not.
+ * A drawing of a web page's toolbar in its side's card as the side opens:
+ * back, reload and the page's site, where the real row stands once the side
+ * has landed (`TabLocationRow`). Nothing in it reads a store or a query, so
+ * it costs the click's frame nothing.
  */
-function showsPage(side: GroupSide) {
-  return side.tabs.find((tab) => tab.id === side.up)?.kind === "page";
+function PageToolbarStandIn({ side }: { side: GroupSide }) {
+  const up = side.tabs.find((tab) => tab.id === side.up);
+  if (up?.kind !== "page") {
+    return null;
+  }
+  const address = up.url ?? up.openedUrl;
+  const site = address === undefined ? "" : (URL.parse(address)?.host ?? "");
+  return (
+    <div
+      aria-hidden
+      className="flex h-10 items-center gap-1.5 border-b border-border px-1.5 text-muted-foreground"
+      data-toolbar-stand-in=""
+    >
+      <div className="flex shrink-0 items-center gap-0.5">
+        <span className="grid size-7 place-items-center opacity-50">
+          <ArrowLeftIcon className="size-4" />
+        </span>
+        <span className="grid size-7 place-items-center">
+          <ArrowClockwiseIcon className="size-4" />
+        </span>
+      </div>
+      <div
+        className={cn(
+          TOOLBAR_FIELD_CLASSNAME,
+          "flex min-w-26 flex-1 items-center gap-2 px-3 text-[13px]",
+        )}
+      >
+        <span className="-ml-1.5 grid size-6 shrink-0 place-items-center text-foreground/60">
+          <SlidersHorizontalIcon className="size-3.5" />
+        </span>
+        <span className="truncate">{site}</span>
+      </div>
+    </div>
+  );
 }
 
 /** A side's card fills its place, one object so the card is handed the same one each time. */

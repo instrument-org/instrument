@@ -25,14 +25,14 @@ import { chatLayout } from "../../test/helpers/chat-layout";
 
 // A home folder whose global config names someone, so commits have an
 // identity on a machine with none and never take the developer's own.
-const home = mkdtempSync(path.join(tmpdir(), "instrument-git-home-"));
+const gitHome = mkdtempSync(path.join(tmpdir(), "instrument-git-home-"));
 writeFileSync(
-  path.join(home, ".gitconfig"),
+  path.join(gitHome, ".gitconfig"),
   "[user]\n\tname = Sam Example\n\temail = sam@example.com\n",
 );
 beforeAll(() => {
-  vi.stubEnv("HOME", home);
-  vi.stubEnv("XDG_CONFIG_HOME", path.join(home, ".config"));
+  vi.stubEnv("HOME", gitHome);
+  vi.stubEnv("XDG_CONFIG_HOME", path.join(gitHome, ".config"));
 });
 afterAll(() => {
   vi.unstubAllEnvs();
@@ -249,7 +249,7 @@ describe("createGitCommand", () => {
   });
 
   it("clones without the user's global config", async () => {
-    const config = path.join(home, ".gitconfig");
+    const config = path.join(gitHome, ".gitconfig");
     const identity = await fs.readFile(config, "utf8");
     // Points an https remote at ssh, which the protocol allowlist refuses.
     await fs.appendFile(
@@ -276,7 +276,7 @@ describe("createGitCommand", () => {
   });
 
   it("resets the credential helper the user's global config names for a bare git", async () => {
-    const config = path.join(home, ".gitconfig");
+    const config = path.join(gitHome, ".gitconfig");
     const identity = await fs.readFile(config, "utf8");
     await fs.appendFile(
       config,

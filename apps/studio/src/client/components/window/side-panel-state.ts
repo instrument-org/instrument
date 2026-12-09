@@ -252,18 +252,21 @@ export function useSidePanel(group: string | undefined) {
 }
 
 /**
- * Sending from a new tab in a group of one side puts the group's side panel
- * away, since the chat is all the group shows now: one open over the new tab
- * closes, whether the group started with it or the person opened it. Beside
- * another side the panel stays as it was, since the chat took its room when
- * it opened, not when it sent. A pick from the panel itself keeps it open.
+ * Sending from a new tab in a group of one side, or the new tab going to a
+ * page, puts the group's side panel away, since what it went to is all the
+ * group shows now: one open over the new tab closes, whether the group
+ * started with it or the person opened it. A new tab that becomes a page is
+ * a tab of a new id in its place, so the tab is followed by its strip key.
+ * Beside another side the panel stays as it was, since the chat took its
+ * room when it opened, not when it sent. A pick from the panel itself keeps
+ * it open.
  */
 export function useSidePanelUpkeep(group: string | undefined) {
   const windowTabs = useWindowTabs();
   const layout = group === undefined ? undefined : windowTabs.layoutOf(group);
   const side = layout?.sides[layout.focused];
   const up = side?.tabs.find((tab) => tab.id === side.up);
-  const upId = up?.id;
+  const upId = up === undefined ? undefined : (up.stripKey ?? up.id);
   const isNew = up !== undefined && isNewChatTab(up);
   const where =
     up === undefined ? undefined : up.kind === "screen" ? up.href : up.url;

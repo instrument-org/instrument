@@ -6,6 +6,7 @@ import {
 } from "@/electron-main/lib/get-signed-in-user";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
+import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { appsReady } from "@/electron-main/lib/apps";
 import {
   type ChatFeedbackDescription,
@@ -333,6 +334,7 @@ export function describeProblem({
     `appVersion: ${version}`,
     `platform: ${process.platform} ${process.getSystemVersion()} ${process.arch}`,
     `surface: ${surface}`,
+    `proxy: ${appServerProxy()}`,
     ...workspaceCloudLine(),
     ...(ended ? [`ended: ${ended}`] : []),
     ...found,
@@ -412,6 +414,23 @@ function reportRedactor({
     login,
     people,
   });
+}
+
+/**
+ * How the app last reached its server: `direct`, or the proxy the system
+ * names for it as scheme, host and port, any name and password left out.
+ */
+function appServerProxy(): string {
+  const proxy = lastKnownSystemProxyFor(platformApiBaseUrl());
+  if (proxy === undefined) {
+    return "direct";
+  }
+  try {
+    const url = new URL(proxy);
+    return `${url.protocol}//${url.host}`;
+  } catch {
+    return "a proxy";
+  }
 }
 
 /** The report's line naming the cloud service that syncs the workspace's folder; none before a workspace is open. */
@@ -1123,6 +1142,7 @@ function diagnosticsItem(
       },
     }),
     locale: app.getLocale(),
+    network: { proxy: appServerProxy() },
     ...(onScreen && { onScreen }),
     ...workspaceCloudField(),
     os: {

@@ -20,6 +20,7 @@ const {
   publish,
   signedIn,
   stored,
+  systemProxy,
   userData,
 } = vi.hoisted(() => ({
   // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
@@ -36,6 +37,8 @@ const {
     unknownAccount: false,
   },
   stored: { events: [] as ExceptionEvent[] },
+  // The proxy the system names for the app's server; none goes direct.
+  systemProxy: { uri: undefined as string | undefined },
   userData: { dir: "" },
 }));
 
@@ -90,6 +93,9 @@ vi.mock("@/electron-main/stores/machine/preferences", () => ({
 }));
 vi.mock("@/electron-main/platform-api/base-url", () => ({
   platformApiBaseUrl: () => "https://api.example.test",
+}));
+vi.mock("@/electron-main/lib/system-proxy", () => ({
+  lastKnownSystemProxyFor: () => systemProxy.uri,
 }));
 vi.mock("@/electron-main/platform-api/headers", () => ({
   getPlatformApiHeaders: () => ({}),
@@ -159,6 +165,7 @@ describe("problem reports", () => {
       signedIn.later = [];
       signedIn.unknownAccount = false;
       preferences.sendErrorReportsAutomatically = false;
+      systemProxy.uri = undefined;
       vi.unstubAllGlobals();
       fs.rmSync(userData.dir, { force: true, recursive: true });
     };
@@ -183,6 +190,21 @@ describe("problem reports", () => {
     expect(problem?.details).toContain(
       "ended: crashed after an uncaught error",
     );
+  });
+
+  it.each([
+    { expected: "proxy: direct", uri: undefined },
+    {
+      expected: "proxy: http://proxy.corp.example:8080",
+      uri: "http://jo:secret@proxy.corp.example:8080",
+    },
+  ])("names how the app reaches its server: $expected", ({ expected, uri }) => {
+    systemProxy.uri = uri;
+    ended({ crashRecord: crashEvent() });
+
+    const [problem] = reports.listPendingProblems();
+    expect(problem?.details).toContain(expected);
+    expect(problem?.details).not.toContain("secret");
   });
 
   it("calls a session that never exited with only a crash dump a crash", () => {

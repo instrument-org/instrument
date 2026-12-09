@@ -5,6 +5,7 @@ import {
   releaseCardStarted,
   type RunJob,
   runFinished,
+  runStopped,
   runTimings,
 } from "./release-progress";
 
@@ -255,6 +256,44 @@ describe("watching the run", () => {
   it("hands the card over once the publish job starts posting the release card", () => {
     expect(releaseCardStarted(publishing("pending"))).toBe(false);
     expect(releaseCardStarted(publishing("in_progress"))).toBe(true);
+  });
+
+  it("calls a build failed over a leg canceled beside it", () => {
+    const jobs = [
+      job("macos arm64", { conclusion: "cancelled", status: "completed" }),
+      job("windows-latest x64", {
+        conclusion: "failure",
+        status: "completed",
+      }),
+      job("Publish GitHub Release", {
+        conclusion: "skipped",
+        status: "completed",
+      }),
+    ];
+    expect(cardText(jobs).split("\n")[0]).toBe(
+      "*Instrument 3.0.4 failed to build*",
+    );
+  });
+
+  it("stops on a failed or canceled job, so a re-run of the failed jobs redraws the card", () => {
+    const skipped = { conclusion: "skipped", status: "completed" };
+    expect(
+      runStopped([
+        job("macos arm64", { conclusion: "cancelled", status: "completed" }),
+        job("Publish GitHub Release", skipped),
+      ]),
+    ).toBe(true);
+    expect(
+      runStopped([
+        job("macos arm64", built),
+        job("Check for a Newer Release", built),
+        job("Publish GitHub Release", skipped),
+        job("Post the Slack card", {
+          conclusion: "failure",
+          status: "completed",
+        }),
+      ]),
+    ).toBe(false);
   });
 
   it("is finished when every job but the card's own is", () => {

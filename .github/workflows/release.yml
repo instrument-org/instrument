@@ -740,7 +740,9 @@ jobs:
   # the release card. A Slack failure leaves the card behind and never the
   # release: the script warns and exits cleanly, and both jobs continue on
   # error, which also keeps them out of the run's result that
-  # newer_release reads for other tags.
+  # newer_release reads for other tags. `progress` fails when the run stops
+  # on a failed or canceled build, so re-running the failed jobs runs it
+  # again and the card follows the retry.
   announce:
     name: Post the Slack card
     runs-on: ubuntu-latest

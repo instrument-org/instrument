@@ -16,8 +16,11 @@
  * and redraws the card when they change, and returns once every other job is
  * done or the publish job starts posting the release card. `--settle` waits
  * at most a minute for the jobs to finish, for the step that runs when the
- * run is canceled while its jobs wind down. Both read the run from the
- * Actions environment (GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID,
+ * run is canceled while its jobs wind down. A run that ends with a job
+ * failed or canceled leaves `watch` exiting 1, which puts its job among the
+ * ones "Re-run failed jobs" runs again, so the card follows the retry. Both
+ * read the run from the Actions environment (GITHUB_API_URL,
+ * GITHUB_REPOSITORY, GITHUB_RUN_ID,
  * GITHUB_SERVER_URL) with GH_TOKEN, and post with SLACK_BOT_TOKEN and
  * SLACK_RELEASE_CHANNEL. A failure logs a warning and exits cleanly, so the
  * card can never hold up a release.
@@ -268,14 +271,14 @@ function runStatus(jobs: RunJob[], tag: string) {
     jobs.some(
       (job) => !CARD_JOBS.has(job.name) && job.conclusion === conclusion,
     );
-  if (ended("cancelled")) {
-    return { headline: `${version} was canceled` };
-  }
   if (builds.some(({ conclusion }) => conclusion === "failure")) {
     return {
       headline: `${version} failed to build`,
       line: "Nothing was published. Fix the build and push a new tag, or re-run the failed jobs.",
     };
+  }
+  if (ended("cancelled")) {
+    return { headline: `${version} was canceled` };
   }
   if (publish?.conclusion === "failure" || newer?.conclusion === "failure") {
     return {
@@ -381,6 +384,18 @@ export function runFinished(jobs: RunJob[]) {
   return jobs
     .filter(({ name }) => !CARD_JOBS.has(name))
     .every(({ status }) => status === "completed");
+}
+
+/**
+ * Whether a job but the card's own failed or was canceled, so the run ended
+ * without publishing and a re-run of its failed jobs may still publish it.
+ */
+export function runStopped(jobs: RunJob[]) {
+  return jobs.some(
+    ({ conclusion, name }) =>
+      !CARD_JOBS.has(name) &&
+      (conclusion === "failure" || conclusion === "cancelled"),
+  );
 }
 
 function actionsRun(env: Record<string, string | undefined>) {
@@ -527,7 +542,7 @@ async function watch(
         drawn = json;
       }
       if (runFinished(jobs)) {
-        return;
+        return { stopped: runStopped(jobs) };
       }
     } catch (error) {
       failures += 1;
@@ -564,7 +579,7 @@ if (
         appendFileSync(output, `channel=${channel}\nts=${ts}\n`);
       }
     } else if (command === "watch") {
-      await watch(
+      const ended = await watch(
         {
           channel: readFlag(args, "--channel"),
           settle: args.includes("--settle"),
@@ -573,6 +588,15 @@ if (
         },
         env,
       );
+      if (ended?.stopped) {
+        // Failing this job is what puts it among the jobs "Re-run failed
+        // jobs" runs again, so the card follows the retry. The job continues
+        // on error, so the run's result is the builds' alone.
+        console.log(
+          "::notice::The run stopped; failing so a re-run redraws the card.",
+        );
+        process.exitCode = 1;
+      }
     } else if (command === "preview") {
       const run = actionsRun({
         ...env,

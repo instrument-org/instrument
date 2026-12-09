@@ -14,7 +14,8 @@ import {
 // longer invalidates anything here.
 const CACHE_VERSION = 11;
 
-// Resolution spawns helper processes and only depends on the file type, so
+// Resolution asks Launch Services, or a helper process off macOS, and only
+// depends on the file type, so
 // every entry is an application-wide cache. Refreshes re-read icons, producing
 // new content-addressed URLs if their bytes changed. Candidate lists change
 // more often, so they refresh sooner.

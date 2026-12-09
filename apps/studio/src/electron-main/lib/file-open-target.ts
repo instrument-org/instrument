@@ -101,8 +101,8 @@ const macAppIcons = new Map<string, Promise<null | string>>();
  * The icon of an installed Mac app by its bundle identifier, for an app
  * whose server drives it. Null off macOS, when the app is not installed, or
  * when it could not be rendered. Kept across launches (`cache-store.ts`):
- * rendering one runs a helper process, and the apps list waits on it as the
- * window first draws, so a kept icon is answered at once while its app is
+ * the apps list waits on it as the window first draws, so a kept icon is
+ * answered at once while its app is
  * as it was when the icon was rendered (`appChangedAt`), and one past its age
  * is rendered again behind it. An app updated, moved or removed since is
  * rendered again first. Once per session otherwise; a failure is dropped so
@@ -146,8 +146,8 @@ const installedMacApps = new Map<string, Promise<Set<string>>>();
 /**
  * Which of the bundle identifiers name an app installed on this Mac, asked
  * of Launch Services, which needs no permission and touches no app's data.
- * Empty off macOS. Asked once per session for the same identifiers, in one
- * helper process; a failure is dropped so the next ask tries again.
+ * Empty off macOS. Asked once per session for the same identifiers; a
+ * failure is dropped so the next ask tries again.
  */
 export function getInstalledMacApps(bundleIds: string[]): Promise<Set<string>> {
   if (process.platform !== "darwin" || bundleIds.length === 0) {
@@ -342,8 +342,8 @@ export async function warmCommonFileOpenTargets() {
     tempDir = await fs.mkdtemp(
       path.join(app.getPath("temp"), "instrument-file-open-targets-"),
     );
-    // Sequential so warming never occupies every lookup slot and stalls a file
-    // the user actually opened.
+    // Sequential, so warming never competes with a file the user actually
+    // opened for Launch Services.
     for (const extension of missingExtensions) {
       const samplePath = path.join(tempDir, `sample${extension}`);
       await fs.writeFile(samplePath, "");

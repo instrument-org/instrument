@@ -10,7 +10,7 @@ import { type CandidateApp } from "./types";
 const MAX_CANDIDATES = 16;
 
 // Apps that claim broad document types but never usefully open them, and that
-// no structural rule in DARWIN_CANDIDATES_SCRIPT rules out. Only Apple's own
+// no structural rule in enumerateDarwinCandidates rules out. Only Apple's own
 // bundled apps are listed: a third-party app is on the machine because someone
 // installed it, and second-guessing that ages badly.
 const EXCLUDED_BUNDLE_IDS = new Set([

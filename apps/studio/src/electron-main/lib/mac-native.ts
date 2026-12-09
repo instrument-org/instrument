@@ -1,8 +1,7 @@
 import { MAC_BRIDGE_FILES, PACKAGED_RESOURCES } from "@instrument-org/shared";
-import {
-  type FinderEntry,
-  FinderEntrySchema,
-} from "@instrument-org/workspace/electron";
+// Type only: the iCloud check reaches this file before the window is up,
+// where the workspace package must not load (check-startup-bundle.ts).
+import type { FinderEntry } from "@instrument-org/workspace/electron";
 import { app } from "electron";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -21,15 +20,17 @@ import { z } from "zod";
  *   bundle that shows the notification, so a separate process would be asked
  *   about the wrong app.
  *   It also answers what the file browser asks of every folder it lists,
- *   which comes too often to start a process for.
+ *   and what Open With asks of Launch Services, which come too often to
+ *   start a process for.
  * - The helper (`instrument-mac`), run as a child, answers about data:
  *   Calendar, Reminders, Contacts. macOS asks on the app's behalf, so a
  *   grant covers both the Calendar, Reminders and Contacts apps' MCP server,
  *   which runs it, and the setup page that asks ahead of them.
  *
  * To add a capability: a block in `FUNCTIONS` (native/mac-helper/addon/
- * addon.m) or a command in the helper (native/mac-helper/Sources), a typed
- * wrapper here that parses its JSON, and a route in rpc/routes/mac.ts.
+ * addon.m) and its arguments in `MacCalls` here, or a command in the helper
+ * (native/mac-helper/Sources); a wrapper here that parses its JSON (`ask`
+ * for the module); and a route in rpc/routes/mac.ts where a page asks.
  * Both halves are built by `pnpm build:mac-helper` and land in
  * Resources/bin when packaged.
  */
@@ -90,27 +91,63 @@ export function seatbeltHelperPath(): string | undefined {
   return bridgeFile(MAC_BRIDGE_FILES.seatbelt);
 }
 
-interface MacModule {
-  fileIcon: (path: string, pixels: string) => Promise<string>;
-  finderEntries: (folder: string) => Promise<string>;
-  pasteboardFiles: () => Promise<string>;
-  /** Missing from a module built before it was added. */
-  dragFiles?: () => Promise<string>;
-  renameExclusive: (from: string, to: string) => Promise<string>;
-  caseSensitivity: (path: string) => Promise<string>;
-  trashItem: (path: string) => Promise<string>;
-  resolveAlias: (path: string) => Promise<string>;
-  notificationStatus: () => Promise<string>;
-  requestNotifications: () => Promise<string>;
-  automationStatus: (bundleId: string, request: string) => Promise<string>;
-  promptOnScreen: () => Promise<string>;
-  /** Missing from a module built before it was added. */
-  appWindows?: (bundleId: string) => Promise<string>;
-  /** Missing from a module built before it was added. */
-  preventActivation?: (windowNumber: number) => Promise<string>;
-  /** Missing from a module built before it was added. */
-  startWindowDrag?: (windowNumber: number) => Promise<string>;
-  bundleIdentifier: () => Promise<string>;
+/**
+ * The module's functions that answer a Promise of JSON (`FUNCTIONS` in
+ * addon.m), by their arguments.
+ */
+interface MacCalls {
+  appForBundleId: [bundleId: string];
+  appWindows: [bundleId: string];
+  automationStatus: [bundleId: string, request: string];
+  bundleIdentifier: [];
+  caseSensitivity: [path: string];
+  defaultApp: [target: string];
+  dragFiles: [];
+  fileIcon: [path: string, pixels: string];
+  finderEntries: [folder: string];
+  notificationStatus: [];
+  openWithApps: [path: string];
+  pasteboardFiles: [];
+  preventActivation: [windowNumber: number];
+  promptOnScreen: [];
+  renameExclusive: [from: string, to: string];
+  requestNotifications: [];
+  resolveAlias: [path: string];
+  setFileIcon: [path: string, imageBase64: string];
+  startWindowDrag: [windowNumber: number];
+  trashItem: [path: string];
+}
+
+type MacAsyncCalls = {
+  [Name in keyof MacCalls]: (...args: MacCalls[Name]) => Promise<string>;
+};
+
+type MacModule = MacAsyncCalls & { isDataless: (path: string) => boolean };
+
+/** What a function of the module answers when it could not do what it was asked. */
+const FailedSchema = z.object({ error: z.string() });
+
+/** An answer of `schema`'s shape, or the module's error. */
+function orFailed<Schema extends z.ZodType>(schema: Schema) {
+  return z.union([schema, FailedSchema]);
+}
+
+/**
+ * Calls one of the module's functions and parses its JSON by `schema`.
+ * Undefined off macOS and in a build without the module.
+ */
+async function ask<Name extends keyof MacCalls, Schema extends z.ZodType>(
+  name: Name,
+  schema: Schema,
+  ...args: MacCalls[Name]
+): Promise<undefined | z.output<Schema>> {
+  const native = loadModule();
+  if (!native) {
+    return undefined;
+  }
+  const calls: MacAsyncCalls = native;
+  const call = calls[name];
+  return schema.parse(JSON.parse(await call(...args)));
 }
 
 /** The Mac's own apps whose data has privacy settings of its own, by bundle id. */
@@ -154,11 +191,7 @@ export async function macAppAccess(
         return "unknown";
     }
   }
-  const native = loadModule();
-  if (!native) {
-    return "unknown";
-  }
-  let status = await automationStatus(native, target.bundleId, request);
+  let status = await automationStatus(target.bundleId, request);
   if ((automation || request) && status === "not-running") {
     // The call this asks ahead of would open the app anyway; opened hidden
     // and in the background, it takes nobody's focus.
@@ -169,7 +202,7 @@ export async function macAppAccess(
       tries++
     ) {
       await sleep(LAUNCH_POLL_MS);
-      status = await automationStatus(native, target.bundleId, request);
+      status = await automationStatus(target.bundleId, request);
     }
   }
   return status === "not-running" ? "unknown" : status;
@@ -179,14 +212,17 @@ export async function macAppAccess(
 const LAUNCH_POLL_MS = 250;
 const LAUNCH_POLLS = 20;
 
-/** The module's answer on whether the app may control `bundleId`. */
+/**
+ * The module's answer on whether the app may control `bundleId`; `unknown`
+ * in a build without the module.
+ */
 async function automationStatus(
-  native: MacModule,
   bundleId: string,
   request: boolean,
 ): Promise<"allowed" | "denied" | "not-asked" | "not-running" | "unknown"> {
-  const answer = z
-    .union([
+  const answer = await ask(
+    "automationStatus",
+    orFailed(
       z.object({
         status: z.enum([
           "allowed",
@@ -196,14 +232,11 @@ async function automationStatus(
           "unknown",
         ]),
       }),
-      z.object({ error: z.string() }),
-    ])
-    .parse(
-      JSON.parse(
-        await native.automationStatus(bundleId, request ? "request" : ""),
-      ),
-    );
-  return "error" in answer ? "unknown" : answer.status;
+    ),
+    bundleId,
+    request ? "request" : "",
+  );
+  return answer === undefined || "error" in answer ? "unknown" : answer.status;
 }
 
 /**
@@ -212,17 +245,11 @@ async function automationStatus(
  * without the module.
  */
 export async function macosPromptOnScreen(): Promise<boolean> {
-  const native = loadModule();
-  if (!native) {
-    return false;
-  }
-  const answer = z
-    .union([
-      z.object({ onScreen: z.boolean() }),
-      z.object({ error: z.string() }),
-    ])
-    .parse(JSON.parse(await native.promptOnScreen()));
-  return "onScreen" in answer && answer.onScreen;
+  const answer = await ask(
+    "promptOnScreen",
+    orFailed(z.object({ onScreen: z.boolean() })),
+  );
+  return answer !== undefined && "onScreen" in answer && answer.onScreen;
 }
 
 const FrameSchema = z.object({
@@ -243,26 +270,23 @@ export type MacAppWindows = {
  * Where the app with `bundleId` stands on screen now, by the window list,
  * which names a window's owner and frame with no permission asked. Frames
  * are in the points Electron places its own windows by. Undefined in a build
- * without the module, or one built before it answered this.
+ * without the module.
  */
 export async function macAppWindows(
   bundleId: string,
 ): Promise<MacAppWindows | undefined> {
-  const native = loadModule();
-  if (!native?.appWindows) {
-    return undefined;
-  }
-  const answer = z
-    .union([
+  const answer = await ask(
+    "appWindows",
+    orFailed(
       z.object({
         inFront: z.boolean(),
         running: z.boolean(),
         windows: z.array(FrameSchema),
       }),
-      z.object({ error: z.string() }),
-    ])
-    .parse(JSON.parse(await native.appWindows(bundleId)));
-  return "error" in answer ? undefined : answer;
+    ),
+    bundleId,
+  );
+  return answer === undefined || "error" in answer ? undefined : answer;
 }
 
 /**
@@ -270,42 +294,35 @@ export async function macAppWindows(
  * front, which Electron's panel type alone does not do: a click on a panel
  * still brings the app forward. `windowNumber` is the window's number in the
  * window server, the middle part of `BrowserWindow.getMediaSourceId()`.
- * False where it did not take: a build without the module, one built before
- * it answered this, or a macOS without the call it makes.
+ * False where it did not take: a build without the module, or a macOS
+ * without the call it makes.
  */
 export async function macPreventActivation(
   windowNumber: number,
 ): Promise<boolean> {
-  const native = loadModule();
-  if (!native?.preventActivation) {
-    return false;
-  }
-  const answer = z
-    .union([
-      z.object({ applied: z.boolean() }),
-      z.object({ error: z.string() }),
-    ])
-    .parse(JSON.parse(await native.preventActivation(windowNumber)));
-  return "applied" in answer && answer.applied;
+  const answer = await ask(
+    "preventActivation",
+    orFailed(z.object({ applied: z.boolean() })),
+    windowNumber,
+  );
+  return answer !== undefined && "applied" in answer && answer.applied;
 }
 
 /**
  * Moves one of the app's windows, named by its window number, with the
  * pointer while the press that asked is held, as its title bar would. False
- * where it did not start: a build without the module or one built before it
- * answered this, or a press already let go.
+ * where it did not start: a build without the module, or a press already
+ * let go.
  */
 export async function macStartWindowDrag(
   windowNumber: number,
 ): Promise<boolean> {
-  const native = loadModule();
-  if (!native?.startWindowDrag) {
-    return false;
-  }
-  const answer = z
-    .object({ started: z.boolean() })
-    .parse(JSON.parse(await native.startWindowDrag(windowNumber)));
-  return answer.started;
+  const answer = await ask(
+    "startWindowDrag",
+    z.object({ started: z.boolean() }),
+    windowNumber,
+  );
+  return answer?.started ?? false;
 }
 
 let macModule: MacModule | null | undefined;
@@ -316,27 +333,17 @@ let macModule: MacModule | null | undefined;
  * caller reads the clipboard another way.
  */
 export async function pasteboardFiles(): Promise<string[] | undefined> {
-  const native = loadModule();
-  if (!native) {
-    return undefined;
-  }
-  return z
-    .object({ paths: z.array(z.string()) })
-    .parse(JSON.parse(await native.pasteboardFiles())).paths;
+  return (await ask("pasteboardFiles", PathsSchema))?.paths;
 }
+
+const PathsSchema = z.object({ paths: z.array(z.string()) });
 
 /**
  * The files of the drag in the air, by path, which a page is told only once
  * they are let go. Undefined off macOS and in a build without the module.
  */
 export async function dragFiles(): Promise<string[] | undefined> {
-  const native = loadModule();
-  if (!native?.dragFiles) {
-    return undefined;
-  }
-  return z
-    .object({ paths: z.array(z.string()) })
-    .parse(JSON.parse(await native.dragFiles())).paths;
+  return (await ask("dragFiles", PathsSchema))?.paths;
 }
 
 /**
@@ -350,17 +357,19 @@ export async function renameExclusive(
   from: string,
   to: string,
 ): Promise<boolean> {
-  const native = loadModule();
-  if (!native) {
-    return false;
-  }
-  const answer = z
-    .union([
+  const answer = await ask(
+    "renameExclusive",
+    z.union([
       z.object({ renamed: z.literal(true) }),
       z.object({ code: z.string(), error: z.string() }),
-    ])
-    .parse(JSON.parse(await native.renameExclusive(from, to)));
-  if ("error" in answer && answer.code === "ENOTSUP") {
+    ]),
+    from,
+    to,
+  );
+  if (
+    answer === undefined ||
+    ("error" in answer && answer.code === "ENOTSUP")
+  ) {
     return false;
   }
   if ("error" in answer) {
@@ -379,17 +388,14 @@ export async function renameExclusive(
 export async function caseSensitivity(
   folder: string,
 ): Promise<boolean | undefined> {
-  const native = loadModule();
-  if (!native) {
-    return undefined;
-  }
-  const answer = z
-    .union([
-      z.object({ caseSensitive: z.boolean() }),
-      z.object({ error: z.string() }),
-    ])
-    .parse(JSON.parse(await native.caseSensitivity(folder)));
-  return "error" in answer ? undefined : answer.caseSensitive;
+  const answer = await ask(
+    "caseSensitivity",
+    orFailed(z.object({ caseSensitive: z.boolean() })),
+    folder,
+  );
+  return answer === undefined || "error" in answer
+    ? undefined
+    : answer.caseSensitive;
 }
 
 /**
@@ -400,16 +406,14 @@ export async function caseSensitivity(
 export async function trashItem(
   at: string,
 ): Promise<null | string | undefined> {
-  const native = loadModule();
-  if (!native) {
+  const answer = await ask(
+    "trashItem",
+    orFailed(z.object({ trashed: z.string().nullable() })),
+    at,
+  );
+  if (answer === undefined) {
     return undefined;
   }
-  const answer = z
-    .union([
-      z.object({ trashed: z.string().nullable() }),
-      z.object({ error: z.string() }),
-    ])
-    .parse(JSON.parse(await native.trashItem(at)));
   if ("error" in answer) {
     throw new Error(answer.error);
   }
@@ -420,7 +424,7 @@ function loadModule(): MacModule | null {
   if (macModule === undefined) {
     const file = bridgeFile(MAC_BRIDGE_FILES.module);
     // `as`: a native module's exports are untyped; the shape is FUNCTIONS in
-    // addon.m, and every answer is parsed below before it is trusted.
+    // addon.m, and every answer is parsed by `ask` before it is trusted.
     macModule = file
       ? (createRequire(import.meta.url)(file) as MacModule)
       : null;
@@ -435,13 +439,9 @@ function loadModule(): MacModule | null {
  * Undefined off macOS and in a build without the module.
  */
 export async function bundleIdentifier(): Promise<string | undefined> {
-  const native = loadModule();
-  if (!native) {
-    return undefined;
-  }
-  return z
-    .object({ bundleId: z.string().optional() })
-    .parse(JSON.parse(await native.bundleIdentifier())).bundleId;
+  return (
+    await ask("bundleIdentifier", z.object({ bundleId: z.string().optional() }))
+  )?.bundleId;
 }
 
 const NotificationStatusSchema = z.object({
@@ -501,12 +501,10 @@ export async function notificationStatus(): Promise<NotificationStatus> {
   if (!app.isPackaged && override.success && !devAskedMacOS) {
     return { status: devNotificationAnswer ?? override.data };
   }
-  const native = loadModule();
-  if (!native) {
-    return { status: "unsupported" };
-  }
-  return NotificationStatusSchema.parse(
-    JSON.parse(await native.notificationStatus()),
+  return (
+    (await ask("notificationStatus", NotificationStatusSchema)) ?? {
+      status: "unsupported",
+    }
   );
 }
 
@@ -526,17 +524,17 @@ export async function requestNotifications(): Promise<{
     devNotificationAnswer = devAnswer === "denied" ? "denied" : "allowed";
     return { granted: devNotificationAnswer === "allowed" };
   }
-  const native = loadModule();
-  if (!native) {
+  if (!loadModule()) {
     return { granted: false };
   }
   devAskedMacOS = true;
-  const answer = z
-    .union([
-      z.object({ granted: z.boolean() }),
-      z.object({ error: z.string() }),
-    ])
-    .parse(JSON.parse(await native.requestNotifications()));
+  const answer = await ask(
+    "requestNotifications",
+    orFailed(z.object({ granted: z.boolean() })),
+  );
+  if (answer === undefined) {
+    return { granted: false };
+  }
   return "error" in answer ? { error: answer.error, granted: false } : answer;
 }
 
@@ -637,16 +635,16 @@ export async function pickPhotos({
  * or in a build without the module, which leaves the listing as `stat` has it.
  */
 export async function finderEntries(folder: string): Promise<FinderEntry[]> {
-  const native = loadModule();
-  if (!native) {
+  const { FinderEntrySchema } =
+    await import("@instrument-org/workspace/electron");
+  const answer = await ask(
+    "finderEntries",
+    orFailed(z.object({ entries: FinderEntrySchema.array() })),
+    folder,
+  );
+  if (answer === undefined) {
     return [];
   }
-  const answer = z
-    .union([
-      z.object({ entries: FinderEntrySchema.array() }),
-      z.object({ error: z.string() }),
-    ])
-    .parse(JSON.parse(await native.finderEntries(folder)));
   if ("error" in answer) {
     throw new Error(answer.error);
   }
@@ -662,14 +660,15 @@ export async function fileIcon(
   filePath: string,
   pixels: number,
 ): Promise<Buffer | null> {
-  const native = loadModule();
-  if (!native) {
-    return null;
-  }
-  const answer = z
-    .union([z.object({ png: z.string() }), z.object({ error: z.string() })])
-    .parse(JSON.parse(await native.fileIcon(filePath, String(pixels))));
-  return "error" in answer ? null : Buffer.from(answer.png, "base64");
+  const answer = await ask(
+    "fileIcon",
+    orFailed(z.object({ png: z.string() })),
+    filePath,
+    String(pixels),
+  );
+  return answer === undefined || "error" in answer
+    ? null
+    : Buffer.from(answer.png, "base64");
 }
 
 /**
@@ -680,12 +679,111 @@ export async function fileIcon(
 export async function resolveAlias(
   filePath: string,
 ): Promise<string | undefined> {
-  const native = loadModule();
-  if (!native) {
-    return undefined;
+  const answer = await ask(
+    "resolveAlias",
+    orFailed(z.object({ path: z.string() })),
+    filePath,
+  );
+  return answer === undefined || "error" in answer ? undefined : answer.path;
+}
+
+const AppSchema = z.object({
+  appName: z.string(),
+  appPath: z.string(),
+  bundleId: z.string(),
+});
+
+/**
+ * The app the system opens `target` with, a path or a URL with a scheme (an
+ * https URL names the default browser): its path, display name and bundle
+ * id. Null when no app opens it, off macOS, and in a build without the
+ * module.
+ */
+export async function defaultApp(
+  target: string,
+): Promise<null | z.output<typeof AppSchema>> {
+  const answer = await ask(
+    "defaultApp",
+    orFailed(z.object({ app: AppSchema.optional() })),
+    target,
+  );
+  return answer === undefined || "error" in answer
+    ? null
+    : (answer.app ?? null);
+}
+
+/**
+ * Every app Launch Services offers to open the file at `filePath` with, in
+ * its order, each with whether it is a background agent (no window to open
+ * into), and the path of the one it opens the file with by default, empty
+ * when there is none. Undefined off macOS and in a build without the module.
+ */
+export async function openWithApps(filePath: string): Promise<
+  | undefined
+  | {
+      apps: (z.output<typeof AppSchema> & { background: boolean })[];
+      defaultPath: string;
+    }
+> {
+  const answer = await ask(
+    "openWithApps",
+    orFailed(
+      z.object({
+        apps: z.array(AppSchema.extend({ background: z.boolean() })),
+        defaultPath: z.string(),
+      }),
+    ),
+    filePath,
+  );
+  if (answer !== undefined && "error" in answer) {
+    throw new Error(answer.error);
   }
-  const answer = z
-    .union([z.object({ path: z.string() }), z.object({ error: z.string() })])
-    .parse(JSON.parse(await native.resolveAlias(filePath)));
-  return "error" in answer ? undefined : answer.path;
+  return answer;
+}
+
+/**
+ * Where Launch Services finds the app with `bundleId`, from its database
+ * alone, so no app is opened and nothing asks for permission. Undefined when
+ * no such app is installed, off macOS, and in a build without the module.
+ */
+export async function appForBundleId(
+  bundleId: string,
+): Promise<string | undefined> {
+  const answer = await ask(
+    "appForBundleId",
+    z.object({ appPath: z.string().optional() }),
+    bundleId,
+  );
+  return answer?.appPath;
+}
+
+/**
+ * Gives a folder a custom icon, as the Finder's Get Info does, from image
+ * data NSImage reads (SVG included). False off macOS and in a build without
+ * the module; fails when the image can't be read or the icon set.
+ */
+export async function setFileIcon(
+  filePath: string,
+  image: Buffer,
+): Promise<boolean> {
+  const answer = await ask(
+    "setFileIcon",
+    orFailed(z.object({ set: z.literal(true) })),
+    filePath,
+    image.toString("base64"),
+  );
+  if (answer !== undefined && "error" in answer) {
+    throw new Error(`${answer.error}: ${filePath}`);
+  }
+  return answer !== undefined;
+}
+
+/**
+ * Whether the file at `filePath` is on this computer by name only, its
+ * contents kept by a cloud service (its `SF_DATALESS` flag), read without
+ * downloading it, at once. False off macOS, in a build without the module,
+ * and for a file that can't be read.
+ */
+export function isDataless(filePath: string): boolean {
+  return loadModule()?.isDataless(filePath) ?? false;
 }

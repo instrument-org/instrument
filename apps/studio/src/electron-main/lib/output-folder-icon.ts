@@ -7,23 +7,12 @@ import fs from "node:fs/promises";
 import { promisify } from "node:util";
 
 import artwork from "../../../resources/instrument-folder.svg?raw";
+import { setFileIcon } from "./mac-native";
 import { applyLinuxFolderIcon } from "./output-folder-icon-linux";
 import { applyWindowsFolderIcon } from "./output-folder-icon-windows";
 
 const exec = promisify(execFile);
 const applied = new Map<string, Promise<void>>();
-
-const SET_ICON_SCRIPT = `
-ObjC.import("AppKit");
-function run(argv) {
-  const data = $.NSData.alloc.initWithBase64EncodedStringOptions(argv[1], 0);
-  const image = $.NSImage.alloc.initWithData(data);
-  if (!image.isValid) throw Error("Cannot load the output folder icon");
-  if (!$.NSWorkspace.sharedWorkspace.setIconForFileOptions(image, argv[0], 0)) {
-    throw Error("Cannot set the output folder icon");
-  }
-}
-`;
 
 /**
  * Decorate the output folder only when it is the `Instrument` folder the app
@@ -90,16 +79,5 @@ async function applyIcon(folderPath: string): Promise<void> {
   if (finderInfo.length >= 10 && (finderInfo.readUInt16BE(8) & 0x04_00) !== 0) {
     return;
   }
-  await exec(
-    "/usr/bin/osascript",
-    [
-      "-l",
-      "JavaScript",
-      "-e",
-      SET_ICON_SCRIPT,
-      folderPath,
-      Buffer.from(artwork).toString("base64"),
-    ],
-    { timeout: 5000 },
-  );
+  await setFileIcon(folderPath, Buffer.from(artwork));
 }

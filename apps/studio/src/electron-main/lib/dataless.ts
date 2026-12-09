@@ -1,8 +1,6 @@
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 
-/** `SF_DATALESS` in `<sys/stat.h>`: the file's contents are only in the cloud. */
-const SF_DATALESS = 0x40000000;
+import { isDataless as hasDatalessFlag } from "./mac-native";
 
 /**
  * Whether a file is on this computer by name only, its contents kept by a
@@ -18,19 +16,12 @@ export function isDataless(file: string): boolean {
   }
   try {
     // A file with contents and no blocks on disk is the only kind that can
-    // be one, so most files are answered without starting `stat`.
+    // be one, so most files are answered without reading its flags.
     const stats = fs.statSync(file);
     if (!stats.isFile() || stats.blocks !== 0 || stats.size === 0) {
       return false;
     }
-    const flags = Number.parseInt(
-      execFileSync("/usr/bin/stat", ["-f", "%f", file], {
-        encoding: "utf8",
-        timeout: 2000,
-      }).trim(),
-      10,
-    );
-    return (flags & SF_DATALESS) !== 0;
+    return hasDatalessFlag(file);
   } catch {
     return false;
   }

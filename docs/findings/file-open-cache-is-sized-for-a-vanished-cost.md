@@ -2,6 +2,8 @@
 
 **Status:** open. Known, deliberate, not yet re-derived. Recorded 2026-07-28; checked 2026-10-02 that the constants and startup warming are unchanged (`MAX_CONCURRENT_LOOKUPS = 2`, `CANDIDATE_SCAN_LIMIT = 64`).
 
+**Since then:** the Mac lookups moved from JXA through `osascript` into the Mac module (`instrument-mac.node`, [mac-native-bridge.md](../architecture/mac-native-bridge.md)), which shrank the cost below again by about two orders of magnitude, and `MAX_CONCURRENT_LOOKUPS` now holds back Windows' PowerShell alone. Measured on one Apple Silicon Mac, 6 file types and one https URL, each run twice, the default app with its icon took a median 170 ms through `osascript` (n=14) and 1.3 ms through the module; the candidate list 75 ms against 1.5 ms (n=12); its icons, up to 16, 313 ms against 2.8 ms (n=12). The persisted tier and its TTLs below are still sized for the JXA cost, and the case for deleting the tier on macOS is stronger now.
+
 ## Context
 
 Native file-open resolution ([file-open-target/](../../apps/studio/src/electron-main/lib/file-open-target/)) keeps three persisted caches with separate TTLs and size bounds, throttles helper processes to two at a time, and warms sixteen common extensions at startup. That is a lot of machinery, and a reader is likely to assume the numbers behind it were measured. They were not, or rather they were measured against a problem that got fixed five days later and nobody went back.
@@ -33,17 +35,13 @@ A completely cold resolution of every common file type is under a second, and it
 
 Cheap wins, each gated on re-measuring first:
 
-- **Share one Launch Services pass between the two lookups.** A cold file runs `DARWIN_RESOLVE_SCRIPT` and `DARWIN_CANDIDATES_SCRIPT` separately, and the candidates script already computes the default path.
-- **Batch startup warming.** `warmCommonFileOpenTargets` loops sixteen extensions sequentially at up to three processes each, roughly 35 spawns, holding lookup slots throughout.
-- **Raise or remove `MAX_CONCURRENT_LOOKUPS`.** Unbounded fan-out across ten extensions now beats the cap of two by better than 2x.
 - **Rank before capping.** The default app is protected from `MAX_CANDIDATES` (`574ee9a0e`), but everything else is still first-sixteen-by-OS-order, so a heavily associated type can lose a real app to ordering alone. Reordering what the OS returned is a product change to menu order and needs review; inventing associations is not on the table.
-- **`CANDIDATE_SCAN_LIMIT` has the gap the menu cap used to have.** Enumeration stops after 64 apps, so a default ranked beyond that never reaches curation at all. It needs a file type with more than 64 handlers whose default sorts last, which nothing measured here approaches, and the fix would live in JXA that the mocked script boundary cannot test.
+- **`CANDIDATE_SCAN_LIMIT` has the gap the menu cap used to have.** Enumeration stops after 64 usable apps, so a default ranked beyond that never reaches curation at all. It needs a file type with more than 64 handlers whose default sorts last, which nothing measured here approaches; the scan is in `enumerateDarwinCandidates`, where a test can reach it.
 
 The larger question: **whether the persisted tier should exist.** Deleting it would remove the three maps, `CACHE_VERSION`, the persistence schemas, `trimToNewest`, and the debounced writer, along with the whole class of bug where a stale persisted entry outlives the code that wrote it. The decomposition in `fa9fb857e` made that a small, reversible change rather than a rewrite. Before doing it, measure first-open latency on a cold Launch Services database, on Intel, and with a much larger `/Applications`, and compare against the same measurement with warming batched. If warming after first window render covers it on the worst machine measured, the tier can go. The content-addressed PNG store stays either way: it is an asset store, not a cache index, and re-rendering an app icon yields the same bytes and the same URL.
 
 ## Guardrails
 
-- **Do not replace JXA with a native Launch Services helper** without evidence of persistent latency or reliability problems. A comparable desktop app ships one, but it costs architecture-specific builds, packaging, signing, and release validation.
 - **Curation policy must stay editable without a cache version bump.** Candidate lists are persisted raw and curated on read for exactly this reason.
 
 ## Related

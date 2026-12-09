@@ -2,10 +2,11 @@
 // as instrument-mac.node. It answers what macOS keys to the app itself, where
 // a helper process would be asked about the wrong app: notification
 // permission belongs to the bundle that shows the notification. It also
-// answers what the file browser asks of every folder it lists, which comes
-// too often to start a process for.
+// answers what the file browser asks of every folder it lists, and what Open
+// With asks of Launch Services, which come too often to start a process for.
 //
-// Every function returns a Promise of JSON text, built by `answer`. Adding one
+// Every function but `isDataless`, a single stat answered at once, returns a
+// Promise of JSON text, built by `answer`. Adding one
 // is a block in `FUNCTIONS` that calls `done` with a dictionary (or an
 // `error` string); main parses it in mac-native.ts, which is where its type
 // lives. Node-API is ABI-stable, so one build serves every Electron version.
@@ -16,6 +17,7 @@
 #include <node_api.h>
 #include <objc/message.h>
 #include <stdio.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 typedef void (^Done)(NSDictionary *result);
@@ -256,6 +258,154 @@ static napi_value fileIcon(napi_env env, napi_callback_info info) {
       done(@{@"png" : [png base64EncodedStringWithOptions:0]});
     });
   });
+}
+
+/// The app the system opens a file or a URL with: a path, or a URL with a
+/// scheme, which names the app that handles the scheme (an https URL names
+/// the default browser). Its path, display name and bundle id as `app`; none
+/// when no app opens it.
+static napi_value defaultApp(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 1);
+  NSString *target = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  return answer(env, ^(Done done) {
+    if (target == nil) {
+      done(@{@"error" : @"a path or a URL is required"});
+      return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      BOOL hasScheme = [target rangeOfString:@"^[A-Za-z][A-Za-z0-9+.-]*:"
+                                     options:NSRegularExpressionSearch]
+                           .location != NSNotFound;
+      NSURL *url = hasScheme ? [NSURL URLWithString:target] : [NSURL fileURLWithPath:target];
+      NSString *appPath =
+          url != nil ? [NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:url].path : nil;
+      if (appPath.length == 0) {
+        done(@{});
+        return;
+      }
+      done(@{
+        @"app" : @{
+          @"appPath" : appPath,
+          @"appName" : [NSFileManager.defaultManager displayNameAtPath:appPath] ?: @"",
+          @"bundleId" : [NSBundle bundleWithPath:appPath].bundleIdentifier ?: @"",
+        }
+      });
+    });
+  });
+}
+
+/// Whether an app's Info.plist marks it a background agent (LSUIElement),
+/// which declares document types but has no window to open them in.
+static BOOL isBackgroundAgent(NSBundle *bundle) {
+  id value = bundle.infoDictionary[@"LSUIElement"];
+  if ([value isKindOfClass:NSString.class]) {
+    return [value isEqualToString:@"1"] || [value isEqualToString:@"true"];
+  }
+  return [value isKindOfClass:NSNumber.class] && [value isEqual:@1];
+}
+
+/// Every app Launch Services offers to open a file with, in its order, and
+/// the one it opens the file with by default: each app's path, display name,
+/// bundle id, and whether it is a background agent. An app whose bundle
+/// can't be read is left out. What is worth offering is main's to decide.
+static napi_value openWithApps(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 1);
+  NSString *path = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  return answer(env, ^(Done done) {
+    if (path == nil) {
+      done(@{@"error" : @"a path is required"});
+      return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      NSWorkspace *workspace = NSWorkspace.sharedWorkspace;
+      NSURL *file = [NSURL fileURLWithPath:path];
+      NSString *defaultPath = [workspace URLForApplicationToOpenURL:file].path ?: @"";
+      NSMutableArray *apps = [NSMutableArray array];
+      for (NSURL *url in [workspace URLsForApplicationsToOpenURL:file]) {
+        NSString *appPath = url.path;
+        NSBundle *bundle = appPath.length > 0 ? [NSBundle bundleWithPath:appPath] : nil;
+        if (bundle == nil) {
+          continue;
+        }
+        [apps addObject:@{
+          @"appPath" : appPath,
+          @"appName" : [NSFileManager.defaultManager displayNameAtPath:appPath] ?: @"",
+          @"bundleId" : bundle.bundleIdentifier ?: @"",
+          @"background" : isBackgroundAgent(bundle) ? @YES : @NO,
+        }];
+      }
+      done(@{@"defaultPath" : defaultPath, @"apps" : apps});
+    });
+  });
+}
+
+/// Where Launch Services finds the app with a bundle id, from its own
+/// database alone: no app is opened, read or sent an event, so nothing asks
+/// the person for permission. Nothing when no such app is installed.
+static napi_value appForBundleId(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 1);
+  NSString *bundleId = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  return answer(env, ^(Done done) {
+    if (bundleId == nil) {
+      done(@{@"error" : @"a bundle id is required"});
+      return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      NSString *appPath =
+          [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:bundleId].path;
+      done(appPath.length > 0 ? @{@"appPath" : appPath} : @{});
+    });
+  });
+}
+
+/// Gives a folder or file a custom icon from image data (any format NSImage
+/// reads, SVG included) in base64, as the Finder's Get Info does. One at a
+/// time, on a queue of its own: AppKit's icon writer is not safe to call from
+/// two threads at once, and macOS can hold a write while it asks the person
+/// for access, which must not hold the window.
+static napi_value setFileIcon(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 2);
+  NSString *path = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  NSString *base64 = args.count > 1 && args[1] != NSNull.null ? args[1] : nil;
+  return answer(env, ^(Done done) {
+    if (path == nil || base64 == nil) {
+      done(@{@"error" : @"a path and an image are required"});
+      return;
+    }
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+      queue = dispatch_queue_create("work.instrument.set-file-icon", DISPATCH_QUEUE_SERIAL);
+    });
+    dispatch_async(queue, ^{
+      NSData *data = [[NSData alloc] initWithBase64EncodedString:base64 options:0];
+      NSImage *image = data != nil ? [[NSImage alloc] initWithData:data] : nil;
+      if (image == nil || !image.isValid) {
+        done(@{@"error" : @"the image could not be read"});
+        return;
+      }
+      if (![NSWorkspace.sharedWorkspace setIcon:image forFile:path options:0]) {
+        done(@{@"error" : @"the icon could not be set"});
+        return;
+      }
+      done(@{@"set" : @YES});
+    });
+  });
+}
+
+/// Whether a file is on this computer by name only, its contents kept by a
+/// cloud service (SF_DATALESS in its flags), read without downloading it.
+/// Answered at once, not as a Promise: one stat is quicker than a hop off the
+/// JS thread and back. False when the file can't be read.
+static napi_value isDataless(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 1);
+  NSString *path = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  struct stat status;
+  BOOL dataless = path != nil && stat(path.fileSystemRepresentation, &status) == 0 &&
+                  (status.st_flags & SF_DATALESS) != 0;
+  napi_value result;
+  napi_get_boolean(env, dataless, &result);
+  return result;
 }
 
 /// Where a Finder alias points, without asking anyone to sign in to a server
@@ -624,6 +774,11 @@ static const struct {
     {"preventActivation", preventActivation},
     {"startWindowDrag", startWindowDrag},
     {"fileIcon", fileIcon},
+    {"defaultApp", defaultApp},
+    {"openWithApps", openWithApps},
+    {"appForBundleId", appForBundleId},
+    {"setFileIcon", setFileIcon},
+    {"isDataless", isDataless},
     {"finderEntries", finderEntries},
     {"pasteboardFiles", pasteboardFiles},
     {"dragFiles", dragFiles},

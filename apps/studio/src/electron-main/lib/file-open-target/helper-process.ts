@@ -5,10 +5,10 @@ const execFileAsync = promisify(execFile);
 
 const LOOKUP_TIMEOUT_MS = 10_000;
 
-// Lookups are interpreter-bound: osascript on CPU and LaunchServices, and
-// PowerShell on a cold start that JITs the .NET runtime. A file grid can mount
-// many open buttons at once, and letting every distinct extension spawn its own
-// interpreter pushes them all past LOOKUP_TIMEOUT_MS together.
+// Windows lookups are interpreter-bound: PowerShell on a cold start JITs the
+// .NET runtime. A file grid can mount many open buttons at once, and letting
+// every distinct extension spawn its own interpreter pushes them all past
+// LOOKUP_TIMEOUT_MS together.
 const MAX_CONCURRENT_LOOKUPS = 2;
 
 let activeLookups = 0;
@@ -50,8 +50,8 @@ export async function runHelper({
   return stdout;
 }
 
-// Runs a helper process behind the shared concurrency cap. Used by the macOS
-// and Windows resolvers, which can otherwise be triggered once per distinct
+// Runs a helper process behind the shared concurrency cap. Used by the
+// Windows resolver, which can otherwise be triggered once per distinct
 // extension by a single file grid.
 export async function runThrottledHelper(options: {
   args: string[];

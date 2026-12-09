@@ -330,6 +330,20 @@ describe("writeUploadedAttachments", () => {
     ]);
   });
 
+  // A workspace folder on a case-insensitive volume keeps one of two names
+  // that differ only by case, though the local copy keeps both.
+  it("gives pasted bytes their own name when the message has one differing only by case", async () => {
+    const [first, second] = await attach([
+      pastedFile("README.md"),
+      pastedFile("Readme.md", "the second one"),
+    ]);
+
+    expect([first?.filePath, second?.filePath]).toEqual([
+      `${CHAT_FOLDER_NAMES.attachments}/${messageId}/README.md`,
+      `${CHAT_FOLDER_NAMES.attachments}/${messageId}/Readme-1.md`,
+    ]);
+  });
+
   // Two computers attaching a file of one name to the chat before either
   // has the other's: each message keeps its own file.
   it("keeps each message's file of one name apart", async () => {

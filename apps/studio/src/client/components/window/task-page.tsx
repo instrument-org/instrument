@@ -120,7 +120,7 @@ function TaskHead({
     >
       {top?.lead}
       <div
-        className="relative @container/chathead flex h-8 min-w-0 flex-1 items-center text-sm"
+        className="@container/chathead relative flex h-8 min-w-0 flex-1 items-center text-sm"
         ref={headRef}
       >
         <ChatCrumb

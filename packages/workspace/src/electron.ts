@@ -405,7 +405,6 @@ export {
 export {
   type BrowserConfig,
   type HumanCheckReason,
-  type PageError,
   type PageLayout,
   type TabSound,
   type TabSoundNews,

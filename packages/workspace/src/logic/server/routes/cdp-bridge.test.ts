@@ -12,12 +12,7 @@ import { workspaceLayout } from "../../../lib/workspace-layout";
 import { buildWorkspaceFsLayout } from "../../../lib/workspace-fs-layout";
 import { ChatDirSchema, WorkDirSchema } from "../../../schemas/paths";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { pageErrorsSince } from "../../../lib/page-errors";
-import {
-  BrowserTargetIdSchema,
-  type PageError,
-  type WorkspaceConfig,
-} from "../../../types";
+import { BrowserTargetIdSchema, type WorkspaceConfig } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
 import {
   createLocalFileGate,
@@ -255,7 +250,6 @@ describe("openTargetSession on a local page", () => {
     const events: {
       detach?: () => void;
       emit?: (method: string, params: unknown, frameSession?: string) => void;
-      pageError?: (error: PageError) => void;
     } = {};
     const sendCommand = vi.fn(
       (
@@ -296,13 +290,6 @@ describe("openTargetSession on a local page", () => {
         sendCommand,
         setAgentFileRoots,
         stopScreencast: vi.fn(),
-        subscribePageErrors: (
-          _target: unknown,
-          onError: (error: PageError) => void,
-        ) => {
-          events.pageError = onError;
-          return vi.fn();
-        },
         subscribeEvents: (
           _target: unknown,
           onDetach: () => void,
@@ -352,9 +339,6 @@ describe("openTargetSession on a local page", () => {
       },
       emit: (m: string, p: unknown, frameSession?: string) => {
         events.emit?.(m, p, frameSession);
-      },
-      logError: (text: string) => {
-        events.pageError?.({ at: Date.now(), kind: "console", text });
       },
       guest,
       owns: session.owns,
@@ -412,29 +396,6 @@ describe("openTargetSession on a local page", () => {
       expression: "document.title",
     });
     expect(read.error?.message).toContain("outside the folders you can read");
-  });
-
-  it("enables no debugger domain of its own to hear the page's errors", async () => {
-    const { command, sendCommand } = connect();
-    await command("Page.enable");
-    expect(sendCommand.mock.calls.map(([, method]) => method)).not.toContain(
-      "Log.enable",
-    );
-  });
-
-  it("keeps the page's errors for the agent's result, but not while the tab is outside", async () => {
-    const target = BrowserTargetIdSchema.parse(
-      "tab_0000000001888888888888888B",
-    );
-    const { command, guest, logError } = connect(target);
-    await command("Page.enable");
-    logError("Save failed: 500");
-    guest.url = secret;
-    await command("Runtime.evaluate", { expression: "1" });
-    logError("the secret");
-    expect(pageErrorsSince(target, 0).map(({ text }) => text)).toEqual([
-      "Save failed: 500",
-    ]);
   });
 
   it("withholds the page's content events while the tab is outside", async () => {
@@ -1019,7 +980,6 @@ describe("openTargetSession with a frame in a process of its own", () => {
         sendCommand,
         setAgentFileRoots: vi.fn(),
         stopScreencast: vi.fn(),
-        subscribePageErrors: () => () => undefined,
         subscribeEvents: (
           _target: unknown,
           _onDetach: unknown,

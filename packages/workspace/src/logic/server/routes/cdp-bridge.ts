@@ -4,7 +4,6 @@ import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 import { z } from "zod";
 
 import { noteBrowserAgentActivity } from "../../../lib/browser-agent-activity";
-import { notePageError } from "../../../lib/page-errors";
 import {
   agentPathOfFileUrl,
   isLocalAddress,
@@ -795,16 +794,6 @@ export function openTargetSession({
     },
     onEvent,
   );
-  // Kept for the result of the agent's command to count, but never while the
-  // tab is on a file the agent may not read, as its console events are not.
-  const unsubscribePageErrors = workspaceConfig.browser.subscribePageErrors(
-    targetId,
-    (error) => {
-      if (!fileGate.isClosed()) {
-        notePageError(targetId, error);
-      }
-    },
-  );
 
   const handleCommand = async (message: CdpRequest) => {
     const { id, method } = message;
@@ -974,7 +963,6 @@ export function openTargetSession({
   const end = () => {
     unsubscribe?.();
     unsubscribe = null;
-    unsubscribePageErrors();
     // Stop any in-progress screencast so the capturePage interval doesn't
     // keep firing into the void (or bleed into the next connection for the
     // same target before it sends its own Page.startScreencast).

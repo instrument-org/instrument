@@ -46,7 +46,6 @@ import {
 } from "./local-file-policy";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import { askSaveWhileHeld } from "@/electron-main/windows/held-native";
-import { reportConsoleErrors, reportPageErrors } from "./page-errors";
 import { contactGoogle } from "./search-engine";
 import { guestWindowOpenHandler, isHttpUrl } from "./window-open-policy";
 
@@ -104,7 +103,6 @@ export function configureGuestSession(profileDir: string): Session {
     (record) => {
       pageIdentities.follow(record.contents);
       watchPageMedia(record);
-      reportConsoleErrors(record.contents);
       dropScreenSharesOnLeave(record.contents);
       record.contents.on("did-create-window", (window) => {
         registerExtensionWindow(window);
@@ -277,7 +275,6 @@ export function configureGuestSession(profileDir: string): Session {
     return cspResponse(details);
   });
   shareScreensFrom(guestSession);
-  reportPageErrors(guestSession);
   routeGuestDownloads(guestSession, guests, { askHeld: askSaveWhileHeld });
   enableBrowserExtensions(guestSession, extensionsDirOf(profileDir));
   listenForPageCapture();

@@ -51,17 +51,6 @@ export type PageLayout = {
 /** What a page asks of a person that an agent must not try to get past. */
 export type HumanCheckReason = "account-warning" | "challenge" | "rate-limit";
 
-/**
- * An error a page logged while an agent drove it: an uncaught exception, a
- * `console.error` (or failed `console.assert`), or a load the browser
- * reported failing. `at` is when it happened, in ms since the epoch.
- */
-export interface PageError {
-  at: number;
-  kind: "console" | "exception" | "load";
-  text: string;
-}
-
 /** A tab's sound as the agent is told it. */
 export interface TabSound {
   /** Set when an agent's unmute was refused: the person muted the tab. */
@@ -263,16 +252,6 @@ export interface BrowserConfig {
     roots: null | readonly string[],
   ) => void;
   stopScreencast: (targetId: BrowserTargetId) => void;
-  /**
-   * Every error the page in the target logs from now on, its own frame's and
-   * those of frames in its process, but not a frame in a process of its own
-   * (on a site mostly ads). Read from outside the page, never through a
-   * debugger domain a page could notice being turned on.
-   */
-  subscribePageErrors: (
-    targetId: BrowserTargetId,
-    onError: (error: PageError) => void,
-  ) => () => void;
   /**
    * Every event of the guest's debugger. `frameSession` is set on an event
    * from a frame attached under a session of its own (see `sendCommand`), and

@@ -39,7 +39,6 @@ function fakeTab(
       sent.push({ method, params });
       return Promise.resolve({});
     },
-    subscribePageErrors: () => () => undefined,
     subscribeEvents: (
       _targetId: string,
       onDetach: () => void,

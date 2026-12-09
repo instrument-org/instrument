@@ -19,7 +19,7 @@ const START_COMMAND = "pnpm --filter @instrument/api dev";
 const PILL_CLASS =
   "h-6 cursor-default gap-1.5 border-transparent bg-warning-500/10 px-2.5 text-xs text-warning-700 ring-1 ring-warning-500/25 ring-inset dark:text-warning-300 [&>svg]:size-3.5";
 
-// As tall as the update pill beside it in the sidebar's top row, and
+// As tall as the update pill in the sidebar's foot, for its top row, and
 // shortened with an ellipsis where a narrow sidebar has no room for its words.
 const SLIM_PILL_CLASS =
   "h-5 min-w-0 shrink cursor-default gap-1 border-transparent bg-warning-500/10 px-1.5 text-xs leading-none font-semibold text-warning-700 ring-1 ring-warning-500/25 ring-inset dark:text-warning-300 [&>svg]:size-3 [&>svg]:shrink-0";
@@ -67,7 +67,7 @@ export function NetworkStatusIndicator({
     offline: "Offline",
   },
 }: {
-  /** As slim as the update pill, for the sidebar's top row. */
+  /** As slim as the update pill, for the sidebar's top row beside search. */
   isSlim?: boolean;
   /** What the pill says for each status. */
   labels?: Record<Shown, string>;

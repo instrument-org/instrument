@@ -534,7 +534,7 @@ function UpdateReadyCard({
       >
         {children}
       </HoverCardTrigger>
-      <HoverCardContent align="start" className="w-85 p-4">
+      <HoverCardContent align="start" className="w-85 p-4" side="top">
         <UpdateReadyCardBody onRestart={onRestart} version={version} />
       </HoverCardContent>
     </HoverCard>
@@ -639,7 +639,7 @@ function CantUpdateCard({
   return (
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align="start" className="w-85 p-4">
+      <PopoverContent align="start" className="w-85 p-4" side="top">
         <div className="flex flex-col gap-3">
           <div className="flex items-start gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-warning-500/15 text-warning-700 dark:text-warning-300">

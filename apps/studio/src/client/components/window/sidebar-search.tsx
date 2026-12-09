@@ -6,27 +6,34 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useSetAtom } from "jotai";
 
 /**
- * The sidebar's first row: a search field to look at, with the command
- * menu's key at its end, which opens the command menu when pressed. The
- * menu's own field is the one typed into.
+ * The search field in the sidebar's top row, beside the window's corner: a
+ * field to look at, with the command menu's key at its end, which opens the
+ * command menu when pressed. The menu's own field is the one typed into.
+ * It takes the room the row's pills leave it, dropping the key and then the
+ * word as it narrows, down to its magnifier.
  */
 export function SidebarSearch() {
   const setMenuOpen = useSetAtom(commandMenuOpenAtom);
   return (
-    <div className="shrink-0 pb-1.5">
-      <button
-        className="relative flex h-9 w-full min-w-0 cursor-default items-center gap-2 rounded-lg border border-transparent bg-foreground/4 pr-2 pl-8 text-[13px] text-muted-foreground outline-hidden hover:bg-foreground/6 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
-        onClick={() => {
-          setMenuOpen(true);
-        }}
-        type="button"
-      >
-        <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2" />
-        <span className="min-w-0 flex-1 truncate text-left">Search</span>
-        <SoftKey>
-          {formatAcceleratorText(WINDOW_SHORTCUTS.commandMenu.accelerator)}
-        </SoftKey>
-      </button>
-    </div>
+    <button
+      className="@container relative h-7 min-w-7 flex-1 cursor-default rounded-lg border border-transparent bg-foreground/4 text-[13px] text-muted-foreground outline-hidden hover:bg-foreground/6 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+      onClick={() => {
+        setMenuOpen(true);
+      }}
+      type="button"
+    >
+      {/* The button is the container, so what folds sits inside it. */}
+      <span className="flex h-full items-center gap-2 @[5.5rem]:pr-2 @[5.5rem]:pl-8">
+        <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-1/2 size-3.5 -translate-1/2 @[5.5rem]:left-3 @[5.5rem]:translate-x-0" />
+        <span className="sr-only min-w-0 flex-1 truncate text-left @[5.5rem]:not-sr-only">
+          Search
+        </span>
+        <span className="hidden @[8rem]:contents">
+          <SoftKey>
+            {formatAcceleratorText(WINDOW_SHORTCUTS.commandMenu.accelerator)}
+          </SoftKey>
+        </span>
+      </span>
+    </button>
   );
 }

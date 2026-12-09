@@ -33,8 +33,8 @@ const ALERT_HALO = {
 
 /**
  * Puts the sidebar of tab groups away and brings it back. While it is away
- * the button carries one dot for what waits in it (a pill in its top row, the
- * ?'s dot), in that thing's color, so opening it shows what the dot meant.
+ * the button carries one dot for what waits in it (a pill in its top row or
+ * foot, the ?'s dot), in that thing's color, so opening it shows what the dot meant.
  */
 function InboxToggle() {
   const [isOpen, setOpen] = useAtom(sidebarOpenAtom);
@@ -193,10 +193,15 @@ function AppMenuButton() {
 /**
  * How far the sidebar's top row starts from the window's left edge: past
  * the window's corner, whose system buttons keep their size whatever the
- * app's zoom.
+ * app's zoom. A Mac window in full screen has no lights there, since the
+ * dropped title bar has them, so the row starts where the list does.
  */
-export function sidebarTopInset() {
-  return isMacOS()
-    ? "calc(4.5rem / var(--app-zoom, 1))"
-    : "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 42px)";
+export function useSidebarTopInset() {
+  const { data: windowState } = useQuery(
+    rpcClient.utils.live.windowState.experimental_liveOptions(),
+  );
+  if (!isMacOS()) {
+    return "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 42px)";
+  }
+  return windowState?.fullScreen ? "0.5rem" : "calc(5rem / var(--app-zoom, 1))";
 }

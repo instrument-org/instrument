@@ -64,7 +64,7 @@ export function isUpdateOnItsWay(status: string | undefined) {
 /**
  * The one dot the sidebar's button carries while the sidebar is away, for
  * something waiting in it: a warning for the connection or a build that
- * can't update (the top row's amber pills), or the ?'s dot.
+ * can't update (the amber pills in its top row and foot), or the ?'s dot.
  */
 export function useSidebarAlert(): "new" | "problem" | "warning" | null {
   const network = useNetworkStatus();

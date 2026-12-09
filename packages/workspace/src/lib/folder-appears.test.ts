@@ -8,7 +8,12 @@ import { afterFolderAppears } from "./folder-appears";
 
 // A parent watcher that never reports anything, as one whose stream had not
 // started yet when the folder was made, or one that failed.
-const deaf = vi.hoisted(() => ({ on: false, watchers: [] as EventEmitter[] }));
+// A test can still call its listener by hand.
+type DeafWatcher = EventEmitter & {
+  closed: boolean;
+  listener: (event: string, filename: null | string) => void;
+};
+const deaf = vi.hoisted(() => ({ on: false, watchers: [] as DeafWatcher[] }));
 vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
   return {
@@ -17,7 +22,14 @@ vi.mock(import("node:fs"), async (importOriginal) => {
       if (!deaf.on) {
         return original.watch(...args);
       }
-      const watcher = Object.assign(new EventEmitter(), { close: () => {} });
+      const watcher: DeafWatcher = Object.assign(new EventEmitter(), {
+        close: () => {
+          watcher.closed = true;
+        },
+        closed: false,
+        // Every caller here passes the listener second.
+        listener: args[1] as DeafWatcher["listener"],
+      });
       deaf.watchers.push(watcher);
       return watcher;
     }) as typeof original.watch,
@@ -62,6 +74,26 @@ it("keeps looking once its parent's watcher fails", async () => {
     deaf.watchers[0]?.emit("error", new Error("watcher failed"));
     await fs.mkdir(dir);
     expect(appeared).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(appeared).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+  }
+});
+
+// Windows' watch of a deleted folder names the folder itself by its absolute
+// path, as fast as it can, and never errors.
+it("closes its parent's watch once the parent is deleted, and keeps looking", async () => {
+  const parent = path.join(root, "workspace");
+  await fs.mkdir(parent);
+  const dir = path.join(parent, "Memory");
+  const appeared = vi.fn();
+  const stop = afterFolderAppears(dir, appeared);
+  try {
+    await fs.rm(parent, { recursive: true });
+    deaf.watchers[0]?.listener("rename", parent);
+    expect(deaf.watchers[0]?.closed).toBe(true);
+    await fs.mkdir(dir, { recursive: true });
     vi.advanceTimersByTime(1000);
     expect(appeared).toHaveBeenCalledOnce();
   } finally {

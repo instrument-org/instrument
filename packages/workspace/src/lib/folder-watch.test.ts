@@ -1,10 +1,41 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stopWatchingFolders, watchFolder } from "./folder-watch";
 import { setWorkspaceInFront } from "./in-front";
+
+// Every watch opened, still the system's own, with its listener kept so a
+// test can report what the system would.
+type Opened = {
+  closed: boolean;
+  folder: string;
+  listener: (event: string, filename: null | string) => void;
+};
+const opened = vi.hoisted(() => [] as Opened[]);
+vi.mock(import("node:fs"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    watch: ((...args: Parameters<typeof original.watch>) => {
+      const watcher = original.watch(...args);
+      const entry: Opened = {
+        closed: false,
+        folder: String(args[0]),
+        // Every caller here passes the listener second.
+        listener: args[1] as Opened["listener"],
+      };
+      opened.push(entry);
+      const close = watcher.close.bind(watcher);
+      watcher.close = () => {
+        entry.closed = true;
+        close();
+      };
+      return watcher;
+    }) as typeof original.watch,
+  };
+});
 
 /**
  * What a watch of one of the person's folders reports: real changes, by
@@ -168,5 +199,30 @@ describe("watchFolder", () => {
     await write("tidy/SKILL.md", "two\n");
     await changed;
     expect(first.heard).toBe(0);
+  });
+
+  // Windows' watch of a deleted folder names the folder itself by its
+  // absolute path, as fast as it can, until closed, and never errors.
+  it("hears its folder deleted while the system names it without end", async () => {
+    await write("tidy/SKILL.md", "one\n");
+    // Behind every window, so only the watchers report.
+    setWorkspaceInFront(false);
+    const watch = listen();
+    await settled();
+
+    const removed = watch.next(1000);
+    await fs.rm(dir, { force: true, recursive: true });
+    const flood = setInterval(() => {
+      for (const watcher of opened) {
+        if (!watcher.closed && watcher.folder.startsWith(dir)) {
+          watcher.listener("rename", watcher.folder);
+        }
+      }
+    }, 5);
+    try {
+      await expect(removed).resolves.toBeUndefined();
+    } finally {
+      clearInterval(flood);
+    }
   });
 });

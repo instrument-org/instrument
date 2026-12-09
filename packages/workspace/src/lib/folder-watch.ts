@@ -6,6 +6,7 @@ import { afterFolderAppears, isFolder } from "./folder-appears";
 import { folderFingerprint } from "./folder-fingerprint";
 import { lookWhileInFront } from "./in-front";
 import { SKILL_ARTIFACT_IGNORE } from "./skill-artifact-ignore";
+import { watchedFolderGone } from "./watched-folder-gone";
 
 /** Long enough that a save and the editor's rename around it are one change. */
 const SETTLE_MS = ms("150 milliseconds");
@@ -150,7 +151,13 @@ function startWatching(
     const folders = [dir, ...foldersIn(dir, depth)];
     for (const folder of folders) {
       try {
-        const watcher = watch(folder, soon);
+        const watcher = watch(folder, (_event, filename) => {
+          // Left open, it would push the read back without end.
+          if (watchedFolderGone(folder, filename)) {
+            watcher.close();
+          }
+          soon();
+        });
         // A watcher that fails (its folder removed, a handle the system took
         // back) is read past and set up again, never left dead.
         watcher.on("error", soon);

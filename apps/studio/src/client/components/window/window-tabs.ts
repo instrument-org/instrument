@@ -674,8 +674,9 @@ export function useWindowTabs() {
     /**
      * A screen a chat's agent opens beside the chat's tab, always a tab of
      * its own (`agentPlacementOf`). Answers the tab and whether it is up on
-     * its side, or `unopened` where what it shows would wait behind the tab
-     * the person is working in; nothing for a chat's tab no group has.
+     * its side, or `unopened` where what it shows would wait behind, or
+     * split the window beside, the tab the person is working in; nothing
+     * for a chat's tab no group has.
      */
     openAgentScreenBeside: (
       to: string,

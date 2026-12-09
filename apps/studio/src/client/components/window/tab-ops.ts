@@ -100,8 +100,8 @@ const unchanged = <T>(state: WindowTabs, value: T): Outcome<T> => ({
 
 /**
  * What an open beside a chat answers where none opened: what the agent
- * shows would wait behind the tab the person is working in
- * (`agentPlacementOf`).
+ * shows would wait behind, or split the window beside, the tab the person
+ * is working in (`agentPlacementOf`).
  */
 const UNOPENED = { unopened: true } as const;
 

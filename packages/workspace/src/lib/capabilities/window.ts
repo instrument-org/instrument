@@ -628,7 +628,7 @@ export const windowShow = defineCapability({
     return noteShownPages(outcomes, ctx);
   },
   summary:
-    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and opens nothing while the user is working on the side it would open on, unless --behind (behind their tab) or --front (over it); a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in, and brings nothing up over a tab the user is working in, unless --front. With --group, what opens goes into that group and the window stays where it is.",
+    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and opens nothing while the user is working on the side it would open on, or in a tab covering you, unless --behind (behind their tab) or --front (over it); a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in, and brings nothing up over a tab the user is working in, unless --front. With --group, what opens goes into that group and the window stays where it is.",
   surfaces: {
     cli: {
       flagNames: { into: "in" },

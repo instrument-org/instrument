@@ -97,6 +97,42 @@ describe("where an agent's open from its chat lands", () => {
       { after: undefined, front: true, kind: "insert", side: 1 },
     ],
     [
+      "A: with a page up over the chat, what it shows opens nowhere",
+      windowOf([chatTab, page("notes")], "notes"),
+      SHOWN,
+      { kind: "none" },
+    ],
+    [
+      "A: with a page up over the chat, behind when asked",
+      windowOf([chatTab, page("notes")], "notes"),
+      { ...SHOWN, behind: true },
+      { after: "chat", front: false, kind: "insert", side: 0 },
+    ],
+    [
+      "A: with a page up over the chat, over it when asked",
+      windowOf([chatTab, page("notes")], "notes"),
+      { ...SHOWN, front: true },
+      { after: "notes", front: true, kind: "insert", side: 0 },
+    ],
+    [
+      "A: with a page up over the chat of a group not on screen, behind",
+      windowOf([chatTab, page("notes")], "notes"),
+      { ...SHOWN, isOnScreen: false },
+      { after: "chat", front: false, kind: "insert", side: 0 },
+    ],
+    [
+      "A: with a page up over the chat, a file handed over opens nowhere",
+      windowOf([chatTab, page("notes")], "notes"),
+      { ...SHOWN, isHandedOver: true, isOnScreen: false },
+      { kind: "none" },
+    ],
+    [
+      "A: with its own page up over the chat, a file handed over comes up over it",
+      windowOf([chatTab, page("mine", undefined, CHAT)], "mine"),
+      { ...SHOWN, isHandedOver: true },
+      { after: "mine", front: true, kind: "insert", side: 0 },
+    ],
+    [
       "A: an unwritten New Tab on the right is replaced",
       windowOf([chatTab, newTab("blank", 1)], "chat", "blank"),
       AGENT,

@@ -213,7 +213,7 @@ export type BesidePlacement =
   | { kind: "replace"; tab: string }
   /** A new tab on a side, right after a tab or at the side's end; up there when `front`. */
   | { after: string | undefined; front: boolean; kind: "insert"; side: 0 | 1 }
-  /** Nowhere: what an agent shows would wait behind the tab the person is working in (`agentPlacementOf`). */
+  /** Nowhere: what an agent shows would wait behind, or split the window beside, the tab the person is working in (`agentPlacementOf`). */
   | { kind: "none" }
   /** The tab on the other side already showing the same thing, brought up. */
   | { kind: "show"; tab: string };
@@ -330,7 +330,13 @@ function personPlacementOf(
  * behind it, right after the agent's previous page there or else right
  * after the chat, as a Cmd-click does; the page comes across once the agent
  * clicks or types in it (`sideAcrossFromChat`). What it shows gets a side
- * made for it, up there.
+ * made for it, up there, while the chat is up. While another tab is up over
+ * the chat, a side made would halve what the person is looking at, so what
+ * it shows opens nowhere, as it does across from a chat on the side with the
+ * keyboard below: behind that tab when asked to (`behind`) or in a group no
+ * window has on screen, and over it when asked to (`front`). A file a reply
+ * handed over comes up over the agent's own page there and opens nowhere
+ * over another.
  *
  * Otherwise across from the chat (`acrossFrom`), so the chat stays in view:
  *
@@ -365,11 +371,31 @@ export function agentPlacementOf(
   }: BesideAsk,
 ): BesidePlacement {
   const across = acrossFrom(layout, chatTab);
+  const chatTabEntry = layout.sides
+    .flatMap((side) => side.tabs)
+    .find((tab) => tab.id === chatTab);
+  const chat = chatTabEntry === undefined ? undefined : chatOfTab(chatTabEntry);
   if (layout.sides.length === 1) {
-    if (isShown) {
+    const own = layout.sides[0]?.tabs ?? [];
+    const overChat = own.find(
+      (tab) => tab.id === layout.sides[0]?.up && tab.id !== chatTab,
+    );
+    if (isShown && overChat === undefined) {
       return { after: undefined, front: true, kind: "insert", side: 1 };
     }
-    const own = layout.sides[0]?.tabs ?? [];
+    // Another tab is up over the chat: the person's view is that tab, which
+    // a side made beside it would halve.
+    if (isShown && overChat !== undefined) {
+      const isOwnOver = chat !== undefined && overChat.openedBy === chat;
+      if (
+        isHandedOver ? !isOwnOver : isOnScreen && !behind && !isAskedInFront
+      ) {
+        return { kind: "none" };
+      }
+      if (isHandedOver || isAskedInFront) {
+        return { after: overChat.id, front: true, kind: "insert", side: 0 };
+      }
+    }
     return {
       after:
         previous !== undefined && own.some((tab) => tab.id === previous)
@@ -380,10 +406,6 @@ export function agentPlacementOf(
       side: 0,
     };
   }
-  const chatTabEntry = layout.sides
-    .flatMap((side) => side.tabs)
-    .find((tab) => tab.id === chatTab);
-  const chat = chatTabEntry === undefined ? undefined : chatOfTab(chatTabEntry);
   const upTab = across.tabs.find((tab) => tab.id === across.up);
   const isOwnUp = chat !== undefined && upTab?.openedBy === chat;
   const isWorkedOn = layout.focused === across.side;

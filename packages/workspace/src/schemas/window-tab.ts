@@ -265,7 +265,7 @@ export const WindowTabAnswerSchema = z.object({
   tabId: z.string().optional(),
   /** For a show: the tab was not brought up. It would come up over the tab the user is working in, on a side of a group on screen. */
   unshown: z.boolean().optional(),
-  /** For an open or a file handed over: no tab opened. What is shown would wait behind the tab up on the side the user is working on; a file handed over would cover a tab the user opened. */
+  /** For an open or a file handed over: no tab opened. What is shown would wait behind the tab up on the side the user is working on, or split the window beside a tab up over the chat in a group of one side; a file handed over would cover a tab the user opened. */
   unopened: z.boolean().optional(),
   /**
    * The page an agent drives in that tab, by the page's own id, which a

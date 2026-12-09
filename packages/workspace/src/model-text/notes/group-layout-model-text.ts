@@ -119,13 +119,17 @@ export function tabPlace(
   const chatSide = layout.sides.findIndex((each) =>
     each.tabs.some((other) => other.isThisChat),
   );
+  const isChatUp =
+    layout.sides[chatSide]?.tabs.some(
+      (other) => other.isThisChat && other.isUp,
+    ) === true;
   const where = !isTwo
     ? "in the group's one side"
     : side === chatSide
       ? `on your side, the ${name}`
-      : chatSide === -1
-        ? `on the ${name} side`
-        : `on the ${name} side, beside you`;
+      : isChatUp
+        ? `on the ${name} side, beside you`
+        : `on the ${name} side`;
   const up = tabs.find((each) => each.isUp);
   const place = tab.isUp
     ? side === chatSide
@@ -140,7 +144,8 @@ export function tabPlace(
 /**
  * Why `window show` opened nothing: the user is working on the side across
  * from this chat, named with the tab up there, where a tab opened would wait
- * behind theirs. Says the way a reply gives them in instead, by what was to
+ * behind theirs, or in a tab up over this chat in a group of one side, which
+ * a tab opened would split the window beside. Says the way a reply gives them in instead, by what was to
  * be shown, and the command (`again`) with the flags that open it there
  * anyway, behind their tab or over it. A layout that does not say the side
  * leaves it unnamed.
@@ -152,15 +157,21 @@ export function notOpenedBehind(
   const chatSide =
     layout?.sides.findIndex(({ tabs }) => tabs.some((tab) => tab.isThisChat)) ??
     -1;
+  const overChat =
+    layout?.sides.length === 1
+      ? layout.sides[0]?.tabs.find((tab) => tab.isUp && !tab.isThisChat)
+      : undefined;
   const side = chatSide === -1 ? undefined : chatSide === 1 ? 0 : 1;
   const up =
     side === undefined
       ? undefined
       : layout?.sides[side]?.tabs.find((tab) => tab.isUp);
   const where =
-    side === undefined || up === undefined
-      ? "the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen"
-      : `the user is working on the ${SIDE_NAMES[side]} side, in ${layoutTabName(up)}, and a tab opened there would wait behind it unseen`;
+    overChat !== undefined
+      ? `the user is working in ${layoutTabName(overChat)}, which covers this chat, and a tab opened would split the window beside it`
+      : side === undefined || up === undefined
+        ? "the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen"
+        : `the user is working on the ${SIDE_NAMES[side]} side, in ${layoutTabName(up)}, and a tab opened there would wait behind it unseen`;
   const wayIn =
     shows === "link"
       ? "Link it in your reply and they open it from there."

@@ -209,10 +209,19 @@ describe("notOpenedBehind", () => {
         },
         ask,
       ),
+      overThisChat: notOpenedBehind(
+        {
+          focused: 0,
+          group: GROUP,
+          sides: [{ tabs: [{ ...CHAT, isUp: false }, ZENDESK] }],
+        },
+        ask,
+      ),
       unread: notOpenedBehind(undefined, ask),
     }).toMatchInlineSnapshot(`
       {
         "chatOnTheRight": "Not opened: the user is working on the left side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
+        "overThisChat": "Not opened: the user is working in zendesk.com/pricing, which covers this chat, and a tab opened would split the window beside it. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
         "unread": "Not opened: the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
       }
     `);
@@ -293,12 +302,25 @@ describe("tabPlace", () => {
         isShown: false,
         sides: [{ tabs: [CHAT] }, { tabs: [PAGE] }],
       }),
+      overHiddenChat: place({
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              { ...CHAT, isUp: false },
+              { ...NOTES, isUp: true },
+            ],
+          },
+          { tabs: [PAGE] },
+        ],
+      }),
     }).toMatchInlineSnapshot(`
       {
         "beside": "showing on the right side, beside you",
         "covering": "showing on your side, the right, covering this chat, which is hidden until the user switches back to it",
         "hiddenWhereTheyWork": "hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side",
         "notOnScreen": "showing on the right side, beside you; the window shows another tab group now, so it is not on screen",
+        "overHiddenChat": "showing on the right side",
       }
     `);
   });

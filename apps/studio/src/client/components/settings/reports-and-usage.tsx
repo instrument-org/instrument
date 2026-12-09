@@ -1,4 +1,3 @@
-import { openReportDialog } from "@/client/atoms/report-dialog";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
   BlockToolbarButton,
@@ -20,7 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/client/components/ui/dialog";
-import { feedbackReport } from "@/client/lib/problem-reports";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
@@ -32,32 +30,24 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { type ReactNode, useState } from "react";
 import { toast } from "@/client/lib/toast";
-import { SettingsSection } from "@/client/components/settings/general-section";
-import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 
 /**
- * Telling the team what went wrong: sending feedback, what is sent without
+ * Settings' About cards on what reaches the team: what is sent without
  * asking, the log a report includes, and whether this copy is counted among
  * those in use.
  */
-export function SupportSection() {
+export function ReportsAndUsage() {
   return (
-    <div className="space-y-4">
-      <h3 className="text-base font-semibold">Support</h3>
-      <SendFeedback />
-      <SettingsSection title="Problem reports">
-        <Card className="gap-0 divide-y divide-border p-0">
-          <AutomaticErrorReports />
-          <FeedbackOffers />
-        </Card>
+    <>
+      <Card className="gap-0 divide-y divide-border p-0">
+        <AutomaticErrorReports />
+        <FeedbackOffers />
         <DiagnosticLog />
-      </SettingsSection>
-      <SettingsSection title="Usage">
-        <Card className="gap-0 p-0">
-          <ActiveUsersCount />
-        </Card>
-      </SettingsSection>
-    </div>
+      </Card>
+      <Card className="gap-0 p-0">
+        <ActiveUsersCount />
+      </Card>
+    </>
   );
 }
 
@@ -98,43 +88,10 @@ function Row({
   );
 }
 
-function SendFeedback() {
-  return (
-    <Card className="p-4">
-      <div
-        className="flex items-center gap-3.5"
-        {...settingAnchor("send-feedback")}
-      >
-        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-600 text-white">
-          <ChatTeardropTextIcon className="size-5" weight="fill" />
-        </span>
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-sm font-medium">Something isn’t working?</p>
-          <p className="text-xs text-muted-foreground">
-            Tell the {APP_NAME} team what happened, and they’ll look into it.
-          </p>
-        </div>
-        <Button
-          className="shrink-0 rounded-full px-5"
-          onClick={() => {
-            openReportDialog(
-              feedbackReport({ surface: "settings", tag: undefined }),
-            );
-          }}
-          size="sm"
-          variant="brand"
-        >
-          Send feedback
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
 /**
  * Where someone is sent when they are asked for their log.
  *
- * In Advanced because most people never need it, and out of the developer-only
+ * In About because most people never need it, and out of the developer-only
  * tab because the people who need it are not developers: the whole point is a
  * support conversation that can say "open settings and send me this" to anyone.
  *
@@ -213,7 +170,7 @@ function DiagnosticLog() {
   );
 
   return (
-    <Card className="gap-0 p-0">
+    <>
       <Row
         anchor={settingAnchor("diagnostic-log")}
         end={
@@ -327,7 +284,7 @@ function DiagnosticLog() {
           </div>
         </DialogContent>
       </Dialog>
-    </Card>
+    </>
   );
 }
 

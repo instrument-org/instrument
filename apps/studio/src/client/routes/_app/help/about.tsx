@@ -2,7 +2,7 @@ import { About } from "@/client/components/settings/about-section";
 import { SCREENS } from "@/shared/instrument-screens";
 import { createFileRoute } from "@tanstack/react-router";
 
-/** About as a page inside Help, the same cards Settings' About shows. */
+/** About as a page inside Help: Settings' About cards on the build, its updates and its source. */
 export const Route = createFileRoute("/_app/help/about")({
   component: RouteComponent,
   head: () => ({

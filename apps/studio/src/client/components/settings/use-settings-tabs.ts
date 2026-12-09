@@ -4,7 +4,7 @@ import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 /**
  * The tabs Settings lists, in the groups its sidebar rules apart: the app
  * itself, what its chats work with, what it may reach and keeps on this
- * computer, then help and the build. In developer mode Developer too.
+ * computer, then the build. In developer mode Developer too.
  */
 export function useSettingsTabGroups(): SettingsTab[][] {
   const isDeveloperMode = useDeveloperMode();
@@ -13,7 +13,7 @@ export function useSettingsTabGroups(): SettingsTab[][] {
     ["General", "Dictation"],
     ["Account", "Providers", "Apps", "Memory", "Skills"],
     ["Permissions", "Activity", "Storage"],
-    ["Support", "About", ...(isDeveloperMode ? (["Developer"] as const) : [])],
+    ["About", ...(isDeveloperMode ? (["Developer"] as const) : [])],
   ];
 }
 

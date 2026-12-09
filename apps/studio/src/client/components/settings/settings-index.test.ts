@@ -150,7 +150,7 @@ describe("matchSettings", () => {
 });
 
 describe("settingsTargetOf", () => {
-  it("lands a row, a page in any case, a label at its row, a data row, and searches for the rest", () => {
+  it("lands a row, a page in any case or by a name it had, a label at its row, a data row, and searches for the rest", () => {
     expect(
       Object.fromEntries(
         [
@@ -159,6 +159,7 @@ describe("settingsTargetOf", () => {
           "memory",
           "release-notes",
           "provider:openai-1",
+          "support",
           "text-size",
         ].map((name) => [
           name,
@@ -187,6 +188,11 @@ describe("settingsTargetOf", () => {
           "kind": "row",
           "mark": "version",
           "path": "Settings › About › What’s new",
+          "tab": "About",
+        },
+        "support": {
+          "kind": "page",
+          "path": "Settings › About",
           "tab": "About",
         },
         "text-size": {

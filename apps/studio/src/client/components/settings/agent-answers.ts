@@ -78,9 +78,6 @@ export const SETTING_ANSWERS = {
   "search-engine": "search-engine",
   "secure-storage": NO_SWITCH,
   "send-error-reports": READ_ONLY,
-  "send-feedback": {
-    not: "a chat offers to send a problem itself, and sends it only with the person’s yes",
-  },
   "share-activity": READ_ONLY,
   sync: NO_SWITCH,
   "new-skill": {

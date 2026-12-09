@@ -107,7 +107,11 @@ export function DeveloperErrors() {
               ? undefined
               : () => {
                   setOpen(false);
-                  openSettings({ diagnosticLog: true, tab: "Support" });
+                  openSettings({
+                    diagnosticLog: true,
+                    setting: "diagnostic-log",
+                    tab: "About",
+                  });
                 }
           }
           version={version}

@@ -158,25 +158,25 @@ export const SETTINGS_INDEX = [
   {
     detail: "A log on this computer to send with a problem report",
     id: "diagnostic-log",
-    tab: "Support",
+    tab: "About",
     title: "Diagnostic log",
   },
   {
     detail: "Send crash and error reports without asking. Chats never are.",
     id: "send-error-reports",
-    tab: "Support",
+    tab: "About",
     title: "Send error reports automatically",
   },
   {
     detail: `${APP_NAME} asks how a chat went, and offers to report a problem.`,
     id: "offer-feedback",
-    tab: "Support",
+    tab: "About",
     title: "Ask for feedback",
   },
   {
     detail: `A daily count of the copies of ${APP_NAME} in use, without anything that identifies you.`,
     id: "count-active-users",
-    tab: "Support",
+    tab: "About",
     title: "Help count active users",
   },
   {
@@ -363,12 +363,6 @@ export const SETTINGS_INDEX = [
     title: "View source on GitHub",
   },
   {
-    detail: `Tell the ${APP_NAME} team about something that isn’t working.`,
-    id: "send-feedback",
-    tab: "Support",
-    title: "Send feedback",
-  },
-  {
     id: "third-party-licenses",
     mark: "open-source",
     tab: "About",
@@ -380,7 +374,7 @@ export const SETTINGS_INDEX = [
     tab: "General",
     title: "Send a test notification",
   },
-  { id: "view-log", mark: "diagnostic-log", tab: "Support", title: "View log" },
+  { id: "view-log", mark: "diagnostic-log", tab: "About", title: "View log" },
   { id: "log-out", mark: "account", tab: "Account", title: "Log out" },
 ] as const satisfies readonly SettingsEntry[];
 
@@ -444,11 +438,8 @@ export const SETTINGS_PAGES: Record<
     detail:
       "Where your Instrument folder is, how this computer’s chats sync with it, and chats in it that can’t be opened.",
   },
-  Support: {
-    detail: `Sending feedback, what ${APP_NAME} sends when something goes wrong, the diagnostic log, and the count of active users.`,
-  },
   About: {
-    detail: `Which version of ${APP_NAME} you have, updates, the source, and third-party licenses.`,
+    detail: `Which version of ${APP_NAME} you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source, and third-party licenses.`,
   },
   Developer: {
     detail: "The API server, the release channel, and feature flags.",
@@ -474,11 +465,21 @@ export function settingsTabOfSection(section: SettingsSection): SettingsTab {
 }
 
 /**
+ * Pages Settings had, by their address's name, and the page their rows are
+ * on. Tabs, bookmarks and replies earlier builds saved still name them
+ * (`/settings/support`).
+ */
+const FORMER_PAGES: Partial<Record<string, SettingsTab>> = {
+  support: "About",
+};
+
+/**
  * Where a link's name for a setting lands: a page by its name in any case
- * (`memory`), a row or a label on one by its id (`zoom`, `release-notes`), or
- * a row a page draws from data (`provider:<id>`). A name Settings has none of,
- * from a reply older or newer than this build, is searched for in its own
- * words, so it still lands near what it meant.
+ * (`memory`) or a name it had (`FORMER_PAGES`), a row or a label on one by
+ * its id (`zoom`, `release-notes`), or a row a page draws from data
+ * (`provider:<id>`). A name Settings has none of, from a reply older or newer
+ * than this build, is searched for in its own words, so it still lands near
+ * what it meant.
  */
 export function settingsTargetOf(
   name: string,
@@ -486,9 +487,9 @@ export function settingsTargetOf(
   | { kind: "page"; tab: SettingsTab }
   | { kind: "row"; mark: string; tab: SettingsTab }
   | { kind: "search"; search: string } {
-  const tab = SETTINGS_TABS.find(
-    (page) => page.toLowerCase() === name.toLowerCase(),
-  );
+  const tab =
+    SETTINGS_TABS.find((page) => page.toLowerCase() === name.toLowerCase()) ??
+    FORMER_PAGES[name.toLowerCase()];
   if (tab) {
     return { kind: "page", tab };
   }

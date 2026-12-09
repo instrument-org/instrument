@@ -45,7 +45,7 @@ export const MachinePreferencesSchema = z.object({
   // Whether the agent may offer, on a card in a chat, to send the team a
   // problem it found in the app. Turned off from that card or in Settings.
   offerFeedback: z.boolean().catch(true).default(true),
-  // Set in Settings › Support. Off, the notices check leaves out the day's
+  // Set in Settings › About. Off, the notices check leaves out the day's
   // usage flags, so this copy isn't counted among those in use. Each copy
   // installed is counted once, so it is this computer's, whichever workspace
   // is open.

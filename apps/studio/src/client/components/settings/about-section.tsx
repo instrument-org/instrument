@@ -25,19 +25,30 @@ import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
+import { type ReactNode } from "react";
 
-/** Which build this is and its updates, then the source and the licenses it ships with. */
+import { ReportsAndUsage } from "./reports-and-usage";
+
+/**
+ * Which build this is and its updates, what reaches the team, then the source
+ * and the licenses it ships with.
+ */
 export function AboutSection() {
   return (
     <div className="space-y-4">
       <h3 className="text-base font-semibold">About</h3>
-      <About />
+      <About>
+        <ReportsAndUsage />
+      </About>
     </div>
   );
 }
 
-/** About's cards under whichever heading shows them: Settings' About, or the page inside Help. */
-export function About() {
+/**
+ * About's cards under whichever heading shows them: Settings' About, or the
+ * page inside Help. `children` are cards shown under the version's.
+ */
+export function About({ children }: { children?: ReactNode }) {
   const { data: appVersion, isLoading: isLoadingVersion } = useQuery(
     rpcClient.preferences.getAppVersion.queryOptions(),
   );
@@ -407,6 +418,7 @@ export function About() {
           </div>
         )}
       </Card>
+      {children}
       <Card className="bg-muted/30 p-4">
         <div className="space-y-3" {...settingAnchor("open-source")}>
           <div className="space-y-1">

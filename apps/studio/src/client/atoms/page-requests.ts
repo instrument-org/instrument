@@ -13,8 +13,7 @@ export type SettingsTab =
   | "Permissions"
   | "Providers"
   | "Skills"
-  | "Storage"
-  | "Support";
+  | "Storage";
 
 /**
  * Where Settings opens: a part of it, a row a link names, and what the part
@@ -24,7 +23,7 @@ export type SettingsTab =
 export interface SettingsRequest {
   /** Expand the account's usage panel on the Providers tab. */
   providerUsage?: "claude-account";
-  /** Open the Support tab's diagnostic log viewer over Settings. */
+  /** Open the About tab's diagnostic log viewer over Settings. */
   diagnosticLog?: boolean;
   /** A memory a link named, by its name, which the Memory page says is gone when no file has it. */
   memory?: string;

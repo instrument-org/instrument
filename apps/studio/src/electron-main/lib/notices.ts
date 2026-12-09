@@ -164,7 +164,7 @@ export function fetchNotices(): Promise<void> {
     url.searchParams.set("channel", currentChannel());
     const today = new Date().toISOString().slice(0, 10);
     const testSource = noticesTestSource();
-    // Switched off in Settings › Support, the check still runs for its
+    // Switched off in Settings › About, the check still runs for its
     // notices but adds no flags and leaves the counted day where it was.
     const counting =
       !testSource && getMachinePreferences().get("countActiveUsers");

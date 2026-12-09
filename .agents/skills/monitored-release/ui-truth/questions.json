@@ -337,10 +337,10 @@
   {
     "id": 22,
     "question": "Where do I turn off automatic crash reports?",
-    "answer": "Settings › Support › Send error reports automatically.",
+    "answer": "Settings › About › Send error reports automatically.",
     "readOff": [
       {
-        "file": "apps/studio/src/client/components/settings/support-section.tsx",
+        "file": "apps/studio/src/client/components/settings/reports-and-usage.tsx",
         "text": "Send error reports automatically"
       }
     ]

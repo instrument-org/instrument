@@ -43,7 +43,6 @@ const SHOWN_PAGES: ReadonlySet<string> = new Set([
   "instrument://settings/general",
   "instrument://settings/memory",
   "instrument://settings/skills",
-  "instrument://settings/support",
 ]);
 
 const SHOWN_HOSTS = /^instrument:\/\/(?:memory|project|skill)\//;

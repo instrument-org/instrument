@@ -65,7 +65,7 @@ const replyFoot = ({ took = "1m 12s", sources = [], model = "Auto", when = "9:43
  * brand's shimmer, puts the clock after it, and draws `explanation` (the call going on)
  * under it. `icon` is a Phosphor name for the last call's tool.
  */
-const activityRow = (label, { icon = "terminal-window", live = false, clock = "0:42", count = "", sites = [], explanation = "", open = false, done = false } = {}) => {
+const activityRow = (label, { icon = "terminal-window", live = false, clock = "42s", count = "", sites = [], explanation = "", open = false, done = false } = {}) => {
   const mark = live
     ? workingMark
     : `<span class="grid size-5 shrink-0 place-items-center rounded-lg bg-black/5"><i class="ph ph-${done ? "check" : icon} text-[12px] text-foreground/70"></i></span>`;
@@ -77,7 +77,7 @@ const activityRow = (label, { icon = "terminal-window", live = false, clock = "0
 const workedRow = (label = "Worked for 2m", { sites = [] } = {}) => activityRow(label, { done: true, sites });
 
 /** "Thinking" while no call runs (turn-view.tsx ThinkingRow), with its clock. */
-const thinkingRow = (clock = "0:04") =>
+const thinkingRow = (clock = "4s") =>
   `<div class="flex h-7 items-center gap-2 text-sm">${workingMark}<span class="text-brand-600">Thinking</span><span class="text-xs text-muted-foreground tabular-nums">· ${clock}</span></div>`;
 
 /**
@@ -86,7 +86,7 @@ const thinkingRow = (clock = "0:04") =>
  * commands alone), "2 tasks and a command running" (running-work.ts) and the oldest
  * one's clock. Pressing it lists each with its own Stop.
  */
-const runningLine = (label = "1 task running", { clock = "2:14", tasks = true } = {}) =>
+const runningLine = (label = "1 task running", { clock = "2m 14s", tasks = true } = {}) =>
   `<div class="flex h-7 items-center gap-2 self-start text-sm">${tasks ? workingMark : `<span class="grid size-5 place-items-center"><i class="ph ph-terminal-window text-[16px] text-muted-foreground"></i></span>`}<span class="${tasks ? "text-brand-600" : "text-muted-foreground"}">${label}</span><span class="flex items-center text-xs text-muted-foreground tabular-nums"><span class="mr-1 size-0.5 rounded-full bg-current"></span>${clock}</span></div>`;
 
 /**
@@ -96,7 +96,7 @@ const runningLine = (label = "1 task running", { clock = "2:14", tasks = true } 
  * shimmer; finished it sits flat on the muted ground. `failed` swaps the check for the
  * amber warning. `card` hangs the task's live card under it while it works.
  */
-const taskCard = ({ line = "Reading plans on zendesk.com", title = "Competitor pricing pages", span = "2 min", working = true, failed = false, sites = [], card = "" } = {}) => `
+const taskCard = ({ line = "Reading plans on zendesk.com", title = "Competitor pricing pages", span = "2m 14s", working = true, failed = false, sites = [], card = "" } = {}) => `
   <div class="flex max-w-115 flex-col gap-2">
     <div class="flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 ${working ? "border-brand-600/40 bg-brand-500/10" : "border-transparent bg-muted/60"}">
       <span class="min-w-0 flex-1">
@@ -261,10 +261,6 @@ const headGlyph = (icon, { dim = false } = {}) =>
 /** Feedback at the end of a chat's or a task's head (feedback-button.tsx): the one word button there, 28px, outlined. */
 const feedbackButton = `<span class="mr-1 flex h-7 shrink-0 items-center rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset">Feedback</span>`;
 
-/** What the chat and its tasks left running, as the head's badge (running-work-list.tsx RunningWorkBadge): a task's check-square, or a terminal window for commands alone, and "2 tasks and a command running". */
-const runningBadge = (label = "1 task running", { tasks = true } = {}) =>
-  `<span class="flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border px-2 text-xs whitespace-nowrap text-muted-foreground"><i class="ph ph-${tasks ? "check-square" : "terminal-window"} text-[16px]"></i>${label}</span>`;
-
 /**
  * A chat's 40px head (chat-header.tsx, chat-crumb.tsx): the sidebar toggle (`toggle`),
  * the crumb (the project's mark and name in its ink, or with no `project` the chats mark
@@ -275,7 +271,7 @@ const runningBadge = (label = "1 task running", { tasks = true } = {}) =>
  * controls), Feedback (`feedback`), New Tab's +, and then × when `close` (a side of a
  * split group) or else Show Side Panel, which `panel` (the panel shown) hides.
  */
-const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", running = "", feedback = true, close = false, toggle = true, panel = false, crumbHover = false } = {}) => {
+const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", feedback = true, close = false, toggle = true, panel = false, crumbHover = false } = {}) => {
   const t = project ? projectByName(project) : null;
   const fill = crumbHover ? "bg-foreground/5" : "";
   const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 max-w-1/2 min-w-0 shrink-0 items-center"><span class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-lg pr-1 pl-1.5 text-sm ${fill} ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 min-w-0 truncate">${t ? t.name : "Chats"}</span></span><span class="flex h-8 w-5 shrink-0 items-center justify-center rounded-r-lg ${fill}">${crumbHover ? `<i class="ph ph-caret-down text-[12px] text-muted-foreground"></i>` : `<span class="text-sm text-foreground/30">/</span>`}</span></span>`;
@@ -283,7 +279,7 @@ const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", runn
   <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-1.5">
     ${toggle ? `<span class="flex shrink-0 items-center pr-2">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
     <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 min-w-0 items-center text-sm font-medium"><span class="min-w-0 truncate pr-0.5">${title}</span><span class="grid h-8 shrink-0 place-items-center px-1"><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span></span></div>
-    <div class="flex shrink-0 items-center gap-1">${running ? runningBadge(running) : ""}${right}${feedback ? feedbackButton : ""}</div>
+    <div class="flex shrink-0 items-center gap-1">${right}${feedback ? feedbackButton : ""}</div>
     <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
   </div>`;
 };
@@ -369,7 +365,7 @@ const chatSide = ({
   <div class="flex min-h-0 min-w-0 flex-1 flex-col">
     ${head || chatHead(title, { project, close, toggle, panel })}
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden ${stick === "bottom" ? "justify-end" : ""}"><div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 pb-8">${body}${working ? activityRow(working, { live: true, explanation: "" }) : ""}</div></div>
-    <div class="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3">${foot}${replyEl || replyBox(reply)}</div>
+    ${reply === false ? "" : `<div class="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3">${foot}${replyEl || replyBox(reply)}</div>`}
   </div>`;
 
 /**

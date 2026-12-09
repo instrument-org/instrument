@@ -116,15 +116,14 @@ const chatStates = [
       sidebar: sidebar({ groups: [{ ...GROUPS[0], working: true }], up: 0 }),
       body: chatSide({
         stick: "bottom",
-        head: chatHead(PRICING_TITLE, { running: "1 task running" }),
-        reply: { working: true },
+                reply: { working: true },
         body:
           turnMeta() +
           you("How does our pricing compare with Zendesk, Intercom and Freshdesk?") +
           agent("I'll line up each one's list prices against our plans, per agent per month and billed annually, for a 10-agent team.") +
           taskCard({ sites: ["zendesk"] }) +
           you("Add Help Scout too.", { queued: true, hover: true }) +
-          runningLine("1 task running", { clock: "1:08" }),
+          runningLine("1 task running", { clock: "1m 8s" }),
       }),
     }),
   },
@@ -156,8 +155,8 @@ const chatStates = [
       sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }),
       body: chatSide({
         head: taskHead(),
-        reply: { working: true },
-        body: taskStatusLine({ working: "0:42" }) + you("Read the pricing pages of Zendesk, Intercom and Freshdesk and note every tier.") + activityRow("Reading plans on zendesk.com", { live: true, sites: ["zendesk"] }),
+        reply: false,
+        body: taskStatusLine({ working: "42s" }) + you("Read the pricing pages of Zendesk, Intercom and Freshdesk and note every tier.") + activityRow("Reading plans on zendesk.com", { live: true, sites: ["zendesk"] }),
       }),
     }),
   },

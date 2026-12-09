@@ -18,7 +18,7 @@ import {
 } from "../printing/prepare";
 import { describePrinter, listPrinters, printJobs } from "../printing/printers";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
-import { workDir } from "../work-dir";
+import { ownWorkFolder, workDir } from "../work-dir";
 import { type CapabilityContext, defineCapability, type Where } from "./define";
 
 const NAME = PRINTERS_COMMAND.name;
@@ -220,8 +220,12 @@ export const printersPreview = defineCapability({
     );
     const pictures = await printing().pagePictures(prepared.pdf, PREVIEW_DPI);
     const folder = previewFolder(ctx);
+    // Written as the app, outside every sandbox, in a folder a program the
+    // agent ran can put a link in: a link at the folder's name goes, never
+    // what it leads to, and nothing above it may be one.
+    ownWorkFolder(path.dirname(folder), { make: true });
     await fs.rm(folder, { force: true, recursive: true });
-    await fs.mkdir(folder, { recursive: true });
+    ownWorkFolder(folder, { make: true });
     const base = path.basename(options.file).replace(/\.[^.]+$/, "");
     const pdf = path.join(folder, `${base}.pdf`);
     await fs.writeFile(pdf, prepared.pdf);

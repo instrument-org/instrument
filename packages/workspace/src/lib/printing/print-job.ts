@@ -1,9 +1,11 @@
+import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type PrintSettings } from "../../schemas/print-settings";
-import { workDir } from "../work-dir";
+import { noFollowFlag } from "../open-flags";
+import { ownWorkFolder, workDir } from "../work-dir";
 import { type PreparedJob, prepare, printing, settingsLine } from "./prepare";
 import {
   cancelJob,
@@ -64,8 +66,16 @@ export async function sendPrint(
 ): Promise<{ id: string; line: string; printerLabel: string }> {
   const prepared = await prepare(settings, file);
   const pdf = cardPdfPath(chatId, askId);
-  await fs.mkdir(path.dirname(pdf), { recursive: true });
-  await fs.writeFile(pdf, prepared.pdf);
+  // Written as the app, outside every sandbox, in a folder a program the
+  // agent ran can put a link in.
+  ownWorkFolder(path.dirname(pdf), { make: true });
+  await fs.writeFile(pdf, prepared.pdf, {
+    flag:
+      fsConstants.O_WRONLY |
+      fsConstants.O_CREAT |
+      fsConstants.O_TRUNC |
+      noFollowFlag(),
+  });
   if (process.platform === "win32") {
     return {
       id: await sendOnWindows(

@@ -994,9 +994,9 @@ const MarkdownLink = ({
     }
   }
 
-  // A file the app's own address names at a place in its page, kept whole
-  // by `markdownUrlTransform` so the place comes with it.
-  const fileLink = fileLinkOf(href);
+  // A file the app's own address or a `file:` URL names at a place in its
+  // page, kept whole by `markdownUrlTransform` so the place comes with it.
+  const fileLink = fileLinkOf(href) ?? placedFileUrlOf(href);
   if (fileLink?.place !== undefined) {
     return (
       <ChatFileLink
@@ -1053,7 +1053,8 @@ const MarkdownLink = ({
 // that names no screen, `file`, is reduced to its path the way a `file:` URL
 // is, so it reaches `ChatFileLink` too, unless it names a place in the page
 // (`?frame=2`), which a path cannot carry: that one passes whole, for
-// `MarkdownLink` to hand the chip the path and the place apart. A link to the website's open page
+// `MarkdownLink` to hand the chip the path and the place apart, and so does
+// a `file:` URL naming one (`#step-2`). A link to the website's open page
 // that carries such an address (release notes write them, since GitHub drops
 // the app's scheme) becomes that address, so it opens and looks like one.
 const markdownUrlTransform: UrlTransform = (url, key, node) => {
@@ -1094,12 +1095,28 @@ const markdownUrlTransform: UrlTransform = (url, key, node) => {
   if (!/^file:/i.test(url)) {
     return defaultUrlTransform(url);
   }
+  if (key === "href" && placedFileUrlOf(url) !== undefined) {
+    return url;
+  }
   try {
     return shellSpelledDrive(new URL(url).pathname);
   } catch {
     return "";
   }
 };
+
+/**
+ * A `file:` URL naming a place in its page (`#step-2`, `?frame=2`), as its
+ * path, still escaped as the URL has it, and that place; nothing for one
+ * naming none, which is a path alone.
+ */
+function placedFileUrlOf(
+  url: string,
+): undefined | { path: string; place: string } {
+  const parsed = /^file:/i.test(url) ? URL.parse(url) : null;
+  const place = parsed ? `${parsed.search}${parsed.hash}` : "";
+  return parsed && place !== "" ? { path: parsed.pathname, place } : undefined;
+}
 
 // A file URL to a Windows file keeps the drive as its path's first segment,
 // `/C:/Users/sam/a.md`, which no folder a conversation reaches is named by:

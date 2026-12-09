@@ -356,12 +356,12 @@ export function About({ children }: { children?: ReactNode }) {
 
   return (
     <div className="space-y-3">
-      <Card className="relative overflow-hidden p-4">
+      <Card className="relative gap-0 overflow-hidden p-4">
         <div
           className="flex items-start justify-between gap-4"
           {...settingAnchor("version")}
         >
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
             {updateVersion && appVersion?.version ? (
               <div className="flex items-center gap-1.5 text-sm font-medium select-text">
                 <span className="text-muted-foreground">

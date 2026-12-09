@@ -249,7 +249,7 @@ export class RecordsCopy implements DevicesCopy {
   #downloading = 0;
   /** Files whose download failed, until one goes through or a look finds their group whole. */
   readonly #notDownloaded = new Set<string>();
-  /** When each file was last downloaded, by path in the devices folder. */
+  /** When each file was last downloaded within `FETCHED_MS`, by path in the devices folder. */
   readonly #fetchedAt = new Map<string, number>();
   readonly #folderMs: number;
   readonly #gate: FolderGate;
@@ -1194,7 +1194,14 @@ export class RecordsCopy implements DevicesCopy {
         from,
         async () => {
           await this.#download(from);
-          this.#fetchedAt.set(file, Date.now());
+          const now = Date.now();
+          // Only a download within FETCHED_MS says anything.
+          for (const [each, at] of this.#fetchedAt) {
+            if (now - at >= FETCHED_MS) {
+              this.#fetchedAt.delete(each);
+            }
+          }
+          this.#fetchedAt.set(file, now);
           this.#notDownloaded.delete(file);
         },
         this.#downloadMs,

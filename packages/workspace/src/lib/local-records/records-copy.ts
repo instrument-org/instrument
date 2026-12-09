@@ -1291,7 +1291,12 @@ export class RecordsCopy implements DevicesCopy {
     } else {
       const to = path.join(this.#removedDir, group);
       if (await exists(to)) {
-        await mergeFolder(from, to, (name) =>
+        // Renamed out of the local copy first, so a write by path landing
+        // as it merges makes the group's folder again, for the next look
+        // to merge, rather than going into a file the merge then removes.
+        const merging = tempBeside(to);
+        await fs.promises.rename(from, merging);
+        await mergeFolder(merging, to, (name) =>
           this.#kindOf(path.posix.join(group, name)),
         );
       } else {

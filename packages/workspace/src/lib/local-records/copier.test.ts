@@ -775,6 +775,46 @@ describe("the copier, through main's client", () => {
     );
   });
 
+  it("keeps a line main appends as a chat made again after another device's trash merges into what moved", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    write(dataDir("chats", "2026-12-01-another-chat-2abc", theirs), theirLine);
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    const { client, copier } = copierAndClient();
+    await client.settled();
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+
+    // A writer that had not heard makes the chat's folder again...
+    const chatHere = path.join(local().chatsDir, CHAT);
+    write(path.join(chatHere, mine), logLine(1));
+    // ...and appends again by path just before the merge removes what it
+    // merged from.
+    const { rm } = fs.promises;
+    let appended = false;
+    vi.spyOn(fs.promises, "rm").mockImplementation((target, options) => {
+      if (!appended && options?.recursive === true) {
+        appended = true;
+        fs.mkdirSync(chatHere, { recursive: true });
+        fs.appendFileSync(path.join(chatHere, mine), logLine(2));
+      }
+      return rm(target, options);
+    });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    vi.restoreAllMocks();
+    expect(appended).toBe(true);
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await client.settled();
+
+    expect(read(path.join(local().removedDir, CHAT, mine))).toBe(
+      logLine(0) + logLine(1) + logLine(2),
+    );
+    expect(fs.existsSync(chatHere)).toBe(false);
+  });
+
   it("sends at a quit what this device wrote a moment before", async () => {
     const log = `${sessionId(1)}.${DEVICE_A}.jsonl`;
     write(path.join(local().chatsDir, CHAT, log), logLine(0));

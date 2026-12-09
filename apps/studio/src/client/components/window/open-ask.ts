@@ -28,8 +28,12 @@ export type OpenGesture =
 type OpenFrom =
   /** The app on its own, with nobody pressing anything, or a surface opening in its own tab: in the tab up, whatever it shows. */
   | { kind: "app" }
-  /** A bookmark, whose new tab goes at the end of its side, as a browser opens one. */
-  | { kind: "bookmark" }
+  /**
+   * A bookmark, whose new tab goes at the end of its side, as a browser
+   * opens one: the side of the tab `tab` names (the tab whose bar or page it
+   * was opened from), else the side with the keyboard.
+   */
+  | { kind: "bookmark"; tab?: string }
   /**
    * A chat: beside its tab, the one `tab` names or else the chat's tab the
    * person last sent from (`openBesideChat`), up there unless it waits
@@ -213,12 +217,23 @@ export function askedFromChat(
   return own;
 }
 
-/** An open asked of a bookmark, whose new tab goes at the end as a browser's does. A plain click opens where any click does. */
+/**
+ * An open asked of a bookmark, whose new tab goes at the end of the side of
+ * the tab it was asked from, as a browser's does. A plain click opens where
+ * any click does.
+ */
 export function askedOfBookmark(ask: OpenAsk): OpenAsk {
   const gesture = ask.gesture ?? "click";
-  return gesture === "newTab" ||
-    gesture === "background" ||
-    gesture === "browserPage"
-    ? { ...ask, from: { kind: "bookmark" } }
-    : ask;
+  if (
+    gesture !== "newTab" &&
+    gesture !== "background" &&
+    gesture !== "browserPage"
+  ) {
+    return ask;
+  }
+  const tab = fromTabOf(ask);
+  return {
+    ...ask,
+    from: { kind: "bookmark", ...(tab === undefined ? {} : { tab }) },
+  };
 }

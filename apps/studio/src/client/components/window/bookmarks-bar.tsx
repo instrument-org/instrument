@@ -17,7 +17,9 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { useWindow } from "@/client/components/window/context";
+import { useGroupTab } from "@/client/components/window/group-tab";
 import {
+  askedFromTab,
   askedOfBookmark,
   type OpenAsk,
 } from "@/client/components/window/open-ask";
@@ -191,12 +193,17 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
     openAddress(address, asked);
   };
   const appWindow = useWindow();
-  /** Files at a place, Chats, or Apps: in this tab with no options, else where they place it. */
+  const tab = useGroupTab()?.id;
+  /** Files at a place, Chats, or Apps: in this tab with no options, else where they place it, asked from this tab. */
   const openFilesAt = (href: string, asked?: OpenAsk) => {
     if (asked === undefined && onVisit) {
       onVisit(href);
     } else {
-      appWindow.openScreen(href, asked && askedOfBookmark(asked));
+      appWindow.openScreen(
+        href,
+        asked &&
+          askedOfBookmark(tab === undefined ? asked : askedFromTab(asked, tab)),
+      );
     }
   };
   const overflow = items.slice(fitting);

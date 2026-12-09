@@ -746,7 +746,7 @@ export function useWindowTabs() {
         behind = false,
         from,
       }: {
-        /** At the end of the side with the keyboard, opened from no tab: a bookmark's (`OpenFrom` `bookmark`). */
+        /** At the end of the side of the tab `from` names, else of the side with the keyboard, linked to no tab: a bookmark's (`OpenFrom` `bookmark`). */
         atEnd?: boolean;
         behind?: boolean;
         /** The tab it was asked from, which it opens right after; left out, it was asked of the window, and opens after the tab up. */

@@ -17,7 +17,8 @@ import { type ReactNode, useContext } from "react";
 
 import { clickOpensOfTarget, clickPlaceOf } from "./beside-chat";
 import { WindowContext } from "./context";
-import { type OpenAsk } from "./open-ask";
+import { useGroupTab } from "./group-tab";
+import { askedFromTab, type OpenAsk } from "./open-ask";
 import { segmentsOf } from "./host-path";
 import { type LinkTarget, linkTargetOf } from "./link-address";
 import { setMenuLink } from "./menu-link";
@@ -40,7 +41,8 @@ type LinkedFile = Extract<LinkTarget, { kind: "file" }>;
  * ahead of the editor's own; only the new-tab gestures are taken.
  *
  * `base` is the folder of the document the links are written in, for the
- * relative ones. A file opens in its own tab.
+ * relative ones. A file opens in its own tab. Drawn in a group's tab, a
+ * link's tab of its own is asked from that tab, so it lands on its side.
  */
 export function LinkSurface({
   base,
@@ -57,10 +59,13 @@ export function LinkSurface({
   // Absent while the window is still coming up, where a link has nowhere in
   // the window to open and the page's own answer stands.
   const appWindow = useContext(WindowContext);
+  const drawnIn = useGroupTab()?.id;
   const showFile = (file: LinkedFile, options?: OpenAsk) => {
     appWindow?.openScreen(
       file.isFolder ? folderHref(file.path) : fileHref(file.path),
-      options,
+      options && drawnIn !== undefined
+        ? askedFromTab(options, drawnIn)
+        : options,
     );
   };
   /**

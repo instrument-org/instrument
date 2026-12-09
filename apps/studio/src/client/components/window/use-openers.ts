@@ -513,9 +513,16 @@ export function useOpeners({
       }
       case "group-new-tab": {
         if (asked.from?.kind === "bookmark") {
+          const group = windowTabs.groupOnScreen;
+          const { tab } = asked.from;
+          const endOf =
+            group === undefined || tab === undefined
+              ? undefined
+              : sideIndexOf(windowTabs.layoutOf(group), tab);
           return browser?.open(url, {
             behind: placement.behind,
-            group: windowTabs.groupOnScreen,
+            group,
+            ...(endOf === undefined ? {} : { side: endOf }),
           });
         }
         const fromTab = fromTabOf(asked);
@@ -2020,6 +2027,9 @@ export function useOpeners({
               }
             : askedOfBookmark({
                 gesture: background ? "background" : "newTab",
+                ...(asking === undefined
+                  ? {}
+                  : { from: { kind: "tab", tab: asking.id } }),
               }),
         { openPage, openScreen },
       );
@@ -2271,12 +2281,14 @@ function withTarget(page: string | undefined) {
 
 /**
  * What a new tab right after the tab up is told of where it was asked
- * from: the end of its side for a bookmark's, else the tab it was asked
- * from, which it is linked to.
+ * from: the end of a side for a bookmark's, the side of the tab it was
+ * asked from where it names one, else the tab it was asked from, which it
+ * is linked to.
  */
 function openedBesideFrom(ask: OpenAsk): { atEnd?: true; from?: string } {
   if (ask.from?.kind === "bookmark") {
-    return { atEnd: true };
+    const { tab } = ask.from;
+    return { atEnd: true, ...(tab === undefined ? {} : { from: tab }) };
   }
   const tab = fromTabOf(ask);
   return tab === undefined ? {} : { from: tab };

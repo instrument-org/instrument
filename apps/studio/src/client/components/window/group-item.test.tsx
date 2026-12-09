@@ -44,8 +44,17 @@ vi.mock("./use-tab-steps", () => ({
   }),
 }));
 
-// The bar under the row, which these cases press nothing on.
-vi.mock("./bookmarks-bar", () => ({ BookmarksBar: () => null }));
+// The bar under the row, as the group's tab it is drawn in.
+vi.mock("./bookmarks-bar", async () => {
+  const { useGroupTab } = await import("./group-tab");
+  return {
+    BookmarksBar: () => (
+      <div aria-label="Bookmarks" role="toolbar">
+        {useGroupTab()?.id}
+      </div>
+    ),
+  };
+});
 vi.mock("./side-panel", () => ({ SidePanelHere: () => null }));
 
 vi.mock("./apps-by-slug", () => ({ useAppsBySlug: () => new Map() }));
@@ -100,4 +109,11 @@ describe("a screen a page's field names", () => {
     expect(calls.visitHref).toHaveBeenLastCalledWith(id, DOWNLOADS);
     expect(calls.openScreen).not.toHaveBeenCalled();
   });
+});
+
+it("draws the bookmarks bar as part of its tab, so its opens are asked from it", () => {
+  const id = renderPage();
+  expect(screen.getByRole("toolbar", { name: "Bookmarks" }).textContent).toBe(
+    id,
+  );
 });

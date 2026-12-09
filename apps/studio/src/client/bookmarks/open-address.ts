@@ -4,7 +4,9 @@ import {
   WindowContext,
 } from "@/client/components/window/context";
 import { isGroupScreenHref } from "@/client/components/window/group-screen";
+import { GroupTabContext } from "@/client/components/window/group-tab";
 import {
+  askedFromTab,
   askedOfBookmark,
   type OpenAsk,
 } from "@/client/components/window/open-ask";
@@ -95,13 +97,23 @@ export function openAddressBy(
   }
 }
 
-/** `openAddressBy` against this window, `here` being the tab the address is chosen from. */
+/**
+ * `openAddressBy` against this window, `here` being the tab the address is
+ * chosen from. An open in a place of the window's own is asked from the
+ * group's tab this is drawn in, where it is drawn in one, so a new tab goes
+ * at the end of that tab's side and a split across from it.
+ */
 export function useOpenAddress(
   here: Pick<AddressSinks, "loadHere" | "visitHere"> = {},
 ) {
   const appWindow = useWindow();
+  const tab = useContext(GroupTabContext)?.id;
   return (address: string, asked?: OpenAsk) => {
-    openAddressBy(address, asked && askedOfBookmark(asked), {
+    const fromHere =
+      asked === undefined || tab === undefined
+        ? asked
+        : askedFromTab(asked, tab);
+    openAddressBy(address, fromHere && askedOfBookmark(fromHere), {
       ...here,
       openPage: (url, options) => {
         appWindow.openPage(url, options);

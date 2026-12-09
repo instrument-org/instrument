@@ -15,6 +15,7 @@ import {
   dropGroup,
   fileTabWalked,
   focusSide,
+  groupLayoutOf,
   joinSides,
   markOpenedBy,
   markPrompted,
@@ -44,6 +45,7 @@ import {
   screenMoved,
   selectedTabIn,
   selectTab,
+  sideIndexOf,
   startedOver,
   stepTrail,
   stepVisit,
@@ -181,8 +183,9 @@ export const TAB_OPS = {
 
   /**
    * A screen beside what the group on screen has up, right after the tab it
-   * was opened from, or at the strip's end. Answers its tab, or nothing with
-   * no group on screen.
+   * was opened from, or at the end of a side (`atEnd`): the side of the tab
+   * it was opened from, else the side with the keyboard. Answers its tab, or
+   * nothing with no group on screen.
    */
   openBeside: (
     state: WindowTabs,
@@ -201,6 +204,10 @@ export const TAB_OPS = {
     const opening = ask.atEnd
       ? undefined
       : openingFrom(state, onScreen, ask.from);
+    const endOf =
+      ask.atEnd && ask.from !== undefined
+        ? sideIndexOf(groupLayoutOf(state, onScreen), ask.from)
+        : undefined;
     return {
       state: addScreen(state, {
         ...(opening?.tab === undefined ? {} : { after: opening.tab }),
@@ -209,6 +216,7 @@ export const TAB_OPS = {
         href: ask.href,
         id: ask.id,
         select: !ask.behind,
+        ...(endOf === undefined ? {} : { side: endOf }),
       }),
       value: ask.id,
     };

@@ -1,4 +1,4 @@
-import { fileHref } from "@/shared/computer-href";
+import { fileHref, folderHref } from "@/shared/computer-href";
 import { hostGroupOf } from "@/shared/kept-state";
 import { TabIdSchema } from "@/shared/tabs";
 import {
@@ -1556,6 +1556,60 @@ describe("a bookmark opened in a new tab", () => {
     expect(open).toHaveBeenCalledWith("https://a.example/", {
       behind: true,
       group: GROUP,
+    });
+  });
+
+  it("from the side without the keyboard is last on that side", () => {
+    const { result, store } = windowOnTwoSides();
+    act(() => {
+      result.current.openers.openScreen("/apps/github", {
+        from: { kind: "bookmark", tab: RIGHT_UP },
+        gesture: "background",
+      });
+    });
+    const sides = (side: 0 | 1) =>
+      store
+        .get(windowTabsAtom)
+        .tabs.filter(
+          (tab) => tab.group === GROUP && (tab.side === 1) === (side === 1),
+        );
+    expect(sides(0)).toHaveLength(2);
+    expect(sides(1).at(-1)).toMatchObject({ href: "/apps/github" });
+  });
+
+  it("of the app's own a page on the side without the keyboard links to is last on that side", async () => {
+    const { store } = windowOnTwoSides();
+    newTabAsks.send({
+      asBookmark: true,
+      background: true,
+      targetId: RIGHT_UP,
+      url: "file:///Users/mac-user/Downloads/",
+    });
+    await waitFor(() => {
+      const right = store
+        .get(windowTabsAtom)
+        .tabs.filter((tab) => tab.group === GROUP && tab.side === 1);
+      expect(right.at(-1)).toMatchObject({
+        href: folderHref("/Users/mac-user/Downloads"),
+      });
+    });
+  });
+
+  it("of a site from the side without the keyboard goes on that side", () => {
+    const open = vi.fn(() => StoreId.newTabId());
+    // Only `open` is reached here; the rest of the handle is the mounted browser's.
+    const browser = { open } as unknown as BrowserTabsHandle;
+    const { result } = windowOnTwoSides({ browser });
+    act(() => {
+      result.current.openers.openPage("https://a.example/", {
+        from: { kind: "bookmark", tab: RIGHT_UP },
+        gesture: "background",
+      });
+    });
+    expect(open).toHaveBeenCalledWith("https://a.example/", {
+      behind: true,
+      group: GROUP,
+      side: 1,
     });
   });
 });

@@ -1,14 +1,24 @@
 import { bookmarkClicks } from "@/client/components/window/bookmark-menu";
+import {
+  WindowContext,
+  type WindowContextValue,
+} from "@/client/components/window/context";
+import { GroupTabContext } from "@/client/components/window/group-tab";
 import { type OpenAsk } from "@/client/components/window/open-ask";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
 import { type Bookmarks, OTHER_ROOT } from "@/shared/bookmarks";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { renderHook } from "@testing-library/react";
-import { type MouseEvent } from "react";
-import { describe, expect, it } from "vitest";
+import { type MouseEvent, type ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
 
 import { fileAddressOf } from "./address";
-import { bookmarksToOpen, openAddressBy, openAllTabOf } from "./open-address";
+import {
+  bookmarksToOpen,
+  openAddressBy,
+  openAllTabOf,
+  useOpenAddress,
+} from "./open-address";
 
 /** One bookmark of each kind, and where a tab showing it stands. */
 const BOOKMARKS = [
@@ -204,5 +214,55 @@ describe("bookmarksToOpen", () => {
     { has: ["loose"], of: OTHER_ROOT },
   ])("opens $has from $of", ({ has, of }) => {
     expect(ids(of)).toEqual(has);
+  });
+});
+
+describe("a bookmark opened from a group's tab", () => {
+  /** The bookmark's opens, drawn in the tab `tab-right`, which need not have the keyboard. */
+  function inRightTab() {
+    const appWindow = {
+      ask: vi.fn(),
+      browser: null,
+      openPage: vi.fn(),
+      openPath: vi.fn(),
+      openScreen: vi.fn(),
+    } satisfies WindowContextValue;
+    const { result } = renderHook(() => useOpenAddress(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <WindowContext value={appWindow}>
+          <GroupTabContext
+            value={{
+              close: () => {},
+              id: "tab-right",
+              isShown: true,
+              showPage: () => {},
+              step: () => {},
+              versionsOf: undefined,
+            }}
+          >
+            {children}
+          </GroupTabContext>
+        </WindowContext>
+      ),
+    });
+    return { appWindow, open: result.current };
+  }
+
+  it("goes at the end of that tab's side in a new tab", () => {
+    const { appWindow, open } = inRightTab();
+    open("https://example.com/a", { gesture: "background" });
+    expect(appWindow.openPage).toHaveBeenCalledWith("https://example.com/a", {
+      from: { kind: "bookmark", tab: "tab-right" },
+      gesture: "background",
+    });
+  });
+
+  it("opens in a split across from that tab", () => {
+    const { appWindow, open } = inRightTab();
+    open("https://example.com/a", { gesture: "split" });
+    expect(appWindow.openPage).toHaveBeenCalledWith("https://example.com/a", {
+      from: { kind: "tab", tab: "tab-right" },
+      gesture: "split",
+    });
   });
 });

@@ -211,4 +211,20 @@ describe("a new tab asked from a tab on the side without the keyboard", () => {
       expect(sidesOf(state)).toEqual([["chat"], ["file", "new", "page"]]);
     },
   );
+
+  it("of a bookmark lands at the end of the asking tab's side", () => {
+    const { state } = applyTabCommand(split, here, {
+      args: [
+        {
+          atEnd: true,
+          behind: true,
+          from: "file",
+          href: "/files?path=%2Fhome",
+          id: "new",
+        },
+      ],
+      op: "openBeside",
+    });
+    expect(sidesOf(state)).toEqual([["chat"], ["file", "page", "new"]]);
+  });
 });

@@ -62,6 +62,7 @@ import { type GroupTab, GroupTabContext } from "./group-tab";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { liveFileAddress, liveHostedFileAddress } from "./hosted-page";
 import { KeptScrolls } from "./kept-scrolls";
+import { LinkSurface } from "./link-surface";
 import { isKeptScreen, keptScreensAtom, withScreenUp } from "./kept-screens";
 import { segmentsOf } from "./host-path";
 import { editField } from "./omnibar-field";
@@ -363,54 +364,50 @@ export function GroupItem({
    */
   const row = (location: TabLocation) => {
     const versions = versionsOf(location);
-    // Opens the row asks for in a tab of their own are asked from this tab,
-    // as the screen's are, so they land after it on its side.
     return (
-      <GroupTabContext value={groupTab}>
-        <FileVersionRows
-          {...(versions
-            ? { versions: { ...versions, isOverFile: version !== undefined } }
+      <FileVersionRows
+        {...(versions
+          ? { versions: { ...versions, isOverFile: version !== undefined } }
+          : {})}
+      >
+        <TabLocationRow
+          address={addressOfTab(up)}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          {...(location.kind === "file"
+            ? { liveAddress: () => liveAddressOf(location.path) }
             : {})}
-        >
-          <TabLocationRow
-            address={addressOfTab(up)}
-            canGoBack={canGoBack}
-            canGoForward={canGoForward}
-            {...(location.kind === "file"
-              ? { liveAddress: () => liveAddressOf(location.path) }
-              : {})}
-            {...(onChatBeside && (isPage || isFiles)
-              ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
-              : {})}
-            // A folder's list starts right under the row, so the row keeps its
-            // rule there for the list's dividers to meet; every other screen
-            // draws its own top.
-            {...(isFiles && computerTab?.file === undefined
-              ? {}
-              : { className: "border-b-0" })}
-            location={location}
-            onBack={goBack}
-            onForward={goForward}
-            onSite={openHere}
-            onVisit={visitHere}
-            {...(versions
-              ? { placeNote: <FileVersionsButton {...versions} /> }
-              : {})}
-            tabId={up.id}
-            {...(up.kind === "page" ? { title: up.title } : {})}
-            {...rowProps}
-            trailing={
-              <>
-                {/* The extensions' buttons go before the page's own controls. */}
-                {location.kind === "page" && (
-                  <BrowserExtensionButtons targetId={targetId} />
-                )}
-                {rowProps.trailing}
-              </>
-            }
-          />
-        </FileVersionRows>
-      </GroupTabContext>
+          {...(onChatBeside && (isPage || isFiles)
+            ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
+            : {})}
+          // A folder's list starts right under the row, so the row keeps its
+          // rule there for the list's dividers to meet; every other screen
+          // draws its own top.
+          {...(isFiles && computerTab?.file === undefined
+            ? {}
+            : { className: "border-b-0" })}
+          location={location}
+          onBack={goBack}
+          onForward={goForward}
+          onSite={openHere}
+          onVisit={visitHere}
+          {...(versions
+            ? { placeNote: <FileVersionsButton {...versions} /> }
+            : {})}
+          tabId={up.id}
+          {...(up.kind === "page" ? { title: up.title } : {})}
+          {...rowProps}
+          trailing={
+            <>
+              {/* The extensions' buttons go before the page's own controls. */}
+              {location.kind === "page" && (
+                <BrowserExtensionButtons targetId={targetId} />
+              )}
+              {rowProps.trailing}
+            </>
+          }
+        />
+      </FileVersionRows>
     );
   };
 
@@ -467,6 +464,16 @@ export function GroupItem({
     versionsOf: chatId,
   };
 
+  /**
+   * What the head draws over this tab, its row and bars, as part of the tab:
+   * opens they ask for in a place of the window's own are asked from this
+   * tab, as the screen's are, so they land on its side. The side panel is
+   * the group's, and stays out.
+   */
+  const ofThisTab = (node: ReactNode) => (
+    <GroupTabContext value={groupTab}>{node}</GroupTabContext>
+  );
+
   // The group's side panel, drawn by the tab up on the side with the
   // keyboard, so a pick in it goes to this tab as a bookmark's does.
   const sidePanel =
@@ -495,15 +502,23 @@ export function GroupItem({
         anchorRef={anchorRef}
         head={
           <>
-            {row(pageLocation)}
-            <BookmarksBar files onOpen={openHere} onVisit={takeOver} />
+            {ofThisTab(
+              <>
+                {row(pageLocation)}
+                <BookmarksBar files onOpen={openHere} onVisit={takeOver} />
+              </>,
+            )}
             {sidePanel}
-            <SiteSignInBar tabId={up.id} />
-            <PlanSignInBar tabId={up.id} />
-            <SkillOffer tabId={up.id} url={up.url}>
-              <ConnectBanner tabId={up.id} url={up.url} />
-            </SkillOffer>
-            <PageWaitBanner askingChat={chatId} tab={up} />
+            {ofThisTab(
+              <>
+                <SiteSignInBar tabId={up.id} />
+                <PlanSignInBar tabId={up.id} />
+                <SkillOffer tabId={up.id} url={up.url}>
+                  <ConnectBanner tabId={up.id} url={up.url} />
+                </SkillOffer>
+                <PageWaitBanner askingChat={chatId} tab={up} />
+              </>,
+            )}
           </>
         }
       >
@@ -605,17 +620,21 @@ export function GroupItem({
         // the tab up's.
         isShown && (
           <>
-            {head}
-            {/* The bar belongs to the web: a page's, and the web's start,
-              which it always stands over. */}
-            {isWebStart && (
-              <BookmarksBar
-                bleeds
-                files
-                isAlwaysShown
-                onOpen={openHere}
-                onVisit={takeOver}
-              />
+            {ofThisTab(
+              <>
+                {head}
+                {/* The bar belongs to the web: a page's, and the web's start,
+                  which it always stands over. */}
+                {isWebStart && (
+                  <BookmarksBar
+                    bleeds
+                    files
+                    isAlwaysShown
+                    onOpen={openHere}
+                    onVisit={takeOver}
+                  />
+                )}
+              </>,
             )}
             {sidePanel}
           </>
@@ -623,46 +642,52 @@ export function GroupItem({
       }
     >
       <GroupTabContext key={up.id} value={groupTab}>
-        <WindowContext
-          value={{
-            ...appWindow,
-            openPage: tabWays.openPage,
-            openScreen: tabWays.openScreen,
-            rowField: slots.field,
-            rowMenu: slots.menu,
-            rowReload: slots.reload,
-            rowTail: slots.tail,
-          }}
-        >
-          {/* A chat opens at its end, as it always does, rather than where
+        {/* A plain link no part of the screen answers is followed as the
+            window's surface follows one, asked from this tab. */}
+        <LinkSurface>
+          <WindowContext
+            value={{
+              ...appWindow,
+              openPage: tabWays.openPage,
+              openScreen: tabWays.openScreen,
+              rowField: slots.field,
+              rowMenu: slots.menu,
+              rowReload: slots.reload,
+              rowTail: slots.tail,
+            }}
+          >
+            {/* A chat opens at its end, as it always does, rather than where
               it was left. */}
-          {/* One shape for every screen, so a tab moving between a chat
+            {/* One shape for every screen, so a tab moving between a chat
               and another screen keeps its page rather than drawing it
               afresh. */}
-          <FileOpenContext value={openPathInWindow && tabWays.openPath}>
-            <PageOpenContext value={openPageInWindow && tabWays.openLinkedPage}>
-              <KeptScrolls
-                href={up.href}
-                isKept={!isChat && !isNewChat}
-                isShown={isShown}
-                {...(router ? { router } : {})}
-                tabId={up.id}
+            <FileOpenContext value={openPathInWindow && tabWays.openPath}>
+              <PageOpenContext
+                value={openPageInWindow && tabWays.openLinkedPage}
               >
-                <div
-                  className={
-                    isChat || isNewChat ? "relative h-full" : "contents"
-                  }
+                <KeptScrolls
+                  href={up.href}
+                  isKept={!isChat && !isNewChat}
+                  isShown={isShown}
+                  {...(router ? { router } : {})}
+                  tabId={up.id}
                 >
-                  {/* Out of sight, it waits as a window tab behind the one up
+                  <div
+                    className={
+                      isChat || isNewChat ? "relative h-full" : "contents"
+                    }
+                  >
+                    {/* Out of sight, it waits as a window tab behind the one up
                       does: what it reads on a clock, it reads when it is back. */}
-                  <ActiveTabProvider isActive={isActive && isShown}>
-                    {content}
-                  </ActiveTabProvider>
-                </div>
-              </KeptScrolls>
-            </PageOpenContext>
-          </FileOpenContext>
-        </WindowContext>
+                    <ActiveTabProvider isActive={isActive && isShown}>
+                      {content}
+                    </ActiveTabProvider>
+                  </div>
+                </KeptScrolls>
+              </PageOpenContext>
+            </FileOpenContext>
+          </WindowContext>
+        </LinkSurface>
       </GroupTabContext>
     </Bare>
   );

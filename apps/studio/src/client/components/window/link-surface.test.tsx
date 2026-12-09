@@ -7,6 +7,7 @@ import { expect, it, vi } from "vitest";
 
 import { PageOpenContext } from "../page-open-context";
 import { WindowContext, type WindowContextValue } from "./context";
+import { GroupTabContext } from "./group-tab";
 import { LinkSurface } from "./link-surface";
 import { openMenuLink } from "./menu-link";
 
@@ -76,4 +77,40 @@ it("offers a file link the rows every link to a file has", () => {
       "Share…",
     ]
   `);
+});
+
+it("opens a file link's new tab from the group's tab it is drawn in", () => {
+  const context = {
+    ask: vi.fn(),
+    browser: null,
+    openPage: vi.fn(),
+    openPath: vi.fn(),
+    openScreen: vi.fn(),
+  } satisfies WindowContextValue;
+  renderWithProviders(
+    <WindowContext value={context}>
+      <GroupTabContext
+        value={{
+          close: () => {},
+          id: "tab-right",
+          isShown: true,
+          showPage: () => {},
+          step: () => {},
+          versionsOf: undefined,
+        }}
+      >
+        <LinkSurface>
+          <a href="file:///Users/mac-user/notes.md">the link</a>
+        </LinkSurface>
+      </GroupTabContext>
+    </WindowContext>,
+  );
+  fireEvent(
+    screen.getByText("the link"),
+    new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+  );
+  expect(context.openScreen).toHaveBeenCalledWith(
+    fileHref("/Users/mac-user/notes.md"),
+    { from: { kind: "tab", tab: "tab-right" }, gesture: "background" },
+  );
 });

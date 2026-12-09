@@ -30,7 +30,8 @@ export function writeRequest(
   editor.handOver(words);
   editor.focus();
   const wasTheirs = previous.trim() !== "" && previous !== written.get(box);
-  written.set(box, words);
+  // As the editor has it: it writes some words back its own way.
+  written.set(box, editor.getValue());
   return wasTheirs ? previous : undefined;
 }
 

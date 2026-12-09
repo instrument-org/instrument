@@ -51,6 +51,21 @@ describe("writeRequest", () => {
     );
   });
 
+  it("knows its request as the editor wrote it back", () => {
+    // The editor trims a quote line's trailing spaces as it writes it.
+    const box = boxWith("");
+    box.handOver.mockImplementation((next: string) => {
+      box.type(next.replace(" \n", "\n"));
+    });
+    writeRequest(box, "rewritten", {
+      isAgain: false,
+      words: TABLE.replace("\n", " \n"),
+    });
+    expect(
+      writeRequest(box, "rewritten", { isAgain: false, words: SEATS }),
+    ).toBeUndefined();
+  });
+
   it("leaves a request asked for again as the person has it, and lights the box", () => {
     const box = boxWith(`${TABLE}, yearly prices only`);
     expect(

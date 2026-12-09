@@ -122,6 +122,7 @@ export function useGuideCommands({
     const across =
       draft === undefined ? composerBeside(state, tabId) : undefined;
     if (across?.scope === "newChat") {
+      windowTabs.bringUp(across.tabId);
       return across;
     }
     const opened = windowTabs.openScreenBeside(newChatHref(draft), {
@@ -164,33 +165,43 @@ export function useGuideCommands({
     const replaced = writeRequest(editor, keyed, request);
     watchedBoxes.get(keyed)?.();
     watchedBoxes.delete(keyed);
+    const writtenIn = draftIn(box);
     if (replaced !== undefined) {
       // Named as a journal entry is, so the toast can be withdrawn by it.
       const offer = `guide-request:${keyed}`;
       toastWithUndo("Unsent message replaced", {
         journalIds: [offer],
         undo: () => {
+          // The box shows another draft by now (the request was sent, or
+          // another draft opened in it), which the words were never in:
+          // the toast's press has taken its offer down, and nothing is put
+          // back.
+          if (draftIn(box) !== writtenIn) {
+            if (watchedBoxes.get(keyed) === stopWatching) {
+              stopWatching();
+              watchedBoxes.delete(keyed);
+            }
+            return;
+          }
           store.get(promptDraftRefAtom(box))?.replace(replaced);
           flushWords(keyed);
         },
       });
       const stored = storedWordsAtom(box);
-      watchedBoxes.set(
-        keyed,
-        whenPutBack(
-          {
-            read: () => store.get(stored),
-            watch: (listener) => store.sub(stored, listener),
-          },
-          replaced,
-          () => {
-            watchedBoxes.delete(keyed);
-            withdrawUndoOffer(offer);
-          },
-        ),
+      const stopWatching = whenPutBack(
+        {
+          read: () => store.get(stored),
+          watch: (listener) => store.sub(stored, listener),
+        },
+        replaced,
+        () => {
+          watchedBoxes.delete(keyed);
+          withdrawUndoOffer(offer);
+        },
       );
+      watchedBoxes.set(keyed, stopWatching);
     }
-    return draftIn(box);
+    return writtenIn;
   };
 
   /**

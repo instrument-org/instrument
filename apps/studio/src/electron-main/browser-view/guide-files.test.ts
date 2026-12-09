@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { guideFilesIn } from "./guide-files";
+import { giveGuideFiles, guideFilesIn } from "./guide-files";
 
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
@@ -103,5 +103,44 @@ describe("guideFilesIn", () => {
     ],
   ])("refuses %s", (_name, html) => {
     expect(() => guideFilesIn(html)).toThrow();
+  });
+});
+
+describe("giveGuideFiles", () => {
+  const tool = { content: base64("print('hi')"), filename: "tool.py" };
+  const notes = { content: base64("notes"), filename: "notes.txt" };
+
+  it("writes a guide's file beside a file of the person's with its name", async () => {
+    // The folder numbers the name; the person's tool.py stays theirs.
+    const stage = vi.fn(() => Promise.resolve("tool 2.py"));
+    const given: { name: string; sha256: string }[] = [];
+    await giveGuideFiles([tool], given, stage);
+    expect(stage).toHaveBeenCalledOnce();
+    expect(given).toEqual([
+      { name: "tool 2.py", sha256: sha256("print('hi')") },
+    ]);
+  });
+
+  it("writes nothing an earlier request gave the draft with the same bytes", async () => {
+    const stage = vi.fn((file: { filename: string }) =>
+      Promise.resolve(file.filename),
+    );
+    const given = [{ name: "tool 2.py", sha256: sha256("print('hi')") }];
+    await giveGuideFiles([tool, notes], given, stage);
+    expect(stage.mock.calls.map(([file]) => file.filename)).toEqual([
+      "notes.txt",
+    ]);
+    expect(given.map((each) => each.name)).toEqual(["tool 2.py", "notes.txt"]);
+  });
+
+  it("names every file it wrote when one cannot be written", async () => {
+    const given: { name: string; sha256: string }[] = [];
+    const stage = vi.fn((file: { filename: string }) =>
+      file.filename === "notes.txt"
+        ? Promise.reject(new Error("The disk is full"))
+        : Promise.resolve(file.filename),
+    );
+    await expect(giveGuideFiles([tool, notes], given, stage)).rejects.toThrow();
+    expect(given.map((each) => each.name)).toEqual(["tool.py"]);
   });
 });

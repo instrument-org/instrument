@@ -1,3 +1,4 @@
+import { type GuideStagedFile } from "@/shared/guides";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 
@@ -122,4 +123,35 @@ export function guideFilesIn(html: string): GuideFile[] {
     files.push({ content: bytes.toString("base64"), filename });
   }
   return files;
+}
+
+/**
+ * Gives a draft a guide's files through `stage`, which writes one into the
+ * draft's folder and answers the name it took there, numbered where the
+ * folder has a file of that name. `given` starts as the files an earlier
+ * request of the guide gave the same draft that are still in its folder; a
+ * file with the same bytes as one of those is not written again. Each file
+ * written is added to `given` as it is, so a `stage` that throws partway
+ * leaves `given` naming every file in the folder for the request.
+ */
+export async function giveGuideFiles(
+  files: readonly GuideFile[],
+  given: GuideStagedFile[],
+  stage: (file: GuideFile) => Promise<string>,
+): Promise<void> {
+  for (const file of files) {
+    const sha256 = createHash("sha256")
+      .update(Buffer.from(file.content, "base64"))
+      .digest("hex");
+    if (given.some((each) => each.sha256 === sha256)) {
+      continue;
+    }
+    const name = await stage(file);
+    // Written again over a file the guide gave before, under its name.
+    const before = given.findIndex((each) => each.name === name);
+    if (before !== -1) {
+      given.splice(before, 1);
+    }
+    given.push({ name, sha256 });
+  }
 }

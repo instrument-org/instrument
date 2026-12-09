@@ -2,6 +2,7 @@ import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
+import { guestClipOf } from "@/client/hooks/use-browser-slot";
 import { cn, currentOs } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type PageDialog, type PageDialogAnswer } from "@/shared/browser";
@@ -152,7 +153,8 @@ function PageDialogSheet({
  * the box it is placed in. A page a screen draws (Files) sits in the
  * screen's own stack (`Bare` in `group-item.tsx`) while the page itself is
  * drawn over the window, so a dialog in the screen's stack would be under it.
- * Out of `ZoomRoot`, it takes the window's zoom itself. Shown only while
+ * Out of `ZoomRoot`, it takes the window's zoom itself, and covers only
+ * what shows of the page where a scroller cuts it. Shown only while
  * its panel is (`isVisible`), and keeps what was typed into a prompt
  * while hidden.
  */
@@ -164,15 +166,39 @@ export function PageDialogOver({
   isVisible: boolean;
 }) {
   const [place, setPlace] = useState<HTMLDivElement | null>(null);
-  const [box, setBox] = useState<DOMRect | null>(null);
+  const [box, setBox] = useState<null | {
+    height: number;
+    left: number;
+    top: number;
+    width: number;
+  }>(null);
   const [text, setText] = useState(dialog.defaultValue ?? "");
   const zoomStyle = useAppZoomStyle();
   useLayoutEffect(() => {
     if (!place || !isVisible) {
       return;
     }
+    // Only what shows of the page, as the guest is cut to it
+    // (`guestClipOf`), so the dialog's overlay catches no click beside it.
     const measure = () => {
-      setBox(place.getBoundingClientRect());
+      const rect = place.getBoundingClientRect();
+      const clip = guestClipOf(place);
+      const left = Math.max(rect.left, clip?.x ?? rect.left);
+      const top = Math.max(rect.top, clip?.y ?? rect.top);
+      const right = Math.min(
+        rect.right,
+        clip ? clip.x + clip.width : rect.right,
+      );
+      const bottom = Math.min(
+        rect.bottom,
+        clip ? clip.y + clip.height : rect.bottom,
+      );
+      setBox({
+        height: Math.max(bottom - top, 0),
+        left,
+        top,
+        width: Math.max(right - left, 0),
+      });
     };
     measure();
     const observer = new ResizeObserver(measure);

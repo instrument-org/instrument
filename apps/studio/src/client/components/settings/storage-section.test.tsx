@@ -142,40 +142,6 @@ describe("InstrumentFolder", () => {
     expect(await screen.findByText(madeBy)).toBeDefined();
   });
 
-  it("says when the Instrument folder is in iCloud Drive", async () => {
-    data.set("workspaces.folder", {
-      cloud: "icloud-drive",
-      inAppData: false,
-      path: "/Users/sam/Library/Mobile Documents/com~apple~CloudDocs/Instrument",
-      pinned: false,
-      suggested: "/Users/sam/Instrument",
-    });
-    renderWithProviders(<StorageSection />);
-
-    expect(
-      await screen.findByText(
-        `Your Instrument folder is in iCloud Drive. Syncing can slow ${APP_NAME} down or keep your chats from opening.`,
-      ),
-    ).toBeDefined();
-  });
-
-  it("warns of a pick in iCloud Drive", async () => {
-    calls.set("workspaces.checkPick", () => ({
-      folder: {
-        contents: "new",
-        path: `${NOTES}/Instrument`,
-        verdict: { cloud: "icloud-drive", kind: "movable" },
-      },
-    }));
-    await pickNotes();
-
-    expect(
-      await screen.findByText(
-        `This is in iCloud Drive. Syncing can slow ${APP_NAME} down or keep your chats from opening.`,
-      ),
-    ).toBeDefined();
-  });
-
   it("won't move into another Instrument folder, and says why", async () => {
     calls.set("workspaces.checkPick", () => ({
       folder: {

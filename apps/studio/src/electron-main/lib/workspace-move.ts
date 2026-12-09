@@ -24,10 +24,6 @@ import path from "node:path";
 import { z } from "zod";
 
 import {
-  type CloudService,
-  CloudServiceSchema,
-} from "@instrument-org/workspace/cloud-service";
-import {
   FolderRefusalSchema,
   type FolderWarning,
   FolderWarningSchema,
@@ -35,7 +31,6 @@ import {
 import { pathWithin, samePath } from "./path-identity";
 import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import {
-  cloudServiceHere,
   folderConcernHere,
   systemTemporaryDirs,
 } from "./workspace-folder-check";
@@ -97,8 +92,6 @@ type MoveRefusal = z.output<typeof MoveRefusalSchema>;
 
 /** What the person is warned of before they go ahead (`folderConcern`). */
 const WarningField = {
-  /** The cloud service that syncs the folder (`cloudServiceOf`). */
-  cloud: CloudServiceSchema.optional(),
   warning: FolderWarningSchema.optional(),
 };
 
@@ -257,7 +250,7 @@ function checkNewFolderTarget({
   if (!path.isAbsolute(target)) {
     return { kind: "refused", reason: "not-absolute" };
   }
-  const { cloud, refusal, warning } = checkPlace({
+  const { refusal, warning } = checkPlace({
     from: workspace.path,
     home,
     id: workspace.id,
@@ -265,10 +258,7 @@ function checkNewFolderTarget({
     temporaryDirs,
     userDataDir,
   });
-  const warned = {
-    ...(cloud === undefined ? {} : { cloud }),
-    ...(warning === undefined ? {} : { warning }),
-  };
+  const warned = warning === undefined ? {} : { warning };
   if (refusal !== undefined) {
     return { kind: "refused", reason: refusal, ...warned };
   }
@@ -314,7 +304,7 @@ export function checkMoveTarget({
   if (!stats.isDirectory()) {
     return refused("missing");
   }
-  const { cloud, refusal, warning } = checkPlace({
+  const { refusal, warning } = checkPlace({
     from: workspace.path,
     home,
     id: workspace.id,
@@ -322,10 +312,7 @@ export function checkMoveTarget({
     temporaryDirs,
     userDataDir,
   });
-  const warned = {
-    ...(cloud === undefined ? {} : { cloud }),
-    ...(warning === undefined ? {} : { warning }),
-  };
+  const warned = warning === undefined ? {} : { warning };
   if (refusal !== undefined) {
     return { kind: "refused", reason: refusal, ...warned };
   }
@@ -388,7 +375,6 @@ export function checkPlace({
   temporaryDirs: string[];
   userDataDir: string;
 }): {
-  cloud?: CloudService;
   refusal?: MoveRefusal;
   warning?: FolderWarning;
 } {
@@ -421,8 +407,7 @@ export function checkPlace({
     )
       ? "apps-data"
       : undefined);
-  const cloud = cloudServiceHere(target, home);
-  const warned = { ...(cloud === undefined ? {} : { cloud }), warning };
+  const warned = { warning };
   if (from === undefined) {
     return warned;
   }

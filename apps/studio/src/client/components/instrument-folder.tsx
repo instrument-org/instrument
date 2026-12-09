@@ -25,10 +25,7 @@ import {
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import {
-  cloudFolderSentence,
-  folderWarningSentence,
-} from "@/shared/workspace-folder-refusal";
+import { folderWarningSentence } from "@/shared/workspace-folder-refusal";
 import { APP_NAME, HOME_FOLDERS } from "@instrument-org/shared";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
 import { skipToken, useQuery } from "@tanstack/react-query";
@@ -114,13 +111,9 @@ function DestinationLine({
       : destination.contents !== "files"
         ? undefined
         : (madeByAppSentence(destination) ?? "Already contains some files");
-  const { cloud, warning } = destination.verdict;
+  const { warning } = destination.verdict;
   const warned =
-    cloud !== undefined
-      ? cloudFolderSentence(cloud)
-      : warning === undefined
-        ? undefined
-        : folderWarningSentence(warning);
+    warning === undefined ? undefined : folderWarningSentence(warning);
   if (line === undefined && warned === undefined) {
     return null;
   }

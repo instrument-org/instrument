@@ -16,7 +16,6 @@
     "./bash-worker": "./src/lib/bash-worker/entry.ts",
     "./client": "./src/client.ts",
     "./cloud-service": "./src/lib/cloud-service.ts",
-    "./cloud-service-names": "./src/schemas/cloud-service.ts",
     "./disk-space": "./src/lib/disk-space.ts",
     "./drafts": "./src/lib/drafts/index.ts",
     "./electron": "./src/electron.ts",

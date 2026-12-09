@@ -37,10 +37,7 @@ import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "@/client/lib/toast";
-import {
-  cloudWorkspaceSentence,
-  folderRefusalSentence,
-} from "@/shared/workspace-folder-refusal";
+import { folderRefusalSentence } from "@/shared/workspace-folder-refusal";
 import {
   DestinationRow,
   showRefusal,
@@ -459,11 +456,6 @@ function InstrumentFolder() {
           path={folder.path}
         />
       </div>
-      {folder.cloud !== undefined && !folder.pinned && (
-        <p className="text-sm text-warning-700 dark:text-warning-300">
-          {cloudWorkspaceSentence(folder.cloud)}
-        </p>
-      )}
       {!folder.pinned && (
         <Button
           className="h-auto px-0 text-muted-foreground"

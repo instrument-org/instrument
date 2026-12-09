@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-09T16:55:05.854Z",
-  "entriesHash": "813c55c31708eb8d",
+  "revision": "2026-12-09T17:12:12.575Z",
+  "entriesHash": "dcb9711c0a7a446c",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -1488,6 +1488,72 @@
       "family": "apple",
       "tier": "featured",
       "rank": 20
+    },
+    {
+      "slug": "apple-numbers",
+      "name": "Numbers",
+      "tagline": "Spreadsheets open in Numbers on this Mac.",
+      "benefit": "read and change your open spreadsheets",
+      "examples": [
+        "Total the amounts in the spreadsheet I have open",
+        "Add a chart of this table by month"
+      ],
+      "description": "Numbers on this Mac, worked through the server Numbers runs for agents with an Apple Creator Studio subscription: it reads and changes the spreadsheets open in Numbers.",
+      "domain": "apple.com",
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Numbers on this computer",
+          "note": "No sign-in: Numbers asks the person to allow each agent, with Touch ID or their password."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp-app",
+          "name": "Numbers MCP server",
+          "endpoint": "http://127.0.0.1:8865/mcp",
+          "auth": "none",
+          "limits": "Needs an Apple Creator Studio subscription, and Numbers open with Allow external assistants on in Settings › General. Numbers asks the person to allow the connection, with Touch ID or their password, again after it is reopened. It works in the open spreadsheets by running scripts in Numbers.",
+          "steps": [
+            {
+              "text": "Install Numbers.",
+              "check": {
+                "app": "com.apple.Numbers"
+              },
+              "action": {
+                "open": "https://www.apple.com/numbers/"
+              },
+              "label": "Get Numbers"
+            },
+            {
+              "text": "Turn on Allow external assistants in Numbers’s Settings › General, and keep Numbers open.",
+              "inApp": [
+                {
+                  "text": "Open Settings",
+                  "keys": ["⌘", ","]
+                },
+                {
+                  "text": "Choose General"
+                },
+                {
+                  "text": "Turn on Allow external assistants to connect to Numbers"
+                }
+              ],
+              "check": {
+                "answers": "http://127.0.0.1:8865/mcp"
+              },
+              "action": {
+                "openApp": "com.apple.Numbers"
+              }
+            }
+          ]
+        }
+      ],
+      "macBundleIds": ["com.apple.Numbers"],
+      "docsUrl": "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac",
+      "category": "data",
+      "family": "apple",
+      "tier": "listed"
     },
     {
       "slug": "apple-music",

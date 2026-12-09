@@ -10563,14 +10563,14 @@
   {
     "lead": "Keynote, Pages and Numbers (Apple Creator Studio)",
     "domain": "apple.com",
-    "verdict": "held:mcp-address-not-fixed",
+    "verdict": "held:not-installed-here",
     "webSignIn": null,
     "webCanDo": "No web way of their own (iWork on icloud.com is the iCloud row's). With an Apple Creator Studio subscription, each app serves MCP to agents the person allows: Settings › General › Allow external assistants, Copy URL, a Touch ID approval per agent; it works in the open documents.",
     "evidence": [
       "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac"
     ],
     "evidenceKind": "fetched",
-    "note": "Approved for adding on 2026-12-09 but left out: the MCP way could not be verified. Numbers Creator Studio 16.0 (com.apple.Numbers, team JCRTNEU7GK) is installed here but has never been opened; its TSAgents framework serves at http://127.0.0.1: with a port logged at launch (\"listening on %ld\"), so the directory has no fixed address for an mcp-app endpoint, and each agent needs the person's Touch ID approval in the app. Settle by opening Numbers with the setting on, reading the copied URL across two launches, and connecting once.",
+    "note": "Numbers is added as apple-numbers on 2026-12-09: with the setting on, Numbers Creator Studio 16.0 serves MCP at http://127.0.0.1:8865/mcp, the address its Copy URL gives and the same port across a quit and reopen; a connection after reopening waits on the person's password or Touch ID. Keynote and Pages are not installed here, so their ports are unread; add each once its Copy URL is read across two launches.",
     "date": "2026-12-09"
   },
   {
@@ -10631,6 +10631,20 @@
     ],
     "evidenceKind": "fetched",
     "note": "Its authorization server takes a client metadata document and offers no registration endpoint; the consent page checks the client only after sign-in, so Instrument's document is untried without a Toggl account (script:try-directory-sign-ins reaches the authorization page, which proves nothing for CIMD). Add as an `oauth` MCP way, on the toggl-track row or a row of its own, once a signed-in connect works. App Store: Toggl: Track Time & Plan Work, 103 ratings.",
+    "date": "2026-12-09"
+  },
+  {
+    "lead": "Numbers (Apple Creator Studio)",
+    "domain": "apple.com",
+    "verdict": "added",
+    "slug": "apple-numbers",
+    "webSignIn": null,
+    "webCanDo": "No web way of its own; the MCP server Numbers serves works in the open spreadsheets.",
+    "evidence": [
+      "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac"
+    ],
+    "evidenceKind": "fetched",
+    "note": "Probed on this Mac on 2026-12-09: initialize, tools/list and a tools/call answered at http://127.0.0.1:8865/mcp.",
     "date": "2026-12-09"
   }
 ]

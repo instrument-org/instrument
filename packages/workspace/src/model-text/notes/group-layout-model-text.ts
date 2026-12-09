@@ -208,14 +208,16 @@ export function notOpenedBehind(
     side === undefined
       ? undefined
       : layout?.sides[side]?.tabs.find((tab) => tab.isUp);
-  const isChatUp =
-    layout?.sides[chatSide]?.tabs.find((tab) => tab.isUp)?.isThisChat === true;
+  const chatSideName =
+    layout?.sides[chatSide]?.tabs.find((tab) => tab.isUp)?.isThisChat === true
+      ? SIDE_NAMES[chatSide]
+      : undefined;
   const where =
     overChat !== undefined
       ? `the user is working in ${layoutTabName(overChat)}, which is up over this chat, and opening it would split their view in half`
       : side === undefined || up === undefined
         ? "the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen"
-        : `the user is working on the ${SIDE_NAMES[side]} side, in ${layoutTabName(up)}, and a tab opened there would wait behind it unseen${isChatUp ? `; the ${SIDE_NAMES[chatSide]} side shows this chat, and nothing opens there` : ""}`;
+        : `the user is working on the ${SIDE_NAMES[side]} side, in ${layoutTabName(up)}, and a tab opened there would wait behind it unseen${chatSideName === undefined ? "" : `; the ${chatSideName} side shows this chat, and nothing opens there`}`;
   const wayIn =
     shows === "link"
       ? "Link it in your reply and they open it from there."

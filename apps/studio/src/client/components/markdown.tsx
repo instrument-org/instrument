@@ -209,6 +209,37 @@ type RemarkPluginList = NonNullable<Options["remarkPlugins"]>;
 
 const emptyRemarkPluginList: RemarkPluginList = [];
 
+const pluginsByBlock = new WeakMap<PluginList, Map<string, PluginList>>();
+
+/**
+ * A block's plugins with its own word split, which knows the words it drew
+ * before, kept per plugin list and block so a settled block is a memo hit.
+ * Kept here rather than in the component, whose render the React Compiler
+ * would refuse to memoize over a cache it fills.
+ */
+function blockRehypePlugins(
+  rehypePlugins: PluginList,
+  wordScope: string,
+  index: number,
+): PluginList {
+  let byBlock = pluginsByBlock.get(rehypePlugins);
+  if (!byBlock) {
+    byBlock = new Map();
+    pluginsByBlock.set(rehypePlugins, byBlock);
+  }
+  const scope = `${wordScope}:${index}`;
+  const known = byBlock.get(scope);
+  if (known) {
+    return known;
+  }
+  const plugins: PluginList = [
+    ...rehypePlugins,
+    [rehypeAnimateWords, { firstDrawn: firstDrawnIn(scope) }],
+  ];
+  byBlock.set(scope, plugins);
+  return plugins;
+}
+
 // The parse extension first, so the block is a `yaml` node by the time the
 // panel pass looks for one. A file's Obsidian image embeds are its pictures.
 const fileRemarkPlugins: RemarkPluginList = [
@@ -1691,27 +1722,9 @@ export const Markdown = memo(
     // A block's own word split, which knows the words it drew before: one
     // mounted again because the markup around it changed shape (a link's
     // address closing, a list turning loose) is not faded in a second time.
-    // One list per block, kept, so a settled block is still a memo hit.
+    // Scoped per message, or per instance for one with no asset version.
     const instanceId = useId();
     const wordScope = assetVersion ?? instanceId;
-    const blockRehypePlugins = useMemo(() => {
-      const byBlock = new Map<number, PluginList>();
-      return (index: number) => {
-        const known = byBlock.get(index);
-        if (known) {
-          return known;
-        }
-        const plugins: PluginList = [
-          ...rehypePlugins,
-          [
-            rehypeAnimateWords,
-            { firstDrawn: firstDrawnIn(`${wordScope}:${index}`) },
-          ],
-        ];
-        byBlock.set(index, plugins);
-        return plugins;
-      };
-    }, [rehypePlugins, wordScope]);
 
     // Held apart from the render so a block that has not changed is a memo hit
     // rather than a re-parse; see `MarkdownBlock`.
@@ -1834,7 +1847,11 @@ export const Markdown = memo(
               <MarkdownBlock
                 {...parser}
                 isArriving={index === blocks.length - 1}
-                rehypePlugins={blockRehypePlugins(index)}
+                rehypePlugins={blockRehypePlugins(
+                  rehypePlugins,
+                  wordScope,
+                  index,
+                )}
                 // The index is the right key here rather than a compromise: a
                 // block only changes identity by being the one still growing, and
                 // that one's contents have changed anyway.

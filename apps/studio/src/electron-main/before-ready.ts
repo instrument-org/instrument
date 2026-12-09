@@ -2,7 +2,8 @@
 
 // What the main process does before Electron is ready, which `boot.ts` awaits:
 // the environment and userData, the crash diagnostics, the single-instance
-// lock, the schemes the windows load from, and catching what the launch is
+// lock, the system proxy under main's `fetch`, the schemes the windows load
+// from, and catching what the launch is
 // handed. Then, from what this has loaded, the first window comes up
 // (`windows/early-window.ts`) before the rest of main (`index.ts`) loads.
 import "@/electron-main/thread-pool"; // Before anything starts the pool
@@ -17,6 +18,7 @@ import { app, protocol } from "electron";
 import { catchHandOvers } from "./lib/launch-hand-overs";
 import { quitsWithLastWindow } from "./lib/quit";
 import { registerCrashDiagnostics } from "./lib/register-crash-diagnostics";
+import { installSystemProxy } from "./lib/system-proxy";
 
 export { handleBootFailure } from "./lib/handle-boot-failure";
 export { showEarlyWindow } from "./windows/early-window";
@@ -29,6 +31,9 @@ export { showEarlyWindow } from "./windows/early-window";
 export const gotTheLock = is.dev || app.requestSingleInstanceLock();
 
 if (gotTheLock) {
+  // Before anything in main fetches, so every call follows the system proxy.
+  installSystemProxy();
+
   protocol.registerSchemesAsPrivileged([
     {
       privileges: {

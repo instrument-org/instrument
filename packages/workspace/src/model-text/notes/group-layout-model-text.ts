@@ -184,10 +184,10 @@ export function tabPlace(
 /**
  * Why `window show` opened nothing: the user is working on the side across
  * from this chat, named with the tab up there, where a tab opened would wait
- * behind theirs, or in a tab up over this chat in a group of one side, which
- * a tab opened would split the window beside. Says the way a reply gives them in instead, by what was to
- * be shown, and the command (`again`) with the flags that open it there
- * anyway, behind their tab or over it. A layout that does not say the side
+ * behind theirs, or in a tab up over this chat in a group of one side, whose
+ * view a tab opened would split in half. Says the way a reply gives them in
+ * instead, by what was to be shown, and the command (`again`) with the
+ * flags that open it there anyway, behind their tab or over it. A layout that does not say the side
  * leaves it unnamed.
  */
 export function notOpenedBehind(
@@ -208,7 +208,7 @@ export function notOpenedBehind(
       : layout?.sides[side]?.tabs.find((tab) => tab.isUp);
   const where =
     overChat !== undefined
-      ? `the user is working in ${layoutTabName(overChat)}, which covers this chat, and a tab opened would split the window beside it`
+      ? `the user is working in ${layoutTabName(overChat)}, which is up over this chat, and opening it would split their view in half`
       : side === undefined || up === undefined
         ? "the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen"
         : `the user is working on the ${SIDE_NAMES[side]} side, in ${layoutTabName(up)}, and a tab opened there would wait behind it unseen`;

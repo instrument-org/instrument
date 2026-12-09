@@ -252,7 +252,7 @@ describe("notOpenedBehind", () => {
     }).toMatchInlineSnapshot(`
       {
         "chatOnTheRight": "Not opened: the user is working on the left side, in zendesk.com/pricing, and a tab opened there would wait behind it unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
-        "overThisChat": "Not opened: the user is working in zendesk.com/pricing, which covers this chat, and a tab opened would split the window beside it. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
+        "overThisChat": "Not opened: the user is working in zendesk.com/pricing, which is up over this chat, and opening it would split their view in half. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
         "unread": "Not opened: the user is working on the side it would open on, and a tab opened there would wait behind theirs unseen. Put the file in your reply's files fence and they open it from there. To open it there anyway: instrument window show notes.html --behind (behind their tab) or --front (over it)",
       }
     `);

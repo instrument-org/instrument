@@ -210,10 +210,10 @@ function steadyLandingAt({
  * elsewhere leave it standing still (`steadyLandingAt`).
  *
  * A side of one tab draws no strip, so the row at the top of its page
- * stands in for one: a piece of the window held over it lands at the side's
- * end, and the strip comes up for it (`useStripLandsHere`), with its room
- * down that row too, so the strip pushing the row down takes nothing out
- * from under the pointer.
+ * stands in for one: anything held over it, a link or files as well as a
+ * piece of the window, lands at the side's end, and the strip comes up for
+ * it (`useStripLandsHere`), with its room down that row too, so the strip
+ * pushing the row down takes nothing out from under the pointer.
  */
 export function useStripTarget({
   group,
@@ -233,10 +233,9 @@ export function useStripTarget({
   strip: () => HTMLElement | null | undefined;
   tabs: readonly WindowTab[];
 }) {
-  /** The side's head, for a piece of the window, while it has one tab at most. */
-  const headFor = (held: Held) => {
-    const rect =
-      tabs.length <= 1 && isPieceOfWindow(held) ? rectOf(page()) : undefined;
+  /** The side's head, while it has one tab at most. */
+  const head = () => {
+    const rect = tabs.length <= 1 ? rectOf(page()) : undefined;
     return rect && { ...rect, height: Math.min(rect.height, SIDE_HEAD_PX) };
   };
   useDropTarget(
@@ -250,9 +249,9 @@ export function useStripTarget({
               return undefined;
             }
             if (!root) {
-              const head = headFor(held);
+              const top = head();
               // The side's own only tab is on it already.
-              return head &&
+              return top &&
                 !(
                   held.kind === "tab" &&
                   held.group === group &&
@@ -264,9 +263,9 @@ export function useStripTarget({
                     kind: "strip",
                     line: {
                       height: HEAD_LINE_PX,
-                      left: head.left + HEAD_LINE_INSET_PX,
-                      top: head.top + 1,
-                      width: head.width - HEAD_LINE_INSET_PX * 2,
+                      left: top.left + HEAD_LINE_INSET_PX,
+                      top: top.top + 1,
+                      width: top.width - HEAD_LINE_INSET_PX * 2,
                     },
                     side,
                   }
@@ -287,18 +286,18 @@ export function useStripTarget({
             );
             return { group, index, kind: "strip", side };
           },
-          rect: ({ held }) => {
+          rect: () => {
             const rect = rectOf(strip());
-            const head = headFor(held);
+            const top = head();
             if (!rect) {
-              return head;
+              return top;
             }
-            const top = rect.top - STRIP_REACH_PX;
             const bottom = Math.max(
               rect.top + rect.height + STRIP_REACH_PX,
-              head ? head.top + head.height : 0,
+              top ? top.top + top.height : 0,
             );
-            return { ...rect, height: bottom - top, top };
+            const from = rect.top - STRIP_REACH_PX;
+            return { ...rect, height: bottom - from, top: from };
           },
           scrolls: {
             axis: "x",
@@ -308,11 +307,6 @@ export function useStripTarget({
         }
       : undefined,
   );
-}
-
-/** Whether what is held is a piece of the window, which lands in a strip: a tab, a whole group, a bookmark or a shortcut at the bar's start. Files and a link are content, which a page's own row takes. */
-function isPieceOfWindow(held: Held) {
-  return held.kind === "tab" || held.kind === "group" || opensAsBookmark(held);
 }
 
 /** Whether something from elsewhere is held over a side's strip, or over the row that stands in for one, which brings the strip up. */

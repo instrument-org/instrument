@@ -1,8 +1,15 @@
 import { renderInBrowser } from "@/tests/render-browser";
+import { type WindowTab } from "@/client/atoms/window";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { PIECE_EDGE_PX, REST_MS } from "./landing";
-import { currentDrag, followRemote, pressToDrag, setLander } from "./session";
+import {
+  currentDrag,
+  followNative,
+  followRemote,
+  pressToDrag,
+  setLander,
+} from "./session";
 import { useSidePagesTarget, useStripTarget } from "./use-group-drag";
 import { useSidebarTarget } from "./use-sidebar-drag";
 
@@ -420,8 +427,13 @@ it("opens a place as a tab from a strip's line", async () => {
 });
 
 /** One side of one tab, which draws no strip: its page from the window's left edge, 100px down, with the row every page has at its top. */
-function LoneSide({ side = 0 }: { side?: 0 | 1 }) {
-  const tabs = [{ href: "/only", id: "only", kind: "screen" as const }];
+function LoneSide({
+  side = 0,
+  tabs = [{ href: "/only", id: "only", kind: "screen" }],
+}: {
+  side?: 0 | 1;
+  tabs?: WindowTab[];
+}) {
   useStripTarget({
     group: "up",
     isOn: true,
@@ -476,6 +488,30 @@ it("lands it nowhere over the middle of that side's page, as a piece of the wind
   holdTabAt(400, 400);
 
   expect(currentDrag()?.landing).toBeUndefined();
+});
+
+it("lands a link held by the system's drag over the top row of a web page's lone side at that side's end, and gives the page the rest", async () => {
+  await renderInBrowser(
+    <LoneSide
+      tabs={[
+        { id: "only", kind: "page", openedAt: 0, url: "https://example.com/" },
+      ]}
+    />,
+  );
+  const link = {
+    id: "l",
+    kind: "link",
+    title: "Example",
+    url: "https://example.org/",
+  } as const;
+
+  expect(followNative(link, { x: 400, y: 115 }, false)).toMatchObject({
+    group: "up",
+    index: 1,
+    kind: "strip",
+    side: 0,
+  });
+  expect(followNative(link, { x: 400, y: 400 }, false)).toBeUndefined();
 });
 
 it("leaves the top row to the side's own only tab, which is on it already", async () => {

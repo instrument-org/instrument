@@ -6,7 +6,11 @@ import { type AbsolutePath } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
 import { ffmpegSubprocessEnv } from "./ffmpeg";
 import { gitSubprocessEnv } from "./git";
-import { inheritedEnv, withSystemProxy } from "./native-env";
+import {
+  inheritedEnv,
+  withSystemCertificates,
+  withSystemProxy,
+} from "./native-env";
 import {
   launchNative,
   type NativeReach,
@@ -40,16 +44,18 @@ export function execaNodeForChat<
   );
   const workingDir = cwd ?? workDir(chatId);
   // Only what a program needs of the app's own environment; see native-env.
-  const env = withSystemProxy({
-    ...inheritedEnv(process.env, spawned),
-    ...baseEnv,
-    // Covers what resolveCommandContext cannot: the user's own app processes
-    // (spawn-runtime) and anything else spawned for a task. A build script
-    // that shells out to `git` gets the same isolation the agent does. Takes
-    // the env ffmpeg just built so both binary dirs survive on PATH.
-    ...gitSubprocessEnv(baseEnv),
-    ...getWorkspaceConfig().nodeExecEnv,
-  });
+  const env = withSystemCertificates(
+    withSystemProxy({
+      ...inheritedEnv(process.env, spawned),
+      ...baseEnv,
+      // Covers what resolveCommandContext cannot: the user's own app processes
+      // (spawn-runtime) and anything else spawned for a task. A build script
+      // that shells out to `git` gets the same isolation the agent does. Takes
+      // the env ffmpeg just built so both binary dirs survive on PATH.
+      ...gitSubprocessEnv(baseEnv),
+      ...getWorkspaceConfig().nodeExecEnv,
+    }),
+  );
   const launch = launchNative(spawned, { cwd: workingDir, env });
   return execa(launch.file, launch.args, {
     ...options,

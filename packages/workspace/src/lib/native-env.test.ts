@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { withSystemProxy } from "./native-env";
+import { withSystemCertificates, withSystemProxy } from "./native-env";
 
 const proxyNamed = () => "http://corp:8080";
 
@@ -40,5 +40,29 @@ describe("withSystemProxy", () => {
     expect(env.no_proxy).toBe(".internal");
     expect(env.NO_PROXY).toBeUndefined();
     expect(env.HTTPS_PROXY).toBe("http://corp:8080");
+  });
+});
+
+describe("withSystemCertificates", () => {
+  const written = () => "/runtime/preload/certificates.pem";
+
+  it("names the certificates the computer trusts", () => {
+    expect(withSystemCertificates({ PATH: "/usr/bin" }, written)).toEqual({
+      PATH: "/usr/bin",
+      SSL_CERT_FILE: "/runtime/preload/certificates.pem",
+    });
+  });
+
+  it.each([
+    { SSL_CERT_FILE: "/etc/corp.pem" },
+    { ssl_cert_file: "/etc/corp.pem" },
+  ])("keeps a certificate file already set: %o", (own) => {
+    const env = { PATH: "/usr/bin", ...own };
+    expect(withSystemCertificates(env, written)).toEqual(env);
+  });
+
+  it("leaves the environment as it is when no file was written", () => {
+    const env = { PATH: "/usr/bin" };
+    expect(withSystemCertificates(env, () => undefined)).toEqual(env);
   });
 });

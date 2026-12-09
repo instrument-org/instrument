@@ -1,5 +1,12 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { getCACertificates } from "node:tls";
+
 import { type NativeReach, reachesSshKeys } from "./native-sandbox";
+import { runtimeLayout } from "./runtime-dir";
 import { lastKnownInstalledProxyFor } from "./system-proxy";
+import { getWorkspaceConfig } from "./workspace-config";
 
 /**
  * What a native command inherits from the app's own environment: the
@@ -152,4 +159,68 @@ export function withSystemProxy(
 /** Starts the lookup `withSystemProxy` reads, so the first command has an answer. */
 export function lookUpNativeCommandProxy() {
   lastKnownInstalledProxyFor(PROXY_LOOKUP_URL);
+}
+
+/** The certificate file this thread wrote, once it has. */
+let certificatesWritten: string | undefined;
+
+/**
+ * On macOS, the certificates native programs trust, written as one PEM file
+ * into the runtime folder's `preload/`: the public roots Node ships with and
+ * those the Mac trusts locally, such as an employer's root for its proxy.
+ * OpenSSL programs (Python's `ssl`, so `urllib`) otherwise read only
+ * `/etc/ssl/cert.pem`, an old list that lacks newer public roots and every
+ * one added to the Mac. Written once per thread, so a root trusted after
+ * launch reaches programs after the next launch. Elsewhere, and when the
+ * file can't be written, undefined: Python reads the system's own store on
+ * Windows and the distribution's bundle on Linux.
+ */
+function systemCertificatesFile(): string | undefined {
+  if (process.platform !== "darwin") {
+    return undefined;
+  }
+  if (certificatesWritten !== undefined) {
+    return certificatesWritten;
+  }
+  const file = path.join(
+    runtimeLayout(getWorkspaceConfig().runtimeDir).preload,
+    "certificates.pem",
+  );
+  try {
+    const pem = [
+      ...new Set([
+        ...getCACertificates("bundled"),
+        ...getCACertificates("system"),
+      ]),
+    ].join("\n");
+    mkdirSync(path.dirname(file), { recursive: true });
+    const temporary = `${file}.${randomUUID()}.tmp`;
+    writeFileSync(temporary, pem, { flag: "wx" });
+    renameSync(temporary, file);
+  } catch {
+    return undefined;
+  }
+  certificatesWritten = file;
+  return file;
+}
+
+/**
+ * `env` with `SSL_CERT_FILE` naming the certificates the computer trusts
+ * (`systemCertificatesFile`), when there is such a file and `env` names
+ * none: a bundle the person or the agent set is used as it is.
+ */
+export function withSystemCertificates(
+  env: Record<string, string | undefined>,
+  certificatesFile: () => string | undefined = systemCertificatesFile,
+): Record<string, string | undefined> {
+  if (
+    Object.entries(env).some(
+      ([name, value]) =>
+        value !== undefined && name.toUpperCase() === "SSL_CERT_FILE",
+    )
+  ) {
+    return env;
+  }
+  const file = certificatesFile();
+  return file === undefined ? env : { ...env, SSL_CERT_FILE: file };
 }

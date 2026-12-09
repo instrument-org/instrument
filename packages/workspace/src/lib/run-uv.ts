@@ -5,7 +5,11 @@ import path from "node:path";
 import { type AbsolutePath } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
 import { filterShellOutput } from "./filter-shell-output";
-import { inheritedEnv, withSystemProxy } from "./native-env";
+import {
+  inheritedEnv,
+  withSystemCertificates,
+  withSystemProxy,
+} from "./native-env";
 import { writeRuntimeFile } from "./capabilities/runtime-file";
 import { chatNativeReach } from "./chat-native-reach";
 import {
@@ -86,10 +90,12 @@ export async function runUvCommand({
     }
     throw error;
   }
-  const env = withSystemProxy({
-    ...inheritedEnv(process.env, spawned),
-    ...(lockfilePinned ? pinnedEnv : { ...pinnedEnv, UV_EXCLUDE_NEWER }),
-  });
+  const env = withSystemCertificates(
+    withSystemProxy({
+      ...inheritedEnv(process.env, spawned),
+      ...(lockfilePinned ? pinnedEnv : { ...pinnedEnv, UV_EXCLUDE_NEWER }),
+    }),
+  );
   const launch = launchNative(spawned, { cwd, env });
   const result = await execa(launch.file, launch.args, {
     all: true,

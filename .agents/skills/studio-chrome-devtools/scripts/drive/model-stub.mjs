@@ -177,3 +177,36 @@ function sideReply(replies) {
   const first = replies.find((each) => typeof each === "string") ?? "Stand-in";
   return first.split(/\s+/).slice(0, 4).join(" ");
 }
+
+/**
+ * Adds a stub as an OpenAI-compatible provider named `name`, in place of any
+ * earlier one of that name, and makes its model the default. Answers the
+ * provider's id and the model's URI. `rpc` calls the app's routes.
+ */
+export async function registerStub(rpc, { baseURL, modelId }, name) {
+  const configs = await rpc("providerConfig.list", {});
+  for (const old of configs.filter((each) => each.displayName === name)) {
+    await rpc("providerConfig.remove", { id: old.id });
+  }
+  await rpc("providerConfig.create", {
+    config: { apiKey: "stand-in", baseURL, displayName: name, type: "openai-compatible" },
+    skipValidation: true,
+  });
+  const { id } = (await rpc("providerConfig.list", {})).find((each) => each.displayName === name);
+  for (const deadline = Date.now() + 15_000; ; ) {
+    const listed = await rpc("gateway.models.list", {});
+    const models = Array.isArray(listed) ? listed : listed.models;
+    const uri = models.find((each) => {
+      const text = String(each.uri);
+      return text.includes(modelId) && text.includes(`providerConfigId=${id}`);
+    })?.uri;
+    if (uri) {
+      await rpc("preferences.setDefaultModelURI", { modelURI: uri });
+      return { id, uri };
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`The stand-in model "${name}" was not listed within 15s.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}

@@ -150,7 +150,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { DEV_INSTANCE_COLORS } from "../../../../apps/studio/src/shared/dev-instance-colors.ts";
 import { SETUP_STEPS } from "../../../../apps/studio/src/shared/setup.ts";
+import { registerStub } from "./drive/model-stub.mjs";
 import {
+  callRpc,
   CHECKOUT_KEY,
   checkoutPort,
   connect,
@@ -241,6 +243,7 @@ const FLAGS = new Set([
   "--inspect",
   "--keep-tabs",
   "--new-tab",
+  "--no-model",
   "--own-privacy",
   "--pad",
   "--page",
@@ -270,6 +273,7 @@ const SWITCHES = new Set([
   "--idle",
   "--keep-tabs",
   "--new-tab",
+  "--no-model",
   "--own-privacy",
   "--quiet",
   "--right",
@@ -1414,6 +1418,7 @@ async function cmdBoot(
     hot,
     inspect,
     keepTabs,
+    noModel,
     ownPrivacy,
     purpose: rawPurpose,
     visible,
@@ -1448,7 +1453,14 @@ async function cmdBoot(
       "--account signs a disposable workspace in, so it needs --workspace, --clean-room or --scenario: your own workspace keeps your own sign-in.",
     );
   }
+  if (noModel && !WORKSPACE && !CLEAN_ROOM) {
+    fail("--no-model is for a fixture (--workspace) or a clean room (--clean-room), which otherwise boot with a stand-in model.");
+  }
   const account = accountFile ? readAccount(accountFile) : undefined;
+  // A fixture or clean room with no sign-ins of its own opens on a stand-in
+  // model, as a person with a provider sees the app; --no-model keeps the
+  // empty state, for checking it.
+  const standIn = Boolean((WORKSPACE || CLEAN_ROOM) && !withSignIns && !account && !noModel);
   const existing = readSession(INSTANCE);
   if (existing && (await isPortLive(existing.port))) {
     // The port comes from a hash with a few hundred values, so a live one
@@ -1520,6 +1532,22 @@ async function cmdBoot(
         );
       }
       touchFixture(FIXTURE_DIR);
+    }
+    if (Boolean(existing.standIn) !== standIn && existing.standIn !== undefined) {
+      fail(
+        `The running instance on port ${existing.port} was booted ${existing.standIn ? "with" : "without"} a stand-in model.\n` +
+          `Run \`studio-drive.mjs stop${INSTANCE_FLAG}\`, then boot it the other way.`,
+      );
+    }
+    if (standIn && !(existing.standIn?.pid && isAlive(existing.standIn.pid))) {
+      const cdp = await openCdp(`http://127.0.0.1:${existing.port}`);
+      try {
+        const revived = { ...existing, standIn: await startStandIn(cdp, existing.pid) };
+        writeSession(INSTANCE, revived);
+        return { ...revived, reused: true };
+      } finally {
+        cdp.close();
+      }
     }
     return { ...existing, reused: true };
   }
@@ -1735,6 +1763,9 @@ async function cmdBoot(
         const cdp = await openCdp(`http://127.0.0.1:${port}`);
         try {
           await waitForDriveHandle(cdp);
+          if (standIn) {
+            session.standIn = await startStandIn(cdp, child.pid);
+          }
           // The handle comes before the screen: the restored tabs, their first
           // reads and the dev server's first transforms are still under way.
           // Ready is once the window has settled, as each word waits for.
@@ -1778,6 +1809,34 @@ async function cmdBoot(
 }
 
 /**
+ * Starts the instance's stand-in model, a process that serves until `watchPid`
+ * (the instance's dev server) is gone, and makes it the instance's provider
+ * and default model. Answers the process's pid and address.
+ */
+async function startStandIn(cdp, watchPid) {
+  const child = spawn(
+    process.execPath,
+    [path.join(path.dirname(fileURLToPath(import.meta.url)), "drive", "stand-in-server.mjs"), String(watchPid)],
+    { detached: true, stdio: ["ignore", "pipe", "ignore"] },
+  );
+  const line = await new Promise((resolve, reject) => {
+    let text = "";
+    child.stdout.on("data", (data) => {
+      text += data;
+      if (text.includes("\n")) {
+        resolve(text.slice(0, text.indexOf("\n")));
+      }
+    });
+    child.on("exit", () => reject(new Error("The stand-in model exited before it served.")));
+  });
+  child.stdout.destroy();
+  child.unref();
+  const stub = JSON.parse(line);
+  await registerStub((route, input) => callRpc(cdp, route, input), stub, "Studio drive stand-in");
+  return { baseURL: stub.baseURL, pid: child.pid };
+}
+
+/**
  * Ends the instance and returns once its processes are gone and its port
  * answers no more, so a boot straight after it finds the port free. A group
  * still up after the grace period is killed outright.
@@ -1813,6 +1872,13 @@ async function cmdStop() {
     return false;
   };
   signal("SIGTERM");
+  if (session.standIn?.pid) {
+    try {
+      process.kill(session.standIn.pid, "SIGTERM");
+    } catch {
+      // It saw the instance go and went with it.
+    }
+  }
   let forced = false;
   if (!(await settled(10_000))) {
     signal("SIGKILL");
@@ -2218,6 +2284,7 @@ try {
           hot: argv.includes("--hot"),
           inspect: flag(argv, "--inspect"),
           keepTabs: argv.includes("--keep-tabs"),
+          noModel: argv.includes("--no-model"),
           ownPrivacy: argv.includes("--own-privacy"),
           purpose: flag(argv, "--purpose"),
           visible: argv.includes("--visible"),

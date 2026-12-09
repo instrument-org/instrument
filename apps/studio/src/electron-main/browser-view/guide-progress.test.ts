@@ -1,7 +1,7 @@
 import { type Draft } from "@/shared/drafts";
 import { type GuideProgress } from "@/shared/guides";
 import { type ChatId } from "@instrument-org/workspace/electron";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   type GuidePlace,
@@ -10,7 +10,7 @@ import {
   progressFrom,
   requestIn,
   requestText,
-  settle,
+  settle as settleIn,
   stepsOf,
 } from "./guide-progress";
 
@@ -30,10 +30,19 @@ const draft = (
   ...more,
 });
 
-const sent = (id: string, words: string): Draft =>
+const sent = (id: string, words: string, messageId = "m1"): Draft =>
   draft(id, words, {
-    send: { chatId: CHAT, messageId: "m1", stage: "sent" },
+    send: { chatId: CHAT, messageId, stage: "sent" },
   });
+
+/** The drafts this process saw a request in, as main keeps them across snapshots. */
+let seen = new Set<string>();
+beforeEach(() => {
+  seen = new Set();
+});
+
+const settle = (progress: GuideProgress, drafts: readonly Draft[]) =>
+  settleIn(progress, drafts, seen);
 
 /** A guide's progress with a request kept for each place, as a press leaves it. */
 function asked(
@@ -86,10 +95,18 @@ describe("a request waiting in a box", () => {
     expect(progress.steps.collect).toEqual({});
   });
 
-  it("is forgotten once its draft is gone", () => {
+  it("is forgotten once a draft seen with it is gone", () => {
     const progress = asked([{ step: "collect" }, one]);
+    settle(progress, [draft("a", requestText(COMPARE, "Find the plans"))]);
     expect(settle(progress, [])).toEqual({ emptied: [], sent: [] });
     expect(progress.steps.collect).toEqual({});
+  });
+
+  it("is kept while its draft has not reached this computer", () => {
+    // Another device wrote the request; its draft's folder syncs later.
+    const progress = asked([{ step: "collect" }, one]);
+    expect(settle(progress, [])).toBeUndefined();
+    expect(progress.steps.collect?.request).toEqual(one);
   });
 
   it("is answered as emptied only when its draft is left with no words at all", () => {
@@ -142,7 +159,7 @@ describe("a request the person sent", () => {
     expect(progress.steps.collect).toEqual({
       chat: CHAT,
       checked: false,
-      request: { ...one, chat: CHAT },
+      request: { ...one, message: "m1" },
       sentOrder: 1,
     });
     expect(settle(progress, [message])).toBeUndefined();
@@ -171,6 +188,25 @@ describe("a request the person sent", () => {
     expect(
       stepsOf(progress, back, { [CHAT]: { chat: CHAT, status: "stopped" } }),
     ).toEqual({ collect: { chat: CHAT, sentOrder: 1, status: "unsent" } });
+  });
+
+  it("leaves the request the store holds as it was", () => {
+    const stored = { steps: { collect: { request: { ...one } } } };
+    const progress = progressFrom(stored);
+    settle(progress, [sent("a", requestText(COMPARE, "Find the plans"))]);
+    expect(stored.steps.collect.request).toEqual(one);
+  });
+
+  it("counts it again when it is sent again after being taken back", () => {
+    const progress = asked([{ step: "collect" }, one]);
+    const words = requestText(COMPARE, "Find the plans");
+    settle(progress, [sent("a", words)]);
+    settle(progress, [draft("a", words, { chatId: CHAT })]);
+    expect(settle(progress, [sent("a", words, "m2")])).toEqual({
+      emptied: [],
+      sent: [{ chat: CHAT, step: "collect" }],
+    });
+    expect(progress.steps.collect?.sentOrder).toBe(2);
   });
 
   it("starts nothing when it was sent without its quote", () => {
@@ -281,14 +317,23 @@ describe("where a press writes its request", () => {
   it("names the draft of another box a request waits in, to take it out of", () => {
     const progress = progressFrom({ steps: { collect: { chat: CHAT } } });
     keepRequest(progress, { step: "collect" }, one);
+    const table = {
+      continues: "collect",
+      digest: "d",
+      place: { step: "table" },
+      quote: TABLE,
+    };
+    const words = requestText(COMPARE, "Find the plans");
     expect(
-      placeFor(progress, waiting, {
-        continues: "collect",
-        digest: "d",
-        place: { step: "table" },
-        quote: TABLE,
-      }),
+      placeFor(
+        progress,
+        [draft("a", words, { chatId: "2026-12-08-other" as ChatId })],
+        table,
+      ),
     ).toEqual({ chat: CHAT, isAgain: false, waitingElsewhere: ["a"] });
+    expect(
+      placeFor(progress, [draft("a", words, { chatId: CHAT })], table),
+    ).toEqual({ chat: CHAT, draft: "a", isAgain: false, waitingElsewhere: [] });
   });
 });
 

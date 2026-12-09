@@ -127,6 +127,8 @@ export function serveGuides({
   const open = new Map<number, { guest: WebContents; id: string }>();
   /** The drafts as last read, once they have been. */
   let written: Draft[] | undefined;
+  /** The drafts this process has seen a guide's request in, by id (`settle`). */
+  const seen = new Set<string>();
   /** Who waits to hear the drafts change. */
   const onDrafts = new Set<() => void>();
   let progress: Promise<SyncedStore> | undefined;
@@ -199,7 +201,7 @@ export function serveGuides({
       await store.caughtUp();
       for (const [id, value] of store.entries()) {
         const kept = progressFrom(value);
-        const settled = settle(kept, now);
+        const settled = settle(kept, now, seen);
         if (!settled) {
           continue;
         }
@@ -251,6 +253,9 @@ export function serveGuides({
     written = snapshot.drafts;
     for (const listener of onDrafts) {
       listener();
+    }
+    if (!getWorkspaceFeatures().guides) {
+      return;
     }
     // A step's standing is read from the drafts, so its page hears of every
     // change to them, kept or not.
@@ -362,6 +367,7 @@ export function serveGuides({
       if (!draft) {
         throw new Error("The request was not written into the chat");
       }
+      seen.add(draftId);
       // Given to the draft as a file the person adds is. The ones a
       // request of the guide gave it before are this request's from here;
       // a file of the person's under a guide file's name is left as it is.

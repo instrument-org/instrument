@@ -117,7 +117,7 @@ function markOf(
     if (
       isUnder(draft, request) &&
       (draft.send?.stage === "sending" || draft.send?.stage === "sent") &&
-      !(request.chat !== undefined && kept.checked)
+      !(request.message !== undefined && kept.checked)
     ) {
       // Sent, and its turn not over: the chat's list may still say where
       // its turn before stood, which is done.
@@ -197,17 +197,22 @@ export function chatsOf(progress: GuideProgress): string[] {
  * Brings a guide's progress up to the drafts, changing `progress` in place:
  * a request the person sent gives its step the chat it went to, and makes
  * every other step and choice that chat was for done, since the chat is
- * this one's from here, and counts it among the guide's sent requests; a
- * request whose draft is gone, as it is once the turn it started ends, or
- * no longer has it, is forgotten. Answers what was sent, and the requests
- * forgotten from a draft left with no words at all (`emptied`: taken out
- * by the person, or for a request written into another box), whose files
- * the guide gave the draft are to be taken back; or undefined when nothing
- * changed.
+ * this one's from here, and counts it among the guide's sent requests,
+ * once for each message it is sent as; a request no longer in its draft is
+ * forgotten, and so is one whose draft is gone, as it is once the turn it
+ * started ends, when `seen` says this process saw the draft with it. A
+ * draft another device made may not have reached this one yet, so a
+ * request whose draft was never here is left as it is. `seen` is the
+ * drafts this process has seen a request in, by id, which settling adds to
+ * and takes from. Answers what was sent, and the requests forgotten from a
+ * draft left with no words at all (`emptied`: taken out by the person, or
+ * for a request written into another box), whose files the guide gave the
+ * draft are to be taken back; or undefined when nothing changed.
  */
 export function settle(
   progress: GuideProgress,
   drafts: readonly Draft[],
+  seen: Set<string>,
 ):
   | undefined
   | { emptied: GuideRequest[]; sent: (GuidePlace & { chat: string })[] } {
@@ -221,8 +226,9 @@ export function settle(
     }
     const draft = drafts.find((each) => each.id === request.draft);
     if (draft?.send?.stage === "sent" && isUnder(draft, request)) {
-      const chat = draft.send.chatId;
-      if (request.chat === chat) {
+      seen.add(draft.id);
+      const { chatId: chat, messageId: message } = draft.send;
+      if (request.message === message) {
         continue;
       }
       const step = progress.steps[place.step];
@@ -241,20 +247,24 @@ export function settle(
       kept.chat = chat;
       kept.checked = false;
       kept.sentOrder = sentOrder;
-      request.chat = chat;
+      kept.request = { ...request, message };
       sent.push({ ...place, chat });
       isChanged = true;
     } else if (
-      !draft ||
-      (isOnItsWay(draft)
-        ? !isUnder(draft, request)
-        : !isWaitingIn(draft, request))
+      draft
+        ? isOnItsWay(draft)
+          ? !isUnder(draft, request)
+          : !isWaitingIn(draft, request)
+        : seen.has(request.draft)
     ) {
       if (draft && !isOnItsWay(draft) && draft.words.trim() === "") {
         emptied.push(request);
       }
+      seen.delete(request.draft);
       delete kept.request;
       isChanged = true;
+    } else if (draft) {
+      seen.add(draft.id);
     }
   }
   return isChanged ? { emptied, sent } : undefined;

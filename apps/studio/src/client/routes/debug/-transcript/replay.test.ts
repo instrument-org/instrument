@@ -87,6 +87,21 @@ const words =
     type: "text",
   });
 
+const thought =
+  (seconds: number, ended: number, text: string) =>
+  (messageId: StoreId.Message): Part => ({
+    metadata: {
+      createdAt: at(seconds),
+      endedAt: at(ended),
+      id: StoreId.newPartId(),
+      messageId,
+      sessionId: SESSION,
+    },
+    state: "done",
+    text,
+    type: "reasoning",
+  });
+
 const readCall =
   (seconds: number, started: number, ended: number) =>
   (messageId: StoreId.Message): Part =>
@@ -330,5 +345,25 @@ describe("readOnlyClient", () => {
 
     await expect(observer.mutate()).rejects.toThrow("read-only");
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("a long thought", () => {
+  it("plays as its start and its end, two seconds apart, and brings what follows it closer", () => {
+    const stored = [
+      userMessage(0, "Go"),
+      step(
+        1,
+        200,
+        "stop",
+        thought(1, 181, Array.from({ length: 400 }, () => "hmm").join(" ")),
+        words(190, 200, "Done."),
+      ),
+    ];
+    const frames = chatFrames(stored);
+    const thinking = frames.filter((frame) => frame.mark.kind === "reasoning");
+    expect(thinking.map((frame) => frame.at - T0)).toEqual([1000, 3000]);
+    const done = frames.findLast((frame) => frame.mark.kind === "prose");
+    expect(done && done.at - T0).toBe(200_000 - 178_000);
   });
 });

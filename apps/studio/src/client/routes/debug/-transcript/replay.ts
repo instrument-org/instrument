@@ -30,6 +30,13 @@ interface Beat {
 /** A longer run opens part way through, so the page stays usable. */
 const MAX_FRAMES = 3000;
 
+/**
+ * The longest a thought plays for. A thought draws no row, only Thinking, so
+ * a model that thinks for minutes would otherwise play minutes of a screen
+ * that does not change.
+ */
+const THOUGHT_PLAYS_MS = 2000;
+
 /** Every `useMutation` under it fails before reaching the app, so no card in a replay can write. */
 export const readOnlyClient = new QueryClient({
   defaultOptions: LOCAL_RPC_DEFAULTS,
@@ -86,11 +93,25 @@ function callBeats(part: SessionMessagePart.ToolPart, from: number): Beat[] {
   ];
 }
 
-/** Words growing into what was stored, over their true span, as a scenario's do. */
+/**
+ * Words growing into what was stored, over their true span, as a scenario's
+ * do. A thought draws no row as it grows, so it is two beats: its start and
+ * its end.
+ */
 function wordBeats(part: Extract<Part, { text: string }>, at: number): Beat[] {
   const kind = part.type === "text" ? "prose" : "reasoning";
   const end = Math.max(at, part.metadata.endedAt?.getTime() ?? at);
   const metadata = { ...part.metadata, endedAt: undefined };
+  if (kind === "reasoning") {
+    return [
+      {
+        at,
+        mark: { kind, phase: "streaming" },
+        parts: [{ ...part, metadata, state: "streaming", text: "" }],
+      },
+      { at: end, mark: { kind, phase: "done" }, parts: [part] },
+    ];
+  }
   // About as fine as a provider streams, so the recorded pace has pieces to pace.
   const chunks = growingChunks(
     part.text,
@@ -157,11 +178,14 @@ function beatsOf(message: Message): Beat[] {
  * stored messages as far as they had got, sharing what did not change.
  */
 export function chatFrames(stored: readonly Message[]): Frame[] {
-  const beats = stored
-    .flatMap((message) =>
-      beatsOf(message).map((beat) => ({ ...beat, message })),
-    )
-    .sort((a, b) => a.at - b.at);
+  const beats = withShortThoughts(
+    stored
+      .flatMap((message) =>
+        beatsOf(message).map((beat) => ({ ...beat, message })),
+      )
+      .sort((a, b) => a.at - b.at),
+    stored,
+  );
   const shown = new Map<Message, Message>();
   const landed = new Map<StoreId.Part, Part>();
   const frames: Frame[] = [];
@@ -187,6 +211,39 @@ export function chatFrames(stored: readonly Message[]): Frame[] {
   }
   Object.assign(frames.at(-1) ?? {}, { isAgentRunning: false });
   return frames.slice(-MAX_FRAMES);
+}
+
+/**
+ * The beats with each thought's time past `THOUGHT_PLAYS_MS` taken out, so
+ * everything after a long thought comes that much sooner.
+ */
+function withShortThoughts<T extends { at: number }>(
+  beats: T[],
+  stored: readonly Message[],
+): T[] {
+  const cuts = stored
+    .flatMap((message) => message.parts)
+    .flatMap((part) => {
+      if (part.type !== "reasoning" || !part.metadata.endedAt) {
+        return [];
+      }
+      const start = part.metadata.createdAt.getTime();
+      const end = part.metadata.endedAt.getTime();
+      const cut = end - start - THOUGHT_PLAYS_MS;
+      return cut > 0 ? [{ end, cut, start }] : [];
+    });
+  return beats.map((beat) => {
+    const taken = cuts.reduce(
+      (sum, { cut, end, start }) =>
+        beat.at >= end
+          ? sum + cut
+          : beat.at > start + THOUGHT_PLAYS_MS
+            ? sum + (beat.at - start - THOUGHT_PLAYS_MS)
+            : sum,
+      0,
+    );
+    return { ...beat, at: beat.at - taken };
+  });
 }
 
 /** A message as of a frame, by the message it was, with every date moved by `by` ms. */

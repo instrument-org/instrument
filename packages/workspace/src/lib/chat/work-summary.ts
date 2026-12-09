@@ -79,11 +79,33 @@ export function needsSummary(turn: Turn): boolean {
   );
 }
 
+/**
+ * A row's calls split where the agent named a new activity, each part under
+ * its name; a call it didn't name goes on under the name before it.
+ */
+function namedParts(
+  row: ActivityRow,
+): { title?: string; steps: ActivityRow["steps"] }[] {
+  const parts: { title?: string; steps: ActivityRow["steps"] }[] = [];
+  for (const step of row.steps) {
+    const last = parts.at(-1);
+    if (last && (step.activity === undefined || step.activity === last.title)) {
+      last.steps.push(step);
+    } else {
+      parts.push({
+        ...(step.activity !== undefined && { title: step.activity }),
+        steps: [step],
+      });
+    }
+  }
+  return parts;
+}
+
 /** What the turn's steps said they were doing, an activity at a time. */
 function stepLines(activities: readonly ActivityRow[]): string[] {
   const lines = ["Steps, in order:"];
   let left = EXPLANATIONS_PER_TURN;
-  for (const row of activities) {
+  for (const row of activities.flatMap(namedParts)) {
     if (row.title) {
       lines.push(`- ${row.title}`);
     }

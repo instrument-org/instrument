@@ -2712,6 +2712,68 @@ async function mergeFolder(
   await fs.promises.rm(from, { force: true, recursive: true });
 }
 
+/**
+ * Moves every entry of one local folder of a chat's into another and
+ * removes it, losing nothing of either: an entry `to` lacks is moved there
+ * as it is (a link as a link); a log `isLog` names, or a note of cleared
+ * lines, gets the lines `to` lacks of it appended; an entry the same in
+ * both goes; and where the two differ, `from`'s takes the name and `to`'s
+ * is kept under `asidesDir` by its path there, as `#keepAside` keeps one.
+ */
+export async function mergeFolderKeepingBoth(
+  from: string,
+  to: string,
+  {
+    asidesDir,
+    isLog,
+    now = Date.now,
+  }: {
+    asidesDir: string;
+    isLog: (name: string) => boolean;
+    now?: () => number;
+  },
+): Promise<void> {
+  const entries = await fs.promises.readdir(from, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      continue;
+    }
+    const source = path.join(entry.parentPath, entry.name);
+    const relative = path.relative(from, source);
+    const target = path.join(to, relative);
+    const there = await fs.promises.lstat(target).catch(() => undefined);
+    if (!there) {
+      await makeDirs(path.dirname(target));
+      await fs.promises.rename(source, target);
+      continue;
+    }
+    if (entry.isFile() && there.isFile()) {
+      if (isLog(entry.name) || entry.name.endsWith(CLEARED_SUFFIX)) {
+        await mergeFile(source, target, "lines");
+        continue;
+      }
+      const [mine, theirs] = await Promise.all([
+        fs.promises.readFile(target),
+        fs.promises.readFile(source),
+      ]);
+      if (mine.equals(theirs)) {
+        continue;
+      }
+    }
+    const aside = path.join(
+      asidesDir,
+      `${relative}.aside-${now().toString(36)}`,
+    );
+    await makeDirs(path.dirname(aside));
+    await fs.promises.rename(target, aside);
+    await fs.promises.rename(source, target);
+  }
+  await fs.promises.rm(from, { force: true, recursive: true });
+}
+
 /** Appends to a file only while it is `size` long, as sending last saw it. */
 async function appendExactly(
   file: string,

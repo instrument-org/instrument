@@ -58,6 +58,9 @@ const open = new Map<BrowserTargetId, OpenPanel>();
 /** What each extension set of its panel for one tab, by the tab's guest. */
 const tabOptions = new WeakMap<WebContents, Map<string, Options>>();
 
+/** What each running extension set of its panel for every tab, kept until it unloads, as Chrome keeps it (`SidePanelService`). */
+const globalOptions = new Map<string, Options>();
+
 /** The tabs whose going closes their panel. */
 const watchedTabs = new WeakSet<WebContents>();
 
@@ -76,23 +79,36 @@ function urlOf(extensionId: string, path: string): string | undefined {
 
 /** The extension's panel for every tab: what it set, over its manifest's `side_panel`. */
 function defaultOptionsOf(extension: Extension): Options {
-  const kept = extensionRecord(extension.id)?.sidePanel;
+  const set = globalOptions.get(extension.id);
   const path =
-    kept?.path ??
+    set?.path ??
     ManifestSchema.parse(extension.manifest).side_panel?.default_path;
   return {
-    enabled: kept?.enabled ?? true,
+    enabled: set?.enabled ?? true,
     ...(path === undefined ? {} : { path }),
   };
 }
 
-/** The extension's panel in `tab`: what it set for the tab, over what it set for every tab. */
+/**
+ * The extension's panel in `tab`: what it set for the tab in place of what
+ * it set for every tab, as Chrome's are (`SidePanelService::GetOptions`),
+ * so a panel turned off for every tab and on for one opens in that one. A
+ * tab's own options with no path take the one for every tab.
+ */
 function optionsIn(
   extension: Extension,
   tab: WebContents | undefined,
 ): Options {
   const own = tab ? tabOptions.get(tab)?.get(extension.id) : undefined;
-  return { ...defaultOptionsOf(extension), ...own };
+  const all = defaultOptionsOf(extension);
+  if (!own) {
+    return all;
+  }
+  const path = own.path ?? all.path;
+  return {
+    enabled: own.enabled ?? true,
+    ...(path === undefined ? {} : { path }),
+  };
 }
 
 function publishChange() {
@@ -248,8 +264,9 @@ export function closeExtensionSidePanel(targetId: BrowserTargetId): void {
  * `chrome.sidePanel`, as Chrome draws it: each tab has at most one
  * extension's panel open, kept with the tab and shown in its group's side
  * panel while the tab has the keyboard. What an extension sets for one tab
- * stays with that tab's guest; what it sets for every tab, and whether its
- * button opens its panel, are kept with its record across launches. `open`
+ * stays with that tab's guest, and what it sets for every tab lasts while it
+ * runs; whether its button opens its panel is kept with its record across
+ * launches, as Chrome keeps both. `open`
  * asks for no click from the person, which Chrome does.
  */
 export function answerSidePanelCalls(
@@ -290,9 +307,9 @@ export function answerSidePanelCalls(
         throw new Error(`Invalid path: ${set.path}`);
       }
       if (tabId === undefined) {
-        const kept = extensionRecord(extension.id)?.sidePanel ?? {};
-        updateExtensionRecord(extension.id, {
-          sidePanel: { ...kept, ...set },
+        globalOptions.set(extension.id, {
+          ...globalOptions.get(extension.id),
+          ...set,
         });
       } else {
         const tab = tabOf(tabId);
@@ -387,6 +404,7 @@ export function answerSidePanelCalls(
   });
 
   session.extensions.on("extension-unloaded", (_event, extension) => {
+    globalOptions.delete(extension.id);
     for (const [targetId, panel] of open) {
       if (panel.extensionId === extension.id) {
         open.delete(targetId);

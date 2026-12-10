@@ -30,8 +30,10 @@ const ExtensionRecordSchema = z.object({
   /** What its manifest may ask for: what the person agreed to as it was added, and since. */
   required: AccessSchema.catch(NONE),
   /**
-   * What it set of its side panel for every tab: `chrome.sidePanel.setOptions`
-   * without a tab, and `setPanelBehavior`.
+   * Whether its button opens its side panel (`chrome.sidePanel.setPanelBehavior`),
+   * kept across launches as Chrome keeps it in prefs. `enabled` and `path`
+   * are what earlier builds kept of `setOptions` without a tab, which now
+   * lasts only while the extension runs and is not read here.
    */
   sidePanel: z
     .object({

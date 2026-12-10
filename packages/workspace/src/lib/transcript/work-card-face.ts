@@ -241,7 +241,7 @@ function filesFace(
       view: "files/page",
     };
   }
-  // A drawing or a table written is shown by its picture, and by nothing
+  // A drawing written is shown by its picture, and by nothing
   // until it is found.
   if (
     written?.words !== undefined &&

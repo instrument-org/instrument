@@ -119,8 +119,8 @@ function hasStarted(step: TurnStep, before: readonly TurnStep[]): boolean {
 
 /**
  * Whether a call writing a file whole has something to see yet: a page once
- * its source so far draws enough (`pageDrawsEnough`), a drawing or a table
- * once written, prose from its first words, and code or data never. Each only
+ * its source so far draws enough (`pageDrawsEnough`), a drawing once
+ * written, prose from its first words, and code or data never. Each only
  * ever turns true while its call goes on, so a card that opens for one stays.
  * Any other call has, as far as this goes.
  */

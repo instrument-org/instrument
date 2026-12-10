@@ -2166,7 +2166,7 @@ describe("the work card", () => {
                 apps: [],
                 counts: [{ count: 9, label: "rows added" }],
                 files: [
-                  { change: "created", path: "/work/report.csv", via: "disk" },
+                  { change: "created", path: "/work/report.md", via: "disk" },
                 ],
                 hosts: [],
                 settled: true,
@@ -2184,7 +2184,7 @@ describe("the work card", () => {
     expect(card?.kind).toBe("files");
     expect(card?.changedFile).toEqual({
       isNew: true,
-      path: "/work/report.csv",
+      path: "/work/report.md",
     });
     const row = turn?.rows[0];
     expect(row?.kind === "activity" && row.counts).toEqual([
@@ -2214,8 +2214,8 @@ describe("the work card", () => {
                 apps: [],
                 counts: [],
                 files: [
-                  { change: "created", path: "/work/a.csv", via: "disk" },
-                  { change: "created", path: "/work/b.csv", via: "disk" },
+                  { change: "created", path: "/work/a.md", via: "disk" },
+                  { change: "created", path: "/work/b.md", via: "disk" },
                 ],
                 hosts: [],
                 settled: true,

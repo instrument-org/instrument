@@ -428,7 +428,7 @@ describe("the file a shell call changed", () => {
     ["data it saves", [["/w/sources.json", "created"]], []],
     ["code it saves", [["/w/build.py", "changed"]], []],
     ["a note it writes", [["/w/notes.md", "created"]], ["/w/notes.md"]],
-    ["a table it saves", [["/w/rows.csv", "created"]], ["/w/rows.csv"]],
+    ["a table it saves", [["/w/rows.csv", "created"]], []],
     [
       "a page beside its notes",
       [
@@ -515,7 +515,7 @@ describe("the calls a card shows", () => {
     ["data", "/w/rows.json", false, false],
     ["a file with no extension", "/w/Makefile", false, false],
     ["a drawing", "/w/chart.svg", false, true],
-    ["a table", "/w/rows.csv", false, true],
+    ["a table", "/w/rows.csv", false, false],
     ["a page", "/w/page.html", false, true],
   ])(
     "shows %s written whole as it is written (%s: %s) and once written (%s)",

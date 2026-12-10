@@ -563,8 +563,8 @@ function stepShows(
 /** A file a browser draws as a page, which a card draws as one too. */
 export const isPagePath = (path: string) => /\.html?$/i.test(path);
 
-/** The files the app draws as they look, a drawing or a table, which a card shows by their picture. */
-const PICTURED_EXTENSIONS = new Set(["csv", "svg", "tsv"]);
+/** The files the app draws as they look, a drawing, which a card shows by their picture. */
+const PICTURED_EXTENSIONS = new Set(["svg"]);
 
 /** The files written for a person to read as they stand: prose, in Markdown or plain text. */
 const READ_EXTENSIONS = new Set([
@@ -579,7 +579,7 @@ const READ_EXTENSIONS = new Set([
 
 /**
  * What a card shows of a file a call writes whole: a page as it draws, a
- * drawing or a table by its picture, words as they are typed. Anything else,
+ * drawing by its picture, words as they are typed. Anything else,
  * code and data above all, has nothing: its source going by is not worth
  * watching.
  */

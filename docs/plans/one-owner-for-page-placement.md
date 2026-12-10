@@ -1,6 +1,6 @@
 # Plan: one owner for where a window's pages are drawn
 
-Status: open. Nothing built yet.
+Status: done.
 
 Where a tab group's web pages stand in a window, which element the window's page stage is in, which side draws its own page panel and which side draws the group's side panel, is decided today by six parties that each fixed one ordering bug. This plan puts the decision in one pure function and its application in one step that runs as hosts come and go, inside the commit that changes them.
 
@@ -20,7 +20,6 @@ Where a tab group's web pages stand in a window, which element the window's page
 
 - Input: each side the window draws, by key (the window's tab, the group, the side): its group is up, its window tab is in front, it has the keyboard, the page tab it has up drawn (its page element mounted), and that element's row slots.
 - `placePages(sides)`: the stage stands in the one side that is in front, has the keyboard and has a page drawn, else the holder; every other side whose group is up and that has a page drawn draws its own panel. So the stage is only ever in the keyboard side's element or the holder, and never in a side drawing its own panel.
-- `sidePanelSide(...)`: the keyboard side draws the group's side panel, or, while that side is still opening, a side that stays; never no side.
 
 One controller per window (`PagePlacement`, behind an atom as the stage is) owns the stage, the holder and a stable element per side for that side's own panel, created once and kept for the side's life, so `BrowserTabs` portals into an element it knows at render time. Sides register their page element from its ref callback and their facts from a layout effect; each registration recomputes `placePages` and moves the elements at once, only where a parent differs, so it is idempotent and lands in the commit that changed it, before the stage's panel measures its slot. `BrowserTabs` and the stage's row slots read what the controller decides through `useSyncExternalStore`, which re-renders before paint.
 
@@ -28,15 +27,23 @@ The press stays the pool's: it acts before any render on guests that live outsid
 
 The Files viewer's and Quick Look's hosted pages keep `pageHostsAtom`: one host per group, drawn over a file, not part of a side's placement.
 
-## Steps
+## As built
 
-1. `tab-feel` gains a split opening beside a chat; baseline taken on the MacBook at the parent commit.
-2. The pure model and its node tests.
-3. The controller; `SideCard`, the shell and `BrowserTabs` move to it; `takePageHost`, the shell's layout effect, the `slot` fact and the side's `usePageHost` go. The press reads the controller.
-4. `GroupSides` draws the side panel from `sidePanelSide`.
-5. Browser tests for the invariants, each watched failing on the parent commit; `tabs:drive` checks placement after every step and gains a relaunch and steps taken mid-slide.
-6. Measure again; `windows.md` gets the model; this plan is done.
+- The model and owner are in `page-placement.ts` (`placePages`, `PagePlacement`, `pagePlacementAtom`); `SideCard` registers its page element and facts, a small `WindowPage` in `window-shell.tsx` portals `BrowserTabs` into the stage and reads its row slots, and `BrowserTabs` portals each side's own panel. `takePageHost`, the shell's layout effect, the `slot` fact, `pageStageAtom` and the side's `usePageHost` are gone.
+- The side panel needed no step: since 46cdbf614 an opening side is drawn whole on its first frame, so the keyboard side always draws it and the case 451d1007f covered no longer arises.
+- The press reads `holdsStage` from the owner for `isSideUp`.
+- The browser tests (`page-placement.browser.test.tsx`) watch the window at every DOM change and every frame through keyboard moves between two page sides, tab switches on each side, and a chat beside a page. They pass on the parent commit too: its passive `PageHost` effects are flushed early by the sync renders its own relays cause, so no wrong state reaches a frame there. They fail when the owner tells its readers in a microtask, gives the stage to a side without the keyboard, or draws no side's own page.
+- `tabs:drive` checks placement after every step (`pagesPlaced`) and gains a window reload (`reloadKeeps`) and a tab group switch and a keyboard move taken while the sidebar slides.
 
 ## Measurements
 
-`tab-feel` on the MacBook dev build, visible, 20 page tabs, 7 rounds, before and after: a switch to an awake and to a sleeping page tab, a tab group switch, and a split opening beside a chat, as median `placed` and `shown`, and `blank` (any frame neither page). Kept: no bare frame, an awake switch shown about 61 ms after the press.
+`tab-feel` on the MacBook (Apple M5, 10 cores), dev build, visible clean room, 20 page tabs in 4 tab groups, 7 rounds of each action, two runs at each commit, ms as median of `shown` (worst), `blank` being frames showing neither page:
+
+| action | before | before, again | after | after, again |
+| --- | ---: | ---: | ---: | ---: |
+| switch tab, page awake | 24.9 (35.6) | 21.3 (182.9) | 31.1 (33.8) | 27.2 (37.4) |
+| switch tab, page asleep | 73.1 (85.2) | 73.8 (82.7) | 66.6 (78.2) | 69.8 (81.7) |
+| switch tab group, page awake | 88.3 (98.5) | 91 (95.7) | 85.6 (94.4) | 89.1 (96.9) |
+| open a page beside a chat | 201.2 (270.7) | 243.1 (293.8) | 205.2 (281.2) | 282 (305) |
+
+`blank` was 0 in every round of every switch. The guest's own `placed` for an awake switch was 13.6, 13.4, 12.9 and 18. The awake switch is shown about 6 ms later in both pairs, less than one screencast frame, which seven rounds a side cannot tell from the screencast's frame steps; it is the one number to watch before this lands.

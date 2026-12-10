@@ -1148,6 +1148,14 @@ export namespace SessionMessageDataPart {
      * newest contents and number from it.
      */
     kind: z.enum(["before-restore", "original", "restored"]).optional(),
+    /**
+     * The message the person last wrote in the chat's own session when the
+     * turn kept these, which every turn it led to shares, a task's and a
+     * wake's included: a reply's version of a file is one per round, a
+     * later turn's taking its number (`keepVersion`). Absent from a restore,
+     * and from what an earlier build wrote, whose round is the reply's own.
+     */
+    round: StoreId.MessageSchema.optional(),
   });
 
   /**

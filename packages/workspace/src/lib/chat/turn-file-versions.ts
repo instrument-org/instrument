@@ -6,12 +6,15 @@ import { AbsolutePathSchema } from "../../schemas/paths";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
+import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { keepVersion, trimVersions } from "../file-versions";
 import { filesNamedIn } from "../parse-files-block";
+import { sessionOfChat } from "../record-folders";
 import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
 import { workDir, workFoldersRoot } from "../work-dir";
 import { sessionToolFs } from "../tool-fs";
+import { isTypedByUser } from "../typed-by-user";
 import { shellPath } from "../workspace-fs-layout";
 import { thisDevice } from "./asks";
 import { takeOriginals } from "./turn-originals";
@@ -30,8 +33,10 @@ type Entry = SessionMessageDataPart.FileVersionsDataPart["files"][number];
  * changes one. Only what the reply listed: a file the turn changed without
  * listing it is not known to be the turn's. A listed file in the work
  * folder is kept like any other, since listing it hands it over; a kept
- * copy itself is not. Run as the turn ends, before the next one
- * can start, so no later write is taken for this turn's.
+ * copy itself is not. A file a reply in the same round already handed
+ * over stays that version (`roundOf`), so a task's turn and the chat's
+ * after it make one. Run as the turn ends, before the next one can start,
+ * so no later write is taken for this turn's.
  */
 export async function keepTurnFileVersions({
   chatId,
@@ -55,17 +60,25 @@ export async function keepTurnFileVersions({
   ) {
     return;
   }
+  const round = await roundOf(chatId);
   const record = (
     files: Entry[],
     kind?: SessionMessageDataPart.FileVersionsDataPart["kind"],
   ) =>
-    recordFileVersions({ chatId, files, kind, messageId: reply.id, sessionId });
+    recordFileVersions({
+      chatId,
+      files,
+      kind,
+      messageId: reply.id,
+      round,
+      sessionId,
+    });
   // What the turn's tools kept before first changing a file goes first, so
   // the reply's own record of the file stays its newest.
   if (originals.length > 0) {
     await record(originals, "original");
   }
-  const files = await keepNamedFiles({ chatId, messages, sessionId });
+  const files = await keepNamedFiles({ chatId, messages, round, sessionId });
   if (files.length > 0) {
     await record(files);
   }
@@ -100,6 +113,7 @@ export async function recordTurnOriginals({
     files: originals,
     kind: "original",
     messageId,
+    round: await roundOf(chatId),
     sessionId,
   });
   await trimVersions(
@@ -108,22 +122,47 @@ export async function recordTurnOriginals({
   );
 }
 
+/**
+ * The round of work a turn of the chat's belongs to: the message the person
+ * last wrote in the chat's own session, which a task's turn and a wake's
+ * answer too. Undefined when it has none.
+ */
+async function roundOf(chatId: ChatId): Promise<StoreId.Message | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (sessionId === undefined) {
+    return undefined;
+  }
+  const read = await ChatReads.transcript({ chatId, sessionId });
+  return read.isOk()
+    ? read.value.findLast(
+        (message) => message.role === "user" && isTypedByUser(message),
+      )?.id
+    : undefined;
+}
+
 async function recordFileVersions({
   chatId,
   files,
   kind,
   messageId,
+  round,
   sessionId,
 }: {
   chatId: ChatId;
   files: Entry[];
   kind: SessionMessageDataPart.FileVersionsDataPart["kind"];
   messageId: StoreId.Message;
+  round: StoreId.Message | undefined;
   sessionId: StoreId.Session;
 }): Promise<void> {
   const saved = await ChatWrites.savePart(
     {
-      data: { device: thisDevice(), files, ...(kind && { kind }) },
+      data: {
+        device: thisDevice(),
+        files,
+        ...(kind && { kind }),
+        ...(round && { round }),
+      },
       metadata: {
         createdAt: new Date(),
         id: StoreId.newPartId(),
@@ -143,10 +182,12 @@ async function recordFileVersions({
 async function keepNamedFiles({
   chatId,
   messages,
+  round,
   sessionId,
 }: {
   chatId: ChatId;
   messages: readonly SessionMessage.WithParts[];
+  round: StoreId.Message | undefined;
   sessionId: StoreId.Session;
 }): Promise<Entry[]> {
   const start = messages.findLastIndex((message) => message.role === "user");
@@ -195,6 +236,7 @@ async function keepNamedFiles({
       folder,
       ...keptOf(records, hostPath, folder),
       read: () => agentFs.fs.readFileBuffer(shellPath(hostPath)),
+      ...(round && { round }),
       within: workFoldersRoot(),
     }).catch(() => undefined);
     if (kept) {

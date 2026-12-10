@@ -28,6 +28,14 @@ export type VersionRecord = Omit<Entry, "number"> & {
   number: number;
   /** The part that recorded it, and where it is among the part's files. */
   recordedIn: { index: number; partId: StoreId.Part };
+  /**
+   * The round of work it was kept in: the message the person last wrote in
+   * the chat's own session, or for what an earlier build or a restore
+   * wrote, the message it is on.
+   */
+  round: StoreId.Message;
+  /** The session whose turn kept it. */
+  sessionId: StoreId.Session;
 };
 
 /**
@@ -61,6 +69,7 @@ function numberInOrder<
  * oldest first, each numbered among its file's, with the ask each reply
  * answered and where each file is now. A task's transcript carries its
  * parent's messages up to where it started, so a part is counted once.
+ * The versions of messages an edit took out count too: they were the file's.
  */
 export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
   const sessions = await chatSessions(chatId);
@@ -72,10 +81,15 @@ export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
         ? []
         : [own];
   const seen = new Set<string>();
-  const records: Omit<VersionRecord, "file" | "number">[] = [];
+  const records: Omit<VersionRecord, "file" | "label" | "number">[] = [];
   const numbers: (number | undefined)[] = [];
+  const labels = new Map<StoreId.Message, string>();
   for (const sessionId of ids) {
-    const read = await ChatReads.transcript({ chatId, sessionId });
+    const read = await ChatReads.transcript({
+      chatId,
+      earlierVersions: true,
+      sessionId,
+    });
     if (read.isErr()) {
       continue;
     }
@@ -83,12 +97,18 @@ export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
     for (const message of read.value) {
       if (message.role === "user") {
         opener = message;
+        labels.set(message.id, askOf(message));
       }
       for (const part of message.parts) {
         if (part.type !== "data-fileVersions" || seen.has(part.metadata.id)) {
           continue;
         }
         seen.add(part.metadata.id);
+        // What an earlier build wrote is labeled by the ask its own
+        // session's turn opened with.
+        if (part.data.round === undefined && opener !== undefined) {
+          labels.set(message.id, askOf(opener));
+        }
         for (const [index, { number, ...file }] of part.data.files.entries()) {
           records.push({
             ...file,
@@ -96,8 +116,9 @@ export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
             recordedIn: { index, partId: part.metadata.id },
             device: part.data.device,
             kind: part.data.kind ?? "reply",
-            label: part.data.kind === undefined ? askOf(opener) : "",
             messageId: message.id,
+            round: part.data.round ?? message.id,
+            sessionId: part.metadata.sessionId,
           });
           numbers.push(number);
         }
@@ -113,6 +134,7 @@ export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
       .map((record, index) => ({
         ...record,
         file: now.get(record.hostPath) ?? record.hostPath,
+        label: record.kind === "reply" ? (labels.get(record.round) ?? "") : "",
         ...(numbers[index] !== undefined && { number: numbers[index] }),
       }))
       .toSorted((a, b) => a.at.getTime() - b.at.getTime()),
@@ -138,6 +160,7 @@ export function keptOf(
         record.copy !== undefined && { copy: record.copy }),
       hash: record.hash,
       number: record.number,
+      ...(record.kind === "reply" && { round: record.round }),
       size: record.size,
     }));
   const taken = new Set(

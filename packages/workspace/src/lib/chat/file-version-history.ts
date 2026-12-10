@@ -62,9 +62,10 @@ export const FileVersionHistorySchema = z.object({
 /**
  * The versions a chat kept of the file at `path`, or of the file `path` is a
  * copy of: every record of it in any of the chat's sessions, matched by
- * where the file is now, each number told once. A copy the trim has since
- * removed is left out, so its version cannot be opened. Null when the chat
- * kept none.
+ * where the file is now, each number told once, as its newest record has
+ * it (a later turn of the same round replaces a version's contents). A
+ * copy the trim has since removed is left out, so its version cannot be
+ * opened. Null when the chat kept none.
  */
 export async function fileVersionHistory({
   chatId,
@@ -108,7 +109,7 @@ export async function fileVersionHistory({
               version.kind !== "restored" && version.hash === record.hash,
           )?.number
         : undefined);
-    versions.push({
+    const version: FileVersion = {
       at: record.at,
       away: record.device !== here,
       ...(record.copy !== undefined &&
@@ -121,7 +122,16 @@ export async function fileVersionHistory({
       now: false,
       number: record.number,
       size: record.size,
-    });
+    };
+    // The number with other contents: a later turn of its round replaced them.
+    const replaced = versions.findIndex(
+      (each) => each.number === record.number,
+    );
+    if (replaced === -1) {
+      versions.push(version);
+    } else {
+      versions[replaced] = version;
+    }
   }
   versions.reverse();
   const isNow = versions.find((version) => version.hash === current?.hash);
@@ -129,10 +139,7 @@ export async function fileVersionHistory({
     isNow.now = true;
   }
   const viewing = copied
-    ? versions.find(
-        (version) =>
-          version.number === copied.number && version.hash === copied.hash,
-      )
+    ? versions.find((version) => version.number === copied.number)
     : undefined;
   return { file, versions, ...(viewing && { viewing }) };
 }
@@ -324,10 +331,13 @@ type UndoableReply = z.output<typeof UndoableReplySchema>;
 
 /**
  * The chat's replies that Undo would change a file for, each with what it
- * puts back and what it leaves. A file goes back to the copy a tool kept
- * before first changing it in the reply's turn, or else to the newest
- * version recorded before the turn; it stays when there is neither on this
- * computer (a file the turn made, one changed by a program no copy was kept
+ * puts back and what it leaves. Undo takes back a whole round of work (the
+ * turns one message of the person's led to, its tasks' included), from the
+ * round's last reply in the chat's own session, or its last reply where no
+ * turn of the chat's handed a file over. A file goes back to the copy a tool
+ * kept before first changing it in the round, or else to the newest version
+ * recorded before the round; it stays when there is neither on this
+ * computer (a file the round made, one changed by a program no copy was kept
  * for), when the copy was edited since it was kept, or when the file already
  * holds those contents. A reply with nothing to put back is left out, so
  * nothing offers to undo it.
@@ -351,34 +361,45 @@ export async function undoableReplies({
     hashes.set(file, read);
     return read;
   };
-  const replies = [
+  const own = sessionOfChat(chatId);
+  const rounds = [
     ...new Set(
       records
         .filter((record) => record.kind === "reply")
-        .map((record) => record.messageId),
+        .map((record) => record.round),
     ),
   ];
   const undoable: UndoableReply[] = [];
-  for (const messageId of replies) {
-    const ofReply = records.filter((record) => record.messageId === messageId);
-    const startedAt = Math.min(...ofReply.map((record) => record.at.getTime()));
-    const handed = [
-      ...new Set(
-        ofReply
-          .filter((record) => record.kind === "reply")
-          .map((record) => record.file),
-      ),
-    ];
+  for (const round of rounds) {
+    const ofRound = records.filter(
+      (record) =>
+        record.round === round &&
+        (record.kind === "reply" || record.kind === "original"),
+    );
+    const replies = ofRound.filter((record) => record.kind === "reply");
+    const messageId = (
+      replies.findLast((record) => record.sessionId === own) ?? replies.at(-1)
+    )?.messageId;
+    if (messageId === undefined) {
+      continue;
+    }
+    const handed = [...new Set(replies.map((record) => record.file))];
     const back: UndoableReply["back"] = [];
     const stay: string[] = [];
     for (const file of handed) {
+      // The round's first record of the file is what it started from when a
+      // tool kept it before changing it; otherwise the round made the file
+      // or changed it out of sight, and it started where the last round left it.
+      const first = ofRound.find((record) => record.file === file);
       const before =
-        ofReply.find(
-          (record) => record.kind === "original" && record.file === file,
-        ) ??
-        records.findLast(
-          (record) => record.file === file && record.at.getTime() < startedAt,
-        );
+        first?.kind === "original"
+          ? first
+          : records.findLast(
+              (record) =>
+                record.file === file &&
+                first !== undefined &&
+                record.at.getTime() < first.at.getTime(),
+            );
       if (
         before?.copy !== undefined &&
         (await hashOf(before.copy)) === before.hash &&

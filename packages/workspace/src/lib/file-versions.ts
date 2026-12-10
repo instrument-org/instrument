@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -17,6 +17,8 @@ export interface KeptVersion {
   hash: string;
   /** Which version of the file it is in the chat, from 1, the oldest. */
   number: number;
+  /** For a version a reply handed over, the round of work that kept it. */
+  round?: string;
   size: number;
 }
 
@@ -73,7 +75,11 @@ const PACKAGE_EXTENSIONS = new Set([
  * restore). The copy is a clone where the disk makes one (APFS), so it takes
  * no room until one side changes. Numbers only go up, and one whose file is
  * already there (its copy edited since, or a keeper at once) is passed
- * over. Undefined for anything that is not a file.
+ * over. The one exception is `round`: when a reply in the same round
+ * handed over the newest version, new contents are still that version, and
+ * replace its copy, so one message the person sent is one version however
+ * many turns, tasks' included, it took. Undefined for anything that is not
+ * a file.
  *
  * The file's folder is the one its versions are already kept in, or else
  * the first of `<name>`, `<name> 2` and on that no other file's versions
@@ -92,6 +98,7 @@ export async function keepVersion({
   fresh = false,
   kept = [],
   read,
+  round,
   taken = new Set(),
   within,
 }: {
@@ -106,6 +113,8 @@ export async function keepVersion({
   kept?: readonly KeptVersion[];
   /** Reads the file through the agent's rules, refusing what they refuse. */
   read?: () => Promise<Uint8Array>;
+  /** The round of work a reply's version is kept for. */
+  round?: string;
   /** The folders in `folder` other files' versions are kept in, by name. */
   taken?: ReadonlySet<string>;
   /**
@@ -122,11 +131,21 @@ export async function keepVersion({
   const { size } = stats;
   const newest = kept.at(-1);
   const most = Math.max(0, ...kept.map((version) => version.number));
+  const ofRound =
+    !fresh &&
+    round !== undefined &&
+    newest !== undefined &&
+    kept.some(
+      (version) => version.number === newest.number && version.round === round,
+    )
+      ? newest.number
+      : undefined;
   if (size > MOST_COPIED_BYTES) {
     const hash = statHash(stats);
     return {
       hash,
-      number: !fresh && newest?.hash === hash ? newest.number : most + 1,
+      number:
+        ofRound ?? (!fresh && newest?.hash === hash ? newest.number : most + 1),
       size,
     };
   }
@@ -158,6 +177,10 @@ export async function keepVersion({
     ownFolder({ dir: into, folder: within });
   }
   const ext = path.extname(file);
+  if (ofRound !== undefined && same === undefined) {
+    const copy = await replaceAs(bytes ?? file, into, ofRound, ext);
+    return { copy, hash, number: ofRound, size };
+  }
   // The newest version's number, for a copy of it this computer lacks.
   if (same !== undefined) {
     const copy = await copyAs(bytes ?? file, into, same, ext);
@@ -372,6 +395,34 @@ async function copyAs(
     }
     throw error;
   }
+}
+
+/**
+ * Copies `source` over `<folder>/v<number><ext>`, whatever is there, through
+ * a file beside it renamed into place, so a reader never sees half of it.
+ */
+async function replaceAs(
+  source: string | Uint8Array,
+  folder: string,
+  number: number,
+  ext: string,
+): Promise<string> {
+  const at = path.join(folder, `v${String(number)}${ext}`);
+  const next = path.join(folder, `.v${String(number)}-${randomUUID()}${ext}`);
+  try {
+    await (typeof source === "string"
+      ? fs.copyFile(
+          source,
+          next,
+          fs.constants.COPYFILE_FICLONE | fs.constants.COPYFILE_EXCL,
+        )
+      : fs.writeFile(next, source, { flag: "wx" }));
+    await fs.rename(next, at);
+  } catch (error) {
+    await fs.rm(next, { force: true });
+    throw error;
+  }
+  return at;
 }
 
 function isTaken(error: unknown): boolean {

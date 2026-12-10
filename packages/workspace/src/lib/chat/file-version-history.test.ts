@@ -94,8 +94,11 @@ let minute = 0;
 /** What each file's records kept so far, as `keepVersion` reads them. */
 const keptSoFar = new Map<string, KeptVersion[]>();
 
-/** Writes `contents` to `file`, keeps a version of it, and returns its record. */
-async function kept(file: string, contents: string) {
+/**
+ * Writes `contents` to `file`, keeps a version of it, and returns its
+ * record; with `round`, as a reply's version in that round of work.
+ */
+async function kept(file: string, contents: string, round?: string) {
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, contents);
   const before = keptSoFar.get(file) ?? [];
@@ -103,6 +106,7 @@ async function kept(file: string, contents: string) {
     file,
     folder: path.join(dir, "work", "Versions"),
     kept: before,
+    ...(round !== undefined && { round }),
     taken: new Set(
       [...keptSoFar]
         .filter(([other]) => other !== file)
@@ -114,7 +118,7 @@ async function kept(file: string, contents: string) {
     ),
   });
   if (version) {
-    keptSoFar.set(file, [...before, version]);
+    keptSoFar.set(file, [...before, { ...version, round }]);
   }
   return {
     copy: version?.copy,
@@ -126,7 +130,11 @@ async function kept(file: string, contents: string) {
   };
 }
 
-/** A turn: the ask, then a reply carrying `parts`, each `[records, kind?]`; a record with no number is an earlier build's. */
+/**
+ * A turn: the ask, then a reply carrying `parts`, each `[records, kind?]`,
+ * kept in `round` when it is given; a record with no number is an earlier
+ * build's.
+ */
 function turn(
   sessionId: string,
   id: string,
@@ -134,6 +142,7 @@ function turn(
     (Omit<Awaited<ReturnType<typeof kept>>, "number"> & { number?: number })[],
     string?,
   ][],
+  round?: string,
 ) {
   const messages = sessions.get(sessionId) ?? [];
   sessions.set(sessionId, messages);
@@ -143,7 +152,12 @@ function turn(
     {
       id,
       parts: parts.map(([files, kind], index) => ({
-        data: { device: "mac", files, ...(kind && { kind }) },
+        data: {
+          device: "mac",
+          files,
+          ...(kind && { kind }),
+          ...(round && { round }),
+        },
         metadata: {
           createdAt: new Date(createdAt.getTime() + index),
           id: `${id}-${String(index)}`,
@@ -177,6 +191,19 @@ describe("undoReplyFiles", () => {
     turn("s-chat", "m3", [[[original], "original"], [[await kept(file, "C")]]]);
     await undoReplyFiles({ chatId: "c" as never, messageId: "m3" as never });
     expect(await fs.readFile(file, "utf8")).toBe("A");
+  });
+
+  it("takes back a whole round, a task's changes included, from the chat's reply", async () => {
+    const page = path.join(dir, "page.html");
+    turn("s-chat", "m1", [[[await kept(page, "final", "ask-1")]]], "ask-1");
+    const taskOriginal = await kept(page, "final");
+    const draft = await kept(page, "draft 2", "ask-2");
+    turn("s-task", "t2", [[[taskOriginal], "original"], [[draft]]], "ask-2");
+    const chatOriginal = await kept(page, "draft 2");
+    const final = await kept(page, "final 2", "ask-2");
+    turn("s-chat", "m2", [[[chatOriginal], "original"], [[final]]], "ask-2");
+    await undoReplyFiles({ chatId: "c" as never, messageId: "m2" as never });
+    expect(await fs.readFile(page, "utf8")).toBe("final");
   });
 
   it("undoes a task's reply from the task's own records", async () => {
@@ -284,6 +311,44 @@ describe("fileVersionHistory", () => {
         "v3 reply, now (Versions/notes.md/v3.md)",
         "v2 reply (Versions/notes.md/v2.md)",
         "v1 reply (Versions/notes.md/v1.md)",
+      ]
+    `);
+  });
+
+  it("makes one version of a round of work, however many turns changed the file", async () => {
+    const page = path.join(dir, "page.html");
+    for (const round of [1, 2]) {
+      const ask = `ask-${String(round)}`;
+      turn(
+        "s-task",
+        `t${String(round)}`,
+        [[[await kept(page, "draft", ask)]]],
+        ask,
+      );
+      const original = await kept(page, "draft");
+      const final = await kept(page, `final ${String(round)}`, ask);
+      turn(
+        "s-chat",
+        `m${String(round)}`,
+        [[[original], "original"], [[final]]],
+        ask,
+      );
+    }
+    const history = await fileVersionHistory({
+      chatId: "c" as never,
+      path: page,
+    });
+    expect(
+      await Promise.all(
+        (history?.versions ?? []).map(
+          async (version) =>
+            `v${String(version.number)}${version.now ? ", now" : ""}: ${await fs.readFile(version.copy ?? "", "utf8")}`,
+        ),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "v2, now: final 2",
+        "v1: final 1",
       ]
     `);
   });

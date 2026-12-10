@@ -21,6 +21,7 @@ import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { toast } from "@/client/lib/toast";
 import { useTimedFlag } from "@/client/hooks/use-timed-flag";
+import { ArrivingWords } from "@/client/components/arriving-words";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -478,7 +479,14 @@ export function MessageCard({
                   }}
                   value={message.subject}
                 >
-                  <WithPlaceholders text={message.subject} />
+                  {isStreaming ? (
+                    <ArrivingWords
+                      stretches={placeholderStretches}
+                      text={message.subject}
+                    />
+                  ) : (
+                    <WithPlaceholders text={message.subject} />
+                  )}
                 </EditableText>
               </p>
             </CopyablePart>
@@ -503,6 +511,11 @@ export function MessageCard({
           >
             {stretches ? (
               <EditedBody stretches={stretches} />
+            ) : message.body && isStreaming ? (
+              <ArrivingWords
+                stretches={placeholderStretches}
+                text={message.body}
+              />
             ) : message.body ? (
               <WithPlaceholders text={message.body} />
             ) : (
@@ -1009,6 +1022,18 @@ function Recipient({ to }: { to: string }) {
 // A bracketed fill-in the agent left for the person, `[Landlord's name]`;
 // not a link's label, which a `(` follows.
 const PLACEHOLDER = /(\[[^[\]\n]+\](?!\())/;
+
+/** Text cut at its placeholders, each muted, for `ArrivingWords`. */
+function placeholderStretches(text: string) {
+  // A capturing split leaves every placeholder at an odd index.
+  return text
+    .split(PLACEHOLDER)
+    .map((part, index) =>
+      index % 2 === 1
+        ? { className: "text-muted-foreground", text: part }
+        : { text: part },
+    );
+}
 
 /** Text with each placeholder in it muted, so it reads as a blank to fill. */
 function WithPlaceholders({ text }: { text: string }) {

@@ -163,24 +163,6 @@ describe("ActivityRowView", () => {
     expect(screen.getByText(wholeLine(SUMMARIZING_LINE))).toBeTruthy();
     expect(screen.queryByText(wholeLine("Opening the plan sheet"))).toBeNull();
   });
-
-  it("fades in only the words added to the line under it, and a new line whole", () => {
-    const working = (explanation: string) => (
-      <ActivityRowView
-        chatId={chatId}
-        isLive
-        row={activity([call(explanation)], "Reading your plan sheet")}
-      />
-    );
-    const { rerender } = renderWithProviders(working("Opening the"));
-    const first = screen.getByText("Opening");
-
-    rerender(working("Opening the plan sheet"));
-    expect(screen.getByText("Opening")).toBe(first);
-
-    rerender(working("Opening the budget"));
-    expect(screen.getByText("Opening")).not.toBe(first);
-  });
 });
 
 describe("ActivityRowView", () => {

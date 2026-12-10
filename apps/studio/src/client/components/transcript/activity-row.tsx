@@ -21,6 +21,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { use, useState, type ReactNode } from "react";
 
+import { ArrivingWords } from "../arriving-words";
 import { WorkingMark } from "../icons/working-mark";
 import { StepSentence } from "../message-part/step-sentence";
 import { ToolCallBody } from "../message-part/tool-call";
@@ -104,7 +105,7 @@ export function RowLine({
         }
       }}
     >
-      {label}
+      {isLive ? <ArrivingWords text={label} /> : label}
       {isLive && <ShimmerSweep text={label} />}
     </span>
   );
@@ -506,35 +507,6 @@ function liveDetail(
     return said === undefined ? counted : `${said} · ${counted}`;
   }
   return said ?? (isRunning ? "Working" : "Thinking");
-}
-
-/**
- * A line of words that fade in as a reply's do (`stream-word-in`): words
- * added to the end fade in alone, and different words fade in whole. A word
- * already shown keeps its place, so it never fades again.
- */
-function ArrivingWords({ text }: { text: string }) {
-  const [shownText, setShownText] = useState(text);
-  const [lineKey, setLineKey] = useState(0);
-  if (text !== shownText) {
-    setShownText(text);
-    if (!text.startsWith(shownText)) {
-      setLineKey(lineKey + 1);
-    }
-  }
-  return (
-    <span key={lineKey}>
-      {text.split(/(?<=\s)/).map((word, index) => (
-        <span
-          data-stream-word=""
-          // Its place in the line, so a word that grows keeps its element.
-          key={index}
-        >
-          {word}
-        </span>
-      ))}
-    </span>
-  );
 }
 
 function StepRow({

@@ -121,7 +121,16 @@ const hasFooter = () =>
 describe("the chat's end", () => {
   it("holds the footer and shows one line while a task runs", () => {
     renderEnd({ commands: [command], tasks: [task(true)] });
-    expect(screen.getByText("a task and a command running")).toBeTruthy();
+    // A working line's words are each an element of their own.
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.textContent === "a task and a command running" &&
+          ![...element.children].some(
+            (child) => child.textContent === element.textContent,
+          ),
+      ),
+    ).toBeTruthy();
     expect(hasFooter()).toBe(false);
   });
 

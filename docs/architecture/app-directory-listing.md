@@ -2,7 +2,7 @@
 
 The app directory is the list of services Instrument knows by name: the Apps page, a search for a service, and what a chat is told it can work in. This page is the whole set of rules for what gets a listing, what is left out and why, and how a listing is checked. It is public on purpose, so anyone can see why a service is or isn't there.
 
-The directory's rows are in [`catalog-seed.json`](../../packages/workspace/src/lib/apps/catalog-seed.json), described by `AppCatalogEntrySchema` in [`catalog.ts`](../../packages/workspace/src/lib/apps/catalog.ts). The API serves the copy on `main`, so a row added here reaches every app within minutes.
+The directory's rows are in [`catalog-seed.json`](../../packages/workspace/src/lib/apps/catalog-seed.json), described by `AppCatalogEntrySchema` in [`catalog.ts`](../../packages/workspace/src/lib/apps/catalog.ts). The API serves the copy on the `directory` branch, which every installed app reads. A push to `main` does not publish it: CI ([`publish-directory.yml`](../../.github/workflows/publish-directory.yml)) fast-forwards `directory` to that commit once the newest stable and beta releases read its directory without an entry throwing or being lost ([`check-directory-against-releases.ts`](../../scripts/check-directory-against-releases.ts)), so a row added here reaches every app within minutes of passing.
 
 ## What a listing means
 

@@ -259,9 +259,8 @@ export function SettingsPage({
       }}
     >
       {/* The sidebar and its rail are different things, so the box around
-          them carries the change: its width moves from one to the other, the
-          way a side opening beside Settings moves, and what is in it changes
-          at once under its edge. It waits for the page's first measure, so
+          them carries the change: its width moves from one to the other, and
+          what is in it changes at once under its edge. It waits for the page's first measure, so
           it mounts at the width it belongs at rather than sliding to it. */}
       {isNarrow !== undefined && (
         <motion.div

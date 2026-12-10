@@ -27,7 +27,6 @@ import {
   placeCaretAfterPress,
   setHomeFocus,
 } from "@/client/lib/keyboard-home";
-import { SIDE_MOTION } from "@/client/lib/motion";
 import {
   heldThroughSlides,
   holdPageWidths,
@@ -40,7 +39,7 @@ import { emulatedDevicesAtom } from "@/client/lib/emulated-devices";
 import { useQueryClient } from "@tanstack/react-query";
 import { noop } from "radashi";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import {
   type ComponentProps,
   type CSSProperties,
@@ -633,11 +632,11 @@ function GroupSides({
       }
     }
     const basis = gap === undefined ? "0px" : `${WINDOW_CARD_GAP}px`;
-    // Where its place is going. A side opening starts growing on the
+    // Where its place is going. A side opening is drawn there on the
     // click's own frame, as an empty card: what it shows is put up once
-    // it has landed, so nothing heavy holds the motion back or takes its
-    // frames. A web page's card carries a drawing of its toolbar
-    // (`PageToolbarStandIn`), so it reads as the page arriving.
+    // it has landed, so nothing heavy holds that frame back. A web page's
+    // card carries a drawing of its toolbar (`PageToolbarStandIn`), so it
+    // reads as the page arriving.
     let to: SidePlace;
     if (each === undefined || each.leaving) {
       to = { flexBasis: "0px", flexGrow: 0 };
@@ -755,7 +754,7 @@ function GroupSides({
           const width = widthAt(each.at);
           // The group's side panel is drawn by the side with the keyboard,
           // or by the side that stays while that one is still opening as an
-          // empty card, so the panel never stands empty through the slide.
+          // empty card, so the panel never stands empty while it opens.
           const drawsSidePanel =
             isUp && (layout.focused === each.at) !== focusedSideIsOpening;
           const { basis, gap, isEntering, isMovingSide, isNeighborMoving, to } =
@@ -766,7 +765,7 @@ function GroupSides({
           // lag the row a frame and the two sides would rock.
           const chatPlace =
             isTwo &&
-            !isMoving &&
+            !each.leaving &&
             dragged === undefined &&
             own?.share === undefined &&
             own?.chatSide !== undefined
@@ -778,11 +777,9 @@ function GroupSides({
             <SideMotion
               chatPlace={chatPlace}
               from={
-                isEntering
-                  ? { flexBasis: "0px", flexGrow: 0 }
-                  : each.leaving
-                    ? { flexBasis: basis, flexGrow: growOf(each.at) }
-                    : undefined
+                each.leaving
+                  ? { flexBasis: basis, flexGrow: growOf(each.at) }
+                  : undefined
               }
               gap={gap}
               glides={isMovingSide || isNeighborMoving}
@@ -1008,13 +1005,12 @@ const SIDE_PLACE_CHAT =
 type SidePlace = { flexBasis: string; flexGrow: number };
 
 /**
- * A side's place in the row, which grows from nothing at its end of the row
- * as the side opens and shrinks back as it closes, the side beside it
- * giving room or taking it back on the same curve (`SIDE_MOTION`, `glides`),
- * so the two fill the row between them every frame. While it moves its card
- * stands at the width it settles at, cut to the place, so the side slides
- * in whole rather than unfolding, and a page in it is cut there too
- * (`data-guest-clip`). The gap beside it, when it has one, is part of it.
+ * A side's place in the row, which takes its width at once as the side
+ * opens and gives it up at once as it closes, the side beside it taking the
+ * rest, as a gutter dragged moves it. The opening side stands as an empty
+ * card for the frame it lands in, its page cut to the place
+ * (`data-guest-clip`), and its own card comes up once it has. The gap beside
+ * it, when it has one, is part of it.
  */
 function SideMotion({
   chatPlace,
@@ -1030,10 +1026,10 @@ function SideMotion({
   /** Whether it is the place of a chat beside a page nobody sized, or the page's beside it (`SIDE_PLACE_CHAT`). */
   chatPlace: "chat" | "rest" | undefined;
   children: ReactNode;
-  /** Where its place starts, for a side opening or closing. */
+  /** Where its place starts, for a side closing. */
   from: SidePlace | undefined;
   gap: "end" | "start" | undefined;
-  /** Whether a change of its place moves on the side's curve rather than at once, as a gutter dragged moves it. */
+  /** Whether its place is changing with a side opening or closing, which lets it under its narrowest. */
   glides: boolean;
   /** Whether this side is the one opening or closing. */
   isMoving: boolean;
@@ -1042,7 +1038,19 @@ function SideMotion({
   opensFrom: "end" | "start";
   to: SidePlace;
 }) {
-  const isReduced = useReducedMotion() === true;
+  // A side opening is drawn where it lands, so no animation ends its move:
+  // it lands the frame after, with its empty card on screen for that one.
+  const land = useEffectEvent(onEnd);
+  const isOpening = isMoving && from === undefined;
+  useEffect(() => {
+    if (!isOpening) {
+      return undefined;
+    }
+    const frame = requestAnimationFrame(land);
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [isOpening]);
   return (
     <motion.div
       animate={to}
@@ -1068,7 +1076,7 @@ function SideMotion({
             ? 0
             : SIDE_WIDTH_MIN + (gap === undefined ? 0 : WINDOW_CARD_GAP),
       }}
-      transition={isReduced || !glides ? { duration: 0 } : SIDE_MOTION}
+      transition={{ duration: 0 }}
     >
       {gap === "start" && <div className="w-2 shrink-0" />}
       {children}

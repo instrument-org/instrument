@@ -653,7 +653,7 @@ export function BrowserTabs({
           return undefined;
         }
         // Under the window's spare guest where one is up, so the side
-        // slides in with no page process to start beside it.
+        // opens with no page process to start beside it.
         const id =
           given ??
           (isLoaded ? undefined : takeSpareId({ loads: !!url })) ??

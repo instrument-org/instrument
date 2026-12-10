@@ -86,11 +86,13 @@ it("lays the side that stays out once as a side opens and the side panel steps o
 
   runWindowCommand("newTabInSplit");
   await landed(page, 2);
+  // The split lands at once; the panel's slide away runs on after it.
+  await expect
+    .poll(() => document.querySelector("aside[aria-label='Side Panel']"))
+    .toBe(null);
+  await nextFrame();
   observer.disconnect();
-  expect([
-    document.querySelector("aside[aria-label='Side Panel']"),
-    widths.length,
-  ]).toEqual([null, 2]);
+  expect(widths).toHaveLength(2);
 });
 
 it("fills the row with the side that stays once the other has closed through a sidebar slide", async () => {
@@ -123,7 +125,7 @@ it("fills the row with the side that stays once the other has closed through a s
   expect(shortOfRow).toBe(0);
 });
 
-it("slides a web page opened beside a chat in as a drawing of its toolbar, and puts the page up once it lands", async () => {
+it("opens a web page beside a chat at its width at once, as a drawing of its toolbar, and puts the page up once it lands", async () => {
   await renderAppWindow();
   window.__studioDrive?.goto("/chats/a-chat");
   await settled();
@@ -135,17 +137,23 @@ it("slides a web page opened beside a chat in as a drawing of its toolbar, and p
     throw new TypeError("no chat tab");
   }
   MotionGlobalConfig.skipAnimations = false;
-  /** What the opening side showed while it moved: the drawing's words, and whether its page was already up. */
-  const seen = { pageWhileMoving: false, standIn: new Set<string>() };
+  /** What the opening side showed while it moved: its widths, the drawing's words, and whether its page was already up. */
+  const seen = {
+    pageWhileMoving: false,
+    standIn: new Set<string>(),
+    widths: new Set<number>(),
+  };
   // The opening side's place, which cuts what it shows until it lands.
   const moving = () =>
     document.querySelector(
       "[data-group-up] [data-group-sides] > [data-guest-clip]",
     );
   const watch = () => {
-    if (!moving()) {
+    const place = moving();
+    if (!place) {
       return;
     }
+    seen.widths.add(Math.round(place.getBoundingClientRect().width));
     const standIn = document.querySelector("[data-toolbar-stand-in]");
     if (standIn) {
       seen.standIn.add(standIn.textContent);
@@ -171,20 +179,25 @@ it("slides a web page opened beside a chat in as a drawing of its toolbar, and p
     ],
     op: "openPageBesideChat",
   });
-  await expect.poll(moving).not.toBe(null);
-  await expect.poll(moving, { timeout: 2000 }).toBe(null);
   await expect
     .poll(() => document.querySelector('[data-group-up] [data-side-page="1"]'))
     .not.toBe(null);
   mutations.disconnect();
+  const landedWidth = Math.round(
+    document
+      .querySelector("[data-group-up] [data-group-sides] > :last-child")
+      ?.getBoundingClientRect().width ?? 0,
+  );
   expect({
-    ...seen,
+    pageWhileMoving: seen.pageWhileMoving,
     standIn: [...seen.standIn],
     standInAfter: document.querySelector("[data-toolbar-stand-in]"),
+    widths: [...seen.widths],
   }).toEqual({
     pageWhileMoving: false,
     standIn: ["example.com"],
     standInAfter: null,
+    widths: [landedWidth],
   });
 });
 
@@ -207,12 +220,16 @@ it("keeps the side panel drawn while the side with the keyboard opens beside it"
     document.querySelector(
       "[data-group-up] [data-group-sides] > [data-guest-clip]",
     );
-  /** Whether the panel stood empty at any point while the side moved. */
+  /** Whether the side was seen moving, and the panel stood empty at any point while it did. */
+  let sawMoving = false;
   let wasEmpty = false;
   const mutations = new MutationObserver(() => {
     const aside = panel();
-    if (moving() && aside && !aside.hasChildNodes()) {
-      wasEmpty = true;
+    if (moving()) {
+      sawMoving = true;
+      if (aside && !aside.hasChildNodes()) {
+        wasEmpty = true;
+      }
     }
   });
   mutations.observe(document.body, {
@@ -232,10 +249,11 @@ it("keeps the side panel drawn while the side with the keyboard opens beside it"
     ],
     op: "openPageBesideChat",
   });
-  await expect.poll(moving).not.toBe(null);
-  await expect.poll(moving, { timeout: 2000 }).toBe(null);
+  await expect
+    .poll(() => document.querySelector('[data-group-up] [data-side-page="1"]'))
+    .not.toBe(null);
   mutations.disconnect();
-  expect(wasEmpty).toBe(false);
+  expect({ sawMoving, wasEmpty }).toEqual({ sawMoving: true, wasEmpty: false });
 });
 
 it("keeps a chat beside a page at its width in the frame the window resizes", async () => {

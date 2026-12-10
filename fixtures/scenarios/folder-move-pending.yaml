@@ -1,9 +1,0 @@
-description: A beta tester's launch after Continue on the folder step. The move is recorded and this launch makes it, so the folder reads as settled and setup picks up at the free account.
-workspace: documents
-outputFolder: documents
-folder: move-pending
-signIns: [chatgpt]
-accountCheck: ready
-notifications: not-asked
-setup:
-  answered: [welcome-back]

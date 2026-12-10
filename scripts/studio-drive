@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# Runs the studio-chrome-devtools skill's studio-drive.mjs, so a command names
-# one fixed path (`scripts/studio-drive boot ...`) wherever the checkout is.
-exec node "$(dirname "$0")/../.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs" "$@"

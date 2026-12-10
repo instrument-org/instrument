@@ -1,7 +1,0 @@
-{
-  "extends": "@instrument-org/typescript-config/no-react.json",
-  "compilerOptions": {
-    "types": ["node"]
-  },
-  "include": ["src", "*.ts"]
-}

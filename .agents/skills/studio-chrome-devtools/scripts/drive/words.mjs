@@ -1013,19 +1013,22 @@ export function createWords(app, config = {}) {
     within: keyboardScope,
     word: "omnibar",
   });
+  // A tab set in words, and a page's field at rest, lay their words over the
+  // input, so a click there lands on a name. Open Location (⌘L) puts the
+  // keyboard in the field with the whole location selected on every tab,
+  // and in a new tab's box where there is no field.
+  const openLocation = async (text) => {
+    await menuWord("Open Location…");
+    return typeWord(text);
+  };
   const omnibar = Object.assign(omnibarThing, {
     go(address) {
       return step(`go to ${address}`, async () => {
-        if (await omnibarThing.exists()) {
-          await omnibarThing.fill(address);
-        } else {
-          await menuWord("Open Location…");
-          await typeWord(address);
-        }
+        await openLocation(address);
         return pressWord("Enter");
       });
     },
-    type: (text) => omnibarThing.fill(text),
+    type: openLocation,
     text: () => omnibarThing.value(),
     async rows() {
       const index = await tree();

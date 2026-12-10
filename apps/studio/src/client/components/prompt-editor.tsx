@@ -79,8 +79,11 @@ import {
   aheadPlugin,
   applyAroundAhead,
   dropAhead,
+  keepAhead,
   pastAhead,
+  takeBackOver,
   writeAhead,
+  writeOver,
 } from "./prompt-editor-ahead";
 import { dictationKey, dictationPlugin } from "./prompt-editor-dictation";
 import {
@@ -268,6 +271,16 @@ export interface PromptEditorRef {
   handOver: (text: string) => void;
   /** Whether the selection ends at the end of the words, where Down has no line or letter left to move to. */
   isCaretAtEnd: () => boolean;
+  /** Keeps what `completeAhead` or `writeOver` wrote in as the person's own words, an edit undo takes back. */
+  keepWritten: () => void;
+  /** Puts back the words `writeOver` wrote over, as they were. */
+  takeBackOver: () => void;
+  /**
+   * Shows `text` in place of the words with the caret after it, the way an
+   * address field shows the row the arrows are on. History never records
+   * it; the next edit or caret move keeps it, and `takeBackOver` undoes it.
+   */
+  writeOver: (text: string) => void;
   /** Whether the words are drawn on one line: no line break, and no wrap at the box's width. */
   isOneLine: () => boolean;
   /** Adds words as a quote over what is written, with the caret after it. */
@@ -1237,6 +1250,26 @@ export function PromptEditor({
         view !== null &&
         view.state.selection.to === TextSelection.atEnd(view.state.doc).to
       );
+    },
+    keepWritten: () => {
+      const view = viewRef.current;
+      const kept = view && keepAhead(view.state);
+      if (kept) {
+        view.dispatch(kept);
+      }
+    },
+    takeBackOver: () => {
+      const view = viewRef.current;
+      const taken = view && takeBackOver(view.state);
+      if (taken) {
+        view.dispatch(taken);
+      }
+    },
+    writeOver: (text) => {
+      const view = viewRef.current;
+      if (view && !view.composing) {
+        view.dispatch(writeOver(view.state, promptDocFromText(text)));
+      }
     },
     isOneLine: () => {
       const view = viewRef.current;

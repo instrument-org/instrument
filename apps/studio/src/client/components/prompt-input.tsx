@@ -182,6 +182,12 @@ export interface PromptInputRef {
   isCaretAtEnd: () => boolean;
   /** Whether the words fit on one line of the box (`PromptEditorRef.isOneLine`). */
   isOneLine: () => boolean;
+  /** Keeps what was written in as the person's own words (`PromptEditorRef.keepWritten`). */
+  keepWritten: () => void;
+  /** Puts back the words written over (`PromptEditorRef.takeBackOver`). */
+  takeBackOver: () => void;
+  /** Shows words in place of the box's own, outside history (`PromptEditorRef.writeOver`). */
+  writeOver: (text: string) => void;
   /**
    * Follows a change made to what the box holds from outside it, such as a
    * file put into a draft's folder or taken out of it: adds each item whose
@@ -1200,6 +1206,15 @@ export const PromptInput = ({
     },
     isCaretAtEnd: () => promptEditorRef.current?.isCaretAtEnd() ?? false,
     isOneLine: () => promptEditorRef.current?.isOneLine() ?? true,
+    keepWritten: () => {
+      promptEditorRef.current?.keepWritten();
+    },
+    takeBackOver: () => {
+      promptEditorRef.current?.takeBackOver();
+    },
+    writeOver: (text) => {
+      promptEditorRef.current?.writeOver(text);
+    },
     mergeItems: ({ added, gone, keep }) => {
       const leaving = new Set(gone);
       setAttachedItems((prev) => {

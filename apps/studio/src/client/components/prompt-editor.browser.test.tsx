@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // The scroll fade is a real stylesheet rule driven by a real scroll timeline,
 // so this file needs the app's CSS rather than bare markup.
 import { pastedTextToken } from "@instrument-org/shared/pasted-text";
@@ -113,16 +114,19 @@ function renderEditor(
   const onChange = vi.fn();
   const ref = createRef<PromptEditorRef>();
   // `render` reports a thenable so it can be awaited; nothing here needs to.
+  // A query client for the link opener an address in the box brings up.
   void render(
-    <TooltipProvider>
-      <EditorHost
-        commands={commands}
-        defaultValue={defaultValue}
-        editorRef={ref}
-        onChange={onChange}
-        skills={skills}
-      />
-    </TooltipProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <TooltipProvider>
+        <EditorHost
+          commands={commands}
+          defaultValue={defaultValue}
+          editorRef={ref}
+          onChange={onChange}
+          skills={skills}
+        />
+      </TooltipProvider>
+    </QueryClientProvider>,
   );
   return { onChange, ref };
 }
@@ -671,6 +675,79 @@ describe("PromptEditor in a browser", () => {
     // The clear and the typing just before it undo as one.
     await userEvent.keyboard(`{${undoKey}>}z{/${undoKey}}`);
     expect(ref.current?.getValue()).toBe("the second draft");
+  });
+
+  it("writes a row's address over the words and puts them back as they were", async () => {
+    typeWithoutPauses();
+    const { onChange, ref } = renderEditor();
+    const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("git");
+    ref.current?.completeAhead("hub.com");
+    ref.current?.writeOver("https://github.com/issues");
+    ref.current?.writeOver("https://gitlab.com/");
+    await expect.element(editor()).toHaveTextContent("https://gitlab.com/");
+
+    ref.current?.takeBackOver();
+    expect(onChange).toHaveBeenLastCalledWith("github.com");
+    // The rest written in ahead comes back as it was: selected, and no one's
+    // typing, so Backspace and an undo leave none of it behind.
+    expect(getSelection()?.toString()).toBe("hub.com");
+    await userEvent.keyboard("{Backspace}");
+    expect(ref.current?.getValue()).toBe("git");
+    await userEvent.keyboard(`{${undoKey}>}z{/${undoKey}}`);
+    expect(ref.current?.getValue()).toBe("");
+  });
+
+  it("keeps an address written over the words as an edit that undoes to them", async () => {
+    typeWithoutPauses();
+    const { ref } = renderEditor();
+    const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("git");
+    ref.current?.writeOver("https://github.com/");
+    ref.current?.keepWritten();
+    ref.current?.takeBackOver();
+    await userEvent.keyboard("issues");
+    expect(ref.current?.getValue()).toBe("https://github.com/issues");
+
+    await userEvent.keyboard(`{${undoKey}>}z{/${undoKey}}`);
+    expect(ref.current?.getValue()).toBe("");
+  });
+
+  it("goes on from an address written over the words as a letter is typed", async () => {
+    typeWithoutPauses();
+    const { ref } = renderEditor();
+    const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("git");
+    ref.current?.completeAhead("hub.com");
+    ref.current?.writeOver("https://github.com/");
+    await userEvent.keyboard("x");
+    expect(ref.current?.getValue()).toBe("https://github.com/x");
+
+    await userEvent.keyboard(`{${undoKey}>}z{/${undoKey}}`);
+    expect(ref.current?.getValue()).toBe("");
+  });
+
+  it("pastes after an address written over the words", async () => {
+    const { ref } = renderEditor();
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("git");
+    ref.current?.completeAhead("hub.com");
+    ref.current?.writeOver("https://github.com/");
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "issues");
+    document
+      .querySelector('[aria-label="Prompt"]')
+      ?.dispatchEvent(
+        new ClipboardEvent("paste", { bubbles: true, clipboardData }),
+      );
+    expect(ref.current?.getValue()).toBe("https://github.com/issues");
   });
 
   it("says whether the caret is at the end and the words are on one line", async () => {

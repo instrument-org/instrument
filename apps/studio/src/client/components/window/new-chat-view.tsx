@@ -422,6 +422,9 @@ export function NewChatView({
   // Whether the words fit on one line of the box, as of their last change.
   const [isOneLine, setOneLine] = useState(true);
   const [ahead, setAhead] = useState<{ rest: string; url: string }>();
+  // The address of the row the arrows are on, which the box shows in place
+  // of the words until the arrows leave the row or it is kept.
+  const writtenOver = useRef<string>(undefined);
   // Whether the last key pressed in the box was a letter typed.
   const letterTyped = useRef(false);
   const typedPath = groupTab ? typedPathHere(words) : undefined;
@@ -436,13 +439,22 @@ export function NewChatView({
    * finishes an address.
    */
   const takeWords = (next: string) => {
-    if (ahead !== undefined && next === `${words}${ahead.rest}`) {
+    const over = writtenOver.current;
+    if (over === undefined) {
+      if (ahead !== undefined && next === `${words}${ahead.rest}`) {
+        return;
+      }
+    } else if (next === over) {
       return;
+    } else {
+      writtenOver.current = undefined;
     }
+    // Typing onto a row's address goes on from it.
+    const before = over ?? words;
     const isTypedOn =
       letterTyped.current &&
-      next.length > words.length &&
-      next.startsWith(words);
+      next.length > before.length &&
+      next.startsWith(before);
     letterTyped.current = false;
     setWords(next);
     setOneLine(inputRef.current?.isOneLine() ?? true);
@@ -548,9 +560,33 @@ export function NewChatView({
     ? rows.findIndex((row) => row.kind === "search")
     : arrowed;
   const litRow = rows[lit];
+  /**
+   * Lights a row, and shows the address of a row that opens a page in the
+   * box in place of the words, the way an address field does as the arrows
+   * move; the words come back on a row that has none.
+   */
   const light = (index: number) => {
     setLitFor({ index, words });
     setSwitchKeyed(undefined);
+    const address = rowAddress(rows[index]);
+    if (address !== undefined) {
+      writtenOver.current = address;
+      inputRef.current?.writeOver(address);
+    } else if (writtenOver.current !== undefined) {
+      writtenOver.current = undefined;
+      inputRef.current?.takeBackOver();
+    }
+  };
+  /** The row's address shown in the box becomes the words, to go on typing from. */
+  const keepWrittenOver = () => {
+    const over = writtenOver.current;
+    if (over === undefined) {
+      return;
+    }
+    writtenOver.current = undefined;
+    inputRef.current?.keepWritten();
+    setWords(over);
+    setAhead(undefined);
   };
   // The lit row whose Switch to tab button Tab moved the keyboard onto, for
   // these words.
@@ -800,6 +836,7 @@ export function NewChatView({
           if (
             letterTyped.current &&
             ahead !== undefined &&
+            writtenOver.current === undefined &&
             event.key === ahead.rest
           ) {
             setWords(`${words}${ahead.rest}`);
@@ -842,9 +879,26 @@ export function NewChatView({
               light(arrowed - 1);
               return;
             }
-            // A key that moves the caret is back on the first row.
-            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            // A key that moves the caret keeps the address the box shows
+            // for a row, and is back on the first row.
+            if (
+              event.key === "ArrowLeft" ||
+              event.key === "ArrowRight" ||
+              event.key === "Home" ||
+              event.key === "End"
+            ) {
+              if (writtenOver.current === undefined) {
+                light(0);
+              } else {
+                keepWrittenOver();
+              }
+            }
+            // Back to the words typed first, then the list goes away.
+            if (event.key === "Escape" && arrowed > 0) {
+              event.preventDefault();
+              event.stopPropagation();
               light(0);
+              return;
             }
             if (event.key === "Escape") {
               event.preventDefault();
@@ -876,6 +930,14 @@ export function NewChatView({
               event.preventDefault();
               event.stopPropagation();
               setSwitchKeyed({ index: lit, words });
+              return;
+            }
+            // Takes the address the box shows for a row, to go on typing
+            // from it.
+            if (event.key === "Tab" && writtenOver.current !== undefined) {
+              event.preventDefault();
+              event.stopPropagation();
+              keepWrittenOver();
               return;
             }
           }
@@ -1051,6 +1113,17 @@ export function NewChatView({
         ))}
     </div>
   );
+}
+
+/** The address a row opens, which the box shows while the arrows are on it. */
+function rowAddress(row: BoxRow | undefined): string | undefined {
+  if (row?.kind === "page") {
+    return row.row.page.url;
+  }
+  if (row?.kind === "app") {
+    return `https://${row.app.domain}/`;
+  }
+  return undefined;
 }
 
 /** What stands over a new chat's composer: a mark over a line. */

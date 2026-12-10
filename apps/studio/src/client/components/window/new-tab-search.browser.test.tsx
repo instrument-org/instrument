@@ -240,3 +240,29 @@ it("lists the site of a service its whole name names, under Start a chat", async
     ]
   `);
 });
+
+// As in a browser's address field, the box shows the address of the row the
+// arrows are on, puts the words back off it, and goes on from the address
+// once the caret moves.
+it("shows the lit row's address in the box, and goes on from it after Right", async () => {
+  await newTabWith("gmail", { directory: true });
+  const box = page.getByRole("textbox");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(box).toHaveTextContent("https://mail.google.com/");
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(box).toHaveTextContent("gmail");
+  await userEvent.keyboard("{ArrowDown}{Escape}");
+  await expect.element(box).toHaveTextContent("gmail");
+  expect(underBox()[0]).toBe("Start a chat↩ (lit)");
+
+  await userEvent.keyboard("{ArrowDown}{ArrowRight}inbox");
+  await settled();
+  await expect.element(box).toHaveTextContent("https://mail.google.com/inbox");
+  await userEvent.keyboard("{Enter}");
+  await settled();
+  expect(addresses()).toMatchInlineSnapshot(`
+    [
+      "https://mail.google.com/inbox",
+    ]
+  `);
+});

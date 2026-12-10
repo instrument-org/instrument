@@ -446,6 +446,224 @@ const noDoubledEdge = defineRule({
   },
 });
 
+/**
+ * A web page in a tab is a guest on the body at the window's page layer,
+ * outside the tab's tree, and the tab's frame and every `@container` in it
+ * are stacking contexts. So whatever a tab draws in its own tree with a
+ * `z-index`, however high, goes under the page, which also takes its presses
+ * (docs/architecture/in-app-browser.md). What covers a page leaves the tab's
+ * tree: a portaled surface, or `OverPage`.
+ */
+
+// Overlay parts that portal what they draw.
+const portaledContent =
+  /^(?:Popover|Dialog|AlertDialog|Sheet|DropdownMenu|ContextMenu|Select|HoverCard|Tooltip)(?:Primitive\.)?(?:Sub)?Content$/;
+
+const jsxNameOf = (name: ESTree.JSXOpeningElement["name"]): string =>
+  name.type === "JSXIdentifier"
+    ? name.name
+    : name.type === "JSXMemberExpression"
+      ? `${jsxNameOf(name.object)}.${name.property.name}`
+      : `${name.namespace.name}:${name.name.name}`;
+
+const isPortalElement = (name: string) =>
+  name === "OverPage" ||
+  /(?:^|\.)\w*Portal$/.test(name) ||
+  portaledContent.test(name);
+
+const isCreatePortal = ({ callee }: ESTree.CallExpression) =>
+  (callee.type === "Identifier" && callee.name === "createPortal") ||
+  (callee.type === "MemberExpression" &&
+    callee.property.type === "Identifier" &&
+    callee.property.name === "createPortal");
+
+/**
+ * Where `element` is drawn, from the JSX around it in the same file: in a
+ * portal (a `createPortal` argument, a `*Portal`, an overlay's content,
+ * `OverPage`), in a page slot (the element whose ref is one of `slotRefs`),
+ * or neither. The nearest one decides.
+ */
+function placeOf(
+  element: ESTree.JSXElement,
+  slotRefs: ReadonlySet<string>,
+): "portal" | "slot" | undefined {
+  let from: ESTree.Node = element;
+  for (
+    let at: ESTree.Node | null = element.parent;
+    at;
+    from = at, at = at.parent
+  ) {
+    if (
+      at.type === "CallExpression" &&
+      at.callee !== from &&
+      isCreatePortal(at)
+    ) {
+      return "portal";
+    }
+    if (at.type !== "JSXElement") {
+      continue;
+    }
+    const opening = at.openingElement;
+    if (isPortalElement(jsxNameOf(opening.name))) {
+      return "portal";
+    }
+    const ref = opening.attributes.find(
+      (attribute) =>
+        attribute.type === "JSXAttribute" &&
+        attribute.name.type === "JSXIdentifier" &&
+        attribute.name.name === "ref",
+    );
+    if (
+      ref?.type === "JSXAttribute" &&
+      ref.value?.type === "JSXExpressionContainer" &&
+      ref.value.expression.type === "Identifier" &&
+      slotRefs.has(ref.value.expression.name)
+    ) {
+      return "slot";
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The class text a `className` value can come to: its strings, the string
+ * arguments of `cn(...)`, both sides of a condition, and a constant of the
+ * same file it names.
+ */
+function classTextOf(
+  node: ESTree.Node | null | undefined,
+  constants: ReadonlyMap<string, ESTree.Node>,
+): string {
+  if (!node) {
+    return "";
+  }
+  switch (node.type) {
+    case "Literal":
+      return typeof node.value === "string" ? node.value : "";
+    case "TemplateLiteral":
+      return node.quasis.map((quasi) => quasi.value.cooked ?? "").join(" ");
+    case "JSXExpressionContainer":
+      return node.expression.type === "JSXEmptyExpression"
+        ? ""
+        : classTextOf(node.expression, constants);
+    case "ConditionalExpression":
+      return `${classTextOf(node.consequent, constants)} ${classTextOf(node.alternate, constants)}`;
+    case "LogicalExpression":
+      return `${classTextOf(node.left, constants)} ${classTextOf(node.right, constants)}`;
+    case "ArrayExpression":
+      return node.elements
+        .map((each) => classTextOf(each, constants))
+        .join(" ");
+    case "CallExpression":
+      return node.callee.type === "Identifier" && node.callee.name === "cn"
+        ? node.arguments.map((each) => classTextOf(each, constants)).join(" ")
+        : "";
+    case "Identifier": {
+      const value = constants.get(node.name);
+      return value ? classTextOf(value, constants) : "";
+    }
+    default:
+      return "";
+  }
+}
+
+/** Each class's utility, its variants (`hover:`, `md:`) and `!` taken off. */
+const utilitiesOf = (text: string) =>
+  text
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((token) =>
+      token.slice(token.lastIndexOf(":") + 1).replaceAll("!", ""),
+    );
+
+/** A z utility that raises its element: `z-10`, `z-[60]`, `z-(--layer)`. */
+const raises = (utility: string) => {
+  const number = /^z-(?:(\d+)|\[(\d+)\])$/.exec(utility);
+  if (number) {
+    return Number(number[1] ?? number[2]) > 0;
+  }
+  return /^z-(?:\[[^\]\d][^\]]*\]|\(.+\))$/.test(utility);
+};
+const hangsOff = (utility: string) =>
+  /^(?:top|bottom|left|right)-full$/.test(utility);
+
+const floatOutsideTab = defineRule({
+  create(context) {
+    // Top-level constants a className can name.
+    const constants = new Map<string, ESTree.Node>();
+    // Refs that come from `useBrowserSlot`: the elements a page shows over.
+    const slotRefs = new Set<string>();
+    return {
+      JSXAttribute(node) {
+        const opening = node.parent;
+        if (
+          node.name.type !== "JSXIdentifier" ||
+          node.name.name !== "className" ||
+          opening.type !== "JSXOpeningElement" ||
+          opening.name.type !== "JSXIdentifier" ||
+          !isIntrinsic(opening.name.name) ||
+          opening.parent.type !== "JSXElement"
+        ) {
+          return;
+        }
+        const utilities = utilitiesOf(classTextOf(node.value, constants));
+        if (!utilities.some(raises)) {
+          return;
+        }
+        const place = placeOf(opening.parent, slotRefs);
+        if (place === "portal") {
+          return;
+        }
+        if (place === "slot") {
+          context.report({ messageId: "inSlot", node });
+        } else if (utilities.includes("absolute") && utilities.some(hangsOff)) {
+          context.report({ messageId: "hangsOff", node });
+        } else if (utilities.includes("fixed")) {
+          context.report({ messageId: "fixedInTree", node });
+        }
+      },
+      Program(node) {
+        for (const statement of node.body) {
+          const declaration =
+            statement.type === "ExportNamedDeclaration"
+              ? statement.declaration
+              : statement;
+          if (declaration?.type !== "VariableDeclaration") {
+            continue;
+          }
+          for (const each of declaration.declarations) {
+            if (each.id.type === "Identifier" && each.init) {
+              constants.set(each.id.name, each.init);
+            }
+          }
+        }
+      },
+      VariableDeclarator(node) {
+        if (
+          node.id.type === "Identifier" &&
+          node.init?.type === "CallExpression" &&
+          node.init.callee.type === "Identifier" &&
+          node.init.callee.name === "useBrowserSlot"
+        ) {
+          slotRefs.add(node.id.name);
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      fixedInTree:
+        "A fixed element with a z-index drawn in place stays in the stacking context around it: inside a tab, a web page covers it and takes its presses, however high the z-index. Portal it out (a Radix overlay's content, or createPortal to the portal container) or draw it over the page with OverPage; see docs/architecture/in-app-browser.md. A surface drawn once per window outside every tab takes a disable comment saying so.",
+      hangsOff:
+        "A list hanging off its anchor with a z-index stays in the tab's stacking context, so a web page under the anchor covers it and takes its presses. Render it as a PopoverContent anchored to the field; see docs/architecture/in-app-browser.md.",
+      inSlot:
+        "The page stands on the body over this slot, outside its tree, so a z-index here never lifts anything over it. Draw over a page with OverPage, or park the page while this shows (useBrowserSlot's hasLoadError); see docs/architecture/in-app-browser.md.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 const noShellOpenPath = defineRule({
   create(context) {
     return {
@@ -1732,6 +1950,7 @@ export default definePlugin({
   rules: {
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,
+    "float-outside-tab": floatOutsideTab,
     "no-chmod-denial-on-windows": noChmodDenialOnWindows,
     "no-doubled-edge": noDoubledEdge,
     "no-either-command-key": noEitherCommandKey,

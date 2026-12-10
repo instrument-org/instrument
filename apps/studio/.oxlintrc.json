@@ -37,7 +37,16 @@
       "files": ["src/client/**"],
       "rules": {
         "studio/curly-apostrophes": "error",
+        "studio/float-outside-tab": "error",
         "studio/scroll-fade": "error"
+      }
+    },
+    {
+      // The overlay primitives, which their library portals or their caller
+      // places: where one is drawn is never in its own JSX.
+      "files": ["src/client/components/ui/**"],
+      "rules": {
+        "studio/float-outside-tab": "off"
       }
     },
     {

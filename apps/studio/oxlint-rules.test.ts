@@ -89,6 +89,40 @@ new RuleTester({
   ],
 });
 
+const floatRule = plugin.rules["float-outside-tab"];
+if (!floatRule) {
+  throw new Error("The plugin has no studio/float-outside-tab rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("float-outside-tab", floatRule, {
+  invalid: [
+    {
+      code: `const c = <div className={cn("absolute inset-x-0 top-full", open && "z-20")} />;`,
+      errors: [{ messageId: "hangsOff" }],
+    },
+    {
+      code: `const ROWS = "fixed inset-0 z-(--layer-menu)"; const c = <div className={ROWS} />;`,
+      errors: [{ messageId: "fixedInTree" }],
+    },
+    {
+      code: `function P() { const slotRef = useBrowserSlot({}); return <div ref={slotRef}><span><i className="absolute inset-0 z-10" /></span></div>; }`,
+      errors: [{ messageId: "inSlot" }],
+    },
+  ],
+  valid: [
+    // Hanging off its anchor with no z-index of its own.
+    `const c = <div className="absolute top-full left-0" />;`,
+    `const c = <PopoverContent><div className="absolute top-full z-20" /></PopoverContent>;`,
+    `const c = createPortal(<div className="fixed inset-0 z-50" />, document.body);`,
+    `const c = <DialogPrimitive.Portal><div className="fixed z-50" /></DialogPrimitive.Portal>;`,
+    // A slot whose ref is not a page's, and a portal out of a page's slot.
+    `function P() { const slotRef = useRef(null); return <div ref={slotRef}><i className="absolute z-10" /></div>; }`,
+    `function P() { const slotRef = useBrowserSlot({}); return <div ref={slotRef}><OverPage><i className="absolute z-10" /></OverPage></div>; }`,
+  ],
+});
+
 const commandKeyRule = plugin.rules["no-either-command-key"];
 if (!commandKeyRule) {
   throw new Error("The plugin has no studio/no-either-command-key rule");

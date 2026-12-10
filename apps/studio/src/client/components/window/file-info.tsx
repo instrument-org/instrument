@@ -231,6 +231,7 @@ export function WindowFileInfo() {
   }
   const shown = item ?? bareItem(asked.hostPath);
   return (
+    // oxlint-disable-next-line studio/float-outside-tab -- drawn once per window beside the window's frame (`WindowShell`), never inside a tab
     <div className="pointer-events-none fixed inset-0 z-40">
       <FileInfoCard
         askedFor={asked.hostPath}

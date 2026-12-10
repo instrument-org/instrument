@@ -1059,6 +1059,7 @@ export function BrowserPanel({
           {blankPage && !loadError && !asking && (
             <div
               aria-hidden
+              // oxlint-disable-next-line studio/float-outside-tab -- covers the slot only while no page shows over it: the pool keeps a guest's first blank document out of sight (`blankStart`), and a floating host parks a blank page (`hasLoadError`); the z-index orders it over the slot's other children
               className="pointer-events-none absolute inset-0 z-10 bg-card"
             />
           )}

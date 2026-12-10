@@ -8,6 +8,9 @@
 #   scripts/land-checks.sh moved <target> <file>...
 #                                            # after the target moved and changed these
 #                                            # files the change changes too
+#   scripts/land-checks.sh after-push <target> <sha>
+#                                            # once CI on a pushed landing finishes, what
+#                                            # it turned red (scripts/ci-state.ts --after)
 #   scripts/land-checks.sh modes             # the modes above, for land.sh to ask
 #
 # What is checked is `git diff <target>...HEAD`, so a batch of branches is
@@ -20,10 +23,10 @@ set -euo pipefail
 mode=${1:-}
 target=${2:-}
 if [[ "$mode" == modes ]]; then
-  echo "preview all types moved"
+  echo "preview all types moved after-push"
   exit 0
 fi
-[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types <target> | moved <target> <file>..." >&2; exit 1; }
+[[ -n "$target" ]] || { echo "usage: scripts/land-checks.sh preview|all|types <target> | moved <target> <file>... | after-push <target> <sha>" >&2; exit 1; }
 
 fail() {
   echo "land: $1" >&2
@@ -239,5 +242,6 @@ case "$mode" in
   all) run_checks ;;
   types) check_types ;;
   moved) moved_checks "${@:3}" ;;
-  *) fail "unknown check $mode; preview, all, types or moved" ;;
+  after-push) node scripts/ci-state.ts "$target" --after "${3:?after-push needs the pushed sha}" ;;
+  *) fail "unknown check $mode; preview, all, types, moved or after-push" ;;
 esac

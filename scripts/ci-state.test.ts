@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { ciState } from "./ci-state.ts";
+import { addedFailures, ciState } from "./ci-state.ts";
 
 const TIP = "tip0000000";
 
@@ -209,6 +209,58 @@ describe("ciState", () => {
       { branch: "main" },
     );
     expect(lines.at(-1)).toBe("no finished CI run on main");
+  });
+});
+
+describe("addedFailures", () => {
+  const docs = {
+    Check: [{ message: "pnpm run check:docs exited (1)", path: ".github" }],
+  };
+  const added = (runs: FakeRun[]) =>
+    addedFailures({ branch: "main", github: github(runs), sha: TIP });
+
+  it("names only what none of the runs before had", async () => {
+    expect(
+      await added([
+        { jobs: { ...windows, ...docs }, sha: TIP },
+        { sha: "older00000" },
+        { jobs: windows, sha: "oldest0000" },
+      ]),
+    ).toEqual([
+      "CI on tip000000 turned these red on main, so they are this landing's to fix: https://ci/0",
+      "  Check: check:docs",
+    ]);
+  });
+
+  it("says a push that only kept what was red turned nothing red", async () => {
+    expect(
+      await added([
+        { jobs: windows, sha: TIP },
+        { jobs: windows, sha: "older00000" },
+      ]),
+    ).toEqual([
+      "CI on tip000000 turned nothing red; what fails there failed in the runs before it too",
+    ]);
+  });
+
+  it("follows a run canceled for a later push to that push's", async () => {
+    expect(
+      await added([
+        { jobs: docs, sha: "later00000" },
+        { conclusion: "cancelled", sha: TIP },
+        { sha: "older00000" },
+      ]),
+    ).toEqual([
+      "CI on tip000000 was canceled for a later push; read the run on later0000, which carries the commits after it too",
+      "CI on later0000 turned these red on main, so they are this landing's to fix: https://ci/0",
+      "  Check: check:docs",
+    ]);
+  });
+
+  it("waits while the run is going", async () => {
+    expect(
+      await added([{ conclusion: null, sha: TIP, status: "in_progress" }]),
+    ).toBeUndefined();
   });
 });
 

@@ -10,6 +10,13 @@
 // run it has been red and, for a test, the commits in the push that turned
 // it red that changed that test's file, so the session that broke it can tell.
 // Without gh, the network or an answer within seconds it says so.
+//
+//   node scripts/ci-state.ts <branch> --after <sha>
+//
+// Waits for CI on a commit just pushed to the branch and says what it turned
+// red: the failures its run has that none of the few finished runs before it had.
+// scripts/land.sh prints it after a push, for the landing session to run in
+// the background and fix what it names; what was red before is not its own.
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -123,6 +130,99 @@ async function failuresOfRun(github: GitHub, run: Run) {
 const fileOfFailure = (failure: string) =>
   /^[^:]+: (\S+\.test\.[cm]?[jt]sx?)$/.exec(failure)?.[1];
 
+/** The branch's CI runs a landing reads, newest first: its pushes', and on a branch other than main its pull requests'. */
+async function runsOf(github: GitHub, branch: string) {
+  const { workflow_runs } = (await github(
+    `actions/workflows/ci.yml/runs?branch=${encodeURIComponent(branch)}&per_page=50`,
+  )) as { workflow_runs: Run[] };
+  // A fork's pull request can come from a branch of main's name.
+  return workflow_runs.filter(
+    ({ conclusion, event }) =>
+      conclusion !== "skipped" &&
+      (event === "push" || (event === "pull_request" && branch !== "main")),
+  );
+}
+
+/** Whether a run finished with an answer: passed, failed or timed out, not canceled. */
+const isFinished = ({ conclusion, status }: Run) =>
+  status === "completed" &&
+  ["failure", "startup_failure", "success", "timed_out"].includes(
+    conclusion ?? "",
+  );
+
+/** How many finished runs before a push's own `addedFailures` counts as what was red already. */
+const RUNS_BEFORE = 5;
+
+/** A run's failures, with a red run that named none as the run itself. */
+async function namedFailures(github: GitHub, run: Run) {
+  const { failures } = await failuresOfRun(github, run);
+  return failures.length === 0 && run.conclusion !== "success"
+    ? ["CI: the run itself"]
+    : failures;
+}
+
+/**
+ * What CI on `sha`, pushed to `branch`, turned red, or undefined while its
+ * run has not finished. A run canceled for a later push is followed to that
+ * push's, which carries the commits after `sha` as well.
+ */
+export async function addedFailures({
+  branch,
+  github,
+  sha,
+}: {
+  branch: string;
+  github: GitHub;
+  sha: string;
+}): Promise<string[] | undefined> {
+  const runs = await runsOf(github, branch);
+  const own = runs.findIndex(({ head_sha }) => head_sha === sha);
+  if (own === -1) {
+    return undefined;
+  }
+  let at = own;
+  while (at > 0 && runs[at]?.conclusion === "cancelled") {
+    at--;
+  }
+  const run = runs[at];
+  if (!run || run.status !== "completed" || run.conclusion === "cancelled") {
+    return undefined;
+  }
+  const lines: string[] = [];
+  if (at !== own) {
+    lines.push(
+      `CI on ${sha.slice(0, 9)} was canceled for a later push; read the run on ${run.head_sha.slice(0, 9)}, which carries the commits after it too`,
+    );
+  }
+  // A failure any of the last few runs had is older than this push, or a
+  // flake: one run alone would hand each flake to whoever pushed next.
+  const before = runs
+    .slice(own + 1)
+    .filter(isFinished)
+    .slice(0, RUNS_BEFORE);
+  const was = new Set(
+    (
+      await Promise.all(before.map((each) => namedFailures(github, each)))
+    ).flat(),
+  );
+  const added = (await namedFailures(github, run)).filter(
+    (failure) => !was.has(failure),
+  );
+  if (added.length === 0) {
+    lines.push(
+      run.conclusion === "success"
+        ? `CI is green on ${run.head_sha.slice(0, 9)}`
+        : `CI on ${run.head_sha.slice(0, 9)} turned nothing red; what fails there failed in the runs before it too`,
+    );
+    return lines;
+  }
+  lines.push(
+    `CI on ${run.head_sha.slice(0, 9)} turned these red on ${branch}, so they are this landing's to fix: ${run.html_url}`,
+    ...added.map((failure) => `  ${failure}`),
+  );
+  return lines;
+}
+
 export async function ciState({
   behind,
   branch,
@@ -139,22 +239,8 @@ export async function ciState({
   /** Each commit after `from` up to `to` that changed `file`, as its short sha and subject. */
   touched?: (from: string, to: string, file: string) => string[];
 }): Promise<string[]> {
-  const { workflow_runs } = (await github(
-    `actions/workflows/ci.yml/runs?branch=${encodeURIComponent(branch)}&per_page=50`,
-  )) as { workflow_runs: Run[] };
-  // A fork's pull request can come from a branch of main's name.
-  const runs = workflow_runs.filter(
-    ({ conclusion, event }) =>
-      conclusion !== "skipped" &&
-      (event === "push" || (event === "pull_request" && branch !== "main")),
-  );
-  const finished = runs.filter(
-    ({ conclusion, status }) =>
-      status === "completed" &&
-      ["failure", "startup_failure", "success", "timed_out"].includes(
-        conclusion ?? "",
-      ),
-  );
+  const runs = await runsOf(github, branch);
+  const finished = runs.filter(isFinished);
   const last = finished[0];
   const lines: string[] = [];
 
@@ -233,14 +319,49 @@ export async function ciState({
   return lines;
 }
 
+/** How often, and for how long, `--after` asks GitHub about the run. */
+const AFTER_POLL_MS = 60_000;
+const AFTER_WAIT_MS = 60 * 60_000;
+
+/** Prints what CI on `sha` turned red once its run finishes, or that it never did. */
+async function reportAfterPush(github: GitHub, branch: string, sha: string) {
+  const deadline = Date.now() + AFTER_WAIT_MS;
+  let lines: string[] | undefined;
+  while (!lines && Date.now() < deadline) {
+    // A failed read is asked again at the next poll.
+    lines = await addedFailures({ branch, github, sha }).catch(() => undefined);
+    if (!lines) {
+      await new Promise((resolve) => setTimeout(resolve, AFTER_POLL_MS));
+    }
+  }
+  for (const line of lines ?? [
+    `CI on ${sha.slice(0, 9)} did not finish within ${AFTER_WAIT_MS / 60_000} minutes`,
+  ]) {
+    console.log(line.startsWith("  ") ? line : `land: ${line}`);
+  }
+}
+
 if (import.meta.main) {
-  const [branch = "main"] = process.argv.slice(2);
+  const [branch = "main", flag, after] = process.argv.slice(2);
   const git = (...args: string[]) =>
     execFileSync("git", args, {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
   const run = promisify(execFile);
+  const github: GitHub = async (pathname) =>
+    JSON.parse(
+      (
+        await run("gh", ["api", `repos/{owner}/{repo}/${pathname}`], {
+          maxBuffer: 1 << 28,
+          timeout: 5000,
+        })
+      ).stdout,
+    ) as unknown;
+  if (flag === "--after" && after) {
+    await reportAfterPush(github, branch, after);
+    process.exit(0);
+  }
   let lines: string[];
   try {
     lines = await ciState({
@@ -254,15 +375,7 @@ if (import.meta.main) {
         }
       },
       branch,
-      github: async (pathname) =>
-        JSON.parse(
-          (
-            await run("gh", ["api", `repos/{owner}/{repo}/${pathname}`], {
-              maxBuffer: 1 << 28,
-              timeout: 5000,
-            })
-          ).stdout,
-        ) as unknown,
+      github,
       tip: git("rev-parse", `refs/remotes/origin/${branch}`),
       touched: (from, to, file) => {
         try {

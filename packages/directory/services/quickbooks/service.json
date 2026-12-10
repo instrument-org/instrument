@@ -16,7 +16,10 @@
       "format": "mcp",
       "name": "QuickBooks MCP server",
       "endpoint": "https://ai-inc.quickbooks.intuit.com/v1/mcp",
-      "auth": "oauth"
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Intuit’s MCP server refuses every request from outside its own clients"
+      }
     }
   ],
   "home": "https://app.qbo.intuit.com",

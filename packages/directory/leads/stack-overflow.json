@@ -1,0 +1,11 @@
+{
+  "lead": "Stack Overflow",
+  "domain": "stackoverflow.com",
+  "verdict": "held:an MCP server that names no sign-in",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp.",
+  "evidence": ["https://mcp.stackoverflow.com"],
+  "evidenceKind": "fetched",
+  "note": "Pulled from the directory: the server answers 401 with no resource_metadata, and its protected-resource and authorization-server metadata addresses return 404, so a sign-in from the app cannot start.",
+  "date": "2026-12-10"
+}

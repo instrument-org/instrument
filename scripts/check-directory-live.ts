@@ -86,7 +86,9 @@ const entries = seed.entries.filter(
 
 async function request(
   url: string,
-  init: RequestInit = {},
+  init: Omit<RequestInit, "headers"> & {
+    headers?: Record<string, string>;
+  } = {},
   /** How much of the body to keep. */
   keep = 4000,
 ): Promise<
@@ -427,13 +429,17 @@ async function checkHost(
 
 /** Runs the jobs, at most CONCURRENCY at once, in order of their results. */
 async function pooled<T>(jobs: (() => Promise<T>)[]): Promise<T[]> {
-  const results: T[] = new Array(jobs.length);
+  const results = new Map<number, T>();
   let next = 0;
   let done = 0;
   const worker = async () => {
     while (next < jobs.length) {
       const at = next++;
-      results[at] = await jobs[at]!();
+      const job = jobs[at];
+      if (job === undefined) {
+        return;
+      }
+      results.set(at, await job());
       done += 1;
       if (done % 100 === 0) {
         process.stderr.write(`${done}/${jobs.length}\n`);
@@ -441,7 +447,9 @@ async function pooled<T>(jobs: (() => Promise<T>)[]): Promise<T[]> {
     }
   };
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  return results;
+  return [...results.entries()]
+    .toSorted(([a], [b]) => a - b)
+    .map(([, result]) => result);
 }
 
 const jobs: (() => Promise<Result | Result[]>)[] = [];
@@ -511,5 +519,5 @@ const counts = Object.fromEntries(
   ]),
 );
 console.log(
-  `\n${results.length} checks over ${entries.length} entries: ${ORDER.map((severity) => `${counts[severity]} ${severity}`).join(", ")}`,
+  `\n${results.length} checks over ${entries.length} entries: ${ORDER.map((severity) => `${String(counts[severity])} ${severity}`).join(", ")}`,
 );

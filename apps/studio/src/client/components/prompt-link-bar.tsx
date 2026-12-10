@@ -19,7 +19,8 @@ import { type PromptLink } from "./prompt-editor-links";
 
 /**
  * What a link in the reply box offers while the caret is in it: where it
- * goes, then Open, Copy, and for linked words Edit and Unlink.
+ * goes, then Open, Copy, Edit for linked words and for an address drawn as a
+ * token, whose characters can't be typed into, and Unlink for linked words.
  *
  * The page's title shows only when this computer already has it, from a page
  * the app's browser opened or a link sent before. Nothing here asks the page:
@@ -109,7 +110,7 @@ export function PromptLinkBar({
         <ArrowSquareOutIcon className="size-4 text-muted-foreground" />
         <span>Open</span>
       </BarButton>
-      {link.labeled && (
+      {(link.labeled || link.folded) && (
         <BarButton
           icon
           label="Edit link"

@@ -1,7 +1,7 @@
 import { resolveFileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { folderGlyphUrl } from "@/client/components/icons/folder-glyph";
 import { findPaths, pathToQuote } from "@/client/lib/path-text";
-import { typedFileName } from "@/client/lib/typed-path";
+import { type TypedPath, typedFileName } from "@/client/lib/typed-path";
 import { rpcClient } from "@/client/rpc/client";
 import { expandHomePath } from "@instrument-org/shared";
 import { keymap } from "prosemirror-keymap";
@@ -15,6 +15,8 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
+
+import { FOLD_MIN_LENGTH, typingAtOf } from "./prompt-editor-links";
 
 /** What every path in the draft is drawn with, under its words. */
 const PATH_CLASS_NAME =
@@ -58,7 +60,24 @@ export const pathsPlugin = (platform: string) =>
         : undefined,
     key: pathsKey,
     props: {
-      decorations: (state) => pathsKey.getState(state),
+      // A path drawn as a token is drawn by `prompt-editor-folds.ts`, all
+      // but the quotes beside it.
+      decorations: (state) => {
+        const set = pathsKey.getState(state);
+        const folded = foldedPaths(state, platform);
+        return set && folded.length > 0
+          ? set.remove(
+              folded.flatMap(({ from, to }) =>
+                set.find(
+                  from,
+                  to,
+                  (spec: { pathQuote?: string }) =>
+                    spec.pathQuote === undefined,
+                ),
+              ),
+            )
+          : set;
+      },
     },
     state: {
       apply: (tr, previous) =>
@@ -109,6 +128,52 @@ export function pathDecorations(doc: ProseMirrorNode, platform: string) {
     }
   });
   return DecorationSet.create(doc, decorations);
+}
+
+/** A path long enough to be drawn as a token. */
+interface FoldedPath {
+  fileName: string | undefined;
+  from: number;
+  path: TypedPath;
+  quoted: boolean;
+  to: number;
+}
+
+const foldedPathsCache = new WeakMap<EditorState, FoldedPath[]>();
+
+/**
+ * The paths drawn as tokens: each one longer than {@link FOLD_MIN_LENGTH},
+ * but for a path still being typed at its end.
+ */
+export function foldedPaths(state: EditorState, platform: string) {
+  const cached = foldedPathsCache.get(state);
+  if (cached) {
+    return cached;
+  }
+  const typingAt = typingAtOf(state);
+  const folded: FoldedPath[] = [];
+  state.doc.forEach((paragraph, offset) => {
+    const text = paragraph.textBetween(
+      0,
+      paragraph.content.size,
+      undefined,
+      TOKEN_STAND_IN,
+    );
+    const start = offset + 1;
+    for (const { from, path, quoted, to } of findPaths(text, platform)) {
+      if (to - from > FOLD_MIN_LENGTH && start + to !== typingAt) {
+        folded.push({
+          fileName: typedFileName(path),
+          from: start + from,
+          path,
+          quoted,
+          to: start + to,
+        });
+      }
+    }
+  });
+  foldedPathsCache.set(state, folded);
+  return folded;
 }
 
 /** Which quote beside a path starts at a position, if one does. */
@@ -347,7 +412,9 @@ function iconOf(fileName: string | undefined) {
 }
 
 /** A file's icon from the sprite sheet, or the system's folder for a folder. */
-function glyphOf(fileName: string | undefined): HTMLElement | SVGElement {
+export function glyphOf(
+  fileName: string | undefined,
+): HTMLElement | SVGElement {
   if (fileName === undefined) {
     const image = document.createElement("img");
     image.alt = "";

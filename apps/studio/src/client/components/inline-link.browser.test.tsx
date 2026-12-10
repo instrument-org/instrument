@@ -451,7 +451,7 @@ describe("An inline link in a browser", () => {
       expect(element.textContent).toBe(href);
     });
     expect(document.querySelector("a")?.textContent).toBe(
-      "giro.com/product/fixture-mips-ii-youth…",
+      "giro.com/product/…/100000001400000351.html",
     );
   });
 });

@@ -1,9 +1,15 @@
 /** How much of a path, query and fragment a bare link shows after its host. */
 const MAX_SHOWN_TAIL_LENGTH = 30;
 
+/** How long a path may run once its middle names are cut to an ellipsis. */
+const MAX_CUT_PATH_LENGTH = 40;
+
 /** A bare link's label, drawn short. */
 export interface TidyLink {
-  /** The host and the start of the rest. */
+  /**
+   * The host and as much of the rest as reads: all of it, its path without
+   * the query, or the path's first and last names around an ellipsis.
+   */
   shown: string;
   /** Whether more of the address follows than a trailing slash, which an ellipsis says. */
   cut: boolean;
@@ -11,7 +17,8 @@ export interface TidyLink {
 
 /**
  * A link written as its own address, as a shorter label: no scheme, no
- * `www.`, the host whole, and the rest cut at a reading length. Undefined when
+ * `www.`, the host whole, and the rest cut at a reading length, from the
+ * middle where it can be, since the end of a path names the page. Undefined when
  * the label is words someone chose rather than the address, or when the
  * address is not a web page.
  *
@@ -32,14 +39,41 @@ export function tidyLink(href: string, label: string): TidyLink | undefined {
   const readable = decodeReadable(tail);
   // A trailing slash says nothing a reader needs.
   const trimmed = readable.replace(/\/$/u, "");
-  const shownTail =
-    trimmed.length > MAX_SHOWN_TAIL_LENGTH
-      ? trimmed.slice(0, MAX_SHOWN_TAIL_LENGTH)
-      : trimmed;
-  return {
-    cut: shownTail.length < trimmed.length,
-    shown: `${host}${shownTail}`,
-  };
+  const shownTail = shortTail(trimmed);
+  return { cut: shownTail.cut, shown: `${host}${shownTail.shown}` };
+}
+
+/**
+ * What follows a host, at a reading length: whole when it is short, else its
+ * path without the query and fragment, else the path's first and last names
+ * with an ellipsis for the ones between (`/freshdesk/…/compare-plans`), else
+ * the last name alone, and only when none of those fits, its start.
+ */
+function shortTail(tail: string): { cut: boolean; shown: string } {
+  if (tail.length <= MAX_SHOWN_TAIL_LENGTH) {
+    return { cut: false, shown: tail };
+  }
+  const pathEnd = tail.search(/[?#]/u);
+  const path = (pathEnd === -1 ? tail : tail.slice(0, pathEnd)).replace(
+    /\/$/u,
+    "",
+  );
+  const cut = pathEnd !== -1;
+  if (path.length <= MAX_SHOWN_TAIL_LENGTH) {
+    return { cut, shown: path };
+  }
+  // A path starts with its separator, so its first name is the second part.
+  const names = path.split("/");
+  const [, first] = names;
+  const last = names.at(-1);
+  if (names.length > 3 && first !== undefined && last !== undefined) {
+    for (const shown of [`/${first}/…/${last}`, `/…/${last}`]) {
+      if (shown.length <= MAX_CUT_PATH_LENGTH) {
+        return { cut, shown };
+      }
+    }
+  }
+  return { cut: true, shown: tail.slice(0, MAX_SHOWN_TAIL_LENGTH) };
 }
 
 /**

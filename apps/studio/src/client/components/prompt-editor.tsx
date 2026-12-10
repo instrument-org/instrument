@@ -142,6 +142,7 @@ import {
   type SlashMenuState,
 } from "./slash-menu";
 import { PromptLinkBar } from "./prompt-link-bar";
+import { addressFoldKeys, addressFoldsPlugin } from "./prompt-editor-folds";
 import { PromptQuote } from "./prompt-quote";
 
 // `baseKeymap` deliberately leaves history out, so undo/redo only work once the
@@ -210,6 +211,8 @@ const editorPlugins = () => [
   pathsPlugin(window.electron.process.platform),
   pastedPathsPlugin(),
   pathQuoteKeys(),
+  addressFoldsPlugin(window.electron.process.platform),
+  addressFoldKeys(window.electron.process.platform),
   promptLinksPlugin(),
   promptListsPlugin(),
   undoHistory,

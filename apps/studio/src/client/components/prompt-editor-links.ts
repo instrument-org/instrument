@@ -3,6 +3,7 @@ import {
   markIconlessThisSession,
 } from "@/client/lib/favicon-url";
 import { isWebPage } from "@/client/lib/open-target";
+import { tidyLink } from "@/client/lib/tidy-link";
 import { markdownLinkText, splitLinks } from "@/shared/link-text";
 import { type Node as ProseMirrorNode } from "prosemirror-model";
 import {
@@ -21,8 +22,17 @@ import { linkOfNode, promptSchema } from "./prompt-editor-model";
 // the link mark. Nothing here asks any page for anything: the icon is the
 // app's own copy, kept per site.
 
+/**
+ * How long an address or a path written out runs before the box draws it as
+ * a token, its characters hidden behind a short label
+ * (`prompt-editor-folds.ts`).
+ */
+export const FOLD_MIN_LENGTH = 40;
+
 /** One link in the document: where it is, where it goes, and whether its words are its own. */
 export interface PromptLink {
+  /** An address written out that is drawn as a token. */
+  folded?: boolean;
   from: number;
   href: string;
   /** Linked words (the link mark), rather than an address written out. */
@@ -66,18 +76,20 @@ export function promptLinksPlugin() {
     },
     props: {
       decorations(state) {
-        const decorations = drawnLinks(state).flatMap((link) => [
-          Decoration.inline(link.from, link.to, { class: "prompt-link" }),
-          ...(isWebPage(link.href)
-            ? [
-                Decoration.widget(link.from, () => siteIcon(link.href), {
-                  ignoreSelection: true,
-                  key: `site-icon-${getFaviconUrl(link.href)}`,
-                  side: -1,
-                }),
-              ]
-            : []),
-        ]);
+        const decorations = drawnLinks(state)
+          .filter((link) => !link.folded)
+          .flatMap((link) => [
+            Decoration.inline(link.from, link.to, { class: "prompt-link" }),
+            ...(isWebPage(link.href)
+              ? [
+                  Decoration.widget(link.from, () => siteIcon(link.href), {
+                    ignoreSelection: true,
+                    key: `site-icon-${getFaviconUrl(link.href)}`,
+                    side: -1,
+                  }),
+                ]
+              : []),
+          ]);
         return decorations.length > 0
           ? DecorationSet.create(state.doc, decorations)
           : null;
@@ -86,7 +98,12 @@ export function promptLinksPlugin() {
   });
 }
 
-/** The links drawn as links: every one but an address still being typed. */
+/**
+ * The links drawn as links: every one but an address still being typed. A
+ * long address written out is drawn as a token, which the person moves past
+ * whole, and an address with a login in it never is, since its short label
+ * could name another site than the one it goes to.
+ */
 function drawnLinks(state: EditorState): PromptLink[] {
   const pluginState = promptLinksKey.getState(state);
   if (!pluginState) {
@@ -94,17 +111,36 @@ function drawnLinks(state: EditorState): PromptLink[] {
   }
   const { links, typingAt } = pluginState;
   const [only] = links;
+  const folds = (link: PromptLink) =>
+    !link.labeled &&
+    link.to - link.from > FOLD_MIN_LENGTH &&
+    tidyLink(link.href, state.doc.textBetween(link.from, link.to)) !==
+      undefined;
   // An address alone in the box is drawn as the text it is, the way an
-  // address bar shows one; it becomes a link once words go around it.
+  // address bar shows one, unless it is long enough to fold; it becomes a
+  // link once words go around it.
   if (
     links.length === 1 &&
     only &&
+    !folds(only) &&
     !only.labeled &&
     state.doc.textContent.trim() === state.doc.textBetween(only.from, only.to)
   ) {
     return [];
   }
-  return links.filter((link) => link.labeled || link.to !== typingAt);
+  return links
+    .filter((link) => link.labeled || link.to !== typingAt)
+    .map((link) => (folds(link) ? { ...link, folded: true } : link));
+}
+
+/** The addresses written out that are drawn as tokens. */
+export function foldedLinks(state: EditorState): PromptLink[] {
+  return drawnLinks(state).filter((link) => link.folded);
+}
+
+/** Where the caret stood after the last keystroke, while something is being typed there. */
+export function typingAtOf(state: EditorState): number | null {
+  return promptLinksKey.getState(state)?.typingAt ?? null;
 }
 
 /** The drawn link the caret sits in, for the bar that acts on it. */
@@ -277,7 +313,7 @@ function isTyping(tr: Transaction) {
  * A site's icon in front of a link to it, shown once it has loaded, so a
  * site with none, or one still being looked up, leaves no gap in the line.
  */
-function siteIcon(href: string) {
+export function siteIcon(href: string) {
   const img = document.createElement("img");
   img.className = "prompt-site-icon";
   img.alt = "";

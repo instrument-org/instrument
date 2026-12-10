@@ -12,8 +12,23 @@ describe("tidyLink", () => {
     ],
     [
       "https://www.giro.com/product/fixture-mips-ii-youth-helmet/100000001400000351.html",
-      "giro.com/product/fixture-mips-ii-youth",
+      "giro.com/product/…/100000001400000351.html",
+      false,
+    ],
+    [
+      "https://www.zendesk.com/service/pricing/?utm_source=newsletter&utm_campaign=q4-plans",
+      "zendesk.com/service/pricing",
       true,
+    ],
+    [
+      "https://www.freshworks.com/freshdesk/pricing/compare-plans/?tab=annual&currency=USD",
+      "freshworks.com/freshdesk/…/compare-plans",
+      true,
+    ],
+    [
+      "https://example.com/documentation-and-guides/getting-started/install-on-macos-and-windows",
+      "example.com/…/install-on-macos-and-windows",
+      false,
     ],
     [
       "https://blog.sydorets.com/en/posts/steak/",

@@ -625,10 +625,7 @@ export function WindowShell({
                   );
                 }}
                 showTab={(tab) => {
-                  if (tab.group !== undefined) {
-                    groups.show(tab.group);
-                  }
-                  windowTabs.select(tab.id);
+                  ways.showTab?.(tab.id);
                 }}
               />
             </ShellContext>

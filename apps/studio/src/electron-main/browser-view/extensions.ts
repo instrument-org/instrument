@@ -1128,11 +1128,11 @@ export function listExtensionActionMenu(id: string): ExtensionMenuItem[] {
 /** Chooses an item of an extension's button menu, by its place in the menu and its submenus, which tells the extension (`contextMenus.onClicked`). */
 export function chooseExtensionActionMenuItem(
   id: string,
-  path: number[],
+  place: number[],
 ): void {
   let items = extensions?.getActionMenuItems(id) ?? [];
   let item: MenuItem | undefined;
-  for (const index of path) {
+  for (const index of place) {
     item = items[index];
     items = item?.submenu?.items ?? [];
   }

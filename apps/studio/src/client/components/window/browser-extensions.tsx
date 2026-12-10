@@ -56,7 +56,6 @@ export function useBrowserExtensions(): BrowserExtension[] {
   return extensions;
 }
 
-/** What the row, the puzzle menu and the Extensions page do to an extension. */
 /**
  * Hands the extensions a chord pressed in the window's own controls (the
  * address bar, a chat's box, the sidebar) that nothing there took, as
@@ -93,6 +92,7 @@ export function useExtensionKeys() {
   }, []);
 }
 
+/** What the row, the puzzle menu and the Extensions page do to an extension. */
 export function useExtensionActions() {
   const appWindow = useContext(WindowContext);
   const openExternalLink = useOpenExternalLink();

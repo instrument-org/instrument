@@ -1,8 +1,11 @@
+import { useLayoutEffect, useRef, useState } from "react";
+
 import { cn } from "@/client/lib/utils";
 
 import { blockToolbarButtonClassName } from "../code-block";
 import { CopyButton } from "../copy-button";
 import { useStreamBlockFade } from "../markdown-chat-context";
+import { axisLabelLayout } from "./axis-labels";
 import { readBlockHeader } from "./parse-body";
 import {
   type Chart,
@@ -201,27 +204,6 @@ function HorizontalBars({ chart }: { chart: Chart }) {
   );
 }
 
-/**
- * Where the label at `index` of `count` shows, so a long run keeps its labels
- * apart: the first and the last always, and as many as fit between them at
- * least `ceil(count / most)` apart, spread evenly.
- */
-const labelVisibility = (index: number, count: number) => {
-  const shows = (most: number) => {
-    const gaps = Math.floor((count - 1) / Math.ceil(count / most));
-    return (
-      gaps === 0 ||
-      Math.round(
-        Math.round((index * gaps) / (count - 1)) * ((count - 1) / gaps),
-      ) === index
-    );
-  };
-  return cn(
-    shows(6) ? "visible" : "invisible",
-    shows(12) ? "@[35rem]:visible" : "@[35rem]:invisible",
-  );
-};
-
 function VerticalPlot({ chart }: { chart: Chart }) {
   const values = chart.series.flatMap((series) =>
     series.values.filter((value) => value !== null),
@@ -291,27 +273,72 @@ function VerticalPlot({ chart }: { chart: Chart }) {
         </div>
       </div>
       <div />
-      <div className="mt-1.5 flex text-xs text-muted-foreground">
-        {chart.labels.map((label, row) => (
-          <span
-            className={cn(
-              "flex min-w-0 flex-1 justify-center",
-              isLine && labelVisibility(row, count),
-            )}
-            key={row}
-          >
-            <span
-              className={cn(
-                "whitespace-nowrap",
-                !isLine && "truncate",
-                row === chart.highlight && "font-medium text-foreground",
-              )}
-            >
-              {label}
+      {isLine ? (
+        <LineLabels chart={chart} />
+      ) : (
+        <div className="mt-1.5 flex text-xs text-muted-foreground">
+          {chart.labels.map((label, row) => (
+            <span className="flex min-w-0 flex-1 justify-center" key={row}>
+              <span
+                className={cn(
+                  "truncate whitespace-nowrap",
+                  row === chart.highlight && "font-medium text-foreground",
+                )}
+              >
+                {label}
+              </span>
             </span>
-          </span>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The labels under a line chart, laid out from their measured widths and the
+ * plot's (`axisLabelLayout`), again whenever the plot changes size. Every label
+ * is drawn, the ones that do not show kept invisible, so each keeps a width
+ * to measure.
+ */
+function LineLabels({ chart }: { chart: Chart }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<ReturnType<typeof axisLabelLayout>>();
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) {
+      return;
+    }
+    const measure = () => {
+      const widths = [...row.children].map(
+        (label) => (label as HTMLElement).offsetWidth,
+      );
+      setLayout(axisLabelLayout(widths, row.clientWidth));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [chart.labels]);
+
+  return (
+    <div
+      className="relative mt-1.5 h-[1lh] text-xs text-muted-foreground"
+      ref={rowRef}
+    >
+      {chart.labels.map((label, row) => (
+        <span
+          className={cn(
+            "absolute top-0 whitespace-nowrap",
+            layout?.shown[row] ? "visible" : "invisible",
+            row === chart.highlight && "font-medium text-foreground",
+          )}
+          key={row}
+          style={{ left: layout?.left[row] ?? 0 }}
+        >
+          {label}
+        </span>
+      ))}
     </div>
   );
 }

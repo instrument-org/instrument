@@ -199,12 +199,17 @@ const compact = new Intl.NumberFormat("en-US", {
 });
 const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
+/** A minus sign in place of the hyphen a number format writes. */
+const withMinus = (text: string) => text.replace(/^-/, "\u2212");
+
 /**
  * A number short enough for the axis: `1,200`, `12K`, `1.5M`. `scale` is the
  * largest number on the same axis, so every tick on it is written one way.
  */
 export const formatTick = (value: number, scale = value) =>
-  Math.abs(scale) >= 10_000 ? compact.format(value) : plain.format(value);
+  withMinus(
+    Math.abs(scale) >= 10_000 ? compact.format(value) : plain.format(value),
+  );
 
 const fixedFormats = new Map<number, Intl.NumberFormat>();
 const fixedFormat = (decimals: number) => {
@@ -242,6 +247,6 @@ export const formatValue = (
   );
 };
 
-/** A value with its unit around it, for a value read off the scale. */
+/** A value with its unit around it and a minus sign before both, for a value read off the scale. */
 export const withUnit = (text: string, unit: Unit) =>
-  `${text.startsWith("-") ? "-" : ""}${unit.prefix}${text.replace(/^-/, "")}${unit.suffix}`;
+  `${/^[-\u2212]/.test(text) ? "\u2212" : ""}${unit.prefix}${text.replace(/^[-\u2212]/, "")}${unit.suffix}`;

@@ -389,7 +389,14 @@ describe("SessionMessage.toModelMessages", () => {
 
   it("tells browser status on a user turn once while it stays the same", async () => {
     const first = baseMetadata();
-    const second = baseMetadata();
+    // One session's two messages: a session's first note of the pages is
+    // said whole whatever was said before it.
+    const next = baseMetadata();
+    const second = {
+      ...next,
+      messageMetadata: { ...next.messageMetadata, sessionId: first.sessionId },
+      partMetadata: { ...next.partMetadata, sessionId: first.sessionId },
+    };
     const browserStatus = {
       status: "tabs" as const,
       tabs: [
@@ -471,7 +478,8 @@ describe("SessionMessage.toModelMessages", () => {
             {
               "text": "
       <instrument-system-note>
-      Pages in the user's tab group: t1 at https://example.com, opened by an agent.
+      Tab group pages (1):
+      - example.com: t1 "Example" (opened by an agent)
       </instrument-system-note>",
               "type": "text",
             },

@@ -22,6 +22,8 @@ type StateNote<K extends StateName> = {
 };
 
 type StateNoteOptions = {
+  /** The session the note is for, by its id, which reads itself as "you". */
+  reader?: string;
   /**
    * How the agent's shell spells a host path; the host spelling when absent.
    * Passed in because this module is shared with the renderer, which has no
@@ -34,7 +36,7 @@ type StateNoteOptions = {
 const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
   browserStatus: {
     isEmpty: (data) => data.tabs.length === 0,
-    note: browserStatusModelNote,
+    note: (data, { reader }) => browserStatusModelNote(data, reader),
   },
   folderSkills: {
     isEmpty: (data) => data.skills.length === 0 && !data.more?.length,
@@ -60,7 +62,9 @@ const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
  * included once the session has had something in it (`goesUnsaid`); this is
  * the one place that decides what of it is said: nothing when it reads as the
  * last note said, nothing for an empty picture before anything was said, and
- * for a picture told by its changes (the pages), only what changed since.
+ * for a picture told by its changes (the pages), only what changed since,
+ * except a session's first note of it, which is whole even where the last
+ * note said the same.
  * A message without the part says nothing, so a picture that could not be
  * read is never mistaken for an empty one.
  *
@@ -83,12 +87,23 @@ export function stateNotes(
     if (last === undefined && state.isEmpty()) {
       return undefined;
     }
-    const text = state.note(options);
-    if (last?.text === text) {
+    const text = state.note({ ...options, reader: part.metadata.sessionId });
+    // A picture told by its changes is said whole as a session's first note
+    // of it, even as the last note said it: what its history said before
+    // was told to another session (a task's chat), in pieces over its turns.
+    const isNewReader =
+      state.since !== undefined &&
+      last !== undefined &&
+      last.part.metadata.sessionId !== part.metadata.sessionId;
+    if (last?.text === text && !isNewReader) {
       return undefined;
     }
     lastSaid.set(state.name, { part, text });
-    return last === undefined ? text : (state.since(last.part) ?? text);
+    if (last === undefined || isNewReader || state.since === undefined) {
+      return text;
+    }
+    const since = state.since(last.part);
+    return since === "" ? undefined : since;
   };
 }
 
@@ -120,16 +135,14 @@ function stateOf(part: SessionMessagePart.Type):
       isEmpty: () => boolean;
       name: StateName;
       note: (options: StateNoteOptions) => string;
-      /** What changed since `before`, the part last said; undefined where the whole note is said again. */
-      since: (before: SessionMessagePart.DataPart) => string | undefined;
+      /** For a picture told by its changes, what changed since `before`, the part last said: empty where nothing is news. */
+      since?: (before: SessionMessagePart.DataPart) => string;
     }
   | undefined {
   const entry = <K extends StateName>(name: K, data: DataParts[K]) => ({
     isEmpty: () => STATE_NOTES[name].isEmpty(data),
     name,
     note: (options: StateNoteOptions) => STATE_NOTES[name].note(data, options),
-    since: (_before: SessionMessagePart.DataPart): string | undefined =>
-      undefined,
   });
   switch (part.type) {
     case "data-browserStatus": {
@@ -138,8 +151,12 @@ function stateOf(part: SessionMessagePart.Type):
         ...entry("browserStatus", part.data),
         since: (before) =>
           before.type === "data-browserStatus"
-            ? browserStatusChangesModelNote(before.data, part.data)
-            : undefined,
+            ? browserStatusChangesModelNote(
+                before.data,
+                part.data,
+                part.metadata.sessionId,
+              )
+            : browserStatusModelNote(part.data, part.metadata.sessionId),
       };
     }
     case "data-folderSkills": {

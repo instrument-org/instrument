@@ -430,12 +430,19 @@ export namespace SessionMessageDataPart {
     typeof BackgroundProcessesDataPartSchema
   >;
 
+  /** A session of the chat, by its task's handle (`t1`); without one, the chat's own. */
+  const SessionRefSchema = z.object({
+    handle: z.string().optional(),
+    session: z.string(),
+  });
+
   /**
    * The tabs of the user's chat, every session's to drive, each by the id
-   * `agent-browser tab` takes, with where each stands and what it costs.
-   * The figures are coarse (memory to 100 MB, CPU to 10 percent and left
-   * out under 10) so the picture reads the same from turn to turn while
-   * nothing much changes; earlier builds wrote finer ones and the time left.
+   * `agent-browser tab` takes, with where each stands, who opened and works
+   * in it, and what it costs. The figures are coarse (memory to 100 MB, CPU
+   * to 10 percent and left out under 10) and kept for the developer card;
+   * the model is not told them. Earlier builds wrote finer ones and the time
+   * left.
    */
   const BrowserStatusDataPartSchema = z.object({
     /** Tabs the app closed since the session was last told, and why. */
@@ -467,6 +474,8 @@ export namespace SessionMessageDataPart {
         onScreen: z.boolean().optional(),
         /** `task` for a tab an agent of the chat opened; `handed` only in notes earlier builds wrote. */
         openedBy: z.enum(["handed", "task"]).optional(),
+        /** With `openedBy`: the session that opened it, by its task's handle (`t1`); without one, the chat's own. */
+        openedIn: SessionRefSchema.optional(),
         /** With `layoutWidth`: the zoom in percent the person gave the page. */
         personZoom: z.number().optional(),
         /** The other tabs its process draws too, whose cost this is as well. */
@@ -477,8 +486,21 @@ export namespace SessionMessageDataPart {
         /** Minutes until its page is unloaded unless it is used: only in notes earlier builds wrote, and no longer told. */
         unloadsInMin: z.number().optional(),
         url: z.string(),
+        /**
+         * The session that last sent it commands since the app started, by
+         * its task's handle (`t1`), without one the chat's own; `working`
+         * for a task at work now.
+         */
+        workedIn: SessionRefSchema.extend({
+          working: z.boolean().optional(),
+        }).optional(),
       }),
     ),
+    /**
+     * The chat's tab group as the window read it, on a task's first message:
+     * what is on screen, and the tabs in it that are not pages.
+     */
+    group: LayoutSnapshotSchema.optional(),
   });
 
   export type BrowserStatusDataPart = z.output<

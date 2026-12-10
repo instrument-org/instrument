@@ -46,17 +46,37 @@ let windowList: {
 }[] = [];
 /** The tabs whose pages are loaded, by the title and address their guests report. */
 let loaded = new Map<string, { title: string; url: string }>();
-let openedTabs: { id: string }[] = [];
+let openedTabs: { id: string; openedIn?: string }[] = [];
+/** The chat's tasks, by session and handle, and which are at work. */
+let tasks: { handle: string; id: string; working?: boolean }[] = [];
+/** The sessions that sent each tab commands, the latest first. */
+let acts = new Map<string, string[]>();
+/** The tab group as the window's list answers it. */
+let layout: unknown;
 
 vi.mock("./chat/chat-tabs", () => ({
-  chatPageTabs: () =>
-    Promise.resolve(
-      windowList.map((entry) => ({
+  chatTabs: () =>
+    Promise.resolve({
+      ...(layout ? { layout } : {}),
+      pages: windowList.map((entry) => ({
         ...entry,
         targetId: (entry.targetId ?? entry.id) as BrowserTargetId,
       })),
-    ),
+    }),
+  isWorkingNow: ({ sessionId }: { sessionId: string }) =>
+    tasks.some((task) => task.id === sessionId && task.working === true),
   takeClosedTabs: () => Promise.resolve([]),
+}));
+vi.mock("./chat/children", () => ({
+  listChildTasks: () => Promise.resolve(tasks),
+}));
+vi.mock("./tab-activity", () => ({
+  actsIn: (tabId: string) =>
+    (acts.get(tabId) ?? []).map((sessionId) => ({
+      at: 0,
+      chatId: CHAT_ID,
+      sessionId,
+    })),
 }));
 vi.mock("./chat-record", () => ({
   getChatState: () => Promise.resolve({ closedTabs: [], openedTabs }),
@@ -93,20 +113,28 @@ vi.mock("./workspace-config", () => ({
     }) as unknown as WorkspaceConfig,
 }));
 
-async function tabsTold() {
+async function statusTold({ withGroup = false } = {}) {
   const part = await createBrowserStatusPart({
     chatId: CHAT_ID,
     createdAt: new Date(0),
     messageId: StoreId.newMessageId(),
     sessionId: SESSION_ID,
+    withGroup,
   });
-  return part?.type === "data-browserStatus" ? part.data.tabs : undefined;
+  return part?.type === "data-browserStatus" ? part.data : undefined;
+}
+
+async function tabsTold() {
+  return (await statusTold())?.tabs;
 }
 
 beforeEach(() => {
   windowList = [];
   loaded = new Map();
   openedTabs = [];
+  tasks = [];
+  acts = new Map();
+  layout = undefined;
 });
 
 describe("the tabs a session is told its chat has", () => {
@@ -184,5 +212,55 @@ describe("the tabs a session is told its chat has", () => {
         url: "file:///work/report.html",
       },
     ]);
+  });
+
+  it("names who opened a tab and who worked in it last, a task by its handle", async () => {
+    windowList = [
+      { id: "tab_mail", kind: "page", title: "Inbox", url: "https://mail/" },
+      { id: "tab_doc", kind: "page", title: "Doc", url: "https://doc/" },
+    ];
+    loaded.set("tab_mail", { title: "Inbox", url: "https://mail/" });
+    loaded.set("tab_doc", { title: "Doc", url: "https://doc/" });
+    tasks = [
+      { handle: "t1", id: "ses_task1" },
+      { handle: "t2", id: "ses_task2", working: true },
+    ];
+    openedTabs = [{ id: "tab_mail", openedIn: "ses_task1" }];
+    acts = new Map([
+      ["tab_mail", ["ses_task1"]],
+      ["tab_doc", ["ses_task2", "ses_chat"]],
+    ]);
+
+    expect(
+      (await tabsTold())?.map(({ openedIn, workedIn }) => ({
+        openedIn,
+        workedIn,
+      })),
+    ).toEqual([
+      {
+        openedIn: { handle: "t1", session: "ses_task1" },
+        workedIn: { handle: "t1", session: "ses_task1", working: false },
+      },
+      {
+        openedIn: undefined,
+        workedIn: { handle: "t2", session: "ses_task2", working: true },
+      },
+    ]);
+  });
+
+  it("keeps the tab group only when asked to", async () => {
+    windowList = [
+      { id: "tab_doc", kind: "page", title: "Doc", url: "https://doc/" },
+    ];
+    loaded.set("tab_doc", { title: "Doc", url: "https://doc/" });
+    layout = {
+      focused: 0,
+      group: { id: "group_a" },
+      sides: [
+        { tabs: [{ address: "x", id: "tab_x", kind: "chat", title: "Chat" }] },
+      ],
+    };
+    expect((await statusTold())?.group).toBeUndefined();
+    expect((await statusTold({ withGroup: true }))?.group).toEqual(layout);
   });
 });

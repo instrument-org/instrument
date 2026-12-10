@@ -340,12 +340,15 @@ export async function newMessage({
 
   const isChat = sessionRole(chatId, sessionId) === "chat";
   // The tabs the session holds, the chat's own conversation included: the
-  // tabs it opened itself and those no task drives.
+  // tabs it opened itself and those no task drives. A task's first message
+  // has the tab group with them, which its inherited history never said as
+  // it stands now.
   const browserStatusPart = await createBrowserStatusPart({
     createdAt,
     messageId,
     sessionId,
     chatId,
+    withGroup: fromChat?.kind === "assignment",
   });
   if (browserStatusPart) {
     parts.push(browserStatusPart);

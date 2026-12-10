@@ -94,6 +94,7 @@ import { TASK_RELAYED_APPROVAL_EVALS } from "./task-relayed-approval";
 import { TASK_SESSION_EVALS } from "./task-sessions";
 import { TASK_TABS_EVALS } from "./task-tabs";
 import { TASK_TABS_CATALOG_EVALS } from "./task-tabs-catalog";
+import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
 import { TAB_LOCK_EVALS } from "./tab-lock";
 import { UNPROMPTED_TOOL_EVALS } from "./unprompted-tools";
 import { UNREADABLE_MEDIA_EVALS } from "./unreadable-media";
@@ -213,6 +214,7 @@ export const EVALS = [
   ...TASK_SESSION_EVALS,
   ...TASK_TABS_EVALS,
   ...TASK_TABS_CATALOG_EVALS,
+  ...TAB_GROUP_PICTURE_EVALS,
   ...TAB_LOCK_EVALS,
   ...UNPROMPTED_TOOL_EVALS,
   ...UNREADABLE_MEDIA_EVALS,

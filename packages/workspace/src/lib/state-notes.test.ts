@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { SessionMessage } from "../schemas/session/message";
@@ -96,11 +97,11 @@ describe("stateNotes", () => {
     expect(said(tabs([]))).toBeUndefined();
     expect(
       said(tabs([{ id: "t1", openedBy: "task", url: "https://example.com" }])),
-    ).toContain("t1 at https://example.com");
+    ).toContain("t1 (untitled)");
     expect(said(tabs([]))).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Pages gone: t1.
+      Tab group pages: gone example.com t1 (untitled).
       </instrument-system-note>"
     `);
   });
@@ -128,16 +129,92 @@ describe("stateNotes", () => {
       [
         "
       <instrument-system-note>
-      Pages in the user's tab group: a at https://a.example/, 100 MB; b at https://b.example/, 100 MB.
+      Tab group pages (2):
+      - a.example: a (untitled)
+      - b.example: b (untitled)
       </instrument-system-note>",
         undefined,
         "
       <instrument-system-note>
-      Pages changed: b at https://b.example/, 300 MB; c at https://c.example/, 100 MB.
+      Tab group pages: new c.example c (untitled).
       </instrument-system-note>",
         "
       <instrument-system-note>
-      Pages gone: a.
+      Tab group pages: gone a.example a (untitled).
+      </instrument-system-note>",
+      ]
+    `);
+  });
+});
+
+describe("the pages, as stateNotes says them", () => {
+  const page = (
+    id: string,
+    more: Partial<
+      SessionMessageDataPart.BrowserStatusDataPart["tabs"][number]
+    > = {},
+  ) => ({
+    id,
+    title: id.toUpperCase(),
+    url: `https://${id}.example/`,
+    ...more,
+  });
+  const tabs = (
+    held: ReturnType<typeof page>[],
+    sessionId = metadata.sessionId,
+  ): SessionMessagePart.DataPart => ({
+    data: { status: "tabs", tabs: held },
+    metadata: { ...metadata, sessionId },
+    type: "data-browserStatus",
+  });
+
+  it("says nothing when only what a page costs, its title or its sleep changed", () => {
+    const said = stateNotes();
+    said(tabs([page("a", { memoryMb: 100 })]));
+    expect(
+      said(
+        tabs([
+          page("a", {
+            asleep: true,
+            cpuPercent: 30,
+            memoryMb: 400,
+            onScreen: false,
+            title: "A (3)",
+          }),
+        ]),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("tells a task the pages whole at its start, after the chat's notes, then only what changed", () => {
+    const task = StoreId.newSessionId();
+    const said = stateNotes();
+    said(tabs([page("a"), page("b")]));
+    // The text the model reads, pinned so review shows a change to it.
+    expect([
+      said(tabs([page("a"), page("b")], task)),
+      said(
+        tabs(
+          [
+            page("a", {
+              workedIn: { handle: "t1", session: task, working: true },
+            }),
+            page("b"),
+          ],
+          task,
+        ),
+      ),
+    ]).toMatchInlineSnapshot(`
+      [
+        "
+      <instrument-system-note>
+      Tab group pages (2):
+      - a.example: a "A"
+      - b.example: b "B"
+      </instrument-system-note>",
+        "
+      <instrument-system-note>
+      Tab group pages: a.example a "A" (you worked in it last).
       </instrument-system-note>",
       ]
     `);

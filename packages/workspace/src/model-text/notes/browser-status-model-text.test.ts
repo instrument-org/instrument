@@ -6,7 +6,7 @@ import {
 } from "./browser-status-model-text";
 
 describe("browserStatusModelNote", () => {
-  it("says where each tab stands and what it costs", () => {
+  it("groups the pages by site, and leaves out what each costs", () => {
     expect(
       browserStatusModelNote({
         status: "tabs",
@@ -44,7 +44,10 @@ describe("browserStatusModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Pages in the user's tab group: t1 at https://mail.example.com/, 120 MB; t2 at https://music.example.com/, opened by an agent, out of sight and asleep, 310 MB, 7% CPU; t3 at https://example.com/, opened by an agent, out of sight, 80 MB (one process with t4).
+      Tab group pages (3):
+      - mail.example.com: t1 "Inbox" (on screen)
+      - music.example.com: t2 "Play these" (opened by an agent, asleep)
+      - example.com: t3 (untitled) (opened by an agent)
       </instrument-system-note>"
     `);
   });
@@ -99,7 +102,7 @@ describe("browserStatusModelNote", () => {
         status: "tabs",
         tabs: [{ id: "t1", openedBy: "task", url: "https://example.com/" }],
       }),
-    ).toContain("t1 at https://example.com/, opened by an agent.");
+    ).toContain("- example.com: t1 (untitled) (opened by an agent)");
   });
 
   it("names a tab whose page is unloaded, and says it comes back when used", () => {
@@ -120,7 +123,9 @@ describe("browserStatusModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Pages in the user's tab group: t1 at https://mail.example.com/; t2 at https://shop.example.com/orders, opened by an agent, its page unloaded.
+      Tab group pages (2):
+      - mail.example.com: t1 (untitled) (on screen)
+      - shop.example.com: t2 "Your Orders" (opened by an agent, page unloaded)
       </instrument-system-note>"
     `);
   });
@@ -144,7 +149,8 @@ describe("a page laid out narrower than the desktop width", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Pages in the user's tab group: t1 at https://example.com/account, laid out about 700 px wide at the person's 125% zoom, 400 MB.
+      Tab group pages (1):
+      - example.com: t1 /account (on screen, laid out about 700 px wide at the person's 125% zoom)
       </instrument-system-note>"
     `);
   });
@@ -158,7 +164,8 @@ describe("a page laid out narrower than the desktop width", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Pages in the user's tab group: t1 at https://example.com/account, laid out about 450 px wide, 400 MB.
+      Tab group pages (1):
+      - example.com: t1 /account (on screen, laid out about 450 px wide)
       </instrument-system-note>"
     `);
   });
@@ -172,8 +179,161 @@ describe("a page laid out narrower than the desktop width", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Pages changed: t1 at https://example.com/account, laid out about 900 px wide, 400 MB.
+      Tab group pages: example.com t1 /account (laid out about 900 px wide).
       </instrument-system-note>"
     `);
+  });
+});
+
+describe("the pages a task starts with, and what changes after", () => {
+  // The chat's session, and a task's, by the ids a part names them by.
+  const CHAT = "ses_chat";
+  const TASK = "ses_task4";
+  const t6 = { handle: "t6", session: "ses_task6" };
+  const pages = [
+    {
+      id: "tab_01XWEK8T",
+      memoryMb: 400,
+      openedBy: "task" as const,
+      openedIn: { session: CHAT },
+      title: "Reposting linkedin post - work@example.com - Gmail",
+      url: "https://mail.google.com/mail/u/0/#inbox/FMfcgz",
+      workedIn: { session: CHAT },
+    },
+    {
+      asleep: true,
+      id: "tab_01PCTB7T",
+      memoryMb: 300,
+      onScreen: false,
+      title: "agent-reference - work@example.com - Gmail",
+      url: "https://mail.google.com/mail/u/0/#search/agent-reference",
+    },
+    {
+      id: "tab_016CGMFJ",
+      openedBy: "task" as const,
+      openedIn: t6,
+      title: "Search results - work@example.com - Gmail",
+      url: "https://mail.google.com/mail/u/0/#search/invite",
+      workedIn: { ...t6, working: false },
+    },
+    {
+      id: "tab_014JBG5C",
+      title: "Your Instrument private beta invite - me@example.org - Gmail",
+      url: "https://mail.google.com/mail/u/2/#inbox/QgrcJH",
+    },
+    {
+      id: "tab_01GG5YRW",
+      onScreen: true,
+      title: "Beta invite for Aaron Ortbals",
+      url: "https://www.notion.so/Beta-invite-1f2e",
+    },
+  ];
+  const group = {
+    focused: 0,
+    group: { id: "group_01OUTREACH" },
+    sides: [
+      {
+        tabs: [
+          {
+            address: "instrument://chat/x",
+            id: "tab_01CHAT",
+            isThisChat: true,
+            isUp: true,
+            kind: "chat" as const,
+            title: "Beta outreach",
+          },
+          {
+            address: "/Users/mac-user/Instrument/Beta outreach roster.md",
+            id: "tab_01ROSTER",
+            kind: "file" as const,
+            title: "Beta outreach roster.md",
+          },
+        ],
+      },
+      {
+        tabs: pages.map((page) => ({
+          address: page.url,
+          id: page.id,
+          ...(page.onScreen === true ? { isUp: true } : {}),
+          kind: "website" as const,
+          title: page.title,
+        })),
+      },
+    ],
+  };
+
+  it("tells a task the whole group at its start", () => {
+    // The text the model reads, pinned so review shows a change to it.
+    expect(browserStatusModelNote({ group, status: "tabs", tabs: pages }, TASK))
+      .toMatchInlineSnapshot(`
+        "
+        <instrument-system-note>
+        On screen: the chat on the left, notion.so tab_01GG5YRW "Beta invite for Aaron Ortbals" on the right.
+        Tab group pages (5):
+        - mail.google.com (u/0): tab_01XWEK8T "Reposting linkedin post - work@example.com - Gmail" (opened by the chat, worked in it last); tab_01PCTB7T "agent-reference - work@example.com - Gmail" (asleep); tab_016CGMFJ "Search results - work@example.com - Gmail" (opened by t6, worked in it, idle now)
+        - mail.google.com (u/2): tab_014JBG5C "Your Instrument private beta invite - me@example.org - Gmail"
+        - notion.so: tab_01GG5YRW "Beta invite for Aaron Ortbals" (showing on the right)
+        Also in the tab group: /Users/mac-user/Instrument/Beta outreach roster.md [tab_01ROSTER]
+        </instrument-system-note>"
+      `);
+  });
+
+  it("tells the chat what opened, closed, moved on, or changed hands, and nothing for what a page costs", () => {
+    const [mail, search, held, personal] = pages;
+    // The text the model reads, pinned so review shows a change to it.
+    expect(
+      browserStatusChangesModelNote(
+        { status: "tabs", tabs: pages },
+        {
+          status: "tabs",
+          tabs: [
+            {
+              ...mail!,
+              memoryMb: 900,
+              title: "Inbox (4) - work@example.com - Gmail",
+              url: "https://mail.google.com/mail/u/0/#inbox",
+            },
+            search!,
+            { ...held!, workedIn: { ...t6, working: true } },
+            {
+              ...personal!,
+              url: "https://calendar.google.com/calendar/u/2/r",
+              title: "Google Calendar - Week",
+            },
+            {
+              id: "tab_01NEW",
+              openedBy: "task",
+              openedIn: { session: CHAT },
+              title: "Pricing",
+              url: "https://linear.app/acme/pricing",
+            },
+          ],
+        },
+        CHAT,
+      ),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      Tab group pages: mail.google.com (u/0) tab_016CGMFJ "Search results - work@example.com - Gmail" (opened by t6, at work in it); tab_014JBG5C went to calendar.google.com (u/2) "Google Calendar - Week"; new linear.app tab_01NEW "Pricing" (opened by you); gone notion.so tab_01GG5YRW "Beta invite for Aaron Ortbals".
+      </instrument-system-note>"
+    `);
+  });
+
+  it("says nothing when only a page's memory, sleep or title changed", () => {
+    expect(
+      browserStatusChangesModelNote(
+        { status: "tabs", tabs: pages },
+        {
+          status: "tabs",
+          tabs: pages.map((page) => ({
+            ...page,
+            asleep: true,
+            memoryMb: 1200,
+            title: `${page.title} (2)`,
+          })),
+        },
+        CHAT,
+      ),
+    ).toBe("");
   });
 });

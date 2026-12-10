@@ -5,6 +5,7 @@ import {
   AGENT_PAGE_MIN_ZOOM,
 } from "@instrument-org/shared";
 import { type BrowserTargetId, type PageLayout } from "../types";
+import { type LayoutSnapshot } from "../schemas/group-layout";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { BLANK_PAGE_URL } from "./browser-state";
@@ -13,7 +14,7 @@ import { sessionLayout } from "./session-layout";
 import {
   agentTabIdOf,
   type ChatPageTab,
-  chatPageTabs,
+  chatTabs,
   takeClosedTabs,
 } from "./chat/chat-tabs";
 import { liveTabTitles, tabPage } from "./chat/tab-page";
@@ -21,27 +22,38 @@ import { getChatState } from "./chat-record";
 import { chatDir } from "./record-folders";
 import { tabLifetime } from "../machines/window-browser";
 import { getWorkspaceConfig } from "./workspace-config";
+import { listChildTasks } from "./chat/children";
+import { isWorkingNow } from "./chat/chat-tabs";
+import { actsIn } from "./tab-activity";
 
+/**
+ * The chat's pages as a session is told them, with the tab group itself
+ * (`withGroup`) for a task's first message: a task starts from the chat's
+ * history, which never had the group's layout said to it as it stands now.
+ */
 export async function createBrowserStatusPart({
   createdAt,
   messageId,
   sessionId,
   chatId,
+  withGroup = false,
 }: {
   createdAt: Date;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
   chatId: ChatId;
+  withGroup?: boolean;
 }): Promise<SessionMessagePart.Type | undefined> {
   try {
     // The model hears a page on this computer by its own path for it, never
     // by where the file sits on the person's disk.
     const layout = await sessionLayout({ chatId, sessionId });
     const spell = (url: string) => agentSpellingOfFileUrls(url, layout);
-    const held = await chatTabsStatus(chatId, spell);
-    if (held === null) {
+    const read = await chatTabsStatus(chatId, spell);
+    if (read === null) {
       return undefined;
     }
+    const group = withGroup ? read.layout : undefined;
     const closed = (await takeClosedTabs(chatId, sessionId)).map(
       ({ id, reason, title, url }) => ({
         id,
@@ -54,8 +66,9 @@ export async function createBrowserStatusPart({
       createdAt,
       data: {
         ...(closed.length > 0 ? { closed } : {}),
+        ...(group ? { group } : {}),
         status: "tabs",
-        tabs: held,
+        tabs: read.tabs,
       },
       messageId,
       sessionId,
@@ -95,14 +108,17 @@ function createPart({
 /**
  * The chat's tabs, every session's to drive, as the session names them: one
  * whose page is unloaded too, by the title and address the window keeps for
- * it. Null where there is no window (the eval harness): a
+ * it; with the chat's tab group where the window answered with it. Null where there is no window (the eval harness): a
  * session browses in a browser of its own there, so there is nothing true
  * to tell it.
  */
 async function chatTabsStatus(
   chatId: ChatId,
   spell: (url: string) => string,
-): Promise<null | SessionMessageDataPart.BrowserStatusDataPart["tabs"]> {
+): Promise<null | {
+  layout?: LayoutSnapshot;
+  tabs: SessionMessageDataPart.BrowserStatusDataPart["tabs"];
+}> {
   const { browser } = getWorkspaceConfig();
   if (browser.hasNoWindow) {
     return null;
@@ -110,13 +126,20 @@ async function chatTabsStatus(
   // With no page up anywhere there is no window to ask.
   const titles = await liveTabTitles(browser);
   if (titles.size === 0) {
-    return [];
+    return { tabs: [] };
   }
-  const [listed, { openedTabs }] = await Promise.all([
-    chatPageTabs(chatId),
+  const [answer, { openedTabs }, tasks] = await Promise.all([
+    chatTabs(chatId),
     getChatState(chatDir(chatId)),
+    listChildTasks(chatId),
   ]);
-  return await Promise.all(
+  // A session by its task's handle; the chat's own has none.
+  const sessionRef = (session: StoreId.Session) => {
+    const task = tasks.find((each) => each.id === session);
+    return task ? { handle: task.handle, session } : { session };
+  };
+  const listed = answer?.pages;
+  const tabs = await Promise.all(
     (listed ?? []).map(async (tab) => {
       const { targetId } = tab;
       const loaded = browser.getTargetMeta(targetId) !== null;
@@ -133,13 +156,29 @@ async function chatTabsStatus(
         !standing.asleep
           ? await browser.pageLayout?.(targetId)
           : undefined;
+      // Kept by the tab's id, or by its page's, as an earlier build kept it.
+      const opened = openedTabs.find(
+        (each) => each.id === tab.id || each.id === targetId,
+      );
+      const lastAct = actsIn(tab.id).find((act) => act.chatId === chatId);
+      const worker = lastAct && sessionRef(lastAct.sessionId);
       return {
         id: tab.id,
-        // Kept by the tab's id, or by its page's, as an earlier build kept it.
-        ...(openedTabs.some(
-          (opened) => opened.id === tab.id || opened.id === targetId,
-        )
-          ? { openedBy: "task" as const }
+        ...(opened ? { openedBy: "task" as const } : {}),
+        ...(opened?.openedIn ? { openedIn: sessionRef(opened.openedIn) } : {}),
+        ...(worker
+          ? {
+              workedIn:
+                worker.handle === undefined
+                  ? worker
+                  : {
+                      ...worker,
+                      working: isWorkingNow({
+                        chatId,
+                        sessionId: worker.session,
+                      }),
+                    },
+            }
           : {}),
         ...(title ? { title } : {}),
         url: spell(url || BLANK_PAGE_URL),
@@ -148,6 +187,7 @@ async function chatTabsStatus(
       };
     }),
   );
+  return answer?.layout ? { layout: answer.layout, tabs } : { tabs };
 }
 
 /**

@@ -1,4 +1,5 @@
 import { type ChatId } from "../../schemas/chat-id";
+import { type LayoutSnapshot } from "../../schemas/group-layout";
 import { type WindowTabAnswer } from "../../schemas/window-tab";
 import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
 import { resolveChat } from "../record-folders";
@@ -27,6 +28,8 @@ export async function chatPageTabs(
 
 /** The chat's tabs as the window lists them (`chatTabs`). */
 export interface ChatTabs {
+  /** The chat's tab group as the chat reads it, where the window answered with it. */
+  layout?: LayoutSnapshot;
   /** The tabs of the chat's group up on a side while the window shows the group. */
   onScreen: Set<string>;
   pages: ChatPageTab[];
@@ -74,7 +77,9 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
   const workedIn = inSight
     ? own.sides[own.focused]?.tabs.find((tab) => tab.isUp === true)?.id
     : undefined;
+  const layout = answer.read?.layout;
   return {
+    ...(layout ? { layout } : {}),
     onScreen,
     pages,
     standing,

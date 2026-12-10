@@ -525,3 +525,47 @@ describe("a page tab's tooltip", () => {
     );
   });
 });
+
+describe("a tab closed from under the pointer", () => {
+  function Closing() {
+    const [open, setOpen] = useState(["a", "b", "c", "d"]);
+    return (
+      <div style={{ width: 600 }}>
+        <TabStrip
+          onClose={(key) => {
+            setOpen((keys) => keys.filter((each) => each !== key));
+          }}
+          onSelect={() => undefined}
+          selectedKey="a"
+          tabs={open.map((key) => ({ icon: <span />, key, title: key }))}
+        />
+        <div data-testid="away" style={{ height: 40 }} />
+      </div>
+    );
+  }
+  const widthOf = (key: string) => tab(key).getBoundingClientRect().width;
+  const closeOf = (key: string) => {
+    const close = tab(key).querySelector("button");
+    if (!close) {
+      throw new Error(`no close on ${key}`);
+    }
+    return close;
+  };
+
+  it("leaves the others their widths, the next close under the pointer, until the pointer leaves", async () => {
+    await renderInBrowser(<Closing />);
+    const share = widthOf("c");
+    await userEvent.hover(tab("b"));
+    const { left } = closeOf("b").getBoundingClientRect();
+    await userEvent.click(closeOf("b"));
+    await expect
+      .poll(() => document.querySelector('[data-tab-key="b"]'))
+      .toBeNull();
+    expect(widthOf("c")).toBeCloseTo(share, 0);
+    await userEvent.hover(tab("c"));
+    expect(closeOf("c").getBoundingClientRect().left).toBeCloseTo(left, 0);
+
+    await userEvent.hover(page.getByTestId("away"));
+    await expect.poll(() => widthOf("c")).toBeGreaterThan(share + 10);
+  });
+});

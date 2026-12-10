@@ -279,6 +279,10 @@ export function TabStrip({
   // a menu, or anything else that closed it.
   const [seen, setSeen] = useState(movableTabs);
   const [group, setGroup] = useState(groupKey);
+  // Each tab's width when one was closed from under the pointer, held until
+  // the pointer leaves the row or a tab opens, so the next tab's close lands
+  // where the last one was, as Chromium's strip does.
+  const [keptWidths, setKeptWidths] = useState<ReadonlyMap<string, number>>();
   const [measuredLayout, setLayout] = useState(() =>
     stripLayout(0, movableTabs.length, fixedTabs.length),
   );
@@ -301,6 +305,7 @@ export function TabStrip({
     setSeen(movableTabs);
     setArriving([]);
     setClosing([]);
+    setKeptWidths(undefined);
   } else if (isListChanged) {
     const seenKeys = seen.map((tab) => tab.key);
     const opened = movableKeys.filter((key) => !seenKeys.includes(key));
@@ -310,6 +315,7 @@ export function TabStrip({
     setSeen(movableTabs);
     if (opened.length > 0) {
       setArriving((current) => [...current, ...opened]);
+      setKeptWidths(undefined);
     }
     if (closed.length > 0 && !prefersReducedMotion) {
       setClosing((current) => [
@@ -519,12 +525,18 @@ export function TabStrip({
           {...(heldAt?.key === tab.key ? { heldGrab: heldAt.grabX } : {})}
           isSelected={tab.key === selectedKey}
           key={tab.key}
+          keptWidth={keptWidths?.get(tab.key)}
           nextIsSelected={drawnKeys[index + 1] === selectedKey}
           onClose={() => {
             // A tab already on its way out is not closed twice: the
             // second close would keep it collapsing rather than gone.
             if (isClosing) {
               return;
+            }
+            // Its own cross or a middle press, so the pointer is over the
+            // row unless a key pressed the cross.
+            if (!scrolls && !isStill && rowRef.current?.matches(":hover")) {
+              setKeptWidths(tabWidths(areaRef.current));
             }
             onClose(tab.key);
           }}
@@ -562,6 +574,9 @@ export function TabStrip({
   return (
     <div
       className={cn("flex h-10 shrink-0 items-center gap-1 px-2", className)}
+      onPointerLeave={() => {
+        setKeptWidths(undefined);
+      }}
       ref={rowRef}
       style={TAB_MOTION}
     >
@@ -843,6 +858,24 @@ function stripLayout(
   };
 }
 
+/** The width of each tab in a row, in the layout px a style is in, by its key. */
+function tabWidths(area: HTMLElement | null): Map<string, number> {
+  const widths = new Map<string, number>();
+  if (!area) {
+    return widths;
+  }
+  // On-screen px over layout px, which differ by the window's zoom. A tab's
+  // drawn width has fractions of a px that `offsetWidth` rounds away.
+  const zoom = area.getBoundingClientRect().width / (area.offsetWidth || 1);
+  for (const tab of area.querySelectorAll<HTMLElement>("[data-tab-key]")) {
+    const key = tab.dataset.tabKey;
+    if (key !== undefined) {
+      widths.set(key, tab.getBoundingClientRect().width / zoom);
+    }
+  }
+  return widths;
+}
+
 function Tab({
   density,
   heldGrab,
@@ -855,6 +888,7 @@ function Tab({
   isScrolled,
   isSelected,
   isStill,
+  keptWidth,
   nextIsSelected,
   onClose,
   onContextMenu,
@@ -880,6 +914,8 @@ function Tab({
   /** In a row that scrolls: as wide as its name wants, whatever the row's room. */
   isScrolled?: boolean;
   isSelected: boolean;
+  /** The width it had when a tab beside it was closed from under the pointer, which it keeps rather than taking that tab's share. */
+  keptWidth?: number | undefined;
   nextIsSelected: boolean;
   onClose?: () => void;
   onContextMenu?: (event: React.MouseEvent) => void;
@@ -956,8 +992,12 @@ function Tab({
           ? "w-8 max-w-8 min-w-0 shrink-0"
           : "w-40 max-w-[min(10rem,100cqw)] min-w-0 shrink-0"
         : cn(
-            "max-w-60 flex-1",
+            "max-w-60 flex-1 transition-[max-width] duration-(--tab-motion) ease-out motion-reduce:transition-none",
             { compact: "min-w-15", full: "min-w-20", icon: "min-w-8" }[density],
+            keptWidth !== undefined &&
+              (isClosing
+                ? "pane-tab-leaving-kept"
+                : "max-w-(--tab-kept-width)"),
           ),
     density === "icon" ? "justify-center px-1" : "gap-2 px-2.5",
   );
@@ -1157,6 +1197,12 @@ function Tab({
     surface = { ...surface, ...COLLAPSED };
   } else if (isHeld) {
     surface = isSelected ? SELECTED : CARRIED;
+  }
+  if (keptWidth !== undefined) {
+    surface = {
+      ...surface,
+      "--tab-kept-width": `${keptWidth}px`,
+    } as React.CSSProperties;
   }
 
   const handlers = {

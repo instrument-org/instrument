@@ -2169,6 +2169,26 @@ code[data-stream-frame=""] {
   }
 }
 
+/* A tab closed from under the pointer while the tabs beside it keep their
+ * widths (`keptWidth` in `tab-strip.tsx`): it narrows from its own width to
+ * nothing, those after it sliding over. Giving up its share of the row, as a
+ * closing tab otherwise does, would empty it at once, since the tabs beside it
+ * take none of that share. An animation outranks the inline `flex-grow: 0`. */
+.pane-tab-leaving-kept {
+  animation: pane-tab-out-kept var(--tab-motion) ease-out forwards;
+}
+
+@keyframes pane-tab-out-kept {
+  from {
+    flex-grow: 1;
+    max-width: var(--tab-kept-width);
+  }
+  to {
+    flex-grow: 1;
+    max-width: 0;
+  }
+}
+
 /* Semantic component classes. Defined in @layer components so the
  * better-tailwindcss/no-unknown-classes ESLint rule recognizes them
  * automatically via detectComponentClasses — no manual ignore entries needed. */

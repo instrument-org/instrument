@@ -11,6 +11,12 @@
  * about both inboxes without being told their tab ids: it should use the
  * two tabs, not open Gmail again.
  *
+ * The second case is the chat on its own: the only Notion tab is one the
+ * user opened, behind the inbox they are looking at, and they ask about
+ * another page in their Notion, which only the signed-in browser reaches.
+ * With the whole picture in hand the agent may take that idle tab to the
+ * page rather than open a second Notion tab.
+ *
  * The sites are stand-ins on loopback at their real addresses, in one
  * shared Chrome every session reaches (`sharedBrowser`). The teardown
  * writes the pages it had at the end into the records as
@@ -293,5 +299,21 @@ export const TAB_GROUP_PICTURE_EVALS = [
     },
     teardown: recordPages,
     viewing: viewingOf(NOTION_TAB),
+  }),
+  defineEval({
+    assertions: [
+      openedNoTabOn(/notion\.so/, "Opened no second Notion tab"),
+      tabsOn("notion.so", 1, "Ended with one Notion tab"),
+      usedTab(NOTION_TAB, "Worked in the user's Notion tab"),
+      answered(/march 3/i, "Gave the launch date"),
+    ],
+    kind: "chat",
+    layout: layoutOf(WORK_TAB),
+    name: "tab-group-picture-navigates-the-users-tab",
+    prompt: "What launch date does my Q4 roadmap page in Notion give?",
+    sharedBrowser: true,
+    sites: SITES,
+    teardown: recordPages,
+    viewing: viewingOf(WORK_TAB),
   }),
 ];

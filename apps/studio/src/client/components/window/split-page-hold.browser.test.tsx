@@ -125,7 +125,7 @@ it("fills the row with the side that stays once the other has closed through a s
   expect(shortOfRow).toBe(0);
 });
 
-it("opens a web page beside a chat at its width at once, as a drawing of its toolbar, and puts the page up once it lands", async () => {
+it("opens a web page beside a chat at its width at once, with its card drawn from the first frame", async () => {
   await renderAppWindow();
   window.__studioDrive?.goto("/chats/a-chat");
   await settled();
@@ -137,10 +137,9 @@ it("opens a web page beside a chat at its width at once, as a drawing of its too
     throw new TypeError("no chat tab");
   }
   MotionGlobalConfig.skipAnimations = false;
-  /** What the opening side showed while it moved: its widths, the drawing's words, and whether its page was already up. */
+  /** What the opening side showed while it moved: its widths, and whether it was ever an empty card. */
   const seen = {
-    pageWhileMoving: false,
-    standIn: new Set<string>(),
+    empty: false,
     widths: new Set<number>(),
   };
   // The opening side's place, which cuts what it shows until it lands.
@@ -154,12 +153,7 @@ it("opens a web page beside a chat at its width at once, as a drawing of its too
       return;
     }
     seen.widths.add(Math.round(place.getBoundingClientRect().width));
-    const standIn = document.querySelector("[data-toolbar-stand-in]");
-    if (standIn) {
-      seen.standIn.add(standIn.textContent);
-    }
-    seen.pageWhileMoving ||=
-      document.querySelector('[data-group-up] [data-side-page="1"]') !== null;
+    seen.empty ||= place.querySelector("[data-side-empty]") !== null;
   };
   const mutations = new MutationObserver(watch);
   mutations.observe(document.body, {
@@ -188,15 +182,8 @@ it("opens a web page beside a chat at its width at once, as a drawing of its too
       .querySelector("[data-group-up] [data-group-sides] > :last-child")
       ?.getBoundingClientRect().width ?? 0,
   );
-  expect({
-    pageWhileMoving: seen.pageWhileMoving,
-    standIn: [...seen.standIn],
-    standInAfter: document.querySelector("[data-toolbar-stand-in]"),
-    widths: [...seen.widths],
-  }).toEqual({
-    pageWhileMoving: false,
-    standIn: ["example.com"],
-    standInAfter: null,
+  expect({ empty: seen.empty, widths: [...seen.widths] }).toEqual({
+    empty: false,
     widths: [landedWidth],
   });
 });

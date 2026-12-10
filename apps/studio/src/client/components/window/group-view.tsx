@@ -5,13 +5,9 @@ import {
 } from "@/client/atoms/tab-groups";
 import { type WindowTab } from "@/client/atoms/window";
 import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
-import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
-import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ResizeHandle } from "@/client/components/resize-handle";
-import { TOOLBAR_FIELD_CLASSNAME } from "@/client/components/toolbar-control";
 import {
   ActiveTabProvider,
   useIsActiveTab,
@@ -632,11 +628,8 @@ function GroupSides({
       }
     }
     const basis = gap === undefined ? "0px" : `${WINDOW_CARD_GAP}px`;
-    // Where its place is going. A side opening is drawn there on the
-    // click's own frame, as an empty card: what it shows is put up once
-    // it has landed, so nothing heavy holds that frame back. A web page's
-    // card carries a drawing of its toolbar (`PageToolbarStandIn`), so it
-    // reads as the page arriving.
+    // Where its place is going. A side opening is drawn there, with what
+    // it shows, on the click's own frame.
     let to: SidePlace;
     if (each === undefined || each.leaving) {
       to = { flexBasis: "0px", flexGrow: 0 };
@@ -719,13 +712,6 @@ function GroupSides({
       row,
     );
   }, [move]);
-  /** Whether the side with the keyboard is still opening, drawn as an empty card. */
-  const focusedSideIsOpening = drawnSides.some(
-    (each) =>
-      !each.leaving &&
-      each.at === layout.focused &&
-      motionSides.entering.has(each.key),
-  );
   const keepShare = (next: number | undefined) => {
     windowTabs.setGroupOwn(group, { share: next });
   };
@@ -752,12 +738,9 @@ function GroupSides({
       >
         {drawnSides.map((each, index) => {
           const width = widthAt(each.at);
-          // The group's side panel is drawn by the side with the keyboard,
-          // or by the side that stays while that one is still opening as an
-          // empty card, so the panel never stands empty while it opens.
-          const drawsSidePanel =
-            isUp && (layout.focused === each.at) !== focusedSideIsOpening;
-          const { basis, gap, isEntering, isMovingSide, isNeighborMoving, to } =
+          // The group's side panel is drawn by the side with the keyboard.
+          const drawsSidePanel = isUp && layout.focused === each.at;
+          const { basis, gap, isMovingSide, isNeighborMoving, to } =
             placeOf(index);
           // A chat beside a page nobody sized keeps its width in px, which
           // the row lays out from its own width as the window resizes
@@ -793,16 +776,12 @@ function GroupSides({
               opensFrom={each.at === 0 ? "start" : "end"}
               to={to}
             >
-              {each.leaving || each.side === undefined || isEntering ? (
+              {each.leaving || each.side === undefined ? (
                 <div
                   className={cn("h-full shrink-0", WINDOW_CARD)}
                   data-side-empty=""
                   style={{ width }}
-                >
-                  {isEntering && each.side && (
-                    <PageToolbarStandIn side={each.side} />
-                  )}
-                </div>
+                />
               ) : (
                 <SideCard
                   group={group}
@@ -922,48 +901,6 @@ function GroupSides({
   );
 }
 
-/**
- * A drawing of a web page's toolbar in its side's card as the side opens:
- * back, reload and the page's site, where the real row stands once the side
- * has landed (`TabLocationRow`). Nothing in it reads a store or a query, so
- * it costs the click's frame nothing.
- */
-function PageToolbarStandIn({ side }: { side: GroupSide }) {
-  const up = side.tabs.find((tab) => tab.id === side.up);
-  if (up?.kind !== "page") {
-    return null;
-  }
-  const address = up.url ?? up.openedUrl;
-  const site = address === undefined ? "" : (URL.parse(address)?.host ?? "");
-  return (
-    <div
-      aria-hidden
-      className="flex h-10 items-center gap-1.5 border-b border-border px-1.5 text-muted-foreground"
-      data-toolbar-stand-in=""
-    >
-      <div className="flex shrink-0 items-center gap-0.5">
-        <span className="grid size-7 place-items-center opacity-50">
-          <ArrowLeftIcon className="size-4" />
-        </span>
-        <span className="grid size-7 place-items-center">
-          <ArrowClockwiseIcon className="size-4" />
-        </span>
-      </div>
-      <div
-        className={cn(
-          TOOLBAR_FIELD_CLASSNAME,
-          "flex min-w-26 flex-1 items-center gap-2 px-3 text-[13px]",
-        )}
-      >
-        <span className="-ml-1.5 grid size-6 shrink-0 place-items-center text-foreground/60">
-          <SlidersHorizontalIcon className="size-3.5" />
-        </span>
-        <span className="truncate">{site}</span>
-      </div>
-    </div>
-  );
-}
-
 /** A side's card fills its place, one object so the card is handed the same one each time. */
 const SIDE_FILLS_PLACE: CSSProperties = { flex: "1 1 0px" };
 
@@ -1007,10 +944,8 @@ type SidePlace = { flexBasis: string; flexGrow: number };
 /**
  * A side's place in the row, which takes its width at once as the side
  * opens and gives it up at once as it closes, the side beside it taking the
- * rest, as a gutter dragged moves it. The opening side stands as an empty
- * card for the frame it lands in, its page cut to the place
- * (`data-guest-clip`), and its own card comes up once it has. The gap beside
- * it, when it has one, is part of it.
+ * rest, as a gutter dragged moves it, its page cut to the place
+ * (`data-guest-clip`). The gap beside it, when it has one, is part of it.
  */
 function SideMotion({
   chatPlace,
@@ -1039,7 +974,7 @@ function SideMotion({
   to: SidePlace;
 }) {
   // A side opening is drawn where it lands, so no animation ends its move:
-  // it lands the frame after, with its empty card on screen for that one.
+  // it lands the frame after.
   const land = useEffectEvent(onEnd);
   const isOpening = isMoving && from === undefined;
   useEffect(() => {

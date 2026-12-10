@@ -20,6 +20,7 @@ import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
+import { browserTargetOf } from "../../types";
 import { createWindowCommand } from "./window";
 
 const chatId = ChatIdSchema.parse("window-command-chat");
@@ -128,6 +129,26 @@ vi.mock(import("../chat/window-tab"), async (importOriginal) => ({
   ...(await importOriginal()),
   get WINDOW_TAB_TIMEOUT_MS() {
     return windowTimeoutMs;
+  },
+}));
+
+// The tab reuse picks for a page, by its address: none unless a test offers one.
+const reusable = new Map<string, string>();
+vi.mock(import("../chat/tab-reuse"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  tabToReuse: ({ url }) => {
+    const id = reusable.get(url);
+    return Promise.resolve(
+      id === undefined
+        ? undefined
+        : {
+            id,
+            site: "www.zendesk.com",
+            targetId: browserTargetOf(id),
+            title: "Suite plans",
+            url: "https://www.zendesk.com/pricing/",
+          },
+    );
   },
 }));
 
@@ -589,6 +610,7 @@ beforeEach(() => {
   isSideWorkedOn = false;
   unshownTabs.clear();
   workedIn.clear();
+  reusable.clear();
   ownOutOfSight = undefined;
   holders.clear();
   pageUrls = [];
@@ -858,6 +880,51 @@ describe("window show, for something new", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toBe("Opened https://example.com/.\n");
+  });
+});
+
+describe("window show --behind of a site the group has a reusable tab on", () => {
+  const OTHER_PAGE = "https://www.zendesk.com/plans/";
+
+  it("goes there in that tab, saying what it showed and the flag for a tab of its own", async () => {
+    reusable.set(OTHER_PAGE, pageTab);
+
+    const result = await run({}, "show", OTHER_PAGE, "--behind");
+
+    expect(asked[0]?.action).toEqual({
+      kind: "replace",
+      tabId: pageTab,
+      target: { kind: "page", url: OTHER_PAGE },
+    });
+    expect(pinnedList(result.stdout)).toMatchInlineSnapshot(`
+      "Went to https://www.zendesk.com/plans/ in tab <page>, the group's www.zendesk.com tab (it showed "Suite plans"): showing on the right side, beside you. \`--new\` opens a tab of its own.
+      "
+    `);
+  });
+
+  it.each([
+    { args: [OTHER_PAGE, "--behind", "--new"], case: "--new" },
+    { args: [OTHER_PAGE], case: "a page shown without --behind" },
+    {
+      args: [OTHER_PAGE, "https://example.com/", "--behind"],
+      case: "several shown side by side",
+    },
+  ])("opens a tab of its own for $case", async ({ args }) => {
+    reusable.set(OTHER_PAGE, pageTab);
+
+    await run({}, "show", ...args);
+
+    expect(asked.map(({ action }) => action.kind)).not.toContain("replace");
+  });
+
+  it("opens a tab of its own where the window would not change that one", async () => {
+    reusable.set(OTHER_PAGE, pageTab);
+    workedIn.set(pageTab, pageTab);
+
+    const result = await run({}, "show", OTHER_PAGE, "--behind");
+
+    expect(result.exitCode).toBe(0);
+    expect(asked.map(({ action }) => action.kind)).toContain("open");
   });
 });
 

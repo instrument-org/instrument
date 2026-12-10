@@ -14,6 +14,7 @@ import {
 } from "../../../lib/chat/chat-tabs";
 import { liveTabTitles, tabPage } from "../../../lib/chat/tab-page";
 import { closeTabsOverCap } from "../../../lib/chat/tab-cap";
+import { noteTabAskedFor } from "../../../lib/chat/tab-reuse";
 import { getBrowserSessionDir } from "../../../lib/chat-dir-utils";
 import { getChatState } from "../../../lib/chat-record";
 import {
@@ -310,7 +311,8 @@ export function handleTaskCdpClient(
     // Sending it to a page is this session's work in it.
     noteTabCommand({ tabId, targetId }, actor);
     noteBrowserAgentActivity(targetId);
-    await noteOpenedTab(chatId, targetId, sessionId);
+    noteTabAskedFor(tabId, address);
+    await noteOpenedTab(chatId, targetId, sessionId, { reusable: true });
     // One more tab out of sight may put the chat past what it may keep.
     void closeTabsOverCap(chatId).catch(workspaceConfig.captureException);
     return { tabId, targetId, title: "", url: address };
@@ -386,7 +388,7 @@ export function handleTaskCdpClient(
     if (startTab?.tabId === tab.tabId) {
       startTab = undefined;
     }
-    await noteOpenedTab(chatId, tab.targetId, sessionId);
+    await noteOpenedTab(chatId, tab.targetId, sessionId, { reusable: true });
     // One more tab out of sight may put the chat past what it may keep.
     void closeTabsOverCap(chatId).catch(workspaceConfig.captureException);
   };

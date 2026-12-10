@@ -227,3 +227,57 @@ export function listsTab(json: string, tabId: string): boolean {
     parseTabList(json)?.data.tabs.some((tab) => tab.targetId === tabId) ?? false
   );
 }
+
+/** The flag on `tab new` that opens a tab of its own, never going to the group's reusable tab on the site. */
+const NEW_TAB_FLAG = "--new";
+
+/**
+ * A `tab new` invocation as the wrapper reads it: its args with `--new`
+ * taken out, which agent-browser does not know, whether it was there, and
+ * the address it opens where the invocation is that alone (`tab new <url>`,
+ * no other flag), which reuse may go to in a tab already open instead.
+ * Undefined for any other command.
+ */
+export function tabNewOf(
+  args: readonly string[],
+): { args: string[]; fresh: boolean; url?: string } | undefined {
+  const { endOfOptions, subArgs, subcommand } = parseAgentBrowserArgs([
+    ...args,
+  ]);
+  if (subcommand !== "tab" || subArgs[1]?.value !== "new") {
+    return undefined;
+  }
+  const flags = new Set(
+    subArgs
+      .filter((arg) => arg.index < endOfOptions && arg.value === NEW_TAB_FLAG)
+      .map((arg) => arg.index),
+  );
+  const kept = args.filter((_, index) => !flags.has(index));
+  const words = parseAgentBrowserArgs(kept);
+  const url = words.subArgs[2]?.value;
+  const alone =
+    words.globalFlags.length === 0 &&
+    words.subArgs.length === 3 &&
+    url !== undefined &&
+    !url.startsWith("-");
+  return { args: kept, fresh: flags.size > 0, ...(alone ? { url } : {}) };
+}
+
+/**
+ * The line a `tab new <url>` that went to `url` in a tab already open ends
+ * with: which tab, the site and account it was picked for, what it showed,
+ * which is gone from it now, and how to get a tab of its own.
+ */
+export function reusedTabLine({
+  before,
+  id,
+  site,
+  url,
+}: {
+  before: string;
+  id: string;
+  site: string;
+  url: string;
+}): string {
+  return `Went to ${url} in tab ${id}, the group's ${site} tab (it showed ${before}). \`tab new ${NEW_TAB_FLAG} <url>\` opens a tab of its own.\n`;
+}

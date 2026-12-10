@@ -543,6 +543,69 @@ describe("a task's tab", () => {
   });
 });
 
+describe("tab new on a site the group has a reusable tab on", () => {
+  /** Runs `args` for the task, agent-browser holding the one reusable tab at https://example.com/: what it ran and printed. */
+  async function tabNew(args: string[]) {
+    const tabId = StoreId.newTabId();
+    const page = browserTargetOf(tabId);
+    live.add(page);
+    await setChatState(chatDir(CHAT_ID), {
+      openedTabs: [{ id: page, reusable: true }],
+    });
+    await answerAgentBrowser((given) =>
+      given.includes("list")
+        ? {
+            exitCode: 0,
+            stderr: "",
+            stdout: JSON.stringify({
+              data: { tabs: [{ active: true, tabId: "t1", targetId: tabId }] },
+              success: true,
+            }),
+          }
+        : { exitCode: 0, stderr: "", stdout: "✓ Example\n" },
+    );
+    const result = await createAgentBrowserCommand({
+      chatId: CHAT_ID,
+      layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
+      sessionId: TASK_SESSION,
+    }).execute(args, ctx);
+    const ran = (await agentBrowserRuns()).map(({ args: given }) =>
+      given.slice(given.indexOf(TASK_SESSION) + 1).join(" "),
+    );
+    return { ran, result, tabId };
+  }
+
+  it("goes there in that tab, as `tab <id>` then `open <url>` would, and says so", async () => {
+    const { ran, result, tabId } = await tabNew([
+      "tab",
+      "new",
+      "https://example.com/b",
+    ]);
+
+    expect(ran.slice(0, 3)).toEqual([
+      "tab list --json",
+      "tab t1",
+      "open https://example.com/b",
+    ]);
+    expect(result.stdout.replaceAll(tabId, "<tab>")).toMatchInlineSnapshot(`
+      "✓ Example
+      Went to https://example.com/b in tab <tab>, the group's example.com tab (it showed "Example"). \`tab new --new <url>\` opens a tab of its own.
+      "
+    `);
+  });
+
+  it("opens a tab of its own with --new, which agent-browser is never given", async () => {
+    const { ran } = await tabNew([
+      "tab",
+      "new",
+      "--new",
+      "https://example.com/b",
+    ]);
+
+    expect(ran[0]).toBe("tab new https://example.com/b");
+  });
+});
+
 describe("a page behind the chat", () => {
   /** The tabs the window is asked to bring across, answering each. */
   function bringsAcross() {

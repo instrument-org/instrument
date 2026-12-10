@@ -5,6 +5,7 @@ import {
   listsTab,
   newTabLine,
   onlyTabToClose,
+  tabNewOf,
   tabOutputOf,
   windowTabIdArgIndex,
   withTabIds,
@@ -167,5 +168,29 @@ describe("listsTab", () => {
     ["tab_01M5Q2CY3JB5G7KJVE1QA1HK0B", "not json", false],
   ])("finds %s in the list %s: %s", (id, json, listed) => {
     expect(listsTab(json, id)).toBe(listed);
+  });
+});
+
+describe("tabNewOf", () => {
+  it("takes --new out, which agent-browser does not know, and says it was there", () => {
+    expect(tabNewOf(["tab", "new", "--new", "https://example.com/"])).toEqual({
+      args: ["tab", "new", "https://example.com/"],
+      fresh: true,
+      url: "https://example.com/",
+    });
+  });
+
+  it.each([
+    {
+      args: ["tab", "new", "https://example.com/"],
+      url: "https://example.com/",
+    },
+    { args: ["--json", "tab", "new", "https://example.com/"], url: undefined },
+  ])("offers $url to reuse from $args", ({ args, url }) => {
+    expect(tabNewOf(args)?.url).toBe(url);
+  });
+
+  it("reads no other command", () => {
+    expect(tabNewOf(["open", "--new", "https://example.com/"])).toBeUndefined();
   });
 });

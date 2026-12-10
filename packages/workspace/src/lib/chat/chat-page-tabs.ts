@@ -32,6 +32,8 @@ export interface ChatTabs {
   pages: ChatPageTab[];
   /** Every tab of the chat's group, a tab on a file no page draws among them. */
   standing: Set<string>;
+  /** The tab up on the side with the keyboard while the chat's group is on screen: the one the person is working in. */
+  workedIn?: string;
 }
 
 /**
@@ -67,7 +69,17 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
       onScreen.add(tab.id);
     }
   }
-  return { onScreen, pages, standing };
+  const inSight =
+    own !== undefined && own.isShown !== false && own.outOfSight === undefined;
+  const workedIn = inSight
+    ? own.sides[own.focused]?.tabs.find((tab) => tab.isUp === true)?.id
+    : undefined;
+  return {
+    onScreen,
+    pages,
+    standing,
+    ...(workedIn === undefined ? {} : { workedIn }),
+  };
 }
 
 /**

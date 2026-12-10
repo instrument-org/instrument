@@ -123,6 +123,8 @@ import {
   jsonWithTabIds,
   newTabLine,
   onlyTabToClose,
+  reusedTabLine,
+  tabNewOf,
   opensNewTab,
   tabClosedOutput,
   tabLetGoOutput,
@@ -137,6 +139,7 @@ import { recordProgramStart } from "./command-runs";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 import { openOwnWorkFileToWrite, readOwnWorkFile, workDir } from "../work-dir";
 import { pageDownloadsNote } from "../chat/page-downloads";
+import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
 import { pageRefusedPickersNote } from "../chat/page-pickers";
 import { shellPath } from "../shell-path";
 
@@ -435,6 +438,8 @@ const WORKSPACE_HELP_MANAGED = dedent`
 
   Common commands:
     open <url>                  Navigate to a URL
+    tab new [--new] <url>       Go there in the group's free tab on its site
+                                and account, or a new one; --new always opens one
     read [url]                  Read active page text or fetch a URL
     snapshot -i [--urls]        Get interactive refs, optionally with link URLs
     click @ref                  Click an element, scrolling into view first
@@ -1146,7 +1151,10 @@ export function createAgentBrowserCommand({
   role?: Role;
   sessionId: StoreId.Session;
 }) {
-  return defineCommand(AGENT_BROWSER_COMMAND.name, async (args, ctx) => {
+  return defineCommand(AGENT_BROWSER_COMMAND.name, async (givenArgs, ctx) => {
+    // `tab new --new` is the wrapper's, which agent-browser does not know.
+    const tabNew = tabNewOf(givenArgs);
+    const args = tabNew?.args ?? givenArgs;
     const workspaceConfig = getWorkspaceConfig();
     const serverPort = getWorkspaceServerPort();
 
@@ -1213,7 +1221,7 @@ export function createAgentBrowserCommand({
       };
     }
     const cappedWait = uncappedWait(bridgedArgs.args);
-    const resolvedArgs = capWait(bridgedArgs.args, cappedWait);
+    let resolvedArgs = capWait(bridgedArgs.args, cappedWait);
 
     // The home folder is read-only to native commands. Most agent-browser writes are
     // already redirected via dedicated env vars (socket dir, screenshot dir,
@@ -1374,6 +1382,69 @@ export function createAgentBrowserCommand({
         stderr: answer.stderr,
         stdout: `${answer.stdout}${news ?? ""}`,
       };
+    }
+    // `tab new <url>` goes to the group's reusable tab on the address's site
+    // and account where one is free (`tab-reuse.ts`), as `tab <id>` and
+    // then `open <url>` would; one that can't be switched to leaves it to
+    // open a tab as asked.
+    const reuseUrl =
+      drivesChatTabs && tabNew?.fresh !== true
+        ? tabNewOf(resolvedArgs)?.url
+        : undefined;
+    const reused =
+      reuseUrl === undefined
+        ? undefined
+        : await tabToReuse({ chatId, sessionId, url: reuseUrl }).catch(
+            (error: unknown) => {
+              workspaceConfig.captureException(error);
+              return undefined;
+            },
+          );
+    let wentTo: string | undefined;
+    if (reused !== undefined && reuseUrl !== undefined) {
+      const listTabs = () =>
+        runAgentBrowser({
+          ...spawnOptions,
+          args: [...connectionArgs, "tab", "list", "--json"],
+          cancelSignal: ctx.signal,
+          input: undefined,
+        });
+      let listed = await listTabs();
+      if (
+        listed.exitCode === 0 &&
+        !listsTab(listed.stdout, reused.id) &&
+        (await announceChatTab({ chatId, sessionId }, reused.id))
+      ) {
+        listed = await listTabs();
+      }
+      const switched =
+        listed.exitCode === 0 && listsTab(listed.stdout, reused.id)
+          ? await runAgentBrowser({
+              ...spawnOptions,
+              args: [
+                ...connectionArgs,
+                ...withTabLabel(["tab", reused.id], 1, listed.stdout),
+              ],
+              cancelSignal: ctx.signal,
+              input: undefined,
+            })
+          : undefined;
+      if (switched?.exitCode === 0) {
+        const openArgs = ["open", reuseUrl];
+        commandArgs.splice(
+          connectionArgs.length,
+          resolvedArgs.length,
+          ...openArgs,
+        );
+        resolvedArgs = openArgs;
+        noteTabAskedFor(reused.id, reuseUrl);
+        wentTo = reusedTabLine({
+          before: shownBefore(reused),
+          id: reused.id,
+          site: reused.site,
+          url: reuseUrl,
+        });
+      }
     }
     // A tab named by the window's id, which `tab <id>` and `tab close <id>`
     // take only as agent-browser's own label for it.
@@ -1771,6 +1842,10 @@ export function createAgentBrowserCommand({
           chatId,
         });
       }
+    }
+
+    if (wentTo !== undefined) {
+      stdout = `${stdout}${stdout === "" || stdout.endsWith("\n") ? "" : "\n"}${wentTo}`;
     }
 
     // agent-browser names the tab it closed by its own label, and its

@@ -29,6 +29,15 @@ const OpenedTabSchema = z.object({
    * it from then on; an agent or the person still may.
    */
   usedByPerson: z.literal(true).optional(),
+  /**
+   * Opened for an agent's own browsing (`agent-browser tab new`, a page it
+   * made that went somewhere, `instrument window show --behind` of one
+   * address), not put in front of the person: a later `tab new` or
+   * `show --behind` on its site and account may go there in it instead of
+   * opening another (`tab-reuse.ts`). Absent on a popup's tab and on entries
+   * earlier builds wrote, which reuse leaves alone.
+   */
+  reusable: z.literal(true).optional(),
 });
 
 export type OpenedTab = z.output<typeof OpenedTabSchema>;

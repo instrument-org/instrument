@@ -11,6 +11,11 @@ import { describe, expect, it } from "vitest";
 
 import { ActivityRowView, FoldedActivityView, RowLine } from "./activity-row";
 
+/** Finds a line by its whole text, however many elements its words are in. */
+const wholeLine = (text: string) => (_: string, element: Element | null) =>
+  element?.textContent === text &&
+  ![...element.children].some((child) => child.textContent === text);
+
 // jsdom runs no animation and never delivers `animationend` to React, so what
 // it sees is the sweep's class going on for a changed label.
 describe("RowLine", () => {
@@ -139,7 +144,7 @@ describe("ActivityRowView", () => {
           row={activity([writing], title)}
         />,
       );
-      expect(screen.getByText(detail)).toBeTruthy();
+      expect(screen.getByText(wholeLine(detail))).toBeTruthy();
     },
   );
 
@@ -155,8 +160,26 @@ describe("ActivityRowView", () => {
         )}
       />,
     );
-    expect(screen.getByText(SUMMARIZING_LINE)).toBeTruthy();
-    expect(screen.queryByText("Opening the plan sheet")).toBeNull();
+    expect(screen.getByText(wholeLine(SUMMARIZING_LINE))).toBeTruthy();
+    expect(screen.queryByText(wholeLine("Opening the plan sheet"))).toBeNull();
+  });
+
+  it("fades in only the words added to the line under it, and a new line whole", () => {
+    const working = (explanation: string) => (
+      <ActivityRowView
+        chatId={chatId}
+        isLive
+        row={activity([call(explanation)], "Reading your plan sheet")}
+      />
+    );
+    const { rerender } = renderWithProviders(working("Opening the"));
+    const first = screen.getByText("Opening");
+
+    rerender(working("Opening the plan sheet"));
+    expect(screen.getByText("Opening")).toBe(first);
+
+    rerender(working("Opening the budget"));
+    expect(screen.getByText("Opening")).not.toBe(first);
   });
 });
 

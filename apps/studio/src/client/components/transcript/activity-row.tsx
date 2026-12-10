@@ -383,7 +383,9 @@ export function ActivityRowView({
             exit={{ height: 0, opacity: 0 }}
             transition={isReduced ? { duration: 0 } : FOLD_TRANSITION}
           >
-            {liveDetail(label, current, lastStep, isSummarizing)}
+            <ArrivingWords
+              text={liveDetail(label, current, lastStep, isSummarizing)}
+            />
           </motion.span>
         )}
       </AnimatePresence>
@@ -504,6 +506,35 @@ function liveDetail(
     return said === undefined ? counted : `${said} · ${counted}`;
   }
   return said ?? (isRunning ? "Working" : "Thinking");
+}
+
+/**
+ * A line of words that fade in as a reply's do (`stream-word-in`): words
+ * added to the end fade in alone, and different words fade in whole. A word
+ * already shown keeps its place, so it never fades again.
+ */
+function ArrivingWords({ text }: { text: string }) {
+  const [shownText, setShownText] = useState(text);
+  const [lineKey, setLineKey] = useState(0);
+  if (text !== shownText) {
+    setShownText(text);
+    if (!text.startsWith(shownText)) {
+      setLineKey(lineKey + 1);
+    }
+  }
+  return (
+    <span key={lineKey}>
+      {text.split(/(?<=\s)/).map((word, index) => (
+        <span
+          data-stream-word=""
+          // Its place in the line, so a word that grows keeps its element.
+          key={index}
+        >
+          {word}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function StepRow({

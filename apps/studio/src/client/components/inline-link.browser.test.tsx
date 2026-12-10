@@ -32,6 +32,8 @@ vi.mock("./window/apps-by-slug", () => ({
           site: "https://figma.com",
         },
       ],
+      // No icon and no site, so it is drawn as its initial.
+      ["keynote", { name: "Keynote" }],
     ]),
 }));
 
@@ -229,6 +231,33 @@ describe("An inline link in a browser", () => {
     expect([marginTop, marginBottom]).toEqual(["0px", "0px"]);
     // Its laid-out box: the drawn one is scaled to the mark's ink.
     expect(icon.offsetHeight).toBe(12);
+  });
+
+  // An app drawn as its initial carries a line of text in its slot, which a
+  // slot on its content's baseline lowered below an image's.
+  it("sits an app's initial where an app's icon sits in its chip", async () => {
+    await renderMessage(
+      "Use [Figma](instrument://app/figma) and [Keynote](instrument://app/keynote) here.",
+    );
+
+    const image = document.querySelector("img[alt=Figma]");
+    const initial = document.querySelector("[role=img][aria-label=Keynote]");
+    if (!image || !initial) {
+      throw new Error("an app chip rendered without its mark");
+    }
+    // The slot's own box, since the drawn image is moved to its ink.
+    const slotTop = (mark: Element) => {
+      const slot = mark.closest(".inline-flex");
+      const chip = chips().find((each) => each.contains(mark));
+      if (!slot || !chip) {
+        throw new Error("a mark sat outside a chip's slot");
+      }
+      return (
+        slot.getBoundingClientRect().top - chip.getBoundingClientRect().top
+      );
+    };
+
+    expect(slotTop(initial)).toBe(slotTop(image));
   });
 
   // A page is a page whether its label is a sentence or the URL itself, and

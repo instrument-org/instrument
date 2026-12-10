@@ -117,9 +117,12 @@ export const INLINE_CHIP_CLASS_NAME = [
  * first word by {@link ChipBody}, so a line never ends on a chip's icon alone.
  * Out of prose, whose margin of over an em on every image would push an
  * app's mark out of the slot and leave the chip blank in a reply.
+ * Layout containment keeps the slot's baseline at its bottom edge whatever it
+ * holds, so a mark drawn as a letter (an app's initial) sits where an image
+ * does rather than on the letter's own baseline.
  */
 export const INLINE_CHIP_ICON_SLOT_CLASS_NAME =
-  "not-prose mr-1 inline-flex size-3 items-center justify-center align-[-1px]";
+  "not-prose mr-1 inline-flex size-3 items-center justify-center align-[-1px] [contain:layout]";
 
 /** The icon that leads a chip, sized to what the chip's height leaves it. */
 export const INLINE_CHIP_ICON_CLASS_NAME =

@@ -67,7 +67,7 @@ function DropdownMenuContent({
           // frame after the press and gone on the frame after a pick. A long
           // menu fades through `MenuScrollArea`, since a mask here would fade
           // the menu's own surface.
-          "z-50 max-h-[calc(var(--radix-dropdown-menu-content-available-height)/var(--content-zoom))] min-w-32 overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
+          "z-(--layer-menu) max-h-[calc(var(--radix-dropdown-menu-content-available-height)/var(--content-zoom))] min-w-32 overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
           className,
         )}
         collisionPadding={chromeCollisionPadding}
@@ -233,7 +233,7 @@ function DropdownMenuSubContent({
     <DropdownMenuPrimitive.Portal container={container}>
       <DropdownMenuPrimitive.SubContent
         className={cn(
-          "z-50 min-w-32 overflow-hidden rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm",
+          "z-(--layer-menu) min-w-32 overflow-hidden rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm",
           className,
         )}
         collisionPadding={chromeCollisionPadding}

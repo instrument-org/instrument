@@ -8,6 +8,7 @@ import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { toast } from "@/client/lib/toast";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
+import { WINDOW_LAYERS } from "@/client/lib/window-layers";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { CheckIcon } from "@phosphor-icons/react/Check";
@@ -375,7 +376,7 @@ async function foldIntoChip(
     position: "fixed",
     top: `${from.top}px`,
     width: `${from.width}px`,
-    zIndex: "50",
+    zIndex: String(WINDOW_LAYERS.menu),
   });
   document.body.append(flier);
   const x = target.left + target.width / 2 - (from.left + from.width / 2);

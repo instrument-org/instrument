@@ -100,7 +100,7 @@ export function DragLayer({
     <div
       aria-hidden
       // oxlint-disable-next-line studio/float-outside-tab -- drawn once per window in the window's frame (`WindowShell`), never inside a tab
-      className="pointer-events-none fixed inset-0 z-[60] overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-(--layer-drag) overflow-hidden"
       data-drag-layer=""
     >
       {shown && (

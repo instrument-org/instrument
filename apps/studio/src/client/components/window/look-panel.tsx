@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { useGuest } from "@/client/hooks/use-browser-targets";
+import { WINDOW_LAYERS } from "@/client/lib/window-layers";
 import { getGuestElement, onPageEdge } from "@/client/lib/browser-pool";
 import { fileUrlOf } from "@/client/lib/file-url";
 import { pageOfPress } from "@/client/lib/page-keyboard";
@@ -45,13 +46,6 @@ import {
 
 /** The group a page looked at is kept under while the panel is up, off every strip. */
 const QUICK_LOOK_GROUP = `${HOSTED_PAGE_GROUP_PREFIX}quick-look`;
-
-/**
- * The window layer a looked-at page's guest is shown on: over the panel
- * (`z-45`), which is itself over the floating chats and drafts (`z-40`), and
- * under every menu and popover (`z-50`).
- */
-const LOOK_GUEST_LAYER = 46;
 
 /**
  * The panel itself: a file in its viewer (a page's file drawn live as the
@@ -104,7 +98,7 @@ export function LookPanel({
       chrome: false,
       insideOverlay: true,
       isActive: true,
-      layer: LOOK_GUEST_LAYER,
+      layer: WINDOW_LAYERS.lookPage,
     },
   });
 
@@ -213,15 +207,14 @@ export function LookPanel({
       open={open}
     >
       <DialogContent
-        // Over the floating chats and drafts (`z-40`), which otherwise win
-        // the tie from later in the window, and under the menus (`z-50`),
-        // with the page's guest a layer over the panel.
+        // Over the window's floats and under the menus, with the page's
+        // guest a layer over the panel (`WINDOW_LAYERS`).
         // Grown out of the file's place by `flyFrom`, and only faded with
         // none to grow from or for a page: a page is drawn over the panel's
         // box where it is measured, and a box still growing would put the
         // page where the panel is not yet.
         className={cn(
-          "z-45 gap-0 p-0 ease-[cubic-bezier(0.2,0.8,0.2,1)] outline-none [--guest-bottom-radius:var(--radius-3xl)] data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100",
+          "z-(--layer-look) gap-0 p-0 ease-[cubic-bezier(0.2,0.8,0.2,1)] outline-none [--guest-bottom-radius:var(--radius-3xl)] data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100",
           // A folder's card and a part of a message are as tall as what they
           // say, and a part too long for the panel scrolls under its title.
           folder ? null : part ? "flex flex-col" : "h-full",
@@ -305,7 +298,7 @@ export function LookPanel({
             event.currentTarget.focus();
           }
         }}
-        overlayClassName="z-45"
+        overlayClassName="z-(--layer-look)"
         // The viewer's own head closes it, beside the file's actions.
         showCloseButton={false}
       >

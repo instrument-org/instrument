@@ -59,7 +59,7 @@ function PopoverContent({
         className={cn(
           // It carries no enter or exit animation: a popover is there on the
           // frame after the press and gone on the frame it closes.
-          "z-50 w-72 overflow-hidden rounded-xl bg-popover p-4 text-popover-foreground shadow-float-sm outline-hidden",
+          "z-(--layer-menu) w-72 overflow-hidden rounded-xl bg-popover p-4 text-popover-foreground shadow-float-sm outline-hidden",
           className,
         )}
         collisionPadding={chromeCollisionPadding}

@@ -229,7 +229,7 @@ export function PageDialogOver({
         isVisible &&
         createPortal(
           <div
-            className="fixed z-20"
+            className="fixed z-(--layer-page-dialog)"
             style={{
               height: box.height,
               left: box.left,

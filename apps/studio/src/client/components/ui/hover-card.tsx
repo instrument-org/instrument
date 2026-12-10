@@ -30,7 +30,7 @@ function HoverCardContent({
       <HoverCardPrimitive.Content
         align={align}
         className={cn(
-          "z-50 w-64 rounded-xl bg-popover p-4 text-popover-foreground shadow-float-md outline-hidden",
+          "z-(--layer-menu) w-64 rounded-xl bg-popover p-4 text-popover-foreground shadow-float-md outline-hidden",
           className,
         )}
         collisionPadding={chromeCollisionPadding}

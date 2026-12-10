@@ -122,7 +122,7 @@ function ContextMenuContent({
           // against this content's self-applied CSS `zoom` (see select.tsx).
           // It carries no enter or exit animation: a menu is there on the
           // frame after the press and gone on the frame after a pick.
-          "z-50 max-h-[calc(var(--radix-context-menu-content-available-height)/var(--content-zoom))] min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
+          "z-(--layer-menu) max-h-[calc(var(--radix-context-menu-content-available-height)/var(--content-zoom))] min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
           className,
         )}
         collisionPadding={chromeCollisionPadding}
@@ -284,7 +284,7 @@ function ContextMenuSubContent({
     <ContextMenuPrimitive.Portal container={container}>
       <ContextMenuPrimitive.SubContent
         className={cn(
-          "z-50 min-w-[8rem] overflow-hidden rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm",
+          "z-(--layer-menu) min-w-[8rem] overflow-hidden rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm",
           className,
         )}
         collisionPadding={chromeCollisionPadding}

@@ -61,7 +61,7 @@ function TooltipContent({
         className={cn(
           isHoverable &&
             "pointer-events-auto data-[state=closed]:pointer-events-none",
-          "z-50 w-fit rounded-md bg-popover px-3 py-1.5 text-xs text-pretty text-popover-foreground shadow-float-md",
+          "z-(--layer-menu) w-fit rounded-md bg-popover px-3 py-1.5 text-xs text-pretty text-popover-foreground shadow-float-md",
           className,
         )}
         collisionPadding={chromeCollisionPadding}

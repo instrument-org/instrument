@@ -61,7 +61,7 @@ export function CoachRing({ box }: { box: Box }) {
   return createPortal(
     <div
       aria-hidden
-      className="pointer-events-none fixed z-40 rounded-xl border-2 border-brand-500 shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-brand-500)_12%,transparent)]"
+      className="pointer-events-none fixed z-(--layer-float) rounded-xl border-2 border-brand-500 shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-brand-500)_12%,transparent)]"
       data-coach-ring=""
       style={{
         height: box.height + RING_GAP * 2,

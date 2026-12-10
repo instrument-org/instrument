@@ -37,6 +37,7 @@ import {
   browserPartition,
 } from "@/shared/browser";
 import { type GuestState, type GuestStateMessage } from "@/shared/guest-state";
+import { WINDOW_LAYERS } from "@/client/lib/window-layers";
 import { ladderZoomAtMost } from "@/shared/zoom";
 import {
   AGENT_PAGE_LAYOUT_WIDTH,
@@ -868,11 +869,11 @@ export function showOverSlot(
   bounds: Bounds,
   owner: symbol,
   renderedSize?: null | { height: number; width: number },
-  // Where the shown guest stands among the window's own layers. Zero by
-  // default, which puts it over the page's ordinary content and under every
-  // floating layer; a host that itself floats (a draft window) names a layer
+  // Where the shown guest stands among the window's own layers (`WINDOW_LAYERS`).
+  // The page layer by default, over the window's ordinary content and under every
+  // floating layer; a host that itself floats (Quick Look) names a layer
   // above its own, since a guest under an opaque host is a page nobody sees.
-  layer = 0,
+  layer: number = WINDOW_LAYERS.page,
   // The radius of the host's bottom corners, which the guest is clipped to so
   // it does not stand square past a rounder frame or round inside a square one:
   // one length for both, or two, the bottom left's and then the bottom right's.
@@ -1162,7 +1163,7 @@ function applyPaintHost(pooled: PooledWebview) {
     visibility: pooled.asleep ? "hidden" : "visible",
     width: `${width}px`,
     willChange: "transform",
-    zIndex: "2147483647",
+    zIndex: String(WINDOW_LAYERS.parked),
   } satisfies Partial<CSSStyleDeclaration>);
 
   Object.assign(webview.style, {
@@ -1734,8 +1735,8 @@ function placeGuest(targetId: BrowserTargetId) {
   paintOwners.set(targetId, owner);
   pooled.webview.setAttribute(PAGE_ON_SCREEN, "");
   pooled.lastVisibleBounds = bounds;
-  pooled.shownAbovePane = layer > 0;
-  if (layer === 0) {
+  pooled.shownAbovePane = layer > WINDOW_LAYERS.page;
+  if (layer === WINDOW_LAYERS.page) {
     notePaneSize(targetId, { height: bounds.height, width: bounds.width });
   }
   if (layoutWidth !== undefined && !shownOnce.has(targetId)) {
@@ -2029,7 +2030,7 @@ export function canShowInPlaceOf(
   const claim = shownClaim(leaving);
   return (
     claim !== undefined &&
-    claim.layer === 0 &&
+    claim.layer === WINDOW_LAYERS.page &&
     (claim.clip === undefined || clipInset(claim.bounds, claim.clip) === "") &&
     !claim.renderedSize
   );

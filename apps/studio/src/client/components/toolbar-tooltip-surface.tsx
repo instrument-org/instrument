@@ -395,7 +395,7 @@ function SharedTooltipSurface({ shown }: { shown: Shown }) {
     !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return createPortal(
     <div
-      className="pointer-events-none fixed top-0 left-0 z-50"
+      className="pointer-events-none fixed top-0 left-0 z-(--layer-menu)"
       style={{
         transform: place
           ? `translate(${place.x}px, ${place.y}px)`

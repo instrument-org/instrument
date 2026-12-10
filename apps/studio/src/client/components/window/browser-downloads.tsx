@@ -385,7 +385,7 @@ function useDownloadFlight({
         x: [from.x - ICON / 2, to.x - ICON / 2],
         y: [from.y - ICON / 2, to.y - ICON / 2],
       }}
-      className="pointer-events-none fixed top-0 left-0 z-50 drop-shadow-md"
+      className="pointer-events-none fixed top-0 left-0 z-(--layer-menu) drop-shadow-md"
       key={flight.id}
       onAnimationComplete={() => {
         setFlight(null);

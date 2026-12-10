@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   copyFileSync,
   mkdirSync,
   mkdtempSync,
@@ -150,6 +151,18 @@ describe.skipIf(process.platform === "win32")("pathsNamedIn", () => {
         `Could not read file: ${file}\nError: EPERM, open '${file}'\n  path=${file}.\nnot here: ${dir}/missing\n`,
       ),
     ).toEqual([{ operation: "file-read-data", path: file }]);
+  });
+
+  it("takes a program file only from a line that says it was refused", () => {
+    const program = path.join(dir, "run");
+    writeFileSync(program, "");
+    chmodSync(program, 0o755);
+    expect(pathsNamedIn(`Error: Command failed: ${program} a.js\n`)).toEqual(
+      [],
+    );
+    expect(pathsNamedIn(`sh: ${program}: Operation not permitted\n`)).toEqual([
+      { operation: "file-read-data", path: program },
+    ]);
   });
 });
 

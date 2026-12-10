@@ -56,19 +56,30 @@ export function seatbeltRefusalNotes(
  */
 const NAMED_PATH = /(?<=^|[\s'"`(=[])\/[^\s'"`()[\]]+/gm;
 
+/** Words a line refusing a path has, as the system and Node spell them. */
+const REFUSED_LINE = /not permitted|permission denied|EPERM|EACCES/i;
+
 /**
  * The files and folders a failed program's output names, as refusals to
  * check against the rules. The system log can drop the sandbox's reports
  * when it is busy, and a program that names what it could not open ("Could
  * not read file: <path>") still gets its note. Only paths on disk, and each
- * one as a read.
+ * one as a read. A program file is named that way only on a line saying it
+ * was refused: elsewhere it is a program that ran, as in Node's
+ * `Command failed: <node> a.js`.
  */
 export function pathsNamedIn(output: string): SeatbeltRefusal[] {
   const named = new Set<string>();
-  for (const [match] of output.matchAll(NAMED_PATH)) {
-    const trimmed = match.replace(/[.,;:]+$/, "");
-    if (trimmed.length > 1 && exists(trimmed)) {
-      named.add(trimmed);
+  for (const line of output.split("\n")) {
+    for (const [match] of line.matchAll(NAMED_PATH)) {
+      const trimmed = match.replace(/[.,;:]+$/, "");
+      if (
+        trimmed.length > 1 &&
+        exists(trimmed) &&
+        (!isProgramFile(trimmed) || REFUSED_LINE.test(line))
+      ) {
+        named.add(trimmed);
+      }
     }
   }
   return [...named].map((hostPath) => ({
@@ -81,6 +92,15 @@ function exists(hostPath: string): boolean {
   try {
     statSync(hostPath);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+function isProgramFile(hostPath: string): boolean {
+  try {
+    const stats = statSync(hostPath);
+    return stats.isFile() && (stats.mode & 0o111) !== 0;
   } catch {
     return false;
   }

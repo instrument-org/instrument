@@ -1210,6 +1210,7 @@ export async function createLocalBashEnv({
     // call, so what a program it runs changes there is seen: a program writes
     // to the disk directly, where the shell's own commands are recorded as
     // they write (`setup-changes.ts`).
+    const setupSince = Date.now();
     const setupBefore = await snapshotSetup(projects.folders);
     const startedAt = new Date();
     // What Seatbelt refuses a native program is reported to the system log,
@@ -1236,7 +1237,11 @@ export async function createLocalBashEnv({
       throw error;
     } finally {
       programRefusals?.close();
-      await recordProgramSetupChanges(setupBefore, projects.folders);
+      await recordProgramSetupChanges(
+        setupBefore,
+        setupSince,
+        projects.folders,
+      );
     }
     // A program's refusals are told only when the call failed: a successful
     // one got past them on its own, as a program does looking for optional
@@ -1292,11 +1297,13 @@ export async function createLocalBashEnv({
  * before the call, recorded for the turn that ran it. Only when a program ran:
  * the shell's own commands are recorded as they write, and a call that ran
  * none credits the turn with nothing it did not record. A change that landed
- * while the program ran is the program's as far as anyone can tell, so one
- * another chat made in the same moment is told to both chats.
+ * while the program ran is the program's as far as anyone can tell, unless
+ * another chat's turn wrote it itself since `since` (`recordSetupTouch`); one
+ * another chat's program made in the same moment is told to both chats.
  */
 async function recordProgramSetupChanges(
   before: SetupSnapshot,
+  since: number,
   projectFolders: ReadonlyMap<string, string>,
 ) {
   const runs = currentCommandRuns()?.rows();
@@ -1310,6 +1317,6 @@ async function recordProgramSetupChanges(
     before,
     await snapshotSetup(projectFolders),
   )) {
-    recordSetupTouch(touch);
+    recordSetupTouch({ ...touch, seenSince: since });
   }
 }

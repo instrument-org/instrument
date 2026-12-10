@@ -79,6 +79,12 @@ export interface SetupTouch {
   existedBefore: boolean;
   kind: SetupKind;
   name: string;
+  /**
+   * For a change seen by comparing the setup folders before and after a
+   * program ran, rather than written by the turn: when the picture from
+   * before was taken, in milliseconds since the epoch.
+   */
+  seenSince?: number;
 }
 
 type ProjectFieldChange = SessionMessageDataPart.ProjectFieldChange;
@@ -122,6 +128,13 @@ interface TurnTracker {
 const TURNS = new Map<string, TurnTracker>();
 
 /**
+ * The last turn to write each item of the setup itself, and when, by
+ * `kind:name`, so a change a program's turn only saw can be left to the turn
+ * that wrote it.
+ */
+const LAST_WRITES = new Map<string, { at: number; turnId: TurnId }>();
+
+/**
  * Set in the bash worker, which has no turns of its own: each touch goes to
  * the main thread, where the turn that ran the command records it.
  */
@@ -146,7 +159,8 @@ export function beginSetupChangeTracking(turn: TurnKey): void {
  * through the agent's own shell or file tools, one of our commands, or what a
  * program the turn ran was seen to change (`setup-snapshot.ts`). A change the
  * person or another chat made is not recorded, unless it landed while this
- * turn's program ran, when it cannot be told apart.
+ * turn's program ran, when it cannot be told apart. The one exception is a
+ * change another turn wrote itself in that time, which is that turn's alone.
  */
 export function recordSetupTouch(touch: SetupTouch): void {
   if (forwardTouch) {
@@ -154,9 +168,21 @@ export function recordSetupTouch(touch: SetupTouch): void {
     return;
   }
   const tracker = trackerForCurrentTurn();
+  if (!tracker) {
+    return;
+  }
   const key = `${touch.kind}:${touch.name}`;
-  if (tracker && !tracker.touched.has(key)) {
-    tracker.touched.set(key, touch);
+  const { seenSince, ...written } = touch;
+  if (seenSince === undefined) {
+    LAST_WRITES.set(key, { at: Date.now(), turnId: tracker.turnId });
+  } else {
+    const last = LAST_WRITES.get(key);
+    if (last && last.turnId !== tracker.turnId && last.at >= seenSince) {
+      return;
+    }
+  }
+  if (!tracker.touched.has(key)) {
+    tracker.touched.set(key, written);
   }
 }
 

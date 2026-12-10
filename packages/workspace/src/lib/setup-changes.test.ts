@@ -161,6 +161,39 @@ describe("consumeSetupChanges", () => {
     ]);
   });
 
+  it("leaves a change a program's turn only saw to the turn that wrote it", async () => {
+    const other = { ...turn, sessionId: StoreId.newSessionId() };
+    const agent = await agentFs();
+    beginSetupChangeTracking(turn);
+    beginSetupChangeTracking(other);
+    const since = Date.now();
+
+    // While this turn's program runs, another chat edits one skill with its
+    // file tools and the person adds another.
+    await withTurnContext(other, () =>
+      agent.fs.writeFile(agent.at("brief", "SKILL.md"), skill("brief")),
+    );
+    await writeSkill("from-finder");
+    // What the program's before-and-after comparison then sees.
+    await withTurnContext(turn, () => {
+      for (const name of ["brief", "from-finder"]) {
+        recordSetupTouch({
+          existedBefore: false,
+          kind: "skill",
+          name,
+          seenSince: since,
+        });
+      }
+    });
+
+    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+      { change: "added", kind: "skill", name: "from-finder" },
+    ]);
+    await expect(consumeSetupChanges(other)).resolves.toEqual([
+      { change: "added", kind: "skill", name: "brief" },
+    ]);
+  });
+
   it("drops a write that arrives after its turn ended", async () => {
     beginSetupChangeTracking(turn);
     let release: (() => void) | undefined;

@@ -9,7 +9,7 @@ const bookmark = (title: string) => ({
 });
 const folder = (title: string) => ({ id: title, order: 0, title });
 
-it("names one deleted thing and counts several by kind", () => {
+it("names one removed thing and counts several by kind", () => {
   expect(
     [
       { bookmarks: [bookmark("Wikipedia")], folders: [] },
@@ -24,12 +24,12 @@ it("names one deleted thing and counts several by kind", () => {
     ].map(deletedTitle),
   ).toMatchInlineSnapshot(`
     [
-      "Deleted “Wikipedia”",
-      "Deleted “example.com”",
-      "Deleted “Recipes”",
-      "Deleted 2 bookmarks",
-      "Deleted a folder and a bookmark",
-      "Deleted 2 folders and 2 bookmarks",
+      "Removed “Wikipedia” from Bookmarks",
+      "Removed “example.com” from Bookmarks",
+      "Removed “Recipes” from Bookmarks",
+      "Removed 2 bookmarks",
+      "Removed a folder and a bookmark",
+      "Removed 2 folders and 2 bookmarks",
     ]
   `);
 });

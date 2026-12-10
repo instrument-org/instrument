@@ -43,8 +43,8 @@ export function useBookmarkEdits() {
 }
 
 /**
- * What the toast after deleting bookmarks says: the one deleted by name, or
- * the folders and bookmarks counted by kind, `Deleted a folder and 2 bookmarks`.
+ * What the toast after removing bookmarks says: the one removed by name, or
+ * the folders and bookmarks counted by kind, `Removed a folder and 2 bookmarks`.
  */
 export function deletedTitle(removed: {
   bookmarks: readonly Bookmark[];
@@ -53,13 +53,13 @@ export function deletedTitle(removed: {
   const [onlyFolder] = removed.folders;
   const [onlyBookmark] = removed.bookmarks;
   if (removed.folders.length + removed.bookmarks.length === 1) {
-    return `Deleted “${onlyFolder?.title ?? (onlyBookmark ? bookmarkName(onlyBookmark) : "")}”`;
+    return `Removed “${onlyFolder?.title ?? (onlyBookmark ? bookmarkName(onlyBookmark) : "")}” from Bookmarks`;
   }
   const counted = (count: number, kind: string) =>
     count === 0
       ? []
       : [count === 1 ? `a ${kind}` : `${count.toString()} ${kind}s`];
-  return `Deleted ${[
+  return `Removed ${[
     ...counted(removed.folders.length, "folder"),
     ...counted(removed.bookmarks.length, "bookmark"),
   ].join(" and ")}`;

@@ -180,7 +180,7 @@ export function BookmarkContextMenu({
             }}
           >
             <TrashIcon className="size-4" />
-            <span>Delete</span>
+            <span>Remove Bookmark</span>
           </ContextMenuItem>
           <ContextMenuSeparator />
           {onNewFolder && <NewFolderItem onSelect={onNewFolder} />}

@@ -5,7 +5,17 @@ import {
 import { group } from "radashi";
 import { describe, expect, it } from "vitest";
 
-import { getAppCatalog, isDesktopAppOnly } from "./catalog";
+import {
+  catalogEntryIconApp,
+  getAppCatalog,
+  isDesktopAppOnly,
+} from "./catalog";
+import {
+  catalogEntryLocalServer,
+  catalogOtherWays,
+  directoryKeyWay,
+} from "./set-up";
+import { catalogSignInKind, catalogWayIn } from "./way-in";
 
 describe("the Apps page's categories", () => {
   // The page shows each category's first nine. A new row that passes a
@@ -201,5 +211,30 @@ describe("the directory's web apps", () => {
       )
       .map((entry) => entry.slug);
     expect(missing).toEqual([]);
+  });
+});
+
+describe("the directory's cards", () => {
+  // The Apps page, app search and the shell's app names each read every
+  // entry's card details, so one entry that throws empties all three.
+  it("work out every entry's details without throwing", () => {
+    const thrown = getAppCatalog().flatMap((entry) =>
+      Object.entries({
+        catalogEntryIconApp,
+        catalogEntryLocalServer,
+        catalogOtherWays,
+        directoryKeyWay,
+        isDesktopAppOnly,
+        wayIn: (shown: typeof entry) => catalogSignInKind(catalogWayIn(shown)),
+      }).flatMap(([name, derive]) => {
+        try {
+          derive(entry);
+          return [];
+        } catch (error) {
+          return [`${entry.slug}: ${name}: ${String(error)}`];
+        }
+      }),
+    );
+    expect(thrown).toEqual([]);
   });
 });

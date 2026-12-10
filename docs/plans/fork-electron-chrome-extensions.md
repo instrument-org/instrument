@@ -1,6 +1,6 @@
 # Plan: move electron-chrome-extensions into the repo
 
-Status: open. Approved and paused before any work: nothing has moved yet, and the library still runs from npm with `patches/electron-chrome-extensions@4.10.0.patch` and `patches/electron-chrome-web-store@0.13.0.patch`.
+Status: open. Steps 1 to 5 are done: the app runs both libraries from `packages/`, and the npm releases and their patches are gone. Left: checking 1Password in a packaged build (step 5) and step 6.
 
 ## Why
 
@@ -12,12 +12,20 @@ Two workspace packages, `packages/electron-chrome-extensions` and `packages/elec
 
 ## Steps
 
-1. Copy `src/` (and `spec/` for reference) from the 4.10.0 release commit, which `agent-reference get electron-chrome-extensions` checks out; the web store is in the same repository's `packages/electron-chrome-web-store`.
-2. Port the dist patch to the TypeScript source, one area at a time: native messaging (`browser/api/lib/native-messaging-host.ts`, `browser/api/runtime.ts`), the preload's events (`renderer/index.ts`, `renderer/event.ts`), the router, browser action, tabs, windows and the store. The web store patch is two origin checks (`location.origin`, `senderFrame.origin`).
-3. Build what has to be a file. Main bundles monorepo packages from source (`mainExternalizeExclude` in `apps/studio/electron.vite.config.ts`), and the app's preload bundles `browser-action`, but the two session preloads (`chrome-extension-api.preload.js`, `chrome-web-store.preload.js`) are loaded by path. The web store finds its own through `createRequire(...).resolve('electron-chrome-web-store/preload')`, so either build them beside main and pass the path, or build them in the package before Studio's build.
-4. Drop both entries from `patchedDependencies` in `pnpm-workspace.yaml` and the npm versions from `apps/studio/package.json`; point `agent-reference.json`'s entry at the in-repo source or drop it.
-5. `pnpm --filter @instrument-org/studio check:extension-runtime` passes as it does today, as do `extension-tab-events.test.ts` and the in-app browser's extension tests. Then check 1Password in a packaged build.
+1. Done. Copy `src/` (and `spec/` for reference) from the 4.10.0 release commit, which `agent-reference get electron-chrome-extensions` checks out; the web store is in the same repository's `packages/electron-chrome-web-store`.
+2. Done. Port the dist patch to the TypeScript source, one area at a time: native messaging (`browser/api/lib/native-messaging-host.ts`, `browser/api/runtime.ts`), the preload's events (`renderer/index.ts`, `renderer/event.ts`), the router, browser action, tabs, windows and the store. The web store patch is two origin checks (`location.origin`, `senderFrame.origin`).
+3. Done. Build what has to be a file. Each package builds its `dist/` as the npm release laid it out (esbuild for the CommonJS, ESM and preload files, tsc for the declarations), on `pnpm install` and before turbo's `check:types`, `check:lint` and `test:ci`. Both stay `dependencies` of the app, which electron-vite keeps external in main and the preload, so they load from `node_modules` as the npm releases did, and each library finds its session preload (`chrome-extension-api.preload.js`, `chrome-web-store.preload.js`) through `createRequire(...).resolve('<name>/preload')` inside its own `dist/`. electron-builder copies linked workspace dependencies into `app.asar`; `src/`, `spec/` and `script/` are left out.
+4. Done. Drop both entries from `patchedDependencies` in `pnpm-workspace.yaml` and the npm versions from `apps/studio/package.json`; `agent-reference.json`'s entry stays on upstream at the release commit, for taking upstream changes.
+5. Done but for the last check. `pnpm --filter @instrument-org/studio check:extension-runtime` passes as it does today, as do `extension-tab-events.test.ts` and the in-app browser's extension tests. Then check 1Password in a packaged build.
 6. Fix, in source with a check each, what [password-manager-extensions](../findings/password-manager-extensions.md) lists as still differing from Chromium: tab and window close order with `isWindowClosing`, ports using `chrome.events`' own semantics and `runtime.lastError` on a host-side close, and event filters.
+
+## Taking upstream changes
+
+Each package's README names the upstream commit its source came from. To take a newer release:
+
+1. In an upstream checkout (`agent-reference get electron-chrome-extensions`, with the entry's version and `ref` moved to the new release), diff `packages/electron-chrome-extensions` and `packages/electron-chrome-web-store` from the recorded commit to the new release's tag.
+2. Apply that diff to the in-repo `src/` (the source is kept in upstream's formatting so it applies), resolving conflicts with the app's changes by reading both sides against Chromium.
+3. Update the package's `version`, the README's commit and `agent-reference.json`'s entry, run `pnpm install`, then `pnpm --filter @instrument-org/studio check:extension-runtime`, the extension tests and the type check.
 
 ## Not in scope
 

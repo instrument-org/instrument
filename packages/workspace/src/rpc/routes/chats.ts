@@ -19,9 +19,10 @@ import {
 } from "../../lib/chat-settings";
 import { ChatReads } from "../../lib/chat-reads";
 import { createWriteQueue } from "../../lib/create-write-queue";
+import { messageAtFence } from "../../lib/message-card-sends";
 import {
+  isSendablePrompt,
   PROMPTS_SENT_KEY,
-  promptFenceOf,
   promptSentAt,
   promptsSentOf,
 } from "../../lib/prompt-card";
@@ -495,7 +496,8 @@ const ensureChatRoute = base
 const promptSends = createWriteQueue();
 
 /**
- * Starts a new chat from a prompt card in a reply: the card's words as its
+ * Starts a new chat from a prompt card in a reply, named by its place among
+ * the reply's message fences: the words the card shows, edited or not, as its
  * first message, filed under this chat's project and run on this chat's
  * model, then written onto the reply's part as sent, which every device
  * reads. A card already sent answers with the chat it started and starts
@@ -506,6 +508,7 @@ const sendPromptRoute = base
   .input(
     z.object({
       body: z.string().min(1),
+      fence: z.number().int().nonnegative(),
       id: ChatIdSchema,
       messageId: StoreId.MessageSchema,
       partId: StoreId.PartSchema,
@@ -536,11 +539,10 @@ const sendPromptRoute = base
         throw toORPCError(read.error, errors);
       }
       const part = read.value;
-      const fence =
-        part?.type === "text"
-          ? promptFenceOf(part.text, input.body)
-          : undefined;
-      if (part === undefined || fence === undefined) {
+      const { fence } = input;
+      const prompt =
+        part?.type === "text" ? messageAtFence(part.text, fence) : undefined;
+      if (part === undefined || !prompt || !isSendablePrompt(prompt)) {
         throw errors.NOT_FOUND({ message: "The reply has no such prompt" });
       }
       const sent = promptSentAt(part.metadata, fence);
@@ -579,6 +581,8 @@ const sendPromptRoute = base
       );
       const mark = {
         at: new Date().toISOString(),
+        // Only words the person changed, which the card then shows.
+        ...(input.body !== prompt.body && { body: input.body }),
         chat: started,
         fence,
       };

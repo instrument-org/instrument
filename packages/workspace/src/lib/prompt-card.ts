@@ -8,7 +8,8 @@ import {
 } from "./parse-message";
 
 /**
- * A prompt card's Send, once pressed: the chat it started and when. Kept on
+ * A prompt card's Send, once pressed: the chat it started and when, and the
+ * words it started with where the person edited the card. Kept on
  * the reply's text part, under {@link PROMPTS_SENT_KEY} in its metadata, one
  * entry per card by the card's place among the part's message fences, so
  * every device shows the card sent and none sends it again. A build that does
@@ -16,6 +17,7 @@ import {
  */
 const PromptSentSchema = z.object({
   at: z.iso.datetime({ offset: true }),
+  body: z.string().optional(),
   chat: ChatIdSchema,
   fence: z.number().int().nonnegative(),
 });

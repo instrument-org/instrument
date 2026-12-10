@@ -374,19 +374,30 @@ export function MessageCard({
   const sends = useContext(MessageCardSendsContext);
   const { chatId } = useContext(MarkdownChatContext);
   const [edits, setEdits] = useAtom(messageCardEditsAtom);
+  const isPrompt = isSendablePrompt(revised);
   // The card is named by the words the agent wrote, whatever it shows now.
-  const fence =
-    part && sends && isAgentSendable(revised)
-      ? messageFenceOf(part.text, revised.body)
-      : undefined;
+  const fence = !part
+    ? undefined
+    : isPrompt
+      ? promptFenceOf(part.text, revised.body)
+      : sends && isAgentSendable(revised)
+        ? messageFenceOf(part.text, revised.body)
+        : undefined;
   const card =
     part && fence !== undefined
       ? { fence, partId: part.metadata.id }
       : undefined;
   const key = card && messageCardKey(card);
   // Once Send is pressed, the card shows what it sent.
-  const lastSend = card && sends?.lastSend(card);
-  const base = lastSend ? withWords(revised, lastSend) : revised;
+  const lastSend = card && !isPrompt ? sends?.lastSend(card) : undefined;
+  const promptSent =
+    card && isPrompt
+      ? promptSentAt(part?.metadata ?? {}, card.fence)
+      : undefined;
+  const sentWords =
+    lastSend ??
+    (promptSent?.body === undefined ? undefined : { body: promptSent.body });
+  const base = sentWords ? withWords(revised, sentWords) : revised;
   const edited = key === undefined ? undefined : edits.get(key);
   const isEdited = edited !== undefined && !isSameMessage(edited, base);
   const message = isEdited ? withWords(base, edited) : base;
@@ -396,16 +407,18 @@ export function MessageCard({
   const kind = messageKindOf(message.kind);
   // From the agent's words, so a body the person empties keeps its actions.
   const settled = !isStreaming && revised.body !== "";
-  const isSending = card !== undefined && sends?.isSending(card) === true;
+  const isSending =
+    card !== undefined && !isPrompt && sends?.isSending(card) === true;
+  const editKind = editKindOf(revised);
   const editable =
     settled &&
     card !== undefined &&
     chatId !== undefined &&
-    isAgentSendable(revised) &&
-    !messageSentAt(part?.metadata ?? {}, card.fence);
+    editKind !== undefined &&
+    !(isPrompt ? promptSent : messageSentAt(part?.metadata ?? {}, card.fence));
   const isEditing = editable && draft !== undefined;
   const setEdited = (next: MessageWords) => {
-    if (key === undefined || !card || !chatId || !isAgentSendable(revised)) {
+    if (key === undefined || !card || !chatId || !editKind) {
       return;
     }
     setEdits((all) => {
@@ -417,12 +430,25 @@ export function MessageCard({
           ...wordsOf(next),
           card,
           chatId,
-          kind: revised.kind,
+          kind: editKind,
         });
       }
       return updated;
     });
   };
+  const editButton = editable && (
+    <Button
+      disabled={isSending}
+      onClick={() => {
+        setDraft(wordsOf(message));
+      }}
+      size="xs"
+      variant="outline"
+    >
+      <PencilSimpleIcon />
+      Edit
+    </Button>
+  );
   const finishEditing = () => {
     if (draft) {
       setEdited(trimmedRecipients(draft));
@@ -586,24 +612,24 @@ export function MessageCard({
                 </span>
               )}
               {message.kind === "prompt" ? (
-                <PromptActions message={message} />
+                <PromptActions
+                  editButton={editButton}
+                  fence={fence}
+                  message={message}
+                  onSent={() => {
+                    // The sent mark keeps the words from here on.
+                    if (key !== undefined) {
+                      setEdits((all) => {
+                        const updated = new Map(all);
+                        updated.delete(key);
+                        return updated;
+                      });
+                    }
+                  }}
+                />
               ) : (
                 <MessageActions
-                  editButton={
-                    editable && (
-                      <Button
-                        disabled={isSending}
-                        onClick={() => {
-                          setDraft(wordsOf(message));
-                        }}
-                        size="xs"
-                        variant="outline"
-                      >
-                        <PencilSimpleIcon />
-                        Edit
-                      </Button>
-                    )
-                  }
+                  editButton={editButton}
                   fence={fence}
                   getMessage={() => message}
                   kind={message.kind}
@@ -616,6 +642,14 @@ export function MessageCard({
       )}
     </div>
   );
+}
+
+/** What kind of card an edit is kept as, or nothing for one that can't be edited. */
+function editKindOf(message: MessageDraft) {
+  if (isSendablePrompt(message)) {
+    return "prompt" as const;
+  }
+  return isAgentSendable(message) ? message.kind : undefined;
 }
 
 /** A message's words and who it goes to, leaving out what it does not have. */
@@ -988,7 +1022,20 @@ const NO_CHAT = ChatIdSchema.parse("no-chat");
  * prompt for another app's agent, or one outside a reply, only copies, and
  * Copy is then the filled button.
  */
-function PromptActions({ message }: { message: MessageDraft }) {
+function PromptActions({
+  editButton,
+  fence,
+  message,
+  onSent,
+}: {
+  /** Edit, where the card can be edited. */
+  editButton?: ReactNode;
+  /** The card's place among its reply's message fences, which Send names. */
+  fence: number | undefined;
+  message: MessageDraft;
+  /** Called once Send has started the chat. */
+  onSent: () => void;
+}) {
   const part = useContext(ReplyPartContext);
   const { chatId } = useContext(MarkdownChatContext);
   const gesturesFor = useGesturesFor();
@@ -996,10 +1043,6 @@ function PromptActions({ message }: { message: MessageDraft }) {
   const send = useMutation(
     rpcClient.workspace.chats.sendPrompt.mutationOptions(),
   );
-  const fence =
-    part && isSendablePrompt(message)
-      ? promptFenceOf(part.text, message.body)
-      : undefined;
   const getMessage = () => message;
   if (!part || !chatId || fence === undefined) {
     return <CopyWholeButton getMessage={getMessage} variant="brand" />;
@@ -1026,6 +1069,7 @@ function PromptActions({ message }: { message: MessageDraft }) {
     try {
       started = await send.mutateAsync({
         body: message.body,
+        fence,
         id: chatId,
         messageId: part.metadata.messageId,
         partId: part.metadata.id,
@@ -1044,6 +1088,7 @@ function PromptActions({ message }: { message: MessageDraft }) {
         { sessionId: started.sessionId },
       );
     }
+    onSent();
     // The window opens only a chat its list has.
     await chatListed(queryClient, started.listed);
     openChat(started.chat, event);
@@ -1075,6 +1120,7 @@ function PromptActions({ message }: { message: MessageDraft }) {
   }
   return (
     <>
+      {editButton}
       <CopyWholeButton getMessage={getMessage} />
       <Button
         disabled={send.isPending}

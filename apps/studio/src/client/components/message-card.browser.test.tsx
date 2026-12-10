@@ -119,7 +119,7 @@ const PROMPT = [
   "```",
 ].join("\n");
 
-test("a prompt for a new chat has Copy and Send", async () => {
+test("a prompt for a new chat has Edit, Copy and Send", async () => {
   const screen = await renderInBrowser(
     <div style={{ width: 560 }}>
       <AssistantMessage part={textPart(PROMPT)} chatId={chatId} />
@@ -132,6 +132,7 @@ test("a prompt for a new chat has Copy and Send", async () => {
     - text: Prompt for a new chat
     - paragraph: Find what Zendesk, Intercom and Freshdesk charge for each conversation their AI resolves.
     - button "Copy body"
+    - button "Edit"
     - button "Copy"
     - button "Send""
   `);
@@ -150,6 +151,7 @@ test("a prompt already sent says when, and opens its chat", async () => {
             promptsSent: [
               {
                 at: "2024-03-05T11:31:00.000Z",
+                body: "Find what Zendesk charges per resolution.",
                 chat: "2024-03-05-prices",
                 fence: 0,
               },
@@ -164,7 +166,7 @@ test("a prompt already sent says when, and opens its chat", async () => {
   await expect(ariaSnapshot(screen.locator)).resolves.toMatchInlineSnapshot(`
     "- paragraph: What their AI costs.
     - text: Prompt for a new chat
-    - paragraph: Find what Zendesk, Intercom and Freshdesk charge for each conversation their AI resolves.
+    - paragraph: Find what Zendesk charges per resolution.
     - button "Copy body"
     - text: Sent Mar 5, 2024
     - button "Copy"

@@ -52,6 +52,7 @@ const CARD_KIND: Record<
   comment: "comment",
   email: "email",
   post: "post",
+  prompt: "prompt",
   text: "text",
 };
 

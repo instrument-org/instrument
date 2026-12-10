@@ -2004,7 +2004,10 @@ export namespace SessionMessageDataPart {
             partId: StoreId.PartSchema,
           }),
           cc: z.string().optional(),
-          kind: MessageSendDataPartSchema.shape.kind,
+          kind: z.enum([
+            ...MessageSendDataPartSchema.shape.kind.options,
+            "prompt",
+          ]),
           subject: z.string().optional(),
           to: z.string().optional(),
         }),

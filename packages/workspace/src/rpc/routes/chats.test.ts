@@ -352,19 +352,23 @@ describe("chats.sendPrompt", () => {
     expect(
       await call(
         chats.sendPrompt,
-        { ...card, body: "Find the prices" },
+        { ...card, body: "Find the prices", fence: 0 },
         { context },
       ),
     ).toEqual({ chat: otherChatId, listed: null, sessionId: null });
   });
 
   it.each([
-    ["a prompt for another app's agent", "Add a table"],
-    ["words the reply has no card for", "Something else"],
-  ])("refuses %s", async (_name, body) => {
+    ["a prompt for another app's agent", 1],
+    ["a place past the reply's last card", 2],
+  ])("refuses %s", async (_name, fence) => {
     const card = await reply();
     await expect(
-      call(chats.sendPrompt, { ...card, body }, { context }),
+      call(
+        chats.sendPrompt,
+        { ...card, body: "Add a table", fence },
+        { context },
+      ),
     ).rejects.toThrow("The reply has no such prompt");
   });
 });

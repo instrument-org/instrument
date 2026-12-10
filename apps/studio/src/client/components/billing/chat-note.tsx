@@ -1,3 +1,4 @@
+import { openLogin } from "@/client/atoms/login-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
@@ -333,6 +334,11 @@ export function useChatNote({
         rank: isReady ? "ready" : "stop",
         render: (context) => (
           <BillingNote
+            addsProvider={
+              !step.changeModel &&
+              billing.kind === "blocked" &&
+              billing.outcome !== "payment-failed"
+            }
             context={context}
             isReady={isReady}
             name={noticeName(billing)}
@@ -566,10 +572,11 @@ export function useChatNote({
 /**
  * A note about Instrument's account: what `nextStep` says and the way
  * forward it offers, and Change model beside it where another model could do
- * the job. A ready one, or one that asks nothing of the chat (signing in),
+ * the job, or Add a provider where none could. A ready one, or one that asks nothing of the chat (signing in),
  * is neutral; the rest are a warning.
  */
 function BillingNote({
+  addsProvider = false,
   context,
   icon,
   isBusy = false,
@@ -581,6 +588,11 @@ function BillingNote({
   quiet = false,
   step,
 }: {
+  /**
+   * Offers Add a provider, whose sheet hands on to the model picker once
+   * something connects, so the stopped turn can run on it.
+   */
+  addsProvider?: boolean;
   context: ChatNoteContext;
   icon?: typeof WarningIcon;
   /** A sign-in under way, which holds its button. */
@@ -611,6 +623,17 @@ function BillingNote({
               }}
             >
               Change model
+            </ReplyNoteButton>
+          )}
+          {addsProvider && (
+            <ReplyNoteButton
+              onClick={() => {
+                openLogin(undefined, () => {
+                  context.openModelPicker(onModelPicked);
+                });
+              }}
+            >
+              Add a provider
             </ReplyNoteButton>
           )}
           {action && (

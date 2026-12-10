@@ -168,6 +168,7 @@ function LoginModalContent({
           <SignInFromPage
             freeAccount={freeAccount}
             instrumentOnly={instrumentOnly}
+            onBack={props?.onBack}
             onComplete={onComplete}
             onDismiss={onDismiss}
             onSignedIn={(from, result) => {
@@ -185,12 +186,14 @@ function LoginModalContent({
 function SignInFromPage({
   freeAccount,
   instrumentOnly,
+  onBack,
   onComplete,
   onDismiss,
   onSignedIn,
 }: {
   freeAccount: boolean;
   instrumentOnly: boolean;
+  onBack?: () => void;
   onComplete: () => void;
   onDismiss: () => void;
   onSignedIn: (from: "log-in" | "sheet", result: ConnectResult) => void;
@@ -217,6 +220,7 @@ function SignInFromPage({
     />
   ) : (
     <AddProviderSheet
+      onBack={onBack}
       onComplete={onComplete}
       onDone={onDismiss}
       onInstrumentSignedIn={(result) => {

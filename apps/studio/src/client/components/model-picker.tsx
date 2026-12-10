@@ -1289,6 +1289,7 @@ function NoModelsYet({ onAddProvider }: { onAddProvider: () => void }) {
         />
         <AIProviderIcon className="size-7" colored type="chatgpt-account" />
         <AIProviderIcon className="size-7" colored type="claude-account" />
+        <AIProviderIcon className="size-7" colored type="grok-account" />
       </div>
       <p className="text-base font-medium">No AI provider yet</p>
       <p className="text-sm text-muted-foreground">

@@ -735,6 +735,38 @@ describe("the chat's billing notice", () => {
     expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
   });
 
+  it.each([
+    {
+      addsProvider: true,
+      name: "a spent window",
+      status: () => onBasic({}, 100),
+    },
+    { addsProvider: true, name: "revoked access", status: revoked },
+    { addsProvider: false, name: "a failed payment", status: paymentFailed },
+    {
+      addsProvider: false,
+      models: [{ params: { provider: "claude-account" } }],
+      name: "a spent window beside another provider",
+      status: () => onBasic({}, 100),
+    },
+  ])(
+    "offers Add a provider where no other model could run, for $name",
+    async ({ addsProvider, models = [], status }) => {
+      platform.status = status();
+      platform.models = models;
+      renderWithProviders(
+        <ChatNoteHarness isAgentRunning={false} messages={[]} />,
+      );
+
+      await screen.findByRole("alert");
+      await vi.waitFor(() => {
+        expect(
+          screen.queryByRole("button", { name: "Add a provider" }) !== null,
+        ).toBe(addsProvider);
+      });
+    },
+  );
+
   /** A turn in a Claude chat whose image call ran into `output`. */
   const imageTurn = (output: object) =>
     [

@@ -76,10 +76,13 @@ type View =
  * is where the default for new chats changes.
  */
 export function AddProviderSheet({
+  onBack,
   onComplete,
   onDone,
   onInstrumentSignedIn,
 }: {
+  /** Back to what opened the sheet, beside Done. */
+  onBack?: () => void;
   /** A provider connected, or a key was added. */
   onComplete: () => void;
   /** Closed without adding one. */
@@ -278,9 +281,16 @@ export function AddProviderSheet({
   return (
     <SheetFrame
       footer={
-        <Button onClick={onDone} variant="outline">
-          Done
-        </Button>
+        <>
+          {onBack && (
+            <Button onClick={onBack} variant="ghost">
+              Back
+            </Button>
+          )}
+          <Button onClick={onDone} variant="outline">
+            Done
+          </Button>
+        </>
       }
     >
       <h2 className="font-serif text-[22px] font-medium text-foreground">

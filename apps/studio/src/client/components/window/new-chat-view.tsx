@@ -1,4 +1,5 @@
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
+import { useChatNote } from "@/client/components/billing/chat-note";
 import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
 import { AnimatedOutlineBrandIconGlyph } from "@/client/components/brand-icon";
 import { APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
@@ -158,6 +159,14 @@ export function NewChatView({
   const setSnapshots = useSetAtom(draftSnapshotsAtom);
   const inputRef = useRef<PromptInputRef>(null);
   const draft = draftInNewChatBox(drafts, boxes, tabId);
+  // What stops a chat on the account its model runs on, said before the
+  // first message rather than after it. Only a stop: the quieter notes
+  // belong to a chat under way.
+  const chatNote = useChatNote({
+    isAgentRunning: false,
+    messages: [],
+    modelURI: shell.defaultModelURI,
+  });
   // What was marked in files and moved here, which shows as pills and is
   // enough to send.
   const markedCount = useComposerAsks({
@@ -928,6 +937,7 @@ export function NewChatView({
           besidePlus={projectButton}
           modelChoice={shell.defaultModelChoice}
           modelURI={shell.defaultModelURI}
+          note={chatNote?.rank === "stop" ? chatNote : undefined}
           // Send does what the lit row does, and with no list what Return
           // does from the box.
           goSearches={litRow?.kind === "search"}

@@ -277,6 +277,49 @@ export function accountNotice(
 }
 
 /**
+ * A change to the account that the account stop dialog announces, once:
+ * a trial that ended, a renewal that failed, or access taken away. `key`
+ * names that one occurrence (the trial's end, the period the payment was
+ * for), so a later trial or failed payment is announced again. A spent
+ * limit gets no dialog since it comes back by itself, and an account that
+ * never had a plan gets none since setup offered one.
+ */
+export type AccountStop = {
+  key: string;
+  outcome: "access-revoked" | "payment-failed" | "trial-ended";
+};
+
+/** The account stop to announce for this status, if any. */
+export function accountStop(
+  status: Status | undefined,
+): AccountStop | undefined {
+  const notice = accountNotice(status);
+  if (!status || notice?.kind !== "blocked") {
+    return undefined;
+  }
+  switch (notice.outcome) {
+    case "access-revoked": {
+      return { key: "access-revoked", outcome: notice.outcome };
+    }
+    case "payment-failed": {
+      return {
+        key: `payment-failed:${status.subscription?.currentPeriodEnd ?? ""}`,
+        outcome: notice.outcome,
+      };
+    }
+    case "trial-ended": {
+      return {
+        key: `trial-ended:${status.trial.endsAt ?? ""}`,
+        outcome: notice.outcome,
+      };
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
+/**
  * What a notice's button does: one of the platform's next steps this build
  * knows, `website` for one it doesn't (opening the page the platform named),
  * or one of the app's own (`continue`, `sign-in`).

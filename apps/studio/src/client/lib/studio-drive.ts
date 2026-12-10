@@ -27,6 +27,7 @@ import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { APP_FLAVOR } from "@instrument-org/shared";
+import { openAccountStop } from "@/client/atoms/account-stop-modal";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 
@@ -37,6 +38,9 @@ declare global {
 }
 
 const MODAL_OPENERS = {
+  "account-stop": () => {
+    openAccountStop({ outcome: "trial-ended" });
+  },
   login: () => {
     openLogin();
   },

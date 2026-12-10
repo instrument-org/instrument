@@ -1,3 +1,4 @@
+import { AccountStopModal } from "@/client/components/studio-modals/account-stop-modal";
 import { AddBookmarkModal } from "@/client/components/studio-modals/add-bookmark-modal";
 import { ClearBrowsingDataModal } from "@/client/components/studio-modals/clear-browsing-data-modal";
 import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
@@ -20,6 +21,7 @@ import { BuiltInPageOpener } from "@/client/components/window/built-in-pages";
 export function StudioModals() {
   return (
     <>
+      <AccountStopModal />
       <AddBookmarkModal />
       <ClearBrowsingDataModal />
       <DeleteChatModal />

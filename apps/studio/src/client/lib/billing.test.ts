@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   accountNotice,
+  accountStop,
   autoIncludedLine,
   type BillingNotice,
   describeWhen,
@@ -376,6 +377,49 @@ describe("accountNotice", () => {
         "a spent window: You’ve reached your plan’s limit for now. It resets at 3:40 PM. [Upgrade]",
         "a failed payment: Your payment didn’t go through. Update your card to keep going. [Update card]",
         "revoked access: Instrument isn’t available on this account. Get in touch with the Instrument team. [Contact support]",
+      ]
+    `);
+  });
+});
+
+describe("accountStop", () => {
+  it("announces a lost trial, payment or access, and no spent limit or unstarted trial", () => {
+    const rows: [string, Status][] = [
+      ["a trial under way", trialActive],
+      ["a spent window", onPlan([100, 40, 10], "pro")],
+      ["the free allowance", onFree()],
+      [
+        "an ended trial",
+        {
+          ...refused("trial-ended", CHOOSE_PLAN),
+          trial: { endsAt: "2026-10-01", state: "ended" },
+        },
+      ],
+      [
+        "a failed payment",
+        {
+          ...refused("payment-failed", UPDATE_CARD),
+          subscription: {
+            cancelAtPeriodEnd: false,
+            currentPeriodEnd: "2026-11-01",
+            status: "past_due",
+          },
+        },
+      ],
+      ["revoked access", refused("access-revoked", CONTACT)],
+    ];
+    expect(
+      rows.map(
+        ([name, status]) => `${name}: ${accountStop(status)?.key ?? "nothing"}`,
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "a trial under way: nothing",
+        "a spent window: nothing",
+        "the free allowance: nothing",
+        "an ended trial: trial-ended:2026-10-01",
+        "a failed payment: payment-failed:2026-11-01",
+        "revoked access: access-revoked",
       ]
     `);
   });

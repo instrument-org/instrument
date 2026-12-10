@@ -55,6 +55,10 @@ ignoredOptionalDependencies:
   - better-sqlite3
   - node-liblzma
 
+# The age gate guards what floats in through ranges and transitive deps. A
+# deliberate upgrade to a named release does not wait it out: add `pkg@x.y.z`
+# below with a line saying why. An exact entry goes inert once that version is
+# past the cutoff, and later releases still wait.
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - agent-browser

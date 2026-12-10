@@ -1066,6 +1066,7 @@ export function BrowserPanel({
           {pageDialog && (
             <PageDialogOver
               dialog={pageDialog}
+              inFloatingHost={layer !== undefined}
               isVisible={isVisible}
               key={pageDialog.id}
             />

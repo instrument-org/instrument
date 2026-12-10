@@ -159,12 +159,20 @@ function PageDialogSheet({
  * what shows of the page where a scroller cuts it. Shown only while
  * its panel is (`isVisible`), and keeps what was typed into a prompt
  * while hidden.
+ *
+ * In a floating host (Quick Look) it is drawn in place instead. The host is a
+ * modal dialog, which takes presses and the keyboard from everything outside
+ * it, a portal on the window's top included, and the panel parks the page
+ * while its dialog is up, so nothing covers the dialog there.
  */
 export function PageDialogOver({
   dialog,
+  inFloatingHost = false,
   isVisible,
 }: {
   dialog: PageDialog;
+  /** Whether the page's panel is in a floating host (`layer` on `BrowserPanel`). */
+  inFloatingHost?: boolean;
   isVisible: boolean;
 }) {
   const [place, setPlace] = useState<HTMLDivElement | null>(null);
@@ -177,7 +185,7 @@ export function PageDialogOver({
   const [text, setText] = useState(dialog.defaultValue ?? "");
   const zoomStyle = useAppZoomStyle();
   useLayoutEffect(() => {
-    if (!place || !isVisible) {
+    if (!place || !isVisible || inFloatingHost) {
       return;
     }
     // Only what shows of the page, as the guest is cut to it
@@ -222,7 +230,12 @@ export function PageDialogOver({
       window.removeEventListener("resize", measure);
       document.removeEventListener("scroll", onScroll, { capture: true });
     };
-  }, [place, isVisible]);
+  }, [place, isVisible, inFloatingHost]);
+  if (inFloatingHost) {
+    return isVisible ? (
+      <PageDialogSheet dialog={dialog} setText={setText} text={text} />
+    ) : null;
+  }
   return (
     <div aria-hidden className="absolute inset-0" ref={setPlace}>
       {box &&

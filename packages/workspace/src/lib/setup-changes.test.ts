@@ -175,7 +175,7 @@ describe("consumeSetupChanges", () => {
     );
     await writeSkill("from-finder");
     // What the program's before-and-after comparison then sees.
-    await withTurnContext(turn, () => {
+    withTurnContext(turn, () => {
       for (const name of ["brief", "from-finder"]) {
         recordSetupTouch({
           existedBefore: false,

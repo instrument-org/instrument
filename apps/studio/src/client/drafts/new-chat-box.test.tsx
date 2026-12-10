@@ -13,6 +13,7 @@ import {
   draftInNewChatBox,
   dropNewChatWordsAtom,
   isNewChatEmptied,
+  isNewChatWritten,
   newChatBoxesAtom,
   pickedNewChatProject,
   pickNewChatProjectAtom,
@@ -20,6 +21,7 @@ import {
 } from "./new-chat-box";
 import { WORDS_SETTLE_MS } from "./settle-words";
 import { draftsAtom, resetDrafts } from "./store";
+import { newChatHref } from "@/client/components/window/window-href";
 
 const TAB = "tab-1";
 const KEY = { scope: "newChat" as const, tabId: TAB };
@@ -208,6 +210,30 @@ describe("a new chat in the Chat screen", () => {
       "",
       "Flights",
     ]);
+  });
+});
+
+describe("whether a new tab is written in", () => {
+  it("is while words settle and once they make a draft, and stops when the draft is emptied", () => {
+    const { inBox, settle, store, type } = window();
+    const tab = () => ({
+      group: "g",
+      href: newChatHref(inBox()?.id),
+      id: TAB,
+      kind: "screen" as const,
+    });
+    expect(isNewChatWritten(store.get, tab())).toBe(false);
+
+    type("Hotels");
+    expect(isNewChatWritten(store.get, tab())).toBe(true);
+    settle();
+    expect(tab().href).toContain("draft=");
+    expect(isNewChatWritten(store.get, tab())).toBe(true);
+
+    type("");
+    settle();
+    expect(tab().href).toContain("draft=");
+    expect(isNewChatWritten(store.get, tab())).toBe(false);
   });
 });
 

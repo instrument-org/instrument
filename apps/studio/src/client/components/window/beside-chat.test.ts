@@ -18,7 +18,7 @@ import {
   previousOpenedIn,
   sideAcrossFromChat,
 } from "./beside-chat";
-import { groupLayoutOf, type WindowTabs } from "./tab-model";
+import { draftOfTab, groupLayoutOf, type WindowTabs } from "./tab-model";
 import { chatHref, newChatHref } from "./window-href";
 
 const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
@@ -53,6 +53,8 @@ const screenAt = (href: string): WindowTab => ({
   kind: "screen",
 });
 const onRight = (tab: WindowTab): WindowTab => ({ ...tab, side: 1 });
+/** Written in, here, is a new tab whose address names a draft (`isNewChatWritten` reads what the draft holds). */
+const isWritten = (tab: WindowTab) => draftOfTab(tab) !== undefined;
 
 /** A group of the tabs given, the keyboard on the tab named, the other side's up named too. */
 function windowOf(
@@ -934,7 +936,7 @@ describe("where a plain click on each surface opens", () => {
     ["a new tab written in", newTab("n", undefined, "draft-1"), "chat"],
     ["a built-in page", screenAt("/settings"), "builtIn"],
   ])("reads %s", (_label, tab, type) => {
-    expect(pageTypeOf(tab)).toBe(type);
+    expect(pageTypeOf(tab, isWritten)).toBe(type);
   });
 });
 
@@ -991,7 +993,9 @@ describe("a side panel pick", () => {
       "n",
     ],
   ])("%s", (_label, state, href, beside) => {
-    expect(panelPickBeside(groupLayoutOf(state, G), href)).toBe(beside);
+    expect(panelPickBeside(groupLayoutOf(state, G), href, isWritten)).toBe(
+      beside,
+    );
   });
 });
 
@@ -1012,7 +1016,7 @@ describe("a pick over a tab", () => {
       true,
     ],
   ])("%s", (_label, tab, opens, isAcross) => {
-    expect(pickGoesAcross(tab, opens)).toBe(isAcross);
+    expect(pickGoesAcross(tab, opens, isWritten)).toBe(isAcross);
   });
 });
 
@@ -1027,7 +1031,7 @@ describe("a ⌘K pick of a chat open in no tab group", () => {
     ],
     ["with no tab up opens where the window puts it", undefined, false],
   ])("%s", (_label, tab, makesGroup) => {
-    expect(chatPickMakesGroup(tab)).toBe(makesGroup);
+    expect(chatPickMakesGroup(tab, isWritten)).toBe(makesGroup);
   });
 });
 

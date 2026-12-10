@@ -54,6 +54,7 @@ import {
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { applyDraftOpsAtom } from "@/client/drafts/store";
+import { isNewChatWritten } from "@/client/drafts/new-chat-box";
 import {
   type BarItem,
   type BookmarkFolder,
@@ -495,6 +496,7 @@ export function SidePanel({
   onVisit: (href: string) => void;
 }) {
   const [view, setView] = useAtom(sidePanelViewAtom(group));
+  const store = useStore();
   // The list and its name slide in from the right as a whole list opens,
   // and back from the left to the rest; the close button stays put.
   const headShiftRef = useRef<HTMLDivElement>(null);
@@ -508,7 +510,9 @@ export function SidePanel({
   // A pick across from the panel's tab, where the rule for plain clicks
   // says (`panelPickBeside`); undefined for one in its own place.
   const besideOf = (href: string | undefined) => {
-    const beside = panelPickBeside(windowTabs.layoutOf(group), href);
+    const beside = panelPickBeside(windowTabs.layoutOf(group), href, (tab) =>
+      isNewChatWritten(store.get, tab),
+    );
     if (beside === undefined) {
       return undefined;
     }

@@ -102,6 +102,7 @@ import {
   tabHrefOfAppAddress,
 } from "./agent-opens";
 import { type WindowTab } from "@/client/atoms/window";
+import { isNewChatWritten } from "@/client/drafts/new-chat-box";
 import { osConventions } from "@/client/lib/utils";
 import { draftsAtom } from "@/client/drafts/store";
 import { appTabsAtom } from "./app-tabs";
@@ -210,6 +211,7 @@ export function useOpeners({
 }) {
   const queryClient = useQueryClient();
   const store = useStore();
+  const isWritten = (tab: WindowTab) => isNewChatWritten(store.get, tab);
   const { active } = windowTabs;
   /** A tab's title as a chat reads it. */
   const titleOf = (tab: WindowTab) => tabTitle(tab, names);
@@ -288,7 +290,10 @@ export function useOpeners({
         from.tab === undefined
           ? active
           : windowTabs.allTabs.find((tab) => tab.id === from.tab);
-      if (picked?.group === undefined || !pickGoesAcross(picked, opens)) {
+      if (
+        picked?.group === undefined ||
+        !pickGoesAcross(picked, opens, isWritten)
+      ) {
         return undefined;
       }
       const across = windowTabs.besideOf(picked.id);
@@ -310,7 +315,7 @@ export function useOpeners({
       if (asking?.group === undefined || !isPlainClick(options)) {
         return undefined;
       }
-      const place = clickPlaceOf(pageTypeOf(asking), opens);
+      const place = clickPlaceOf(pageTypeOf(asking, isWritten), opens);
       if (place === "here") {
         return undefined;
       }
@@ -333,7 +338,7 @@ export function useOpeners({
       : {
           after: tab.id,
           group: tab.group,
-          isBeside: isAcross(clickPlaceOf(pageTypeOf(tab), opens)),
+          isBeside: isAcross(clickPlaceOf(pageTypeOf(tab, isWritten), opens)),
         };
   };
   /**
@@ -2109,7 +2114,7 @@ export function useOpeners({
     const side = sideIndexOf(layout, after);
     const up = side === undefined ? undefined : layout.sides[side]?.up;
     const upTab = windowTabs.allTabs.find((tab) => tab.id === up);
-    return upTab !== undefined && pageTypeOf(upTab) === "chat"
+    return upTab !== undefined && pageTypeOf(upTab, isWritten) === "chat"
       ? sideAcrossFromChat(layout, upTab.id, after)
       : undefined;
   };

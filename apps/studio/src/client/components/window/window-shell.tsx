@@ -467,7 +467,6 @@ export function WindowShell({
     askToCloseSide,
     askToCloseTab,
     discardDraft,
-    drafts,
     groups,
     place,
     reopenClosed,

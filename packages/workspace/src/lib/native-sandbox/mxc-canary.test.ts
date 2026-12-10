@@ -101,21 +101,21 @@ describe.skipIf(process.platform === "win32")(
         // A launcher whose probe counts its runs and passes, so the canary
         // goes on to its program, whose answer fails (no drive letter here):
         // a verdict that is kept.
-        const exec = path.join(root, "wxc-exec.exe");
+        const launcher = path.join(root, "wxc-exec.exe");
         const runs = path.join(root, "runs");
         writeFileSync(
-          exec,
+          launcher,
           `#!/bin/sh\necho run >> "${runs}"\necho '{"tier":"base-container","needsDaclAugmentation":false}'\n`,
         );
-        chmodSync(exec, 0o755);
+        chmodSync(launcher, 0o755);
         writeFileSync(path.join(root, ".version"), "0.4.0 x64 0123456789ab\n");
         const launch = (_reach: unknown, file: string, args: string[]) => ({
           args,
           file,
         });
-        expect(mxcVerdict(exec, launch).kind).toBe("fails");
-        utimesSync(exec, new Date(), new Date(Date.now() + 60_000));
-        expect(mxcVerdict(exec, launch).kind).toBe("fails");
+        expect(mxcVerdict(launcher, launch).kind).toBe("fails");
+        utimesSync(launcher, new Date(), new Date(Date.now() + 60_000));
+        expect(mxcVerdict(launcher, launch).kind).toBe("fails");
         expect(readFileSync(runs, "utf8").trim().split("\n")).toHaveLength(1);
       } finally {
         setWorkspaceConfig(config);

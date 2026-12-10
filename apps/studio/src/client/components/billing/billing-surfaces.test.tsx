@@ -55,44 +55,56 @@ type Offer = RPCOutput["billing"]["offer"];
 type Status = RPCOutput["billing"]["status"];
 
 // What the mocked platform answers, set per test.
-const { mutation, openLink, openWebsite, platform, query, toastError } =
-  vi.hoisted(() => {
-    const answers: {
-      apps: unknown[];
-      models: unknown[];
-      offer: unknown;
-      signedIn: boolean;
-      status: unknown;
-    } = {
-      apps: [],
-      models: [],
-      offer: null,
-      signedIn: true,
-      status: null,
-    };
-    return {
-      mutation:
-        (
-          answer: (input: never) => Promise<unknown> = () =>
-            Promise.resolve({ url: "" }),
-        ) =>
-        (options?: object) => ({
-          mutationFn: answer,
-          ...options,
-        }),
-      openLink: vi.fn((_input: { url: string }) => Promise.resolve()),
-      openWebsite: vi.fn((_input: RPCInput["billing"]["openWebsite"]) =>
-        Promise.resolve(),
-      ),
-      platform: answers,
-      query: (key: string, read: () => unknown) => (options?: object) => ({
-        queryFn: () => Promise.resolve(read()),
-        queryKey: [key],
+const {
+  mutation,
+  openLink,
+  openWebsite,
+  platform,
+  query,
+  saveDefaultModel,
+  toastError,
+} = vi.hoisted(() => {
+  const answers: {
+    apps: unknown[];
+    defaultModel: unknown;
+    models: unknown[];
+    offer: unknown;
+    signedIn: boolean;
+    status: unknown;
+  } = {
+    apps: [],
+    defaultModel: undefined,
+    models: [],
+    offer: null,
+    signedIn: true,
+    status: null,
+  };
+  return {
+    mutation:
+      (
+        answer: (input: never) => Promise<unknown> = () =>
+          Promise.resolve({ url: "" }),
+      ) =>
+      (options?: object) => ({
+        mutationFn: answer,
         ...options,
       }),
-      toastError: vi.fn(),
-    };
-  });
+    openLink: vi.fn((_input: { url: string }) => Promise.resolve()),
+    openWebsite: vi.fn((_input: RPCInput["billing"]["openWebsite"]) =>
+      Promise.resolve(),
+    ),
+    platform: answers,
+    query: (key: string, read: () => unknown) => (options?: object) => ({
+      queryFn: () => Promise.resolve(read()),
+      queryKey: [key],
+      ...options,
+    }),
+    saveDefaultModel: vi.fn((_input: { modelURI: string }) =>
+      Promise.resolve({ changed: true }),
+    ),
+    toastError: vi.fn(),
+  };
+});
 
 vi.mock("@/client/lib/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -135,6 +147,17 @@ vi.mock("@/client/rpc/client", () => ({
         key: () => ["status"],
         queryOptions: query("status", () => platform.status),
       },
+    },
+    preferences: {
+      live: {
+        defaultModelURI: {
+          experimental_liveOptions: query(
+            "defaultModel",
+            () => platform.defaultModel,
+          ),
+        },
+      },
+      setDefaultModelURI: { mutationOptions: mutation(saveDefaultModel) },
     },
     user: {
       live: {
@@ -1279,6 +1302,84 @@ describe("the chat's billing notice", () => {
         await screen.findByRole("button", { name: "Change model" }),
       );
       expect(onContinue.mock.calls).toEqual(runs ? [[CLAUDE]] : []);
+    },
+  );
+
+  it.each([
+    {
+      defaultModel: OURS,
+      name: "an ended trial",
+      refusal: {
+        body: {
+          code: "subscription-required",
+          next: CHOOSE_PLAN,
+          outcome: "trial-ended",
+          reason: "trial-ended",
+        },
+        status: 402,
+      },
+      saves: true,
+      status: () =>
+        onFree(undefined, { next: CHOOSE_PLAN, outcome: "trial-ended" }),
+    },
+    {
+      defaultModel: OURS,
+      name: "a spent window",
+      refusal: {
+        body: { code: "usage-limit-exceeded", window: "5h" },
+        status: 429,
+      },
+      saves: false,
+      status: () => onBasic({}, 100),
+    },
+    {
+      defaultModel: CHATGPT,
+      name: "an ended trial with another default",
+      refusal: {
+        body: {
+          code: "subscription-required",
+          next: CHOOSE_PLAN,
+          outcome: "trial-ended",
+          reason: "trial-ended",
+        },
+        status: 402,
+      },
+      saves: false,
+      status: () =>
+        onFree(undefined, { next: CHOOSE_PLAN, outcome: "trial-ended" }),
+    },
+  ])(
+    "makes the model picked from Change model the default after $name ($saves)",
+    async ({ defaultModel, refusal, saves, status }) => {
+      platform.status = status();
+      platform.defaultModel = defaultModel;
+      platform.models = [{ params: { provider: "claude-account" } }];
+      saveDefaultModel.mockClear();
+      const onContinue = vi.fn();
+      renderWithProviders(
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={refusedTurn(refusal.body, refusal.status)}
+          onContinue={onContinue}
+          picks={CLAUDE}
+        />,
+      );
+      // The default is read before the pick.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Change model" }),
+      );
+      expect(onContinue).toHaveBeenCalledWith(CLAUDE);
+      // A save is sent after the click returns.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(saveDefaultModel.mock.calls.map(([input]) => input)).toEqual(
+        saves ? [{ modelURI: CLAUDE }] : [],
+      );
     },
   );
 });

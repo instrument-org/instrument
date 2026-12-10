@@ -51,7 +51,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { GaugeIcon } from "@phosphor-icons/react/Gauge";
 import { ImageIcon } from "@phosphor-icons/react/Image";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { FcGoogle } from "react-icons/fc";
 import { useInstrumentConnect } from "@/client/hooks/use-connect";
 import { useAtom } from "jotai";
@@ -160,6 +160,12 @@ export function useChatNote({
       (model) => model.params.provider !== OUR_MODELS.providerType,
     ) ?? false;
   const signIn = useInstrumentConnect();
+  const { data: defaultModelURI } = useQuery(
+    rpcClient.preferences.live.defaultModelURI.experimental_liveOptions(),
+  );
+  const { mutate: saveDefaultModel } = useMutation(
+    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
+  );
   // When Start free trial sent the person to the website, so the trial
   // that starts there leads back into the chat.
   const [trialStartedAt, setTrialStartedAt] = useState<number>();
@@ -349,6 +355,16 @@ export function useChatNote({
                     if (providerOf(picked) !== OUR_MODELS.providerType) {
                       setDismissed(key);
                       onContinue?.(picked);
+                      // A new chat on our models would stop the same way
+                      // until the account changes, so it opens on the pick.
+                      if (
+                        billing.kind === "blocked" &&
+                        (billing.outcome === "trial-ended" ||
+                          billing.outcome === "access-revoked") &&
+                        providerOf(defaultModelURI) === OUR_MODELS.providerType
+                      ) {
+                        saveDefaultModel({ modelURI: picked });
+                      }
                     }
                   }
                 : undefined

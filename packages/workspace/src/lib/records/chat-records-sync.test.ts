@@ -31,7 +31,10 @@ import {
  * failure names its seed; `CHAT_RECORDS_SYNC_SEEDS` runs more of them.
  */
 
-const SEEDS = Number(process.env.CHAT_RECORDS_SYNC_SEEDS ?? 5);
+const SEEDS = Number(process.env.CHAT_RECORDS_SYNC_SEEDS ?? 30);
+
+/** How many catch-ups run at once, at most. */
+const IN_FLIGHT = 4;
 
 const errors: unknown[] = [];
 const records = withTestRecords({
@@ -148,6 +151,10 @@ async function run(seed: number): Promise<void> {
   const looks = (async () => {
     while (writing) {
       catchUps.push(service.catchUp(chatId));
+      // A few in flight at once, as a watch's are: unbounded, they queue for
+      // the disk ahead of the writes they wait on, and on a slow disk (Windows
+      // CI) never stop.
+      await catchUps.at(-IN_FLIGHT);
       await turns(random);
     }
   })();

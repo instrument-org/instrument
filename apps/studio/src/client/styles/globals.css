@@ -3731,8 +3731,10 @@ span[data-unbroken] > * {
       content: none;
     }
 
+    /* Room above the first record for a pick's hairline, which stands above
+       its line and would be clipped by the frame's edge. */
     & tr:first-child {
-      padding-top: 0;
+      padding-top: 2px;
     }
 
     & tr:last-child {

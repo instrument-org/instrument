@@ -1,7 +1,7 @@
 import { SoftKey } from "@/client/components/soft-key";
 import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
-import { isMacOS } from "@/client/lib/utils";
+import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -29,7 +29,12 @@ export function SidebarSearch() {
   );
   return (
     <button
-      className="@container relative h-7 min-w-7 flex-1 cursor-default rounded-lg border border-transparent bg-foreground/4 text-[13px] text-muted-foreground outline-hidden hover:bg-foreground/6 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+      className={cn(
+        "@container relative flex-1 cursor-default rounded-lg border border-transparent bg-foreground/4 text-[13px] text-muted-foreground outline-hidden hover:bg-foreground/6 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40",
+        // Off the Mac the row is the 32px band the system's window buttons
+        // stand in, so search is shorter to clear its top edge.
+        isMacOS() ? "h-7 min-w-7" : "h-6 min-w-6",
+      )}
       onClick={() => {
         const dragged = pressRef.current?.dragged ?? false;
         pressRef.current = null;

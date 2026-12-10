@@ -8,6 +8,7 @@ import { toast } from "@/client/lib/toast";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
+import { ListIcon } from "@phosphor-icons/react/List";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom, useAtomValue } from "jotai";
@@ -170,7 +171,7 @@ function AppMenuButton() {
   return (
     <button
       aria-label="Menu"
-      className="absolute top-0.5 z-30 grid size-7 shrink-0 place-items-center rounded-md text-foreground/80 [-webkit-app-region:no-drag] hover:bg-foreground/5"
+      className="absolute top-1 z-30 grid size-6 shrink-0 place-items-center rounded-lg text-muted-foreground [-webkit-app-region:no-drag] hover:bg-foreground/5 hover:text-foreground"
       onClick={({ currentTarget }) => {
         const { bottom, left } = currentTarget.getBoundingClientRect();
         void rpcClient.window.showAppMenu
@@ -180,12 +181,12 @@ function AppMenuButton() {
           );
       }}
       style={{
-        left: "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 10px)",
+        left: "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 12px)",
       }}
       title="Menu"
       type="button"
     >
-      <span className="text-base leading-none">≡</span>
+      <ListIcon className="size-4" />
     </button>
   );
 }

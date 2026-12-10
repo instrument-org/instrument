@@ -30,7 +30,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useAtom, useAtomValue, useStore } from "jotai";
 import { AnimatePresence } from "motion/react";
-import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import {
+  type Ref,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import { appTabsAtom, groupOfHref, placeOfHref, useAppTabs } from "./app-tabs";
 import { addressOfTab } from "@/client/bookmarks/address";
@@ -49,7 +56,8 @@ import { useSignInLanding } from "./use-sign-in-landing";
 import { WindowFileInfo } from "./file-info";
 import { WindowLook } from "./look-panel";
 import { type WindowShell as Shell, ShellContext } from "./shell-context";
-import { pageStageAtom, tabSurfaceAtom } from "./tab-surface";
+import { tabSurfaceAtom } from "./tab-surface";
+import { pagePlacementAtom } from "./page-placement";
 import { useDrafts } from "./use-drafts";
 import { useOpeners } from "./use-openers";
 import { CommandMenu } from "./command-menu";
@@ -213,23 +221,7 @@ export function WindowShell({
 
   useSweepRestoredDrafts(drafts);
 
-  // Where the tab up wants the window's page drawn. The browser's own face
-  // lives in one element for the window's whole life, handed from tab to tab,
-  // so a page and its edit session never remount as tabs are switched.
   const surfaces = useAtomValue(tabSurfaceAtom);
-  const pageSlot = surfaces[appTabs.model.selectedId ?? ""]?.slot ?? null;
-  const stage = useAtomValue(pageStageAtom);
-  // In state, so the stage goes in as the holder is first drawn: the window
-  // draws none while it opens, and a side drawn by then finds the stage in
-  // no element.
-  const [holder, setHolder] = useState<HTMLDivElement | null>(null);
-  const pageHost = pageSlot?.host ?? null;
-  useLayoutEffect(() => {
-    const host = pageHost ?? holder;
-    if (host && stage.parentElement !== host) {
-      host.append(stage);
-    }
-  }, [holder, pageHost, stage]);
 
   const names = useTabNames(chatTitles);
   useEffect(() => {
@@ -634,20 +626,7 @@ export function WindowShell({
               entries={[...groupList.open, ...groupList.elsewhere]}
               projects={projects}
             />
-            {/* Where the window's page waits while the tab up has none to
-              show; hidden, so a guest left over it is parked. */}
-            <div hidden ref={setHolder} />
-            {createPortal(
-              <ActiveTabProvider isActive={pageSlot?.isShown ?? false}>
-                <BrowserTabs
-                  chromeInto={pageSlot?.chrome?.into ?? null}
-                  fieldInto={pageSlot?.chrome?.fieldInto ?? null}
-                  ref={setBrowser}
-                  reloadInto={pageSlot?.chrome?.reloadInto ?? null}
-                />
-              </ActiveTabProvider>,
-              stage,
-            )}
+            <WindowPage ref={setBrowser} />
             <KeptComposerReads />
             <SeedProjectWells projects={projectsQuery.data} />
             <KeepUnpinnedWells
@@ -688,5 +667,34 @@ export function WindowShell({
         </PageOpenContext>
       </FileOpenContext>
     </PlanSignInsWindow>
+  );
+}
+
+/**
+ * The window's page, portaled into the stage its placement moves from side
+ * to side (`page-placement.ts`), with its reload and controls in the row of
+ * the side it stands in, and the hidden holder it waits in while no side
+ * has it.
+ */
+function WindowPage({ ref }: { ref: Ref<BrowserTabsHandle> }) {
+  const placement = useAtomValue(pagePlacementAtom);
+  const { setHolder, stage: element } = placement;
+  const { stage } = useSyncExternalStore(placement.subscribe, placement.view);
+  return (
+    <>
+      {/* Hidden, so a guest left over what waits here is parked. */}
+      <div hidden ref={setHolder} />
+      {createPortal(
+        <ActiveTabProvider isActive={stage.isShown}>
+          <BrowserTabs
+            chromeInto={stage.chrome?.into ?? null}
+            fieldInto={stage.chrome?.fieldInto ?? null}
+            ref={ref}
+            reloadInto={stage.chrome?.reloadInto ?? null}
+          />
+        </ActiveTabProvider>,
+        element,
+      )}
+    </>
   );
 }

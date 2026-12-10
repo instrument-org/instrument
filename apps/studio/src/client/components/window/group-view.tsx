@@ -11,6 +11,7 @@ import { ResizeHandle } from "@/client/components/resize-handle";
 import {
   ActiveTabProvider,
   useIsActiveTab,
+  useTabId,
 } from "@/client/hooks/use-active-tab";
 import {
   onPagePress,
@@ -71,7 +72,7 @@ import { isKeptScreen, keptScreensAtom, withoutClosed } from "./kept-screens";
 import { GroupNameChip } from "./group-name-chip";
 import { GroupProjectMark } from "./group-project-mark";
 import { SidebarToggle } from "./inbox-toggle";
-import { usePageHost } from "./page-hosts";
+import { pagePlacementAtom, sideKey } from "./page-placement";
 import { PaneTabs, type SplitMenuActions, stripKeyOf } from "./pane-tabs";
 import { PaneTopContext } from "./pane-top";
 import { TabRowControl } from "./tab-location-row";
@@ -110,7 +111,6 @@ import {
   SIDE_WIDTH_MIN,
   sideShare,
 } from "./side-widths";
-import { pageStageAtom, useTabSurface } from "./tab-surface";
 import { WINDOW_CARD, WINDOW_CARD_GAP } from "./window-frame";
 import {
   groupOnScreenAtom,
@@ -1031,8 +1031,8 @@ const FOCUSED_SIDE = "outline-2 outline-ring/75";
 /**
  * One side of a group: a card with the side's tabs across its head, ending
  * in the new tab control, over what its tab up shows. The side with the
- * keyboard draws its page in the window's slot; the other in a slot of its
- * own (`usePageHost`).
+ * keyboard draws its page in the window's page stage, the other in an
+ * element of its own (`page-placement.ts`).
  *
  * Kept by hand (`memo`): the group draws its sides in a loop the React
  * Compiler keeps nothing of, on every frame the row changes width.
@@ -1131,54 +1131,49 @@ const SideCard = memo(function SideCard({
     .toSorted((a, b) => (a.id < b.id ? -1 : 1));
 
   const [pageHost, setPageHost] = useState<HTMLDivElement | null>(null);
-  // The window's page goes from one tab's element to the next's as the
-  // next's is attached, in the commit that swaps the tabs: the window moves
-  // it only once this side has said the new element, three commits on, and
-  // the pane would show no page until then. Only from an element of this
-  // side's that the window put it in, and only while the side has the
-  // keyboard; every other move is the window's (`pageStageAtom`).
-  const stage = useAtomValue(pageStageAtom);
-  const lastPageHost = useRef<HTMLDivElement>(null);
+  const [pageChrome, setPageChrome] = useState<PageChromeSlots>();
+  // Where this side's page is drawn is the window's placement's to say
+  // (`page-placement.ts`): the side tells it its page element as it mounts,
+  // in the commit that mounts it, and what it is as that changes.
+  const placement = useAtomValue(pagePlacementAtom);
+  const placedAs = sideKey(useTabId(), group, sideIndex);
   const takePageHost = (element: HTMLDivElement | null) => {
-    if (element) {
-      if (
-        hasKeyboard &&
-        lastPageHost.current !== null &&
-        lastPageHost.current !== element &&
-        stage.parentElement === lastPageHost.current
-      ) {
-        element.append(stage);
-      }
-      lastPageHost.current = element;
-    }
+    placement.setHost(placedAs, element);
     setPageHost(element);
   };
-  const [pageChrome, setPageChrome] = useState<PageChromeSlots>();
-  const isPage = up?.kind === "page" && pageHost !== null;
-  useTabSurface(
-    "slot",
-    hasKeyboard && isPage
-      ? { chrome: pageChrome, host: pageHost, isShown: true }
-      : null,
-  );
-  usePageHost(
-    `side:${group}`,
-    isUp && !hasKeyboard && isPage
-      ? {
-          chrome: pageChrome ?? false,
-          into: pageHost,
-          isActive,
-          place,
-          tabId: up.id,
-        }
-      : undefined,
+  const pageUp = up?.kind === "page" ? up.id : undefined;
+  useLayoutEffect(() => {
+    placement.setSide(placedAs, {
+      chrome: pageChrome,
+      group,
+      hasKeyboard,
+      isActive,
+      isUp,
+      page: pageUp,
+      place,
+    });
+  }, [
+    group,
+    hasKeyboard,
+    isActive,
+    isUp,
+    pageChrome,
+    pageUp,
+    place,
+    placedAs,
+    placement,
+  ]);
+  useLayoutEffect(
+    () => () => {
+      placement.dropSide(placedAs);
+    },
+    [placedAs, placement],
   );
 
   const otherSide: 0 | 1 = sideIndex === 0 ? 1 : 0;
 
   // A page's side is worked from the page, which the window hands the
   // keyboard to by handing it to the page (`keyboard-home.ts`).
-  const pageUp = up?.kind === "page" ? up.id : undefined;
   useEffect(() => {
     if (!pageHost || pageUp === undefined) {
       return;
@@ -1380,7 +1375,7 @@ const SideCard = memo(function SideCard({
       });
     },
     // A page tab's page comes up from the press, ahead of the render, where
-    // the press is from the page up on the side the window's page slot is
+    // the press is from the page up on the side the window's page stage is
     // in (`page-press.ts`).
     onSelect: (id) => {
       const arriving = tabs.find((each) => each.id === id);
@@ -1405,7 +1400,7 @@ const SideCard = memo(function SideCard({
           isAsking: isPageAsking(queries, target),
           isBeneath: store.get(tabCarryViewAtom).kind === "beneath",
           isEmulated: store.get(emulatedDevicesAtom)[target] !== undefined,
-          isSideUp: isUp && isOnScreen && isActive && hasKeyboard,
+          isSideUp: isOnScreen && placement.holdsStage(placedAs),
           leaving: up,
         }),
       });

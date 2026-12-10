@@ -50,6 +50,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { safe } from "@orpc/client";
@@ -59,6 +60,7 @@ import { AskTray } from "./ask-tray";
 import { type BesideAsk } from "./beside-chat";
 import { PageEditMenuItem, PageEditSession } from "./page-edit";
 import { pageHostsAtom, type PageHost } from "./page-hosts";
+import { pagePlacementAtom } from "./page-placement";
 import { pageEditTabsAtom } from "./page-edit-state";
 import {
   pageComingBack,
@@ -301,8 +303,15 @@ export function BrowserTabs({
   reloadInto: HTMLElement | null;
 }) {
   const windowTabs = useWindowTabs();
-  // Every other place a group's page is drawn: each group's page in its own.
+  // Every other place a group's page is drawn: a file's viewer and Quick
+  // Look by their group, and each side without the keyboard in an element of
+  // its own (`page-placement.ts`).
   const hosts = useAtomValue(pageHostsAtom);
+  const placement = useAtomValue(pagePlacementAtom);
+  const { ownPages } = useSyncExternalStore(
+    placement.subscribe,
+    placement.view,
+  );
   const { activeByGroup, allTabs, groupOnScreen, navigateScreen } = windowTabs;
   const change = useWindowTabsChange();
   const openWithGuest = useWindowTabsOpen();
@@ -922,6 +931,25 @@ export function BrowserTabs({
       {activeFilePath !== undefined && !(active && editTabs[active.id]) && (
         <AskTray path={activeFilePath} tabId={active?.id} />
       )}
+      {ownPages.map((own) => {
+        const sideUp = allTabs.find((tab) => tab.id === own.tabId);
+        return sideUp?.kind === "page" ? (
+          <ComposePagePanel
+            attached={attached.has(targetOf(sideUp))}
+            host={{
+              chrome: own.chrome ?? false,
+              into: own.element,
+              isActive: own.isActive,
+              place: own.place,
+              tabId: own.tabId,
+            }}
+            key={own.key}
+            {...withAgentLayoutWidth(sideUp)}
+            group={own.group}
+            tab={sideUp}
+          />
+        ) : null;
+      })}
       {Object.entries(hosts).map(([group, host]) => {
         // The page the window has up, when what it has up is a page: the
         // tab the host names, or else the one its group remembers, or its
@@ -969,8 +997,9 @@ export function TabIcon({
 }
 
 /**
- * A group's page drawn somewhere besides the window's own page (`PageHost`):
- * a side without the keyboard, a file tab's viewer, or Quick Look. Under a
+ * A group's page drawn somewhere besides the window's own page: a side
+ * without the keyboard (`page-placement.ts`), a file tab's viewer, or Quick
+ * Look (`PageHost`). Under a
  * provider of its own, so it is active while its surface is. The page comes
  * back after a launch the way the window's does: the panel opens the guest,
  * and this reopens it at the page the tab remembers.
@@ -997,9 +1026,8 @@ function ComposePagePanel({
       <BrowserPanel
         active={attached}
         chrome={host.chrome}
-        // Over the whole element, a layer of its own: the window's page
-        // arriving in a side's element as the side takes the keyboard never
-        // pushes it.
+        // Over the whole element, a layer of its own, so the window's page
+        // standing in the same element for a moment never pushes it.
         className="absolute inset-0 rounded-none shadow-none"
         // The caret stays where the person is working; the bar is read, not
         // typed into, when a site arrives here.

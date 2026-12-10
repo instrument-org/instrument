@@ -31,7 +31,7 @@ export type PressFacts = {
   isBeneath: boolean;
   /** Whether the arriving page is viewed as a device, at a size of its own. */
   isEmulated: boolean;
-  /** Whether the side pressed in is the one with the keyboard, in the group on screen in the window's tab up, which is where the window's page slot is. */
+  /** Whether the side pressed in has the window's page stage, as the window's placement last put it (`page-placement.ts`), in the group on screen. */
   isSideUp: boolean;
   /** The tab the side has up. */
   leaving: undefined | WindowTab;
@@ -39,8 +39,8 @@ export type PressFacts = {
 
 /**
  * The two pages a press swaps ahead of the render, when it is a press from
- * one page tab to another on the side the window's page slot is in, and the
- * render would show the arriving page bare over that slot: not a file's page
+ * one page tab to another on the side the window's page stage is in, and the
+ * render would show the arriving page bare over its panel's slot: not a file's page
  * (which brings its own tray or editor), not one under a sheet, not one
  * viewed as a device. What the pool alone knows (asleep, gone, covered by a
  * load error, shown elsewhere) `canShowInPlaceOf` says.

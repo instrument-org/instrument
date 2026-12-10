@@ -11,7 +11,7 @@ import { render } from "vitest-browser-react";
 
 import { groupLayoutOf } from "./tab-model";
 import { runWindowCommand } from "./use-window-commands";
-import { pageStageAtom } from "./tab-surface";
+import { pagePlacementAtom } from "./page-placement";
 import { tabsChangeAtom, windowTabsAtom } from "./window-tabs";
 
 const store = getDefaultStore();
@@ -59,7 +59,7 @@ const pageSide = () =>
  */
 function pageSideDrawn() {
   const side = pageSide();
-  const stage = store.get(pageStageAtom);
+  const stage = store.get(pagePlacementAtom).stage;
   const panel = [
     ...(side?.querySelectorAll<HTMLElement>("[data-find-surface]") ?? []),
   ].find((each) => !stage.contains(each));
@@ -91,7 +91,7 @@ it("draws a page side's own page in place with the window's page in its element 
 
   // The window's page lands in the element ahead of the side's own, as a
   // side taking the keyboard has it for a commit before its own page goes.
-  const stage = store.get(pageStageAtom);
+  const stage = store.get(pagePlacementAtom).stage;
   const panel = [
     ...(pageSide()?.querySelectorAll<HTMLElement>("[data-find-surface]") ?? []),
   ].find((each) => !stage.contains(each));
@@ -114,7 +114,7 @@ it("keeps the window's page out of a page side without the keyboard when the win
   // The window opens again as at a launch: a fresh stage, in no element yet,
   // and the window's folders still being read, with the tabs as they stood.
   await first.unmount();
-  store.get(pageStageAtom).remove();
+  store.get(pagePlacementAtom).stage.remove();
   sharedQueryClient.removeQueries({
     queryKey: rpcClient.workspace.window.ensure.queryKey(),
   });
@@ -129,7 +129,7 @@ it("keeps the window's page out of a page side without the keyboard when the win
     .poll(pageSideDrawn)
     .toEqual({ hasStage: false, panelInSide: true });
   // Waiting in the window's holder, for the side that next has the keyboard.
-  expect(document.body.contains(store.get(pageStageAtom))).toBe(true);
+  expect(document.body.contains(store.get(pagePlacementAtom).stage)).toBe(true);
 
   // Another page its agent brings up on the side is drawn there too.
   openPageBesideChat(chatTabId(), "https://example.com/b", "agent");

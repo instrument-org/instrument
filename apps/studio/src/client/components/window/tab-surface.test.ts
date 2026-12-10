@@ -7,61 +7,48 @@ import {
   surfaceLocation,
 } from "./tab-surface";
 
-// Stand-ins for the elements a slot names: only their identity is read.
-const hostA = {} as HTMLElement;
-const hostB = {} as HTMLElement;
+const walkedTo = (walked: string) => ({ hostPath: "/Users/casey", walked });
 
 describe("putSurface", () => {
   it("adds a fact beside the tab's others and leaves other tabs alone", () => {
-    const slot = { chrome: undefined, host: hostA, isShown: true };
-    const other = { slot: { chrome: undefined, host: hostB, isShown: false } };
-    const next = putSurface({ other }, "tab", "slot", slot);
-    expect(next).toEqual({ other, tab: { slot } });
+    const walked = walkedTo("~/a");
+    const other = { walked: walkedTo("~/b") };
+    const next = putSurface({ other }, "tab", "walked", walked);
+    expect(next).toEqual({ other, tab: { walked } });
     expect(next.other).toBe(other);
   });
 
   it("returns the same surfaces when the fact is already that value", () => {
-    const slot = { chrome: undefined, host: hostA, isShown: true };
-    const surfaces = { tab: { slot } };
-    expect(putSurface(surfaces, "tab", "slot", slot)).toBe(surfaces);
+    const walked = walkedTo("~/a");
+    const surfaces = { tab: { walked } };
+    expect(putSurface(surfaces, "tab", "walked", walked)).toBe(surfaces);
   });
 });
 
 describe("dropSurface", () => {
   it("drops a tab left with nothing to say", () => {
-    const slot = { chrome: undefined, host: hostA, isShown: true };
-    expect(dropSurface({ tab: { slot } }, "tab", "slot", slot)).toEqual({});
+    const walked = walkedTo("~/a");
+    expect(dropSurface({ tab: { walked } }, "tab", "walked", walked)).toEqual(
+      {},
+    );
   });
 
   it("leaves a fact another screen has said since", () => {
-    const leaving = { chrome: undefined, host: hostA, isShown: true };
-    const arrived = { chrome: undefined, host: hostB, isShown: true };
-    const surfaces = { tab: { slot: arrived } };
-    expect(dropSurface(surfaces, "tab", "slot", leaving)).toBe(surfaces);
+    const surfaces = { tab: { walked: walkedTo("~/b") } };
+    expect(dropSurface(surfaces, "tab", "walked", walkedTo("~/a"))).toBe(
+      surfaces,
+    );
   });
 
   it("leaves a tab nothing was said for", () => {
-    const slot = { chrome: undefined, host: hostA, isShown: true };
     const surfaces = {};
-    expect(dropSurface(surfaces, "tab", "slot", slot)).toBe(surfaces);
+    expect(dropSurface(surfaces, "tab", "walked", walkedTo("~/a"))).toBe(
+      surfaces,
+    );
   });
 });
 
 describe("sameSurface", () => {
-  it.each([
-    ["the same elements", { host: hostA, isShown: true }, true],
-    ["another host", { host: hostB, isShown: true }, false],
-    ["shown otherwise", { host: hostA, isShown: false }, false],
-  ])("tells a slot by its elements: %s", (_name, other, same) => {
-    expect(
-      sameSurface(
-        "slot",
-        { chrome: undefined, host: hostA, isShown: true },
-        { chrome: undefined, ...other },
-      ),
-    ).toBe(same);
-  });
-
   it("tells a Finder by what it holds, however freshly built", () => {
     const finder = () => ({
       folder: "/Users/casey",
@@ -74,9 +61,8 @@ describe("sameSurface", () => {
   });
 
   it("tells nothing said from something said", () => {
-    const slot = { chrome: undefined, host: hostA, isShown: true };
-    expect(sameSurface("slot", null, slot)).toBe(false);
-    expect(sameSurface("slot", null, null)).toBe(true);
+    expect(sameSurface("walked", null, walkedTo("~/a"))).toBe(false);
+    expect(sameSurface("walked", null, null)).toBe(true);
   });
 });
 

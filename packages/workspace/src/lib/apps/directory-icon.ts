@@ -8,9 +8,10 @@ import { AppSlugSchema } from "./manifest";
 /**
  * The directory's own icons, shipped with the app so a service is drawn with
  * its mark before anyone sets it up and without asking its site. Each is kept
- * in its service's folder under `directory/`, as `icon.svg` or `icon.png`
- * beside the `icon.json` that says where it came from, and shipped as one
- * folder of `<slug>.svg` or `<slug>.png` (`scripts/assemble-directory.ts`).
+ * in its service's folder in the directory package's `services/`, as
+ * `icon.svg` or `icon.png` beside the `icon.json` that says where it came
+ * from, and shipped as one folder of `<slug>.svg` or `<slug>.png`
+ * (`assemble-directory.ts`).
  * `scripts/refresh-directory-icons.ts` fetches them from those sources;
  * nothing at runtime reads a source.
  *

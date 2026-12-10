@@ -6,7 +6,7 @@
 //   node scripts/check-directory-against-releases.ts [--seed <file>] [--tag <tag>]...
 //
 // --seed defaults to the directory this checkout assembled
-// (packages/workspace/scripts/assemble-directory.ts).
+// (packages/directory/scripts/assemble-directory.ts).
 //
 // With no --tag, checks the newest stable release (`vX.Y.Z`) and the newest
 // beta (`vX.Y.Z-beta.N`). For each tag it checks the release out detached in
@@ -36,15 +36,27 @@ const CARD_FUNCTIONS = [
 ];
 const WORKSPACE = "packages/workspace";
 const PROBE_TEST = `${WORKSPACE}/src/directory-release-probe.test.ts`;
-/** The assembled directory, and what assembles it, in the workspace package. */
-const SEED = "src/lib/apps/catalog-seed.json";
-const ASSEMBLER = "scripts/assemble-directory.ts";
+/**
+ * The assembled directory, and what assembles it: in the directory package,
+ * or in the workspace package in a build from before it had one. A build
+ * older still has the seed committed and no assembler.
+ */
+const LAYOUTS = [
+  {
+    assembler: "packages/directory/scripts/assemble-directory.ts",
+    seed: "packages/directory/catalog-seed.json",
+  },
+  {
+    assembler: `${WORKSPACE}/scripts/assemble-directory.ts`,
+    seed: `${WORKSPACE}/src/lib/apps/catalog-seed.json`,
+  },
+] as const;
 
 const repo = path.resolve(import.meta.dirname, "..");
 const { values } = parseArgs({
   options: {
     seed: {
-      default: `${WORKSPACE}/${SEED}`,
+      default: LAYOUTS[0].seed,
       type: "string",
     },
     tag: { multiple: true, type: "string" },
@@ -154,12 +166,17 @@ function checkTag(tag: string, candidate: unknown): string[] {
     }
     // A build whose directory is assembled from folders assembles it on
     // install, which `--ignore-scripts` skips.
-    const assembler = path.join(checkout, WORKSPACE, ASSEMBLER);
+    const layout = LAYOUTS.find(({ assembler }) =>
+      fs.existsSync(path.join(checkout, assembler)),
+    );
     if (
-      !fs.existsSync(path.join(checkout, WORKSPACE, SEED)) &&
-      fs.existsSync(assembler)
+      layout !== undefined &&
+      !fs.existsSync(path.join(checkout, layout.seed))
     ) {
-      execFileSync("node", [assembler], { cwd: checkout, stdio: "ignore" });
+      execFileSync("node", [path.join(checkout, layout.assembler)], {
+        cwd: checkout,
+        stdio: "ignore",
+      });
     }
     const catalogFile = path.join(
       checkout,

@@ -91,6 +91,9 @@ const config: KnipConfig = {
     "packages/ai-gateway": {
       project: [projectFiles, "!src/test/**!"],
     },
+    "packages/directory": {
+      entry: ["scripts/*.ts!"],
+    },
     "packages/typescript-config": {},
     "packages/workspace": {
       // The eval and script trees are reached through package.json scripts, which

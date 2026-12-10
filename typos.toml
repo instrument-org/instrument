@@ -106,7 +106,8 @@ extend-exclude = [
   # The app directory, its icons and its leads: brand names (Bilt, ThredUp,
   # AMC Theatres), icons copied from their collections ids and all, and the
   # slugs stored apps are keyed by, which a "correction" renames.
-  "packages/workspace/directory/",
+  "packages/directory/services/",
+  "packages/directory/leads/",
   # Generated or vendored, and not ours to spell.
   "pnpm-lock.yaml",
   "apps/studio/licenses/",

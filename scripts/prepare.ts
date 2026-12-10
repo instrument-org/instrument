@@ -70,7 +70,7 @@ try {
 
 execFileSync(
   process.execPath,
-  [path.join(root, "packages/workspace/scripts/assemble-directory.ts")],
+  [path.join(root, "packages/directory/scripts/assemble-directory.ts")],
   { stdio: ["ignore", "ignore", "inherit"] },
 );
 

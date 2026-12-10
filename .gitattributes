@@ -8,4 +8,4 @@
 
 # The directory's icons are shipped as committed: a look's digest is of
 # these bytes.
-packages/workspace/directory/*/icon.svg -text
+packages/directory/services/*/icon.svg -text

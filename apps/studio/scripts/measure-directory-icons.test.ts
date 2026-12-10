@@ -9,7 +9,7 @@ import {
   directorySlugs,
   ICON_FILES,
   ICON_INFO_FILE,
-} from "../../../packages/workspace/scripts/assemble-directory.ts";
+} from "../../../packages/directory/scripts/assemble-directory.ts";
 import { ShippedIconLooksSchema } from "../src/shared/icon-look";
 
 /** Each service with an icon: the icon's bytes and its look. */

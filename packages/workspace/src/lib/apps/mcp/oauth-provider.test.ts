@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { serveRegisteredClient } from "../../../test/helpers/serve-registered-client";
 import { applyServedAppCatalog, resetServedAppCatalog } from "../catalog";
-import seed from "../catalog-seed.json";
+import seed from "@instrument-org/directory/catalog-seed.json";
 
 import { type OriginBound } from "../origin-bound";
 import {

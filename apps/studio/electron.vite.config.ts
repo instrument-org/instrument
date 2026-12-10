@@ -23,7 +23,7 @@ import { contentSecurityPolicyMeta } from "./src/content-security-policy";
 const isAnalyzing = process.env.ANALYZE_BUILD === "true";
 
 // The app directory the main bundle imports and the icons electron-builder
-// ships, assembled from the workspace package's `directory/` as this build
+// ships, assembled from the directory package's `services/` as this build
 // sees it rather than as the last install left it. Run as its own process:
 // electron-vite bundles this config beside it, and the script finds the
 // folders from where it is.
@@ -32,7 +32,7 @@ execFileSync(
   [
     path.resolve(
       import.meta.dirname,
-      "../../packages/workspace/scripts/assemble-directory.ts",
+      "../../packages/directory/scripts/assemble-directory.ts",
     ),
   ],
   { stdio: ["ignore", "ignore", "inherit"] },

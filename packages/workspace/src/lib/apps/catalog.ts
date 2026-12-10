@@ -14,7 +14,7 @@ import { APP_SCRIPTS_FORMAT, AppScriptsSchema } from "../mac-apps/app-scripts";
 import { AppConnectionStatusSchema } from "./connection-status";
 import { APP_PROGRAM_PATH, isLoopbackHost } from "./manifest";
 
-import catalogSeed from "./catalog-seed.json";
+import catalogSeed from "@instrument-org/directory/catalog-seed.json";
 
 /** The variable an interface's `auth` of `env:<VAR>` names. */
 function authVariable(auth: string | undefined): string | undefined {
@@ -530,7 +530,7 @@ export type AppCatalogEntry = z.output<typeof AppCatalogEntrySchema>;
 
 /**
  * The directory as the seed holds it and our API serves it, both assembled
- * from `directory/` (`scripts/assemble-directory.ts`). `revision` is when
+ * from the directory package's `services/` (`assemble-directory.ts`). `revision` is when
  * its entries last changed, as an ISO time, so a build can tell a served
  * copy older than its own; `entriesHash` is a digest of the entries. Entries stay
  * unknown here and are read one at a time, so one a build cannot read costs

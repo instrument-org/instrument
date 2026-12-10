@@ -1,0 +1,33 @@
+{
+  "name": "@instrument-org/directory",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The app directory: one folder per service, its leads, and the script that assembles them",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/instrument-org/instrument"
+  },
+  "author": {
+    "name": "Instrument",
+    "email": "oss@instrument.work"
+  },
+  "type": "module",
+  "exports": {
+    "./catalog-seed.json": "./catalog-seed.json"
+  },
+  "scripts": {
+    "check:lint": "oxlint --type-aware",
+    "check:types": "tsc --noEmit",
+    "directory:assemble": "node scripts/assemble-directory.ts",
+    "fix:lint": "oxlint --type-aware --fix",
+    "postinstall": "node scripts/assemble-directory.ts"
+  },
+  "devDependencies": {
+    "@instrument-org/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.23.0"
+  }
+}

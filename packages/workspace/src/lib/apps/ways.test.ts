@@ -10,7 +10,7 @@ import {
   catalogEntryAppServer,
   resetServedAppCatalog,
 } from "./catalog";
-import seed from "./catalog-seed.json";
+import seed from "@instrument-org/directory/catalog-seed.json";
 import { type CatalogWayIn, catalogKeyWayIn, catalogWayIn } from "./way-in";
 import { catalogWays } from "./ways";
 

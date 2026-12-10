@@ -202,10 +202,10 @@ const config: Configuration = {
     },
     // The directory's icons, with how each sits on its plate and the cutouts
     // for a dark one (`icon-looks.ts`), as the build assembled them from the
-    // workspace package's `directory/` (electron.vite.config.ts).
+    // directory package's `services/` (electron.vite.config.ts).
     {
       filter: ["*.png", "*.svg", "looks.json", "dark/*.png"],
-      from: "../../packages/workspace/directory-icons",
+      from: "../../packages/directory/directory-icons",
       to: PACKAGED_RESOURCES.directoryIcons,
     },
   ],

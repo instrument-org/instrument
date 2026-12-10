@@ -1,10 +1,10 @@
 import { defineConfig } from "vitest/config";
 
-import { writeDirectorySeed } from "./scripts/assemble-directory.ts";
+import { writeDirectorySeed } from "../directory/scripts/assemble-directory.ts";
 import { GLOBAL_DEFINES } from "./scripts/lib/define-globals";
 
-// The app directory as `directory/` has it now, so a test reads an edit
-// there without an install in between.
+// The app directory as the directory package's `services/` has it now, so a
+// test reads an edit there without an install in between.
 writeDirectorySeed();
 
 export default defineConfig({

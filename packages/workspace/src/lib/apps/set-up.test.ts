@@ -13,7 +13,7 @@ import {
   getAppCatalog,
   resetServedAppCatalog,
 } from "./catalog";
-import seed from "./catalog-seed.json";
+import seed from "@instrument-org/directory/catalog-seed.json";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { createMemoryAppsConfig } from "./memory-config";

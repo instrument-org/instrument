@@ -1,5 +1,5 @@
 import { applyServedAppCatalog } from "../../lib/apps/catalog";
-import seed from "../../lib/apps/catalog-seed.json";
+import seed from "@instrument-org/directory/catalog-seed.json";
 
 /**
  * Use the built-in directory with a sign-in client given to the interfaces

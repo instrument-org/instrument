@@ -2,7 +2,7 @@ name: Publish Directory
 
 # The API serves the app directory from the `directory` branch, and every
 # installed build reads what it serves. This assembles a main commit's
-# directory (packages/workspace/scripts/assemble-directory.ts) and, once the
+# directory (packages/directory/scripts/assemble-directory.ts) and, once the
 # newest stable and beta releases read it without throwing or losing an
 # entry (scripts/check-directory-against-releases.ts), appends a commit to
 # `directory` whose tree is that one file, at the path the API reads. It
@@ -14,8 +14,8 @@ on:
       - main
     paths:
       - .github/workflows/publish-directory.yml
-      - packages/workspace/directory/**
-      - packages/workspace/scripts/assemble-directory.ts
+      - packages/directory/services/**
+      - packages/directory/scripts/assemble-directory.ts
       - scripts/check-directory-against-releases.probe.ts
       - scripts/check-directory-against-releases.ts
   workflow_dispatch: ~
@@ -66,7 +66,7 @@ jobs:
       # Full history, so the revision is the newest commit that changed an
       # entry (directoryRevision).
       - name: Assemble the directory
-        run: node packages/workspace/scripts/assemble-directory.ts
+        run: node packages/directory/scripts/assemble-directory.ts
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         name: Check the directory against released builds
@@ -76,7 +76,9 @@ jobs:
       # published from this commit or a later one where it is.
       - name: Publish to directory
         env:
-          SEED: packages/workspace/src/lib/apps/catalog-seed.json
+          SEED: packages/directory/catalog-seed.json
+          # Where the API reads it on `directory`.
+          SERVED: packages/workspace/src/lib/apps/catalog-seed.json
         run: |
           parent=()
           if git ls-remote --exit-code --heads origin directory > /dev/null; then
@@ -94,14 +96,14 @@ jobs:
               echo "::error::directory is published from $from, which is not an ancestor of $GITHUB_SHA; refusing to publish. Append a commit from a main commit by hand."
               exit 1
             fi
-            if git cat-file -e "$tip:$SEED" 2> /dev/null; then
-              if git show "$tip:$SEED" | cmp -s - "$SEED"; then
+            if git cat-file -e "$tip:$SERVED" 2> /dev/null; then
+              if git show "$tip:$SERVED" | cmp -s - "$SEED"; then
                 echo "directory already serves this directory; nothing to publish"
                 exit 0
               fi
               # A build refuses a directory older than its own, so a served
               # one never moves back.
-              served=$(git show "$tip:$SEED" | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).revision)')
+              served=$(git show "$tip:$SERVED" | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).revision)')
               candidate=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).revision)' "$SEED")
               if [ "$(node -e 'process.stdout.write(String(Date.parse(process.argv[1]) < Date.parse(process.argv[2])))' "$candidate" "$served")" = true ]; then
                 echo "::error::$GITHUB_SHA assembles revision $candidate, older than the $served directory serves"
@@ -113,7 +115,7 @@ jobs:
           blob=$(git hash-object -w "$SEED")
           export GIT_INDEX_FILE="$RUNNER_TEMP/directory-index"
           rm -f "$GIT_INDEX_FILE"
-          git update-index --add --cacheinfo "100644,$blob,$SEED"
+          git update-index --add --cacheinfo "100644,$blob,$SERVED"
           tree=$(git write-tree)
           unset GIT_INDEX_FILE
           commit=$(printf 'directory: publish the app directory from main %s\n\nPublished-from: %s\n' "${GITHUB_SHA:0:9}" "$GITHUB_SHA" |

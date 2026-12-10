@@ -39,7 +39,7 @@ import {
   directorySlugs,
   ICON_FILES,
   writeDirectoryIcons,
-} from "./assemble-directory.ts";
+} from "../../directory/scripts/assemble-directory.ts";
 import { themeHalves } from "./lib/icon-contrast";
 
 /** A service's icon file of a kind, in its folder. */

@@ -44,14 +44,20 @@ import { catalogWays } from "./ways";
 
 // The directory this build ships, with Tickmark in it: scripts are read from
 // nowhere else, so that is the only way a test has an app with some.
-vi.mock("./catalog-seed.json", async (importOriginal) => {
-  const seed = await importOriginal<{ default: { entries: unknown[] } }>();
-  const { TICKMARK_ENTRY: tickmark } =
-    await import("../../test/helpers/scripted-app");
-  return {
-    default: { ...seed.default, entries: [...seed.default.entries, tickmark] },
-  };
-});
+vi.mock(
+  "@instrument-org/directory/catalog-seed.json",
+  async (importOriginal) => {
+    const seed = await importOriginal<{ default: { entries: unknown[] } }>();
+    const { TICKMARK_ENTRY: tickmark } =
+      await import("../../test/helpers/scripted-app");
+    return {
+      default: {
+        ...seed.default,
+        entries: [...seed.default.entries, tickmark],
+      },
+    };
+  },
+);
 
 // These are about where a call goes; the guide before a first call is the
 // app-call and app-request-guide tests' to cover.

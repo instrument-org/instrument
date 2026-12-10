@@ -11,7 +11,7 @@ import { defineConfig } from "vitest/config";
 // that will read this file once it becomes the default -- resolves the
 // specifier as written rather than guessing. `allowImportingTsExtensions` in
 // `tsconfig.json` is there for this import and nothing else.
-import { writeDirectorySeed } from "../../packages/workspace/scripts/assemble-directory.ts";
+import { writeDirectorySeed } from "../../packages/directory/scripts/assemble-directory.ts";
 import { ariaSnapshot } from "./src/tests/commands/aria-snapshot.ts";
 import { holdAndDrag } from "./src/tests/commands/hold-and-drag.ts";
 import { FlakyReporter } from "./src/tests/flaky-reporter.ts";
@@ -40,7 +40,8 @@ const GLOBAL_DEFINES = {
 } as const;
 
 // Tests read the app directory through the workspace package; assembled
-// here so they read an edit under its `directory/` without an install.
+// here so they read an edit under the directory package's `services/`
+// without an install.
 writeDirectorySeed();
 
 const reactCompilerBabel = await babel({

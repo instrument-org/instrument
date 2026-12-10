@@ -31,8 +31,12 @@ agent-reference.local.json
 # Turbo
 .turbo
 
-# The app directory, assembled from packages/workspace/directory/ on install
-# and before it is read (packages/workspace/scripts/assemble-directory.ts)
+# The app directory, assembled from packages/directory/services/ on install
+# and before it is read (packages/directory/scripts/assemble-directory.ts)
+/packages/directory/catalog-seed.json
+/packages/directory/directory-icons/
+# Where it was assembled before it had a package of its own, still in older
+# checkouts
 /packages/workspace/src/lib/apps/catalog-seed.json
 /packages/workspace/directory-icons/
 

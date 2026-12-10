@@ -39,7 +39,7 @@ import {
   ICON_FILES,
   ICON_INFO_FILE,
   writeDirectoryIcons,
-} from "../../../packages/workspace/scripts/assemble-directory.ts";
+} from "../../../packages/directory/scripts/assemble-directory.ts";
 import { type ShippedIconLooksSchema } from "../src/shared/icon-look.ts";
 import {
   CUT_SIDE,

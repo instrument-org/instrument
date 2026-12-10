@@ -1,0 +1,7 @@
+{
+  "extends": "@instrument-org/typescript-config/base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["scripts"]
+}

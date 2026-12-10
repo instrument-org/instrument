@@ -17,7 +17,7 @@ import {
   applyServedAppCatalog,
   searchAppCatalogByMeaning,
 } from "./catalog";
-import seed from "./catalog-seed.json";
+import seed from "@instrument-org/directory/catalog-seed.json";
 import { catalogWayIn } from "./way-in";
 
 const asked = vi.hoisted(() => ({

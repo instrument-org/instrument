@@ -2,9 +2,9 @@
  * Assembles the app directory from its folders into the files the app and
  * the API read, neither of which is committed:
  *
- * - `src/lib/apps/catalog-seed.json`, the directory document the app
- *   imports and the publish workflow serves: every `directory/<slug>/
- *   service.json` in slug order, each Mac app script's file read back into
+ * - `catalog-seed.json`, the directory document the app imports and the
+ *   publish workflow serves: every `services/<slug>/service.json` in slug
+ *   order, each Mac app script's file read back into
  *   the lines the entry carries, under a `revision` and `entriesHash`
  *   worked out here.
  * - `directory-icons/`, the icons the app ships, as one folder: each slug's
@@ -20,7 +20,7 @@
  * else is ready.
  *
  * Usage:
- *   node packages/workspace/scripts/assemble-directory.ts
+ *   node packages/directory/scripts/assemble-directory.ts
  */
 
 import { execFileSync } from "node:child_process";
@@ -30,23 +30,18 @@ import path from "node:path";
 
 const PACKAGE_DIR = path.resolve(import.meta.dirname, "..");
 
-/** One folder per service, named by its slug, plus `leads/`. */
-export const DIRECTORY_DIR = path.join(PACKAGE_DIR, "directory");
+/** One folder per service, named by its slug. */
+export const DIRECTORY_DIR = path.join(PACKAGE_DIR, "services");
 /** A service's entry, as `AppCatalogEntrySchema` reads it. */
 export const SERVICE_FILE = "service.json";
 /** Where a service's icon came from, and its look (`ShippedIconLooksSchema`). */
 export const ICON_INFO_FILE = "icon.json";
 /** A service's icon cut from its white tile, for a dark plate. */
 export const CUTOUT_FILE = "cutout.png";
-/** The leads ledger, one file per lead; not a service. */
-export const LEADS_DIR = "leads";
 /** A service's icon file names, the SVG preferred. */
 export const ICON_FILES = ["icon.svg", "icon.png"] as const;
 
-export const SEED_FILE = path.join(
-  PACKAGE_DIR,
-  "src/lib/apps/catalog-seed.json",
-);
+export const SEED_FILE = path.join(PACKAGE_DIR, "catalog-seed.json");
 export const ICONS_OUT_DIR = path.join(PACKAGE_DIR, "directory-icons");
 const LOOKS_FILE = "looks.json";
 const CUTOUTS_DIR = "dark";
@@ -55,15 +50,13 @@ const GENERATED_FROM = "integrations.sh curated catalog";
 
 /**
  * What the directory's entries are made from, for the revision: the
- * services, their scripts, this file, and the seed as it was committed
- * before the folders, so history before them still counts.
+ * services, their scripts, and this file.
  */
 const ENTRY_SOURCES = [
-  `:(glob)directory/*/${SERVICE_FILE}`,
-  ":(glob)directory/*/scripts/**",
+  `:(glob)services/*/${SERVICE_FILE}`,
+  ":(glob)services/*/scripts/**",
   "scripts/assemble-directory.ts",
 ];
-const COMMITTED_SEED = "src/lib/apps/catalog-seed.json";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonObject = { [key: string]: Json };
@@ -80,7 +73,7 @@ function readJson(file: string): Json {
 export function directorySlugs(): string[] {
   return fs
     .readdirSync(DIRECTORY_DIR, { withFileTypes: true })
-    .filter((item) => item.isDirectory() && item.name !== LEADS_DIR)
+    .filter((item) => item.isDirectory())
     .map((item) => item.name)
     .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
@@ -178,16 +171,7 @@ export function directoryRevision(): string {
   try {
     root = git(["rev-parse", "--show-toplevel"]);
     committed =
-      Number(
-        git([
-          "log",
-          "-1",
-          "--format=%ct",
-          "--",
-          ...ENTRY_SOURCES,
-          COMMITTED_SEED,
-        ]),
-      ) * 1000;
+      Number(git(["log", "-1", "--format=%ct", "--", ...ENTRY_SOURCES])) * 1000;
   } catch {
     return new Date().toISOString();
   }

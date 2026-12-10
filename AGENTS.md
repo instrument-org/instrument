@@ -6,6 +6,7 @@ pnpm monorepo for the Instrument desktop app platform. The public website is htt
 - `packages/workspace`: Core AI agents, workflow logic, and workspace management
 - `packages/ai-gateway`: Model proxy (Hono app the workspace server mounts) plus the model discovery/identity library
 - `packages/shared`: Types, constants, and utilities used everywhere
+- `packages/directory`: The app directory's data (one folder per service, and its leads) and the script that assembles it into the document the app ships and the API serves
 - `packages/typescript-config`: Shared tool config
 
 ## Instrument Discord

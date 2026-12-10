@@ -42,7 +42,7 @@ function packageOfModule(id: string) {
       rest[0]?.startsWith("@") ? rest.slice(0, 2) : rest.slice(0, 1)
     ).join("/");
   }
-  const workspace = /\/packages\/([^/]+)\/src\//.exec(file)?.[1];
+  const workspace = /\/packages\/([^/]+)\//.exec(file)?.[1];
   if (workspace) {
     return `@instrument-org/${workspace}`;
   }

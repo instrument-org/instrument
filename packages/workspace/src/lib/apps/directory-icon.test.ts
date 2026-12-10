@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
   DIRECTORY_DIR,
   writeDirectoryIcons,
-} from "../../../scripts/assemble-directory.ts";
+} from "../../../../directory/scripts/assemble-directory.ts";
 import { getAppCatalog } from "./catalog";
 import { readDirectoryIconSources, readDirectoryIcons } from "./directory-icon";
 import { checkAppIcon } from "./icon";

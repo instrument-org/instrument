@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import catalogSeed from "../apps/catalog-seed.json";
+import catalogSeed from "@instrument-org/directory/catalog-seed.json";
 import {
   APP_SCRIPTS_FORMAT,
   AppScriptsSchema,

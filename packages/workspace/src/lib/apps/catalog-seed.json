@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-10T15:58:23.000Z",
-  "entriesHash": "f95f9f6991539183",
+  "revision": "2026-12-10T16:01:36.000Z",
+  "entriesHash": "824d08b54aab6d5a",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -7335,7 +7335,7 @@
         {
           "type": "oauth2",
           "label": "ElevenLabs sign-in",
-          "note": "Signs in on ElevenLabs's own site in Instrument's browser. ElevenLabs's MCP sign-in takes only apps it has approved, which Instrument is not."
+          "note": "Signs in on ElevenLabs's own site and approves Instrument's access there."
         }
       ],
       "interfaces": [
@@ -7344,9 +7344,7 @@
           "name": "ElevenLabs MCP server",
           "endpoint": "https://api.us.elevenlabs.io/v1/mcp",
           "auth": "oauth-client",
-          "approval": {
-            "why": "ElevenLabs takes a client metadata document, and Instrument's hasn't been tried with an account"
-          }
+          "clientDocument": true
         }
       ],
       "category": "design",

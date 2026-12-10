@@ -129,6 +129,7 @@ import {
   InlineLink,
 } from "./inline-link";
 import { MarkdownTable } from "./markdown-table";
+import { MiddleClickOpens } from "./middle-click-opens";
 import { PictureCard, PictureRows } from "./picture-card";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import { MermaidDiagram } from "./mermaid-diagram";
@@ -1297,15 +1298,17 @@ const MarkdownImage = ({
       url: resolvedSrc,
     };
     return (
-      <PictureCard
-        alt={alt}
-        file={file}
-        isStreaming={isStreaming}
-        layoutKey={layoutKey ?? filePath}
-        onOpen={() => {
-          showChatFile(filePath);
-        }}
-      />
+      <MiddleClickOpens target={{ chatId, kind: "path", path: filePath }}>
+        <PictureCard
+          alt={alt}
+          file={file}
+          isStreaming={isStreaming}
+          layoutKey={layoutKey ?? filePath}
+          onOpen={() => {
+            showChatFile(filePath);
+          }}
+        />
+      </MiddleClickOpens>
     );
   }
   if (resolvedSrc === failedSrc) {

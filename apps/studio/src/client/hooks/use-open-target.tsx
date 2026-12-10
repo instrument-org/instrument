@@ -347,13 +347,15 @@ export function openClickGestures({
         open();
       }
     },
-    /** The middle button's own answer, scrolling, kept from starting over a row it opens. */
-    onMouseDown: (event: ClickEvent) => {
-      if (event.button === MIDDLE_BUTTON) {
-        event.preventDefault();
-      }
-    },
+    onMouseDown: keepMiddleButtonFromScrolling,
   };
+}
+
+/** The middle button's own answer, scrolling, kept from starting over a row it opens. */
+export function keepMiddleButtonFromScrolling(event: ClickEvent) {
+  if (event.button === MIDDLE_BUTTON) {
+    event.preventDefault();
+  }
 }
 
 /**

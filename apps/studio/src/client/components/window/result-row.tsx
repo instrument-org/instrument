@@ -5,6 +5,8 @@ import { type MouseEvent, type ReactNode } from "react";
 
 import { type PageRow } from "./page-rows";
 
+const MIDDLE_BUTTON = 1;
+
 /**
  * A row of what typed words could open, under the address field and under a
  * new tab's box: its mark, its name, cut short first, and where it lives in
@@ -22,6 +24,7 @@ export function ResultRow({
   name,
   nameRanges = null,
   onOpen,
+  onOpenBehind,
   where,
   whereRanges = null,
 }: {
@@ -33,6 +36,8 @@ export function ResultRow({
   nameRanges?: null | number[];
   /** A press on the row, whose held keys say where it opens (`pickPlaceOf`). */
   onOpen: (event: MouseEvent) => void;
+  /** A middle click on the row: it opens in a tab of its own, behind, as a browser's suggestion does. */
+  onOpenBehind?: () => void;
   where?: string | undefined;
   whereRanges?: null | number[];
 }) {
@@ -44,6 +49,13 @@ export function ResultRow({
         isLit ? "bg-accent" : "hover:bg-accent/50",
       )}
       id={id}
+      onAuxClick={(event) => {
+        if (event.button !== MIDDLE_BUTTON || !onOpenBehind) {
+          return;
+        }
+        event.preventDefault();
+        onOpenBehind();
+      }}
       onClick={onOpen}
       // The caret stays where the words are typed as a row is pressed.
       onPointerDown={(event) => {

@@ -14,6 +14,14 @@ import { useRecentPages } from "@/client/hooks/use-browser-history";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 
 import { shownAddress } from "./omnibar-match";
+import { usePageClicks } from "./page-menu";
+
+/** The middle button's half of a row's clicks, for a menu row whose plain click is its `onSelect`. */
+function middleClickOf(clicks: ReturnType<ReturnType<typeof usePageClicks>>) {
+  return "onAuxClick" in clicks
+    ? { onAuxClick: clicks.onAuxClick, onMouseDown: clicks.onMouseDown }
+    : {};
+}
 
 /** How many pages the menu shows, as a browser's History menu does. */
 const SHOWN = 8;
@@ -44,6 +52,7 @@ export function BrowserHistoryMenu({
 function HistoryRows({ onOpen }: { onOpen: (url: string) => void }) {
   const visited = useRecentPages({ limit: SHOWN });
   const { openScreen } = useWindow();
+  const clicksFor = usePageClicks();
   return (
     <>
       <DropdownMenuLabel className="text-xs text-muted-foreground">
@@ -55,6 +64,8 @@ function HistoryRows({ onOpen }: { onOpen: (url: string) => void }) {
         visited.map((page) => (
           <DropdownMenuItem
             key={page.url}
+            // A middle click opens it in a tab of its own, behind, and leaves the menu up.
+            {...middleClickOf(clicksFor(page.url, onOpen))}
             onSelect={() => {
               onOpen(page.url);
             }}

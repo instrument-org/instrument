@@ -490,22 +490,26 @@ export function Omnibar({
   };
   /**
    * Opens a row where the keys held say (`PickPlace`): in place, or where a
-   * held key asks for a row that can go there. On its Switch to tab button
+   * held key asks for a row that can go there, or, on a middle click
+   * (`behind`), a tab of its own behind. On its Switch to tab button
    * (`isSwitch`), in place is that other tab.
    */
   const run = (
     row: OmniRow | undefined,
-    goesTo: PickPlace,
+    goesTo: "behind" | PickPlace,
     { isSwitch = false } = {},
   ) => {
-    if (!row) {
+    // A row with nowhere to go but in place has no tab behind to open in.
+    if (!row || (goesTo === "behind" && !row.openWith)) {
       return;
     }
     if (!notice) {
       picks.note(typed.trim(), row.id);
     }
     if (goesTo !== "here" && row.openWith) {
-      row.openWith(pickAskOf(goesTo));
+      row.openWith(
+        goesTo === "behind" ? { gesture: "background" } : pickAskOf(goesTo),
+      );
       leave();
       return;
     }
@@ -737,6 +741,9 @@ export function Omnibar({
           onRemove={remove}
           onRun={(row, event) => {
             run(row, pickPlaceOf(event));
+          }}
+          onRunBehind={(row) => {
+            run(row, "behind");
           }}
           onSwitch={(row, event) => {
             run(row, pickPlaceOf(event), { isSwitch: true });

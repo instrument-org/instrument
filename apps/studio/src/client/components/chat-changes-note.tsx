@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useContext, useState } from "react";
 
 import { ChangeCard, SHOWN_ROWS, useChangeCardUndo } from "./change-card";
+import { ScreenLinkButton } from "./screen-link-button";
 import { type ChangesCard } from "./project-changes-card";
 import { type Chat, type Project } from "./window/chats";
 import { chatListOptions } from "./window/chat-list-query";
@@ -93,6 +94,7 @@ export function ChatChangesNote({
           changes={chatChanges}
           key={chat}
           {...(appWindow && {
+            href: chatHref(chat),
             onOpen: () => {
               appWindow.openScreen(chatHref(chat));
             },
@@ -140,6 +142,7 @@ function titleOf(chat: ChatId, changes: ChatChange[], row: Chat | undefined) {
 /** One chat the turn touched: its title, then a line for each change. */
 function ChatRow({
   changes,
+  href,
   onOpen,
   projects,
   row,
@@ -147,6 +150,8 @@ function ChatRow({
   undone,
 }: {
   changes: ChatChange[];
+  /** The chat's address, which its title links to, with `onOpen`. */
+  href?: string;
   onOpen?: () => void;
   projects: readonly Project[];
   row: Chat | undefined;
@@ -173,14 +178,15 @@ function ChatRow({
             )}
           />
         </span>
-        {onOpen ? (
-          <button
+        {href !== undefined && onOpen ? (
+          <ScreenLinkButton
             className={cn(titleClassName, "text-left hover:underline")}
-            onClick={onOpen}
-            type="button"
+            href={href}
+            open={onOpen}
+            title={title}
           >
             {title}
-          </button>
+          </ScreenLinkButton>
         ) : (
           <span className={titleClassName}>{title}</span>
         )}

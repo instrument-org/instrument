@@ -6,6 +6,8 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClo
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { type ReactNode, useState } from "react";
 
+import { ScreenLinkButton } from "./screen-link-button";
+
 /** How many rows a card shows before the rest wait behind Show more. */
 export const SHOWN_ROWS = 5;
 
@@ -136,14 +138,15 @@ export function ChangeRow({
   lead,
   lines,
   name,
-  onOpen,
+  opens,
   quiet = false,
   struck = false,
 }: {
   lead: ReactNode;
   lines: readonly { key: string; words: ReactNode }[];
   name: ReactNode;
-  onOpen?: () => void;
+  /** The page the name links to, and what a plain click on it does. */
+  opens?: { href: string; open: () => void; title: string };
   quiet?: boolean;
   struck?: boolean;
 }) {
@@ -162,14 +165,13 @@ export function ChangeRow({
         >
           {lead}
         </span>
-        {onOpen ? (
-          <button
+        {opens ? (
+          <ScreenLinkButton
             className={cn(nameClassName, "text-left hover:underline")}
-            onClick={onOpen}
-            type="button"
+            {...opens}
           >
             {name}
-          </button>
+          </ScreenLinkButton>
         ) : (
           <span className={nameClassName}>{name}</span>
         )}

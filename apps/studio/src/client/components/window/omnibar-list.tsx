@@ -65,6 +65,7 @@ export function OmniList({
   notice,
   onRemove,
   onRun,
+  onRunBehind,
   onSwitch,
   rows,
 }: {
@@ -79,6 +80,8 @@ export function OmniList({
   onRemove: (row: OmniRow) => void;
   /** A press on a row, whose held keys say where it opens. */
   onRun: (row: OmniRow, event: MouseEvent) => void;
+  /** A middle click on a row. */
+  onRunBehind: (row: OmniRow) => void;
   /** A press on a row's Switch to tab button. */
   onSwitch: (row: OmniRow, event: MouseEvent) => void;
   rows: OmniRow[];
@@ -126,6 +129,9 @@ export function OmniList({
               nameRanges={row.nameRanges ?? null}
               onOpen={(event) => {
                 onRun(row, event);
+              }}
+              onOpenBehind={() => {
+                onRunBehind(row);
               }}
               ending={
                 row.remove ? (

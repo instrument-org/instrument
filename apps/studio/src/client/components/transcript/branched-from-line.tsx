@@ -5,6 +5,7 @@ import {
 import { GitBranchIcon } from "@phosphor-icons/react/GitBranch";
 import { useContext } from "react";
 
+import { ScreenLinkButton } from "../screen-link-button";
 import { WindowContext } from "../window/context";
 import { chatHref } from "../window/window-href";
 
@@ -27,15 +28,16 @@ export function BranchedFromLine({
       <span className="min-w-0 truncate">
         Branched from{" "}
         {appWindow && chat.success ? (
-          <button
+          <ScreenLinkButton
             className="text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground"
-            onClick={() => {
+            href={chatHref(chat.data)}
+            open={() => {
               appWindow.openScreen(chatHref(chat.data));
             }}
-            type="button"
+            title={title}
           >
             {title}
-          </button>
+          </ScreenLinkButton>
         ) : (
           <span className="text-foreground">{title}</span>
         )}

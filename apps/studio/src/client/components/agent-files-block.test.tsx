@@ -46,6 +46,11 @@ vi.mock("@/client/rpc/client", () => ({
     },
   ),
 }));
+// A folder card answers a middle click as a link does, whose opener is bound
+// as it renders; nothing here clicks it.
+vi.mock("@/client/hooks/use-open-external-link", () => ({
+  useOpenExternalLink: () => () => undefined,
+}));
 vi.mock("@/client/hooks/use-host-paths", () => ({
   useHostPaths: (_chatId: unknown, filePaths: readonly string[]) =>
     Object.fromEntries(

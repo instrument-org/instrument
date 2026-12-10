@@ -8,7 +8,10 @@ import { use, useState } from "react";
 
 import { BashCommandPreview } from "../message-part/bash-command-section";
 import { type RunningItem } from "./running-work";
+import { ScreenLinkButton } from "../screen-link-button";
+import { taskHref } from "../window/tab-location";
 import { TranscriptSurfaceContext } from "./surface";
+import { LiveChatContext } from "./transcript-data";
 
 const CLOCK_TIME = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
@@ -98,24 +101,40 @@ function TaskRow({
   onOpenTask: () => void;
 }) {
   const surface = use(TranscriptSurfaceContext);
+  const chat = use(LiveChatContext);
+  const open = () => {
+    surface?.onOpenTask(item.id);
+    onOpenTask();
+  };
+  const className =
+    "flex min-w-0 flex-1 items-center gap-2 rounded-md text-left";
+  const face = (
+    <>
+      <span className="flex size-5 shrink-0 items-center justify-center">
+        <CheckSquareIcon className="size-4 text-muted-foreground" />
+      </span>
+      <span className="min-w-0 shrink truncate">{item.title}</span>
+      <span className="brand-shiny-text min-w-0 flex-1 truncate text-xs">
+        {item.step}
+      </span>
+    </>
+  );
   return (
     <li className={ROW}>
-      <button
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left"
-        onClick={() => {
-          surface?.onOpenTask(item.id);
-          onOpenTask();
-        }}
-        type="button"
-      >
-        <span className="flex size-5 shrink-0 items-center justify-center">
-          <CheckSquareIcon className="size-4 text-muted-foreground" />
-        </span>
-        <span className="min-w-0 shrink truncate">{item.title}</span>
-        <span className="brand-shiny-text min-w-0 flex-1 truncate text-xs">
-          {item.step}
-        </span>
-      </button>
+      {chat === undefined ? (
+        <button className={className} onClick={open} type="button">
+          {face}
+        </button>
+      ) : (
+        <ScreenLinkButton
+          className={className}
+          href={taskHref(item.id, chat)}
+          open={open}
+          title={item.title}
+        >
+          {face}
+        </ScreenLinkButton>
+      )}
       <ClockOrStop
         clock={formatElapsed(now - item.startedAt.getTime())}
         label="Stop this task"

@@ -93,6 +93,10 @@ export function SettingChangesNote({
     >
       {shown.map((change) => {
         const { link } = change;
+        const href =
+          link === undefined
+            ? undefined
+            : settingsHrefOf({ setting: link.split("/").at(-1) ?? "" });
         return (
           <ChangeRow
             key={change.id}
@@ -106,11 +110,13 @@ export function SettingChangesNote({
             name={change.title}
             {...(appWindow &&
               values !== null &&
-              link !== undefined && {
-                onOpen: () => {
-                  appWindow.openScreen(
-                    settingsHrefOf({ setting: link.split("/").at(-1) ?? "" }),
-                  );
+              href !== undefined && {
+                opens: {
+                  href,
+                  open: () => {
+                    appWindow.openScreen(href);
+                  },
+                  title: change.title,
                 },
               })}
             quiet={undone}

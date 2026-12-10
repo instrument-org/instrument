@@ -9,6 +9,7 @@ import {
   isFileInChatFolder,
   isRootChatFile,
 } from "@/client/lib/chat-file-visibility";
+import { type OpenTarget } from "@/client/lib/open-target";
 import { cn } from "@/client/lib/utils";
 import { CHAT_FOLDER_NAMES } from "@instrument-org/workspace/client";
 import { fork } from "radashi";
@@ -17,6 +18,7 @@ import { type CardVersion, CardVersionContext } from "./card-version";
 import { FilePreviewCard } from "./file-preview-card";
 import { FilePreviewListItem } from "./file-preview-list-item";
 import { MEDIA_CARD_ASPECT } from "./media-card-shape";
+import { MiddleClickOpens } from "./middle-click-opens";
 import { PictureCard, PicturePlaceholder, PictureRows } from "./picture-card";
 import { Skeleton } from "./ui/skeleton";
 
@@ -177,12 +179,14 @@ export function FilesGrid({
               key={file.hostPath}
               value={versions?.get(file.hostPath)}
             >
-              <PictureCard
-                file={file}
-                onOpen={() => {
-                  handleFileClick(file);
-                }}
-              />
+              <MiddleClickOpens target={targetOf(file)}>
+                <PictureCard
+                  file={file}
+                  onOpen={() => {
+                    handleFileClick(file);
+                  }}
+                />
+              </MiddleClickOpens>
             </CardVersionContext>
           ))}
           {hasPendingPicture && (
@@ -203,13 +207,15 @@ export function FilesGrid({
                 key={file.hostPath}
               >
                 <CardVersionContext value={versions?.get(file.hostPath)}>
-                  <FilePreviewCard
-                    file={file}
-                    onClick={() => {
-                      handleFileClick(file);
-                    }}
-                    shape={mediaTileShape}
-                  />
+                  <MiddleClickOpens target={targetOf(file)}>
+                    <FilePreviewCard
+                      file={file}
+                      onClick={() => {
+                        handleFileClick(file);
+                      }}
+                      shape={mediaTileShape}
+                    />
+                  </MiddleClickOpens>
                 </CardVersionContext>
               </div>
             ))}
@@ -244,13 +250,15 @@ export function FilesGrid({
                 key={file.hostPath}
               >
                 <CardVersionContext value={versions?.get(file.hostPath)}>
-                  <FilePreviewCard
-                    keepsActionsRoom={rowCards.keepsActionsRoom}
-                    file={file}
-                    onClick={() => {
-                      handleFileClick(file);
-                    }}
-                  />
+                  <MiddleClickOpens target={targetOf(file)}>
+                    <FilePreviewCard
+                      keepsActionsRoom={rowCards.keepsActionsRoom}
+                      file={file}
+                      onClick={() => {
+                        handleFileClick(file);
+                      }}
+                    />
+                  </MiddleClickOpens>
                 </CardVersionContext>
               </div>
             ))}
@@ -267,12 +275,14 @@ export function FilesGrid({
         >
           {otherFiles.map((file) => (
             <div className="h-12 max-w-48 min-w-0" key={file.hostPath}>
-              <FilePreviewListItem
-                file={file}
-                onClick={() => {
-                  handleFileClick(file);
-                }}
-              />
+              <MiddleClickOpens target={targetOf(file)}>
+                <FilePreviewListItem
+                  file={file}
+                  onClick={() => {
+                    handleFileClick(file);
+                  }}
+                />
+              </MiddleClickOpens>
             </div>
           ))}
         </div>
@@ -366,4 +376,13 @@ function sortByRichPreview(files: ViewerFile[]) {
 /** The path the agent wrote for a file, which every card in this grid has. */
 function chatPathOf(file: ViewerFile) {
   return file.chatFile?.filePath ?? file.hostPath;
+}
+
+/** A card's file as a link names it, for what a middle click on the card opens. */
+function targetOf(file: ViewerFile): OpenTarget {
+  return {
+    ...(file.chatFile && { chatId: file.chatFile.chatId }),
+    kind: "path",
+    path: chatPathOf(file),
+  };
 }

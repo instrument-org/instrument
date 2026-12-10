@@ -52,7 +52,11 @@ import {
   FolderEditor,
 } from "@/client/components/window/bookmark-editor";
 import { RenameFolderDialog } from "@/client/components/window/bookmark-folders";
-import { MoveToItems } from "@/client/components/window/bookmark-menu";
+import {
+  bookmarkClicks,
+  folderClicks,
+  MoveToItems,
+} from "@/client/components/window/bookmark-menu";
 import {
   pressBookmark,
   pressRows,
@@ -249,6 +253,27 @@ export function BookmarksPage({
     }
     onSearch("");
     setSelection({ anchor: row.id, ids: new Set([row.id]) });
+  };
+
+  /**
+   * A middle click on a row, as on the bookmarks bar: a bookmark opens in a
+   * tab of its own behind, and a folder or All Bookmarks opens all of it as
+   * a tab group.
+   */
+  const middleClickOf = (row: OutlineRow) => {
+    const { onAuxClick, onMouseDown } =
+      row.kind === "bookmark"
+        ? bookmarkClicks(row.bookmark.url, openAddress)
+        : folderClicks(() => {
+            openAll(
+              bookmarksToOpen(
+                store.get(bookmarksStateAtom),
+                row.kind === "root" ? OTHER_ROOT : row.folder.id,
+              ),
+              "group",
+            );
+          });
+    return { onAuxClick, onMouseDown };
   };
 
   /** A folder's or All Bookmarks' Open All (N) and Open All in New Window, off where nothing is directly in it (`bookmarksToOpen`). */
@@ -626,6 +651,7 @@ export function BookmarksPage({
                 isSearch={isSearch}
                 key={`${row.id}${row.kind === "bookmark" && row.folder ? ":in" : ""}`}
                 menu={menuOf(row)}
+                middleClick={middleClickOf(row)}
                 onClick={(event) => {
                   setFocusId(row.id);
                   select(
@@ -787,6 +813,7 @@ function OutlineRowView({
   isSearch,
   joins,
   menu,
+  middleClick,
   onClick,
   onMenu,
   onOpen,
@@ -802,6 +829,10 @@ function OutlineRowView({
   /** Which picked neighbors this picked row runs into, drawing one block. */
   joins: { above: boolean; below: boolean };
   menu: RowMenuItem[];
+  middleClick: Pick<
+    React.DOMAttributes<HTMLElement>,
+    "onAuxClick" | "onMouseDown"
+  >;
   onClick: (event: React.MouseEvent) => void;
   /** Its menu is opening, which picks it where it is not picked. */
   onMenu: () => void;
@@ -852,6 +883,7 @@ function OutlineRowView({
             isHeld && "opacity-40",
           )}
           data-outline-row={row.id}
+          {...middleClick}
           onClick={onClick}
           onDoubleClick={onOpen}
           onPointerDown={onPointerDown}

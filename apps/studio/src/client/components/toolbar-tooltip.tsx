@@ -80,7 +80,7 @@ export function ToolbarTooltip({
   }
 
   return (
-    <Tooltip delayDuration={300} disableHoverableContent>
+    <Tooltip delayDuration={300}>
       <TooltipTrigger aria-label={text} asChild>
         {children}
       </TooltipTrigger>

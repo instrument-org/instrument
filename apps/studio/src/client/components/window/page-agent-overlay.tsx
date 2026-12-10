@@ -229,7 +229,7 @@ function UsingOverlay({
               {USING_WORDS}
             </span>
             <span aria-hidden className="h-4 w-px bg-border" />
-            <Tooltip delayDuration={300} disableHoverableContent>
+            <Tooltip delayDuration={300}>
               <TooltipTrigger asChild>
                 <Button
                   aria-label={DISMISS_WORDS}

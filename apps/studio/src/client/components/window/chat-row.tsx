@@ -796,7 +796,7 @@ function ProjectControl({
     // like a right click on the words.
     <span className="flex shrink-0" onAuxClick={stopHere} onClick={stopHere}>
       {/* As the bar's other controls name themselves (`RowActionBar`). */}
-      <Tooltip disableHoverableContent>
+      <Tooltip>
         <ProjectPicker
           align="end"
           chosen={chat.project}

@@ -26,7 +26,7 @@ export function PageTooltip({
 }) {
   const address = readableAddress(url);
   return (
-    <Tooltip disableHoverableContent>
+    <Tooltip>
       <TooltipTrigger asChild {...props}>
         {children}
       </TooltipTrigger>

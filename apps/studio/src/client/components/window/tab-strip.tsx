@@ -1228,7 +1228,7 @@ function Tab({
   // waits for a pointermove outside it, and a pointer gone into a page's
   // guest below sends none, so it would stay up over the page.
   return (
-    <Tooltip disableHoverableContent>
+    <Tooltip>
       <TooltipTrigger
         asChild
         // A held pointer is carrying a tab, which over any tab would otherwise

@@ -12,16 +12,18 @@ import * as React from "react";
  * Whether the tooltip's content takes the pointer. A hoverable tooltip does,
  * to stay open while the pointer is on it; one that is not lets the pointer
  * through to whatever it covers, so a row revealed by hover stays hovered
- * under the tooltip of one of its controls.
+ * under the tooltip of one of its controls, and a pointer moving toward the
+ * line above reaches it rather than the tooltip opened over it. Tooltips are
+ * not hoverable unless a caller passes `disableHoverableContent={false}`.
  */
-const HoverableContext = React.createContext(true);
+const HoverableContext = React.createContext(false);
 
 function Tooltip({
-  disableHoverableContent,
+  disableHoverableContent = true,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
   return (
-    <HoverableContext value={disableHoverableContent !== true}>
+    <HoverableContext value={!disableHoverableContent}>
       <TooltipPrimitive.Root
         data-slot="tooltip"
         disableHoverableContent={disableHoverableContent}

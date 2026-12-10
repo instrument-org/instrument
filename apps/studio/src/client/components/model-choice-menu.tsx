@@ -161,7 +161,7 @@ function Level({
     </DropdownMenuCheckboxItem>
   );
   return description ? (
-    <Tooltip disableHoverableContent>
+    <Tooltip>
       <TooltipTrigger asChild>{item}</TooltipTrigger>
       <TooltipContent maxWidth="14rem" side="left">
         {description}

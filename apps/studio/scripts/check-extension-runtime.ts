@@ -10,7 +10,7 @@
 // macOS and Linux: the fixture's native host is a node script. Opens no
 // window; exits 0 when every check passes.
 
-import { app, BrowserWindow, session } from "electron";
+import { app, BrowserWindow, screen, session } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -329,6 +329,28 @@ async function main() {
   extensions.selectTab(window.webContents);
   extensions.removeTab(fourth.webContents);
   fourth.destroy();
+  // A window at the screen's bottom right: the popup goes above its button
+  // and stays on screen (ExtensionPopup's kMirror and adjust_if_offscreen).
+  const area = screen.getPrimaryDisplay().workArea;
+  const placed = window.getBounds();
+  window.setBounds({
+    height: 120,
+    width: 400,
+    x: area.x + area.width - 300,
+    y: area.y + area.height - 120,
+  });
+  opened = await openPopup();
+  await sleep(200);
+  const edge = opened?.browserWindow?.getBounds();
+  check(
+    "a popup near the screen's edge stays on screen",
+    edge && {
+      bottom: edge.y + edge.height <= area.y + area.height,
+      right: edge.x + edge.width <= area.x + area.width,
+    },
+    { bottom: true, right: true },
+  );
+  window.setBounds(placed);
   const popupBeforeUnload = await openPopup();
 
   // Native messaging: a port to a host, a message with non-ASCII text, and

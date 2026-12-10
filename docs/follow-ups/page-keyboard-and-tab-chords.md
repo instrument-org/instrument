@@ -1,6 +1,6 @@
 # Whether a page off screen still takes the keyboard
 
-**Status:** open · **Check after:** 2026-12-04
+**Status:** closed 2026-12-10 · **Check after:** 2026-12-04 · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -26,3 +26,7 @@ In a 2.1 beta's `main.log` (`BrowserViewManager` scope):
 ## What comes out once the cause is found
 
 The pool's two hand-backs are a backstop, not the cause: the look again after `SLOT_MOVE_SETTLE_MS` in `releaseGuestFocus` (`page-keyboard.ts`), and the hand-back as a parked page goes to sleep in `reconcile` (`browser-pool.ts`). The suspected cause is the keyboard side still naming the page in the microtask after it parks, while its tab group leaves the screen. Once the path that leaves the keyboard in a page off screen is closed where it starts, remove both. The tab-switch chords run from a page's key handler stay: Chrome keeps those chords from pages too.
+
+## Result
+
+2026-12-10, the primary Mac's main logs from 2026-11-28: 3,268 `page keyboard taken` and 206 `tab chord from page` lines, 41 of them `shown=false` and none `asleep=true`. 33 came within two seconds of that page parking, closing or quitting, the keyboard catching up with a page that had just left. The four chords were the person flipping between Tab 1 and Tab 2 within 300 ms of each park, and each chord still ran, which is the backstop doing its job. Five takes on 2026-11-28 and 2026-11-29 came from pages never shown, and none since. Nothing showed the keyboard staying in a page off screen. Closed: the hand-back covers it, and the backstops in "What comes out once the cause is found" stay until the cause is closed where it starts.

@@ -1,6 +1,6 @@
 # Why an agent's download command starts no download
 
-**Status:** open · **Check after:** 2026-11-30, or once a build carrying the `download for=` log lines has run a week of real browser chats on Windows and macOS · **Last checked:** never
+**Status:** closed 2026-12-10 · **Check after:** 2026-11-30, or once a build carrying the `download for=` log lines has run a week of real browser chats on Windows and macOS · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -37,4 +37,4 @@ Main log lines from the browser view:
 
 ## Result
 
-Not yet checked.
+2026-12-10, the primary Mac (macOS only) since 2026-11-16: 13 downloads in the main logs, 12 routed `for=agent` or `for=agent-page` and completed, one `for=person`. One `cancelled received=0` on 2026-12-01 came with no routing line, between three completed downloads from the same host, while the agent's own commands all succeeded. No `agent-browser` command in the chat records failed on a download over that time. Closed as not recurring; a download command that fails again reopens it with the signals above.

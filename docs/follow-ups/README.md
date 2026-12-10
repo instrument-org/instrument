@@ -31,7 +31,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 
 - [Whether agent-browser can run without its stream server](agent-browser-stream-server.md): open · Check after: 2026-12-21, or at the next agent-browser upgrade · Last checked: 2026-11-23
 - [Whether queued landings and capped Stop checks keep the machine usable](agent-check-load.md): open · Check after: 2026-12-03, after a week of many sessions working at once · Last checked: never
-- [Why an agent's download command starts no download](agent-downloads-that-start-nothing.md): open · Check after: 2026-11-30, or once a build carrying the `download for=` log lines has run a week of real browser chats on Windows and macOS · Last check...
+- [Why an agent's download command starts no download](agent-downloads-that-start-nothing.md): closed 2026-12-10 · Check after: 2026-11-30, or once a build carrying the `download for=` log lines has run a week of real browser chats on Windows and macOS...
 - [What counts as the person using a tab when nobody touched it](agent-told-the-user-used-its-tab.md): open, narrowed to a key event the person never pressed (see Result) · Check after: 2026-12-12 · Last checked: 2026-11-28
 - [How much agent typing still takes the person's caret](agent-typing-without-focus.md): open · Check after: 2026-12-12 · Last checked: 2026-11-28
 - [How often the app restarts itself to install an update, and whether anyone notices](automatic-update-restarts.md): closed as answered: automatic installs reached their requested builds on all three computers · Last checked: 2026-11-08
@@ -49,11 +49,11 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Which parts of the app write their log too fast](log-volume.md): open · Check after: 2026-12-10, after a week or more on a beta that carries the day warning · Last checked: 2026-11-26
 - [How late the main thread runs under a quarter second](main-thread-delay.md): open · Check after: 2026-12-19, after a week on a beta that logs the line · Last checked: never
 - [How often the main thread freezes in real use, and whether the watchdog tells the truth](main-thread-freezes.md): open · Check after: 2026-12-05 · Last checked: never
-- [How often and how long the main thread stalls in real use](main-thread-stalls.md): open · Check after: 2026-12-10, after a week on a beta that leaves held time out of stalls and says what each was doing · Last checked: 2026-11-28
+- [How often and how long the main thread stalls in real use](main-thread-stalls.md): open · Check after: 2026-12-24, or the first update installed on the Windows test host after that, whichever is later · Last checked: 2026-12-09
 - [What a second computer shows of a chat whose task waits on a card](multi-computer-sync-audit.md): open (cards resolved, see Result) · Check after: when using one workspace from more than one computer is taken on · Last checked: 2026-10-30
 - [Whether a first send can leave its tab on New Tab](new-tab-stays-after-first-send.md): open · Check after: 2026-12-19 · Last checked: 2026-11-28
 - [How often a discarded page is come back to, and how many tabs people keep](page-discards-and-returns.md): open · Check after: 2026-12-19, after about two weeks on a beta that logs page discards and returns · Last checked: never
-- [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): open · Check after: 2026-12-04
+- [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): closed 2026-12-10 · Check after: 2026-12-04 · Last checked: 2026-12-10
 - [Whether page links without a link token can stop opening](page-links-without-a-token.md): open · Check after: 2026-12-13, 30 days after the pages worker began giving every new page a link token, plus a day for its bucket's lifecycle rule · Last ch...
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): open · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for a week · Last checked: never
 - [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2027-01-15, or at once after an update that left the app spinning with no window · Last checked: 2026-12-10

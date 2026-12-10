@@ -1,8 +1,10 @@
 import {
   acceptExtensionUpdate,
   answerExtensionInstall,
+  chooseExtensionActionMenuItem,
   closeExtensionDesktopAppSteps,
   listBrowserExtensions,
+  listExtensionActionMenu,
   openExtensionDesktopApp,
   recheckExtensionConnections,
   removeBrowserExtension,
@@ -19,6 +21,7 @@ import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
 import {
   BrowserExtensionSchema,
+  ExtensionMenuItemSchema,
   ExtensionSidePanelSchema,
 } from "@/shared/browser-extensions";
 import {
@@ -119,6 +122,19 @@ const recheck = base.handler(async () => {
   await recheckExtensionConnections();
 });
 
+/** The items an extension put in its button's right-click menu. */
+const actionMenu = base
+  .input(z.object({ id: z.string() }))
+  .output(z.array(ExtensionMenuItemSchema))
+  .handler(({ input }) => listExtensionActionMenu(input.id));
+
+/** Chooses an item of an extension's button menu, by its place in the menu and its submenus. */
+const chooseActionMenuItem = base
+  .input(z.object({ id: z.string(), path: z.array(z.number().int()) }))
+  .handler(({ input }) => {
+    chooseExtensionActionMenuItem(input.id, input.path);
+  });
+
 /** A chord pressed in the window's own controls that they left alone, for the extensions' shortcuts. */
 const pressKey = base
   .input(
@@ -171,7 +187,9 @@ const setWithoutDesktopApp = base
 
 export const browserExtensions = {
   acceptUpdate,
+  actionMenu,
   answerInstall,
+  chooseActionMenuItem,
   closeDesktopAppSteps,
   closeSidePanel,
   events,

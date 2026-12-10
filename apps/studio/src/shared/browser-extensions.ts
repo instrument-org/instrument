@@ -38,6 +38,18 @@ export const BrowserExtensionSchema = z.object({
 });
 export type BrowserExtension = z.output<typeof BrowserExtensionSchema>;
 
+/** An item an extension put in its button's right-click menu (`chrome.contextMenus` for `action`), by its place among its siblings. */
+export const ExtensionMenuItemSchema = z.object({
+  checked: z.boolean(),
+  get children(): z.ZodArray<typeof ExtensionMenuItemSchema> {
+    return z.array(ExtensionMenuItemSchema);
+  },
+  enabled: z.boolean(),
+  kind: z.enum(["checkbox", "item", "separator", "submenu"]),
+  label: z.string(),
+});
+export type ExtensionMenuItem = z.output<typeof ExtensionMenuItemSchema>;
+
 /** An extension's page open in a tab's side panel (`chrome.sidePanel`), as main lists them for the windows. */
 export const ExtensionSidePanelSchema = z.object({
   extensionId: z.string(),

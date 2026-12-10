@@ -4,6 +4,7 @@ import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-contr
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -24,7 +25,12 @@ import { useGuest } from "@/client/hooks/use-browser-targets";
 import { useIsTaskPageVisible } from "@/client/hooks/use-task-page-visible";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
-import { BROWSER_EXTENSIONS_SESSION } from "@/shared/browser-extensions";
+import { rpcClient } from "@/client/rpc/client";
+import {
+  BROWSER_EXTENSIONS_SESSION,
+  type ExtensionMenuItem,
+} from "@/shared/browser-extensions";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { APP_NAME } from "@instrument-org/shared";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
@@ -636,7 +642,8 @@ function ExtensionRow({
 
 /**
  * What a right-click on an extension's button offers, as Chrome's does: its
- * name to its store page, Options for one that has an options page, pin or
+ * name to its store page, the items the extension put there
+ * (`chrome.contextMenus` for `action`), Options for one that has an options page, pin or
  * unpin, turn off (or on, for one an app page shows while it is off),
  * Remove, and Manage Extensions.
  */
@@ -657,6 +664,7 @@ export function ButtonMenuItems({
         <span className="truncate">{extension.name}</span>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
+      <ExtensionOwnItems extension={extension} />
       {extension.optionsPage && (
         <DropdownMenuItem
           onSelect={() => {
@@ -698,6 +706,68 @@ export function ButtonMenuItems({
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <ManageItems />
+    </>
+  );
+}
+
+/** The items an extension put in its button's menu, read as the menu opens, with a rule under them. */
+function ExtensionOwnItems({ extension }: { extension: BrowserExtension }) {
+  const { data: items = [] } = useQuery(
+    rpcClient.browserExtensions.actionMenu.queryOptions({
+      input: { id: extension.id },
+    }),
+  );
+  const { mutate: choose } = useMutation(
+    rpcClient.browserExtensions.chooseActionMenuItem.mutationOptions(),
+  );
+  if (items.length === 0) {
+    return null;
+  }
+  const draw = (level: ExtensionMenuItem[], at: number[]) =>
+    level.map((item, index) => {
+      const path = [...at, index];
+      const key = path.join(".");
+      if (item.kind === "separator") {
+        return <DropdownMenuSeparator key={key} />;
+      }
+      if (item.kind === "submenu") {
+        return (
+          <DropdownMenuSub key={key}>
+            <DropdownMenuSubTrigger disabled={!item.enabled}>
+              {item.label}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              {draw(item.children, path)}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        );
+      }
+      const onSelect = () => {
+        choose({ id: extension.id, path });
+      };
+      return item.kind === "checkbox" ? (
+        <DropdownMenuCheckboxItem
+          checked={item.checked}
+          disabled={!item.enabled}
+          key={key}
+          onSelect={onSelect}
+        >
+          {item.label}
+        </DropdownMenuCheckboxItem>
+      ) : (
+        <DropdownMenuItem
+          disabled={!item.enabled}
+          key={key}
+          onSelect={onSelect}
+        >
+          {item.label}
+        </DropdownMenuItem>
+      );
+    });
+  return (
+    <>
+      {draw(items, [])}
+      <DropdownMenuSeparator />
     </>
   );
 }

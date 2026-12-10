@@ -15,6 +15,7 @@ import {
   type BrowserExtension,
   CHROME_WEB_STORE_URL,
   desktopAppSteps,
+  type ExtensionMenuItem,
 } from "@/shared/browser-extensions";
 import { APP_NAME } from "@instrument-org/shared";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
@@ -36,6 +37,7 @@ import {
   type Extension,
   type Input,
   ipcMain,
+  type MenuItem,
   type IpcMainInvokeEvent,
   Menu,
   type NativeImage,
@@ -1101,6 +1103,40 @@ export async function listBrowserExtensions(): Promise<BrowserExtension[]> {
     }
   }
   return listed;
+}
+
+/** The items an extension put in its button's right-click menu, for the window to draw. */
+export function listExtensionActionMenu(id: string): ExtensionMenuItem[] {
+  const describe = (items: MenuItem[]): ExtensionMenuItem[] =>
+    items.map((item) => ({
+      checked: item.checked,
+      children: describe(item.submenu?.items ?? []),
+      enabled: item.enabled,
+      kind:
+        item.type === "separator"
+          ? "separator"
+          : item.submenu
+            ? "submenu"
+            : item.type === "checkbox" || item.type === "radio"
+              ? "checkbox"
+              : "item",
+      label: item.label,
+    }));
+  return describe(extensions?.getActionMenuItems(id) ?? []);
+}
+
+/** Chooses an item of an extension's button menu, by its place in the menu and its submenus, which tells the extension (`contextMenus.onClicked`). */
+export function chooseExtensionActionMenuItem(
+  id: string,
+  path: number[],
+): void {
+  let items = extensions?.getActionMenuItems(id) ?? [];
+  let item: MenuItem | undefined;
+  for (const index of path) {
+    item = items[index];
+    items = item?.submenu?.items ?? [];
+  }
+  item?.click();
 }
 
 /** Puts an extension's button in the browser's row, or takes it out; the extension runs either way. */

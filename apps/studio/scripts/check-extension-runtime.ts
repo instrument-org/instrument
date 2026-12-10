@@ -301,6 +301,27 @@ async function main() {
     ["Fill"],
   );
 
+  // An item for the extension's button: in its button's menu and not the
+  // page's (ExtensionContextMenuModel), and choosing it tells the extension.
+  await run(`
+    window.clickedItems = [];
+    chrome.contextMenus.onClicked.addListener((info) => clickedItems.push(info.menuItemId));
+    new Promise((resolve) => chrome.contextMenus.create({ contexts: ["action"], id: "lock", title: "Lock" }, resolve))
+  `);
+  const actionItems = extensions.getActionMenuItems(extension.id);
+  check(
+    "a contextMenus item for the button is in its menu",
+    actionItems.map((item) => item.label),
+    ["Lock"],
+  );
+  actionItems[0]?.click();
+  await sleep(200);
+  check(
+    "choosing a button menu item reaches contextMenus.onClicked",
+    await run(`clickedItems`),
+    ["lock"],
+  );
+
   // windows.create and windows.update: WindowsCreateFunction reports a
   // popup window as one; WindowsUpdateFunction's focused activates it.
   const made = (await run(

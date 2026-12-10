@@ -151,10 +151,6 @@ export function AppChip({
     <>
       {app === "chat" ? (
         <ChatsCircleIcon className="size-3.5 shrink-0 text-foreground/70" />
-      ) : app === "files" ? (
-        // A filled folder 12px tall reads smaller than the line marks beside
-        // it, so the chip draws it 1px taller than rows and tabs do.
-        <FileSystemFolderGlyph className="h-3.25 w-auto shrink-0" />
       ) : (
         <AppMark app={app} />
       )}

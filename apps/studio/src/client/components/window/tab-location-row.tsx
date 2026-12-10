@@ -838,7 +838,9 @@ function WordsMark({
 }) {
   const mark =
     app === "files" ? (
-      <FileSystemFolderGlyph className="h-3.5 w-auto shrink-0" />
+      // A filled folder 12px tall reads smaller than the line marks beside
+      // it, so the words draw it 1px taller than rows and tabs do.
+      <FileSystemFolderGlyph className="h-3.25 w-auto shrink-0" />
     ) : (
       <AppMark app={app} className="size-4 text-muted-foreground" />
     );

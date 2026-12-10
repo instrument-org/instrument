@@ -1,59 +1,87 @@
 import { withoutWww } from "@instrument-org/shared";
-/**
- * Where a site's name is joined to the page's in a title, in the order a
- * title's own words would be read.
- */
+/** Where a site's name is joined to the page's in a title. */
 const SEPARATORS = [": ", " - ", " – ", " — ", " | ", " · ", " • "];
 
+type SiteTab = { key: string; title: string; url?: string | undefined };
+
 /**
- * Site tabs' titles with what two or more tabs of one site share dropped:
- * `Amazon.com: Splenda` and `Amazon.com: Stevia` read `Splenda` and
- * `Stevia`, and `Cat - Wikipedia` and `Dog - Wikipedia` read `Cat` and
- * `Dog`, the site said once by the favicon beside each. Only whole parts
- * go, cut at a separator; a tab alone on its site, or one whose title would
- * be left empty, keeps its title. Keyed as the tabs are.
+ * Site tabs' titles without the site's name when another tab of the site
+ * says it too: `Amazon.com: Splenda` and `Amazon.com: Stevia` read `Splenda`
+ * and `Stevia`, and `Cat - Wikipedia` and `Dog - Wikipedia` read `Cat` and
+ * `Dog`, the site said once by the favicon beside each. The name is a title's
+ * outermost part, cut at a separator: the last part, or the first where no
+ * other tab ends the same way. Each tab is matched on that part alone, so one
+ * tab's title changing, loading or closing leaves the others' as they were.
+ * A tab alone on its site, a tab whose page another tab shows too, or one
+ * whose title would be left empty keeps its title. Keyed as the tabs are.
  */
-export function siteTabTitles(
-  tabs: readonly { key: string; title: string; url?: string | undefined }[],
-): Map<string, string> {
-  const bySite = new Map<
-    string,
-    { key: string; title: string; url?: string | undefined }[]
-  >();
+export function siteTabTitles(tabs: readonly SiteTab[]): Map<string, string> {
+  const bySite = new Map<string, SiteTab[]>();
   for (const tab of tabs) {
     const site = siteOf(tab.url);
-    if (site === undefined) {
+    // A tab still loading stands under its address, or under nothing, and
+    // has no site name to share.
+    if (site === undefined || isAddress(tab)) {
       continue;
     }
     bySite.set(site, [...(bySite.get(site) ?? []), tab]);
   }
   const titles = new Map<string, string>();
   for (const sameSite of bySite.values()) {
-    // What the site's tabs share is read from the pages that have said what
-    // they are. A tab still loading stands under its address, or under
-    // nothing, and counting it would have the shared part vanish from every
-    // tab of the site for the moment a new one takes to load.
-    const loaded = new Set(
-      sameSite.filter((tab) => !isAddress(tab)).map((tab) => tab.title),
-    );
-    if (loaded.size < 2) {
-      continue;
-    }
-    const all = [...loaded];
-    const prefix = sharedPart(all, "start");
-    const suffix = sharedPart(all, "end");
     for (const tab of sameSite) {
-      const start = prefix !== "" && tab.title.startsWith(prefix) ? prefix : "";
-      const end = suffix !== "" && tab.title.endsWith(suffix) ? suffix : "";
-      const shortened = tab.title
-        .slice(start.length, tab.title.length - end.length)
-        .trim();
-      if (shortened !== "" && shortened !== tab.title) {
+      const others = sameSite.filter((other) => other.title !== tab.title);
+      const shortened =
+        withoutShared(tab.title, others, "end") ??
+        withoutShared(tab.title, others, "start");
+      if (shortened !== undefined) {
         titles.set(tab.key, shortened);
       }
     }
   }
   return titles;
+}
+
+/** A title without its outermost part at one end, when another tab's title has that same part there. */
+function withoutShared(
+  title: string,
+  others: SiteTab[],
+  from: "end" | "start",
+): string | undefined {
+  const part = outerPart(title, from);
+  if (
+    part === undefined ||
+    !others.some((other) => outerPart(other.title, from) === part)
+  ) {
+    return;
+  }
+  const rest = (
+    from === "start" ? title.slice(part.length) : title.slice(0, -part.length)
+  ).trim();
+  return rest === "" ? undefined : rest;
+}
+
+/** A title's first (or last) part, separator included, or nothing for a title in one part. */
+function outerPart(title: string, from: "end" | "start"): string | undefined {
+  let cut: { index: number; separator: string } | undefined;
+  for (const separator of SEPARATORS) {
+    const index =
+      from === "start"
+        ? title.indexOf(separator)
+        : title.lastIndexOf(separator);
+    if (
+      index !== -1 &&
+      (cut === undefined ||
+        (from === "start" ? index < cut.index : index > cut.index))
+    ) {
+      cut = { index, separator };
+    }
+  }
+  if (cut === undefined) {
+    return;
+  }
+  return from === "start"
+    ? title.slice(0, cut.index + cut.separator.length)
+    : title.slice(cut.index);
 }
 
 /** Whether a tab's title is only its address, the way a page is named before it says. */
@@ -77,45 +105,4 @@ function siteOf(url: string | undefined): string | undefined {
   } catch {
     return;
   }
-}
-
-/**
- * The longest run every title starts (or ends) with that stops at a
- * separator, separator included, and leaves something of every title.
- */
-function sharedPart(titles: string[], from: "end" | "start"): string {
-  const [first = "", ...rest] = titles;
-  let length = 0;
-  const at = (title: string, index: number) =>
-    from === "start" ? title[index] : title[title.length - 1 - index];
-  while (
-    length < first.length &&
-    rest.every((title) => at(title, length) === at(first, length))
-  ) {
-    length += 1;
-  }
-  const common =
-    from === "start"
-      ? first.slice(0, length)
-      : first.slice(first.length - length);
-  // Cut back to the last whole separator inside the shared run.
-  let best = "";
-  for (const separator of SEPARATORS) {
-    const index =
-      from === "start"
-        ? common.lastIndexOf(separator)
-        : common.indexOf(separator);
-    if (index === -1) {
-      continue;
-    }
-    const part =
-      from === "start"
-        ? common.slice(0, index + separator.length)
-        : common.slice(index);
-    if (part.length > best.length) {
-      best = part;
-    }
-  }
-  const shortest = Math.min(...titles.map((title) => title.length));
-  return best.length < shortest ? best : "";
 }

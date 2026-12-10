@@ -94,6 +94,30 @@ describe("siteTabTitles", () => {
         { title: "", url: "https://www.amazon.com/c" },
       ],
     },
+    {
+      expected: [
+        "Inbox (2) - me@example.com",
+        "Sent - me@example.com",
+        "Gmail",
+        "Inbox - you@example.org - Example Org Mail",
+      ],
+      name: "only the site's name, whatever the site's other tabs are called",
+      tabs: [
+        {
+          title: "Inbox (2) - me@example.com - Example Mail",
+          url: "https://mail.google.com/mail/u/0/#inbox",
+        },
+        {
+          title: "Sent - me@example.com - Example Mail",
+          url: "https://mail.google.com/mail/u/0/#sent",
+        },
+        { title: "Gmail", url: "https://mail.google.com/mail/u/1/" },
+        {
+          title: "Inbox - you@example.org - Example Org Mail",
+          url: "https://mail.google.com/mail/u/2/#inbox",
+        },
+      ],
+    },
   ])("drops $name", ({ expected, tabs }) => {
     expect(shown(tabs)).toEqual(expected);
   });

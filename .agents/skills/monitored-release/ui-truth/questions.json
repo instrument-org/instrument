@@ -36,7 +36,7 @@
   {
     "id": 3,
     "question": "How do I rename a tab group?",
-    "answer": "Right-click the group's row › Name Tab Group (Rename Tab Group once it has a name); the name shows as a chip on the row's second line, under its title. Every group can be named, one with a chat in it too; the row's title stays the lead chat's, which renaming the chat (press its title, or chat menu › Rename) changes.",
+    "answer": "Right-click the group's row › Name Tab Group (Rename Tab Group once it has a name), or click the row of the group already up once more, as a Finder file is renamed (either is correct); the name shows as a chip on the row's second line, under its title. Every group can be named, one with a chat in it too; the row's title stays the lead chat's, which renaming the chat (press its title, or chat menu › Rename) changes.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
@@ -49,6 +49,10 @@
       {
         "file": "apps/studio/src/client/components/window/group-row-lines.tsx",
         "text": "line: name,"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
+        "text": "naming.start();"
       }
     ]
   },
@@ -437,7 +441,7 @@
   {
     "id": 30,
     "question": "If I switch the model in this chat, do my other chats change too?",
-    "answer": "No; a model is the chat's own. Picking one in a new chat becomes the default for new chats; existing chats keep theirs. Picked at the bottom right of the reply box.",
+    "answer": "No; a model is the chat's own. Picking one in a new chat becomes the default for new chats; existing chats keep theirs. Picked at the bottom right of the reply box. One exception: picking another model from a chat's stop note after an Instrument trial ended or access was revoked also makes it the default for new chats, when that default is an Instrument model.",
     "readOff": [
       {
         "file": "apps/studio/src/client/hooks/use-default-model-uri.ts",
@@ -446,6 +450,10 @@
       {
         "file": "apps/studio/src/client/components/window/new-chat-view.tsx",
         "text": "setDefaultModelURI"
+      },
+      {
+        "file": "apps/studio/src/client/components/billing/chat-note.tsx",
+        "text": "saveDefaultModel({ modelURI: picked });"
       }
     ]
   },

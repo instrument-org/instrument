@@ -1,3 +1,4 @@
+import { PopoverContent } from "@/client/components/ui/popover";
 import { cn } from "@/client/lib/utils";
 import { XIcon } from "@phosphor-icons/react/X";
 import { type MouseEvent, type ReactNode } from "react";
@@ -90,16 +91,29 @@ export function OmniList({
     return null;
   }
   return (
-    <div
-      className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-[calc(60vh/var(--app-zoom))] overflow-y-auto rounded-xl bg-popover p-1 shadow-float-lg scroll-fade-none"
+    // A popover, drawn over the window's pages: a page is drawn on the body
+    // above the tab's own tree (`browser-pool.ts`), so rows drawn in that
+    // tree would go under it whatever their z-index.
+    <PopoverContent
+      align="start"
+      className="w-(--radix-popper-anchor-width) overflow-y-auto p-1 shadow-float-lg scroll-fade-none"
       // A press on the tab strip puts the rows away rather than moving the
       // window (`globals.css`).
       data-no-window-drag
       id={id}
+      maxHeight="calc(60vh / var(--content-zoom))"
+      // The keyboard stays in the field, which reads the arrows and Escape.
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+      }}
       onMouseDown={(event) => {
         event.preventDefault();
       }}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+      }}
       role="listbox"
+      sideOffset={6}
     >
       {notice ? (
         <p className="px-2.5 py-2 text-sm text-muted-foreground">{notice}</p>
@@ -174,6 +188,6 @@ export function OmniList({
           </div>
         );
       })}
-    </div>
+    </PopoverContent>
   );
 }

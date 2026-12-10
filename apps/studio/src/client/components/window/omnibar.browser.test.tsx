@@ -112,6 +112,44 @@ afterEach(() => {
   installWindowStubs();
 });
 
+// A page is drawn on the body above the tab's tree (`browser-pool.ts`), so
+// rows drawn inside a tab whose frame is its own stacking context go under
+// the page whatever their z-index.
+describe("the rows over a page", () => {
+  it("stand over a page shown under the field", async () => {
+    await renderInBrowser(
+      <div className="relative isolate">
+        <div className="relative h-7">
+          <Omnibar location={{ kind: "newTab" }} />
+        </div>
+      </div>,
+    );
+    // A guest as the pool shows one: fixed on the body, on layer zero.
+    const guest = document.createElement("div");
+    Object.assign(guest.style, {
+      height: "100vh",
+      left: "0",
+      position: "fixed",
+      top: "28px",
+      width: "100vw",
+      zIndex: "0",
+    } satisfies Partial<CSSStyleDeclaration>);
+    document.body.append(guest);
+    try {
+      await userEvent.fill(page.getByRole("combobox"), "weather");
+      const rows = page.getByRole("listbox").element();
+      const box = rows.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      expect(rows.contains(hit)).toBe(true);
+    } finally {
+      guest.remove();
+    }
+  });
+});
+
 // What a Return on a path found is the answer to that Return alone: the
 // same words typed again later are a new ask, not the old answer.
 describe("a path the field found nothing at", () => {
@@ -561,6 +599,8 @@ describe("a page in history", () => {
     const plans = page.getByRole("option", { name: /Suite plans/ });
 
     // The X shows on the row the arrows are on, which Shift-Delete takes off.
+    // The pointer waits on the field, off the rows, whose X it would show.
+    await userEvent.hover(field);
     await userEvent.fill(field, "zendesk");
     await expect.element(help).toBeVisible();
     await expect.element(remove).not.toBeInTheDocument();

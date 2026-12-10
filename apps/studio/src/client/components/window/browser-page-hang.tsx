@@ -18,7 +18,8 @@ const TITLE = "This page isn’t responding";
 
 /**
  * The card over a page that stopped answering the person, the way a browser
- * asks over a hung tab. The page stays in view behind it, since it may
+ * asks over a hung tab. The panel parks the page while it shows, since a
+ * page stands over everything its tab draws (`browser-pool.ts`). It may
  * answer yet: Wait gives it more time, and Reload ends its renderer, after
  * which the panel opens the page again as it does after a crash.
  */

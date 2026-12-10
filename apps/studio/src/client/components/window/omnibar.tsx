@@ -42,6 +42,7 @@ import {
   relativeHostPath,
   segmentsOf,
 } from "@/client/components/window/host-path";
+import { Popover, PopoverAnchor } from "@/client/components/ui/popover";
 import { debugHrefOf } from "@/client/components/window/debug-address";
 import { isGroupScreenHref } from "@/client/components/window/group-screen";
 import { ShellContext } from "@/client/components/window/shell-context";
@@ -215,6 +216,8 @@ export function Omnibar({
       initialOmnibarField(initial, resting === undefined),
     );
   const input = useRef<HTMLInputElement>(null);
+  // The box the field draws around the input, which the rows hang under.
+  const field = useRef<HTMLElement | null>(null);
   const listId = useId();
   // What was typed over the place, which is what the rows answer to; the
   // place itself, left as it was, asks for nothing.
@@ -542,7 +545,8 @@ export function Omnibar({
   };
 
   return (
-    <>
+    <Popover open={isListShown}>
+      <PopoverAnchor virtualRef={field} />
       {!isEditing && resting !== undefined && resting}
       <input
         aria-activedescendant={
@@ -722,7 +726,10 @@ export function Omnibar({
           }
         }}
         placeholder={PROMPT}
-        ref={input}
+        ref={(element) => {
+          input.current = element;
+          field.current = element?.parentElement ?? null;
+        }}
         role="combobox"
         spellCheck={false}
         type="text"
@@ -751,7 +758,7 @@ export function Omnibar({
           rows={rows}
         />
       ) : null}
-    </>
+    </Popover>
   );
 }
 

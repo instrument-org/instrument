@@ -34,7 +34,11 @@ export const APP_RULES = {
   groupAndBack:
     "Next Tab Group then Previous Tab Group leaves the group as it was",
   noErrors: "The page throws nothing",
+  pagesPlaced:
+    "The window's page stands only in the side with the keyboard, and each side with a page up shows a page there in place",
   panesShowUp: "Each side's pane shows the tab that is up there",
+  reloadKeeps:
+    "Reloading the window brings back its groups, sides and keyboard as they were",
   splitOpens: "New Tab in Split opens a second side with the new tab up",
   stripShowsTabs:
     "Each strip shows its side's tabs in order, the one up selected",
@@ -184,6 +188,8 @@ async function main() {
             ...WORKSPACE,
             "--args",
             `@${argsFile}`,
+            // A step reloads the window, as a launch brings it back.
+            "--allow-reload",
           ],
           (Number(values.seconds) + 240) * 1000,
         ).catch((error: unknown) => {

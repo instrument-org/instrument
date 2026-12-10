@@ -37,6 +37,7 @@ const LookSchema = z.object({
   groups: z.number(),
   ids: z.array(z.string()),
   panes: z.array(z.string().nullable()),
+  placement: z.array(z.string()),
   sides: z.array(
     z.object({ tabs: z.array(z.string()), up: z.string().optional() }),
   ),
@@ -138,12 +139,14 @@ async function drive(
       return "ok";
     })()`);
 
-  await app.eval(`(() => {
+  const hearErrors = () =>
+    app.eval(`(() => {
     window.__tabDrive = { errors: [] };
     addEventListener("error", (e) => __tabDrive.errors.push(e.message));
     addEventListener("unhandledrejection", (e) => __tabDrive.errors.push(String(e.reason)));
     return 1;
   })()`);
+  await hearErrors();
 
   // The group on screen as state has it and as the window draws it. Pages
   // are named by their `?x=` tag, so `p12` is the twelfth page opened.
@@ -164,6 +167,23 @@ async function drive(
           })));
         const panes = [...document.querySelectorAll("[data-tab-up]")].filter(visible).map((e) => e.getAttribute("data-tab-up"));
         const key = (t) => t.stripKey ?? t.id;
+        // Where the window's page stands (\`page-placement.ts\`), and whether
+        // each side with a page up shows one in place.
+        const placement = [];
+        const stage = document.querySelector("[data-page-stage]");
+        const stageSide = stage && stage.closest("[data-group-side]");
+        if (stageSide && !stageSide.matches("[data-group-up] [data-group-side][data-keyboard]")) {
+          placement.push("stage in side " + stageSide.getAttribute("data-group-side") + " without the keyboard");
+        }
+        for (const side of document.querySelectorAll("[data-group-up] [data-group-side][data-page-tab]")) {
+          const area = side.querySelector("[data-side-page]");
+          const shown = [...(area ? area.querySelectorAll("[data-find-surface]") : [])].filter((e) => e.getBoundingClientRect().height > 0);
+          if (!area || shown.length === 0) {
+            placement.push("side " + side.getAttribute("data-group-side") + " shows no page");
+          } else if (shown.some((e) => e.getBoundingClientRect().top - area.getBoundingClientRect().top > 60)) {
+            placement.push("side " + side.getAttribute("data-group-side") + "'s page pushed down");
+          }
+        }
         return JSON.stringify({
           g,
           groups: new Set(s.tabs.map((t) => t.group).filter((x) => x && !x.startsWith("page:"))).size,
@@ -175,6 +195,7 @@ async function drive(
           },
           strips,
           panes,
+          placement,
           ids: s.tabs.map((t) => t.id),
           errors: errors.splice(0),
         });
@@ -312,6 +333,56 @@ async function drive(
       const l = await settle();
       return J(l.sides) === J(b.sides) ? [] : broke("reopenSide", was(b, l));
     },
+    // The window's page loaded again, as a launch brings a window back,
+    // with the keyboard on whichever side the sequence left it.
+    reload: async (b) => {
+      await inMain(`(() => {
+        const { BrowserWindow } = process.mainModule ? process.mainModule.require("electron") : require("electron");
+        BrowserWindow.getAllWindows()[0].webContents.reload();
+        return 1;
+      })()`);
+      await sleep(300);
+      const end = Date.now() + 20_000;
+      while (
+        !(await app
+          .eval(`typeof window.__studioDrive?.windowTabs === "function"`)
+          .catch(() => false))
+      ) {
+        if (Date.now() > end) throw new Error("the window never came back");
+        await sleep(100);
+      }
+      await hearErrors();
+      await sleep(500);
+      const l = await settle();
+      return J(seen(l)) === J(seen(b)) ? [] : broke("reloadKeeps", was(b, l));
+    },
+    // Another tab group shown and the first brought back while the sidebar
+    // slides, which holds the pages' widths through the slide.
+    groupMidSlide: async (b) => {
+      if (b.groups < 2 || (await menu("Toggle Sidebar")) !== "ok")
+        return undefined;
+      await sleep(30);
+      await menu("Next Tab Group");
+      await sleep(30);
+      await menu("Previous Tab Group");
+      await sleep(30);
+      await menu("Toggle Sidebar");
+      const l = await settle();
+      return J(seen(l)) === J(seen(b)) ? [] : broke("groupAndBack", was(b, l));
+    },
+    // The keyboard taken to the other side and back while the sidebar slides.
+    focusMidSlide: async (b) => {
+      if (b.sides.length < 2 || (await menu("Toggle Sidebar")) !== "ok")
+        return undefined;
+      await sleep(30);
+      await menu(b.focused === 0 ? "Focus Right Side" : "Focus Left Side");
+      await sleep(30);
+      await menu(b.focused === 0 ? "Focus Left Side" : "Focus Right Side");
+      await sleep(30);
+      await menu("Toggle Sidebar");
+      const l = await settle();
+      return J(seen(l)) === J(seen(b)) ? [] : broke("focusSide", was(b, l));
+    },
     groupAndBack: async (b) => {
       if (b.groups < 2 || (await menu("Next Tab Group")) !== "ok")
         return undefined;
@@ -336,6 +407,8 @@ async function drive(
         detail: `${J(strips)} want ${J(want)}`,
         rule: "stripShowsTabs",
       });
+    if (l.placement.length)
+      bad.push({ detail: J(l.placement), rule: "pagesPlaced" });
     if (J(l.panes.toSorted()) !== J(l.want.panes.filter(Boolean).toSorted())) {
       bad.push({
         detail: `${J(l.panes)} want ${J(l.want.panes)}`,

@@ -2,38 +2,51 @@ import { ipcRenderer } from 'electron'
 
 const formatIpcName = (name: string) => `crx-${name}`
 
-const listenerMap = new Map<string, number>()
+type Dispatch = (...args: any[]) => void
 
-export const addExtensionListener = (extensionId: string, name: string, callback: Function) => {
-  const listenerCount = listenerMap.get(name) || 0
+// Each event name a context listens to, with the main world's dispatchers
+// for it by subscription id. The main world keeps the listeners
+// themselves: a function crossing the context bridge arrives as a new
+// function each time, so one passed to removeListener could never be
+// matched here to the one passed to addListener.
+const subscriptions = new Map<
+  string,
+  {
+    dispatches: Map<number, Dispatch>
+    receive: (event: Electron.IpcRendererEvent, ...args: any[]) => void
+  }
+>()
+let nextSubscriptionId = 1
 
-  if (listenerCount === 0) {
-    // TODO: should these IPCs be batched in a microtask?
+export const addExtensionListener = (extensionId: string, name: string, dispatch: Dispatch) => {
+  let subscription = subscriptions.get(name)
+  if (!subscription) {
+    const dispatches = new Map<number, Dispatch>()
+    const receive = (_event: Electron.IpcRendererEvent, ...args: any[]) => {
+      for (const each of [...dispatches.values()]) {
+        try {
+          each(...args)
+        } catch (error) {
+          console.error(error)
+        }
+      }
+    }
+    subscription = { dispatches, receive }
+    subscriptions.set(name, subscription)
+    ipcRenderer.on(formatIpcName(name), receive)
     ipcRenderer.send('crx-add-listener', extensionId, name)
   }
-
-  listenerMap.set(name, listenerCount + 1)
-
-  ipcRenderer.addListener(formatIpcName(name), function (event, ...args) {
-    if (process.env.NODE_ENV === 'development') {
-      console.log(name, '(result)', ...args)
-    }
-    callback(...args)
-  })
+  const id = nextSubscriptionId++
+  subscription.dispatches.set(id, dispatch)
+  return id
 }
 
-export const removeExtensionListener = (extensionId: string, name: string, callback: any) => {
-  if (listenerMap.has(name)) {
-    const listenerCount = listenerMap.get(name) || 0
-
-    if (listenerCount <= 1) {
-      listenerMap.delete(name)
-
-      ipcRenderer.send('crx-remove-listener', extensionId, name)
-    } else {
-      listenerMap.set(name, listenerCount - 1)
-    }
+export const removeExtensionListener = (extensionId: string, name: string, id: number) => {
+  const subscription = subscriptions.get(name)
+  if (!subscription || !subscription.dispatches.delete(id) || subscription.dispatches.size > 0) {
+    return
   }
-
-  ipcRenderer.removeListener(formatIpcName(name), callback)
+  subscriptions.delete(name)
+  ipcRenderer.removeListener(formatIpcName(name), subscription.receive)
+  ipcRenderer.send('crx-remove-listener', extensionId, name)
 }

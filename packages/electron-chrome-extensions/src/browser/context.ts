@@ -8,4 +8,6 @@ export interface ExtensionContext {
   router: ExtensionRouter
   session: Electron.Session
   store: ExtensionStore
+  /** The app's handler for an action click, set by `setActionClickHandler`. */
+  actionClickHandler?: (extensionId: string, tab: Electron.WebContents) => boolean
 }

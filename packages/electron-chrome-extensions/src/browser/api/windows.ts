@@ -16,11 +16,13 @@ export class WindowsAPI {
   static WINDOW_ID_NONE = -1
   static WINDOW_ID_CURRENT = -2
 
+  /** Windows `windows.create` made as popups, reported with that type. */
+  private popupWindows?: WeakSet<Electron.BaseWindow>
+
   constructor(private ctx: ExtensionContext) {
     const handle = this.ctx.router.apiHandler()
     handle('windows.get', this.get.bind(this))
-    // TODO: how does getCurrent differ from getLastFocused?
-    handle('windows.getCurrent', this.getLastFocused.bind(this))
+    handle('windows.getCurrent', this.getCurrent.bind(this))
     handle('windows.getLastFocused', this.getLastFocused.bind(this))
     handle('windows.getAll', this.getAll.bind(this))
     handle('windows.create', this.create.bind(this))
@@ -68,7 +70,8 @@ export class WindowsAPI {
         .map((tab) => this.ctx.store.tabDetailsCache.get(tab.id) as chrome.tabs.Tab)
         .filter(Boolean),
       incognito: !this.ctx.session.isPersistent(),
-      type: 'normal', // TODO
+      // What windows.create asked for, as Chrome reports a popup window.
+      type: this.popupWindows?.has(win) ? 'popup' : 'normal', // TODO
       state: getWindowState(win),
       alwaysOnTop: win.isAlwaysOnTop(),
       sessionId: 'default', // TODO
@@ -86,16 +89,32 @@ export class WindowsAPI {
     return details
   }
 
-  private getWindowFromId(id: number) {
+  private getWindowFromId(id: number, event?: ExtensionEvent) {
     if (id === WindowsAPI.WINDOW_ID_CURRENT) {
-      return this.ctx.store.getCurrentWindow()
+      return this.getCallerWindow(event) ?? this.ctx.store.getCurrentWindow()
     } else {
       return this.ctx.store.getWindowById(id)
     }
   }
 
+  /**
+   * The window a page calling in is a tab of, which Chrome takes as its
+   * current window before the last focused one
+   * (ChromeExtensionFunctionDetails::GetCurrentWindowController).
+   */
+  private getCallerWindow(event?: ExtensionEvent) {
+    if (event?.type !== 'frame') return undefined
+    const window = this.ctx.store.tabToWindow.get(event.sender)
+    return window && !window.isDestroyed() ? window : undefined
+  }
+
+  private getCurrent(event: ExtensionEvent) {
+    const win = this.getWindowFromId(WindowsAPI.WINDOW_ID_CURRENT, event)
+    return win ? this.getWindowDetails(win) : null
+  }
+
   private get(event: ExtensionEvent, windowId: number) {
-    const win = this.getWindowFromId(windowId)
+    const win = this.getWindowFromId(windowId, event)
     if (!win) return { id: WindowsAPI.WINDOW_ID_NONE }
     return this.getWindowDetails(win)
   }
@@ -116,6 +135,11 @@ export class WindowsAPI {
       details = { ...details, url: Array.isArray(details.url) ? resolved : resolved[0] }
     }
     const win = await this.ctx.store.createWindow(event, details)
+    if (details.type === 'popup' || details.type === 'panel') {
+      this.popupWindows ??= new WeakSet()
+      this.popupWindows.add(win)
+      return this.createWindowDetails(win)
+    }
     return this.getWindowDetails(win)
   }
 
@@ -124,10 +148,21 @@ export class WindowsAPI {
     windowId: number,
     updateProperties: chrome.windows.UpdateInfo = {},
   ) {
-    const win = this.getWindowFromId(windowId)
+    const win = this.getWindowFromId(windowId, event)
     if (!win) return
 
     const props = updateProperties
+
+    // As Chrome's Activate(): a window on screen comes to the front, and
+    // one the app never shows (an extension's own) shows its tab instead.
+    if (props.focused === true) {
+      if (win.isVisible()) {
+        win.focus()
+      } else {
+        const tab = this.ctx.store.getActiveTabFromWindow(win)
+        if (tab && !tab.isDestroyed()) this.ctx.store.impl.selectTab?.(tab, win)
+      }
+    }
 
     if (props.state) {
       switch (props.state) {
@@ -149,12 +184,18 @@ export class WindowsAPI {
     return this.createWindowDetails(win)
   }
 
+  // As Chrome's windows.remove: the window is closed the way a person
+  // closes it, and windows.onRemoved goes out once it has closed.
   private async remove(event: ExtensionEvent, windowId: number = WindowsAPI.WINDOW_ID_CURRENT) {
-    const win = this.getWindowFromId(windowId)
-    if (!win) return
-    const removedWindowId = win.id
-    await this.ctx.store.removeWindow(win)
-    this.onRemoved(removedWindowId)
+    const win = this.getWindowFromId(windowId, event)
+    if (!win) {
+      throw new Error(`No window with id: ${windowId}.`)
+    }
+    if (typeof this.ctx.store.impl.removeWindow === 'function') {
+      await this.ctx.store.impl.removeWindow(win)
+    } else {
+      win.close()
+    }
   }
 
   onCreated(windowId: number) {

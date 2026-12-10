@@ -35,9 +35,13 @@ export class PermissionsAPI {
 
   private processExtension(extension: Electron.Extension) {
     const manifest: chrome.runtime.Manifest = extension.manifest
+    const granted = this.ctx.store.impl.grantedPermissions?.(extension)
     this.permissionMap.set(extension.id, {
-      permissions: (manifest.permissions || []) as chrome.runtime.ManifestPermissions[],
-      origins: manifest.host_permissions || [],
+      permissions: [
+        ...(manifest.permissions || []),
+        ...(granted?.permissions || []),
+      ] as chrome.runtime.ManifestPermissions[],
+      origins: [...(manifest.host_permissions || []), ...(granted?.origins || [])],
     })
   }
 

@@ -105,7 +105,13 @@ class RoutingDelegate {
 
     const observer = this.sessionMap.get(getSessionFromEvent(event))
 
-    return observer?.onExtensionMessage(event, extensionId, handlerName, ...args)
+    // A refusal goes back to the extension as a value, which its preload
+    // rejects with, rather than a throw Electron writes to the app's log.
+    try {
+      return await observer?.onExtensionMessage(event, extensionId, handlerName, ...args)
+    } catch (error) {
+      return { __crxError: error instanceof Error ? error.message : String(error) }
+    }
   }
 
   private onRemoteMessage = async (
@@ -228,7 +234,9 @@ export class ExtensionRouter {
    */
   private extensionHosts: Set<Electron.WebContents> = new Set()
 
-  private extensionWorkers: Set<any> = new Set()
+  extensionWorkers: Set<any> = new Set()
+
+  private observedHosts?: WeakSet<FrameEventListener['host']>
 
   constructor(
     public session: Electron.Session,
@@ -287,6 +295,11 @@ export class ExtensionRouter {
   }
 
   private observeListenerHost(host: FrameEventListener['host']) {
+    // Once per host: a listener removed and added again would otherwise add
+    // another 'destroyed' handler to the host each time.
+    this.observedHosts ??= new WeakSet()
+    if (this.observedHosts.has(host)) return
+    this.observedHosts.add(host)
     const hostId = getHostId(host)
     d(`observing listener [id:${hostId}, url:'${getHostUrl(host)}']`)
     host.once('destroyed', () => {
@@ -301,7 +314,10 @@ export class ExtensionRouter {
     const sessionExtensions = session.extensions || session
     const extension = sessionExtensions.getExtension(extensionId)
     if (!extension) {
-      throw new Error(`extension not registered in session [extensionId:${extensionId}]`)
+      // A page left open after its extension unloaded; this runs in an IPC
+      // listener, where a throw is an uncaught exception in main.
+      d(`ignoring '${eventName}' listener for unloaded extension ${extensionId}`)
+      return
     }
 
     if (!listeners.has(eventName)) {
@@ -393,7 +409,7 @@ export class ExtensionRouter {
     return result
   }
 
-  private handle(name: string, callback: HandlerCallback, opts?: Partial<HandlerOptions>): void {
+  handle(name: string, callback: HandlerCallback, opts?: Partial<HandlerOptions>): void {
     this.handlers.set(name, {
       callback,
       extensionContext: typeof opts?.extensionContext === 'boolean' ? opts.extensionContext : true,

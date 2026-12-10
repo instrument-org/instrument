@@ -3,19 +3,51 @@ import { EventEmitter } from 'node:events'
 import { ExtensionContext } from '../context'
 import { ExtensionEvent } from '../router'
 import { getExtensionManifest } from './common'
-import { NativeMessagingHost } from './lib/native-messaging-host'
+import { NATIVE_HOSTS_PER_EXTENSION, NativeMessagingHost } from './lib/native-messaging-host'
 
 export class RuntimeAPI extends EventEmitter {
-  private hostMap: Record<string, NativeMessagingHost | undefined> = {}
+  private hosts = new Map<string, NativeMessagingHost>()
 
   constructor(private ctx: ExtensionContext) {
     super()
+
+    // A stopped worker's ports are gone in Chrome too; its helpers go with them.
+    this.ctx.session.serviceWorkers.on('running-status-changed', ({ runningStatus, versionId }) => {
+      if (runningStatus === 'stopped') {
+        this.destroyHosts((host) => host.workerVersionId === versionId, 'its worker stopped')
+      }
+    })
+    ;(this.ctx.session.extensions || this.ctx.session).on(
+      'extension-unloaded',
+      (_event: Electron.Event, extension: Electron.Extension) => {
+        this.destroyHosts(
+          (host) => host.extensionId === extension.id,
+          'its extension was unloaded',
+        )
+      },
+    )
 
     const handle = this.ctx.router.apiHandler()
     handle('runtime.connectNative', this.connectNative, { permission: 'nativeMessaging' })
     handle('runtime.disconnectNative', this.disconnectNative, { permission: 'nativeMessaging' })
     handle('runtime.openOptionsPage', this.openOptionsPage)
+    handle(
+      'runtime.takeInstalled',
+      ({ extension }) => this.ctx.store.impl.takeInstalled?.(extension) ?? null,
+    )
     handle('runtime.sendNativeMessage', this.sendNativeMessage, { permission: 'nativeMessaging' })
+  }
+
+  private forgetHost = (host: NativeMessagingHost) => {
+    if (this.hosts.get(host.connectionId) === host) {
+      this.hosts.delete(host.connectionId)
+    }
+  }
+
+  private destroyHosts(predicate: (host: NativeMessagingHost) => boolean, reason: string) {
+    for (const host of [...this.hosts.values()]) {
+      if (predicate(host)) host.destroy(reason)
+    }
   }
 
   private connectNative = async (
@@ -23,18 +55,30 @@ export class RuntimeAPI extends EventEmitter {
     connectionId: string,
     application: string,
   ) => {
+    const extensionId = event.extension.id
+    const open = [...this.hosts.values()].filter(
+      (host) => host.keepAlive && host.extensionId === extensionId,
+    )
+    for (const host of open.slice(0, Math.max(0, open.length - NATIVE_HOSTS_PER_EXTENSION + 1))) {
+      console.warn(
+        `native messaging: ${extensionId} has ${open.length} connections open; closing its oldest`,
+      )
+      host.destroy('too many open connections')
+    }
+    this.hosts.get(connectionId)?.destroy('its connection id was reused')
     const host = new NativeMessagingHost(
-      event.extension.id,
+      extensionId,
       event.sender!,
       connectionId,
       application,
+      true,
+      this.forgetHost,
     )
-    this.hostMap[connectionId] = host
+    this.hosts.set(connectionId, host)
   }
 
   private disconnectNative = (event: ExtensionEvent, connectionId: string) => {
-    this.hostMap[connectionId]?.destroy()
-    this.hostMap[connectionId] = undefined
+    this.hosts.get(connectionId)?.destroy('the extension disconnected')
   }
 
   private sendNativeMessage = async (event: ExtensionEvent, application: string, message: any) => {
@@ -45,9 +89,20 @@ export class RuntimeAPI extends EventEmitter {
       connectionId,
       application,
       false,
+      this.forgetHost,
     )
-    await host.ready
-    return await host.sendAndReceive(message)
+    this.hosts.set(connectionId, host)
+    // Chrome starts a host for each one-off message and ends it once the
+    // reply is in; a host left running here stays for the app's lifetime.
+    try {
+      await host.ready
+      if (!host.connected) {
+        throw new Error('Specified native messaging host not found.')
+      }
+      return await host.sendAndReceive(message)
+    } finally {
+      host.destroy('answered')
+    }
   }
 
   private openOptionsPage = async ({ extension }: ExtensionEvent) => {

@@ -336,7 +336,8 @@ export const injectBrowserAction = () => {
   outline: none;
 }
 
-.action:hover {
+.action:hover,
+.action[aria-expanded="true"] {
   background-color: var(--browser-action-hover-bg, rgba(255, 255, 255, 0.3));
 }
 
@@ -447,6 +448,11 @@ export const injectBrowserAction = () => {
           if (this.partition) browserActionNode.partition = this.partition
           if (this.alignment) browserActionNode.alignment = this.alignment
           browserActionNode.tab = tabId
+          if (state.popup?.extensionId === action.id && state.popup.tabId === tabId) {
+            browserActionNode.setAttribute('aria-expanded', 'true')
+          } else {
+            browserActionNode.removeAttribute('aria-expanded')
+          }
         }
 
         // Remove any actions no longer in use

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { BrowserWindow, Session } from 'electron'
+import { BrowserWindow, Session, nativeTheme, screen } from 'electron'
 import { getAllWindows } from './api/common'
 import debug from 'debug'
 
@@ -19,6 +19,7 @@ interface PopupViewOptions {
   url: string
   anchorRect: PopupAnchorRect
   alignment?: string
+  tabId?: number
 }
 
 const supportsPreferredSize = () => {
@@ -39,11 +40,18 @@ export class PopupView extends EventEmitter {
   browserWindow?: BrowserWindow
   parent?: Electron.BaseWindow
   extensionId: string
+  /** The tab the popup acts on: Chrome closes it when another tab in its window becomes active. */
+  tabId?: number
 
   private anchorRect: PopupAnchorRect
   private destroyed: boolean = false
   private hidden: boolean = true
   private alignment?: string
+  /** Set once the page's first load ends: a popup shows no sooner, as Chrome's does, so its first frame is the page's own and not a bare window. */
+  private loaded = false
+  /** When a click elsewhere in the app closed the popup, for `closedByPressOnItsButton`. */
+  private closedByBlurAt: number | undefined = undefined
+  private showPending?: boolean
 
   /** Preferred size changes are only received in Electron v12+ */
   private usingPreferredSize = supportsPreferredSize()
@@ -55,6 +63,7 @@ export class PopupView extends EventEmitter {
 
     this.parent = opts.parent
     this.extensionId = opts.extensionId
+    this.tabId = opts.tabId
     this.anchorRect = opts.anchorRect
     this.alignment = opts.alignment
 
@@ -69,8 +78,15 @@ export class PopupView extends EventEmitter {
       fullscreenable: false,
       resizable: false,
       skipTaskbar: true,
-      backgroundColor: '#ffffff',
+      // What shows where the page has not painted yet, as when the window
+      // first takes the page's size: the app's theme, so it does not flash
+      // white beside a dark page.
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#202124' : '#ffffff',
       roundedCorners: false,
+      // Laid out first at the smallest size, as Chrome's popups are, so the
+      // first preferred size is the page's own and not the default window's.
+      width: PopupView.BOUNDS.minWidth,
+      height: PopupView.BOUNDS.minHeight,
       webPreferences: {
         session: opts.session,
         sandbox: true,
@@ -86,6 +102,16 @@ export class PopupView extends EventEmitter {
 
     this.browserWindow.webContents.on('devtools-closed', this.maybeClose)
     this.browserWindow.on('blur', this.maybeClose)
+    // Escape the page leaves alone closes the popup, as Chrome's
+    // ExtensionViewHost does for any key event the page did not handle: seen
+    // first, and read once the page's own listeners have had it.
+    this.browserWindow.webContents.on('dom-ready', () => {
+      this.browserWindow?.webContents
+        .executeJavaScript(
+          `window.addEventListener("keydown", (event) => { if (event.key === "Escape" && !event.isComposing) setTimeout(() => { if (!event.defaultPrevented) window.close(); }); }, true);`,
+        )
+        .catch(() => {})
+    })
     this.browserWindow.on('closed', this.destroy)
     this.parent.once('closed', this.destroy)
 
@@ -108,10 +134,12 @@ export class PopupView extends EventEmitter {
 
     if (this.destroyed) return
 
-    if (this.usingPreferredSize) {
-      // Set small initial size so the preferred size grows to what's needed
-      this.setSize({ width: PopupView.BOUNDS.minWidth, height: PopupView.BOUNDS.minHeight })
-    } else {
+    this.loaded = true
+
+    // A preferred size that came while the page loaded stands: shrinking
+    // again would show a page that measures itself on load (Proton Pass)
+    // the smallest size.
+    if (!this.usingPreferredSize) {
       // Set large initial size to avoid overflow
       this.setSize({ width: PopupView.BOUNDS.maxWidth, height: PopupView.BOUNDS.maxHeight })
 
@@ -123,7 +151,28 @@ export class PopupView extends EventEmitter {
       if (this.destroyed) return
 
       this.show()
+    } else if (this.hidden) {
+      this.showOnceDrawn()
     }
+  }
+
+  /**
+   * Shows the popup once the page has drawn a frame at the size it was just
+   * given, so the window does not come up showing its background where the
+   * page has yet to paint.
+   */
+  private showOnceDrawn() {
+    if (this.showPending) return
+    this.showPending = true
+    this.browserWindow?.webContents
+      .executeJavaScript(
+        'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+      )
+      .catch(() => {})
+      .then(() => {
+        this.showPending = false
+        if (!this.destroyed && this.hidden) this.show()
+      })
   }
 
   destroy = () => {
@@ -132,6 +181,8 @@ export class PopupView extends EventEmitter {
     this.destroyed = true
 
     d(`destroying ${this.extensionId}`)
+
+    this.emit('destroyed')
 
     if (this.parent) {
       if (!this.parent.isDestroyed()) {
@@ -160,6 +211,20 @@ export class PopupView extends EventEmitter {
     return this.destroyed
   }
 
+  /**
+   * Whether the popup closed to the press of the button that opened it: the
+   * press focuses the app window and so closes the popup on mouse down,
+   * before the click reaches `activateClick`, which would open it again.
+   * Chrome's button likewise lets that press only close its popup.
+   */
+  closedByPressOnItsButton(extensionId: string) {
+    return (
+      this.extensionId === extensionId &&
+      this.closedByBlurAt !== undefined &&
+      Date.now() - this.closedByBlurAt < 500
+    )
+  }
+
   /** Resolves when the popup finishes loading. */
   whenReady() {
     return this.readyPromise
@@ -168,12 +233,24 @@ export class PopupView extends EventEmitter {
   setSize(rect: Partial<Electron.Rectangle>) {
     if (!this.browserWindow || !this.parent) return
 
+    // No larger than the screen the window is on, as Chrome caps a popup to
+    // the space it has (ExtensionPopup::GetMaxBounds).
+    const area = screen.getDisplayMatching(this.parent.getBounds()).workArea
+
     const width = Math.floor(
-      Math.min(PopupView.BOUNDS.maxWidth, Math.max(rect.width || 0, PopupView.BOUNDS.minWidth)),
+      Math.min(
+        PopupView.BOUNDS.maxWidth,
+        area.width,
+        Math.max(rect.width || 0, PopupView.BOUNDS.minWidth),
+      ),
     )
 
     const height = Math.floor(
-      Math.min(PopupView.BOUNDS.maxHeight, Math.max(rect.height || 0, PopupView.BOUNDS.minHeight)),
+      Math.min(
+        PopupView.BOUNDS.maxHeight,
+        area.height,
+        Math.max(rect.height || 0, PopupView.BOUNDS.minHeight),
+      ),
     )
 
     const size = { width, height }
@@ -204,6 +281,7 @@ export class PopupView extends EventEmitter {
       return
     }
 
+    this.closedByBlurAt = Date.now()
     this.destroy()
   }
 
@@ -233,6 +311,21 @@ export class PopupView extends EventEmitter {
         viewBounds.height +
         this.anchorRect.y -
         PopupView.POSITION_PADDING
+
+    // On screen, as Chrome's bubble is: above its button when there is no
+    // room below (the arrow's kMirror adjustment), and moved in from an edge.
+    const area = screen.getDisplayMatching(winBounds).workArea
+    if (!this.alignment?.includes('top') && y + viewBounds.height > area.y + area.height) {
+      const above =
+        winBounds.y +
+        nativeTitlebarHeight +
+        this.anchorRect.y -
+        PopupView.POSITION_PADDING -
+        viewBounds.height
+      if (above >= area.y) y = above
+    }
+    x = Math.max(area.x, Math.min(x, area.x + area.width - viewBounds.width))
+    y = Math.max(area.y, Math.min(y, area.y + area.height - viewBounds.height))
 
     // Convert to ints
     x = Math.floor(x)
@@ -275,6 +368,6 @@ export class PopupView extends EventEmitter {
     this.updatePosition()
 
     // Wait to reveal popup until it's sized and positioned correctly
-    if (this.hidden) this.show()
+    if (this.hidden && this.loaded) this.showOnceDrawn()
   }
 }

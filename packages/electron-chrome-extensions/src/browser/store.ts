@@ -71,16 +71,9 @@ export class ExtensionStore extends EventEmitter {
     return win
   }
 
-  async removeWindow(window: Electron.BaseWindow) {
-    if (!this.windows.has(window)) return
-
+  /** Stops tracking a window that has closed; closing one is `impl.removeWindow`'s. */
+  removeWindow(window: Electron.BaseWindow) {
     this.windows.delete(window)
-
-    if (typeof this.impl.removeWindow === 'function') {
-      await this.impl.removeWindow(window)
-    } else {
-      window.destroy()
-    }
   }
 
   getTabById(tabId: number) {
@@ -94,11 +87,6 @@ export class ExtensionStore extends EventEmitter {
     this.tabToWindow.set(tab, window)
     this.addWindow(window)
 
-    const activeTab = this.getActiveTabFromWebContents(tab)
-    if (!activeTab) {
-      this.setActiveTab(tab)
-    }
-
     this.emit('tab-added', tab)
   }
 
@@ -111,16 +99,8 @@ export class ExtensionStore extends EventEmitter {
     this.tabs.delete(tab)
     this.tabToWindow.delete(tab)
 
-    // TODO: clear active tab
-
-    // Clear window if it has no remaining tabs
-    const windowHasTabs = Array.from(this.tabs).find((tab) => this.tabToWindow.get(tab) === win)
-    if (!windowHasTabs) {
-      this.windows.delete(win)
-    }
-
-    if (typeof this.impl.removeTab === 'function') {
-      this.impl.removeTab(tab, win)
+    if (win && this.windowToActiveTab.get(win) === tab) {
+      this.windowToActiveTab.delete(win)
     }
 
     this.emit('tab-removed', tabId)

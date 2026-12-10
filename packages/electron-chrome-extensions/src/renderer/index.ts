@@ -30,14 +30,12 @@ export const injectExtensionAPIs = () => {
       args = options.serialize(...args)
     }
 
-    let result
+    const result = await ipcRenderer.invoke('crx-msg', extensionId, fnName, ...args)
 
-    try {
-      result = await ipcRenderer.invoke('crx-msg', extensionId, fnName, ...args)
-    } catch (e) {
-      // TODO: Set chrome.runtime.lastError?
-      console.error(e)
-      result = undefined
+    // A refused call rejects, as Chrome's do; the main world's caller
+    // turns that into runtime.lastError for a callback.
+    if (result && typeof result === 'object' && '__crxError' in result) {
+      throw new Error(result.__crxError)
     }
 
     if (process.env.NODE_ENV === 'development') {
@@ -81,12 +79,39 @@ export const injectExtensionAPIs = () => {
     invokeExtension(extensionId, 'runtime.disconnectNative', {}, connectionId)
   }
 
+  // Each tab's window and whether it is the one shown there, which
+  // Electron leaves out of a message sender's tab (its `active` is
+  // always false). Main sends them to running background workers as they
+  // change; a context asks once when it starts, without listening for an
+  // event, which would wake a stopped worker on every tab switch.
+  type TabState = { windowId: number; active: boolean }
+  let tabStates = new Map<number, TabState>()
+  let tabStatesSent = false
+  const readTabStates = (states: [number, number, boolean][]) =>
+    new Map(states.map(([id, windowId, active]) => [id, { windowId, active }]))
+  ipcRenderer.on('crx-tab-states', (_event, states: [number, number, boolean][]) => {
+    tabStatesSent = true
+    tabStates = readTabStates(states)
+  })
+  const askTabStates = (extensionId: string) => {
+    invokeExtension(extensionId, 'tabs.query', {}, {}).then(
+      (tabs) => {
+        if (tabStatesSent || !Array.isArray(tabs)) return
+        tabStates = readTabStates(tabs.map((tab) => [tab.id, tab.windowId, tab.active]))
+      },
+      () => {},
+    )
+  }
+  const tabState = (tabId: number) => tabStates.get(tabId) ?? null
+
   const electronContext = {
     invokeExtension,
     addExtensionListener,
     removeExtensionListener,
     connectNative,
     disconnectNative,
+    askTabStates,
+    tabState,
   }
 
   // Function body to run in the main world.
@@ -105,10 +130,61 @@ export const injectExtensionAPIs = () => {
     const manifest: chrome.runtime.Manifest =
       (extensionId && chrome.runtime.getManifest?.()) || ({} as any)
 
+    if (extensionId) electron.askTabStates(extensionId)
+
+    // An event whose listeners see the sender's tab with its `active` and
+    // `windowId` filled in, as Chrome's do (KeePassXC fills only an
+    // active tab).
+    const withSenderTab = (
+      event: any,
+      senderOf: (args: any[]) => chrome.runtime.MessageSender | undefined,
+    ) => {
+      if (!event) return event
+      const wrapped = new WeakMap<Function, Function>()
+      const wrap = (listener: Function) => {
+        let each = wrapped.get(listener)
+        if (!each) {
+          each = function (this: unknown, ...args: any[]) {
+            const tab = senderOf(args)?.tab
+            const state = tab && electron.tabState(tab.id!)
+            if (state) {
+              tab.active = state.active
+              tab.windowId = state.windowId
+            }
+            return listener.apply(this, args)
+          }
+          wrapped.set(listener, each)
+        }
+        return each
+      }
+      return {
+        addListener: (listener: Function) => event.addListener(wrap(listener)),
+        removeListener: (listener: Function) =>
+          event.removeListener(wrapped.get(listener) ?? listener),
+        hasListener: (listener: Function) => event.hasListener(wrapped.get(listener) ?? listener),
+        hasListeners: () => event.hasListeners(),
+      }
+    }
+
     const invokeExtension =
       (fnName: string, opts: ExtensionMessageOptions = {}) =>
-      (...args: any[]) =>
-        electron.invokeExtension(extensionId, fnName, opts, ...args)
+      (...args: any[]) => {
+        const callback = typeof args[args.length - 1] === 'function' ? args.pop() : undefined
+        const result = electron.invokeExtension(extensionId, fnName, opts, ...args)
+        if (!callback) return result
+        result.then(
+          (value) => callback(value),
+          (error) => {
+            const runtime = chrome.runtime as any
+            if (runtime) runtime.lastError = { message: error?.message ?? String(error) }
+            try {
+              callback()
+            } finally {
+              if (runtime) delete runtime.lastError
+            }
+          },
+        )
+      }
 
     function imageData2base64(imageData: ImageData) {
       const canvas = document.createElement('canvas')
@@ -122,22 +198,81 @@ export const injectExtensionAPIs = () => {
       return canvas.toDataURL()
     }
 
+    const installedListeners = new Set<Function>()
+    let askedInstalled = false
+    const installedEvent = {
+      addListener(callback: Function) {
+        installedListeners.add(callback)
+        if (askedInstalled) return
+        askedInstalled = true
+        invokeExtension('runtime.takeInstalled')()!.then((details: unknown) => {
+          if (!details) return
+          for (const listener of [...installedListeners]) {
+            try {
+              listener(details)
+            } catch (error) {
+              console.error(error)
+            }
+          }
+        })
+      },
+      removeListener(callback: Function) {
+        installedListeners.delete(callback)
+      },
+      hasListener(callback: Function) {
+        return installedListeners.has(callback)
+      },
+      hasListeners() {
+        return installedListeners.size > 0
+      },
+    }
+
+    // A chrome.events.Event, as Chromium's EventEmitter: listeners held
+    // here, in the extension's own world, each added once; a dispatch
+    // calls those there were as it began, in the order added, and one
+    // throwing does not keep the rest from being called. The context
+    // listens across the bridge only while the event has a listener.
     class ExtensionEvent<T extends Function> implements chrome.events.Event<T> {
       constructor(private name: string) {}
 
+      private listeners: T[] = []
+      private subscriptionId: number | null = null
+      private dispatch = (...args: any[]) => {
+        for (const listener of [...this.listeners]) {
+          try {
+            listener(...args)
+          } catch (error) {
+            console.error('Error in event handler:', error)
+          }
+        }
+      }
+
       addListener(callback: T) {
-        electron.addExtensionListener(extensionId, this.name, callback)
+        if (typeof callback !== 'function' || this.listeners.includes(callback)) return
+        this.listeners.push(callback)
+        if (this.subscriptionId === null) {
+          this.subscriptionId = electron.addExtensionListener(extensionId, this.name, this.dispatch)
+        }
       }
       removeListener(callback: T) {
-        electron.removeExtensionListener(extensionId, this.name, callback)
+        const index = this.listeners.indexOf(callback)
+        if (index === -1) return
+        this.listeners.splice(index, 1)
+        if (this.listeners.length === 0 && this.subscriptionId !== null) {
+          electron.removeExtensionListener(extensionId, this.name, this.subscriptionId)
+          this.subscriptionId = null
+        }
+      }
+      hasListener(callback: T): boolean {
+        return this.listeners.includes(callback)
+      }
+      hasListeners(): boolean {
+        return this.listeners.length > 0
       }
 
       getRules(callback: (rules: chrome.events.Rule[]) => void): void
       getRules(ruleIdentifiers: string[], callback: (rules: chrome.events.Rule[]) => void): void
       getRules(ruleIdentifiers: any, callback?: any) {
-        throw new Error('Method not implemented.')
-      }
-      hasListener(callback: T): boolean {
         throw new Error('Method not implemented.')
       }
       removeRules(ruleIdentifiers?: string[] | undefined, callback?: (() => void) | undefined): void
@@ -151,16 +286,30 @@ export const injectExtensionAPIs = () => {
       ): void {
         throw new Error('Method not implemented.')
       }
-      hasListeners(): boolean {
-        throw new Error('Method not implemented.')
-      }
     }
 
+    // A browser setting no extension can change here. Each method answers
+    // as Chrome's do, by callback and promise: an extension that awaits
+    // `get` (NordPass, at the start of its worker) stops at an undefined.
     // chrome.types.ChromeSetting<any>
     class ChromeSetting {
-      set() {}
-      get() {}
-      clear() {}
+      constructor(
+        private value: unknown,
+        private levelOfControl = 'not_controllable',
+      ) {}
+      set(_details: unknown, callback?: () => void) {
+        callback?.()
+        return Promise.resolve()
+      }
+      get(_details: unknown, callback?: (result: unknown) => void) {
+        const result = { value: this.value, levelOfControl: this.levelOfControl }
+        callback?.(result)
+        return Promise.resolve(result)
+      }
+      clear(_details: unknown, callback?: () => void) {
+        callback?.()
+        return Promise.resolve()
+      }
       onChange = {
         addListener: () => {},
       }
@@ -307,6 +456,34 @@ export const injectExtensionAPIs = () => {
         factory: browserActionFactory,
       },
 
+      // Answered by the app over its own bookmarks.
+      bookmarks: {
+        shouldInject: () => !!manifest.permissions?.includes('bookmarks'),
+        factory: (base) => {
+          return {
+            ...base,
+            create: invokeExtension('bookmarks.create'),
+            get: invokeExtension('bookmarks.get'),
+            getChildren: invokeExtension('bookmarks.getChildren'),
+            getRecent: invokeExtension('bookmarks.getRecent'),
+            getSubTree: invokeExtension('bookmarks.getSubTree'),
+            getTree: invokeExtension('bookmarks.getTree'),
+            move: invokeExtension('bookmarks.move'),
+            remove: invokeExtension('bookmarks.remove'),
+            removeTree: invokeExtension('bookmarks.removeTree'),
+            search: invokeExtension('bookmarks.search'),
+            update: invokeExtension('bookmarks.update'),
+            onChanged: new ExtensionEvent('bookmarks.onChanged'),
+            onChildrenReordered: new ExtensionEvent('bookmarks.onChildrenReordered'),
+            onCreated: new ExtensionEvent('bookmarks.onCreated'),
+            onImportBegan: new ExtensionEvent('bookmarks.onImportBegan'),
+            onImportEnded: new ExtensionEvent('bookmarks.onImportEnded'),
+            onMoved: new ExtensionEvent('bookmarks.onMoved'),
+            onRemoved: new ExtensionEvent('bookmarks.onRemoved'),
+          }
+        },
+      },
+
       browserAction: {
         shouldInject: () => manifest.manifest_version === 2 && !!manifest.browser_action,
         factory: browserActionFactory,
@@ -382,24 +559,25 @@ export const injectExtensionAPIs = () => {
         },
       },
 
-      // TODO: implement
+      // Answered by the app over its own download list, but for the
+      // stand-ins left marked noop.
       downloads: {
         factory: (base) => {
           return {
             ...base,
             acceptDanger: invokeExtension('downloads.acceptDanger', { noop: true }),
-            cancel: invokeExtension('downloads.cancel', { noop: true }),
-            download: invokeExtension('downloads.download', { noop: true }),
-            erase: invokeExtension('downloads.erase', { noop: true }),
-            getFileIcon: invokeExtension('downloads.getFileIcon', { noop: true }),
-            open: invokeExtension('downloads.open', { noop: true }),
-            pause: invokeExtension('downloads.pause', { noop: true }),
-            removeFile: invokeExtension('downloads.removeFile', { noop: true }),
-            resume: invokeExtension('downloads.resume', { noop: true }),
-            search: invokeExtension('downloads.search', { noop: true }),
+            cancel: invokeExtension('downloads.cancel'),
+            download: invokeExtension('downloads.download'),
+            erase: invokeExtension('downloads.erase'),
+            getFileIcon: invokeExtension('downloads.getFileIcon'),
+            open: invokeExtension('downloads.open'),
+            pause: invokeExtension('downloads.pause'),
+            removeFile: invokeExtension('downloads.removeFile'),
+            resume: invokeExtension('downloads.resume'),
+            search: invokeExtension('downloads.search'),
             setUiOptions: invokeExtension('downloads.setUiOptions', { noop: true }),
-            show: invokeExtension('downloads.show', { noop: true }),
-            showDefaultFolder: invokeExtension('downloads.showDefaultFolder', { noop: true }),
+            show: invokeExtension('downloads.show'),
+            showDefaultFolder: invokeExtension('downloads.showDefaultFolder'),
             onChanged: new ExtensionEvent('downloads.onChanged'),
             onCreated: new ExtensionEvent('downloads.onCreated'),
             onDeterminingFilename: new ExtensionEvent('downloads.onDeterminingFilename'),
@@ -422,6 +600,57 @@ export const injectExtensionAPIs = () => {
             }),
             // TODO: Add native implementation
             getViews: () => [],
+          }
+        },
+      },
+
+      // Answered by the app over its own history, but for addUrl, a
+      // stand-in: a page an extension adds would read as the person's.
+      history: {
+        shouldInject: () => !!manifest.permissions?.includes('history'),
+        factory: (base) => {
+          return {
+            ...base,
+            addUrl: invokeExtension('history.addUrl', { noop: true }),
+            deleteAll: invokeExtension('history.deleteAll'),
+            deleteRange: invokeExtension('history.deleteRange'),
+            deleteUrl: invokeExtension('history.deleteUrl'),
+            getVisits: invokeExtension('history.getVisits'),
+            search: invokeExtension('history.search'),
+            onVisited: new ExtensionEvent('history.onVisited'),
+            onVisitRemoved: new ExtensionEvent('history.onVisitRemoved'),
+          }
+        },
+      },
+
+      // Answered by the app: the web sign-in flow alone, since the
+      // browser has no Google account for getAuthToken to hand out.
+      identity: {
+        shouldInject: () => !!manifest.permissions?.includes('identity'),
+        factory: (base) => {
+          return {
+            ...base,
+            getRedirectURL: (path = '') =>
+              `https://${extensionId}.chromiumapp.org/${String(path).replace(/^\//, '')}`,
+            launchWebAuthFlow: invokeExtension('identity.launchWebAuthFlow'),
+          }
+        },
+      },
+
+      sidePanel: {
+        shouldInject: () => !!manifest.permissions?.includes('sidePanel'),
+        factory: (base) => {
+          return {
+            ...base,
+            close: invokeExtension('sidePanel.close'),
+            getLayout: invokeExtension('sidePanel.getLayout'),
+            getOptions: invokeExtension('sidePanel.getOptions'),
+            getPanelBehavior: invokeExtension('sidePanel.getPanelBehavior'),
+            open: invokeExtension('sidePanel.open'),
+            setOptions: invokeExtension('sidePanel.setOptions'),
+            setPanelBehavior: invokeExtension('sidePanel.setPanelBehavior'),
+            onClosed: new ExtensionEvent('sidePanel.onClosed'),
+            onOpened: new ExtensionEvent('sidePanel.onOpened'),
           }
         },
       },
@@ -468,12 +697,31 @@ export const injectExtensionAPIs = () => {
 
       permissions: {
         factory: (base) => {
+          const request = invokeExtension('permissions.request')
           return {
             ...base,
             contains: invokeExtension('permissions.contains'),
             getAll: invokeExtension('permissions.getAll'),
             remove: invokeExtension('permissions.remove'),
-            request: invokeExtension('permissions.request'),
+            // As Chrome's, refused outside a user gesture, so a page cannot
+            // stack up permission dialogs. A worker has no user activation
+            // to read here, and in Chrome an action click lends it one, so
+            // its requests go through.
+            request: (...args: any[]) => {
+              if ((globalThis as any).navigator?.userActivation?.isActive !== false) {
+                return request(...args)
+              }
+              const error = new Error('This function must be called during a user gesture')
+              const callback = typeof args[args.length - 1] === 'function' ? args.pop() : undefined
+              if (!callback) return Promise.reject(error)
+              const runtime = chrome.runtime as any
+              if (runtime) runtime.lastError = { message: error.message }
+              try {
+                callback()
+              } finally {
+                if (runtime) delete runtime.lastError
+              }
+            },
             onAdded: new ExtensionEvent('permissions.onAdded'),
             onRemoved: new ExtensionEvent('permissions.onRemoved'),
           }
@@ -485,16 +733,19 @@ export const injectExtensionAPIs = () => {
           return {
             ...base,
             network: {
-              networkPredictionEnabled: new ChromeSetting(),
-              webRTCIPHandlingPolicy: new ChromeSetting(),
+              networkPredictionEnabled: new ChromeSetting(false),
+              webRTCIPHandlingPolicy: new ChromeSetting('default'),
             },
             services: {
-              autofillAddressEnabled: new ChromeSetting(),
-              autofillCreditCardEnabled: new ChromeSetting(),
-              passwordSavingEnabled: new ChromeSetting(),
+              // Off, and the asking extension's: the in-app browser saves
+              // and fills nothing itself, so a password manager is already
+              // the one that does (Bitwarden asks to be made it otherwise).
+              autofillAddressEnabled: new ChromeSetting(false, 'controlled_by_this_extension'),
+              autofillCreditCardEnabled: new ChromeSetting(false, 'controlled_by_this_extension'),
+              passwordSavingEnabled: new ChromeSetting(false, 'controlled_by_this_extension'),
             },
             websites: {
-              hyperlinkAuditingEnabled: new ChromeSetting(),
+              hyperlinkAuditingEnabled: new ChromeSetting(true),
             },
           }
         },
@@ -504,6 +755,10 @@ export const injectExtensionAPIs = () => {
         factory: (base) => {
           return {
             ...base,
+            onMessage: withSenderTab(base?.onMessage, (args) => args[1]),
+            onMessageExternal: withSenderTab(base?.onMessageExternal, (args) => args[1]),
+            onConnect: withSenderTab(base?.onConnect, (args) => args[0]?.sender),
+            onConnectExternal: withSenderTab(base?.onConnectExternal, (args) => args[0]?.sender),
             connectNative: (application: string) => {
               const port = new NativePort()
               const receive = port._receive.bind(port)
@@ -514,6 +769,9 @@ export const injectExtensionAPIs = () => {
               electron.connectNative(extensionId, application, receive, disconnect, callback)
               return port
             },
+            // Electron never dispatches onInstalled, so a worker asks what
+            // happened to it once its first listener is added.
+            ...(typeof document === 'undefined' ? { onInstalled: installedEvent } : {}),
             openOptionsPage: invokeExtension('runtime.openOptionsPage'),
             sendNativeMessage: invokeExtension('runtime.sendNativeMessage'),
           }
@@ -651,17 +909,31 @@ export const injectExtensionAPIs = () => {
       // Allow APIs to opt-out of being available in this context.
       if (api.shouldInject && !api.shouldInject()) return
 
+      // A getter that cannot be redefined: Chromium puts its own bindings
+      // back over a configurable property when an extension's permissions
+      // change, and a Proxy an extension wraps `chrome` in (NordPass) may
+      // answer its own objects for an accessor, which a frozen data
+      // property forbids. Writes are ignored, as freezing ignored them.
+      const value = api.factory(baseApi)
       Object.defineProperty(chrome, apiName, {
-        value: api.factory(baseApi),
+        get: () => value,
+        set: () => {},
         enumerable: true,
-        configurable: true,
+        configurable: false,
       })
     })
 
     // Remove access to internals
     delete (globalThis as any).electron
 
-    Object.freeze(chrome)
+    if ('browser' in globalThis) {
+      Object.defineProperty(globalThis, 'browser', {
+        value: chrome,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      })
+    }
 
     void 0 // no return
   }

@@ -72,6 +72,7 @@ export class BrowserActionAPI {
   private popup?: PopupView
 
   private observers: Set<Electron.WebContents> = new Set()
+  private watchedObservers?: WeakSet<Electron.WebContents>
   private queuedUpdate: boolean = false
 
   constructor(private ctx: ExtensionContext) {
@@ -168,6 +169,11 @@ export class BrowserActionAPI {
         if (event.type != 'frame') return
         const observer = event.sender
         this.observers.add(observer)
+        // Once per window: action lists mount and unmount, and each mount
+        // would otherwise add another 'destroyed' handler.
+        this.watchedObservers ??= new WeakSet()
+        if (this.watchedObservers.has(observer)) return
+        this.watchedObservers.add(observer)
         observer.once?.('destroyed', () => {
           this.observers.delete(observer)
         })
@@ -184,9 +190,21 @@ export class BrowserActionAPI {
       preloadOpts,
     )
 
-    this.ctx.store.on('active-tab-changed', () => {
-      this.onUpdate()
-    })
+    this.ctx.store.on(
+      'active-tab-changed',
+      (tab: Electron.WebContents, win: Electron.BaseWindow) => {
+        if (
+          this.popup &&
+          !this.popup.isDestroyed() &&
+          this.popup.parent === win &&
+          this.popup.tabId !== tab.id
+        ) {
+          d('closing popup: another tab became active in its window')
+          this.popup.destroy()
+        }
+        this.onUpdate()
+      },
+    )
 
     // Clear out tab details when removed
     this.ctx.store.on('tab-removed', (tabId: number) => {
@@ -208,8 +226,28 @@ export class BrowserActionAPI {
     })
 
     sessionExtensions.on('extension-unloaded', (event, extension) => {
+      if (this.popup && !this.popup.isDestroyed() && this.popup.extensionId === extension.id) {
+        this.popup.destroy()
+      }
       this.removeActions(extension.id)
     })
+  }
+
+  // The file drawn for an extension's button in place of the one it set: the app's choice, or the extension's own.
+  private shownIconPath(extension: Electron.Extension, iconPath: string) {
+    return this.ctx.store.impl.actionIconPath?.(extension, iconPath) ?? iconPath
+  }
+
+  // Has every action list fetch its icons again, for when what the app's `actionIconPath` answers has changed.
+  redrawIcons() {
+    const now = Date.now()
+    for (const [, action] of this.actionMap) {
+      action.iconModified = now
+      for (const tab of Object.values(action.tabs)) {
+        if (tab.iconModified) tab.iconModified = now
+      }
+    }
+    this.onUpdate()
   }
 
   handleCRXRequest(request: GlobalRequest): GlobalResponse {
@@ -242,11 +280,16 @@ export class BrowserActionAPI {
 
           if (extension && iconDetails) {
             if (typeof iconDetails.path === 'string') {
-              const iconAbsPath = resolveExtensionPath(extension, iconDetails.path)
+              const iconAbsPath = resolveExtensionPath(
+                extension,
+                this.shownIconPath(extension, iconDetails.path),
+              )
               if (iconAbsPath) iconImage = nativeImage.createFromPath(iconAbsPath)
             } else if (typeof iconDetails.path === 'object') {
               const imagePath = matchSize(iconDetails.path, imageSize, resizeType)
-              const iconAbsPath = imagePath && resolveExtensionPath(extension, imagePath)
+              const iconAbsPath =
+                imagePath &&
+                resolveExtensionPath(extension, this.shownIconPath(extension, imagePath))
               if (iconAbsPath) iconImage = nativeImage.createFromPath(iconAbsPath)
             } else if (typeof iconDetails.imageData === 'string') {
               iconImage = nativeImage.createFromDataURL(iconDetails.imageData)
@@ -261,7 +304,9 @@ export class BrowserActionAPI {
           }
 
           if (iconImage) {
-            return new Response(iconImage.toPNG(), {
+            // A Buffer is a Uint8Array, which Response takes; Node's types
+            // type its memory as ArrayBufferLike, which DOM's BodyInit refuses.
+            return new Response(iconImage.toPNG() as BodyInit, {
               status: 200,
               headers: {
                 'Content-Type': 'image/png',
@@ -362,7 +407,12 @@ export class BrowserActionAPI {
     })
 
     const activeTab = this.ctx.store.getActiveTabOfCurrentWindow()
-    return { activeTabId: activeTab?.id, actions }
+    // Which button's popup is open, so its list draws that button pressed.
+    const popup =
+      this.popup && !this.popup.isDestroyed()
+        ? { extensionId: this.popup.extensionId, tabId: this.popup.tabId }
+        : undefined
+    return { activeTabId: activeTab?.id, actions, popup }
   }
 
   private activate({ type, sender }: ExtensionEvent, details: ActivateDetails) {
@@ -389,7 +439,9 @@ export class BrowserActionAPI {
     const { extensionId, tabId, anchorRect, alignment } = details
 
     if (this.popup) {
-      const toggleExtension = !this.popup.isDestroyed() && this.popup.extensionId === extensionId
+      const toggleExtension = !this.popup.isDestroyed()
+        ? this.popup.extensionId === extensionId
+        : this.popup.closedByPressOnItsButton(extensionId)
       this.popup.destroy()
       this.popup = undefined
       if (toggleExtension) {
@@ -402,6 +454,11 @@ export class BrowserActionAPI {
       tabId >= 0 ? this.ctx.store.getTabById(tabId) : this.ctx.store.getActiveTabOfCurrentWindow()
     if (!tab) {
       throw new Error(`Unable to get active tab`)
+    }
+
+    if (this.ctx.actionClickHandler?.(extensionId, tab)) {
+      d(`action click for ${extensionId} handled by the app`)
+      return
     }
 
     const popupUrl = this.getPopupUrl(extensionId, tab.id)
@@ -419,7 +476,10 @@ export class BrowserActionAPI {
         url: popupUrl,
         anchorRect,
         alignment,
+        tabId: tab.id,
       })
+      this.popup.once('destroyed', () => this.onUpdate())
+      this.onUpdate()
 
       d(`opened popup: ${popupUrl}`)
 

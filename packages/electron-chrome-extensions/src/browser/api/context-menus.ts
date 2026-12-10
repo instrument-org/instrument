@@ -123,6 +123,7 @@ export class ContextMenusAPI {
       label: params ? formatTitle(props.title || '', params) : props.title || '',
       icon,
       enabled: props.enabled,
+      checked: props.checked,
       click: () => {
         this.onClicked(extension.id, props.id, webContents, params)
       },
@@ -257,9 +258,9 @@ export class ContextMenusAPI {
     return this.buildMenuItemsFromTemplate(menuItemOptions)
   }
 
-  private buildMenuItemsForExtension(
+  buildMenuItemsForExtension(
     extensionId: string,
-    menuType: ContextMenuType,
+    menuType: ContextMenuType | ContextMenuType[],
   ): Electron.MenuItem[] {
     const extensionItems = this.menus.get(extensionId)
     const sessionExtensions = this.ctx.session.extensions || this.ctx.session
@@ -270,7 +271,7 @@ export class ContextMenusAPI {
 
     if (extensionItems && extension && activeTab) {
       const conditions = {
-        contextTypes: new Set<ContextMenuType>(['all', menuType]),
+        contextTypes: new Set<ContextMenuType>(['all', ...[menuType].flat()]),
       }
 
       for (const [, props] of extensionItems) {

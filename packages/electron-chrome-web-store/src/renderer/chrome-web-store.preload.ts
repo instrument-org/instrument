@@ -320,7 +320,7 @@ function setupChromeWebStoreApi() {
   }
 }
 
-if (location.href.startsWith('https://chromewebstore.google.com')) {
+if (location.origin === 'https://chromewebstore.google.com') {
   log('Injecting Chrome Web Store API')
   setupChromeWebStoreApi()
 }

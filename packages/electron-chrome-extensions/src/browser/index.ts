@@ -16,7 +16,7 @@ import { NotificationsAPI } from './api/notifications'
 import { ChromeExtensionImpl } from './impl'
 import { CommandsAPI } from './api/commands'
 import { ExtensionContext } from './context'
-import { ExtensionRouter } from './router'
+import { ExtensionRouter, HandlerCallback, HandlerOptions } from './router'
 import { readLoadedExtensionManifest } from './manifest'
 import { PermissionsAPI } from './api/permissions'
 import { resolvePartition } from './partition'
@@ -162,7 +162,42 @@ export class ElectronChromeExtensions extends EventEmitter {
     }
 
     this.listenForExtensions()
+    this.sendTabStates()
     this.prependPreload(opts.modulePath)
+  }
+
+  /**
+   * Sends running background workers each tab's window and whether it is the
+   * one shown there whenever that changes, for the preload to fill in a
+   * message sender's tab, which Electron gives only an id, address and title.
+   * A stopped worker is not woken: it asks when it starts.
+   */
+  private sendTabStates() {
+    const { router, store } = this.ctx
+    const send = () => {
+      const states: [number, number, boolean][] = []
+      for (const tab of store.tabs) {
+        if (tab.isDestroyed()) continue
+        const win = store.tabToWindow.get(tab)
+        states.push([
+          tab.id,
+          win && !win.isDestroyed() ? win.id : -1,
+          store.getActiveTabFromWebContents(tab)?.id === tab.id,
+        ])
+      }
+      for (const worker of router.extensionWorkers) {
+        if (worker.isDestroyed()) {
+          router.extensionWorkers.delete(worker)
+          continue
+        }
+        try {
+          worker.send('crx-tab-states', states)
+        } catch {}
+      }
+    }
+    store.on('active-tab-changed', send)
+    store.on('tab-added', send)
+    store.on('tab-removed', send)
   }
 
   private listenForExtensions() {
@@ -223,6 +258,28 @@ export class ElectronChromeExtensions extends EventEmitter {
     this.ctx.store.removeTab(tab)
   }
 
+  /** Takes an extension's action click before its popup or `action.onClicked`, when `handler` answers true. */
+  setActionClickHandler(handler: (extensionId: string, tab: Electron.WebContents) => boolean) {
+    this.ctx.actionClickHandler = handler
+  }
+
+  /** Answers an extension API call with the app's own handler, in place of the library's when it has one. */
+  handleApiCall(name: string, callback: HandlerCallback, opts?: Partial<HandlerOptions>) {
+    this.ctx.router.handle(name, callback, opts)
+  }
+
+  /** Sends an event to one extension's listeners for it. */
+  sendExtensionEvent(extensionId: string, eventName: string, ...args: unknown[]) {
+    this.ctx.router.sendEvent(extensionId, eventName, ...args)
+  }
+
+  /** A tab as the extensions see it, or undefined for one they were never given. */
+  getTabDetails(tab: Electron.WebContents): chrome.tabs.Tab | undefined {
+    return this.ctx.store.tabs.has(tab)
+      ? (this.api.tabs.getTabDetails(tab) as chrome.tabs.Tab)
+      : undefined
+  }
+
   /** Notify extension system that the active tab has changed. */
   selectTab(tab: Electron.WebContents) {
     this.checkWebContentsArgument(tab)
@@ -245,6 +302,11 @@ export class ElectronChromeExtensions extends EventEmitter {
     console.warn('ElectronChromeExtensions.addExtensionHost() is deprecated')
   }
 
+  /** Has the action buttons fetch their icons again, for when what `actionIconPath` answers has changed. */
+  redrawActionIcons() {
+    this.api.browserAction.redrawIcons()
+  }
+
   /**
    * Get collection of menu items managed by the `chrome.contextMenus` API.
    * @see https://developer.chrome.com/extensions/contextMenus
@@ -252,6 +314,17 @@ export class ElectronChromeExtensions extends EventEmitter {
   getContextMenuItems(webContents: Electron.WebContents, params: Electron.ContextMenuParams) {
     this.checkWebContentsArgument(webContents)
     return this.api.contextMenus.buildMenuItemsForParams(webContents, params)
+  }
+
+  /**
+   * An extension's items for its button's right-click menu, as Chrome lists
+   * them: those for `action` (or MV2's `browser_action`) and `all`, at
+   * most 6 at the top (ExtensionContextMenuModel).
+   */
+  getActionMenuItems(extensionId: string): Electron.MenuItem[] {
+    return this.api.contextMenus
+      .buildMenuItemsForExtension(extensionId, ['action', 'browser_action'])
+      .slice(0, 6)
   }
 
   /**

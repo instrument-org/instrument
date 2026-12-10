@@ -1,3 +1,4 @@
+import { BrowserWindow } from 'electron'
 import { ExtensionContext } from '../context'
 import { ExtensionEvent } from '../router'
 import {
@@ -79,7 +80,8 @@ export class TabsAPI {
     })
 
     this.onCreated(tabId)
-    this.onActivated(tabId)
+    // A tab is activated when the app selects it, as in Chrome, where a tab
+    // opened in the background is never announced as activated.
 
     d(`Observing tab[${tabId}][${tab.getType()}] ${tab.getURL()}`)
   }
@@ -122,7 +124,7 @@ export class TabsAPI {
     return details
   }
 
-  private getTabDetails(tab: TabContents) {
+  getTabDetails(tab: TabContents) {
     if (this.ctx.store.tabDetailsCache.has(tab.id)) {
       return this.ctx.store.tabDetailsCache.get(tab.id)
     }
@@ -132,7 +134,9 @@ export class TabsAPI {
 
   private get(event: ExtensionEvent, tabId: number) {
     const tab = this.ctx.store.getTabById(tabId)
-    if (!tab) return { id: TabsAPI.TAB_ID_NONE }
+    // As Chrome: a tab that is gone rejects, which an extension that remembers
+    // its own tab (Norton) takes as the cue to open it again.
+    if (!tab) throw new Error(`No tab with id: ${tabId}.`)
     return this.getTabDetails(tab)
   }
 
@@ -152,7 +156,10 @@ export class TabsAPI {
   }
 
   private getCurrent(event: ExtensionEvent) {
-    const tab = this.ctx.store.getActiveTabOfCurrentWindow()
+    // As Chrome: the tab the calling page is in, and nothing for a popup,
+    // a background worker or any other page that is not a tab.
+    const tab =
+      event.type === 'frame' && this.ctx.store.tabs.has(event.sender) ? event.sender : undefined
     return tab ? this.getTabDetails(tab) : undefined
   }
 
@@ -179,6 +186,25 @@ export class TabsAPI {
   private query(event: ExtensionEvent, info: chrome.tabs.QueryInfo = {}) {
     const isSet = (value: any) => typeof value !== 'undefined'
 
+    // The caller's window, as Chrome's current window is
+    // (ChromeExtensionFunctionDetails::GetCurrentWindowController): the one a
+    // page is a tab of, or an action popup's, else the last focused.
+    let currentWindowId: number | undefined
+    const getCurrentWindowId = () => {
+      if (currentWindowId !== undefined) return currentWindowId
+      const sender = event?.type === 'frame' ? event.sender : undefined
+      let win: Electron.BaseWindow | null | undefined = sender
+        ? this.ctx.store.tabToWindow.get(sender)
+        : undefined
+      if (!win && sender && !sender.isDestroyed()) {
+        const parent = BrowserWindow.fromWebContents(sender)?.getParentWindow()
+        if (parent && this.ctx.store.windows.has(parent)) win = parent
+      }
+      win ??= this.ctx.store.getCurrentWindow()
+      currentWindowId = win && !win.isDestroyed() ? win.id : -1
+      return currentWindowId
+    }
+
     const filteredTabs = Array.from(this.ctx.store.tabs)
       .map(this.getTabDetails.bind(this))
       .filter((tab) => {
@@ -191,8 +217,6 @@ export class TabsAPI {
         if (isSet(info.discarded) && info.discarded !== tab.discarded) return false
         if (isSet(info.autoDiscardable) && info.autoDiscardable !== tab.autoDiscardable)
           return false
-        // if (isSet(info.currentWindow)) return false
-        // if (isSet(info.lastFocusedWindow)) return false
         if (isSet(info.frozen) && info.frozen !== tab.frozen) return false
         if (isSet(info.groupId) && info.groupId !== tab.groupId) return false
         if (isSet(info.status) && info.status !== tab.status) return false
@@ -209,9 +233,19 @@ export class TabsAPI {
             return false
           }
         }
+        if (
+          isSet(info.currentWindow) &&
+          (tab.windowId === getCurrentWindowId()) !== info.currentWindow
+        )
+          return false
+        if (
+          isSet(info.lastFocusedWindow) &&
+          (tab.windowId === this.ctx.store.lastFocusedWindowId) !== info.lastFocusedWindow
+        )
+          return false
         if (isSet(info.windowId)) {
           if (info.windowId === TabsAPI.WINDOW_ID_CURRENT) {
-            if (this.ctx.store.lastFocusedWindowId !== tab.windowId) return false
+            if (getCurrentWindowId() !== tab.windowId) return false
           } else if (info.windowId !== tab.windowId) {
             return false
           }
@@ -272,14 +306,38 @@ export class TabsAPI {
     return this.createTabDetails(tab)
   }
 
-  private remove(event: ExtensionEvent, id: number | number[]) {
+  // As Chrome's tabs.remove: each tab is closed the way a person closes it
+  // (a page may ask first), the call answers once every one has closed, and
+  // an unknown id fails the call there, as it does in Chrome. tabs.onRemoved
+  // goes out as each closes.
+  private async remove(event: ExtensionEvent, id: number | number[]) {
     const ids = Array.isArray(id) ? id : [id]
+    const closing: Promise<void>[] = []
 
-    ids.forEach((tabId) => {
+    for (const tabId of ids) {
       const tab = this.ctx.store.getTabById(tabId)
-      if (tab) this.ctx.store.removeTab(tab)
-      this.onRemoved(tabId)
-    })
+      if (!tab) {
+        throw new Error(`No tab with id: ${tabId}.`)
+      }
+      closing.push(
+        new Promise<void>((resolve) => {
+          const closed = (removedId: number) => {
+            if (removedId !== tabId) return
+            this.ctx.store.off('tab-removed', closed)
+            resolve()
+          }
+          this.ctx.store.on('tab-removed', closed)
+        }),
+      )
+      const win = this.ctx.store.tabToWindow.get(tab)
+      if (typeof this.ctx.store.impl.removeTab === 'function') {
+        this.ctx.store.impl.removeTab(tab, win!)
+      } else {
+        tab.close()
+      }
+    }
+
+    await Promise.all(closing)
   }
 
   private goForward(event: ExtensionEvent, arg1?: unknown) {

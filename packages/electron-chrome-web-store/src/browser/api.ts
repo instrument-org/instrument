@@ -188,7 +188,7 @@ export function registerWebStoreApi(webStoreState: WebStoreState) {
         d('received %s', channel)
 
         const senderOrigin = event.senderFrame?.origin
-        if (!senderOrigin || !senderOrigin.startsWith(WEBSTORE_URL)) {
+        if (senderOrigin !== WEBSTORE_URL) {
           d('ignoring webstore request from %s', senderOrigin)
           return
         }

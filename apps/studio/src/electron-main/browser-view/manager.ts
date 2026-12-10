@@ -2501,16 +2501,21 @@ function createBrowserViewManager(): BrowserViewManager {
               ? hostIdOf(entry) === closing.hostId
               : closing.targetIds.includes(entry.targetId)),
       );
-      for (const entry of asked) {
+      // Every page is read at once, since the close waits on the slowest
+      // rather than on all of them in turn; only the questions go one by one.
+      const mayAsk = await Promise.all(
+        asked.map((entry) => {
+          const guest = entry.webContents;
+          // A page in the window out of sight has no one to ask, so it closes
+          // as one that does not ask would.
+          return !guest || guest.isDestroyed() || isOnHiddenHost(entry)
+            ? Promise.resolve(false)
+            : pageMayAskToLeave(guest);
+        }),
+      );
+      for (const [index, entry] of asked.entries()) {
         const guest = entry.webContents;
-        // A page in the window out of sight has no one to ask, so it closes
-        // as one that does not ask would.
-        if (
-          !guest ||
-          guest.isDestroyed() ||
-          isOnHiddenHost(entry) ||
-          !(await pageMayAskToLeave(guest))
-        ) {
+        if (!guest || guest.isDestroyed() || !mayAsk[index]) {
           continue;
         }
         if (

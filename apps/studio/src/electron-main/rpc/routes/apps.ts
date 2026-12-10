@@ -17,6 +17,7 @@ import { directoryIconFor } from "@/electron-main/lib/directory-icons";
 import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { IconLooksSchema } from "@/shared/icon-look";
 import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
+import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { base } from "@/electron-main/rpc/base";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import {
@@ -573,7 +574,35 @@ const live = {
 
 /** The directory, each entry with the icon it is drawn with. */
 function readCatalog() {
-  return Promise.all(getAppCatalog().map(withIcon));
+  return withIcons(getAppCatalog());
+}
+
+/** The slugs of directory entries whose card details threw, reported once each. */
+const reportedEntries = new Set<string>();
+
+/**
+ * Directory entries with the icons they are drawn with, leaving out one
+ * whose card details throw, so one entry this build cannot read costs only
+ * its own card.
+ */
+async function withIcons(entries: ReturnType<typeof getAppCatalog>) {
+  const cards = await Promise.all(
+    entries.map(async (entry) => {
+      try {
+        return await withIcon(entry);
+      } catch (error) {
+        if (!reportedEntries.has(entry.slug)) {
+          reportedEntries.add(entry.slug);
+          captureServerException(error, {
+            area: "apps",
+            data: { slug: entry.slug },
+          });
+        }
+        return undefined;
+      }
+    }),
+  );
+  return cards.filter((card) => card !== undefined);
 }
 
 /**
@@ -589,7 +618,7 @@ const catalogByMeaning = base
       signal,
       activity: { purpose: "app-search", surface: "apps" },
     });
-    return Promise.all(meant.map(withIcon));
+    return withIcons(meant);
   });
 
 /**

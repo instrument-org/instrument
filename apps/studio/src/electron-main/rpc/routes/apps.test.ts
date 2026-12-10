@@ -22,6 +22,9 @@ const mocks = vi.hoisted(() => ({
     ): null | { close: () => void } => null,
   ),
   cancelMcpOAuth: vi.fn(() => Promise.resolve()),
+  captureServerException: vi.fn(),
+  /** Directory entries whose card details throw, by slug. */
+  cardThrows: new Set<string>(),
   finishSignInCookies: vi.fn(() => Promise.resolve<object[]>([])),
   oauthState: undefined as string | undefined,
   pending: new Map<string, string>(),
@@ -103,38 +106,52 @@ vi.mock(import("node:child_process"), async (importOriginal) => ({
     done(null, { stderr: "", stdout: "" });
   }) as unknown as typeof import("node:child_process").execFile,
 }));
+vi.mock("@/electron-main/lib/capture-server-exception", () => ({
+  captureServerException: mocks.captureServerException,
+}));
 vi.mock(
   import("@instrument-org/workspace/electron"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    // What the workspace says to its lists and the chat, which has no
-    // workspace to say it to here.
-    appChanged: mocks.appChanged,
-    // The apps store of a workspace this test has none of.
-    loadApp: mocks.loadApp,
-    beginMcpOAuth: mocks.beginMcpOAuth,
-    cancelMcpOAuth: mocks.cancelMcpOAuth,
-    isPendingAppUpdate: (state: string) => mocks.updates.has(state),
-    pendingMcpOAuthSlug: (state: string) => mocks.pending.get(state),
-    readConnection: (slug: string) => {
-      const status = mocks.standing.get(slug);
-      return Promise.resolve(
-        status === undefined ? undefined : { status, updatedAt: 1 },
-      );
-    },
-    recordConnection: mocks.recordConnection,
-    recordSiteSeen: mocks.recordSiteSeen,
-    requireAppKeys: mocks.requireAppKeys,
-    runAppTest: mocks.runAppTest,
-    // Its own tests are the workspace's; no app here was set up from an
-    // older directory.
-    setUpAgainIfUnreachable: () => Promise.resolve(false),
-    // The directory's set-up, whose own tests are the workspace's.
-    setUpFromDirectory: mocks.setUpFromDirectory,
-    // The look at an app's steps, whose own tests are the workspace's.
-    stepUndoneAfterFailedCall: mocks.stepUndoneAfterFailedCall,
-    withAppMcpClient: mocks.withAppMcpClient,
-  }),
+  async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+      ...actual,
+      catalogOtherWays: (
+        entry: Parameters<typeof actual.catalogOtherWays>[0],
+      ) => {
+        if (mocks.cardThrows.has(entry.slug)) {
+          throw new Error(`${entry.slug} cannot be read`);
+        }
+        return actual.catalogOtherWays(entry);
+      },
+      // What the workspace says to its lists and the chat, which has no
+      // workspace to say it to here.
+      appChanged: mocks.appChanged,
+      // The apps store of a workspace this test has none of.
+      loadApp: mocks.loadApp,
+      beginMcpOAuth: mocks.beginMcpOAuth,
+      cancelMcpOAuth: mocks.cancelMcpOAuth,
+      isPendingAppUpdate: (state: string) => mocks.updates.has(state),
+      pendingMcpOAuthSlug: (state: string) => mocks.pending.get(state),
+      readConnection: (slug: string) => {
+        const status = mocks.standing.get(slug);
+        return Promise.resolve(
+          status === undefined ? undefined : { status, updatedAt: 1 },
+        );
+      },
+      recordConnection: mocks.recordConnection,
+      recordSiteSeen: mocks.recordSiteSeen,
+      requireAppKeys: mocks.requireAppKeys,
+      runAppTest: mocks.runAppTest,
+      // Its own tests are the workspace's; no app here was set up from an
+      // older directory.
+      setUpAgainIfUnreachable: () => Promise.resolve(false),
+      // The directory's set-up, whose own tests are the workspace's.
+      setUpFromDirectory: mocks.setUpFromDirectory,
+      // The look at an app's steps, whose own tests are the workspace's.
+      stepUndoneAfterFailedCall: mocks.stepUndoneAfterFailedCall,
+      withAppMcpClient: mocks.withAppMcpClient,
+    };
+  },
 );
 
 // Nothing of the context is read on these paths.
@@ -171,6 +188,7 @@ afterEach(() => {
   mocks.updates.clear();
   mocks.apps.clear();
   mocks.standing.clear();
+  mocks.cardThrows.clear();
 });
 
 /** An app in the apps store, as `instrument app new` leaves one. */
@@ -702,4 +720,27 @@ describe("setUp", () => {
       expect(mocks.runAppTest).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("live.catalog", () => {
+  /** The directory as the Apps page first reads it. */
+  async function readOnce() {
+    const read = await call(apps.live.catalog, undefined, options);
+    const { value } = await read.next();
+    await read.return(undefined);
+    return value as { slug: string }[];
+  }
+
+  it("leaves out an entry whose card details throw, reported once", async () => {
+    mocks.cardThrows.add("github");
+    const slugs = (await readOnce()).map(({ slug }) => slug);
+    expect(slugs).not.toContain("github");
+    expect(slugs).toContain("linear");
+    await readOnce();
+    expect(mocks.captureServerException).toHaveBeenCalledOnce();
+    expect(mocks.captureServerException).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ data: { slug: "github" } }),
+    );
+  });
 });

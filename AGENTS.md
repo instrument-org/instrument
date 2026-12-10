@@ -176,6 +176,8 @@ A test earns its place by the break it catches, so before keeping one you write:
 - **Behavior, not a copy of the source.** No test whose only check is a constant, a class name, a copy string or a table the code reads, which fails only when that line is edited. A snapshot kept so review shows a change to the exact text a model or person reads says so in a comment, and stays.
 - **One layer per behavior.** A route, wiring or browser test checks what its layer adds (forwarding, error mapping, layout). Before a browser or `renderAppWindow` test, look for a node or dom test that catches the same break.
 - **No real-time waits.** Fake timers, or a product timeout the test passes in, in place of a sleep sized to a product constant. A seeded sweep runs a small count by default and takes an env var for more.
+- **Windows runs it too.** Node tests also run on Windows CI, which no local run or landing sees. A path the code resolves is built from a real folder (`path.join` on a temp dir or the chat's work folder), never a POSIX literal like `/work/a.pdf`; a test of one OS's code skips the others (`describe.skipIf(process.platform === "win32")`); and a loop over real files is sized for a disk several times slower than a Mac's.
+- **Landing runs no browser tests.** A change to how a drag, pointer or key is read runs the browser tests that drive it (`vitest run --project browser <files>`) before landing.
 
 Before giving a flaking test more time (a longer timeout, a `vi.waitFor`), read the code it drives and settle whether the state it failed on is a slow one or a different ordering. A different ordering that the product accepts gets an assertion that holds in every ordering; one it doesn't is a bug in the code, not the test.
 

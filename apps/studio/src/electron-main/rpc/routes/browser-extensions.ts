@@ -6,6 +6,7 @@ import {
   openExtensionDesktopApp,
   recheckExtensionConnections,
   removeBrowserExtension,
+  runExtensionKeyFromWindow,
   setBrowserExtensionEnabled,
   setBrowserExtensionPinned,
   setBrowserExtensionWithoutDesktopApp,
@@ -25,6 +26,7 @@ import {
   liveRead,
 } from "@instrument-org/workspace/electron";
 import { eventIterator } from "@orpc/server";
+import { webContents } from "electron";
 import { z } from "zod";
 
 import { base } from "../base";
@@ -117,6 +119,25 @@ const recheck = base.handler(async () => {
   await recheckExtensionConnections();
 });
 
+/** A chord pressed in the window's own controls that they left alone, for the extensions' shortcuts. */
+const pressKey = base
+  .input(
+    z.object({
+      alt: z.boolean(),
+      code: z.string(),
+      control: z.boolean(),
+      key: z.string(),
+      meta: z.boolean(),
+      shift: z.boolean(),
+    }),
+  )
+  .handler(({ context, input }) => {
+    const from = webContents.fromId(context.webContentsId);
+    if (from) {
+      runExtensionKeyFromWindow(input, from);
+    }
+  });
+
 const remove = base
   .input(z.object({ id: z.string() }))
   .handler(async ({ input }) => {
@@ -156,6 +177,7 @@ export const browserExtensions = {
   events,
   live,
   openDesktopApp,
+  pressKey,
   recheck,
   remove,
   setEnabled,

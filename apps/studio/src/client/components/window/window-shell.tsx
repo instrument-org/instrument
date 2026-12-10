@@ -24,6 +24,7 @@ import { installUndoKey } from "@/client/lib/undo-toast";
 import { type TabRouter } from "@/client/lib/tab-router";
 import { TabIdSchema, type Tab } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
+import { useExtensionKeys } from "./browser-extensions";
 import { useRestoredTabsWaiting } from "./use-restored-tabs-waiting";
 import { useForgetDismissedChips } from "./page-agent-overlay";
 import { useQuery } from "@tanstack/react-query";
@@ -409,6 +410,7 @@ export function WindowShell({
       : windowTabs.layoutOf(group).sides.flatMap((side) => side.tabs);
   };
   const guides = useGuideCommands({ openPage, openScreen, windowTabs });
+  useExtensionKeys();
   useAppWindowCommands({
     appTabs,
     askToCloseGroups,

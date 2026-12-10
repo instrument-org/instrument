@@ -21,6 +21,9 @@ import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
 import { shouldUseDarkMode } from "@/electron-main/lib/theme-utils";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { osOf } from "@/shared/os-conventions";
+import { SHORTCUT_GUIDE_ENTRIES } from "@/shared/shortcut-guide";
+import { resolveAccelerator } from "@/shared/shortcuts";
+import { WINDOW_SHORTCUT_ALIASES } from "@/shared/window-shortcuts";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
@@ -31,6 +34,7 @@ import {
   BaseWindow,
   BrowserWindow,
   type Extension,
+  type Input,
   ipcMain,
   type IpcMainInvokeEvent,
   Menu,
@@ -398,9 +402,23 @@ function reassignCommands(guestSession: Session, order: string[]): void {
   );
 }
 
-/** Every accelerator the app's menu binds. */
+/**
+ * Every chord the app answers itself: its menu's, and the window's own the
+ * shortcut guide lists (a chat's box, the fields), with their second chords.
+ * The guide's Developer chords count only through the menu, which binds
+ * them in developer mode alone.
+ */
 function appAccelerators(): string[] {
-  const found: string[] = [];
+  const isMac = OS === "mac";
+  const found = [
+    ...SHORTCUT_GUIDE_ENTRIES.flatMap(({ accelerator, group }) =>
+      group === "Developer" ? [] : [resolveAccelerator(accelerator, { isMac })],
+    ),
+    ...WINDOW_SHORTCUT_ALIASES.flatMap(
+      ({ accelerator }) =>
+        (isMac ? accelerator.darwin : accelerator.default) ?? [],
+    ),
+  ];
   const walk = (menu: Menu | null | undefined) => {
     for (const item of menu?.items ?? []) {
       if (item.accelerator) {
@@ -414,31 +432,56 @@ function appAccelerators(): string[] {
 }
 
 /**
+ * The extension command a key runs, if any. A chord the app answers is
+ * never an extension's (`reassignCommands`), checked again on the press
+ * since the menu is built again as the app changes.
+ */
+function commandForKey(
+  input: Pick<Input, "alt" | "code" | "control" | "key" | "meta" | "shift">,
+): ExtensionCommand | undefined {
+  const command = commands.find(
+    ({ accelerator }) =>
+      accelerator !== null &&
+      matchesAccelerator(input, accelerator, { isMac: OS === "mac" }),
+  );
+  return command?.accelerator &&
+    !collidesWith(command.accelerator, appAccelerators(), OS)
+    ? command
+    : undefined;
+}
+
+/**
  * Runs an extension's command when its key is pressed in `contents`, a page
  * of the in-app browser or a window one opened, ahead of the page, as
- * Chrome's browser-wide keys are. A chord the app's menu binds is never an
- * extension's (`reassignCommands`), checked again on the press since the
- * menu is built again as the app changes.
+ * Chrome's browser-wide keys are.
  */
 export function listenForExtensionCommands(contents: WebContents): void {
   contents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown" || input.isAutoRepeat) {
       return;
     }
-    const command = commands.find(
-      ({ accelerator }) =>
-        accelerator !== null &&
-        matchesAccelerator(input, accelerator, { isMac: OS === "mac" }),
-    );
-    if (
-      !command?.accelerator ||
-      collidesWith(command.accelerator, appAccelerators(), OS)
-    ) {
-      return;
+    const command = commandForKey(input);
+    if (command) {
+      event.preventDefault();
+      runExtensionCommand(command, contents);
     }
-    event.preventDefault();
-    runExtensionCommand(command, contents);
   });
+}
+
+/**
+ * Runs an extension's command for a key pressed in the app window's own
+ * controls (the address bar, a chat's box, the sidebar) that they left
+ * alone, as Chrome's shortcuts work anywhere in its window. It acts on the
+ * tab a person is looking at.
+ */
+export function runExtensionKeyFromWindow(
+  input: Pick<Input, "alt" | "code" | "control" | "key" | "meta" | "shift">,
+  from: WebContents,
+): void {
+  const command = commandForKey(input);
+  if (command) {
+    runExtensionCommand(command, from);
+  }
 }
 
 /**

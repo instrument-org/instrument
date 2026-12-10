@@ -16,6 +16,7 @@ import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { toast } from "@/client/lib/toast";
 import { cn, isLinux, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import { safe } from "@orpc/client";
 import {
   BROWSER_EXTENSIONS_SESSION,
   type BrowserExtension,
@@ -56,6 +57,42 @@ export function useBrowserExtensions(): BrowserExtension[] {
 }
 
 /** What the row, the puzzle menu and the Extensions page do to an extension. */
+/**
+ * Hands the extensions a chord pressed in the window's own controls (the
+ * address bar, a chat's box, the sidebar) that nothing there took, as
+ * Chrome's extension shortcuts work anywhere in its window; a page's keys
+ * reach them in main ahead of the page. Main keeps every chord the app
+ * answers for the app.
+ */
+export function useExtensionKeys() {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        !(event.altKey || event.ctrlKey || event.metaKey)
+      ) {
+        return;
+      }
+      void safe(
+        rpcClient.browserExtensions.pressKey.call({
+          alt: event.altKey,
+          code: event.code,
+          control: event.ctrlKey,
+          key: event.key,
+          meta: event.metaKey,
+          shift: event.shiftKey,
+        }),
+      );
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+}
+
 export function useExtensionActions() {
   const appWindow = useContext(WindowContext);
   const openExternalLink = useOpenExternalLink();

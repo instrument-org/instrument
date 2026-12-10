@@ -351,6 +351,11 @@ export function useWindowCommands(
           commandTarget("chooseModel")?.chooseModel?.();
           break;
         }
+        case "dictate": {
+          // Dictation in the composer on the side with the keyboard.
+          commandTarget("dictate")?.dictate?.();
+          break;
+        }
         case "editPage": {
           // The HTML file up on the side with the keyboard; nothing
           // elsewhere.

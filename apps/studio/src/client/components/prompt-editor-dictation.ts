@@ -6,10 +6,13 @@ import { dictationLead } from "./prompt-editor-model";
 /**
  * What the editor shows while someone dictates: at the end of the words,
  * where theirs will land, the words being heard (when the box shows them)
- * and a mark at the spot.
+ * and a mark at the spot. The caret is hidden meanwhile, so the mark is the
+ * one place that blinks, until the person types or moves it.
  */
 type DictationState = {
   dictating: boolean;
+  /** The person typed or moved the caret since the take started. */
+  touched?: boolean;
   words?: { interim: string; settled: string };
 };
 
@@ -19,13 +22,32 @@ export const dictationPlugin = () =>
   new Plugin<DictationState>({
     key: dictationKey,
     props: {
+      attributes: (state): Record<string, string> => {
+        const { dictating, touched } = dictationKey.getState(state) ?? {
+          dictating: false,
+        };
+        return dictating && !touched ? { class: "dictation-caret-hidden" } : {};
+      },
       decorations: (state) => decorationsOf(state),
     },
     state: {
-      apply: (tr, previous) => ({
-        ...previous,
-        ...(tr.getMeta(dictationKey) as Partial<DictationState> | undefined),
-      }),
+      apply: (tr, previous) => {
+        // Words updating from the take come as a meta of their own; any
+        // other edit or caret move while dictating is the person's.
+        const meta = tr.getMeta(dictationKey) as
+          | Partial<DictationState>
+          | undefined;
+        if (meta?.dictating === true && !previous.dictating) {
+          return { ...previous, ...meta, touched: false };
+        }
+        return {
+          ...previous,
+          ...meta,
+          ...(previous.dictating &&
+            !meta &&
+            (tr.docChanged || tr.selectionSet) && { touched: true }),
+        };
+      },
       init: () => ({ dictating: false }),
     },
   });

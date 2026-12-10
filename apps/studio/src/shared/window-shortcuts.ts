@@ -101,6 +101,14 @@ export const WINDOW_SHORTCUTS = {
     inPage: "page",
     label: "Choose Model",
   },
+  // Starts and stops dictation in the composer the keyboard is in, or the
+  // one last typed in on that side. Option and Space on a Mac; elsewhere
+  // Alt and Space opens the window's own menu, so Control and Shift join it.
+  dictate: {
+    accelerator: { darwin: "Alt+Space", default: "Ctrl+Shift+Space" },
+    inPage: "page",
+    label: "Dictate",
+  },
   commandMenu: {
     accelerator: "CmdOrCtrl+K",
     inPage: "app-passes-on",

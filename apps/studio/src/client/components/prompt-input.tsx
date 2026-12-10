@@ -44,6 +44,7 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import { STOP_CHAT } from "@/shared/shortcut-guide";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { openPlans } from "@/client/lib/billing-website";
 import { useProviderSwitch } from "@/client/components/settings/provider-switch";
@@ -502,19 +503,81 @@ export const PromptInput = ({
       void modelsRefetch();
     }
   });
+  // Dictate's chord does what a press on the microphone, then on Stop, does.
+  const dictateEvent = useEffectEvent(() => {
+    switch (dictation.phase.kind) {
+      case "idle": {
+        if (!isLoading) {
+          dictation.start();
+        }
+        break;
+      }
+      case "recording": {
+        dictation.stop();
+        break;
+      }
+      case "starting": {
+        dictation.cancel();
+        break;
+      }
+      case "transcribing": {
+        break;
+      }
+    }
+  });
   useEffect(() => {
-    if (!composerBounds || dictating) {
+    if (!composerBounds) {
       return;
     }
     return answerCommands({
       answers: {
-        chooseModel: () => {
-          openPickerEvent();
+        ...(!dictating && {
+          chooseModel: () => {
+            openPickerEvent();
+          },
+        }),
+        dictate: () => {
+          dictateEvent();
         },
       },
       element: () => composerBounds,
     });
   }, [composerBounds, dictating]);
+  // Escape throws a take away while there is audio to lose, when the keyboard
+  // is in this box or on nothing. Taken on the way down, ahead of the chat's
+  // Escape, which would stop the chat instead.
+  const cancelable =
+    dictation.phase.kind === "recording" || dictation.phase.kind === "starting";
+  const cancelOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    const { target } = event;
+    if (
+      event.key !== "Escape" ||
+      event.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      !(target instanceof Node) ||
+      (target !== document.body && !composerBounds?.contains(target))
+    ) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    dictation.cancel();
+  });
+  useEffect(() => {
+    if (!cancelable || !isActiveTab) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      cancelOnEscape(event);
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
+    };
+  }, [cancelable, isActiveTab]);
   const { data: skills = [] } = useQuery(
     rpcClient.workspace.skill.list.queryOptions({
       // A chat's own folders have skills of their own.
@@ -1398,12 +1461,14 @@ export const PromptInput = ({
                   />
                 )}
 
-                {/* While dictating: the wave, then Cancel and Stop together.
-                  Send is back once the words land; Enter stops and sends. */}
+                {/* While dictating: Cancel, the wave, and Stop where the
+                  microphone was. Send stays, and stops and sends, as Enter does. */}
                 <div className="flex shrink-0 items-center gap-1.5">
                   <DictationControls
+                    accelerator={WINDOW_SHORTCUTS.dictate.accelerator}
                     dictation={dictation}
                     disabled={isLoading}
+                    escapeCancels
                     waveClassName="@max-sm/composer:w-12"
                   />
                   {!dictating && onStop && !canSubmit && !isLoading && (
@@ -1424,7 +1489,7 @@ export const PromptInput = ({
                       </TooltipContent>
                     </Tooltip>
                   )}
-                  {!dictating && (!onStop || canSubmit || isLoading) && (
+                  {(dictating || !onStop || canSubmit || isLoading) && (
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Button
@@ -1433,12 +1498,15 @@ export const PromptInput = ({
                           // A send the note holds back still answers a
                           // click, by flashing the note.
                           disabled={
-                            !canSubmit &&
-                            !onGo &&
-                            !(holdsSend && hasSomethingToSend && !isLoading)
+                            dictating
+                              ? dictation.phase.kind !== "recording" ||
+                                isLoading
+                              : !canSubmit &&
+                                !onGo &&
+                                !(holdsSend && hasSomethingToSend && !isLoading)
                           }
                           onClick={
-                            onGo ??
+                            (!dictating && onGo) ||
                             (() => {
                               send();
                             })
@@ -1456,7 +1524,12 @@ export const PromptInput = ({
                           )}
                         </Button>
                       </TooltipTrigger>
-                      {canSendNow && !onGo ? (
+                      {dictating ? (
+                        <TooltipContent className="flex items-center gap-2">
+                          Stop and send
+                          <ShortcutKeys accelerator="Enter" />
+                        </TooltipContent>
+                      ) : canSendNow && !onGo ? (
                         <TooltipContent className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1">
                           {goLabel}
                           <ShortcutKeys accelerator="Enter" />

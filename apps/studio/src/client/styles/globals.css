@@ -91,6 +91,12 @@ img:not([draggable="true"]) {
   color: var(--muted-foreground);
 }
 
+/* While dictating, the landing mark stands in for the caret until the
+   person types or moves it. */
+.dictation-caret-hidden {
+  caret-color: transparent;
+}
+
 .prompt-editor .dictation-landing {
   display: inline-block;
   width: 2px;

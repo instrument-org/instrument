@@ -75,6 +75,7 @@ const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   closeSplit: "xmark.rectangle",
   closeTab: "xmark.square",
   chooseModel: "cpu",
+  dictate: "mic",
   commandMenu: "command",
   editPage: "pencil",
   fileInfo: "info.circle",
@@ -143,6 +144,9 @@ const FILE_CHORDS: WindowChord[] = [
   // The renderer opens the picker of the composer on the side with the
   // keyboard, and the menu grays it where none is.
   chord("chooseModel"),
+  // The renderer starts or stops dictation in that composer, grayed
+  // likewise.
+  chord("dictate"),
   chord("search", (window) => {
     // The chord reaches the menu when a page guest has the keyboard, since
     // its keys never reach the window's own renderer. The field is the

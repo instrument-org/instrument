@@ -53,6 +53,7 @@ const WINDOW_GROUPS: Record<
   closeWindow: "General",
   chooseModel: "General",
   commandMenu: "General",
+  dictate: "General",
   editPage: "Pages",
   fileInfo: "Files",
   findInPage: "General",

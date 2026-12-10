@@ -1,3 +1,4 @@
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
 import { Textarea } from "@/client/components/ui/textarea";
@@ -21,21 +22,26 @@ import { createWaveLevel, rmsOf } from "@/client/lib/dictation-wave-level";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { type DictationSurface } from "@/shared/dictation";
+import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
- * The microphone, then Stop while recording. It never stands in for Send:
- * where there is a Send, it sits to its left.
+ * The microphone, then Stop in the same place while recording, so the click
+ * that starts a take can end it. It never stands in for Send: where there is
+ * a Send, it sits to its left.
  */
 function DictationButton({
+  accelerator,
   className,
   dictation,
   disabled = false,
   size = "md",
 }: {
+  /** The chord that starts and stops it, shown in its tooltip where one does. */
+  accelerator?: ShortcutAccelerator;
   className?: string;
   dictation: Dictation;
   disabled?: boolean;
@@ -55,15 +61,16 @@ function DictationButton({
             aria-label={working ? "Transcribing" : "Stop"}
             className={cn(
               box,
-              // Solid in both themes, its hover included: the button's own
-              // card colors would otherwise show through on hover and in dark.
-              "shrink-0 rounded-full bg-foreground p-0 text-background not-disabled:hover:bg-foreground/85 disabled:opacity-100 dark:bg-foreground dark:text-background dark:not-disabled:hover:bg-foreground/85",
+              // A red tint that says it is recording, its hover and press the
+              // same red deeper, in both themes.
+              "shrink-0 rounded-full bg-destructive/12 p-0 not-disabled:hover:bg-destructive/20 not-disabled:active:bg-destructive/28 disabled:opacity-100 dark:bg-destructive/18 dark:not-disabled:hover:bg-destructive/28 dark:not-disabled:active:bg-destructive/36",
               className,
             )}
             disabled={working}
             onClick={() => {
               dictation.stop();
             }}
+            variant="ghost-destructive"
           >
             {working ? (
               <Spinner className={icon} delay={0} />
@@ -72,8 +79,9 @@ function DictationButton({
             )}
           </Button>
         </TooltipTrigger>
-        <TooltipContent>
-          <p>Stop</p>
+        <TooltipContent className="flex items-center gap-2">
+          Stop
+          {accelerator && <ShortcutKeys accelerator={accelerator} />}
         </TooltipContent>
       </Tooltip>
     );
@@ -102,26 +110,30 @@ function DictationButton({
           )}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>
-        <p>Dictate</p>
+      <TooltipContent className="flex items-center gap-2">
+        Dictate
+        {accelerator && <ShortcutKeys accelerator={accelerator} />}
       </TooltipContent>
     </Tooltip>
   );
 }
 
 /**
- * Throws the recording away, as a round ✕ between the wave and Stop. Only while there
- * is audio to lose: once it has been sent there is nothing here to discard,
- * so it goes invisible but keeps its place, and nothing beside it moves as
- * the words land.
+ * Throws the recording away, as a round ✕ ahead of the wave, away from Stop.
+ * Only while there is audio to lose: once it has been sent there is nothing
+ * here to discard, so it goes invisible but keeps its place, and nothing
+ * beside it moves as the words land.
  */
 function DictationCancel({
   className,
   dictation,
+  escapeCancels = false,
   size = "md",
 }: {
   className?: string;
   dictation: Dictation;
+  /** Escape cancels too, which its tooltip then shows. */
+  escapeCancels?: boolean;
   size?: "md" | "sm";
 }) {
   const { phase } = dictation;
@@ -148,39 +160,54 @@ function DictationCancel({
           <XIcon className="size-4" />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>
-        <p>Cancel</p>
+      <TooltipContent className="flex items-center gap-2">
+        Cancel
+        {escapeCancels && <ShortcutKeys accelerator="Escape" />}
       </TooltipContent>
     </Tooltip>
   );
 }
 
 /**
- * The wave, Cancel and the microphone or Stop, in a row: the wave and Cancel
- * only while dictating, the microphone alone otherwise.
+ * Cancel, the wave and the microphone or Stop, in a row: Cancel and the wave
+ * only while dictating, the microphone alone otherwise. The microphone and
+ * Stop share the last place, so the row grows to the left as a take starts.
  */
 export function DictationControls({
+  accelerator,
   className,
   dictation,
   disabled,
+  escapeCancels,
   size = "md",
   waveClassName,
 }: {
+  accelerator?: ShortcutAccelerator;
   className?: string;
   dictation: Dictation;
   disabled?: boolean;
+  escapeCancels?: boolean;
   size?: "md" | "sm";
   /** The wave's size, where the row has less room than a composer's. */
   waveClassName?: string;
 }) {
   return (
     <div className={cn("flex items-center gap-1", className)}>
+      <DictationCancel
+        dictation={dictation}
+        escapeCancels={escapeCancels}
+        size={size}
+      />
       <DictationWave
-        className={cn("mr-1", waveClassName)}
+        className={cn("mx-1", waveClassName)}
         dictation={dictation}
       />
-      <DictationCancel dictation={dictation} size={size} />
-      <DictationButton dictation={dictation} disabled={disabled} size={size} />
+      <DictationButton
+        accelerator={accelerator}
+        dictation={dictation}
+        disabled={disabled}
+        size={size}
+      />
     </div>
   );
 }
@@ -438,7 +465,7 @@ export function useCanDictate() {
 /**
  * A textarea with dictation along its foot, inside the box: the microphone at
  * the right, and while recording, the words being heard along the foot with
- * the wave, Cancel and Stop together at its right. What is already in the box stays, editable, and gets the new
+ * Cancel, the wave and Stop together at its right. What is already in the box stays, editable, and gets the new
  * words after it. With no way to dictate, it is a plain textarea: the way to
  * sign in or a plan is the composer's microphone, not this box's.
  */

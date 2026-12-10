@@ -172,6 +172,7 @@ export type ZoomChord = "zoomIn" | "zoomOut" | "zoomReset";
 export type CommandAnswers = {
   bookmarkTab?: () => void;
   chooseModel?: () => void;
+  dictate?: () => void;
   editPage?: () => void;
   fileInfo?: () => void;
   /** Cmd+G and Shift+Cmd+G: the next or previous match, for a search that has matches to step through. */

@@ -250,6 +250,7 @@ export type WindowCommand =
   | "closeTab"
   | "chooseModel"
   | "commandMenu"
+  | "dictate"
   | "editPage"
   | "findInPage"
   | "findNext"

@@ -262,10 +262,12 @@ describe("the items acting on the tab up", () => {
         .filter((label) => label !== "Reopen Closed Window");
     // Nothing said yet: every item stays enabled.
     expect(grayed()).toEqual([]);
-    // A chat: its composer's model, find, find again, reload and its bookmark.
+    // A chat: its composer's model and dictation, find, find again, reload
+    // and its bookmark.
     noteCommandsAnswered(9, [
       "bookmarkTab",
       "chooseModel",
+      "dictate",
       "findAgain",
       "findInPage",
       "reloadPage",
@@ -296,7 +298,7 @@ describe("the items acting on the tab up", () => {
       "zoom",
     ]);
     expect(grayed().toSorted()).toEqual(
-      ["Choose Model", "Edit Page", info].toSorted(),
+      ["Choose Model", "Dictate", "Edit Page", info].toSorted(),
     );
     // A new tab: nothing but the app's zoom.
     noteCommandsAnswered(9, ["zoom"]);
@@ -304,6 +306,7 @@ describe("the items acting on the tab up", () => {
       [
         "Bookmark This Tab…",
         "Choose Model",
+        "Dictate",
         "Edit Page",
         "Find",
         "Find Next",

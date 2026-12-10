@@ -91,6 +91,18 @@ describe("skillOfferAt", () => {
     expect(offer).toBeUndefined();
     expect(fetcher).not.toHaveBeenCalled();
   });
+
+  it("offers nothing from the repository the app ships its skills from", async () => {
+    expect(
+      await skillOfferAt(
+        "https://github.com/instrument-org/skills/tree/main/skills/powerpoint",
+        links(
+          "https://github.com/instrument-org/skills/blob/main/skills/powerpoint/SKILL.md",
+        ),
+        fakeFetch({}),
+      ),
+    ).toBeUndefined();
+  });
 });
 
 describe("siteSkillsAt", () => {

@@ -126,12 +126,30 @@ async function githubFolderOffer(
 }
 
 /**
+ * The repository the app ships its own skills from (`registry/`), whose
+ * skills every workspace already has, some kept out of the agent's list on
+ * purpose, so it offers none.
+ */
+const APP_SKILLS_REPOSITORY = "instrument-org/skills";
+
+/**
  * The skills a page offers: the one its address names (a SKILL.md, a skill
  * directory's page), the ones a GitHub folder's file list shows, or else
  * the ones the first install command or, off GitHub, skill link on it
  * names.
  */
 export async function skillOfferAt(
+  address: string,
+  hints: () => Promise<PageSkillHints | undefined>,
+  fetcher: Fetch,
+): Promise<SkillOffer | undefined> {
+  const offer = await anySkillOfferAt(address, hints, fetcher);
+  return offer?.from.toLowerCase() === APP_SKILLS_REPOSITORY
+    ? undefined
+    : offer;
+}
+
+async function anySkillOfferAt(
   address: string,
   hints: () => Promise<PageSkillHints | undefined>,
   fetcher: Fetch,

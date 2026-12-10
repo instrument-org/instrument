@@ -459,6 +459,27 @@ describe("the file a shell call changed", () => {
       expect(cardFile(changed(...files))).toEqual(shown);
     },
   );
+
+  it("shows no page saved from the web, and the note beside it alone", () => {
+    const saved = (...beside: [string, "created" | "changed"][]) => {
+      const made = changed(["/w/dog.html", "created"], ...beside);
+      return {
+        ...made,
+        facts: made.facts && {
+          ...made.facts,
+          files: made.facts.files.map((file) =>
+            file.path === "/w/dog.html"
+              ? { ...file, standsAlone: false as const }
+              : file,
+          ),
+        },
+      };
+    };
+    expect(cardFile(saved())).toEqual([]);
+    expect(cardFile(saved(["/w/notes.md", "created"]))).toEqual([
+      "/w/notes.md",
+    ]);
+  });
 });
 
 describe("the calls a card shows", () => {

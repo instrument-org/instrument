@@ -20,7 +20,7 @@ import { captureFrame } from "../browser-view/capture-frame";
 import { guests } from "../browser-view/guest-registry";
 import { confineLocalPagesToTheirFolder } from "../browser-view/local-file-policy";
 import { createScopedLogger } from "./electron-logger";
-import { PAGE_HOSTS } from "./live-page-frame";
+import { PAGE_HOSTS } from "@instrument-org/shared/page-hosts";
 import {
   extensionOf,
   type RenderedKind,

@@ -33,8 +33,9 @@ const KIND_OF: Record<StepShows["kind"], WorkCardKind> = {
  * 2. Things of one kind share a card, so a browser's commands update one page.
  * 3. A file card is one file: each file a call names replaces the last. Of
  *    the files a shell call changed, only those a written file would show
- *    count (`writtenFileShows`), so code and data it saves put up nothing;
- *    of several, a lone page is what it made, and otherwise none is.
+ *    count (`writtenFileShows`), so code and data it saves put up nothing,
+ *    and a page saved from the web (`standsAlone`) counts for nothing; of
+ *    several, a lone page is what it made, and otherwise none is.
  * 4. A file written whole shows once there is something to see
  *    (`writeShows`), so a card that comes for it opens on the file as it
  *    looks rather than on its source going by.
@@ -55,6 +56,7 @@ export function cardsOf({ steps }: Pick<ActivityRow, "steps">): WorkCard[] {
     const changed = (step.facts?.files ?? []).flatMap((file) =>
       file.via === "disk" &&
       file.change !== "deleted" &&
+      file.standsAlone !== false &&
       writtenFileShows(file.path) !== undefined
         ? [{ isNew: file.change === "created", path: file.path }]
         : [],

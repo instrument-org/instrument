@@ -1,3 +1,4 @@
+import { pageStandsAlone } from "@instrument-org/shared/page-hosts";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -6,6 +7,7 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { VERSIONS_FOLDERS } from "../chat/versions-folder";
 import { pathIsWithin } from "../path-is-within";
 import { isSystemClutter } from "../system-clutter";
+import { isPagePath } from "./transcript-message";
 
 export type FileTouch =
   SessionMessageDataPart.StepFactsDataPart["files"][number];
@@ -47,6 +49,12 @@ const NAMED_PATHS_CHECKED = 64;
 
 /** How many files one call records. Past this it says how many more. */
 const FILES_KEPT = 100;
+
+/**
+ * How much of a page is read to tell whether it stands alone: its head and
+ * the start of its body, where a site links its styles and scripts.
+ */
+const PAGE_HEAD_BYTES = 256 * 1024;
 
 /** A file's size and time, by path. */
 interface FolderSnapshot {
@@ -454,7 +462,15 @@ export async function fileTouches(
     places: pathsNamedIn(`${command}\n${output}`).flatMap(placesFor),
     startedAtMs: watch.startedAtMs,
   });
-  const changed = [...disk, ...named];
+  const changed = await Promise.all(
+    [...disk, ...named].map(async (touch) =>
+      touch.change !== "deleted" &&
+      isPagePath(touch.path) &&
+      !(await standsAlone(touch.path))
+        ? { ...touch, standsAlone: false as const }
+        : touch,
+    ),
+  );
   const reads = await readsNamedIn(
     command,
     placesFor,
@@ -465,4 +481,24 @@ export async function fileTouches(
     files: all.slice(0, FILES_KEPT),
     ...(all.length > FILES_KEPT && { moreFiles: all.length - FILES_KEPT }),
   };
+}
+
+/**
+ * Whether a page the call wrote draws as itself in a card
+ * (`pageStandsAlone`), from its first `PAGE_HEAD_BYTES`. One that can't be
+ * read counts as standing alone, so nothing is taken from the card on a
+ * guess.
+ */
+async function standsAlone(file: string): Promise<boolean> {
+  let handle: fs.FileHandle | undefined;
+  try {
+    handle = await fs.open(file, "r");
+    const buffer = Buffer.alloc(PAGE_HEAD_BYTES);
+    const { bytesRead } = await handle.read(buffer, 0, PAGE_HEAD_BYTES, 0);
+    return pageStandsAlone(buffer.toString("utf8", 0, bytesRead));
+  } catch {
+    return true;
+  } finally {
+    await handle?.close();
+  }
 }

@@ -1048,6 +1048,12 @@ export namespace SessionMessageDataPart {
       z.object({
         change: z.enum(["changed", "created", "deleted", "read"]),
         path: z.string(),
+        /**
+         * False for a page the call wrote whose styles or scripts are on a
+         * website (`pageStandsAlone`), one saved from the web; left out for
+         * any other file.
+         */
+        standsAlone: z.literal(false).optional(),
         via: z.enum(["command", "disk"]),
       }),
     ),

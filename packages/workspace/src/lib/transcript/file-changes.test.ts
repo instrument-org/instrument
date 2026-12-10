@@ -130,6 +130,30 @@ describe("fileTouches", () => {
     `);
   });
 
+  it("marks a page saved from the web, whose styles are its site's", async () => {
+    const { files } = await touchedBy(
+      "curl -o saved.html https://x",
+      async () => {
+        await write(
+          path.join(work, "saved.html"),
+          `<link rel="stylesheet" href="/w/load.php">`,
+        );
+        await write(path.join(work, "made.html"), "<style>h1{}</style>");
+      },
+    );
+    expect(files).toEqual(
+      expect.arrayContaining([
+        {
+          change: "created",
+          path: path.join(work, "saved.html"),
+          standsAlone: false,
+          via: "disk",
+        },
+        { change: "created", path: path.join(work, "made.html"), via: "disk" },
+      ]),
+    );
+  });
+
   it("finds a file outside those folders by a name in the command", async () => {
     const file = path.join(elsewhere, "report.csv");
     const { files } = await touchedBy(

@@ -19,7 +19,6 @@ import {
   type WorkspaceActorRef,
   type WorkspaceConfig,
   askTargetName,
-  chatReads,
   chatSettles,
   isInPasswordsPlace,
   openAsks,
@@ -43,7 +42,19 @@ const MAX_NOTIFICATION_BODY_LENGTH = 200;
 // handlers stay alive.
 const liveNotifications = new Set<Notification>();
 
-const chatNotifications = createChatNotifications();
+const chatNotifications = createChatNotifications<BrowserWindow>();
+
+/** Notes a chat coming up in a window's tab or going down, which takes its notifications away while that window has the keyboard. */
+export function noteChatOnScreen(
+  window: BrowserWindow,
+  chat: ChatId,
+  up: boolean,
+) {
+  chatNotifications.chatOnScreen(window, chat, {
+    focused: window.isFocused(),
+    up,
+  });
+}
 
 /**
  * Chats whose running turn a phone's draft started, until the chat settles.
@@ -488,24 +499,6 @@ export function startAgentCompletionNotifications({
     }
   }
 
-  async function closeOnRead() {
-    while (true) {
-      try {
-        for await (const { id } of chatReads()) {
-          chatNotifications.chatRead(id, {
-            inFront: BrowserWindow.getFocusedWindow() !== null,
-          });
-        }
-      } catch (error) {
-        logger
-          .scope("agentCompletionNotifications")
-          .error("Chat read subscription failed", error);
-      }
-
-      await sleep(SUBSCRIPTION_RETRY_DELAY_MS);
-    }
-  }
-
   async function subscribeToCards() {
     while (true) {
       try {
@@ -524,8 +517,14 @@ export function startAgentCompletionNotifications({
 
   void subscribe();
   void subscribeToCards();
-  void closeOnRead();
-  app.on("browser-window-focus", chatNotifications.appCameForward);
+  app.on("browser-window-focus", (_event, window) => {
+    chatNotifications.windowFocused(window);
+  });
+  app.on("browser-window-created", (_event, window) => {
+    window.once("closed", () => {
+      chatNotifications.windowClosed(window);
+    });
+  });
 }
 
 /**

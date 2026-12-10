@@ -25,6 +25,7 @@ import { useWindow, WindowContext } from "./context";
 import { askedFromChat, type OpenAsk } from "./open-ask";
 import { asksPart } from "./asks-part";
 import { useComposerAsks, useStagedAskActions } from "./staged-asks";
+import { useChatOnScreen } from "./use-chat-on-screen";
 import { useReadOnView } from "./use-read-on-view";
 import { useStaysMissing } from "./use-stays-missing";
 
@@ -146,6 +147,8 @@ function ChatScreenOfRecord({
   // Looking at the chat is what takes its unread mark off. The pane beside
   // the tabs does not clear it on its own.
   useReadOnView({ chat, chatId, isUp });
+  // Being looked at in the focused window is what takes its notifications away.
+  useChatOnScreen({ chatId, isUp });
 
   const loadError = info.error ?? folders.error;
   if (loadError) {

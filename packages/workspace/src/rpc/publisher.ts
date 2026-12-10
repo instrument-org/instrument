@@ -101,10 +101,6 @@ export const publisher = new EventPublisherWithDropAlarm<{
     byTask: boolean;
     id: ChatId;
   };
-  /** A chat was marked read on this computer. */
-  "chat.read": {
-    id: ChatId;
-  };
   /**
    * This computer has a suggestion for the chat's person's next message
    * (`startNextMessageSuggestions`). Kept in memory, so no record changes.

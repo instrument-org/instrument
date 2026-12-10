@@ -7,44 +7,55 @@ const CHAT = ChatIdSchema.parse("groceries");
 const OTHER = ChatIdSchema.parse("trip");
 
 function shown({ overApp = false } = {}) {
-  const notifications = createChatNotifications();
+  const notifications = createChatNotifications<string>();
   const close = vi.fn<() => void>();
   const remove = notifications.add(CHAT, { close, overApp });
   return { close, notifications, remove };
 }
 
-it("closes a chat's notification once the chat is read", () => {
+it("closes a chat's notification once the chat is up in the focused window", () => {
   const { close, notifications } = shown();
-  notifications.chatRead(OTHER, { inFront: true });
+  notifications.chatOnScreen("main", OTHER, { focused: true, up: true });
   expect(close).not.toHaveBeenCalled();
-  notifications.chatRead(CHAT, { inFront: true });
-  notifications.chatRead(CHAT, { inFront: true });
+  notifications.chatOnScreen("main", CHAT, { focused: true, up: true });
+  notifications.chatOnScreen("main", CHAT, { focused: true, up: true });
   expect(close).toHaveBeenCalledTimes(1);
 });
 
-it("keeps one read behind another app until the app comes forward", () => {
+it("keeps one whose chat is up in another window until that window is focused", () => {
   const { close, notifications } = shown();
-  notifications.chatRead(CHAT, { inFront: false });
+  notifications.chatOnScreen("side", CHAT, { focused: false, up: true });
+  notifications.windowFocused("main");
   expect(close).not.toHaveBeenCalled();
-  notifications.appCameForward();
+  notifications.windowFocused("side");
   expect(close).toHaveBeenCalledTimes(1);
 });
 
-it("keeps an unread chat's notification as the app comes forward", () => {
+it("keeps one whose chat left the window before it was focused", () => {
   const { close, notifications } = shown();
-  notifications.appCameForward();
+  notifications.chatOnScreen("side", CHAT, { focused: false, up: true });
+  notifications.chatOnScreen("side", CHAT, { focused: false, up: false });
+  notifications.windowFocused("side");
+  expect(close).not.toHaveBeenCalled();
+});
+
+it("forgets a closed window's chats", () => {
+  const { close, notifications } = shown();
+  notifications.chatOnScreen("side", CHAT, { focused: false, up: true });
+  notifications.windowClosed("side");
+  notifications.windowFocused("side");
   expect(close).not.toHaveBeenCalled();
 });
 
 it("keeps one put up over the app", () => {
   const { close, notifications } = shown({ overApp: true });
-  notifications.chatRead(CHAT, { inFront: true });
+  notifications.chatOnScreen("main", CHAT, { focused: true, up: true });
   expect(close).not.toHaveBeenCalled();
 });
 
 it("leaves alone one the person already answered", () => {
   const { close, notifications, remove } = shown();
   remove();
-  notifications.chatRead(CHAT, { inFront: true });
+  notifications.chatOnScreen("main", CHAT, { focused: true, up: true });
   expect(close).not.toHaveBeenCalled();
 });

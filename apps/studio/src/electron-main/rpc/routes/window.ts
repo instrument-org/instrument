@@ -2,6 +2,7 @@ import {
   guideStarted as noteGuideStarted,
   noteGuideChatStatuses,
 } from "@/electron-main/browser-view/guide-window";
+import { noteChatOnScreen } from "@/electron-main/lib/agent-completion-notifications";
 import { noteDrawn as noteLoadDrawn } from "@/electron-main/lib/load-note";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
@@ -53,7 +54,7 @@ import {
 } from "@instrument-org/workspace/electron";
 import { noteCommandsAnswered as noteAnswered } from "@/electron-main/menus/surface-answers";
 import { SURFACE_COMMANDS } from "@/shared/surface-commands";
-import { Menu } from "electron";
+import { BrowserWindow, Menu, webContents } from "electron";
 import { z } from "zod";
 
 const PointSchema = z.object({ x: z.number(), y: z.number() });
@@ -262,6 +263,17 @@ const tabShown = base
     noteTabShown(input.requestId, input.shown);
   });
 
+/** A chat coming up in this window's tab, looked at long enough to count, or going down. */
+const chatOnScreen = base
+  .input(z.object({ chat: ChatIdSchema, up: z.boolean() }))
+  .handler(({ context, input }) => {
+    const contents = webContents.fromId(context.webContentsId);
+    const window = contents && BrowserWindow.fromWebContents(contents);
+    if (window) {
+      noteChatOnScreen(window, input.chat, input.up);
+    }
+  });
+
 /** This window's answer to a `guideStart` command: the draft the step's request is in, or null when it could not write it. */
 const guideStarted = base
   .input(z.object({ draft: z.string().nullable(), requestId: z.string() }))
@@ -442,6 +454,7 @@ const takeRecentChats = base.output(z.boolean()).handler(() => {
 export const window = {
   bringForward,
   canReopenClosed,
+  chatOnScreen,
   closedElsewhere,
   endTabCarry,
   events,

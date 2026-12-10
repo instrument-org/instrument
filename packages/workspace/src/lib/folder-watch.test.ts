@@ -7,25 +7,36 @@ import { stopWatchingFolders, watchFolder } from "./folder-watch";
 import { setWorkspaceInFront } from "./in-front";
 
 // Every watch opened, still the system's own, with its listener kept so a
-// test can report what the system would.
+// test can report what the system would. While `system.dropsEvents`, what the
+// system reports is dropped, so only the folder's regular read can hear a
+// change.
 type Opened = {
   closed: boolean;
   folder: string;
   listener: (event: string, filename: null | string) => void;
+  /** Events the system reported to it. */
+  reported: number;
 };
 const opened = vi.hoisted(() => [] as Opened[]);
+const system = vi.hoisted(() => ({ dropsEvents: false }));
 vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
   return {
     ...original,
     watch: ((...args: Parameters<typeof original.watch>) => {
-      const watcher = original.watch(...args);
       const entry: Opened = {
         closed: false,
         folder: String(args[0]),
         // Every caller here passes the listener second.
         listener: args[1] as Opened["listener"],
+        reported: 0,
       };
+      const watcher = original.watch(args[0], (event, filename) => {
+        if (!system.dropsEvents) {
+          entry.reported += 1;
+          entry.listener(event, filename);
+        }
+      });
       opened.push(entry);
       const close = watcher.close.bind(watcher);
       watcher.close = () => {
@@ -54,6 +65,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  system.dropsEvents = false;
   setWorkspaceInFront(false);
   stopWatchingFolders();
   await fs.rm(root, { force: true, recursive: true });
@@ -80,6 +92,20 @@ function listen(
     get heard() {
       return heard;
     },
+    /**
+     * Waits for the first read, which sets what a change is measured from and
+     * opens the watchers: a file written before it is part of that, not a
+     * change.
+     */
+    firstRead: () =>
+      vi.waitFor(
+        () => {
+          expect(
+            opened.some(({ closed, folder }) => folder === dir && !closed),
+          ).toBe(true);
+        },
+        { interval: 5, timeout: 4000 },
+      ),
     next: (timeoutMs = 4000) =>
       new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -95,8 +121,36 @@ function listen(
   };
 }
 
-/** Long enough for the first read and the watchers behind it. */
+/** Long enough for a change that should not be heard to be heard. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 250));
+
+/**
+ * Repeats `save` until the system reports an event in the watched folder. A
+ * watch opened on macOS goes live a moment after `fs.watch` returns, and an
+ * edit in that moment is never reported, so a test of what the watchers
+ * hear starts once they do.
+ */
+async function untilSystemReports(save: () => Promise<void>) {
+  const reported = () =>
+    opened
+      .filter(({ folder }) => folder.startsWith(dir))
+      .reduce((sum, watcher) => sum + watcher.reported, 0);
+  for (;;) {
+    const before = reported();
+    await save();
+    try {
+      await vi.waitFor(
+        () => {
+          expect(reported()).toBeGreaterThan(before);
+        },
+        { interval: 5, timeout: 250 },
+      );
+      return;
+    } catch {
+      // Saved before the watch went live: save again.
+    }
+  }
+}
 
 async function write(relative: string, text: string) {
   const file = path.join(dir, relative);
@@ -108,22 +162,23 @@ describe("watchFolder", () => {
   it("hears a file saved in an item's folder, and not a save that changed nothing", async () => {
     await write("tidy/SKILL.md", "one\n");
     const watch = listen();
+    await watch.firstRead();
+
+    // The same bytes again, with a new time.
+    await untilSystemReports(() => write("tidy/SKILL.md", "one\n"));
     await settled();
+    expect(watch.heard).toBe(0);
 
     const changed = watch.next();
     await write("tidy/SKILL.md", "two\n");
     await changed;
-
-    // The same bytes again, with a new time.
-    await write("tidy/SKILL.md", "two\n");
-    await settled();
     expect(watch.heard).toBe(1);
   });
 
   it("finds a change deeper than it watches on its regular read", async () => {
     await write("tidy/SKILL.md", "one\n");
     const watch = listen({ depth: 0, recheckMs: 300 });
-    await settled();
+    await watch.firstRead();
 
     const changed = watch.next();
     await write("tidy/scripts/run.sh", "echo\n");
@@ -133,8 +188,12 @@ describe("watchFolder", () => {
   it("finds a deeper change behind every window as one comes forward", async () => {
     setWorkspaceInFront(false);
     await write("tidy/SKILL.md", "one\n");
-    const watch = listen({ depth: 0, recheckMs: 300 });
-    await settled();
+    // A system event read early would find the change too, which is fine
+    // but not what this checks. The short regular read would find it
+    // several times over in the wait below, were it read behind every window.
+    system.dropsEvents = true;
+    const watch = listen({ depth: 0, recheckMs: 50 });
+    await watch.firstRead();
 
     await write("tidy/scripts/run.sh", "echo\n");
     await settled();
@@ -149,7 +208,7 @@ describe("watchFolder", () => {
     setWorkspaceInFront(false);
     await write("tidy/SKILL.md", "one\n");
     const watch = listen({ depth: 0, recheckAlwaysMs: 300 });
-    await settled();
+    await watch.firstRead();
 
     const changed = watch.next();
     await write("tidy/scripts/run.sh", "echo\n");
@@ -160,7 +219,6 @@ describe("watchFolder", () => {
     // A short read, so the test does not hang on how soon the system
     // reports a removed folder.
     const watch = listen({ recheckMs: 300 });
-    await settled();
 
     const made = watch.next();
     await write("tidy/SKILL.md", "one\n");
@@ -179,7 +237,7 @@ describe("watchFolder", () => {
     await write("tidy/SKILL.md", "one\n");
     await write("brief/SKILL.md", "brief\n");
     const watch = listen({ recheckMs: 300 });
-    await settled();
+    await watch.firstRead();
     const ours = () => opened.filter(({ folder }) => folder.startsWith(dir));
     const before = ours().length;
 
@@ -206,7 +264,7 @@ describe("watchFolder", () => {
   it("skips what an install leaves", async () => {
     await write("web/SKILL.md", "web\n");
     const watch = listen({ recheckMs: 300 });
-    await settled();
+    await watch.firstRead();
 
     await write("web/node_modules/left-pad/index.js", "x\n");
     await write("web/.git/HEAD", "ref\n");
@@ -220,7 +278,7 @@ describe("watchFolder", () => {
     // still heard in time.
     const first = listen({ recheckMs: 300 });
     const second = listen({ recheckMs: 300 });
-    await settled();
+    await second.firstRead();
     first.stop();
 
     const changed = second.next();
@@ -236,9 +294,9 @@ describe("watchFolder", () => {
     // Behind every window, so only the watchers report.
     setWorkspaceInFront(false);
     const watch = listen();
-    await settled();
+    await watch.firstRead();
 
-    const removed = watch.next(1000);
+    const removed = watch.next();
     await fs.rm(dir, { force: true, recursive: true });
     const flood = setInterval(() => {
       for (const watcher of opened) {

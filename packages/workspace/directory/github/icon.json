@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "github_light.svg",
+  "dark": "github_dark.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 0.984,
+      "light": 1,
+      "solidity": 0.454,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    },
+    "digest": "3f76cb5c7f9f547c325273551218ab66854ca772e57bb1fe12232b1bd5d5fd36",
+    "ink": {
+      "height": 0.984,
+      "light": 0,
+      "solidity": 0.454,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

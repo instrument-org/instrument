@@ -1,0 +1,66 @@
+{
+  "slug": "apple-keynote",
+  "name": "Keynote",
+  "tagline": "Presentations open in Keynote on this Mac.",
+  "benefit": "read and change your open presentations",
+  "examples": [
+    "Tighten the wording on every slide of this deck",
+    "Add a summary slide at the end"
+  ],
+  "description": "Keynote on this Mac, worked through the server Keynote runs for agents with an Apple Creator Studio subscription: it reads and changes the presentations open in Keynote.",
+  "domain": "apple.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Keynote on this computer",
+      "note": "No sign-in: Keynote asks the person to allow each agent, with Touch ID or their password."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Keynote MCP server",
+      "endpoint": "http://127.0.0.1:8866/mcp",
+      "auth": "none",
+      "limits": "Needs an Apple Creator Studio subscription, and Keynote open with Allow external assistants on in Settings › General. Keynote asks the person to allow the connection, with Touch ID or their password, again after it is reopened. It works in the open presentations by running scripts in Keynote.",
+      "steps": [
+        {
+          "text": "Install Keynote.",
+          "check": {
+            "app": "com.apple.Keynote"
+          },
+          "action": {
+            "open": "https://www.apple.com/keynote/"
+          },
+          "label": "Get Keynote"
+        },
+        {
+          "text": "Turn on Allow external assistants in Keynote’s Settings › General, and keep Keynote open.",
+          "inApp": [
+            {
+              "text": "Open Settings",
+              "keys": ["⌘", ","]
+            },
+            {
+              "text": "Choose General"
+            },
+            {
+              "text": "Turn on Allow external assistants to connect to Keynote"
+            }
+          ],
+          "check": {
+            "answers": "http://127.0.0.1:8866/mcp"
+          },
+          "action": {
+            "openApp": "com.apple.Keynote"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.apple.Keynote"],
+  "docsUrl": "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac",
+  "category": "design",
+  "family": "apple",
+  "tier": "listed"
+}

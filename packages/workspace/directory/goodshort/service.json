@@ -1,0 +1,18 @@
+{
+  "slug": "goodshort",
+  "name": "GoodShort",
+  "tagline": "Dramas, coins, and subscription.",
+  "benefit": "pick up the dramas you follow",
+  "description": "GoodShort streams short dramas: a signed-in person has the dramas they follow, their coin balance and top-ups, and their subscription. Reached on the web: the user signs in to goodshort.com in Instrument's browser.",
+  "domain": "goodshort.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.goodshort.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which dramas am I following?",
+    "How many coins do I have?",
+    "When does my subscription renew?"
+  ]
+}

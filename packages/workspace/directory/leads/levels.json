@@ -1,0 +1,11 @@
+{
+  "lead": "Levels",
+  "domain": null,
+  "verdict": "held:health",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP.",
+  "evidence": ["https://claude.com/marketplace/connectors/zocdoc"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+  "date": "2026-12-09"
+}

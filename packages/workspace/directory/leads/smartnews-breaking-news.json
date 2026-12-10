@@ -1,0 +1,12 @@
+{
+  "lead": "SmartNews: Breaking News",
+  "domain": "smartnews.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "579581125",
+  "webSignIn": null,
+  "webCanDo": "Nothing: smartnews.com is a marketing page with a QR code to download.",
+  "evidence": ["https://www.smartnews.com/en"],
+  "evidenceKind": "fetched",
+  "note": "An aggregator of public articles; nothing personal is lost by excluding it.",
+  "date": "2026-12-05"
+}

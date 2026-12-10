@@ -1,0 +1,17 @@
+{
+  "lead": "Leonardo",
+  "domain": "leonardo.ai",
+  "verdict": "added",
+  "slug": "leonardo-ai",
+  "appStoreId": "1662773014",
+  "webSignIn": "https://app.leonardo.ai/",
+  "webCanDo": "'After generating, your images will appear in the AI Creation feed and in your Library (Accessible via the home page side bar).' (Leonardo's official help center, hosted on intercom.help.)",
+  "evidence": [
+    "https://intercom.help/leonardo-ai/en/articles/8942360-how-to-generate-images-with-leonardo-ai",
+    "https://intercom.help/leonardo-ai/en/articles/8044033-token-usage",
+    "https://app.leonardo.ai/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "app.leonardo.ai behind a Vercel checkpoint (429) for curl. Recheck: sign-in page behind a bot check (429 Vercel Security Checkpoint).",
+  "date": "2026-12-05"
+}

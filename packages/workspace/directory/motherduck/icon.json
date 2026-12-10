@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://motherduck.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.594,
+      "light": 1,
+      "solidity": 0.387,
+      "width": 0.813,
+      "x": 0.094,
+      "y": 0.203
+    },
+    "digest": "ff5203442f0da13122fd95d64e68f6949d10f7686aaf2ee9a04f39a8b9e61da1",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

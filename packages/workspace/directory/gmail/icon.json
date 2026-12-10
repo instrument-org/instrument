@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "gmail.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "158ed062a410ea3a2e7ed8c5f299083939eacc0f81fb5754779434880f46ff39",
+    "ink": {
+      "height": 0.75,
+      "light": 0.557,
+      "solidity": 0.667,
+      "width": 1,
+      "x": 0,
+      "y": 0.141
+    }
+  }
+}

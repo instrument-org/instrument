@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://consensus.app/images/icon-384.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.625,
+      "light": 1,
+      "solidity": 0.54,
+      "width": 0.563,
+      "x": 0.219,
+      "y": 0.188
+    },
+    "digest": "035702ad5f998033f1ab621b62832784be3e901b68e5992bd27593c903d09c4f",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

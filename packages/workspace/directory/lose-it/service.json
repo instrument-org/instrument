@@ -1,0 +1,20 @@
+{
+  "slug": "lose-it",
+  "name": "Lose It!",
+  "tagline": "Food log, calories, and progress.",
+  "benefit": "log meals and check your calorie budget",
+  "description": "Lose It!'s calorie counter: a signed-in person has their food log, saved foods, meals, and recipes, planned meals, and weight progress. Reached on the web: the user signs in to loseit.com in Instrument's browser.",
+  "domain": "loseit.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.loseit.com",
+  "signIn": "https://my.loseit.com",
+  "category": "life",
+  "aliases": ["loseit"],
+  "tier": "listed",
+  "examples": [
+    "How many calories have I eaten today?",
+    "What did I log for dinner yesterday?",
+    "How much weight have I lost this month?"
+  ]
+}

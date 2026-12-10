@@ -1,0 +1,11 @@
+{
+  "lead": "Sequel Ace",
+  "domain": "sequel-ace.com",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app: 127.0.0.1 HTTP, read-only default.",
+  "evidence": ["https://sequel-ace.com/get-started/mcp-server.html"],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: GitHub 7.6k stars.",
+  "date": "2026-12-09"
+}

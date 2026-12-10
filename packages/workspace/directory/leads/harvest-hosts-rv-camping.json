@@ -1,0 +1,17 @@
+{
+  "lead": "Harvest Hosts - RV Camping",
+  "domain": "harvesthosts.com",
+  "verdict": "added",
+  "slug": "harvest-hosts",
+  "appStoreId": "1321631420",
+  "webSignIn": "https://www.harvesthosts.com/login",
+  "webCanDo": "From the Stays menu: your HH & BW Stays, Saved Trips and Favorites, and Plan a Trip",
+  "evidence": [
+    "https://support.harvesthosts.com/en/articles/9137148-how-do-i-log-in",
+    "https://support.harvesthosts.com/en/articles/10699745-what-is-the-new-top-menu",
+    "https://www.harvesthosts.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Search snippets of the site's own help center.",
+  "date": "2026-12-05"
+}

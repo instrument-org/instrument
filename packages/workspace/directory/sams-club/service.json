@@ -1,0 +1,20 @@
+{
+  "slug": "sams-club",
+  "name": "Sam's Club",
+  "tagline": "Orders, membership, and receipts.",
+  "benefit": "find past purchases and check your membership",
+  "description": "Sam's Club's online warehouse store and membership account: online orders, in-club purchase history, and membership status. Reached on the web: the user signs in to samsclub.com in Instrument's browser.",
+  "domain": "samsclub.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.samsclub.com",
+  "category": "shopping",
+  "aliases": ["sams", "sam's"],
+  "tier": "listed",
+  "rank": 18,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "When does my membership renew?"
+  ]
+}

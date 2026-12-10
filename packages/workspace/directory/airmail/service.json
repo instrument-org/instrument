@@ -1,0 +1,55 @@
+{
+  "slug": "airmail",
+  "name": "Airmail",
+  "tagline": "Mail, calendars and contacts in Airmail.",
+  "benefit": "search your mail and draft replies",
+  "examples": [
+    "What needs a reply from me today?",
+    "Summarize my unread email",
+    "Find the latest invoice in my inbox"
+  ],
+  "description": "Airmail on this Mac, worked through Airmail’s own MCP server, which runs on this computer and talks to the Airmail app.",
+  "domain": "airmailapp.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Airmail on this computer",
+      "note": "No sign-in: the Airmail app has the accounts, and the person allows the connection in Airmail."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-local",
+      "name": "Airmail MCP server",
+      "package": "airmail-mcp",
+      "runtime": "node",
+      "limits": "Answers only while Airmail is open with its MCP server on. Airmail asks the person to allow the connection when the server starts. No account is reachable until the person turns it on under Account Access in Airmail’s MCP settings, and sending and deleting stay blocked until they allow them there.",
+      "steps": [
+        {
+          "text": "Install Airmail.",
+          "check": {
+            "app": "it.bloop.airmail2"
+          },
+          "action": {
+            "open": "https://airmailapp.com"
+          },
+          "label": "Get Airmail"
+        },
+        {
+          "text": "Turn on the MCP server in Airmail’s settings, and keep Airmail open.",
+          "check": {
+            "answers": "http://127.0.0.1:9876/mcp/health"
+          },
+          "action": {
+            "openApp": "it.bloop.airmail2"
+          }
+        }
+      ],
+      "bundleId": "it.bloop.airmail2"
+    }
+  ],
+  "macBundleIds": ["it.bloop.airmail2"],
+  "docsUrl": "https://github.com/Airmail/airmail-mcp",
+  "category": "mail",
+  "tier": "listed"
+}

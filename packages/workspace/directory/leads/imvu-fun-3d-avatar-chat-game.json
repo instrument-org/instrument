@@ -1,0 +1,14 @@
+{
+  "lead": "IMVU: Fun 3D Avatar Chat Game",
+  "domain": "imvu.com",
+  "verdict": "excluded:mature-or-get-paid",
+  "appStoreId": "919745844",
+  "webSignIn": "https://www.imvu.com/next",
+  "webCanDo": "The IMVU Website covers shopping, messaging, dressing up, the feed and chat rooms.",
+  "evidence": [
+    "https://support.imvu.com/support/solutions/articles/154000197020-what-is-imvu-website-"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Web works; held because IMVU is an adult-skewing avatar chat and virtual dating space (17+ with an adult Access Pass). Needs the owner's ruling, possibly the dating agent's.",
+  "date": "2026-12-05"
+}

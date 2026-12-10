@@ -1,0 +1,20 @@
+{
+  "slug": "equifax",
+  "name": "Equifax",
+  "tagline": "Credit reports, scores, and alerts.",
+  "benefit": "read your credit report, score and alerts",
+  "description": "Equifax's consumer credit service: credit reports, scores, freezes, alerts, and any paid monitoring plan. Reached on the web: the user signs in to equifax.com in Instrument's browser.",
+  "domain": "equifax.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.equifax.com/membercenter/",
+  "signIn": "https://my.equifax.com/membercenter/#/login",
+  "category": "money",
+  "tier": "listed",
+  "rank": 69,
+  "examples": [
+    "What is my credit score?",
+    "Which accounts are on my report?",
+    "What alerts do I have?"
+  ]
+}

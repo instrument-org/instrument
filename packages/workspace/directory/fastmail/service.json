@@ -1,0 +1,33 @@
+{
+  "slug": "fastmail",
+  "name": "Fastmail",
+  "tagline": "Mail, contacts, and calendar.",
+  "benefit": "search your mail and draft replies",
+  "description": "Search, draft, send and organize mail, and manage contacts and calendars.",
+  "domain": "fastmail.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Fastmail MCP server",
+      "endpoint": "https://api.fastmail.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.fastmail.mac.Fastmail"],
+  "category": "mail",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What’s unread today?",
+    "What needs a reply from me?",
+    "What’s on my calendar tomorrow?"
+  ],
+  "home": "https://app.fastmail.com"
+}

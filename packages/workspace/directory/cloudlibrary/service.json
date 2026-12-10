@@ -1,0 +1,14 @@
+{
+  "slug": "cloudlibrary",
+  "name": "cloudLibrary",
+  "tagline": "Loans, holds, and ebooks.",
+  "benefit": "see your library loans and holds",
+  "description": "cloudLibrary lends library ebooks and audiobooks: a signed-in patron reads and listens in the browser and has their loans and holds. Reached on the web: the user signs in to yourcloudlibrary.com in Instrument's browser.",
+  "domain": "yourcloudlibrary.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.yourcloudlibrary.com/en/home.html",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": ["Which library books are due soon?", "What do I have on hold?"]
+}

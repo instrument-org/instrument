@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/similarweb/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 0.938,
+      "light": 1,
+      "solidity": 0.644,
+      "width": 1,
+      "x": 0,
+      "y": 0.031
+    },
+    "digest": "df5c59be3838ffb1b77cb8938c51f465738c68f8d501ef65bb10bd1e676afb41",
+    "ink": {
+      "height": 0.938,
+      "light": 0,
+      "solidity": 0.644,
+      "width": 1,
+      "x": 0,
+      "y": 0.031
+    }
+  }
+}

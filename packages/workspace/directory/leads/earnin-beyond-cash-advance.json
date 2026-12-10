@@ -1,0 +1,13 @@
+{
+  "lead": "EarnIn: Beyond Cash Advance",
+  "domain": "earnin.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "723815926",
+  "webSignIn": "https://www.earnin.com/",
+  "webCanDo": "Log in and transfer out; support, earnings tracking and the rest of the features are app-only per EarnIn's help.",
+  "evidence": [
+    "https://help.earnin.com/hc/en-us/articles/360036657713-Can-I-access-my-EarnIn-account-online"
+  ],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

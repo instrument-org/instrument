@@ -1,0 +1,17 @@
+{
+  "slug": "bbc",
+  "name": "BBC",
+  "tagline": "News, livestream, and subscription.",
+  "benefit": "read BBC News and manage your subscription",
+  "description": "BBC.com's news site: a signed-in US subscriber has unlimited articles, the BBC News channel livestream, ad-free podcasts, and their subscription. Reached on the web: the user signs in to bbc.com in Instrument's browser.",
+  "domain": "bbc.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.bbc.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "When does my BBC subscription renew?",
+    "What are today's top stories?"
+  ]
+}

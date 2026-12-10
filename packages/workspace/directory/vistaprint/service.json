@@ -1,0 +1,18 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "vistaprint",
+  "name": "VistaPrint",
+  "tagline": "Orders, projects, and reorders.",
+  "benefit": "track your orders and reorder past designs",
+  "description": "VistaPrint prints business cards, cards, signs, labels and other custom products. A signed-in person has their order history with tracking and reorders, and saved designs in My Projects. Reached on the web: the user signs in to vistaprint.com in Instrument's browser.",
+  "domain": "vistaprint.com",
+  "home": "https://www.vistaprint.com/my-account",
+  "category": "shopping",
+  "examples": [
+    "Where is my order?",
+    "When did I last order business cards?",
+    "Which designs have I saved?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "manus",
+  "name": "Manus",
+  "tagline": "Tasks, files, and sessions.",
+  "benefit": "search your past tasks and start new ones",
+  "description": "Manus is a general-purpose AI agent product: a signed-in person has their past tasks, the files and outputs those tasks produced, and their plan and credit balance. Reached on the web: the user signs in to manus.im in Instrument's browser.",
+  "domain": "manus.im",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://manus.im",
+  "category": "ai",
+  "tier": "listed",
+  "rank": 16,
+  "examples": [
+    "What tasks have I run lately?",
+    "What files did my tasks produce?",
+    "How many credits do I have left?"
+  ]
+}

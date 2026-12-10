@@ -1,0 +1,18 @@
+{
+  "slug": "booksy",
+  "name": "Booksy",
+  "tagline": "Appointments, businesses, and bookings.",
+  "benefit": "check your upcoming appointments and book again",
+  "description": "Booksy books salon, barber, and beauty appointments: a signed-in person has their upcoming and past appointments and books with businesses on the web. Reached on the web: the user signs in to booksy.com in Instrument's browser.",
+  "domain": "booksy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://booksy.com/en-us/",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "When is my next appointment?",
+    "Where did I get my last haircut?",
+    "What appointments did I have this year?"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "PulsePoint Respond",
+  "domain": "pulsepoint.org",
+  "verdict": "excluded:no-account",
+  "appStoreId": "500772134",
+  "webSignIn": null,
+  "webCanDo": "Respond for Web is a signed-out, browser-based incident feed viewer; the account (CPR alerts, agency follows) lives in the app.",
+  "evidence": [
+    "https://www.pulsepoint.org/pulsepoint-respond",
+    "https://apps.apple.com/us/app/id500772134"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The web viewer needs no sign-in, so no row is needed for it; Agency Sign-In (ppc.pulsepoint.org) is for agencies only.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "tiller",
+  "name": "Tiller",
+  "tagline": "Your money in a spreadsheet.",
+  "benefit": "look up transactions and fix categories",
+  "description": "Query transactions and balances, and edit categories and notes in your sheet.",
+  "domain": "tiller.com",
+  "home": "https://my.tiller.com/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. For Google Sheets with Direct Fills; Tiller calls it experimental."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Tiller MCP server",
+      "endpoint": "https://ai-tools.tillermoney.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "money",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What did I spend on groceries this month?",
+    "Which transactions have no category?",
+    "What are my account balances?"
+  ],
+  "docsUrl": "https://help.tiller.com/en/articles/14999828-connecting-ai-tools-to-tiller-via-mcp"
+}

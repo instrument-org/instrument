@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/peloton/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.432,
+      "width": 0.719,
+      "x": 0.141,
+      "y": 0
+    },
+    "digest": "fe7c66c8489af7541a6a4b768c1d436247a99c20c925aaf6393d83edf8fc1c33",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.432,
+      "width": 0.719,
+      "x": 0.141,
+      "y": 0
+    }
+  }
+}

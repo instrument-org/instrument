@@ -1,0 +1,15 @@
+{
+  "lead": "18Birdies: Golf GPS Tracker",
+  "domain": "18birdies.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "892700751",
+  "webSignIn": null,
+  "webCanDo": "Nothing: help sends round history and account settings to the app's Me tab.",
+  "evidence": [
+    "https://help.18birdies.com/article/786-viewing-your-round-history",
+    "https://help.18birdies.com/article/196-managing-account-settings",
+    "https://apps.apple.com/us/app/id892700751"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

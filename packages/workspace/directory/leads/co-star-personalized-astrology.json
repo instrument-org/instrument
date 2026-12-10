@@ -1,0 +1,15 @@
+{
+  "lead": "Co–Star Personalized Astrology",
+  "domain": "costarastrology.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1264782561",
+  "webSignIn": null,
+  "webCanDo": "No web sign-in; help center describes only app flows (delete account in the You tab), and the site is a landing page.",
+  "evidence": [
+    "https://www.costarastrology.com/",
+    "https://costarastrology.zendesk.com/hc/en-us/articles/13643569493645-How-do-I-delete-an-account",
+    "https://apps.apple.com/us/app/id1264782561"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

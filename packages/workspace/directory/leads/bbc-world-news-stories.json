@@ -1,0 +1,17 @@
+{
+  "lead": "BBC: World News & Stories",
+  "domain": "bbc.com",
+  "verdict": "added",
+  "slug": "bbc",
+  "appStoreId": "364147881",
+  "webSignIn": "https://account.bbc.com/signin",
+  "webCanDo": "BBC.com Website: Open a web browser, visit bbc.com, click Sign In ... To access your subscription, you’ll need to sign in separately on each device. (Related article 42339249702803: a BBC account is required to follow, save, or download content.)",
+  "evidence": [
+    "https://variety.com/2025/digital/news/bbc-us-website-paywall-subscription-pricing-1236441560/",
+    "https://account.bbc.com/signin",
+    "https://help.bbc.com/hc/en-us/articles/39096204795795-How-do-I-log-in-to-my-account"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Free account does little; value is the US subscription. Sign-in URL from memory of BBC account host, not fetched.",
+  "date": "2026-12-05"
+}

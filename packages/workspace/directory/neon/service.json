@@ -1,0 +1,32 @@
+{
+  "slug": "neon",
+  "name": "Neon",
+  "tagline": "Serverless Postgres: projects, branches, and SQL.",
+  "benefit": "check your projects and storage use",
+  "description": "Neon's public API manages projects, branches, databases, and compute endpoints. The hosted MCP server exposes the same management surface over OAuth. API keys are Bearer tokens created in the console.",
+  "domain": "neon.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Neon MCP server",
+      "endpoint": "https://mcp.neon.tech/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://console.neon.tech",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 297,
+  "registryName": "com.neon/mcp",
+  "examples": [
+    "What projects and branches do I have?",
+    "How much storage am I using?"
+  ]
+}

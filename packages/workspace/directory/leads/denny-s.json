@@ -1,0 +1,16 @@
+{
+  "lead": "Denny's",
+  "domain": "dennys.com",
+  "verdict": "added",
+  "slug": "dennys",
+  "appStoreId": "527548554",
+  "webSignIn": "https://www.dennys.com/order",
+  "webCanDo": "FAQ page returns the same 403; not confirmed from own pages",
+  "evidence": [
+    "https://apps.apple.com/us/app/id527548554",
+    "https://www.dennys.com/order"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "dennys.com blocks fetches (403). order.dennys.com resolves (CloudFront) and the App Store text describes the online ordering experience and Rewards. Least sure on evidence. Recheck: sign-in page behind a bot check (order.dennys.com no longer resolves (DNS); dennys.com/order answers 403 Cloudflare 'Just a moment...').",
+  "date": "2026-12-05"
+}

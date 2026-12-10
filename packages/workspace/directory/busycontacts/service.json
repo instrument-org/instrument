@@ -1,0 +1,53 @@
+{
+  "slug": "busycontacts",
+  "name": "BusyContacts",
+  "tagline": "Contacts, tags and address books in BusyContacts.",
+  "benefit": "look up and update your contacts",
+  "examples": [
+    "Which contacts are missing an email address?",
+    "Who did I add this month?",
+    "Tag everyone at Acme as Clients"
+  ],
+  "description": "BusyContacts on this Mac, worked through the server that comes with the app: the contacts of every address book added to it.",
+  "domain": "busymac.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "BusyContacts on this computer",
+      "note": "No sign-in: the BusyContacts app has the contacts, and its own server works in them."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "BusyContacts MCP server",
+      "bundleId": "com.busymac.busycontacts",
+      "program": "Contents/MacOS/BusyContacts",
+      "args": ["--mcp-stdio"],
+      "teamId": "N4RA379GBW",
+      "limits": "Needs BusyContacts 2026.4.5 or later, and answers only while BusyContacts is open with Automation on; it never opens BusyContacts itself. It reads, searches, creates, edits, tags, links, merges, moves, deletes, imports and exports contacts. Private notes and My Tags stay hidden unless a call passes includePrivate: true.",
+      "steps": [
+        {
+          "text": "Install BusyContacts.",
+          "check": {
+            "app": "com.busymac.busycontacts"
+          },
+          "action": {
+            "open": "https://www.busymac.com/busycontacts/"
+          },
+          "label": "Get BusyContacts"
+        },
+        {
+          "text": "Turn on Automation in BusyContacts’ Settings › Automation, and keep BusyContacts open.",
+          "action": {
+            "confirm": true
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.busymac.busycontacts"],
+  "docsUrl": "https://www.busymac.com/docs/busycontacts/mcp.md",
+  "category": "mail",
+  "tier": "listed"
+}

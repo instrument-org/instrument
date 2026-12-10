@@ -1,0 +1,46 @@
+{
+  "slug": "wakatime",
+  "name": "WakaTime",
+  "tagline": "Coding time, by project, language, and editor.",
+  "benefit": "summarize your coding time by project",
+  "description": "WakaTime records time spent coding from an editor plugin and reports it as day-level summaries. Read them at /users/current/summaries with range=Today or range=Last 7 Days, or explicit start and end dates; /users/current is the cheapest GET that proves a key. The key rides as HTTP Basic credentials, the key alone rather than a user and password, which is what --auth basic sends; ?api_key= is documented as an alternative and puts the key in the URL.",
+  "domain": "wakatime.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API key",
+      "note": "From wakatime.com/api-key; sent as HTTP Basic credentials."
+    },
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Authorization-code flow for multi-user apps, and it needs a client of your own; the API key is the way in for one person."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "WakaTime API v1",
+      "endpoint": "https://api.wakatime.com/api/v1",
+      "auth": "basic",
+      "keyPage": "https://wakatime.com/api-key",
+      "keySteps": "Copy your secret API key."
+    }
+  ],
+  "macBundleIds": ["macos-wakatime.WakaTime"],
+  "docsUrl": "https://wakatime.com/developers",
+  "home": "https://wakatime.com/dashboard",
+  "apiGuide": {
+    "conventions": "- `range` on summaries uses display phrases (`Today`, `Yesterday`, `Last 7 Days`, `This Week`, `Last Month`), while `stats/{range}` uses snake case (`last_7_days`). Mixing them fails.\n- `summaries` requires both `start` and `end` unless `range` is given.\n- Stats and insights may answer 202 with `is_up_to_date: false` while computing; wait and retry rather than reporting zeros.\n- Durations are in seconds; `text` fields carry a human-readable form.\n- `project` matches the project name exactly as WakaTime recorded it; list projects first if unsure.",
+    "endpoints": "- `GET /users/current`: profile, timezone, `has_premium_features`.\n- `GET /users/current/status_bar/today`: today's total and breakdown.\n- `GET /users/current/summaries`: per-day totals by project, language, editor, and more. `start` and `end` (`YYYY-MM-DD`) or `range`; `project`, `timezone`. Includes `cumulative_total` and `daily_average`.\n- `GET /users/current/stats/{range}`: aggregate stats for `last_7_days`, `last_30_days`, `last_6_months`, `last_year`, `all_time`, `YYYY`, or `YYYY-MM`.\n- `GET /users/current/durations`: coding sessions for one day. `date` (required), `project`, `slice_by` (`project`, `language`, `editor`, `entity`, and more), `timezone`.\n- `GET /users/current/all_time_since_today`: total time since the account started; `project` optional.\n- `GET /users/current/projects`: project names.\n- `GET /users/current/goals`: goals and progress.\n- `GET /users/current/insights/{insight_type}/{range}`: `insight_type` one of `weekdays`, `days`, `best_day`, `daily_average`, `projects`, `languages`, `editors`, and more.\n\nPagination: paged lists take `page` and return `page`, `total_pages`, `next_page`.\n\nRate limits: under 10 requests per second averaged over 5 minutes; a 429 means back off.",
+    "test": "/users/current"
+  },
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "How much did I code today?",
+    "Which project took most of my time this week?",
+    "What languages did I use most last week?"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "lead": "Veo",
+  "domain": "veoride.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1279820696",
+  "webSignIn": null,
+  "webCanDo": "None; the FAQ puts sign-up, wallet, refunds and account deletion all in the Veo app.",
+  "evidence": [
+    "https://www.veoride.com/faq/",
+    "https://apps.apple.com/us/app/id1279820696"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

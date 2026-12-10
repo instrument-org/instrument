@@ -1,0 +1,13 @@
+{
+  "lead": "MyHeritage: Family Tree & DNA",
+  "domain": "myheritage.com",
+  "verdict": "added",
+  "slug": "myheritage",
+  "appStoreId": "477971748",
+  "webSignIn": "https://www.myheritage.com/",
+  "webCanDo": "Build and edit family trees, search historical records, DNA matches and results.",
+  "evidence": ["https://www.myheritage.com/"],
+  "evidenceKind": "fetched",
+  "note": "Same kind as Ancestry and FamilySearch, both listed. DNA is health-adjacent but Ancestry precedent.",
+  "date": "2026-12-05"
+}

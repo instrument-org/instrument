@@ -1,0 +1,21 @@
+{
+  "slug": "princess-cruises",
+  "name": "Princess Cruises",
+  "tagline": "Cruises, bookings, and Captain's Circle.",
+  "benefit": "look up your booked cruises",
+  "description": "Princess Cruises' cruise line site and My Princess account: booked cruises, itineraries, and Captain's Circle membership. Reached on the web: the user signs in to princess.com in Instrument's browser.",
+  "domain": "princess.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.princess.com",
+  "signIn": "https://www.princess.com/my-princess/login/",
+  "category": "travel",
+  "aliases": ["princess", "captain's circle"],
+  "tier": "listed",
+  "rank": 47,
+  "examples": [
+    "When is my next cruise?",
+    "What cruises have I booked?",
+    "What's my booking number?"
+  ]
+}

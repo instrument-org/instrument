@@ -1,0 +1,18 @@
+{
+  "slug": "ecobee",
+  "name": "ecobee",
+  "tagline": "Thermostats, schedules, and energy reports.",
+  "benefit": "check and change your thermostat and schedule",
+  "description": "ecobee's smart thermostat web portal: a signed-in person sees their thermostats' temperature and mode, edits schedules, comfort settings and vacations, and reads HomeIQ energy reports. Reached on the web: the user signs in to ecobee.com in Instrument's browser.",
+  "domain": "ecobee.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.ecobee.com/consumerportal/index.html",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "What is my thermostat set to right now?",
+    "What does my weekday schedule look like?",
+    "How much did my system run last month?"
+  ]
+}

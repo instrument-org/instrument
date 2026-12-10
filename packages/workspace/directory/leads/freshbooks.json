@@ -1,0 +1,16 @@
+{
+  "lead": "FreshBooks",
+  "domain": "freshbooks.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://support.freshbooks.com/hc/en-us/articles/47907329443597",
+    "https://my.freshbooks.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS auth.freshbooks.com; DCR refuses a loopback callback (\"must be an HTTPS/SSL URI\") and took https://api.instrument.work/oauth/freshbooks/callback (201), so the row sets callback relay; the API's relay must serve that slug. Read-only for now. Listed on the web only: its MCP server accepts only an https callback, and no API relay is set up for it.",
+  "date": "2026-12-09",
+  "slug": "freshbooks",
+  "appStoreId": "1052884030"
+}

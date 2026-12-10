@@ -1,0 +1,20 @@
+{
+  "slug": "bluesky",
+  "name": "Bluesky",
+  "tagline": "Feeds, posts, and messages.",
+  "benefit": "check your notifications and messages",
+  "description": "Bluesky is a social network for short posts. A signed-in person has a home feed, custom feeds, lists, notifications, saved posts, and direct messages. Reached on the web: the user signs in to bsky.app in Instrument's browser.",
+  "domain": "bsky.app",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://bsky.app/",
+  "category": "social",
+  "aliases": ["bsky", "bluesky social"],
+  "tier": "listed",
+  "rank": 23,
+  "examples": [
+    "What did I miss in my notifications?",
+    "What have I saved?",
+    "Which messages haven't I answered?"
+  ]
+}

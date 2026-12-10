@@ -1,0 +1,32 @@
+{
+  "slug": "motherduck",
+  "name": "MotherDuck",
+  "tagline": "DuckDB in the cloud: databases and SQL.",
+  "benefit": "query your data and summarize the results",
+  "description": "Connect AI assistants to your MotherDuck data warehouse. Explore, visualize, and manage data using natural language–no SQL skills required.",
+  "domain": "motherduck.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "MotherDuck MCP server",
+      "endpoint": "https://api.motherduck.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.motherduck.com",
+  "category": "data",
+  "tier": "listed",
+  "rank": 363,
+  "examples": [
+    "What tables are in my databases?",
+    "Which of my tables is the largest?",
+    "Describe the data in my biggest table"
+  ]
+}

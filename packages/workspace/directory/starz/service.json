@@ -1,0 +1,16 @@
+{
+  "slug": "starz",
+  "name": "STARZ",
+  "tagline": "Series, movies, and your list.",
+  "benefit": "find what you were watching and what is new",
+  "description": "STARZ has its series and movies, your watchlist, what you’re partway through, and your subscription.",
+  "domain": "starz.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.starz.com/us/en/",
+  "signIn": "https://www.starz.com/us/en/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 21,
+  "examples": ["What’s on my list?", "When does my subscription renew?"]
+}

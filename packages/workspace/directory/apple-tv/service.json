@@ -1,0 +1,20 @@
+{
+  "slug": "apple-tv",
+  "name": "Apple TV",
+  "tagline": "Watchlist, purchases, and subscriptions.",
+  "benefit": "check your Up Next and purchases",
+  "description": "Apple's streaming service and store for Apple Originals, movies, and shows. A signed-in person has an Up Next watchlist, watch history, purchases, and subscription details. Reached on the web: the user signs in to tv.apple.com in Instrument's browser.",
+  "domain": "tv.apple.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://tv.apple.com",
+  "category": "entertainment",
+  "aliases": ["apple tv+", "apple tv plus"],
+  "tier": "listed",
+  "rank": 18,
+  "examples": [
+    "What's in my Up Next?",
+    "What have I watched lately?",
+    "When does my subscription renew?"
+  ]
+}

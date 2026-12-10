@@ -1,0 +1,16 @@
+{
+  "lead": "Fetch: Earn Rewards Every Day",
+  "domain": "fetch.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1182474649",
+  "webSignIn": null,
+  "webCanDo": "Nothing account-level: sign-in is only in the mobile app by phone number; the Chrome extension only activates Shop points on retailer sites.",
+  "evidence": [
+    "https://help.fetch.com/hc/en-us/articles/20096619409939-Logging-Into-Your-Fetch-Account",
+    "https://help.fetch.com/hc/en-us/articles/34761050240275-Fetch-Extension",
+    "https://fetch.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Extension is Chrome desktop only and earns Shop points; it is not a view of points or receipts. No data download found in help center (only deletion). card.fetch.com is the separate Fetch Amex card.",
+  "date": "2026-12-05"
+}

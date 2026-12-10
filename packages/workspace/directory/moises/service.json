@@ -1,0 +1,19 @@
+{
+  "slug": "moises",
+  "name": "Moises",
+  "tagline": "Songs, stems, and sessions.",
+  "benefit": "find your songs and the stems you separated",
+  "description": "Moises is an audio tool for musicians: a signed-in person has their library of uploaded songs with separated stems, pitch and tempo changes, chord and lyric tools, Studio sessions, and their plan. Reached on the web: the user signs in to moises.ai in Instrument's browser.",
+  "domain": "moises.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://studio.moises.ai/app",
+  "signIn": "https://studio.moises.ai/login",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "What songs have I uploaded lately?",
+    "Which of my songs have separated stems?",
+    "What plan am I on?"
+  ]
+}

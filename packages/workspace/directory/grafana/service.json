@@ -1,0 +1,32 @@
+{
+  "slug": "grafana",
+  "name": "Grafana",
+  "tagline": "Dashboards, datasource queries, and alerts.",
+  "benefit": "read your dashboards and check alert rules",
+  "description": "Grafana's MCP server queries the datasources a stack already has, reads its dashboards and alert rules, and searches the incidents attached to them.",
+  "domain": "grafana.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Grafana MCP server",
+      "endpoint": "https://mcp.grafana.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://grafana.com/orgs",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "io.github.grafana/mcp-grafana",
+  "examples": [
+    "Which alerts are firing right now?",
+    "What dashboards do I have?"
+  ]
+}

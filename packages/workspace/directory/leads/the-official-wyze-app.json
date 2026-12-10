@@ -1,0 +1,17 @@
+{
+  "lead": "The Official Wyze App",
+  "domain": "wyze.com",
+  "verdict": "added",
+  "slug": "wyze",
+  "appStoreId": "1288415553",
+  "webSignIn": "https://my.wyze.com/",
+  "webCanDo": "Wyze Web View: live streams and event playback for Wyze cameras (one camera a month free, more with Cam Plus/Unlimited), plus wyze.com store orders.",
+  "evidence": [
+    "https://my.wyze.com/",
+    "https://support.wyze.com/hc/en-us/articles/4410968629275-What-is-Wyze-Web-View",
+    "https://support.wyze.com/hc/en-us/articles/46197590783003-Wyze-Web-View-Features-by-Subscription-Tier"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web View works best in Chrome; worth a check in Instrument's browser.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "airalo",
+  "name": "Airalo",
+  "tagline": "eSIMs, data, and top-ups.",
+  "benefit": "check your eSIM data and top up before a trip",
+  "description": "Airalo is a travel eSIM store: a signed-in traveler has their eSIMs, data remaining on each, top-ups, orders, and Airmoney balance. Reached on the web: the user signs in to airalo.com in Instrument's browser.",
+  "domain": "airalo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.airalo.com",
+  "signIn": "https://www.airalo.com/auth/login",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "How much data is left on my eSIM?",
+    "Which eSIMs have I bought?",
+    "How much Airmoney do I have?"
+  ]
+}

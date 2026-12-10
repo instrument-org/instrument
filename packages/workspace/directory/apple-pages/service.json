@@ -1,0 +1,66 @@
+{
+  "slug": "apple-pages",
+  "name": "Pages",
+  "tagline": "Documents open in Pages on this Mac.",
+  "benefit": "read and change your open documents",
+  "examples": [
+    "Proofread the document I have open",
+    "Turn these notes into a formatted report"
+  ],
+  "description": "Pages on this Mac, worked through the server Pages runs for agents with an Apple Creator Studio subscription: it reads and changes the documents open in Pages.",
+  "domain": "apple.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Pages on this computer",
+      "note": "No sign-in: Pages asks the person to allow each agent, with Touch ID or their password."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Pages MCP server",
+      "endpoint": "http://127.0.0.1:8867/mcp",
+      "auth": "none",
+      "limits": "Needs an Apple Creator Studio subscription, and Pages open with Allow external assistants on in Settings › General. Pages asks the person to allow the connection, with Touch ID or their password, again after it is reopened. It works in the open documents by running scripts in Pages.",
+      "steps": [
+        {
+          "text": "Install Pages.",
+          "check": {
+            "app": "com.apple.Pages"
+          },
+          "action": {
+            "open": "https://www.apple.com/pages/"
+          },
+          "label": "Get Pages"
+        },
+        {
+          "text": "Turn on Allow external assistants in Pages’s Settings › General, and keep Pages open.",
+          "inApp": [
+            {
+              "text": "Open Settings",
+              "keys": ["⌘", ","]
+            },
+            {
+              "text": "Choose General"
+            },
+            {
+              "text": "Turn on Allow external assistants to connect to Pages"
+            }
+          ],
+          "check": {
+            "answers": "http://127.0.0.1:8867/mcp"
+          },
+          "action": {
+            "openApp": "com.apple.Pages"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.apple.Pages"],
+  "docsUrl": "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac",
+  "category": "notes",
+  "family": "apple",
+  "tier": "listed"
+}

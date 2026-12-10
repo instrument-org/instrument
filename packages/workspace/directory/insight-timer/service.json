@@ -1,0 +1,19 @@
+{
+  "slug": "insight-timer",
+  "name": "Insight Timer",
+  "tagline": "Meditations, courses, and library.",
+  "benefit": "find meditations and courses",
+  "description": "Insight Timer is a free meditation library: a signed-in person listens to guided meditations and courses and has their account and saved items. Reached on the web: the user signs in to insighttimer.com in Instrument's browser.",
+  "domain": "insighttimer.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://insighttimer.com",
+  "signIn": "https://insighttimer.com/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What meditations have I saved?",
+    "Which course am I in?",
+    "What did I listen to lately?"
+  ]
+}

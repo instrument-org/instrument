@@ -1,0 +1,17 @@
+{
+  "lead": "TimeTree: Shared Calendar",
+  "domain": "timetreeapp.com",
+  "verdict": "added",
+  "slug": "timetree",
+  "appStoreId": "952578473",
+  "webSignIn": "https://timetreeapp.com/signin",
+  "webCanDo": "Open the Web version in a browser on your PC / tablet; log in to the account (calendars at timetreeapp.com/calendars)",
+  "evidence": [
+    "https://support.timetreeapp.com/hc/en-us/articles/360000238862-How-to-use-TimeTree-Web",
+    "https://timetreeapp.com/intl/en/newsroom/2026-02-12/pc-timetree",
+    "https://timetreeapp.com/signin",
+    "https://support.timetreeapp.com/hc/en-us/articles/360000238862-Use-TimeTree-also-on-PC-or-tablet-Web-version"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

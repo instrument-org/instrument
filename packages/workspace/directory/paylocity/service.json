@@ -1,0 +1,15 @@
+{
+  "slug": "paylocity",
+  "name": "Paylocity",
+  "tagline": "Pay stubs, time off, and tax forms.",
+  "benefit": "find your pay stubs and check time off",
+  "description": "Paylocity’s payroll and HR site has an employee’s pay stubs, tax forms, time off, and benefits.",
+  "domain": "paylocity.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://access.paylocity.com/",
+  "category": "money",
+  "tier": "listed",
+  "rank": 88,
+  "examples": ["What was my last paycheck?", "How much time off do I have?"]
+}

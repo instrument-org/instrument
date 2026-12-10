@@ -1,0 +1,15 @@
+{
+  "lead": "Wawa",
+  "domain": "wawarewards.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "938319774",
+  "webSignIn": "https://www.wawarewards.com/",
+  "webCanDo": "Will I earn Wawa Rewards through online ordering? Unfortunately, you will not be able to earn any Wawa Rewards on online orders. (Guest checkout; ordering not tied to the account.)",
+  "evidence": [
+    "https://order.wawa.com/web/faqs",
+    "https://www.wawarewards.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Rewards site renders by script; fetch saw only the title. Web ordering does not connect to the account, so the row is rewards-only. Least sure. Recheck: web-account-rewards-only: signed-in web is the points/rewards balance; ordering is guest-only and earns nothing. wawa.com rewards FAQ is behind a 403 bot block.; 200 with Incapsula script; App/views/shell.html shows \"Wawa Rewards Create Account Sign In\" (rewards site renders by script).",
+  "date": "2026-12-05"
+}

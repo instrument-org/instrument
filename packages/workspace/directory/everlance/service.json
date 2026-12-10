@@ -1,0 +1,18 @@
+{
+  "slug": "everlance",
+  "name": "Everlance",
+  "tagline": "Trips, expenses, and reports.",
+  "benefit": "review your trips and export mileage reports",
+  "description": "Everlance tracks mileage and expenses: on its web dashboard a signed-in person has their trips, expenses, vehicles, and mileage and expense reports and exports. Reached on the web: the user signs in to everlance.com in Instrument's browser.",
+  "domain": "everlance.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.everlance.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How many business miles did I log this month?",
+    "Which trips are still unclassified?",
+    "What expenses did I add last month?"
+  ]
+}

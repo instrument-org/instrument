@@ -1,0 +1,32 @@
+{
+  "slug": "mercury",
+  "name": "Mercury",
+  "tagline": "Business accounts, transactions, and statements.",
+  "benefit": "read your business balances and transactions",
+  "description": "Mercury's MCP server reads accounts and the transactions in them. Its sign-in asks for read scope, so an agent reports on the money rather than moving it.",
+  "domain": "mercury.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Mercury MCP server",
+      "endpoint": "https://mcp.mercury.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.mercury.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 270,
+  "examples": [
+    "What’s my balance across all accounts?",
+    "What did I spend the most on last month?",
+    "Show me deposits from this week"
+  ]
+}

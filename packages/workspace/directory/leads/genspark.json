@@ -1,0 +1,17 @@
+{
+  "lead": "Genspark",
+  "domain": "genspark.ai",
+  "verdict": "added",
+  "slug": "genspark",
+  "webSignIn": "https://www.genspark.ai/",
+  "webCanDo": "Your projects and history are under Tasks in the left panel on the home page; 'A project is the workspace one task runs in: its chat, its files and its computer.' AI Drive page: store, organize and share every file you produce on Genspark.",
+  "evidence": [
+    "https://www.genspark.ai/helpcenter/ai-drive",
+    "https://www.genspark.ai/helpcenter/super-agent",
+    "https://www.genspark.ai/helpcenter/membership-plans",
+    "https://www.genspark.ai/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Own help-center pages seen through search snippets; genspark.ai blocks fetches (403 Cloudflare), so the sign-in URL is not confirmed. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

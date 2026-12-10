@@ -1,0 +1,20 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "hostinger",
+  "name": "Hostinger",
+  "tagline": "Websites, domains, and email.",
+  "benefit": "check your sites, domains, and renewals",
+  "description": "Hostinger is a web host and domain registrar. A signed-in customer has their websites and hosting plans, domains with expiration and auto-renewal, DNS, email mailboxes, and subscriptions. Reached on the web: the user signs in to hostinger.com in Instrument's browser.",
+  "domain": "hostinger.com",
+  "home": "https://hpanel.hostinger.com",
+  "signIn": "https://auth.hostinger.com/login",
+  "category": "stores",
+  "aliases": ["hpanel"],
+  "examples": [
+    "Which of my domains expire soon?",
+    "When does my hosting plan renew?",
+    "Which email mailboxes do I have?"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "slug": "xero",
+  "name": "Xero",
+  "tagline": "Invoices, bills, and the ledger behind them.",
+  "benefit": "find your invoices and bills",
+  "description": "Xero authenticates every path, its MCP server included, with an OAuth client from an app registered in Xero's developer portal, which the sign-in card cannot be. There is no API key. Reachable as a web app: the user signs in to the site in Instrument's browser and a task works there.",
+  "domain": "xero.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Bring your own app registered in Xero's developer portal; there is no key to paste instead."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Xero Accounting API",
+      "endpoint": "https://api.xero.com/api.xro/2.0",
+      "auth": "oauth"
+    }
+  ],
+  "docsUrl": "https://developer.xero.com/documentation/api/accounting/overview",
+  "home": "https://go.xero.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 62,
+  "examples": [
+    "Which customers owe me money right now?",
+    "What bills are due this week?",
+    "What were my biggest expenses last month?"
+  ],
+  "signIn": "https://login.xero.com/"
+}

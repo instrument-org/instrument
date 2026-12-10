@@ -1,0 +1,15 @@
+{
+  "lead": "PineDrama - Short Dramas",
+  "domain": "shortdrama.tiktok.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "6754134922",
+  "webSignIn": null,
+  "webCanDo": "Nothing: PineDrama plays only in its phone app.",
+  "evidence": [
+    "https://shortdrama.tiktok.com/",
+    "https://support.tiktok.com/en/using-tiktok/exploring-videos/pinedrama"
+  ],
+  "evidenceKind": "fetched",
+  "note": "shortdrama.tiktok.com is a download page (store badges, 'Scan to download App'). The tiktok row covers TikTok's own web.",
+  "date": "2026-12-05"
+}

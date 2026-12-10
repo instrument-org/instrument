@@ -1,0 +1,17 @@
+{
+  "lead": "Kismia - Dating App & Chat",
+  "domain": "kismia.com",
+  "verdict": "added",
+  "slug": "kismia",
+  "appStoreId": "1571274697",
+  "webSignIn": "https://kismia.com/login",
+  "webCanDo": "Browse and swipe in Discover and Search, message people, see profile visitors and likes, edit profile, manage Premium.",
+  "evidence": [
+    "https://support.kismia.com/hc/en-us/articles/12011111400082-How-can-I-use-the-website-for-free",
+    "https://support.kismia.com/hc/en-us/articles/12011098843154-Communication-on-the-website",
+    "https://support.kismia.com/hc/en-us/articles/12011098129426-Registration"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help center is written for 'the website'; sign up and login with email, Google or Facebook at kismia.com. The JS-only site could not be rendered to confirm the signed-in pages.",
+  "date": "2026-12-05"
+}

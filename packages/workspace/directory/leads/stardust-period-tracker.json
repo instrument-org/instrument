@@ -1,0 +1,11 @@
+{
+  "lead": "Stardust Period Tracker",
+  "domain": "stardust.app",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1495829322",
+  "webSignIn": null,
+  "webCanDo": "None; the site has app downloads, a merch shop and a subscription-management link only.",
+  "evidence": ["https://stardust.app/", "https://stardust.app/faq"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

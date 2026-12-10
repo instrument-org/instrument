@@ -1,0 +1,11 @@
+{
+  "lead": "Anytype",
+  "domain": "anytype.io",
+  "verdict": "held:server-outside-app",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: local HTTP API + vendor MCP package, pairing code.",
+  "evidence": ["https://github.com/anyproto/anytype-mcp"],
+  "evidenceKind": "indirect",
+  "note": "The MCP server is the npm package @anyproto/anytype-mcp, whose key goes in an environment variable holding a JSON header string, which no key placement fits.",
+  "date": "2026-12-09"
+}

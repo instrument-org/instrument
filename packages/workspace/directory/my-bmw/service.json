@@ -1,0 +1,19 @@
+{
+  "slug": "my-bmw",
+  "name": "My BMW",
+  "tagline": "Vehicles, service, and subscriptions.",
+  "benefit": "check your BMW's service and subscriptions",
+  "description": "BMW's US owner account: a signed-in owner has their vehicles, service needs, and connected products and subscriptions. Reached on the web: the user signs in to bmwusa.com in Instrument's browser.",
+  "domain": "bmwusa.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mybmw.bmwusa.com",
+  "category": "cars",
+  "aliases": ["bmw"],
+  "tier": "listed",
+  "examples": [
+    "What service is due on my BMW?",
+    "Which BMWs are on my account?",
+    "Which connected subscriptions do I have?"
+  ]
+}

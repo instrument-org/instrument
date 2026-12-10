@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "shopify.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "ffaade3d1cc53fc120cfdca7a56c68eb1d79f5e82d465170f694949edf5d62e2",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.728,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0
+    }
+  }
+}

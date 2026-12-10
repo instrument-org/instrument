@@ -1,0 +1,20 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "libro-fm",
+  "name": "Libro.fm",
+  "tagline": "Audiobooks, credits, and wish list.",
+  "benefit": "find your audiobooks and check your credits",
+  "description": "Libro.fm sells audiobooks on behalf of independent bookstores. A signed-in person has their audiobook library with a web player, membership and credits, purchase history, and a wish list. Reached on the web: the user signs in to libro.fm in Instrument's browser.",
+  "domain": "libro.fm",
+  "home": "https://libro.fm/user/library",
+  "signIn": "https://libro.fm/login",
+  "category": "entertainment",
+  "aliases": ["librofm"],
+  "examples": [
+    "How many credits do I have left?",
+    "What's on my wish list?",
+    "Which audiobooks haven't I started?"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "microsoft-copilot",
+  "name": "Microsoft Copilot",
+  "tagline": "Chats and pages.",
+  "benefit": "search your past chats and ask Copilot",
+  "examples": [
+    "What have I asked Copilot about most?",
+    "Back up all my Copilot chats"
+  ],
+  "description": "Work in your Microsoft Copilot account on Microsoft's site: find and read past chats and pages, and export them.",
+  "domain": "copilot.microsoft.com",
+  "authMethods": [],
+  "interfaces": [],
+  "macBundleIds": ["com.microsoft.m365copilot"],
+  "home": "https://copilot.com/",
+  "category": "ai",
+  "aliases": ["copilot", "bing chat"],
+  "tier": "featured",
+  "rank": 40
+}

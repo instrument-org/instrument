@@ -1,0 +1,17 @@
+{
+  "lead": "Flighty – Live Flight Tracker",
+  "domain": "flighty.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1358823008",
+  "webSignIn": null,
+  "webCanDo": "Nothing: Flighty has no accounts (it syncs through iCloud) and no web version.",
+  "evidence": [
+    "https://www.flighty.com/",
+    "https://www.flighty.com/help/account-sync",
+    "https://www.flighty.com/help/calendar-export",
+    "https://apps.apple.com/us/app/id1358823008"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Best ways in: the native Mac app (App Store lists macOS 15 without the M1 iPad note), and Calendar Export, which writes each flight with confirmation and seat into the person's calendar, readable through a connected calendar.",
+  "date": "2026-12-05"
+}

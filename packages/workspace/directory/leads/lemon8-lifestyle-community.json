@@ -1,0 +1,15 @@
+{
+  "lead": "Lemon8 - Lifestyle Community",
+  "domain": "lemon8-app.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1498607143",
+  "webSignIn": null,
+  "webCanDo": "No sign-in on the web; lemon8-app.com shows public posts and app download badges only.",
+  "evidence": [
+    "https://www.lemon8-app.com/",
+    "https://apps.apple.com/us/app/id1498607143"
+  ],
+  "evidenceKind": "fetched",
+  "note": "US privacy link redirects to TikTok's policy, but Lemon8 is a separate app account, not covered by the tiktok row. Data export not documented.",
+  "date": "2026-12-05"
+}

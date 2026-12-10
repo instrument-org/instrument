@@ -1,0 +1,12 @@
+{
+  "lead": "tldraw",
+  "domain": "tldraw.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": ["https://mcp.tldraw.com/", "https://www.tldraw.com/"],
+  "evidenceKind": "fetched",
+  "note": "The Claude directory's tldraw connector is the no-sign-in canvas app (tldraw-mcp-app.tldraw.workers.dev, initialize 200, registry io.github.tldraw/tldraw), which reaches no account; the row uses the account server instead. probed 2026-12-09: initialize https://mcp.tldraw.com/mcp 401 with resource_metadata; AS clerk.tldraw.com has no registration endpoint but supports client metadata documents, so oauth-client with clientDocument; not yet tried with an account. A file must be open in the browser.",
+  "date": "2026-12-09",
+  "slug": "tldraw"
+}

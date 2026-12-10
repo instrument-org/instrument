@@ -1,0 +1,19 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "kobo",
+  "name": "Kobo",
+  "tagline": "eBooks, audiobooks, and wishlist.",
+  "benefit": "browse your library and wishlist",
+  "description": "Rakuten Kobo's eBook and audiobook store. A signed-in person has My Books, their library of eBooks and audiobooks, a wishlist, and their Kobo Plus subscription. Reached on the web: the user signs in to kobo.com in Instrument's browser.",
+  "domain": "kobo.com",
+  "home": "https://www.kobo.com/us/en",
+  "category": "entertainment",
+  "aliases": ["rakuten kobo"],
+  "examples": [
+    "What's in my Kobo library?",
+    "What's on my wishlist?",
+    "When does my Kobo Plus renew?"
+  ]
+}

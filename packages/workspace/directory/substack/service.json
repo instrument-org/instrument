@@ -1,0 +1,20 @@
+{
+  "slug": "substack",
+  "name": "Substack",
+  "tagline": "Subscriptions, saved posts, and inbox.",
+  "benefit": "find your subscriptions and saved posts",
+  "description": "Substack is a publishing platform for newsletters and writers. A signed-in person has paid and free subscriptions, an inbox of recent posts, saved posts, and notes. Reached on the web: the user signs in to substack.com in Instrument's browser.",
+  "domain": "substack.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://substack.com",
+  "signIn": "https://substack.com/sign-in",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 29,
+  "examples": [
+    "Which newsletters am I subscribed to?",
+    "What posts have I saved?",
+    "What did I miss in my inbox?"
+  ]
+}

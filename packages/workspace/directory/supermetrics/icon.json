@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://supermetrics.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "4db744b8be25a4c28dc6f0dc14c263fc949e2439a23ea216b6ab80aa7d1e73fb",
+    "ink": {
+      "height": 1,
+      "light": 0.228,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

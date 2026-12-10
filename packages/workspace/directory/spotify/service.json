@@ -1,0 +1,34 @@
+{
+  "slug": "spotify",
+  "name": "Spotify",
+  "tagline": "Playlists, search, and playback.",
+  "benefit": "search your library and edit playlists",
+  "description": "Spotify's Web API covers search, playlists, libraries, and playback control. OAuth is mandatory for anything user-specific, with the client-credentials flow available for catalog-only access.",
+  "domain": "spotify.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Authorization-code flow for user data; client-credentials for catalog-only access."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Spotify Web API",
+      "endpoint": "https://api.spotify.com/v1",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.spotify.client"],
+  "docsUrl": "https://developer.spotify.com",
+  "home": "https://open.spotify.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 20,
+  "examples": [
+    "What have I been listening to most lately?",
+    "Who are my top artists this year?"
+  ],
+  "signIn": "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+}

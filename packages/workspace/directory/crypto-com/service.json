@@ -1,0 +1,20 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "crypto-com",
+  "name": "Crypto.com",
+  "tagline": "Balances, trades, and history.",
+  "benefit": "check your balances and past trades",
+  "description": "Crypto.com is a cryptocurrency exchange and app. On the web, a signed-in person has their crypto and cash wallet balances, total balance, and the history of their crypto trades; the account is the same as the app's. Reached on the web: the user signs in to web.crypto.com in Instrument's browser.",
+  "domain": "crypto.com",
+  "home": "https://web.crypto.com",
+  "signIn": "https://web.crypto.com/login",
+  "category": "money",
+  "aliases": ["crypto dot com"],
+  "examples": [
+    "What's my portfolio worth?",
+    "What crypto do I own?",
+    "What were my last trades?"
+  ]
+}

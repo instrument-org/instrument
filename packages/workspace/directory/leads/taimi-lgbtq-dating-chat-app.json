@@ -1,0 +1,14 @@
+{
+  "lead": "Taimi LGBTQ+ Dating & Chat App",
+  "domain": "taimi.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing found: taimi.com has blog, help and 'Get the App' links only; no login link.",
+  "evidence": [
+    "https://taimi.com/",
+    "https://taimi.com/support/answer/how-do-i-log-in/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Adult rule does not fit (mainstream LGBTQ+ dating and social). Australia's eSafety guide says Taimi has a desktop-optimized website, but the official site shows no sign-in and app.taimi.com is only an API stub; confidence medium.",
+  "date": "2026-12-05"
+}

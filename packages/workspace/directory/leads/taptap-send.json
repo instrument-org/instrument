@@ -1,0 +1,11 @@
+{
+  "lead": "Taptap Send",
+  "domain": null,
+  "verdict": "held:site-not-checked",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: phone app.",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (US App Store charts). Measure: Finance charts. Likely phone-only; the rule says check the site first; Not fetched by the sweep.",
+  "date": "2026-12-09"
+}

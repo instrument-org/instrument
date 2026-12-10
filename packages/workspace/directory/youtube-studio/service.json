@@ -1,0 +1,19 @@
+{
+  "slug": "youtube-studio",
+  "name": "YouTube Studio",
+  "tagline": "YouTube uploads, comments, and channel analytics.",
+  "benefit": "check your uploads and see how they’re doing",
+  "description": "YouTube Studio has your channel’s uploads, scheduled videos, comments, and analytics.",
+  "domain": "studio.youtube.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://studio.youtube.com/",
+  "category": "marketing",
+  "family": "google",
+  "tier": "listed",
+  "rank": 15,
+  "examples": [
+    "Which videos are scheduled to go out this week?",
+    "How did my latest upload perform?"
+  ]
+}

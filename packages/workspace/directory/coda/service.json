@@ -1,0 +1,32 @@
+{
+  "slug": "coda",
+  "name": "Coda",
+  "tagline": "Docs with tables, now Superhuman Docs.",
+  "benefit": "find your docs and update their tables",
+  "description": "Read, create and edit docs, pages, tables and comments.",
+  "domain": "coda.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Coda MCP server",
+      "endpoint": "https://coda.io/apis/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "notes",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What docs did I edit this week?",
+    "Summarize my most recent doc"
+  ],
+  "aliases": ["superhuman docs"],
+  "home": "https://coda.io/docs"
+}

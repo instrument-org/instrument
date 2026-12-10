@@ -1,0 +1,32 @@
+{
+  "slug": "tella",
+  "name": "Tella",
+  "tagline": "Screen recordings, clips, and transcripts.",
+  "description": "Tella records the screen and camera and edits the result into shareable videos. Its hosted MCP server lets agents find videos, read transcripts, and manage the workspace's library.",
+  "domain": "tella.com",
+  "home": "https://www.tella.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Tella MCP server",
+      "endpoint": "https://api.tella.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "Find my recording about onboarding",
+    "Summarize the transcript of my last video",
+    "Which videos did I make this week?"
+  ],
+  "benefit": "find your recordings and read transcripts"
+}

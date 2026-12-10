@@ -1,0 +1,14 @@
+{
+  "lead": "Keynote, Pages and Numbers (Apple Creator Studio)",
+  "domain": "apple.com",
+  "verdict": "added",
+  "slug": "apple-keynote",
+  "webSignIn": null,
+  "webCanDo": "No web way of their own (iWork on icloud.com is the iCloud row's). With an Apple Creator Studio subscription, each app serves MCP to agents the person allows: Settings › General › Allow external assistants, Copy URL, a Touch ID approval per agent; it works in the open documents.",
+  "evidence": [
+    "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Added on 2026-12-09 as apple-keynote, apple-pages and apple-numbers. With Allow external assistants on, each serves MCP on its own loopback port, the address its Copy URL gives: Numbers 8865, Keynote 8866, Pages 8867. A connection after an app is reopened waits on the person's password or Touch ID.",
+  "date": "2026-12-09"
+}

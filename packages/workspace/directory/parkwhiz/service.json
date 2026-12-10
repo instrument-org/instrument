@@ -1,0 +1,18 @@
+{
+  "slug": "parkwhiz",
+  "name": "ParkWhiz",
+  "tagline": "Parking passes and bookings.",
+  "benefit": "find your parking passes and bookings",
+  "description": "ParkWhiz's parking booking service: a signed-in person has their parking passes, upcoming and past bookings, and payment details. Reached on the web: the user signs in to parkwhiz.com in Instrument's browser.",
+  "domain": "parkwhiz.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.parkwhiz.com",
+  "signIn": "https://www.parkwhiz.com/account/login/",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "Where is my next parking reservation?",
+    "What did I spend on parking this month?"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "lead": "Home Assistant",
+  "domain": "home-assistant.io",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: MCP server integration (OAuth) on the person’s own server.",
+  "evidence": ["https://www.home-assistant.io/integrations/mcp_server/"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 4,167 ratings. Self-hosted address varies per home.",
+  "date": "2026-12-09"
+}

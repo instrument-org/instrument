@@ -1,0 +1,32 @@
+{
+  "slug": "prisma",
+  "name": "Prisma Postgres",
+  "tagline": "Prisma Postgres databases and their schemas.",
+  "benefit": "look up your databases and usage",
+  "description": "Prisma provides developer tools and services around databases and TypeScript applications, including its ORM, managed Postgres offering, and Compute platform.",
+  "domain": "prisma.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Prisma Postgres MCP server",
+      "endpoint": "https://mcp.prisma.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://console.prisma.io",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "io.prisma/mcp",
+  "examples": [
+    "Describe my database schema",
+    "How many rows does each table have?"
+  ]
+}

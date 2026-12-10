@@ -1,0 +1,70 @@
+{
+  "slug": "sketch",
+  "name": "Sketch",
+  "tagline": "Designs open in Sketch on this Mac.",
+  "benefit": "inspect and change your Sketch designs",
+  "examples": [
+    "Which symbols does this document use?",
+    "Take a screenshot of the onboarding artboard",
+    "What comments are open on this design?"
+  ],
+  "description": "Sketch on this Mac, worked through the server Sketch runs for agents: the open documents’ pages, layers, symbols, assets and comments, and scripts run against the Sketch API.",
+  "domain": "sketch.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Sketch on this computer",
+      "note": "No sign-in: the Sketch app has the documents, and its own server works in them."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Sketch MCP server",
+      "endpoint": "http://localhost:31126/mcp",
+      "auth": "none",
+      "limits": "Needs Sketch 2025.2.4 or later from sketch.com, open with its MCP server turned on; the Mac App Store version has no MCP server. It reads documents, layers, assets and comments, takes screenshots, replies to comments, and runs scripts against the Sketch API, which can change anything in the open document.",
+      "steps": [
+        {
+          "text": "Install Sketch from sketch.com.",
+          "check": {
+            "app": "com.bohemiancoding.sketch3"
+          },
+          "action": {
+            "open": "https://www.sketch.com"
+          },
+          "label": "Get Sketch"
+        },
+        {
+          "text": "Turn on MCP Server in Sketch’s Settings › General, allow local network access if macOS asks, and keep Sketch open.",
+          "inApp": [
+            {
+              "text": "Open Settings",
+              "keys": ["⌘", ","]
+            },
+            {
+              "text": "Choose General"
+            },
+            {
+              "text": "Turn on MCP Server"
+            },
+            {
+              "text": "Choose Allow",
+              "detail": "If macOS asks to let Sketch find devices on your local network."
+            }
+          ],
+          "check": {
+            "answers": "http://localhost:31126/mcp"
+          },
+          "action": {
+            "openApp": "com.bohemiancoding.sketch3"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.bohemiancoding.sketch3"],
+  "docsUrl": "https://www.sketch.com/docs/mcp-server/",
+  "category": "design",
+  "tier": "listed"
+}

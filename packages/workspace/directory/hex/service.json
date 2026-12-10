@@ -1,0 +1,31 @@
+{
+  "slug": "hex",
+  "name": "Hex",
+  "tagline": "Notebooks, data apps, and semantic models.",
+  "benefit": "find your notebooks and answer data questions",
+  "description": "Find Hex projects and answer questions with the Hex agent.",
+  "domain": "hex.tech",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Hex MCP server",
+      "endpoint": "https://app.hex.tech/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.hex.tech",
+  "category": "data",
+  "tier": "listed",
+  "rank": 181,
+  "examples": [
+    "What projects did I work on recently?",
+    "What data sources are connected?"
+  ]
+}

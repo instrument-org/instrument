@@ -1,0 +1,18 @@
+{
+  "lead": "Varo Bank: Online Banking",
+  "domain": "varomoney.com",
+  "verdict": "added",
+  "slug": "varo",
+  "appStoreId": "1517676784",
+  "webSignIn": "https://bank.varomoney.com/login",
+  "webCanDo": "Our mobile app and website are supported on ... a personal computer running one of these compatible browsers",
+  "evidence": [
+    "https://support.varomoney.com/hc/en-us/articles/12732498001300-Login-Troubleshooting",
+    "https://bank.varomoney.com/signup",
+    "https://bank.varomoney.com/login",
+    "https://support.varomoney.com/hc/en-us/articles/21992993901076-System-Requirements"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web login URL from third-party guides plus Varo's support page; varo.com is an unrelated company.",
+  "date": "2026-12-05"
+}

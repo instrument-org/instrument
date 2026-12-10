@@ -1,0 +1,75 @@
+{
+  "slug": "logseq",
+  "name": "Logseq",
+  "tagline": "Pages, blocks and tags in Logseq.",
+  "benefit": "search your graph and add to it",
+  "examples": [
+    "What did I write about the move in my journal?",
+    "Make a page for the reading list with these books",
+    "Which pages have the project tag?"
+  ],
+  "description": "Logseq on this Mac, worked through the server the app runs for agents: the pages, blocks, tags and properties in a Logseq database graph.",
+  "domain": "logseq.com",
+  "authMethods": [
+    {
+      "type": "app_key",
+      "label": "Logseq on this computer",
+      "note": "No sign-in: the Logseq app has the graph, and its own server works in it with a token made in Logseq for its HTTP server."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Logseq MCP server",
+      "endpoint": "http://127.0.0.1:12315/mcp",
+      "auth": "bearer",
+      "keyName": "token",
+      "limits": "Needs Logseq 2.0 with a database graph open, MCP Server on in Settings › AI, and its HTTP server started with a token; graphs kept as files have no server. It searches nodes, creates and lists pages, tags and properties, and adds blocks; each change can be undone in Logseq.",
+      "steps": [
+        {
+          "text": "Install Logseq 2.0.",
+          "check": {
+            "app": "com.logseq.logseq"
+          },
+          "action": {
+            "open": "https://github.com/logseq/logseq/releases/latest"
+          },
+          "label": "Get Logseq"
+        },
+        {
+          "text": "Turn on MCP Server in Logseq’s Settings › AI, then make a token for its HTTP server and start the server.",
+          "inApp": [
+            {
+              "text": "Open Settings"
+            },
+            {
+              "text": "Choose AI"
+            },
+            {
+              "text": "Turn on MCP Server"
+            },
+            {
+              "text": "Make a token for the HTTP server and start it"
+            }
+          ],
+          "check": {
+            "answers": "http://127.0.0.1:12315/mcp"
+          },
+          "action": {
+            "openApp": "com.logseq.logseq"
+          }
+        },
+        {
+          "text": "Paste the HTTP server token.",
+          "action": {
+            "key": true
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.logseq.logseq"],
+  "docsUrl": "https://github.com/logseq/docs/blob/master/db-version.md#mcp-server",
+  "category": "notes",
+  "tier": "listed"
+}

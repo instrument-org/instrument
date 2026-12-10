@@ -1,0 +1,15 @@
+{
+  "lead": "Hily Dating App: Meet. Date.",
+  "domain": "hily.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: hily.com is promotional plus FAQ.",
+  "evidence": [
+    "https://hily.com/",
+    "https://www.datingscout.com/hily/review",
+    "https://www.bestdatingapps.com/reviews/hily/"
+  ],
+  "evidenceKind": "indirect",
+  "note": "hily.com returned 502 when fetched; reviews agree there is no web dating login.",
+  "date": "2026-12-05"
+}

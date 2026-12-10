@@ -1,0 +1,21 @@
+{
+  "slug": "us-bank",
+  "name": "U.S. Bank",
+  "tagline": "Accounts, cards, and statements.",
+  "benefit": "check your balances and statements",
+  "description": "U.S. Bank's online banking: checking, savings, credit cards, loans, investments, and statements. Reached on the web: the user signs in to usbank.com in Instrument's browser.",
+  "domain": "usbank.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://onlinebanking.usbank.com",
+  "signIn": "https://onlinebanking.usbank.com/auth/login/",
+  "category": "money",
+  "aliases": ["us bank", "usbank"],
+  "tier": "listed",
+  "rank": 15,
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

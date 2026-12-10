@@ -1,0 +1,13 @@
+{
+  "lead": "Google Play Books & Audiobooks",
+  "domain": "play.google.com",
+  "verdict": "added",
+  "slug": "google-play-books",
+  "appStoreId": "400989007",
+  "webSignIn": "https://play.google.com/books",
+  "webCanDo": "Library of bought and uploaded books, read or listen in the web browser, purchases.",
+  "evidence": ["https://play.google.com/books"],
+  "evidenceKind": "fetched",
+  "note": "Store page says save books in your library and read or listen on any device, including your web browser. Shares play.google.com with google-play-console, so homePathOnly.",
+  "date": "2026-12-05"
+}

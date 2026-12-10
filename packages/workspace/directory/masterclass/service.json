@@ -1,0 +1,19 @@
+{
+  "slug": "masterclass",
+  "name": "MasterClass",
+  "tagline": "Classes, progress, and saved lessons.",
+  "benefit": "pick up where you left off in a class",
+  "description": "MasterClass has video classes taught by well-known experts, your progress in each, and the lessons you’ve saved.",
+  "domain": "masterclass.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.masterclass.com/",
+  "signIn": "https://www.masterclass.com/auth/login",
+  "category": "life",
+  "tier": "listed",
+  "rank": 39,
+  "examples": [
+    "Which classes have I started?",
+    "What did I save to watch later?"
+  ]
+}

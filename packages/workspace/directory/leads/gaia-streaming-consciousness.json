@@ -1,0 +1,12 @@
+{
+  "lead": "Gaia: Streaming Consciousness",
+  "domain": "gaia.com",
+  "verdict": "excluded:little-signed-in-use",
+  "appStoreId": "821068605",
+  "webSignIn": "https://www.gaia.com/gaia-login",
+  "webCanDo": "Stream the library, playlists, pick up where you left off, plan and profiles.",
+  "evidence": ["https://www.gaia.com/gaia-login", "https://www.gaia.com/"],
+  "evidenceKind": "fetched",
+  "note": "Real web streaming account. Not a religious organization, but the catalog is spiritual growth, alternative healing and 'Secrets & Cover Ups' conspiracy content; owner should rule whether that falls under the religious or mature exclusion. | 2026-12-05 ruling: no signed-in state useful to an agent",
+  "date": "2026-12-05"
+}

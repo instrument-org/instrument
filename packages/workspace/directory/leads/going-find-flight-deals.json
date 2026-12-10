@@ -1,0 +1,17 @@
+{
+  "lead": "Going: Find Flight Deals",
+  "domain": "going.com",
+  "verdict": "added",
+  "slug": "going",
+  "appStoreId": "6443738607",
+  "webSignIn": "https://auth.going.com/u/login",
+  "webCanDo": "'View previous and recent deals in your account'; home airport chosen at signup. Login steps on web confirmed at help.going.com article 16913696421780.",
+  "evidence": [
+    "https://help.going.com/hc/en-us/articles/16913696421780-How-do-I-login-to-Going",
+    "https://www.going.com/guides/membership-guide",
+    "https://auth.going.com/u/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "/login redirects to auth.going.com (curl).",
+  "date": "2026-12-05"
+}

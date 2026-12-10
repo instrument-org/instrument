@@ -1,0 +1,12 @@
+{
+  "lead": "Dreame - Read Best Romance",
+  "domain": "dreame.com",
+  "verdict": "excluded:mature-or-get-paid",
+  "appStoreId": "1421091911",
+  "webSignIn": "https://www.dreame.com/login",
+  "webCanDo": "Read novels on the web with a library.",
+  "evidence": ["https://www.dreame.com/login", "https://m.dreame.com/"],
+  "evidenceKind": "fetched",
+  "note": "Same as GoodNovel: real web sign-in, 17+ rating, catalog known for explicit romance. Needs the same ruling.",
+  "date": "2026-12-05"
+}

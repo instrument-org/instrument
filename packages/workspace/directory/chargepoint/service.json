@@ -1,0 +1,19 @@
+{
+  "slug": "chargepoint",
+  "name": "ChargePoint",
+  "tagline": "Charging sessions, statements, and stations.",
+  "benefit": "look up your charging sessions and costs",
+  "description": "ChargePoint's EV charging network: a signed-in driver has their home and public charging activity, monthly statements, and nearby stations in the driver portal. Reached on the web: the user signs in to chargepoint.com in Instrument's browser.",
+  "domain": "chargepoint.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://driver.chargepoint.com",
+  "signIn": "https://sso.chargepoint.com/",
+  "category": "cars",
+  "tier": "listed",
+  "examples": [
+    "How much did I spend on charging last month?",
+    "Where did I charge last?",
+    "How much energy did I use this week?"
+  ]
+}

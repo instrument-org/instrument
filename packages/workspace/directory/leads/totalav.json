@@ -1,0 +1,11 @@
+{
+  "lead": "TotalAV",
+  "domain": "totalav.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "1130411958",
+  "webSignIn": "https://login.totalav.com/",
+  "webCanDo": "Web account manages the subscription and downloads; the protection runs in the device apps.",
+  "evidence": ["https://login.totalav.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

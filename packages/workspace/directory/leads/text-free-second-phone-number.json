@@ -1,0 +1,15 @@
+{
+  "lead": "Text Free: Second Phone Number",
+  "domain": "textfree.us",
+  "verdict": "held:qr-sign-in-only",
+  "appStoreId": "399355755",
+  "webSignIn": "https://messages.textfree.com/login",
+  "webCanDo": "TextFree Web sends and receives texts and pictures, but sign-in is only by scanning a QR code with the TextFree phone app, and some support pages limit it to legacy customers.",
+  "evidence": [
+    "https://textfree.zendesk.com/hc/en-us/articles/360037820851-TextFree-Web-FAQs-How-to-s",
+    "https://pinger.zendesk.com/hc/en-us/articles/360036416951-Does-Pinger-offer-a-desktop-app"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Brief says a QR-only login does not count; real messaging exists once paired, so held rather than excluded. Same shape as WhatsApp Web.",
+  "date": "2026-12-05"
+}

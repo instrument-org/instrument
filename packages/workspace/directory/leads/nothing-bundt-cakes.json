@@ -1,0 +1,12 @@
+{
+  "lead": "Nothing Bundt Cakes",
+  "domain": "nothingbundtcakes.com",
+  "verdict": "added",
+  "slug": "nothing-bundt-cakes",
+  "appStoreId": "6473964435",
+  "webSignIn": "https://www.nothingbundtcakes.com/customer/account/login/",
+  "webCanDo": "Order cakes for pickup or delivery up to 30 days ahead, My Account, Bundtastic Rewards points.",
+  "evidence": ["https://www.nothingbundtcakes.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

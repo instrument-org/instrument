@@ -12,7 +12,9 @@
 //    does not.
 // 3. Dependencies, by `pnpm install` every time: it is the only check that
 //    cannot be fooled by state files left from another branch.
-// 4. The Mac bridge, when it is missing or older than its sources.
+// 4. The app directory, assembled from its folders: install assembles it
+//    only when it installs something.
+// 5. The Mac bridge, when it is missing or older than its sources.
 //
 //   node scripts/prepare.ts
 
@@ -65,6 +67,12 @@ try {
   say("pnpm install failed; its error is above");
   process.exit(1);
 }
+
+execFileSync(
+  process.execPath,
+  [path.join(root, "packages/workspace/scripts/assemble-directory.ts")],
+  { stdio: ["ignore", "ignore", "inherit"] },
+);
 
 // Run as a process of its own, so this script imports nothing from apps/.
 execFileSync(

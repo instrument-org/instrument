@@ -1,0 +1,20 @@
+{
+  "slug": "paramount-plus",
+  "name": "Paramount+",
+  "tagline": "Watchlist, history, and plan.",
+  "benefit": "check your list and what you've started",
+  "description": "Paramount+ is a streaming service for shows, movies, and live TV. A signed-in person has a watchlist, watch history, profiles, and subscription plan. Reached on the web: the user signs in to paramountplus.com in Instrument's browser.",
+  "domain": "paramountplus.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.paramountplus.com",
+  "category": "entertainment",
+  "aliases": ["paramount plus"],
+  "tier": "listed",
+  "rank": 17,
+  "examples": [
+    "What's on my watchlist?",
+    "What have I watched lately?",
+    "When does my subscription renew?"
+  ]
+}

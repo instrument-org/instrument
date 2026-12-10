@@ -1,0 +1,18 @@
+{
+  "slug": "zoosk",
+  "name": "Zoosk",
+  "tagline": "Matches, messages, and profile.",
+  "benefit": "catch up on your matches and messages",
+  "description": "Zoosk's dating service: a signed-in person has their messages, recommended matches, their profile, and their subscription. Reached on the web: the user signs in to zoosk.com in Instrument's browser.",
+  "domain": "zoosk.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.zoosk.com",
+  "category": "social",
+  "tier": "listed",
+  "examples": [
+    "Who messaged me this week?",
+    "Which matches were recommended today?",
+    "When does my subscription renew?"
+  ]
+}

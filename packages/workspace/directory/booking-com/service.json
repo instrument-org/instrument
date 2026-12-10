@@ -1,0 +1,20 @@
+{
+  "slug": "booking-com",
+  "name": "Booking.com",
+  "tagline": "Reservations, trips, and saved stays.",
+  "benefit": "find your bookings and saved stays",
+  "description": "Booking.com is a travel site for hotels, apartments, and other stays. A signed-in person has their reservations, past trips, and saved properties. Reached on the web: the user signs in to booking.com in Instrument's browser.",
+  "domain": "booking.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.booking.com",
+  "category": "travel",
+  "aliases": ["booking"],
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "When is my next trip?",
+    "What's my confirmation number?",
+    "What trips have I taken this year?"
+  ]
+}

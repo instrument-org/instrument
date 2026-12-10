@@ -1,0 +1,12 @@
+{
+  "lead": "SwingU Golf GPS by Golf Genius",
+  "domain": "swingu.com",
+  "verdict": "added",
+  "slug": "swingu",
+  "appStoreId": "332116103",
+  "webSignIn": "https://auth.swingu.com/login",
+  "webCanDo": "The Advanced Analysis web app: round stats with filtering, strokes gained and handicap, signed in at app.swingu.com.",
+  "evidence": ["https://swingu.com/", "https://auth.swingu.com/login"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

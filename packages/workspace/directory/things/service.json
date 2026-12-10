@@ -1,0 +1,212 @@
+{
+  "slug": "things",
+  "name": "Things",
+  "tagline": "To-dos and projects in Things on your Mac.",
+  "benefit": "see what is due today and add to-dos",
+  "examples": [
+    "What is on my Today list?",
+    "Add a to-do to call the dentist tomorrow",
+    "Move this to my Someday list"
+  ],
+  "description": "Things on this Mac, worked through scripts Instrument has for it. Things opens when a chat uses it, and macOS asks once whether Instrument may control it.",
+  "domain": "culturedcode.com",
+  "authMethods": [
+    {
+      "type": "automation",
+      "label": "Things on this Mac",
+      "note": "No sign-in: the Things app has the to-dos, and macOS asks once whether Instrument may control it."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "app-scripts",
+      "name": "Things",
+      "bundleId": "com.culturedcode.ThingsMac",
+      "limits": "Things opens when a chat uses it. A to-do is named by the id that today, inbox, search and projects give it. Days are YYYY-MM-DD: `when` is the day a to-do starts and `deadline` the day it is due. Tags are comma-separated. Headings, checklists and repeating to-dos are out of reach.",
+      "steps": [
+        {
+          "text": "Install Things.",
+          "check": {
+            "app": "com.culturedcode.ThingsMac"
+          },
+          "action": {
+            "open": "https://culturedcode.com/things/"
+          },
+          "label": "Get Things"
+        }
+      ],
+      "scripts": [
+        {
+          "name": "today",
+          "description": "The to-dos on the Today list.",
+          "readOnly": true,
+          "args": [
+            {
+              "description": "The most to-dos to answer, 50 where left out.",
+              "name": "limit",
+              "optional": true,
+              "type": "number"
+            }
+          ],
+          "script": "scripts/today.applescript"
+        },
+        {
+          "name": "inbox",
+          "description": "The to-dos in the Inbox.",
+          "readOnly": true,
+          "args": [
+            {
+              "description": "The most to-dos to answer, 50 where left out.",
+              "name": "limit",
+              "optional": true,
+              "type": "number"
+            }
+          ],
+          "script": "scripts/inbox.applescript"
+        },
+        {
+          "name": "projects",
+          "description": "The projects not yet completed, or with `project`, that project's to-dos.",
+          "readOnly": true,
+          "args": [
+            {
+              "description": "A project's name, to list its to-dos.",
+              "name": "project",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "The most to-dos to answer, 50 where left out.",
+              "name": "limit",
+              "optional": true,
+              "type": "number"
+            }
+          ],
+          "script": "scripts/projects.applescript"
+        },
+        {
+          "name": "search",
+          "description": "Open to-dos whose title or notes have the text.",
+          "readOnly": true,
+          "args": [
+            {
+              "description": "The text to look for.",
+              "name": "query",
+              "type": "string"
+            },
+            {
+              "description": "The most to-dos to answer, 50 where left out.",
+              "name": "limit",
+              "optional": true,
+              "type": "number"
+            }
+          ],
+          "script": "scripts/search.applescript"
+        },
+        {
+          "name": "add_todo",
+          "description": "Add a to-do, to the Inbox unless `when`, `project` or `area` says where.",
+          "readOnly": false,
+          "args": [
+            {
+              "description": "The to-do's title.",
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "description": "Its notes.",
+              "name": "notes",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "When it starts: today, anytime, someday, or a day as YYYY-MM-DD.",
+              "name": "when",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "The day it is due, as YYYY-MM-DD.",
+              "name": "deadline",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "Its tags, comma-separated.",
+              "name": "tags",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "The project to put it in, by name.",
+              "name": "project",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "The area to put it in, by name, where no project is given.",
+              "name": "area",
+              "optional": true,
+              "type": "string"
+            }
+          ],
+          "script": "scripts/add_todo.applescript"
+        },
+        {
+          "name": "complete_todo",
+          "description": "Mark an open to-do completed.",
+          "readOnly": false,
+          "args": [
+            {
+              "description": "The to-do's id, as today, inbox, search and projects give it.",
+              "name": "id",
+              "type": "string"
+            }
+          ],
+          "script": "scripts/complete_todo.applescript"
+        },
+        {
+          "name": "move_todo",
+          "description": "Move an open to-do to a list, a project or an area, or start it on another day.",
+          "readOnly": false,
+          "args": [
+            {
+              "description": "The to-do's id, as today, inbox, search and projects give it.",
+              "name": "id",
+              "type": "string"
+            },
+            {
+              "description": "The list to move it to: Inbox, Today, Anytime or Someday.",
+              "name": "to_list",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "The project to move it to, by name.",
+              "name": "to_project",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "The area to move it to, by name.",
+              "name": "to_area",
+              "optional": true,
+              "type": "string"
+            },
+            {
+              "description": "The day it starts, as YYYY-MM-DD, which puts it in Upcoming.",
+              "name": "when",
+              "optional": true,
+              "type": "string"
+            }
+          ],
+          "script": "scripts/move_todo.applescript"
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.culturedcode.ThingsMac"],
+  "docsUrl": "https://culturedcode.com/things/support/articles/4562654/",
+  "category": "tasks",
+  "tier": "listed"
+}

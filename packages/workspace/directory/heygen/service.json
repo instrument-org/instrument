@@ -1,0 +1,19 @@
+{
+  "slug": "heygen",
+  "name": "HeyGen",
+  "tagline": "Videos, avatars, and credits.",
+  "benefit": "find your videos and check your credits",
+  "description": "HeyGen makes videos with AI avatars: a signed-in person has their rendered videos in Projects, their avatars, and their credit usage, generation history, and plan. Reached on the web: the user signs in to heygen.com in Instrument's browser.",
+  "domain": "heygen.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.heygen.com",
+  "signIn": "https://app.heygen.com/login",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which videos have I made in HeyGen?",
+    "How many credits do I have left?",
+    "Which avatars are on my account?"
+  ]
+}

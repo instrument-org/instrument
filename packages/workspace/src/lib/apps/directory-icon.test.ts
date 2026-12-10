@@ -1,32 +1,22 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 
-import { getAppCatalog } from "./catalog";
 import {
-  DIRECTORY_ICON_MANIFEST_FILE_NAME,
-  DIRECTORY_ICONS_DIR_NAME,
-  DirectoryIconManifestSchema,
-  readDirectoryIcons,
-} from "./directory-icon";
+  DIRECTORY_DIR,
+  writeDirectoryIcons,
+} from "../../../scripts/assemble-directory.ts";
+import { getAppCatalog } from "./catalog";
+import { readDirectoryIconSources, readDirectoryIcons } from "./directory-icon";
 import { checkAppIcon } from "./icon";
 
-const ICONS_DIR = path.resolve(
-  import.meta.dirname,
-  "../../..",
-  DIRECTORY_ICONS_DIR_NAME,
-);
-
-const manifest = DirectoryIconManifestSchema.parse(
-  JSON.parse(
-    await fs.readFile(
-      path.join(ICONS_DIR, DIRECTORY_ICON_MANIFEST_FILE_NAME),
-      "utf8",
-    ),
-  ),
-);
+const manifest = await readDirectoryIconSources(DIRECTORY_DIR);
+// The folder the app ships, assembled from the services' folders.
+const ICONS_DIR = await fs.mkdtemp(path.join(os.tmpdir(), "directory-icons-"));
+writeDirectoryIcons(ICONS_DIR);
 const shipped = await readDirectoryIcons(ICONS_DIR);
+afterAll(() => fs.rm(ICONS_DIR, { force: true, recursive: true }));
 
 describe("the shipped directory icons", () => {
   it("name only services the directory lists", () => {
@@ -36,7 +26,7 @@ describe("the shipped directory icons", () => {
     );
   });
 
-  it("are one file for each manifest entry, and nothing else", () => {
+  it("are one file for each icon.json, and nothing else", () => {
     expect([...shipped.keys()].toSorted()).toEqual(
       Object.keys(manifest).toSorted(),
     );

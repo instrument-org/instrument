@@ -4,53 +4,63 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  SHIPPED_CUTOUTS_DIR,
-  SHIPPED_LOOKS_FILE,
-  ShippedIconLooksSchema,
-} from "../src/shared/icon-look";
+  CUTOUT_FILE,
+  DIRECTORY_DIR,
+  directorySlugs,
+  ICON_FILES,
+  ICON_INFO_FILE,
+} from "../../../packages/workspace/scripts/assemble-directory.ts";
+import { ShippedIconLooksSchema } from "../src/shared/icon-look";
 
-const ICONS_DIR = path.resolve(
-  import.meta.dirname,
-  "../../../packages/workspace/directory-icons",
-);
+/** Each service with an icon: the icon's bytes and its look. */
+async function readIcons() {
+  const icons = [];
+  for (const slug of directorySlugs()) {
+    const folder = path.join(DIRECTORY_DIR, slug);
+    const files = await fs.readdir(folder);
+    const name = ICON_FILES.find((file) => files.includes(file));
+    if (name === undefined) {
+      continue;
+    }
+    const info: { look?: unknown } = JSON.parse(
+      await fs.readFile(path.join(folder, ICON_INFO_FILE), "utf8"),
+    );
+    icons.push({
+      bytes: await fs.readFile(path.join(folder, name)),
+      look:
+        info.look === undefined
+          ? undefined
+          : ShippedIconLooksSchema.parse({ [slug]: info.look })[slug],
+      slug,
+    });
+  }
+  return icons;
+}
 
 // A failure here is fixed by `pnpm --filter @instrument-org/studio directory-icons:measure`.
 describe("the directory's icon looks", () => {
   it("are measured from every icon as it is now", async () => {
-    const looks = ShippedIconLooksSchema.parse(
-      JSON.parse(
-        await fs.readFile(path.join(ICONS_DIR, SHIPPED_LOOKS_FILE), "utf8"),
-      ),
-    );
-    const icons = (await fs.readdir(ICONS_DIR)).filter((file) =>
-      /\.(?:png|svg)$/.test(file),
-    );
-    const stale: string[] = [];
-    for (const file of icons) {
-      const digest = createHash("sha256")
-        .update(await fs.readFile(path.join(ICONS_DIR, file)))
-        .digest("hex");
-      if (looks[file]?.digest !== digest) {
-        stale.push(file);
-      }
-    }
-    const gone = Object.keys(looks).filter((file) => !icons.includes(file));
-    expect({ gone, stale }).toEqual({ gone: [], stale: [] });
+    const stale = (await readIcons())
+      .filter(
+        ({ bytes, look }) =>
+          look?.digest !== createHash("sha256").update(bytes).digest("hex"),
+      )
+      .map(({ slug }) => slug);
+    expect(stale).toEqual([]);
   });
 
   it("have a cutout file for each cutout they name, and no other", async () => {
-    const looks = ShippedIconLooksSchema.parse(
-      JSON.parse(
-        await fs.readFile(path.join(ICONS_DIR, SHIPPED_LOOKS_FILE), "utf8"),
-      ),
-    );
-    const named = Object.entries(looks)
-      .filter(([, look]) => look.cutoutInk !== undefined)
-      .map(([file]) => file.replace(/\.(?:png|svg)$/, ".png"))
-      .toSorted();
-    const files = (
-      await fs.readdir(path.join(ICONS_DIR, SHIPPED_CUTOUTS_DIR))
-    ).toSorted();
+    const named = (await readIcons())
+      .filter(({ look }) => look?.cutoutInk !== undefined)
+      .map(({ slug }) => slug);
+    const files = [];
+    for (const slug of directorySlugs()) {
+      if (
+        (await fs.readdir(path.join(DIRECTORY_DIR, slug))).includes(CUTOUT_FILE)
+      ) {
+        files.push(slug);
+      }
+    }
     expect(files).toEqual(named);
   });
 });

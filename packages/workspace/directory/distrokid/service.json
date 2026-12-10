@@ -1,0 +1,19 @@
+{
+  "slug": "distrokid",
+  "name": "DistroKid",
+  "tagline": "Releases, stats, and earnings.",
+  "benefit": "check your releases and earnings",
+  "description": "DistroKid distributes music to streaming services: a signed-in artist has their releases, stream stats, and the DistroKid Bank with earnings by song and service and withdrawals. Reached on the web: the user signs in to distrokid.com in Instrument's browser.",
+  "domain": "distrokid.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://distrokid.com",
+  "signIn": "https://distrokid.com/signin",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "How much have I earned this month?",
+    "Which song earns the most?",
+    "What releases are live?"
+  ]
+}

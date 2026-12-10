@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "productboard-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "db7dc5b158342004033926a0372619e3e2441deea30c8b2ca6a0a97b496c9e9b",
+    "ink": {
+      "height": 0.656,
+      "light": 0.251,
+      "solidity": 0.683,
+      "width": 1,
+      "x": 0,
+      "y": 0.172
+    }
+  }
+}

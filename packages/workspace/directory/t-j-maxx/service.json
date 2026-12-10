@@ -1,0 +1,20 @@
+{
+  "slug": "t-j-maxx",
+  "name": "T.J. Maxx",
+  "tagline": "Orders, returns, and rewards.",
+  "benefit": "track your orders and check TJX Rewards",
+  "description": "T.J. Maxx's online store, part of the TJX family of sites. A signed-in person has their online orders, returns, wish list, and TJX Rewards account. Reached on the web: the user signs in to tjmaxx.tjx.com in Instrument's browser.",
+  "domain": "tjmaxx.tjx.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://tjmaxx.tjx.com",
+  "category": "shopping",
+  "aliases": ["tj maxx", "tjmaxx"],
+  "tier": "listed",
+  "rank": 52,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What can I still return?"
+  ]
+}

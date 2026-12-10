@@ -1,0 +1,16 @@
+{
+  "lead": "Public Storage",
+  "domain": "publicstorage.com",
+  "verdict": "added",
+  "slug": "public-storage",
+  "appStoreId": "1537135259",
+  "webSignIn": "https://www.publicstorage.com/lease/sign-elease",
+  "webCanDo": "Pay the storage bill, see rentals and reservations, manage the account.",
+  "evidence": [
+    "https://www.publicstorage.com/",
+    "https://www.publicstorage.com/simplified/bill-pay/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Gate access is app-only.",
+  "date": "2026-12-05"
+}

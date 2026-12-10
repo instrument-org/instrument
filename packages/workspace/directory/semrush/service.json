@@ -1,0 +1,33 @@
+{
+  "slug": "semrush",
+  "name": "Semrush",
+  "tagline": "Keyword, backlink, and traffic data.",
+  "benefit": "research keywords, backlinks and site traffic",
+  "description": "Keyword, backlink, traffic, and project data, read with your account's API units. Needs a Semrush One Starter or Pro+ plan, or SEO Classic Pro or Guru.",
+  "domain": "semrush.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a Semrush plan with API units."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Semrush MCP server",
+      "endpoint": "https://mcp.semrush.com/v2/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which keywords does my site rank for?",
+    "Which sites link to my site?",
+    "How does my site’s traffic compare with my competitors’?"
+  ],
+  "home": "https://www.semrush.com/projects/",
+  "signIn": "https://www.semrush.com/login/",
+  "docsUrl": "https://developer.semrush.com/api/v4/semrush-mcp/server-setup/"
+}

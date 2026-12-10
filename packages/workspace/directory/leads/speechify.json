@@ -1,0 +1,16 @@
+{
+  "lead": "Speechify",
+  "domain": "speechify.com",
+  "verdict": "added",
+  "slug": "speechify",
+  "appStoreId": "1209815023",
+  "webSignIn": "https://app.speechify.com/login",
+  "webCanDo": "'Go to app.speechify.com... Make sure you are signed in with the same email address as on the mobile app. After signing in, click on My Library.'",
+  "evidence": [
+    "https://speechify.com/blog/how-do-i-access-my-speechify-library-on-the-pc-desktop-and-laptop/",
+    "https://speechify.com/blog/how-can-i-import-my-files-to-speechify-on-a-computer/",
+    "https://app.speechify.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

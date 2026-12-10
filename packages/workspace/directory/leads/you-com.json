@@ -1,0 +1,11 @@
+{
+  "lead": "You.com",
+  "domain": "you.com",
+  "verdict": "excluded:business-only",
+  "webSignIn": null,
+  "webCanDo": "Home page now sells search and inference APIs and enterprise plans; no consumer assistant offered.",
+  "evidence": ["https://you.com"],
+  "evidenceKind": "fetched",
+  "note": "Fetched home page: 'Get API key', 'Enterprise-ready'. Revisit if a consumer chat returns.",
+  "date": "2026-12-05"
+}

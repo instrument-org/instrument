@@ -1,0 +1,51 @@
+{
+  "slug": "google-sheets",
+  "name": "Google Sheets",
+  "tagline": "Spreadsheets, tabs, and cells.",
+  "benefit": "read your spreadsheets and update cells",
+  "examples": [
+    "Summarize my most recent sheet",
+    "What sheets did I edit this week?"
+  ],
+  "description": "Google's spreadsheets. Reached through the Google Sheets API after you sign in with Google once Instrument's Google client clears review; until then the web app.",
+  "apiGuide": {
+    "endpoints": "- Finding a sheet by name or date is Drive's, not this API's: through the Google Drive app (`GET /files` with `q=mimeType = 'application/vnd.google-apps.spreadsheet'`) when it is set up, or from the link the user gives (`docs.google.com/spreadsheets/d/<id>/edit`: the part after `/d/` is the ID). Drive's `export` is also the cheapest way to read one whole, as text.\n- `GET /spreadsheets/{id}` with `--param 'fields=properties/title,sheets/properties(sheetId,title,gridProperties)'`: the title and each tab's name, ID and size. Without `fields` it is large, and with `includeGridData=true` it is every cell.\n- `GET /spreadsheets/{id}/values/{range}`: `{range, values: [[...]]}`, rows of cells. A range is A1 notation: `Budget!A1:D20`, `Budget!A:C`, `Budget` for the whole tab; a tab name with spaces is quoted and encoded (`%27Q3%20Budget%27!A1:D20`). Empty cells at the end of a row, and empty rows at the end, are left out. `valueRenderOption` is `FORMATTED_VALUE` (the default, as shown), `UNFORMATTED_VALUE` (numbers as numbers) or `FORMULA`.\n- `GET '/spreadsheets/{id}/values:batchGet?ranges=A!A1:B5&ranges=B!A1:B5'`: several ranges at once.\n- `PUT /spreadsheets/{id}/values/{range}` with `--param 'valueInputOption=USER_ENTERED'`, body `{\"values\": [[\"Item\", \"Cost\"], [\"Rent\", 1200], [\"Total\", \"=SUM(B2:B2)\"]]}`: writes over the range. `USER_ENTERED` reads each cell as if typed, so formulas, dates and numbers work; `RAW` keeps strings as they are. `valueInputOption` is required.\n- `POST /spreadsheets/{id}/values/{range}:append` with `valueInputOption=USER_ENTERED` and `insertDataOption=INSERT_ROWS`, body `{\"values\": [[...]]}`: adds rows under the table the range finds (`Tracker!A:D`), never over it.\n- `POST /spreadsheets/{id}/values/{range}:clear`: empties a range, leaving its formatting.\n- `POST /spreadsheets` with `{\"properties\": {\"title\": \"...\"}, \"sheets\": [{\"properties\": {\"title\": \"Data\"}}]}`: a new spreadsheet in the top of My Drive; answers `spreadsheetId` and `spreadsheetUrl`. Fill it with a values PUT.\n- `POST /spreadsheets/{id}:batchUpdate` with `{\"requests\": [...]}`: changes to the sheet itself, such as `{\"addSheet\": {\"properties\": {\"title\": \"...\"}}}`, `{\"deleteSheet\": {\"sheetId\": 0}}`, or freezing a header row with `{\"updateSheetProperties\": {\"properties\": {\"sheetId\": 0, \"gridProperties\": {\"frozenRowCount\": 1}}, \"fields\": \"gridProperties.frozenRowCount\"}}`.",
+    "conventions": "- Query options go in `--param`: `--param 'valueInputOption=USER_ENTERED'`. A parameter repeated in one request (`ranges`) goes in the path's own query string, the whole path quoted.\n- A range's `!` and `:` stay as they are in the path; a space is `%20` and a quote `%27`.\n- Formulas are the sheet's own, in English with commas (`=SUMIF(A:A,\"Rent\",B:B)`).\n- Errors answer `{\"error\": {\"code\", \"message\", \"status\"}}`. 400 `INVALID_ARGUMENT` with `Unable to parse range` is a tab name that does not match. 403 means the account can view but not edit; 429 `RESOURCE_EXHAUSTED` means wait a few seconds and retry once.\n- Writing over or clearing cells that hold data is the user's word, not yours: read the range first, and ask when it is not empty.",
+    "test": "/spreadsheets/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+  },
+  "domain": "sheets.google.com",
+  "home": "https://docs.google.com/spreadsheets/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Google sign-in",
+      "note": "Needs Instrument's own sign-in client, which is in review with the vendor; until then the user signs in on the web."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Google Sheets API",
+      "endpoint": "https://sheets.googleapis.com/v4",
+      "auth": "oauth-client",
+      "tokenExchange": "api",
+      "scope": "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets",
+      "authorizationParams": {
+        "access_type": "offline",
+        "prompt": "consent"
+      },
+      "authorizationEndpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+      "approval": {
+        "why": "Instrument's Google client is not verified by Google yet"
+      }
+    }
+  ],
+  "category": "data",
+  "family": "google",
+  "tier": "featured",
+  "rank": 1,
+  "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://docs.google.com/spreadsheets/",
+  "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://docs.google.com/spreadsheets/",
+  "accountHome": "https://docs.google.com/spreadsheets/?authuser={account}",
+  "accountHomeTakes": "email"
+}

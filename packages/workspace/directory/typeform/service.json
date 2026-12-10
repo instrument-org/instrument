@@ -1,0 +1,33 @@
+{
+  "slug": "typeform",
+  "name": "Typeform",
+  "tagline": "Forms, responses, and insights.",
+  "benefit": "check your forms and read responses",
+  "description": "Forms, responses, and insights.",
+  "domain": "typeform.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Typeform MCP server",
+      "endpoint": "https://api.typeform.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "data",
+  "tier": "listed",
+  "registryName": "com.typeform/typeform",
+  "home": "https://admin.typeform.com",
+  "rank": 15,
+  "examples": [
+    "How many responses did my forms get this week?",
+    "Summarize my latest responses",
+    "Which form gets the most responses?"
+  ]
+}

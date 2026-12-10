@@ -1,0 +1,11 @@
+{
+  "lead": "Meete - Meet New Friends",
+  "domain": "meeteapp.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Billing only: www.meeteapp.com is an 'official-website-recharge' coin top-up page.",
+  "evidence": ["https://www.meeteapp.com/"],
+  "evidenceKind": "fetched",
+  "note": "Not really dating: a paid live video-chat 'meet new friends' app; its web presence exists to buy coins. Borderline on the adult rule given the paid video-chat-with-strangers model; moot.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,25 @@
+{
+  "source": "logos",
+  "path": "intercom-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.811,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0
+    },
+    "digest": "0ab9dd3ae234b4fd8eb672077f5cf328b30a60ef88f8061bdd3454a29fb0998d",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.811,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0
+    }
+  }
+}

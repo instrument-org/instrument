@@ -1,0 +1,16 @@
+{
+  "lead": "Logseq",
+  "domain": "logseq.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app (DB version) + local HTTP API.",
+  "evidence": [
+    "https://github.com/logseq/docs/blob/master/db-version.md#mcp-server",
+    "https://github.com/logseq/logseq/blob/master/resources/electron-builder.yml"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Written from the vendor's docs and source; never connected from an installed copy. Only Logseq 2.0 database graphs have the server.",
+  "date": "2026-12-09",
+  "slug": "logseq",
+  "appStoreId": "1601013908"
+}

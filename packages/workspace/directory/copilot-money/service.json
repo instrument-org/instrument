@@ -1,0 +1,21 @@
+{
+  "slug": "copilot-money",
+  "name": "Copilot Money",
+  "tagline": "Budgets, accounts, and transactions.",
+  "benefit": "see your budgets and recurring charges",
+  "description": "Copilot's personal finance app: a signed-in person has linked accounts, budgets, transactions, recurring charges, and net worth. Reached on the web: the user signs in to copilot.money in Instrument's browser.",
+  "domain": "copilot.money",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.copilot.money",
+  "signIn": "https://app.copilot.money/login",
+  "category": "money",
+  "aliases": ["copilot"],
+  "tier": "listed",
+  "rank": 73,
+  "examples": [
+    "What did I spend last month?",
+    "Which subscriptions do I pay for?",
+    "What's my net worth?"
+  ]
+}

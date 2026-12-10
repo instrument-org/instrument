@@ -1,0 +1,16 @@
+{
+  "lead": "Texas Roadhouse Mobile",
+  "domain": "texasroadhouse.com",
+  "verdict": "added",
+  "slug": "texas-roadhouse",
+  "appStoreId": "1097534083",
+  "webSignIn": "https://www.texasroadhouse.com/account",
+  "webCanDo": "Help/FAQ pages answer the same security check; not confirmed from own pages",
+  "evidence": [
+    "https://www.texasroadhouse.com/account/signup",
+    "https://www.texasroadhouse.com/account"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Order history on the web only from third-party guides. Recheck: sign-in page behind a bot check (403, 'Security Check - Texas Roadhouse' captcha page).",
+  "date": "2026-12-05"
+}

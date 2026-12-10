@@ -1,0 +1,18 @@
+{
+  "lead": "Headway - Daily Micro Learning",
+  "domain": "makeheadway.com",
+  "verdict": "added",
+  "slug": "headway",
+  "appStoreId": "1457185832",
+  "webSignIn": "https://app.makeheadway.com/auth/log-in",
+  "webCanDo": "Can I use my mobile Headway subscription on the web? Yes, Headway is also available as a web app through our website.",
+  "evidence": [
+    "https://headway.zendesk.com/hc/en-us/articles/15302631011868-How-to-access-Headway-from-the-web",
+    "https://makeheadway.com/headway-app-features/",
+    "https://app.makeheadway.com/auth/log-in",
+    "https://makeheadway.com/faq/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Earlier support called the web version limited; least sure how much library state shows on web.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "skyscanner",
+  "name": "Skyscanner",
+  "tagline": "Price alerts, saved trips, and flights.",
+  "benefit": "check your price alerts and saved flights",
+  "description": "Skyscanner is a flight, hotel and car rental search site: a signed-in traveler has their price alerts and saved flights and hotels. Reached on the web: the user signs in to skyscanner.com in Instrument's browser.",
+  "domain": "skyscanner.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.skyscanner.com",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "Have any of my price alerts dropped?",
+    "Which flights have I saved?",
+    "What alerts do I have set?"
+  ]
+}

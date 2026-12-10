@@ -1,0 +1,14 @@
+{
+  "lead": "Second Phone Number - 2Number",
+  "domain": "2number.app",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1216135390",
+  "webSignIn": null,
+  "webCanDo": "None; 2number.app only points to the app download.",
+  "evidence": [
+    "https://2number.app/",
+    "https://apps.apple.com/us/app/id1216135390"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

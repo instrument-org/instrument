@@ -1,0 +1,18 @@
+{
+  "slug": "adobe-firefly",
+  "name": "Adobe Firefly",
+  "tagline": "AI image and video generation.",
+  "benefit": "find your recent images and videos",
+  "description": "Adobe Firefly has a generation history for the images and videos you’ve made in the web app.",
+  "domain": "firefly.adobe.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://firefly.adobe.com/",
+  "category": "design",
+  "tier": "listed",
+  "rank": 27,
+  "examples": [
+    "What images did I generate this week?",
+    "Find my latest video generation."
+  ]
+}

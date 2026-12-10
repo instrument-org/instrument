@@ -1,0 +1,15 @@
+{
+  "lead": "Agenda",
+  "domain": "agenda.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app: 127.0.0.1:16106/mcp.",
+  "evidence": [
+    "https://agenda.com/manual/en/automating-agenda/",
+    "https://itunes.apple.com/lookup?id=1287445660"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Written from the vendor's docs; endpoint, auth and the switch are documented, the bundle id from Apple's lookup. Never connected from an installed copy.",
+  "date": "2026-12-09",
+  "slug": "agenda"
+}

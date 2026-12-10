@@ -1,0 +1,32 @@
+{
+  "slug": "signnow",
+  "name": "SignNow",
+  "tagline": "Send documents for e-signature and track them.",
+  "benefit": "check your documents and their signing status",
+  "description": "Get documents signed faster without switching between tools.",
+  "domain": "signnow.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "SignNow MCP server",
+      "endpoint": "https://mcp-server.signnow.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.signnow.com",
+  "category": "notes",
+  "tier": "listed",
+  "rank": 228,
+  "examples": [
+    "What’s waiting on my signature?",
+    "Who still needs to sign my documents?",
+    "Which documents did I sign this month?"
+  ]
+}

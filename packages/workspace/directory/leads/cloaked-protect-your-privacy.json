@@ -1,0 +1,16 @@
+{
+  "lead": "Cloaked: Protect your privacy",
+  "domain": "cloaked.app",
+  "verdict": "held:password-manager",
+  "appStoreId": "1600487147",
+  "webSignIn": "https://my.cloaked.com",
+  "webCanDo": "Web dashboard manages aliases (identities with emails, phone numbers and passwords), data removal progress and subscription.",
+  "evidence": [
+    "https://help.cloaked.app/hc/en-us/articles/19561137701908-How-do-I-access-my-account",
+    "https://www.cloaked.com/downloads",
+    "https://chromewebstore.google.com/detail/cloaked-privacy-password/oppdbdefikkkihgbliidckokhgcmmiga"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Sells itself as Privacy & Password Manager; holds credentials, so it belongs with password managers.",
+  "date": "2026-12-05"
+}

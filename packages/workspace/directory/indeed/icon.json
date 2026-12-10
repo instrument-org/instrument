@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/indeed/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.259,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0
+    },
+    "digest": "58fb8e5d4bd3dc3fe22ad5b4515be9b0f79ed550ec741858a01aa7e6d06c1fab",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.259,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0
+    }
+  }
+}

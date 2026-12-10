@@ -1,0 +1,45 @@
+{
+  "slug": "shopify",
+  "name": "Shopify",
+  "tagline": "Storefronts and commerce data, GraphQL-first.",
+  "benefit": "look up your orders and update products",
+  "description": "Shopify is GraphQL-first: the Admin API for store management and the Storefront API for shopping experiences. Agents authenticate with per-store access tokens from a custom app.",
+  "domain": "shopify.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "Admin access token",
+      "note": "Per-store token from a custom app; sent via X-Shopify-Access-Token header."
+    },
+    {
+      "type": "api_key",
+      "label": "Storefront access token",
+      "note": "Public or private token for the Storefront API."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "graphql",
+      "name": "Admin API (GraphQL)",
+      "endpoint": "https://{store}.myshopify.com/admin/api/2025-04/graphql.json",
+      "auth": "api_key"
+    },
+    {
+      "format": "graphql",
+      "name": "Storefront API",
+      "endpoint": "https://{store}.myshopify.com/api/2025-04/graphql.json",
+      "auth": "api_key"
+    }
+  ],
+  "docsUrl": "https://shopify.dev",
+  "home": "https://admin.shopify.com",
+  "category": "stores",
+  "tier": "listed",
+  "rank": 24,
+  "examples": [
+    "How many orders came in today?",
+    "Which products are running low on stock?",
+    "What were my best sellers this week?"
+  ],
+  "signIn": "https://accounts.shopify.com/store-login"
+}

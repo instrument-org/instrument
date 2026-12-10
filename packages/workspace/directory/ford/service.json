@@ -1,0 +1,20 @@
+{
+  "slug": "ford",
+  "name": "Ford",
+  "tagline": "Vehicles, service, and ownership.",
+  "benefit": "look up your service history and open recalls",
+  "description": "Ford's owner account: the vehicles a person owns, service history, recalls, warranty, and FordPass-style owner details. Reached on the web: the user signs in to ford.com in Instrument's browser.",
+  "domain": "ford.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.ford.com",
+  "category": "cars",
+  "aliases": ["ford pass", "fordpass"],
+  "tier": "listed",
+  "rank": 15,
+  "examples": [
+    "What vehicles do I own?",
+    "When is my next service due?",
+    "Do I have any open recalls?"
+  ]
+}

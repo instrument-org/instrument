@@ -1,0 +1,21 @@
+{
+  "slug": "regions-bank",
+  "name": "Regions Bank",
+  "tagline": "Accounts, cards, and statements.",
+  "benefit": "check your balances and recent transactions",
+  "description": "Regions Bank's online banking: checking, savings, credit cards, loans, and statements. Reached on the web: the user signs in to regions.com in Instrument's browser.",
+  "domain": "regions.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://onlinebanking.regions.com",
+  "signIn": "https://login.regions.com/",
+  "category": "money",
+  "aliases": ["regions"],
+  "tier": "listed",
+  "rank": 26,
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "OurTime: Meet Singles Over 50",
+  "domain": "ourtime.com",
+  "verdict": "added",
+  "slug": "ourtime",
+  "appStoreId": "1009499048",
+  "webSignIn": "https://www.ourtime.com/",
+  "webCanDo": "Full dating on desktop: browse, message and block, view and edit profile.",
+  "evidence": [
+    "https://help.ourtime.com/hc/en-us/articles/6619234754715-How-do-I-Login-and-Logout",
+    "https://help.ourtime.com/hc/en-us/articles/6619463922971-How-do-I-view-my-own-profile",
+    "https://help.ourtime.com/hc/en-us/articles/18228573730971-Deleting-Messages-and-Unmatching"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Email and password; 'Keep me logged in' remembers the username only, the password is asked each time. ourtime.com is Cloudflare-blocked to fetches.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "gamechanger",
+  "name": "GameChanger",
+  "tagline": "Teams, schedules, and scores.",
+  "benefit": "check your team's schedule and scores",
+  "description": "Youth baseball and softball scorekeeping: team schedules, game scores, stats, and video for followed teams. Reached on the web: the user signs in to gc.com in Instrument's browser.",
+  "domain": "gc.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.gc.com",
+  "category": "life",
+  "aliases": ["gc", "game changer"],
+  "tier": "listed",
+  "rank": 23,
+  "examples": [
+    "When is my team's next game?",
+    "What was the score of the last game?",
+    "Which teams do I follow?"
+  ]
+}

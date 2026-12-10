@@ -1,0 +1,15 @@
+{
+  "lead": "ShortMax - Short Dramas & TV",
+  "domain": "shorttv.live",
+  "verdict": "held:no-web-sign-in-found",
+  "appStoreId": "6464002625",
+  "webSignIn": null,
+  "webCanDo": "Episodes play on shorttv.live without an account; no web sign-in found, and app purchases may not carry over.",
+  "evidence": [
+    "https://www.shorttv.live/",
+    "https://www.shorttv.live/privacy-policy.html"
+  ],
+  "evidenceKind": "fetched",
+  "note": "shortmax.app redirects to shorttv.live.",
+  "date": "2026-12-05"
+}

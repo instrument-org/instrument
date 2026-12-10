@@ -1,0 +1,11 @@
+{
+  "lead": "Beeper Desktop",
+  "domain": "beeper.com",
+  "verdict": "held:mcp-not-verified",
+  "webSignIn": null,
+  "webCanDo": "No web app. Beeper Desktop serves MCP at http://localhost:23373/v0/mcp while it runs, with OAuth or a token made in its settings; one server reaches WhatsApp, Signal, Telegram, iMessage and more (search, read, send, react).",
+  "evidence": ["https://developers.beeper.com/desktop-api/mcp/"],
+  "evidenceKind": "fetched",
+  "note": "Approved for adding on 2026-12-09 but left out: Beeper Desktop is not installed here, so the server's sign-in was never probed, and the directory has no tested shape for OAuth on a server an app serves (every mcp-app endpoint today is auth none). Settle by installing Beeper, probing localhost:23373/v0/mcp for its OAuth metadata, and connecting once. App Store 1,252 ratings (iOS).",
+  "date": "2026-12-09"
+}

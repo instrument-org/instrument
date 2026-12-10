@@ -1,0 +1,21 @@
+{
+  "slug": "bank-of-america",
+  "name": "Bank of America",
+  "tagline": "Accounts, statements, and bill pay.",
+  "benefit": "check your balances and find charges",
+  "description": "Bank of America's online banking: checking, savings, and credit card accounts, statements, transactions, and bill pay. Reached on the web: the user signs in to bankofamerica.com in Instrument's browser.",
+  "domain": "bankofamerica.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.bankofamerica.com",
+  "signIn": "https://secure.bankofamerica.com/login/sign-in/signOnV2Screen.go",
+  "category": "money",
+  "aliases": ["bofa", "boa"],
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "What's my balance?",
+    "What did I spend last month?",
+    "Which bills are due this week?"
+  ]
+}

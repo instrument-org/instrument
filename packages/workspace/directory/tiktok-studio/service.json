@@ -1,0 +1,18 @@
+{
+  "slug": "tiktok-studio",
+  "name": "TikTok Studio",
+  "tagline": "TikTok posts and creator analytics.",
+  "benefit": "see how your posts are doing",
+  "description": "TikTok Studio has your published posts and their performance, including views and engagement.",
+  "domain": "tiktok.com",
+  "interfaces": [],
+  "home": "https://www.tiktok.com/tiktokstudio",
+  "homePathOnly": true,
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 23,
+  "examples": [
+    "Which of my recent posts got the most views?",
+    "How did my latest post perform?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "source": "iconify-logos",
+  "path": "zapier-icon",
+  "version": "1.2.15",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "ba549fc040fb150d6adfe3e6e5711343998a8ffe9ca15985cf1d56e3f900c8f9",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.494,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

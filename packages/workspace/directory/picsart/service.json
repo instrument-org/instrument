@@ -1,0 +1,18 @@
+{
+  "slug": "picsart",
+  "name": "Picsart",
+  "tagline": "Photo and video editing projects.",
+  "benefit": "find your edits and saved projects",
+  "description": "Picsart has the photos, videos, and designs you’ve edited and saved to your account.",
+  "domain": "picsart.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://picsart.com/create",
+  "category": "design",
+  "tier": "listed",
+  "rank": 23,
+  "examples": [
+    "Which projects did I edit this week?",
+    "Find the collage I made last month."
+  ]
+}

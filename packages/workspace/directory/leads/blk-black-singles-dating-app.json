@@ -1,0 +1,14 @@
+{
+  "lead": "BLK: Black Singles Dating App",
+  "domain": "blk-app.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: blk-app.com is marketing; help covers app sign-in only.",
+  "evidence": [
+    "https://blk-app.com/",
+    "https://help.blk-app.com/hc/en-us/articles/5866675559451-Can-t-Login-My-App-Crashed",
+    "https://help.blk-app.com/hc/en-us/articles/5866640547867-How-to-logout"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

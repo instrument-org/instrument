@@ -1,0 +1,20 @@
+{
+  "slug": "doordash",
+  "name": "DoorDash",
+  "tagline": "Orders, addresses, and DashPass.",
+  "benefit": "check active orders and find past deliveries",
+  "description": "DoorDash's food and grocery delivery service: a signed-in person has their order history, active orders, saved addresses, and DashPass membership. Reached on the web: the user signs in to doordash.com in Instrument's browser.",
+  "domain": "doordash.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.doordash.com",
+  "category": "food",
+  "aliases": ["door dash"],
+  "tier": "listed",
+  "rank": 10,
+  "examples": [
+    "What did I order last time?",
+    "Where is my order?",
+    "When does my DashPass renew?"
+  ]
+}

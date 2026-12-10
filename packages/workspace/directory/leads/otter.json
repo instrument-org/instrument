@@ -1,0 +1,11 @@
+{
+  "lead": "Otter",
+  "domain": "otter.ai",
+  "verdict": "covered-by:otter",
+  "appStoreId": "1276437113",
+  "webSignIn": null,
+  "webCanDo": "Already in the seed (calendar).",
+  "evidence": [],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

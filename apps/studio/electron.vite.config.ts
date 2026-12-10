@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "electron-vite";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -20,6 +21,22 @@ import { projectIconFill } from "./scripts/project-icon-fill";
 import { contentSecurityPolicyMeta } from "./src/content-security-policy";
 
 const isAnalyzing = process.env.ANALYZE_BUILD === "true";
+
+// The app directory the main bundle imports and the icons electron-builder
+// ships, assembled from the workspace package's `directory/` as this build
+// sees it rather than as the last install left it. Run as its own process:
+// electron-vite bundles this config beside it, and the script finds the
+// folders from where it is.
+execFileSync(
+  process.execPath,
+  [
+    path.resolve(
+      import.meta.dirname,
+      "../../packages/workspace/scripts/assemble-directory.ts",
+    ),
+  ],
+  { stdio: ["ignore", "ignore", "inherit"] },
+);
 
 // electron-vite's dev watcher does two destructive things on a rebuild: a main
 // rebuild hard-kills the Electron child and starts a new one, and a preload

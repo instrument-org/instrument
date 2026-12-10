@@ -1,0 +1,16 @@
+{
+  "slug": "the-new-yorker",
+  "name": "The New Yorker",
+  "tagline": "Articles, saved stories, and subscription.",
+  "benefit": "find articles and summarize saved stories",
+  "description": "The New Yorker has its articles past the paywall, your saved stories, and your subscription details.",
+  "domain": "newyorker.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.newyorker.com/",
+  "category": "entertainment",
+  "aliases": ["new yorker"],
+  "tier": "listed",
+  "rank": 31,
+  "examples": ["What stories have I saved?", "When does my subscription renew?"]
+}

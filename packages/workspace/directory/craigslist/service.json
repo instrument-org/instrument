@@ -1,0 +1,20 @@
+{
+  "slug": "craigslist",
+  "name": "Craigslist",
+  "tagline": "Posts, favorites, and messages.",
+  "benefit": "check your posts and saved searches",
+  "description": "Craigslist is a classifieds site for items, housing, jobs, and services. A signed-in person has their own posts, favorites, and saved searches in their account. Reached on the web: the user signs in to craigslist.org in Instrument's browser.",
+  "domain": "craigslist.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://accounts.craigslist.org/login/home",
+  "signIn": "https://accounts.craigslist.org/login",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 20,
+  "examples": [
+    "Which of my posts are active?",
+    "What have I favorited?",
+    "What searches have I saved?"
+  ]
+}

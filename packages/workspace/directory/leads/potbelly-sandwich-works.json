@@ -1,0 +1,16 @@
+{
+  "lead": "Potbelly Sandwich Works",
+  "domain": "potbelly.com",
+  "verdict": "added",
+  "slug": "potbelly",
+  "appStoreId": "835528979",
+  "webSignIn": "https://order.potbelly.com/",
+  "webCanDo": "\"Join Potbelly Perks and get one free original sandwich after your first order*. Plus earn coins towards free food and more.\" (FAQ pages on www are 403)",
+  "evidence": [
+    "https://apps.apple.com/us/app/id835528979",
+    "https://order.potbelly.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Site is behind Cloudflare. Evidence is an App Store review describing logging in on the website from a laptop, plus order.potbelly.com existing. Weakest add here.",
+  "date": "2026-12-05"
+}

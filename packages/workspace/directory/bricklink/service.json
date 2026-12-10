@@ -1,0 +1,21 @@
+{
+  "slug": "bricklink",
+  "name": "BrickLink",
+  "tagline": "Orders, wanted lists, and stores.",
+  "benefit": "check your orders and wanted lists",
+  "description": "BrickLink is a marketplace for LEGO parts, sets, and minifigures, run by LEGO. A signed-in person has their orders as a buyer or seller, wanted lists, and store inventory. Reached on the web: the user signs in to bricklink.com in Instrument's browser.",
+  "domain": "bricklink.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.bricklink.com",
+  "signIn": "https://v2.bricklink.com/auth/sign-in",
+  "category": "shopping",
+  "aliases": ["lego marketplace"],
+  "tier": "listed",
+  "rank": 89,
+  "examples": [
+    "Which orders arrive this week?",
+    "What's on my wanted lists?",
+    "What have I bought this year?"
+  ]
+}

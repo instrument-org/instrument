@@ -1,0 +1,21 @@
+{
+  "slug": "context7",
+  "name": "Context7",
+  "tagline": "Current documentation for any library.",
+  "description": "Context7 fetches up-to-date code examples and documentation right into your LLM's context. No tab-switching, no hallucinated APIs that don't exist, no outdated code generation.",
+  "domain": "context7.com",
+  "home": "https://context7.com/",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Context7 MCP server",
+      "endpoint": "https://mcp.context7.com/mcp",
+      "auth": "none"
+    }
+  ],
+  "category": "developer",
+  "tier": "hidden",
+  "rank": 57,
+  "registryName": "io.github.upstash/context7"
+}

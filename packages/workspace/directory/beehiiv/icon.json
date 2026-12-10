@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://beehiiv-marketing-images.s3.amazonaws.com/Redesign2023/favicon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "ce79e0f035bf4e685977d2898b538a78aa96dcd6e3fa5ada197aca72f40d40c5",
+    "ink": {
+      "height": 1,
+      "light": 0.348,
+      "solidity": 0.798,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

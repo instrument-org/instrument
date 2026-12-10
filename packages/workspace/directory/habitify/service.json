@@ -1,0 +1,33 @@
+{
+  "slug": "habitify",
+  "name": "Habitify",
+  "tagline": "Habits and streaks.",
+  "benefit": "check your habits and mark them done",
+  "description": "List your habits and streaks, log values, and mark habits done or skipped.",
+  "domain": "habitify.me",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs Habitify Pro."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Habitify MCP server",
+      "endpoint": "https://mcp.habitify.me/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "life",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "Which habits are left today?",
+    "Which habits did I keep up this week?",
+    "Which of my streaks is longest?"
+  ],
+  "home": "https://app.habitify.me",
+  "docsUrl": "https://api-docs.habitify.me/mcp/others/"
+}

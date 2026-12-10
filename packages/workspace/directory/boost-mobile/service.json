@@ -1,0 +1,19 @@
+{
+  "slug": "boost-mobile",
+  "name": "Boost Mobile",
+  "tagline": "Bills, lines, and payments.",
+  "benefit": "check your bill and pay it",
+  "description": "Boost Mobile's wireless account: dashboard, bills and payments, lines and add-ons, and settings. Reached on the web: the user signs in to boostmobile.com in Instrument's browser.",
+  "domain": "boostmobile.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.boostmobile.com",
+  "signIn": "https://www.boostmobile.com/shop/customer/account/login/",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "How much is my bill?",
+    "When is my payment due?",
+    "Which lines are on my account?"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "citi",
+  "name": "Citi",
+  "tagline": "Accounts, cards, and statements.",
+  "benefit": "read your statements and check card rewards",
+  "description": "Citi's online banking: checking and savings accounts, credit cards, statements, and rewards. Reached on the web: the user signs in to citi.com in Instrument's browser.",
+  "domain": "citi.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.citi.com",
+  "category": "money",
+  "aliases": ["citibank"],
+  "tier": "listed",
+  "rank": 14,
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

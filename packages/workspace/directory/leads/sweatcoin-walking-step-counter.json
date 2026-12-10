@@ -1,0 +1,16 @@
+{
+  "lead": "Sweatcoin Walking Step Counter",
+  "domain": "sweatco.in",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "971023427",
+  "webSignIn": null,
+  "webCanDo": "Nothing: no web account; help says sign-in is in the app with Apple, Google or phone number.",
+  "evidence": [
+    "https://help.sweatco.in/hc/en-us/articles/53700181575697-How-do-I-sign-up-or-log-in-Apple-Google-or-phone-number",
+    "https://sweatco.in/",
+    "https://apps.apple.com/us/app/id971023427"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Export is by emailing privacy@sweatco.in. The related Sweat Wallet crypto token has browser-extension wallets, not a Sweatcoin account way in.",
+  "date": "2026-12-05"
+}

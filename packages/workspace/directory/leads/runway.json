@@ -1,0 +1,11 @@
+{
+  "lead": "Runway",
+  "domain": "app.runwayml.com",
+  "verdict": "covered-by:runway",
+  "appStoreId": "1665024375",
+  "webSignIn": null,
+  "webCanDo": "Already in the seed (design).",
+  "evidence": [],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

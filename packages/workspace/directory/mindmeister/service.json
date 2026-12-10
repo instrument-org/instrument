@@ -1,0 +1,36 @@
+{
+  "slug": "mindmeister",
+  "name": "MindMeister",
+  "tagline": "Mind maps for brainstorming and planning.",
+  "benefit": "read your mind maps and build new ones",
+  "description": "Read, search, and summarize your mind maps, and create, expand, and reorganize them.",
+  "domain": "mindmeister.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "MindMeister sign-in",
+      "note": "Signs in on MindMeister's own site in Instrument's browser. MindMeister's MCP sign-in takes only apps Meister has issued a client, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "MindMeister MCP server",
+      "endpoint": "https://mcp.mindmeister.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Meister takes no client registration, and the client it publishes accepts only Claude's callback"
+      }
+    }
+  ],
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Summarize my latest mind map",
+    "Which action items are in my brainstorming maps?",
+    "Which of my maps mention the launch?"
+  ],
+  "home": "https://www.mindmeister.com/app/maps",
+  "registryName": "com.mindmeister/mcp",
+  "docsUrl": "https://support.mindmeister.com/hc/en-us/articles/35527359488018-Connect-MindMeister-to-Claude-via-the-MindMeister-MCP-server"
+}

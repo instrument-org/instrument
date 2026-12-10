@@ -1,0 +1,20 @@
+{
+  "slug": "autotrader",
+  "name": "Autotrader",
+  "tagline": "Saved cars, searches, and alerts.",
+  "benefit": "check your saved cars and price alerts",
+  "description": "Autotrader is a marketplace for new and used cars. A signed-in person has saved vehicles, saved searches, and price alerts. Reached on the web: the user signs in to autotrader.com in Instrument's browser.",
+  "domain": "autotrader.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.autotrader.com",
+  "category": "cars",
+  "aliases": ["auto trader"],
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "Which cars have I saved?",
+    "What searches have I saved?",
+    "Which saved cars changed price?"
+  ]
+}

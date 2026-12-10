@@ -1,0 +1,17 @@
+{
+  "lead": "Disney Cruise Line Navigator",
+  "domain": "disneycruise.disney.go.com",
+  "verdict": "added",
+  "slug": "disney-cruise-line",
+  "appStoreId": "671153791",
+  "webSignIn": "https://disneycruise.disney.go.com/my-disney-cruise/my-reservations/",
+  "webCanDo": "My Reservations: cruise details, online check-in, port arrival time, onboard account setup.",
+  "evidence": [
+    "https://plandisney.disney.go.com/question/check-disney-cruise-609253/",
+    "https://disneycruiselineblog.com/2024/06/a-step-by-step-guide-to-completing-disney-cruise-lines-online-check-in-process/",
+    "https://disneycruise.disney.go.com/my-disney-cruise/my-reservations/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Same Disney account as walt-disney-world but a separate site; own row on its subdomain.",
+  "date": "2026-12-05"
+}

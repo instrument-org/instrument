@@ -1,0 +1,11 @@
+{
+  "lead": "Marathon Rewards",
+  "domain": "marathonrewards.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "6443502704",
+  "webSignIn": "https://www.marathonrewards.com/",
+  "webCanDo": "Site lists offers and has Sign In, but rewards are earned and redeemed in the app.",
+  "evidence": ["https://www.marathonrewards.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

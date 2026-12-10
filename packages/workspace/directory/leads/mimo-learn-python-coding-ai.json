@@ -1,0 +1,12 @@
+{
+  "lead": "Mimo: Learn Python Coding & AI",
+  "domain": "mimo.org",
+  "verdict": "added",
+  "slug": "mimo",
+  "appStoreId": "1133960732",
+  "webSignIn": "https://mimo.org/web/login",
+  "webCanDo": "Coding courses and career paths in the browser, progress.",
+  "evidence": ["https://mimo.org/", "https://mimo.org/web/login"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

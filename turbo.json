@@ -109,9 +109,12 @@
         "vitest.smoke.config.ts"
       ]
     },
-    "transit": { "dependsOn": ["^transit"] },
+    "transit": { "dependsOn": ["^transit", "directory:assemble"] },
+    "directory:assemble": { "cache": false },
     "check:unused": { "dependsOn": ["transit"] },
-    "//#check:unused": {},
+    "//#check:unused": {
+      "dependsOn": ["@instrument-org/workspace#directory:assemble"]
+    },
     "//#check:electron-node-version": {
       "inputs": [
         ".node-version",

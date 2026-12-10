@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/tavily/color.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "MIT",
+  "look": {
+    "digest": "05b8aa1490d7fafa29aa4f125d150fcb079aac449e4be6f7fcf5bc33db3155aa",
+    "ink": {
+      "height": 1,
+      "light": 0.851,
+      "solidity": 0.307,
+      "width": 0.984,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

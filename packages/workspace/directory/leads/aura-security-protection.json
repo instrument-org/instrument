@@ -1,0 +1,17 @@
+{
+  "lead": "Aura: Security & Protection",
+  "domain": "aura.com",
+  "verdict": "added",
+  "slug": "aura",
+  "appStoreId": "1547735089",
+  "webSignIn": "https://my.aura.com/sign-in",
+  "webCanDo": "'Monitor your identity watchlist and other credit-related alerts on the Aura web or mobile app.'",
+  "evidence": [
+    "https://help.aura.com/s/article/access-my-account",
+    "https://help.aura.com/s/article/troubleshooting-login-issues",
+    "https://my.aura.com/sign-in",
+    "https://www.aura.com/identity-theft-protection"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

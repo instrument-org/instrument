@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "microsoft-teams.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "8006ff6a5055086aa60bb270ae8ee7c4fac1bc30cc0ea6198b6ac8eee221420a",
+    "ink": {
+      "height": 1,
+      "light": 0.569,
+      "solidity": 0.695,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0
+    }
+  }
+}

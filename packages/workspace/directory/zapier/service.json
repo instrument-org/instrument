@@ -1,0 +1,29 @@
+{
+  "slug": "zapier",
+  "name": "Zapier",
+  "tagline": "Thousands of app actions through one server.",
+  "benefit": "run your Zaps and check what they did",
+  "description": "Thousands of app actions through one server.",
+  "domain": "zapier.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API key",
+      "note": "A key from the service's dashboard, sent as a Bearer header."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Zapier MCP server",
+      "endpoint": "https://mcp.zapier.com/api/mcp/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://zapier.com/app",
+  "category": "automation",
+  "tier": "listed",
+  "rank": 27,
+  "registryName": "com.zapier/mcp",
+  "examples": ["What actions do I have set up?"]
+}

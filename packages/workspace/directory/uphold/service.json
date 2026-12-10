@@ -1,0 +1,19 @@
+{
+  "slug": "uphold",
+  "name": "Uphold",
+  "tagline": "Crypto, balances, and transactions.",
+  "benefit": "check your balances and recent trades",
+  "description": "Uphold is a crypto and multi-asset trading platform: a signed-in person has their balances, portfolio, trades, and transaction history in the web wallet. Reached on the web: the user signs in to wallet.uphold.com in Instrument's browser.",
+  "domain": "uphold.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://wallet.uphold.com",
+  "signIn": "https://wallet.uphold.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What is my portfolio worth today?",
+    "What did I buy last month?",
+    "Which transactions came in this week?"
+  ]
+}

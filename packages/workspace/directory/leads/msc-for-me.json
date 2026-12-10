@@ -1,0 +1,17 @@
+{
+  "lead": "MSC for Me",
+  "domain": "msccruisesusa.com",
+  "verdict": "added",
+  "slug": "msc-cruises",
+  "appStoreId": "1221939391",
+  "webSignIn": "https://www.msccruisesusa.com/my-msc/azure-pages/azure-login",
+  "webCanDo": "my-area-with-booking and msccruises.co.uk MY MSC page return the same 401",
+  "evidence": [
+    "https://www.msccruisesusa.com/my-area-with-booking",
+    "https://www.msccruises.co.uk/new-my-msc-area",
+    "https://www.msccruisesusa.com/my-msc/azure-pages/azure-login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Lead domain msccruises.com; the US site is msccruisesusa.com, which the row uses. Recheck: sign-in page behind a bot check (401 'Unauthorized ... error code 0.ee3dd717...' (Akamai-style edge block)).",
+  "date": "2026-12-05"
+}

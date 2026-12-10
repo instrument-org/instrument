@@ -1,0 +1,28 @@
+{
+  "slug": "apple-messages",
+  "name": "Apple Messages",
+  "tagline": "Send texts and search past conversations.",
+  "benefit": "search your conversations and send texts",
+  "description": "The Mac's own Messages app: sends iMessages from this Mac and texts through your iPhone, and searches your past conversations once you let Instrument into the Messages folder.",
+  "domain": "apple.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mac-app",
+      "name": "Messages",
+      "bundleId": "com.apple.MobileSMS",
+      "limits": "Sending works once the person connects Messages. Reading past messages reads Messages' own history, ~/Library/Messages/chat.db, which macOS protects. On macOS 27.3 or later the person lets Instrument into that folder alone: in System Settings, Privacy & Security, Files & Folders, Instrument, they press + and pick ~/Library/Messages, and macOS asks for their password. Before 27.3 the only way is Full Disk Access for Instrument, which opens every file to it. Tell the user which applies before trying anything else, and let them decide; never reach for Full Disk Access on your own."
+    }
+  ],
+  "macBundleIds": ["com.apple.MobileSMS"],
+  "category": "mail",
+  "aliases": ["imessage", "text messages", "sms"],
+  "family": "apple",
+  "tier": "listed",
+  "rank": 45,
+  "examples": [
+    "Which links did my brother send me this month?",
+    "Who texted me today that I haven’t answered?",
+    "What songs have people sent me lately?"
+  ]
+}

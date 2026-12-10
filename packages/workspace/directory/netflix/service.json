@@ -1,0 +1,20 @@
+{
+  "slug": "netflix",
+  "name": "Netflix",
+  "tagline": "My List, viewing history, and plan.",
+  "benefit": "check My List and your viewing history",
+  "description": "Netflix's streaming service: a My List queue, viewing history, profiles, and plan and billing details. Reached on the web: the user signs in to netflix.com in Instrument's browser.",
+  "domain": "netflix.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.netflix.com/browse",
+  "signIn": "https://www.netflix.com/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "What's on my list?",
+    "What have I watched lately?",
+    "When does my subscription renew?"
+  ]
+}

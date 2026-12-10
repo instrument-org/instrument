@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/lucid/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.547,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0
+    },
+    "digest": "d71342e5f85e52e69f5ce9967b3d9bd97588fb9e39876003d42262abaa450af6",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.547,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0
+    }
+  }
+}

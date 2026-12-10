@@ -1,0 +1,21 @@
+{
+  "slug": "subway",
+  "name": "Subway",
+  "tagline": "Orders, Sub Club points, and rewards.",
+  "benefit": "check your Sub Club points and past orders",
+  "description": "Subway is a sandwich restaurant chain with online ordering and the Sub Club rewards program. A signed-in person has past orders, saved favorites, and rewards. Reached on the web: the user signs in to subway.com in Instrument's browser.",
+  "domain": "subway.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.subway.com",
+  "signIn": "https://www.subway.com/en-us/sign-in",
+  "category": "food",
+  "aliases": ["sub club"],
+  "tier": "listed",
+  "rank": 29,
+  "examples": [
+    "What did I order last time?",
+    "How many Sub Club points do I have?",
+    "What rewards can I use?"
+  ]
+}

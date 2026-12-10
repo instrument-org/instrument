@@ -1,0 +1,18 @@
+{
+  "lead": "Pregnancy Tracker App - WTE",
+  "domain": "whattoexpect.com",
+  "verdict": "added",
+  "slug": "what-to-expect",
+  "appStoreId": "289560144",
+  "webSignIn": "https://www.whattoexpect.com/login/?signupJourney=pregnancy",
+  "webCanDo": "Community groups (birth month groups, posts), baby registry with My Registries and checklist, and account.",
+  "evidence": [
+    "https://www.whattoexpect.com/",
+    "https://www.whattoexpect.com/account/",
+    "https://registry.whattoexpect.com/baby-registry/dashboard",
+    "https://apps.apple.com/us/app/id289560144"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Week-by-week pregnancy tracking itself is pushed to the app; the web account is community and registry. Not a health portal. Features read from the site's navigation, no help page found.",
+  "date": "2026-12-05"
+}

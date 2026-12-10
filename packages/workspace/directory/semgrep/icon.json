@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://semgrep.dev/build/assets/favicon-CIx-xpG_.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "ffc87cfa5cc45caac753e657c9920c9c7577be734d696134453c0dfb4e9d6a46",
+    "ink": {
+      "height": 0.406,
+      "light": 1,
+      "solidity": 0.594,
+      "width": 1,
+      "x": 0,
+      "y": 0.297
+    }
+  }
+}

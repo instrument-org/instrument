@@ -1,0 +1,18 @@
+{
+  "lead": "My Drama - Stream Short Dramas",
+  "domain": "my-drama.com",
+  "verdict": "added",
+  "slug": "my-drama",
+  "appStoreId": "6498713494",
+  "webSignIn": "https://my-drama.com/",
+  "webCanDo": "What are the benefits of my web subscription? ... Unlimited access to all series on the platform - watch without restrictions.",
+  "evidence": [
+    "https://intercom.help/mydrama_helpcenter/en/articles/14635515-how-to-log-into-my-account-in-my-drama-mobile-app",
+    "https://intercom.help/mydrama_helpcenter/en/articles/14635287-why-is-my-series-locked",
+    "https://my-drama.com/",
+    "https://my-drama.com/faq"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Phone-first vertical video; web works but signed-in data is mostly subscription and watch progress.",
+  "date": "2026-12-05"
+}

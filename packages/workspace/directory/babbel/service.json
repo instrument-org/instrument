@@ -1,0 +1,15 @@
+{
+  "slug": "babbel",
+  "name": "Babbel",
+  "tagline": "Courses, lessons, and progress.",
+  "benefit": "check your progress and pick your next lesson",
+  "description": "Babbel has your language courses, completed lessons, and words to review.",
+  "domain": "babbel.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.babbel.com/",
+  "category": "life",
+  "tier": "listed",
+  "rank": 37,
+  "examples": ["Which lesson am I on?", "How many words do I have to review?"]
+}

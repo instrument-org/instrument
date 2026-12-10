@@ -1,0 +1,19 @@
+{
+  "slug": "the-dyrt",
+  "name": "The Dyrt",
+  "tagline": "Campgrounds, trips, and reviews.",
+  "benefit": "find your saved campgrounds and trip plans",
+  "description": "The Dyrt is a camping guide: a signed-in person has saved campgrounds, their reviews, RV trip plans, and their PRO membership. Reached on the web: the user signs in to thedyrt.com in Instrument's browser.",
+  "domain": "thedyrt.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://thedyrt.com",
+  "signIn": "https://thedyrt.com/signin",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "Which campgrounds have I saved?",
+    "What trips have I planned?",
+    "When does my PRO membership renew?"
+  ]
+}

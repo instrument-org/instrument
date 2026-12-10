@@ -1,0 +1,32 @@
+{
+  "slug": "vanta",
+  "name": "Vanta",
+  "tagline": "Compliance controls, tests, and evidence.",
+  "benefit": "check your compliance tests and evidence",
+  "description": "Vanta's MCP server reads the controls a framework asks for, the tests that check them, and the evidence collected against each one.",
+  "domain": "vanta.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Vanta MCP server",
+      "endpoint": "https://mcp.vanta.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.vanta.com",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 231,
+  "examples": [
+    "Which controls are failing right now?",
+    "What evidence is missing for my next audit?",
+    "Which tests started failing this week?"
+  ]
+}

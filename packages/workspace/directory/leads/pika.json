@@ -1,0 +1,12 @@
+{
+  "lead": "Pika",
+  "domain": "pika.art",
+  "verdict": "added",
+  "slug": "pika",
+  "appStoreId": "6680155400",
+  "webSignIn": "https://pika.art/login",
+  "webCanDo": "Library of generated videos, images and audio with projects and favorites, credits and subscription.",
+  "evidence": ["https://pika.art/faq", "https://pika.art/support"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

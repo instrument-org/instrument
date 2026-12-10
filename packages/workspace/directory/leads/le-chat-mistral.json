@@ -1,0 +1,15 @@
+{
+  "lead": "Le Chat (Mistral)",
+  "domain": "chat.mistral.ai",
+  "verdict": "added",
+  "slug": "mistral-vibe",
+  "webSignIn": "https://chat.mistral.ai",
+  "webCanDo": "Past conversations, libraries of uploaded documents, projects, plan; Le Chat was renamed Vibe in May 2026, same URL and login.",
+  "evidence": [
+    "https://help.mistral.ai/en/articles/682992-le-chat-is-now-vibe",
+    "https://en.wikipedia.org/wiki/Le_Chat_(AI)"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Renamed: Mistral's help center says 'Le Chat has become Vibe'. Row named Mistral Vibe with le chat alias. Libraries/projects from docs.mistral.ai/vibe/work via search snippet. chat.mistral.ai blocks curl (403), so sign-in page itself not seen.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "Pixelcut",
+  "domain": "pixelcut.ai",
+  "verdict": "held:needs-evidence",
+  "appStoreId": "1534785237",
+  "webSignIn": null,
+  "webCanDo": "Log in and sign up on home page; saved designs not confirmed.",
+  "evidence": [
+    "https://www.pixelcut.ai",
+    "https://a16z.com/100-gen-ai-apps-5/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Graphics & Design #6, a16z web list.",
+  "date": "2026-12-05"
+}

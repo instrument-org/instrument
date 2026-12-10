@@ -1,0 +1,20 @@
+{
+  "slug": "costco",
+  "name": "Costco",
+  "tagline": "Orders, receipts, and your membership.",
+  "benefit": "track online orders and find receipts",
+  "description": "Costco's online store and membership account: online orders, warehouse receipts, and renewal. Reached on the web: the user signs in to costco.com in Instrument's browser.",
+  "domain": "costco.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.costco.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 14,
+  "examples": [
+    "When does my order arrive?",
+    "What did I spend at Costco this year?",
+    "When does my membership renew?"
+  ],
+  "signIn": "https://www.costco.com/LogonForm"
+}

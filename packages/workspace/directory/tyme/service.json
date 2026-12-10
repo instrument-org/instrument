@@ -1,0 +1,54 @@
+{
+  "slug": "tyme",
+  "name": "Tyme",
+  "tagline": "Tracked time, projects and timers in Tyme.",
+  "benefit": "track your time and see where it went",
+  "examples": [
+    "How many hours did I track this week?",
+    "Start a timer for the Acme project",
+    "What did I work on yesterday?"
+  ],
+  "description": "Tyme on this Mac, worked through the server that comes with the app: timers, projects, tasks, time entries and reports.",
+  "domain": "tyme-app.com",
+  "authMethods": [
+    {
+      "type": "app_key",
+      "label": "Tyme on this computer",
+      "note": "No sign-in: the Tyme app has the time entries, and its own server works in them with a token Tyme shows in its settings."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Tyme MCP server",
+      "bundleId": "com.tyme-app.Tyme3-macOS",
+      "program": "Contents/MacOS/tyme-mcp",
+      "teamId": "HR22V4547K",
+      "auth": "env:TYME_MCP_TOKEN",
+      "keyName": "token",
+      "limits": "Needs a Tyme license or free trial: without one the server answers “No License”. It opens Tyme when Tyme isn’t running.",
+      "steps": [
+        {
+          "text": "Install Tyme.",
+          "check": {
+            "app": "com.tyme-app.Tyme3-macOS"
+          },
+          "action": {
+            "open": "https://www.tyme-app.com/en/download/"
+          },
+          "label": "Get Tyme"
+        },
+        {
+          "text": "Turn on Activate MCP Server in Tyme’s Settings › AI & MCP, and copy the token shown there.",
+          "action": {
+            "openApp": "com.tyme-app.Tyme3-macOS"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.tyme-app.Tyme3-macOS"],
+  "docsUrl": "https://www.tyme-app.com/en/mcp-setup/",
+  "category": "tasks",
+  "tier": "listed"
+}

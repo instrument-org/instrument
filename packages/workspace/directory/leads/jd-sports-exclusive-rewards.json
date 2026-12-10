@@ -1,0 +1,17 @@
+{
+  "lead": "JD Sports: Exclusive rewards",
+  "domain": "jdsports.com",
+  "verdict": "added",
+  "slug": "jd-sports",
+  "appStoreId": "1477500619",
+  "webSignIn": "https://account.jdsports.com/login",
+  "webCanDo": "Help FAQ pages 403 or JS-only; jdsports.com/help/faq/status shell shows only 'Join STATUS Get Points'",
+  "evidence": [
+    "https://www.jdsports.com/status-terms",
+    "https://www.jdsports.com/status",
+    "https://account.jdsports.com/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (First fetch 403 Akamai 'Your Access Has Been Denied'; with full headers 200 but a 'Loading...' JS shell with no form).",
+  "date": "2026-12-05"
+}

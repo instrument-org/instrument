@@ -1,0 +1,17 @@
+{
+  "lead": "Bolt",
+  "domain": "bolt.new",
+  "verdict": "added",
+  "slug": "bolt",
+  "webSignIn": "https://bolt.new/login",
+  "webCanDo": "'When you're logged in to Bolt, you can access your project list from the homepage or from inside an existing project.'",
+  "evidence": [
+    "https://support.bolt.new/",
+    "https://support.bolt.new/account-and-subscription/billing",
+    "https://bolt.new/login",
+    "https://support.bolt.new/managing-projects/projects-files.md"
+  ],
+  "evidenceKind": "fetched",
+  "note": "bolt.new/login answers 200. Not the ride app Bolt (bolt.eu) in the charts.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "TuneIn Radio: Music & Sports",
+  "domain": "tunein.com",
+  "verdict": "added",
+  "slug": "tunein",
+  "appStoreId": "319295332",
+  "webSignIn": "https://tunein.com/login/",
+  "webCanDo": "'Your Favorites page shows all of the stations, shows, and podcasts you have favorited'; log in required; reorder, remove and sort into folders.",
+  "evidence": [
+    "https://tunein.com/login/?redirect=%2Faccount%2Fnewiframe%2Fsignup2%2F",
+    "https://en.wikipedia.org/wiki/TuneIn",
+    "https://tunein.com/login/",
+    "https://help.tunein.com/support/solutions/articles/151000172094-favorites-page"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

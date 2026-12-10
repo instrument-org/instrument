@@ -1,0 +1,19 @@
+{
+  "slug": "partiful",
+  "name": "Partiful",
+  "tagline": "Events, RSVPs, and guest lists.",
+  "benefit": "check your events and RSVPs",
+  "description": "Event invitation site: events a person hosts or is invited to, RSVPs, and guest lists. Reached on the web: the user signs in to partiful.com in Instrument's browser.",
+  "domain": "partiful.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://partiful.com",
+  "category": "life",
+  "tier": "listed",
+  "rank": 16,
+  "examples": [
+    "What events do I have coming up?",
+    "Who has RSVPed to my next event?",
+    "Which invites haven't I answered?"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "Simply Piano: Learn Piano Fast",
+  "domain": "hellosimply.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1019442026",
+  "webSignIn": null,
+  "webCanDo": "Nothing: help says Simply Piano runs on phones and tablets and there is no desktop version; the web only sells subscriptions (join-piano.hellosimply.com).",
+  "evidence": [
+    "https://piano-help.hellosimply.com/en/articles/6719540-can-i-use-simply-on-more-than-one-device",
+    "https://www.hellosimply.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "App Store marks it not runnable on Macs. Simply Guitar, Sing and Draw share the account and the same answer.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,28 @@
+{
+  "slug": "replicate",
+  "name": "Replicate",
+  "tagline": "Run published models and collect the output.",
+  "benefit": "find a model and run it",
+  "description": "Replicate runs open models on demand; its MCP server searches them, starts a prediction, and returns what came back.",
+  "domain": "replicate.com",
+  "home": "https://replicate.com/dashboard",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Replicate MCP server",
+      "endpoint": "https://mcp.replicate.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["What have I run lately?"]
+}

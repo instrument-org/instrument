@@ -1,0 +1,17 @@
+{
+  "lead": "Kimi",
+  "domain": "kimi.com",
+  "verdict": "added",
+  "slug": "kimi",
+  "appStoreId": "6474233312",
+  "webSignIn": "https://www.kimi.com/login",
+  "webCanDo": "Chat history synced across devices, agent tasks, docs/sheets and slides it made, Memory Space, membership and credits.",
+  "evidence": [
+    "https://www.kimi.com/en/help",
+    "https://en.wikipedia.org/wiki/Kimi_(chatbot)",
+    "https://biegao.ai/kimi-web-login-chat-history/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help center categories fetched (Getting Started, Docs & Sheets, PPT, Membership); history sync from third-party guide. kimi.ai also official.",
+  "date": "2026-12-05"
+}

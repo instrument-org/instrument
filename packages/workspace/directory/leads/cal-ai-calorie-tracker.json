@@ -1,0 +1,16 @@
+{
+  "lead": "Cal AI - Calorie Tracker",
+  "domain": "calai.app",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "6480417616",
+  "webSignIn": "https://www.calai.app/login",
+  "webCanDo": "Only subscription management; the site's links are login, manage-subscription, FAQ and blog.",
+  "evidence": [
+    "https://www.calai.app/login",
+    "https://www.calai.app/faq",
+    "https://apps.apple.com/us/app/id6480417616"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Export is an in-app PDF report (FAQ).",
+  "date": "2026-12-05"
+}

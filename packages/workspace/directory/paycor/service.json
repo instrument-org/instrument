@@ -1,0 +1,20 @@
+{
+  "slug": "paycor",
+  "name": "Paycor",
+  "tagline": "Pay stubs, time off, and schedules.",
+  "benefit": "look up your pay stubs and time off balance",
+  "description": "Paycor is payroll and HR software used through an employer. A signed-in employee has pay stubs, time off balances, schedules, and tax forms. Reached on the web: the user signs in to paycor.com in Instrument's browser.",
+  "domain": "paycor.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://hcm.paycor.com",
+  "signIn": "https://hcm.paycor.com/authentication/signin",
+  "category": "money",
+  "tier": "listed",
+  "rank": 88,
+  "examples": [
+    "When is my next payday?",
+    "How much time off do I have?",
+    "What was on my last pay stub?"
+  ]
+}

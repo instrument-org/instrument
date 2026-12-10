@@ -1,0 +1,36 @@
+{
+  "slug": "meistertask",
+  "name": "MeisterTask",
+  "tagline": "Task boards, projects, and notes.",
+  "benefit": "find your tasks and update your projects",
+  "description": "Find and update tasks across projects, create projects from a brief, and read and write Notes.",
+  "domain": "meistertask.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "MeisterTask sign-in",
+      "note": "Signs in on MeisterTask's own site in Instrument's browser. MeisterTask's MCP sign-in takes only apps Meister has issued a client, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "MeisterTask MCP server",
+      "endpoint": "https://mcp.meistertask.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Meister takes no client registration, and the client it publishes accepts only Claude's callback"
+      }
+    }
+  ],
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "What’s assigned to me across my projects?",
+    "Which tasks are due this week?",
+    "Summarize the open work in my projects"
+  ],
+  "home": "https://www.meistertask.com/app",
+  "registryName": "com.meistertask/mcp",
+  "docsUrl": "https://support.meistertask.com/hc/en-us/articles/35486711538322-Connect-MeisterTask-to-Claude-via-the-MeisterTask-MCP-server"
+}

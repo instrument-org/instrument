@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "vercel.svg",
+  "dark": "vercel_dark.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 0.859,
+      "light": 1,
+      "solidity": 0.517,
+      "width": 1,
+      "x": 0,
+      "y": 0.078
+    },
+    "digest": "0f48d72f27b111d9f3c561255d8c84dd88e86e71cc6f58806002df2a01ddad2e",
+    "ink": {
+      "height": 0.859,
+      "light": 0,
+      "solidity": 0.517,
+      "width": 1,
+      "x": 0,
+      "y": 0.078
+    }
+  }
+}

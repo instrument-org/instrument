@@ -1,0 +1,11 @@
+{
+  "lead": "Scooter's Coffee",
+  "domain": "scooterscoffee.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "1151532978",
+  "webSignIn": "https://www.scooterscoffee.com/customer/account/login/",
+  "webCanDo": "Web account is the online bean and merch store; rewards and order-ahead are in the app.",
+  "evidence": ["https://www.scooterscoffee.com/rewards"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

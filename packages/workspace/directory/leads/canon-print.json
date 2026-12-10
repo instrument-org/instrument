@@ -1,0 +1,12 @@
+{
+  "lead": "Canon PRINT",
+  "domain": "global.canon",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "664425773",
+  "webSignIn": null,
+  "webCanDo": "None: a phone utility that prints and scans to a Canon printer; no account site.",
+  "evidence": ["https://apps.apple.com/us/app/id664425773"],
+  "evidenceKind": "indirect",
+  "note": "Not really an account service: on a Mac the printer works through macOS printing and Canon's drivers, which already covers the job. App Store compatibility lists iPhone/iPad only, no Mac. usa.canon.com app page returned 403.",
+  "date": "2026-12-05"
+}

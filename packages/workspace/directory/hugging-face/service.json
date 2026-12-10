@@ -1,0 +1,29 @@
+{
+  "slug": "hugging-face",
+  "name": "Hugging Face",
+  "tagline": "Models, datasets, papers, and Spaces.",
+  "benefit": "find models and datasets",
+  "description": "Provides access to Hugging Face Hub information and Gradio AI Applications.",
+  "domain": "huggingface.co",
+  "home": "https://huggingface.co/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Hugging Face MCP server",
+      "endpoint": "https://huggingface.co/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "developer",
+  "aliases": ["huggingface"],
+  "tier": "listed",
+  "rank": 71,
+  "registryName": "co.huggingface/hf-mcp-server"
+}

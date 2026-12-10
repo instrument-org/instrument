@@ -1,0 +1,32 @@
+{
+  "slug": "buildkite",
+  "name": "Buildkite",
+  "tagline": "Pipelines, builds, and their logs.",
+  "benefit": "check your builds and read their logs",
+  "description": "Pipelines, builds, and their logs.",
+  "domain": "buildkite.com",
+  "home": "https://buildkite.com/dashboard",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Buildkite MCP server",
+      "endpoint": "https://mcp.buildkite.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "Why did my last build fail?",
+    "Which pipelines are failing right now?",
+    "What builds ran today?"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "gopro",
+  "name": "GoPro",
+  "tagline": "Cloud media, uploads, and subscription.",
+  "benefit": "find and download your GoPro footage",
+  "description": "GoPro's subscription cloud: a signed-in subscriber has their uploaded photos and videos, upload status, and downloads in the GoPro web app. Reached on the web: the user signs in to gopro.com in Instrument's browser.",
+  "domain": "gopro.com",
+  "interfaces": [],
+  "home": "https://gopro.com/media-library/",
+  "signIn": "https://gopro.com/login",
+  "homePathOnly": true,
+  "category": "files",
+  "aliases": ["gopro quik", "quik"],
+  "tier": "listed",
+  "examples": [
+    "What videos did I upload last week?",
+    "Which uploads are still processing?",
+    "When does my GoPro subscription renew?"
+  ]
+}

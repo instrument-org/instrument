@@ -1,0 +1,17 @@
+{
+  "lead": "DataCamp",
+  "domain": "datacamp.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.datacamp.com/users/sign_in",
+    "https://app.datacamp.com/",
+    "https://support.datacamp.com/en-us/articles/17598880-understanding-xp-and-progress-on-datacamp"
+  ],
+  "evidenceKind": "fetched",
+  "note": "datacamp.com/users/sign_in answers curl with a Cloudflare 'Just a moment' (403) but headless Chrome got the real sign-in page; app.datacamp.com redirects there. Progress and XP from its help center.",
+  "date": "2026-12-09",
+  "slug": "datacamp",
+  "appStoreId": "1263413087"
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "Plex: Find Movies and TV Shows",
+  "domain": "plex.tv",
+  "verdict": "added",
+  "slug": "plex",
+  "appStoreId": "383457673",
+  "webSignIn": "https://app.plex.tv/desktop",
+  "webCanDo": "Plex Web App: personal media server libraries, free movies and live TV, watchlist.",
+  "evidence": [
+    "https://support.plex.tv/articles/200288666-opening-plex-web-app/",
+    "https://app.plex.tv/desktop/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "okcupid",
+  "name": "OkCupid",
+  "tagline": "Matches, messages, and questions.",
+  "benefit": "catch up on your matches and messages",
+  "description": "OkCupid's dating site: a signed-in person has their matches and likes, conversations, search filters, their profile and answered questions, and their subscription. Reached on the web: the user signs in to okcupid.com in Instrument's browser.",
+  "domain": "okcupid.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.okcupid.com",
+  "signIn": "https://www.okcupid.com/login",
+  "category": "social",
+  "aliases": ["okc"],
+  "tier": "listed",
+  "examples": [
+    "Who liked me this week?",
+    "Which conversations are waiting on me?",
+    "Who are my highest-percentage matches?"
+  ]
+}

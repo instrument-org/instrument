@@ -1,0 +1,33 @@
+{
+  "slug": "elevenlabs",
+  "name": "ElevenLabs",
+  "tagline": "Voices, speech, and sound effects.",
+  "benefit": "generate speech from text in your voices",
+  "description": "Voices, speech, and sound effects.",
+  "domain": "elevenlabs.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "ElevenLabs sign-in",
+      "note": "Signs in on ElevenLabs's own site in Instrument's browser. ElevenLabs's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "ElevenLabs MCP server",
+      "endpoint": "https://api.us.elevenlabs.io/v1/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "ElevenLabs takes a client metadata document, and Instrument's hasn't been tried with an account"
+      }
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "registryName": "io.elevenlabs/mcp",
+  "home": "https://elevenlabs.io/app",
+  "rank": 108,
+  "examples": ["How many credits do I have left this month?"],
+  "signIn": "https://elevenlabs.io/app/sign-in"
+}

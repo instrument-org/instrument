@@ -1,0 +1,19 @@
+{
+  "slug": "cellartracker",
+  "name": "CellarTracker",
+  "tagline": "Cellar, tasting notes, and wish list.",
+  "benefit": "see what's in your cellar and what to drink next",
+  "description": "CellarTracker is a wine collection tracker: a signed-in person has their cellar inventory, tasting notes, consumed bottles, and wish list. Reached on the web: the user signs in to cellartracker.com in Instrument's browser.",
+  "domain": "cellartracker.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.cellartracker.com",
+  "signIn": "https://www.cellartracker.com/password.asp",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What's in my cellar?",
+    "Which bottles are ready to drink?",
+    "What did I drink last month?"
+  ]
+}

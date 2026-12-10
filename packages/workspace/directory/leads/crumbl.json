@@ -1,0 +1,16 @@
+{
+  "lead": "Crumbl",
+  "domain": "crumblcookies.com",
+  "verdict": "added",
+  "slug": "crumbl",
+  "appStoreId": "1438166219",
+  "webSignIn": "https://crumblcookies.com/",
+  "webCanDo": "Order pickup and delivery online, Crumbl Rewards tiers and Crumbs earned on orders.",
+  "evidence": [
+    "https://crumblcookies.com/",
+    "https://crumblcookies.com/rewards"
+  ],
+  "evidenceKind": "fetched",
+  "note": "FAQ points redeeming Crumbs to the app and in store; order history on web unconfirmed.",
+  "date": "2026-12-05"
+}

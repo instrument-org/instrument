@@ -1,0 +1,11 @@
+{
+  "lead": "Morgen",
+  "domain": "morgen.so",
+  "verdict": "held:unverified",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app (beta), local or hosted unclear.",
+  "evidence": ["https://changelog.morgen.so/"],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: App Store 217 ratings (iOS).",
+  "date": "2026-12-09"
+}

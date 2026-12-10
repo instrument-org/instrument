@@ -1,0 +1,12 @@
+{
+  "lead": "Captions",
+  "domain": "captions.ai",
+  "verdict": "held:web-home-unverified",
+  "appStoreId": "1541407007",
+  "webSignIn": null,
+  "webCanDo": "Web sign-up at captions.ai/signup to edit online; whether saved projects show for all users on the web not confirmed.",
+  "evidence": ["https://captions.ai"],
+  "evidenceKind": "fetched",
+  "note": "From App Store Photo & Video #51.",
+  "date": "2026-12-05"
+}

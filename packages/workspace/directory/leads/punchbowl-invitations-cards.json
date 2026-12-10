@@ -1,0 +1,15 @@
+{
+  "lead": "Punchbowl: Invitations & Cards",
+  "domain": "punchbowl.com",
+  "verdict": "added",
+  "slug": "punchbowl",
+  "appStoreId": "628215241",
+  "webSignIn": "https://www.punchbowl.com/signin",
+  "webCanDo": "\"Once logged in, find the event you'd like to manage and click Manage Invitation. From here, you'll access your event dashboard, where you can view your guest list, message guests, and monitor responses.\"",
+  "evidence": [
+    "https://www.punchbowl.com/signin",
+    "https://help.punchbowl.com/article/1112-how-to-track-rsvps"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

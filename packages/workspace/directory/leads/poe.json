@@ -1,0 +1,16 @@
+{
+  "lead": "Poe",
+  "domain": "poe.com",
+  "verdict": "added",
+  "slug": "poe",
+  "webSignIn": "https://poe.com/login",
+  "webCanDo": "'To look across all messages, go to Settings on Poe.com on an internet browser'; points history under 'View Points History'; clear chat history with a bot. (Read via the Zendesk article API; the HTML page is also behind Cloudflare.)",
+  "evidence": [
+    "https://help.poe.com/hc/en-us/articles/19944206309524-Poe-FAQs",
+    "https://help.poe.com/hc/en-us/articles/19945140063636-Poe-Purchases-FAQs",
+    "https://poe.com/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Help-center pages via search snippets; poe.com blocks curl (403). Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

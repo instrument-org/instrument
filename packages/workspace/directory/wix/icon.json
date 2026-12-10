@@ -1,0 +1,25 @@
+{
+  "source": "logos",
+  "path": "wix.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 0.406,
+      "light": 1,
+      "solidity": 0.479,
+      "width": 1,
+      "x": 0,
+      "y": 0.297
+    },
+    "digest": "83b256e138c346bbf93dc3e22943405ba46c4473aac54f084bddfe37b8b9f661",
+    "ink": {
+      "height": 0.406,
+      "light": 0,
+      "solidity": 0.479,
+      "width": 1,
+      "x": 0,
+      "y": 0.297
+    }
+  }
+}

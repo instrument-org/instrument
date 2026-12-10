@@ -1,0 +1,21 @@
+{
+  "slug": "alexa",
+  "name": "Alexa",
+  "tagline": "Chats, lists, and smart home.",
+  "benefit": "check your Alexa lists and smart home",
+  "description": "Alexa+ on the web, on the same Amazon account as the Echo: a signed-in person has their chats with Alexa, shopping and to-do lists, calendar, and smart home devices and cameras. Reached on the web: the user signs in to alexa.amazon.com in Instrument's browser.",
+  "domain": "alexa.amazon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://alexa.amazon.com",
+  "signIn": "https://alexa.amazon.com/signin",
+  "category": "home",
+  "aliases": ["alexa+", "amazon alexa", "alexa plus"],
+  "tier": "listed",
+  "rank": 18.5,
+  "examples": [
+    "What's on my Alexa shopping list?",
+    "Which smart home devices are on?",
+    "What's on my to-do list?"
+  ]
+}

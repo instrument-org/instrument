@@ -1,0 +1,17 @@
+{
+  "lead": "onX Hunt: GPS Hunting Maps",
+  "domain": "webmap.onxmaps.com",
+  "verdict": "added",
+  "slug": "onx-hunt",
+  "appStoreId": "672902340",
+  "webSignIn": "https://webmap.onxmaps.com/hunt/login",
+  "webCanDo": "onX Hunt Web Map: waypoints, tracks, routes, areas and land ownership layers, synced with the app; every feature but Go & Track.",
+  "evidence": [
+    "https://webmap.onxmaps.com/hunt/login",
+    "https://support.onxmaps.com/hc/en-us/articles/37487317497485-Using-onX-Hunt-on-your-Phone-and-Computer",
+    "https://www.onxmaps.com/hunt/app/features/desktop-web-map"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Overturns the 12-03 rejection: onX's help says the Web Map has every app feature except Go & Track, and markups sync. Sign-in page fetched (200, 'onX Hunt'); help claims via search snippet.",
+  "date": "2026-12-05"
+}

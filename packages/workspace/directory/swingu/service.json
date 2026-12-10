@@ -1,0 +1,19 @@
+{
+  "slug": "swingu",
+  "name": "SwingU",
+  "tagline": "Rounds, stats, and handicap.",
+  "benefit": "dig into your rounds and handicap",
+  "description": "SwingU is a golf GPS and stats service. A signed-in person has their logged rounds, strokes gained and other stats with filters, and their SwingU handicap in the Advanced Analysis web app. Reached on the web: the user signs in to swingu.com in Instrument's browser.",
+  "domain": "swingu.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.swingu.com/",
+  "signIn": "https://auth.swingu.com/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What's my handicap now?",
+    "Where am I losing the most strokes?",
+    "How did my last five rounds go?"
+  ]
+}

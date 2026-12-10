@@ -1,0 +1,20 @@
+{
+  "slug": "meetup",
+  "name": "Meetup",
+  "tagline": "Groups, events, and RSVPs.",
+  "benefit": "check your upcoming events and RSVPs",
+  "description": "Meetup is a service for local interest groups and events; a signed-in person has joined groups, upcoming events with RSVPs, and messages. Reached on the web: the user signs in to meetup.com in Instrument's browser.",
+  "domain": "meetup.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.meetup.com",
+  "signIn": "https://www.meetup.com/login/",
+  "category": "social",
+  "tier": "listed",
+  "rank": 25,
+  "examples": [
+    "What events do I have coming up?",
+    "Which groups have I joined?",
+    "What did I miss in my notifications?"
+  ]
+}

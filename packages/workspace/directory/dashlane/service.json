@@ -1,0 +1,18 @@
+{
+  "slug": "dashlane",
+  "name": "Dashlane",
+  "tagline": "Passwords and passkeys, filled on any site.",
+  "description": "Dashlane's password manager: logins, passkeys and payment details filled on sign-in and checkout pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
+  "domain": "dashlane.com",
+  "home": "https://app.dashlane.com/",
+  "interfaces": [
+    {
+      "format": "extension",
+      "name": "Chrome extension",
+      "storeId": "fdjamakpfbbddfjaooikfcpapjohcfmg"
+    }
+  ],
+  "category": "passwords",
+  "tier": "listed",
+  "rank": 13
+}

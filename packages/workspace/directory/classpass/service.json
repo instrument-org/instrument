@@ -1,0 +1,19 @@
+{
+  "slug": "classpass",
+  "name": "ClassPass",
+  "tagline": "Classes, credits, and bookings.",
+  "benefit": "find your class bookings and credits",
+  "description": "Fitness class marketplace: credits, upcoming and past class bookings across studios, and membership. Reached on the web: the user signs in to classpass.com in Instrument's browser.",
+  "domain": "classpass.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://classpass.com",
+  "category": "life",
+  "tier": "listed",
+  "rank": 25,
+  "examples": [
+    "What classes do I have booked?",
+    "How many credits do I have left?",
+    "What classes have I taken this year?"
+  ]
+}

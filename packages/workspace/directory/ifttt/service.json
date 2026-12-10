@@ -1,0 +1,36 @@
+{
+  "slug": "ifttt",
+  "name": "IFTTT",
+  "tagline": "Applets that connect apps and devices.",
+  "benefit": "check your applets and turn them on or off",
+  "description": "Applets that connect apps and devices.",
+  "domain": "ifttt.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "IFTTT sign-in",
+      "note": "Signs in on IFTTT's own site in Instrument's browser. IFTTT's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "IFTTT MCP server",
+      "endpoint": "https://ifttt.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "IFTTT refuses Instrument's callback address"
+      }
+    }
+  ],
+  "category": "automation",
+  "tier": "listed",
+  "registryName": "com.ifttt/mcp",
+  "home": "https://ifttt.ai/my_applets",
+  "rank": 262,
+  "examples": [
+    "What applets do I have turned on?",
+    "Which applets ran today?",
+    "Did any applets fail recently?"
+  ]
+}

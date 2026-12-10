@@ -5,3 +5,7 @@
 # section is joined with "\n" while the rest of the file carries "\r\n".
 # Binary files are left alone, as `text=auto` detects them.
 * text=auto eol=lf
+
+# The directory's icons are shipped as committed: a look's digest is of
+# these bytes.
+packages/workspace/directory/*/icon.svg -text

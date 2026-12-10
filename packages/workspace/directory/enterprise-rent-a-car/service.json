@@ -1,0 +1,21 @@
+{
+  "slug": "enterprise-rent-a-car",
+  "name": "Enterprise Rent-A-Car",
+  "tagline": "Reservations, rentals, and points.",
+  "benefit": "find your reservations and check your points",
+  "description": "Enterprise Rent-A-Car is a car rental company with an Enterprise Plus loyalty account. A signed-in person has upcoming and past reservations and their points. Reached on the web: the user signs in to enterprise.com in Instrument's browser.",
+  "domain": "enterprise.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.enterprise.com",
+  "signIn": "https://www.enterprise.com/en/emerald-login.html",
+  "category": "travel",
+  "aliases": ["enterprise", "enterprise plus"],
+  "tier": "listed",
+  "rank": 38,
+  "examples": [
+    "When is my next rental?",
+    "How many Enterprise Plus points do I have?",
+    "What rentals have I had this year?"
+  ]
+}

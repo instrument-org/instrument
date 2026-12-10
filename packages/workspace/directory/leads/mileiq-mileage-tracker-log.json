@@ -1,0 +1,16 @@
+{
+  "lead": "MileIQ: Mileage Tracker & Log",
+  "domain": "mileiq.com",
+  "verdict": "added",
+  "slug": "mileiq",
+  "appStoreId": "578830929",
+  "webSignIn": "https://dashboard.mileiq.com/",
+  "webCanDo": "MileIQ Dashboard: review and classify drives, run and download mileage reports (CSV, PDF), archived reports.",
+  "evidence": [
+    "https://dashboard.mileiq.com/",
+    "https://support.mileiq.com/hc/en-us/articles/218244683-Welcome-to-the-MileIQ-Dashboard",
+    "https://support.mileiq.com/hc/en-us/articles/203780479-How-to-View-and-Manage-your-Drives"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

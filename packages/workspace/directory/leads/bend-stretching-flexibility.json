@@ -1,0 +1,16 @@
+{
+  "lead": "Bend: Stretching & Flexibility",
+  "domain": "bend.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1513988468",
+  "webSignIn": null,
+  "webCanDo": "Nothing: bend.com is a download page (QR code to the App Store); help center covers only billing and app issues.",
+  "evidence": [
+    "https://bend.com",
+    "https://support.bend.com/hc/en-us/articles/49777324972948-How-does-Bend-use-your-health-data-Apple-Health-Health-Connect",
+    "https://apps.apple.com/us/app/id1513988468"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Writes sessions to Apple Health / Health Connect, which is an indirect way to its data. No Mac listing on the App Store page.",
+  "date": "2026-12-05"
+}

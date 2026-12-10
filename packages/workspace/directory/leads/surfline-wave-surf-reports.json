@@ -1,0 +1,17 @@
+{
+  "lead": "Surfline: Wave & Surf Reports",
+  "domain": "surfline.com",
+  "verdict": "added",
+  "slug": "surfline",
+  "appStoreId": "393782096",
+  "webSignIn": "https://www.surfline.com/sign-in",
+  "webCanDo": "Multi-Cam: 'play up to 9 cam streams, side-by-side. Web only. Not available in the app... You'll need to log in to your Premium account'; 'All Favorites' shows your favorite spots. (Read via Zendesk article API.)",
+  "evidence": [
+    "https://support.surfline.com/hc/en-us/articles/32995954922139-Where-are-my-favorites",
+    "https://support.surfline.com/hc/en-us/articles/360051013932-How-to-use-Multi-Cam-on-the-website",
+    "https://www.surfline.com/sign-in"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Sign-in page sits behind a Cloudflare check (403 to curl); help center via search snippets. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "Wizz App - chat now",
+  "domain": "wizzapp.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1452906710",
+  "webSignIn": null,
+  "webCanDo": "Nothing: the site only links to app stores.",
+  "evidence": [
+    "https://wizzapp.com/",
+    "https://apps.apple.com/us/app/id1452906710"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Also skews to teens (13+), which would weigh against listing even with a web version.",
+  "date": "2026-12-05"
+}

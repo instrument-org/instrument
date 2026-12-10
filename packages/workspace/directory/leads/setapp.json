@@ -1,0 +1,11 @@
+{
+  "lead": "Setapp",
+  "domain": "setapp.com",
+  "verdict": "held:unverified",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app (claimed in 4.0.1).",
+  "evidence": ["https://setapp.com/ai/best-mcp-servers-mac"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: Setapp itself. The fetched page is a blog list; it does not show Setapp’s own server.",
+  "date": "2026-12-09"
+}

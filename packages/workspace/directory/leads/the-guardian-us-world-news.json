@@ -1,0 +1,15 @@
+{
+  "lead": "The Guardian - US & World News",
+  "domain": "theguardian.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "409128287",
+  "webSignIn": "https://profile.theguardian.com/signin",
+  "webCanDo": "Guardian account: newsletters, comments, supporter contributions and subscriptions managed at manage.theguardian.com.",
+  "evidence": [
+    "https://profile.theguardian.com/signin",
+    "https://manage.theguardian.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Fetched by curl: sign-in page title 'Sign in | The Guardian'; manage.theguardian.com redirects to the Guardian login. No paywall, so the signed-in surface is account and support management.",
+  "date": "2026-12-05"
+}

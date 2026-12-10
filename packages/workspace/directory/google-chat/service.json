@@ -1,0 +1,19 @@
+{
+  "slug": "google-chat",
+  "name": "Google Chat",
+  "tagline": "Direct messages and group spaces.",
+  "benefit": "find messages and catch up on your spaces",
+  "description": "Google Chat has direct messages, group conversations, and spaces in your Google account.",
+  "domain": "chat.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://chat.google.com/",
+  "category": "mail",
+  "family": "google",
+  "tier": "listed",
+  "rank": 15,
+  "examples": [
+    "What’s new in my unread spaces?",
+    "Where did someone share the project timeline?"
+  ]
+}

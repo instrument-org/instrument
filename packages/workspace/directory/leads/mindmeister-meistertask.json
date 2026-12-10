@@ -1,0 +1,16 @@
+{
+  "lead": "MindMeister, MeisterTask",
+  "domain": "meisterlabs.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://support.mindmeister.com/hc/en-us/articles/35527359488018-Connect-MindMeister-to-Claude-via-the-MindMeister-MCP-server",
+    "https://support.meistertask.com/hc/en-us/articles/35486711538322-Connect-MeisterTask-to-Claude-via-the-MeisterTask-MCP-server"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Two rows (mindmeister, meistertask): separate products, domains, apps and MCP servers on one Meister account. probed 2026-12-09: initialize both 401 with resource_metadata; AS metadata has no registration endpoint and no client metadata document support; the published client ids accept only Claude's callback (vendor FAQ), so both are oauth-client with approval; web works.",
+  "date": "2026-12-09",
+  "slug": "mindmeister",
+  "appStoreId": "381073026"
+}

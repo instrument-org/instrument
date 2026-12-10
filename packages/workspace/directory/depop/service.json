@@ -1,0 +1,19 @@
+{
+  "slug": "depop",
+  "name": "Depop",
+  "tagline": "Purchases, sales, and likes.",
+  "benefit": "check your sales and message buyers",
+  "description": "Depop, a marketplace for secondhand and vintage fashion: purchases, sales, and liked items. Reached on the web: the user signs in to depop.com in Instrument's browser.",
+  "domain": "depop.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.depop.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 77,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What items have I liked?"
+  ]
+}

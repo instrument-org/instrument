@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/honda/mono.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 0.813,
+      "light": 1,
+      "solidity": 0.412,
+      "width": 1,
+      "x": 0,
+      "y": 0.094
+    },
+    "digest": "3f681bf103c4b14eb3bd7d20b09b85d7922dc08e0b92c7f67a25d47fa268d9cd",
+    "ink": {
+      "height": 0.813,
+      "light": 0,
+      "solidity": 0.412,
+      "width": 1,
+      "x": 0,
+      "y": 0.094
+    }
+  }
+}

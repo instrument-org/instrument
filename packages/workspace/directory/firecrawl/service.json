@@ -1,0 +1,30 @@
+{
+  "slug": "firecrawl",
+  "name": "Firecrawl",
+  "tagline": "Any site as clean text.",
+  "benefit": "read any web page as clean text",
+  "description": "Firecrawl's hosted MCP server gives agents tools to search the web, scrape pages, and parse supported files. Its keyless session exposes a limited tool set, with API-key access available for higher limits and more tools.",
+  "domain": "firecrawl.dev",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API key",
+      "note": "A key from the service's dashboard, sent as a Bearer header."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Firecrawl MCP server",
+      "endpoint": "https://mcp.firecrawl.dev/v2/mcp",
+      "auth": "api_key",
+      "keyPage": "https://www.firecrawl.dev/app/api-keys",
+      "keySteps": "Copy your API key."
+    }
+  ],
+  "home": "https://www.firecrawl.dev/app",
+  "category": "research",
+  "tier": "listed",
+  "rank": 80,
+  "registryName": "io.github.firecrawl/firecrawl-mcp-server"
+}

@@ -1,0 +1,14 @@
+{
+  "lead": "Apple Invites",
+  "domain": "apple.com",
+  "verdict": "covered-by:icloud",
+  "appStoreId": "6472498645",
+  "webSignIn": "https://www.icloud.com/",
+  "webCanDo": "Apple Invites on iCloud.com: create events, invite and manage guests and RSVPs, RSVP, shared album and playlist (hosting needs iCloud+).",
+  "evidence": [
+    "https://support.apple.com/guide/icloud/apple-invites-mmdcb4f99a26/icloud"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Same Apple Account and same site as the icloud row; suggest alias \"apple invites\" on icloud (and mention Invites in its description).",
+  "date": "2026-12-05"
+}

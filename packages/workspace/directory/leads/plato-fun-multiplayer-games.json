@@ -1,0 +1,16 @@
+{
+  "lead": "Plato: Fun Multiplayer Games",
+  "domain": "platoapp.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1054747306",
+  "webSignIn": null,
+  "webCanDo": "One game (Ocho) plays in the browser without an account; the full catalog, chat and friends need the app.",
+  "evidence": [
+    "https://platoapp.com/en/games/ocho",
+    "https://platoapp.com/en/faq",
+    "https://apps.apple.com/us/app/id1054747306"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Plato's own page says install on iOS, Android or macOS; the macOS listing is the iPhone/iPad app on Apple silicon.",
+  "date": "2026-12-05"
+}

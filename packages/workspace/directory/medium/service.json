@@ -1,0 +1,19 @@
+{
+  "slug": "medium",
+  "name": "Medium",
+  "tagline": "Reading list, follows, and stories.",
+  "benefit": "find your saved stories and check your drafts",
+  "description": "Medium is a publishing platform for articles; a signed-in person has a reading list, followed writers and publications, and their own stories. Reached on the web: the user signs in to medium.com in Instrument's browser.",
+  "domain": "medium.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://medium.com",
+  "category": "social",
+  "tier": "listed",
+  "rank": 20,
+  "examples": [
+    "What have I saved?",
+    "Who do I follow?",
+    "What stories have I published?"
+  ]
+}

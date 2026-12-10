@@ -1,0 +1,19 @@
+{
+  "slug": "mimo",
+  "name": "Mimo",
+  "tagline": "Courses, lessons, and progress.",
+  "benefit": "pick up your coding course",
+  "description": "Mimo's coding lessons on the web: a signed-in learner has their courses and career paths and their progress. Reached on the web: the user signs in to mimo.org in Instrument's browser.",
+  "domain": "mimo.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mimo.org",
+  "signIn": "https://mimo.org/web/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which course am I on?",
+    "How far along am I?",
+    "What did I finish this week?"
+  ]
+}

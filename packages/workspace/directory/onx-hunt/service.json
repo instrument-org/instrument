@@ -1,0 +1,20 @@
+{
+  "slug": "onx-hunt",
+  "name": "onX Hunt",
+  "tagline": "Waypoints, tracks, and hunting maps.",
+  "benefit": "find your waypoints and plan hunts on the map",
+  "description": "onX Hunt's hunting map: a signed-in person has their waypoints, tracks, routes, and areas, synced from the app, over land ownership and hunting unit layers. Reached on the web: the user signs in to webmap.onxmaps.com in Instrument's browser.",
+  "domain": "webmap.onxmaps.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://webmap.onxmaps.com/hunt",
+  "signIn": "https://webmap.onxmaps.com/hunt/login",
+  "category": "life",
+  "aliases": ["onx", "onx maps"],
+  "tier": "listed",
+  "examples": [
+    "What waypoints have I saved?",
+    "Which tracks did I record this season?",
+    "What areas have I marked?"
+  ]
+}

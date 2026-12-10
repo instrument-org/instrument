@@ -1,0 +1,16 @@
+{
+  "slug": "rv-life",
+  "name": "RV LIFE",
+  "tagline": "Trips, routes, and campgrounds.",
+  "benefit": "plan RV trips and find campgrounds",
+  "description": "RV LIFE's RV network on one login: with RV LIFE Pro, a signed-in person has Trip Wizard trips and RV-safe routes, saved campgrounds, and their profile. Reached on the web: the user signs in to rvlife.com in Instrument's browser.",
+  "domain": "rvlife.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://tripwizard.rvlife.com",
+  "signIn": "https://trips.rvlife.com/",
+  "category": "travel",
+  "aliases": ["rv trip wizard"],
+  "tier": "listed",
+  "examples": ["What trips have I planned?", "Where do I stay on my next trip?"]
+}

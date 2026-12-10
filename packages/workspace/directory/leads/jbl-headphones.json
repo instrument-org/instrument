@@ -1,0 +1,15 @@
+{
+  "lead": "JBL Headphones",
+  "domain": "jbl.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1053136947",
+  "webSignIn": null,
+  "webCanDo": "The app controls JBL headphones (EQ, firmware); nothing it does exists on the web. jbl.com has a store account for orders, but it refused every fetch (403).",
+  "evidence": [
+    "https://apps.apple.com/us/app/id1053136947",
+    "https://www.jbl.com/"
+  ],
+  "evidenceKind": "indirect",
+  "note": "A separate shopping row for the JBL store account (orders) could be considered; jbl.com blocked fetches, so not verified.",
+  "date": "2026-12-05"
+}

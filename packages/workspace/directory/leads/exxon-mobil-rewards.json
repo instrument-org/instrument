@@ -1,0 +1,18 @@
+{
+  "lead": "Exxon Mobil Rewards+",
+  "domain": "rewards.exxonmobilfuels.com",
+  "verdict": "added",
+  "slug": "exxon-mobil-rewards",
+  "appStoreId": "668175318",
+  "webSignIn": "https://rewards.exxonmobilfuels.com/en/welcome/login",
+  "webCanDo": "Already a member? Sign in to see your points balance; check your point balance: log in at https://rewards.exxon.com/. (Thin: points balance only confirmed.)",
+  "evidence": [
+    "https://rewards.exxonmobilfuels.com/en/welcome/login",
+    "https://help.emconnectapp.com/article/150-how-do-i-check-my-exxon-mobile-rewards-plus-points",
+    "https://www.exxonmobilfuels.com/en/exxon/exxongas/my-account",
+    "https://www.exxon.com/en/rewards-program-"
+  ],
+  "evidenceKind": "fetched",
+  "note": "From search snippets of the login page and help articles; exxon.com/en/rewards 404s.",
+  "date": "2026-12-05"
+}

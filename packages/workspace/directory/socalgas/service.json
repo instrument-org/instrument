@@ -1,0 +1,20 @@
+{
+  "slug": "socalgas",
+  "name": "SoCalGas",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your gas bills and usage",
+  "description": "Southern California Gas Company's utility account: gas bills, usage, and payment history. Reached on the web: the user signs in to socalgas.com in Instrument's browser.",
+  "domain": "socalgas.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.socalgas.com",
+  "category": "home",
+  "aliases": ["southern california gas", "so cal gas"],
+  "tier": "listed",
+  "rank": 44,
+  "examples": [
+    "When is my bill due?",
+    "How much was last month's bill?",
+    "How much gas have I used?"
+  ]
+}

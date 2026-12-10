@@ -1,0 +1,18 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "food-lion",
+  "name": "Food Lion",
+  "tagline": "To Go orders, coupons, and lists.",
+  "benefit": "load coupons and check your pickup orders",
+  "description": "Food Lion's grocery store and MVP account: Food Lion To Go pickup and delivery orders, digital coupons loaded to the MVP card, Shop & Earn rewards, and shopping lists. Reached on the web: the user signs in to foodlion.com in Instrument's browser.",
+  "domain": "foodlion.com",
+  "home": "https://www.foodlion.com",
+  "category": "food",
+  "examples": [
+    "When is my pickup order ready?",
+    "Which coupons have I loaded to my MVP card?",
+    "What's on my shopping list?"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "McAfee: Stay Secure & Private",
+  "domain": "mcafee.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "724596345",
+  "webSignIn": "https://home.mcafee.com/",
+  "webCanDo": "My Account is mostly subscriptions, devices and downloads; identity and scam features live in the apps.",
+  "evidence": [
+    "https://home.mcafee.com/",
+    "https://en.wikipedia.org/wiki/McAfee"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Every mcafee.com fetch was blocked; web capability is from memory, not confirmed. Aura and Norton/LifeLock drafted as adds for comparison.",
+  "date": "2026-12-05"
+}

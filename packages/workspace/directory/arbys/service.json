@@ -1,0 +1,19 @@
+{
+  "slug": "arbys",
+  "name": "Arby’s",
+  "tagline": "Orders, rewards, and favorites.",
+  "benefit": "reorder your usual and check your rewards",
+  "description": "Arby’s has your online orders, Arby’s Rewards points, and saved favorites.",
+  "domain": "arbys.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.arbys.com/",
+  "category": "food",
+  "aliases": ["arbys"],
+  "tier": "listed",
+  "rank": 30,
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?"
+  ]
+}

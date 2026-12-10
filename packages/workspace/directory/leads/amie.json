@@ -1,0 +1,11 @@
+{
+  "lead": "Amie",
+  "domain": "amie.so",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: hosted MCP.",
+  "evidence": ["https://amie.so/mcp"],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No count pulled.",
+  "date": "2026-12-09"
+}

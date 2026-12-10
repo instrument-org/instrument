@@ -1,0 +1,13 @@
+{
+  "lead": "Parcel - Delivery Tracking",
+  "domain": "parcelapp.net",
+  "verdict": "added",
+  "slug": "parcel",
+  "appStoreId": "375589283",
+  "webSignIn": "https://web.parcelapp.net/",
+  "webCanDo": "Web Access: add, edit and delete deliveries and see tracking history (Premium).",
+  "evidence": ["https://parcelapp.net/", "https://web.parcelapp.net/"],
+  "evidenceKind": "fetched",
+  "note": "Web needs a Premium subscription.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,18 @@
+{
+  "lead": "Vivino: Drink The Right Wine",
+  "domain": "vivino.com",
+  "verdict": "added",
+  "slug": "vivino",
+  "appStoreId": "414461255",
+  "webSignIn": "https://www.vivino.com/en/login",
+  "webCanDo": "My Wines logs every wine with your rating and notes; the cellar's Premium features 'include desktop access and detailed drinking windows'. Web profile beyond the Premium cellar is not spelled out.",
+  "evidence": [
+    "https://www.vivino.com/users/sign_in",
+    "https://www.vivino.com/en/wine-news/the-complete-guide-to-the-vivino-experience",
+    "https://www.vivino.com/privacy",
+    "https://www.vivino.com/en/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Sign-in page exists ('Vivino | Log in'); web profile/orders from Vivino's own guide and privacy policy, some cellar features need Premium.",
+  "date": "2026-12-05"
+}

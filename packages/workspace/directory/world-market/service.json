@@ -1,0 +1,20 @@
+{
+  "slug": "world-market",
+  "name": "World Market",
+  "tagline": "Orders, rewards, and saved items.",
+  "benefit": "look up your orders and check rewards points",
+  "description": "World Market's online home goods and food store: orders, rewards, and saved items. Reached on the web: the user signs in to worldmarket.com in Instrument's browser.",
+  "domain": "worldmarket.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.worldmarket.com",
+  "category": "shopping",
+  "aliases": ["cost plus world market"],
+  "tier": "listed",
+  "rank": 45,
+  "examples": [
+    "Which orders arrive this week?",
+    "How many rewards points do I have?",
+    "What have I bought this year?"
+  ]
+}

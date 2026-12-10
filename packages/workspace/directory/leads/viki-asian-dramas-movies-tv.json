@@ -1,0 +1,13 @@
+{
+  "lead": "Viki: Asian Dramas, Movies, TV",
+  "domain": "viki.com",
+  "verdict": "added",
+  "slug": "viki",
+  "appStoreId": "445553058",
+  "webSignIn": "https://www.viki.com/sign-in",
+  "webCanDo": "Watch dramas on the web with a Viki Pass, keep a watchlist and continue watching.",
+  "evidence": ["https://www.viki.com/"],
+  "evidenceKind": "fetched",
+  "note": "Sign-in goes through Rakuten SSO. Watchlist is general knowledge, not confirmed on a fetched page.",
+  "date": "2026-12-05"
+}

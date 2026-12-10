@@ -1,0 +1,20 @@
+{
+  "slug": "liberty-mutual",
+  "name": "Liberty Mutual",
+  "tagline": "Policies, bills, and claims.",
+  "benefit": "check your bill and claim status",
+  "description": "Liberty Mutual's home and auto insurance account: a signed-in person has their policies, bills and payment due dates, ID cards, and claims. Reached on the web: the user signs in to libertymutual.com in Instrument's browser.",
+  "domain": "libertymutual.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.libertymutual.com",
+  "category": "money",
+  "aliases": ["liberty mutual insurance"],
+  "tier": "listed",
+  "rank": 80,
+  "examples": [
+    "When is my premium due?",
+    "What policies do I have?",
+    "What's the status of my claim?"
+  ]
+}

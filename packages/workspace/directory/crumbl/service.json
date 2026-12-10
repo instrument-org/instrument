@@ -1,0 +1,19 @@
+{
+  "slug": "crumbl",
+  "name": "Crumbl",
+  "tagline": "Orders, rewards, and favorites.",
+  "benefit": "reorder cookies and check your Crumbs",
+  "description": "Crumbl's online ordering and Crumbl Rewards account: pickup and delivery orders and rewards tier and Crumbs. Reached on the web: the user signs in to crumblcookies.com in Instrument's browser.",
+  "domain": "crumblcookies.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://crumblcookies.com",
+  "category": "food",
+  "tier": "listed",
+  "rank": 18.67,
+  "examples": [
+    "What did I order last time?",
+    "What rewards tier am I in?",
+    "Where is my order?"
+  ]
+}

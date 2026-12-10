@@ -1,0 +1,21 @@
+{
+  "slug": "ally-bank",
+  "name": "Ally Bank",
+  "tagline": "Accounts, transfers, and statements.",
+  "benefit": "check your balances and transactions",
+  "description": "Ally's online bank: spending, savings, money market, and CD accounts, plus Ally Invest brokerage, with balances, transactions, and statements. Reached on the web: the user signs in to ally.com in Instrument's browser.",
+  "domain": "ally.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.ally.com",
+  "signIn": "https://secure.ally.com/",
+  "category": "money",
+  "aliases": ["ally"],
+  "tier": "listed",
+  "rank": 24,
+  "examples": [
+    "What's my balance?",
+    "What did I spend last month?",
+    "What were my biggest charges this month?"
+  ]
+}

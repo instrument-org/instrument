@@ -1,0 +1,20 @@
+{
+  "slug": "ameriprise-financial",
+  "name": "Ameriprise Financial",
+  "tagline": "Accounts, holdings, and statements.",
+  "benefit": "see your holdings and find your statements",
+  "description": "Ameriprise Financial's client site: investment and retirement accounts, holdings, balances, and statements. Reached on the web: the user signs in to ameriprise.com in Instrument's browser.",
+  "domain": "ameriprise.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.ameriprise.com",
+  "category": "money",
+  "aliases": ["ameriprise"],
+  "tier": "listed",
+  "rank": 63,
+  "examples": [
+    "What's my account balance?",
+    "What do I hold in my accounts?",
+    "What statements are available?"
+  ]
+}

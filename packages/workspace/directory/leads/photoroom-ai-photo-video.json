@@ -1,0 +1,11 @@
+{
+  "lead": "Photoroom: AI Photo & Video",
+  "domain": "photoroom.com",
+  "verdict": "held:ai-agent",
+  "appStoreId": "1455009060",
+  "webSignIn": null,
+  "webCanDo": "Covered by the AI products agent.",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

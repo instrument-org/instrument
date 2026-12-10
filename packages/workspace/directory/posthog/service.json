@@ -1,0 +1,39 @@
+{
+  "slug": "posthog",
+  "name": "PostHog",
+  "tagline": "Product analytics, asked in plain words.",
+  "benefit": "check your analytics and feature flags",
+  "description": "PostHog's MCP server exposes 50+ tools: run HogQL, build insights and dashboards, manage feature flags. Agents can answer 'what changed in signups last week?' against real product data.",
+  "domain": "posthog.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "Personal API key",
+      "note": "Scoped keys created per-use; used by both the MCP server and REST API."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "PostHog MCP",
+      "endpoint": "https://mcp.posthog.com/mcp",
+      "auth": "oauth"
+    },
+    {
+      "format": "openapi",
+      "name": "PostHog REST API",
+      "endpoint": "https://us.posthog.com/api",
+      "auth": "api_key"
+    }
+  ],
+  "docsUrl": "https://posthog.com/docs",
+  "home": "https://us.posthog.com",
+  "category": "data",
+  "tier": "listed",
+  "rank": 85,
+  "registryName": "io.github.PostHog/mcp",
+  "examples": [
+    "What changed in signups last week?",
+    "Which features get used the most?"
+  ]
+}

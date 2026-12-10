@@ -1,0 +1,28 @@
+{
+  "slug": "scite",
+  "name": "Scite",
+  "tagline": "Citations in context: how a paper has been cited.",
+  "benefit": "see how a paper has been cited",
+  "description": "Scite delivers answers grounded in peer-reviewed research you can verify. Each response is backed by real scientific sources, with citations that show how studies have been supported, disputed, or contextualized by other researchers.",
+  "domain": "scite.ai",
+  "home": "https://scite.ai/assistant",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Scite MCP server",
+      "endpoint": "https://api.scite.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "research",
+  "tier": "listed",
+  "rank": 126,
+  "registryName": "ai.scite/mcp"
+}

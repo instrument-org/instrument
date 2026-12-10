@@ -1,0 +1,13 @@
+{
+  "lead": "DramaBox - Stream Drama Shorts",
+  "domain": "dramabox.com",
+  "verdict": "added",
+  "slug": "dramabox",
+  "appStoreId": "6445905219",
+  "webSignIn": "https://www.dramabox.com/",
+  "webCanDo": "Watch short dramas on the web, coins and membership.",
+  "evidence": ["https://www.dramabox.com/"],
+  "evidenceKind": "fetched",
+  "note": "Home page has 'Log in' (a modal) and plays episodes; same genre ruling as ReelShort.",
+  "date": "2026-12-05"
+}

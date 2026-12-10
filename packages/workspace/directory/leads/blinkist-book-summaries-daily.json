@@ -1,0 +1,17 @@
+{
+  "lead": "Blinkist: Book Summaries Daily",
+  "domain": "blinkist.com",
+  "verdict": "added",
+  "slug": "blinkist",
+  "appStoreId": "568839295",
+  "webSignIn": "https://www.blinkist.com/en/nc/login",
+  "webCanDo": "Website: 'Select the text you want to highlight with your cursor... Click this and you've made a highlight'; highlights collected in the Highlights section of your Library.",
+  "evidence": [
+    "https://support.blinkist.com/en/articles/10033269-how-can-i-highlight",
+    "https://support.blinkist.com/en/articles/10033391-what-happens-to-my-titles-when-i-delete-the-app",
+    "https://www.blinkist.com/en/nc/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "blinkist.com blocks fetches (Cloudflare); sign-in path not verified. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

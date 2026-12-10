@@ -1,0 +1,15 @@
+{
+  "lead": "Lezhin Comics-Premium Webtoons",
+  "domain": "lezhinus.com",
+  "verdict": "excluded:mature-or-get-paid",
+  "appStoreId": "664973122",
+  "webSignIn": "https://www.lezhinus.com/en/login",
+  "webCanDo": "Read purchased episodes, My Library and coins on the web.",
+  "evidence": [
+    "https://www.lezhinus.com/en/login",
+    "https://en.wikipedia.org/wiki/Lezhin_Comics"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Web sign-in is real, but Lezhin is known largely for mature and BL webtoons; its own site pushes a separate app for 'all our mature content'. Owner may rule otherwise.",
+  "date": "2026-12-05"
+}

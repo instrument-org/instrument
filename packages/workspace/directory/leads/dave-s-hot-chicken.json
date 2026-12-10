@@ -1,0 +1,15 @@
+{
+  "lead": "Dave’s Hot Chicken®",
+  "domain": "daveshotchicken.com",
+  "verdict": "added",
+  "slug": "daves-hot-chicken",
+  "appStoreId": "1668228991",
+  "webSignIn": "https://daveshotchicken.com/rewards/",
+  "webCanDo": "Whether you order Dave’s online, in-app, or in-store, our app records all your points. Once you’ve earned enough points you can redeem online, in-app, or use the app to redeem in-store.",
+  "evidence": [
+    "https://daveshotchicken.com/rewards/",
+    "https://store.daveshotchicken.com/rewards/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

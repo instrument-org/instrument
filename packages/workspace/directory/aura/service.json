@@ -1,0 +1,19 @@
+{
+  "slug": "aura",
+  "name": "Aura",
+  "tagline": "Identity alerts, credit, and data removal.",
+  "benefit": "review identity alerts and your credit",
+  "description": "Aura's identity theft protection: a signed-in person has their dashboard with identity and credit monitoring alerts, credit reports, and data broker removal status. Reached on the web: the user signs in to aura.com in Instrument's browser.",
+  "domain": "aura.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.aura.com",
+  "signIn": "https://my.aura.com/sign-in",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Do I have any new alerts?",
+    "What's my credit score?",
+    "Which data brokers removed my info?"
+  ]
+}

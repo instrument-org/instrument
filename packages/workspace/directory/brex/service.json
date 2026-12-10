@@ -1,0 +1,31 @@
+{
+  "slug": "brex",
+  "name": "Brex",
+  "tagline": "Expenses, cards, and budgets.",
+  "benefit": "find expenses that still need receipts",
+  "description": "Finance monitors compliance and runs powerful queries. Employees get personalized memo guidance, policy answers, and status updates.",
+  "domain": "brex.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Brex MCP server",
+      "endpoint": "https://api.brex.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.brex.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 197,
+  "examples": [
+    "How much did I spend this month?",
+    "Which of my expenses still need a receipt?"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "slug": "craft",
+  "name": "Craft",
+  "tagline": "Docs, notes, and daily pages.",
+  "benefit": "search your docs and add to daily notes",
+  "description": "Docs, notes, and daily pages.",
+  "domain": "craft.do",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Craft MCP server",
+      "endpoint": "https://mcp.craft.do/my/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.lukilabs.lukiapp"],
+  "category": "notes",
+  "tier": "listed",
+  "registryName": "do.craft.mcp/server",
+  "home": "https://docs.craft.do",
+  "rank": 222,
+  "examples": ["What did I write this week?"]
+}

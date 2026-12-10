@@ -1,0 +1,16 @@
+{
+  "slug": "mgm-plus",
+  "name": "MGM+",
+  "tagline": "Series, movies, and your list.",
+  "benefit": "find what you were watching and what is new",
+  "description": "MGM+ has its series and movies, your watchlist, what you’re partway through, and your subscription.",
+  "domain": "mgmplus.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.mgmplus.com/",
+  "category": "entertainment",
+  "aliases": ["mgm plus", "epix"],
+  "tier": "listed",
+  "rank": 21,
+  "examples": ["What’s on my list?", "Which shows did I start but not finish?"]
+}

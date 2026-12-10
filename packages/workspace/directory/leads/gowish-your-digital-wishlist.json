@@ -1,0 +1,17 @@
+{
+  "lead": "GoWish - Your Digital Wishlist",
+  "domain": "gowish.com",
+  "verdict": "added",
+  "slug": "gowish",
+  "appStoreId": "1605170923",
+  "webSignIn": "https://gowish.com/en/login",
+  "webCanDo": "Create and edit wishlists, save wishes, share lists and reserve friends' wishes on the website.",
+  "evidence": [
+    "https://gowish.com/en/login",
+    "https://gowish.com/en",
+    "https://play.google.com/store/apps/details?id=com.gowish.app&hl=en_US"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Overturns the 12-03 rejection, weakly: a web login page exists (200, 'GoWish | Log in') and GoWish says it is 'available on desktop' and lists are reachable if you 'log in to our website'. How much of the app the site matches was not verified.",
+  "date": "2026-12-05"
+}

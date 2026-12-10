@@ -1,0 +1,18 @@
+{
+  "lead": "Gemini (exchange)",
+  "domain": "gemini.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://exchange.gemini.com/signin",
+    "https://support.gemini.com/hc/en-us/articles/209113526-How-can-I-view-my-transaction-history",
+    "https://support.gemini.com/hc/en-us/articles/21688787355931-How-can-I-download-my-account-statements",
+    "https://support.gemini.com/hc/en-us/articles/20055321207067-Where-do-I-find-my-tax-information"
+  ],
+  "evidenceKind": "fetched",
+  "note": "exchange.gemini.com/signin returns 200 'Gemini - Sign In' (a JS app); balances, history, statements and taxes from its help center (blocks curl) read through search. Slug and name avoid the existing 'gemini' row (Google Gemini).",
+  "date": "2026-12-09",
+  "slug": "gemini-exchange",
+  "appStoreId": "1408914447"
+}

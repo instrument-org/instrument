@@ -1,0 +1,13 @@
+{
+  "lead": "Podbean Podcast App & Player",
+  "domain": "podbean.com",
+  "verdict": "added",
+  "slug": "podbean",
+  "appStoreId": "973361050",
+  "webSignIn": "https://www.podbean.com/login",
+  "webCanDo": "Podcasters run their show from the web dashboard (episodes, stats, monetization); listeners follow and like podcasts.",
+  "evidence": ["https://www.podbean.com/login", "https://www.podbean.com/"],
+  "evidenceKind": "fetched",
+  "note": "Login page fetched; the web account is mostly the podcaster side. Listener features on web not confirmed (help fetch rate-limited).",
+  "date": "2026-12-05"
+}

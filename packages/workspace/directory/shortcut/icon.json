@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "shortcut-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "8866c4cb0d266c227031ae658dc84fd24581fc7a9870e8ae3e4d57dbfd7e7b11",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.462,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

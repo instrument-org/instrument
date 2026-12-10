@@ -1,0 +1,18 @@
+{
+  "slug": "handshake",
+  "name": "Handshake",
+  "tagline": "Jobs, applications, and career events.",
+  "benefit": "track your applications and find jobs",
+  "description": "Handshake has job and internship postings for students and recent graduates, your applications, messages from employers, and career fair events.",
+  "domain": "joinhandshake.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.joinhandshake.com/",
+  "category": "life",
+  "tier": "listed",
+  "rank": 33,
+  "examples": [
+    "Which jobs have I applied to?",
+    "Which messages haven’t I answered?"
+  ]
+}

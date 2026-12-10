@@ -1,0 +1,33 @@
+{
+  "slug": "timing",
+  "name": "Timing",
+  "tagline": "Tracked time, projects and timers in Timing.",
+  "benefit": "review where your time went",
+  "examples": [
+    "How much time did I spend on email this week?",
+    "What did I work on yesterday?",
+    "Start a timer for the Acme project"
+  ],
+  "description": "Timing’s hosted MCP server works with the time synced to a Timing account: tracked activities, projects, time entries and timers. It takes a Timing Connect plan.",
+  "domain": "timingapp.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Timing MCP server",
+      "endpoint": "https://web.timingapp.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["info.eurocomp.Timing2"],
+  "docsUrl": "https://timingapp.com/help/mcp",
+  "category": "tasks",
+  "tier": "listed",
+  "home": "https://web.timingapp.com"
+}

@@ -1,0 +1,50 @@
+{
+  "slug": "sentry",
+  "name": "Sentry",
+  "tagline": "Errors, traces, and what caused them.",
+  "benefit": "find errors and see what caused them",
+  "description": "Sentry's hosted MCP server gives agents direct access to issues, events, releases, and Seer root-cause runs — the context a coding agent needs to fix what's actually broken in production.",
+  "domain": "sentry.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "The hosted MCP server authenticates via OAuth in supporting clients."
+    },
+    {
+      "type": "token",
+      "label": "Auth token",
+      "note": "Organization or personal tokens for the REST API and CI."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Sentry MCP",
+      "endpoint": "https://mcp.sentry.dev/mcp",
+      "auth": "oauth"
+    },
+    {
+      "format": "openapi",
+      "name": "Sentry Web API",
+      "endpoint": "https://sentry.io/api/0",
+      "auth": "token"
+    },
+    {
+      "format": "cli",
+      "name": "sentry-cli",
+      "auth": "token"
+    }
+  ],
+  "docsUrl": "https://docs.sentry.io",
+  "home": "https://sentry.io",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 37,
+  "registryName": "io.github.getsentry/sentry-mcp",
+  "examples": [
+    "What new errors showed up today?",
+    "Which issues affect the most users?",
+    "What got worse since the last release?"
+  ]
+}

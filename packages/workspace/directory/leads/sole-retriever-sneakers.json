@@ -1,0 +1,12 @@
+{
+  "lead": "Sole Retriever - Sneakers",
+  "domain": "soleretriever.com",
+  "verdict": "held:unverified-blocked-fetch",
+  "appStoreId": "1553374770",
+  "webSignIn": null,
+  "webCanDo": "Sneaker release and raffle listings; whether a signed-in web account does anything (raffle tracking) is unconfirmed.",
+  "evidence": ["https://www.soleretriever.com/"],
+  "evidenceKind": "indirect",
+  "note": "Cloudflare 403 on every fetch.",
+  "date": "2026-12-05"
+}

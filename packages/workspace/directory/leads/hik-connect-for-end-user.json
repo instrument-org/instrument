@@ -1,0 +1,15 @@
+{
+  "lead": "Hik-Connect - for End user",
+  "domain": null,
+  "verdict": "held:web-client-unverified",
+  "appStoreId": "1087803190",
+  "webSignIn": "https://www.hik-connect.com/views/login/index.html",
+  "webCanDo": "Unknown: hik-connect.com serves a 'Web Client' login page; whether an end user can view cameras there could not be confirmed.",
+  "evidence": [
+    "https://www.hik-connect.com/views/login/index.html",
+    "https://apps.apple.com/us/app/id1087803190"
+  ],
+  "evidenceKind": "indirect",
+  "note": "The page loads a JS app (favicon under /team/, which suggests the Hik-Connect for Teams business portal). Web search budget was exhausted, so no help page was checked. Hikvision also faces US government restrictions, worth weighing before any row.",
+  "date": "2026-12-05"
+}

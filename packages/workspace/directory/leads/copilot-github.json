@@ -1,0 +1,13 @@
+{
+  "lead": "Copilot (GitHub)",
+  "domain": "github.com",
+  "verdict": "covered-by:github",
+  "webSignIn": null,
+  "webCanDo": "Copilot Chat at github.com/copilot uses the GitHub sign-in.",
+  "evidence": [
+    "https://docs.github.com/en/copilot/how-tos/chat-with-copilot/chat-in-github"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Suggest alias 'github copilot' on github (not bare 'copilot', which microsoft-copilot and copilot-money already claim).",
+  "date": "2026-12-05"
+}

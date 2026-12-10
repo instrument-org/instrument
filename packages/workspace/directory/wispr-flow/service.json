@@ -1,0 +1,32 @@
+{
+  "slug": "wispr-flow",
+  "name": "Wispr Flow",
+  "tagline": "Meeting notes and transcripts from Wispr Flow’s Notetaker.",
+  "benefit": "search your meeting notes and transcripts",
+  "description": "Wispr Flow's own MCP server: Notetaker meetings with their summaries, notes, to-dos, transcripts and attendees, the calendars connected to Wispr Flow, and Scratchpad notes. Read only, and never the dictation history. It takes Notetaker and MCP on the account, with Cloud Sync on; on the free plan after its trial, meetings older than 30 days show only their title, date and attendees.",
+  "domain": "wisprflow.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Wispr Flow MCP server",
+      "endpoint": "https://api.wisprflow.ai/connect/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "docsUrl": "https://docs.wisprflow.ai/articles/9551372685-connect-an-mcp-client-to-wispr-flow-remote-mcp-server",
+  "category": "calendar",
+  "aliases": ["wispr"],
+  "tier": "listed",
+  "examples": [
+    "What did we decide in my last meeting?",
+    "What are my to-dos from this week’s meetings?",
+    "Find the meeting where we talked about pricing"
+  ]
+}

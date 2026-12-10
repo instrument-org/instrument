@@ -1,0 +1,20 @@
+{
+  "slug": "midjourney",
+  "name": "Midjourney",
+  "tagline": "Images, prompts, and favorites.",
+  "benefit": "find your images and reuse your past prompts",
+  "description": "AI image generation service: a signed-in person has a gallery of the images they made, their prompt history, and liked images. Reached on the web: the user signs in to midjourney.com in Instrument's browser.",
+  "domain": "midjourney.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.midjourney.com",
+  "category": "ai",
+  "aliases": ["mj"],
+  "tier": "listed",
+  "rank": 18,
+  "examples": [
+    "What images did I make this week?",
+    "Which images have I liked?",
+    "What prompts did I use last?"
+  ]
+}

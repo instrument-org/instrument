@@ -1,0 +1,19 @@
+{
+  "slug": "stockx",
+  "name": "StockX",
+  "tagline": "Orders, bids, and portfolio.",
+  "benefit": "check your bids and sales",
+  "description": "StockX is a marketplace for sneakers, streetwear, collectibles, and watches. A signed-in person has their purchases, bids, asks, sales, and portfolio. Reached on the web: the user signs in to stockx.com in Instrument's browser.",
+  "domain": "stockx.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://stockx.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 75,
+  "examples": [
+    "Which orders arrive this week?",
+    "What bids do I have open?",
+    "What have I bought this year?"
+  ]
+}

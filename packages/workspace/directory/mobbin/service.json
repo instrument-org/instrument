@@ -1,0 +1,33 @@
+{
+  "slug": "mobbin",
+  "name": "Mobbin",
+  "tagline": "Screens and flows from real apps.",
+  "benefit": "search real app designs and save them to your collections",
+  "description": "Search screens, flows, and website sections from real apps, and read and add to your saved collections. Needs a Pro, Team, or Enterprise plan.",
+  "domain": "mobbin.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid Mobbin plan."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Mobbin MCP server",
+      "endpoint": "https://api.mobbin.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "What’s in my saved collections?",
+    "Find onboarding screens from banking apps",
+    "Save these paywall screens to a new collection"
+  ],
+  "home": "https://mobbin.com",
+  "registryName": "com.mobbin/mobbin",
+  "docsUrl": "https://mobbin.com/mcp"
+}

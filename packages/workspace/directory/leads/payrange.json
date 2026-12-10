@@ -1,0 +1,15 @@
+{
+  "lead": "PayRange",
+  "domain": "payrange.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "845555232",
+  "webSignIn": null,
+  "webCanDo": "Consumers pay laundry and vending machines in the app; manage.payrange.com is for machine operators only (business).",
+  "evidence": [
+    "https://payrange.com/",
+    "https://support.payrange.com/hc/en-us/articles/12953517293709-When-and-how-will-I-receive-the-payment",
+    "https://apps.apple.com/us/app/id845555232"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

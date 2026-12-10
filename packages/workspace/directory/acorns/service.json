@@ -1,0 +1,20 @@
+{
+  "slug": "acorns",
+  "name": "Acorns",
+  "tagline": "Investments, round-ups, and balances.",
+  "benefit": "check your balance and investments",
+  "description": "Acorns' round-up investing and saving account: a signed-in person has portfolio balances, round-ups, recurring investments, and transactions. Reached on the web: the user signs in to acorns.com in Instrument's browser.",
+  "domain": "acorns.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.acorns.com",
+  "signIn": "https://app.acorns.com/",
+  "category": "money",
+  "tier": "listed",
+  "rank": 58,
+  "examples": [
+    "What's my balance?",
+    "How much have I invested this year?",
+    "What round-ups have I made lately?"
+  ]
+}

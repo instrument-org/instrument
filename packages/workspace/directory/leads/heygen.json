@@ -1,0 +1,18 @@
+{
+  "lead": "HeyGen",
+  "domain": "heygen.com",
+  "verdict": "added",
+  "slug": "heygen",
+  "appStoreId": "6711356409",
+  "webSignIn": "https://auth.heygen.com/login",
+  "webCanDo": "'Manage your HeyGen account: update your email, enable MFA, view your full video history or delete your account all under Settings'; projects stay with the account.",
+  "evidence": [
+    "https://help.heygen.com/en/articles/8300888-how-to-manage-your-heygen-account-settings",
+    "https://help.heygen.com/en/articles/15126059-how-to-use-credits-on-heygen",
+    "https://help.heygen.com/en/articles/8304328-how-to-cancel-or-pause-your-heygen-subscription",
+    "https://auth.heygen.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Marketing-leaning but has a Free plan for individuals. app.heygen.com/login goes to auth.heygen.com/login.",
+  "date": "2026-12-05"
+}

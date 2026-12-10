@@ -1,0 +1,17 @@
+{
+  "lead": "Food Lion",
+  "domain": "foodlion.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": [
+    "https://foodlion.com/account/signin",
+    "https://foodlion.com/mvp-program",
+    "https://foodlion.com/pages/mobile-app"
+  ],
+  "evidenceKind": "fetched",
+  "note": "foodlion.com answers curl and headless Chrome with a DataDome challenge (403); MVP coupons, Shop & Earn, To Go and lists from its MVP and app pages read through search.",
+  "date": "2026-12-09",
+  "slug": "food-lion",
+  "appStoreId": "1191337971"
+}

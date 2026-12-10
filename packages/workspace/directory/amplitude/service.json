@@ -1,0 +1,33 @@
+{
+  "slug": "amplitude",
+  "name": "Amplitude",
+  "tagline": "Product analytics: charts, cohorts, and experiments.",
+  "benefit": "open your saved charts and dashboards",
+  "description": "Connect your AI workflows to Amplitude's powerful behavior analytics and experimentation platform.",
+  "domain": "amplitude.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Amplitude MCP server",
+      "endpoint": "https://mcp.amplitude.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.amplitude.com",
+  "category": "data",
+  "tier": "listed",
+  "rank": 69,
+  "registryName": "com.amplitude/mcp-server",
+  "examples": [
+    "How many people signed up last week?",
+    "Which features get used the most?",
+    "How did active users change this month?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "Fashion Nova: Trendy Shopping",
+  "domain": "fashionnova.com",
+  "verdict": "added",
+  "slug": "fashion-nova",
+  "appStoreId": "1367363988",
+  "webSignIn": "https://www.fashionnova.com/account/login",
+  "webCanDo": "Customer account: orders and tracking, wishlist, saved bag.",
+  "evidence": [
+    "https://www.fashionnova.com/",
+    "https://www.fashionnova.com/account/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Login redirects to Shopify customer accounts.",
+  "date": "2026-12-05"
+}

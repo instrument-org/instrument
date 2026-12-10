@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "convex.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "37977eaded10a21934fbc397bc730198beb1e7b3a68311fccd71974250738041",
+    "ink": {
+      "height": 0.938,
+      "light": 0.331,
+      "solidity": 0.498,
+      "width": 0.938,
+      "x": 0.031,
+      "y": 0.031
+    }
+  }
+}

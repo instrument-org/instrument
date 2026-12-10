@@ -1,0 +1,20 @@
+{
+  "slug": "fiverr",
+  "name": "Fiverr",
+  "tagline": "Orders, messages, and saved gigs.",
+  "benefit": "check your orders and message sellers",
+  "description": "Fiverr is a freelance marketplace where people buy and sell services called gigs. A signed-in person has their orders, conversations with sellers, saved gigs, and, for sellers, their gigs and earnings. Reached on the web: the user signs in to fiverr.com in Instrument's browser.",
+  "domain": "fiverr.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.fiverr.com",
+  "category": "sales",
+  "aliases": ["fiver"],
+  "tier": "listed",
+  "rank": 10,
+  "examples": [
+    "Which orders are in progress?",
+    "What have I ordered this year?",
+    "Which messages haven't I answered?"
+  ]
+}

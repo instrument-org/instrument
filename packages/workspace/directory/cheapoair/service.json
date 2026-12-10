@@ -1,0 +1,18 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "cheapoair",
+  "name": "CheapOair",
+  "tagline": "Trips, bookings, and reward points.",
+  "benefit": "pull up your trips and check your points",
+  "description": "CheapOair is a travel booking site for flights, hotels and car rentals. A signed-in person has My Trips with their bookings and itineraries, and their reward points. Reached on the web: the user signs in to cheapoair.com in Instrument's browser.",
+  "domain": "cheapoair.com",
+  "home": "https://www.cheapoair.com",
+  "category": "travel",
+  "examples": [
+    "When is my next trip?",
+    "What's my flight confirmation number?",
+    "How many reward points do I have?"
+  ]
+}

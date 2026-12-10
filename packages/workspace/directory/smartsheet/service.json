@@ -1,0 +1,36 @@
+{
+  "slug": "smartsheet",
+  "name": "Smartsheet",
+  "tagline": "Sheets, projects, and dashboards.",
+  "benefit": "find rows in your sheets and update them",
+  "description": "Read and update sheets, reports, and dashboards, and start and reply to discussions on rows.",
+  "domain": "smartsheet.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API access token",
+      "note": "Generated under Personal Settings, API Access, on Business and Enterprise plans; sent as a Bearer header. Smartsheet's MCP sign-in takes only apps it has registered, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Smartsheet MCP server",
+      "endpoint": "https://mcp.smartsheet.com",
+      "auth": "api_key",
+      "keyName": "access token",
+      "keyPage": "https://app.smartsheet.com",
+      "keySteps": "From your profile image, open Personal Settings, then API Access, and generate a new access token. It is shown once."
+    }
+  ],
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "What hasn’t been updated in the last two weeks?",
+    "What’s assigned to me that isn’t done?",
+    "What’s due today?"
+  ],
+  "home": "https://app.smartsheet.com",
+  "signIn": "https://app.smartsheet.com/login",
+  "docsUrl": "https://developers.smartsheet.com/ai-mcp/smartsheet/install-the-smartsheet-mcp-server/manually-configure-the-mcp-server"
+}

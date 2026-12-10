@@ -1,0 +1,11 @@
+{
+  "lead": "Duet Dating App: Chat & Meet",
+  "domain": "duetapp.net",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Account only: the site's Login opens a 'Wing Playground' and account, subscription and data-download pages; dating is in the app.",
+  "evidence": ["https://duetapp.net/", "https://duetapp.net/support"],
+  "evidenceKind": "fetched",
+  "note": "Read from the site's JS routes (/account, /subscription_manage, /download-data, /playground); no help page describes web dating. Confidence medium.",
+  "date": "2026-12-05"
+}

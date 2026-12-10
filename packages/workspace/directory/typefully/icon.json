@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://typefully.com/icon/apple-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "f39874e63779396a8be98aa5aef6db1e6bff463aa68cd203a26775c3d85ec396",
+    "ink": {
+      "height": 1,
+      "light": 0.997,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

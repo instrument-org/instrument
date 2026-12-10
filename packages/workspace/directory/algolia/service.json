@@ -1,0 +1,33 @@
+{
+  "slug": "algolia",
+  "name": "Algolia",
+  "tagline": "Search indices, records, and the analytics behind them.",
+  "benefit": "look up records and see top searches",
+  "description": "Algolia's MCP server reads the indices an app searches, the records inside them, and the analytics that say what people typed.",
+  "domain": "algolia.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Algolia MCP server",
+      "endpoint": "https://mcp.algolia.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.algolia.com",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "io.github.algolia/algolia-productivity",
+  "examples": [
+    "What are people searching for most?",
+    "Which searches came back with no results?",
+    "Which indices do I have?"
+  ]
+}

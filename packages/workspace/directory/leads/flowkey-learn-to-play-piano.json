@@ -1,0 +1,13 @@
+{
+  "lead": "flowkey – Learn to Play Piano",
+  "domain": "flowkey.com",
+  "verdict": "added",
+  "slug": "flowkey",
+  "appStoreId": "1020357408",
+  "webSignIn": "https://app.flowkey.com/login",
+  "webCanDo": "Play song lessons and courses in the browser, progress and favorites.",
+  "evidence": ["https://www.flowkey.com/en", "https://app.flowkey.com/login"],
+  "evidenceKind": "fetched",
+  "note": "Web app at app.flowkey.com; contents after sign-in not readable (JS).",
+  "date": "2026-12-05"
+}

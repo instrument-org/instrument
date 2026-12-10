@@ -1,0 +1,21 @@
+{
+  "slug": "microsoft-learn",
+  "name": "Microsoft Learn",
+  "tagline": "Microsoft and Azure documentation, searched and read.",
+  "description": "The Microsoft Learn MCP Server enables clients like GitHub Copilot and other AI agents to bring trusted and up-to-date information directly from Microsoft's official documentation. It is a remote MCP server that uses streamable http.",
+  "domain": "learn.microsoft.com",
+  "home": "https://learn.microsoft.com/",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Microsoft Learn MCP server",
+      "endpoint": "https://learn.microsoft.com/api/mcp",
+      "auth": "none"
+    }
+  ],
+  "category": "developer",
+  "tier": "hidden",
+  "rank": 25,
+  "registryName": "com.microsoft/microsoft-learn-mcp"
+}

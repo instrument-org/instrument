@@ -1,0 +1,20 @@
+{
+  "slug": "ups",
+  "name": "UPS",
+  "tagline": "Packages, shipments, and delivery dates.",
+  "benefit": "track your packages and check delivery dates",
+  "description": "UPS is a package delivery carrier. A signed-in person has incoming and outgoing packages, tracking, and delivery preferences through a UPS My Choice account. Reached on the web: the user signs in to ups.com in Instrument's browser.",
+  "domain": "ups.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.ups.com",
+  "category": "home",
+  "aliases": ["ups my choice"],
+  "tier": "listed",
+  "rank": 30,
+  "examples": [
+    "Where is my package?",
+    "Which packages arrive this week?",
+    "What have I shipped this month?"
+  ]
+}

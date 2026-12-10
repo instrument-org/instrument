@@ -1,0 +1,47 @@
+{
+  "slug": "bear",
+  "name": "Bear",
+  "tagline": "Markdown notes and tags in Bear.",
+  "benefit": "search, read and add to your notes",
+  "examples": [
+    "What did I write about this week?",
+    "Find my notes tagged recipes",
+    "Add this to my reading list note"
+  ],
+  "description": "Bear on this Mac, worked through the server that comes with the app: the notes, tags and attachments in Bear’s own library.",
+  "domain": "bear.app",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Bear on this computer",
+      "note": "No sign-in: the Bear app has the notes, and its own server works in them."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Bear MCP server",
+      "bundleId": "net.shinyfrog.bear",
+      "program": "Contents/MacOS/bearcli",
+      "args": ["mcp-server"],
+      "teamId": "9K33E3U3T4",
+      "limits": "Needs Bear 2.8 or later, and does not run while Bear has a lock set (Lock at launch). It searches, reads, creates, adds to, tags, pins, archives and trashes notes; it cannot delete one for good, and encrypted notes are listed but never read or changed.",
+      "steps": [
+        {
+          "text": "Install Bear.",
+          "check": {
+            "app": "net.shinyfrog.bear"
+          },
+          "action": {
+            "open": "https://bear.app"
+          },
+          "label": "Get Bear"
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["net.shinyfrog.bear"],
+  "docsUrl": "https://bear.app/faq/command-line-interface/",
+  "category": "notes",
+  "tier": "listed"
+}

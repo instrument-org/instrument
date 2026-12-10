@@ -1,0 +1,16 @@
+{
+  "lead": "DHgate-Online Wholesale Stores",
+  "domain": "dhgate.com",
+  "verdict": "added",
+  "slug": "dhgate",
+  "appStoreId": "905869418",
+  "webSignIn": "https://secure.dhgate.com/usr/signin.do",
+  "webCanDo": "No buyer help page reachable: dhgate.com is Akamai-blocked to curl and WebFetch; help.dhgate.com redirects to the seller help center.",
+  "evidence": [
+    "https://en.wikipedia.org/wiki/DHgate",
+    "https://secure.dhgate.com/usr/signin.do"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "dhgate.com refused the fetch; marketplace is a website first per Wikipedia. Sign-in URL from knowledge. Recheck: sign-in page behind a bot check (403 Akamai \"Access Denied\" (www.dhgate.com home too)).",
+  "date": "2026-12-05"
+}

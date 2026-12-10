@@ -1,0 +1,16 @@
+{
+  "lead": "Tropical Smoothie Cafe",
+  "domain": "tropicalsmoothiecafe.com",
+  "verdict": "added",
+  "slug": "tropical-smoothie-cafe",
+  "appStoreId": "1470030691",
+  "webSignIn": "https://www.tropicalsmoothiecafe.com/rewards",
+  "webCanDo": "\"You earn points on all qualified purchases in-cafe, app, and online via www.tropicalsmoothiecafe.com - just sign into your Tropic Rewards account when placing an order.\"",
+  "evidence": [
+    "https://www.tropicalsmoothiecafe.com/app-faq",
+    "https://www.tropicalsmoothiecafe.com/rewards"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Resolved in merge from search snippets of the brand FAQ (site blocks fetches).",
+  "date": "2026-12-05"
+}

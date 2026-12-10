@@ -1,0 +1,27 @@
+{
+  "slug": "fal",
+  "name": "fal",
+  "tagline": "Run image, video, and audio models and collect the file.",
+  "benefit": "find a model and run it to make images",
+  "description": "fal hosts generative models behind one API; its MCP server finds a model, runs it, and returns what it produced.",
+  "domain": "fal.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "fal MCP server",
+      "endpoint": "https://mcp.fal.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://fal.ai/dashboard",
+  "category": "design",
+  "tier": "listed",
+  "rank": 800
+}

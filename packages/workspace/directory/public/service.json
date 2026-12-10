@@ -1,0 +1,20 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "public",
+  "name": "Public",
+  "tagline": "Portfolio, statements, and tax forms.",
+  "benefit": "check your portfolio and find your statements",
+  "description": "Public is an investing app for stocks, bonds, options, crypto and Treasuries. A signed-in person has their portfolio, account statements, trade confirmations, and tax documents on Public for Web. Reached on the web: the user signs in to public.com in Instrument's browser.",
+  "domain": "public.com",
+  "home": "https://public.com",
+  "signIn": "https://public.com/login",
+  "category": "money",
+  "aliases": ["public.com", "public investing"],
+  "examples": [
+    "What's my portfolio worth?",
+    "Where is my latest account statement?",
+    "Is my 1099 ready?"
+  ]
+}

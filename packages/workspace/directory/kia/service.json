@@ -1,0 +1,19 @@
+{
+  "slug": "kia",
+  "name": "Kia",
+  "tagline": "Vehicles, service, and payments.",
+  "benefit": "check your car's service and payments",
+  "description": "Kia Owner's Portal: a signed-in owner has their vehicles, maintenance milestones, dealer appointments, Kia Finance payments, Kia Connect, and manuals. Reached on the web: the user signs in to owners.kia.com in Instrument's browser.",
+  "domain": "owners.kia.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://owners.kia.com/us/en/kia-owner-portal.html",
+  "category": "cars",
+  "aliases": ["kia access", "kia connect"],
+  "tier": "listed",
+  "examples": [
+    "When is my next service due?",
+    "When is my car payment due?",
+    "Is my Kia Connect subscription active?"
+  ]
+}

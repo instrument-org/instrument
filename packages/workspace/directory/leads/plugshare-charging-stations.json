@@ -1,0 +1,18 @@
+{
+  "lead": "PlugShare: Charging Stations",
+  "domain": "plugshare.com",
+  "verdict": "added",
+  "slug": "plugshare",
+  "appStoreId": "421788217",
+  "webSignIn": "https://www.plugshare.com/",
+  "webCanDo": "\"Add a vehicle on the web (plugshare.com): Select 'My Vehicle' on the top right corner\" (live help 403; archive.org copy of 2025-09-06)",
+  "evidence": [
+    "https://help.plugshare.com/hc/en-us/articles/6182756117267-How-To-Check-In-At-A-Station-Location",
+    "https://help.plugshare.com/hc/en-us/articles/4418950572691-How-do-I-add-another-vehicle-to-my-user-account-",
+    "https://www.plugshare.com/",
+    "https://help.plugshare.com/hc/en-us/articles/6112828293139-Add-your-vehicle-to-PlugShare"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Resolved in merge; sign-in is a dialog on the map page.",
+  "date": "2026-12-05"
+}

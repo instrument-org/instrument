@@ -1,0 +1,29 @@
+{
+  "slug": "wix",
+  "name": "Wix",
+  "tagline": "Sites, stores, bookings, and CMS collections.",
+  "benefit": "edit your sites and store products",
+  "description": "The Wix MCP provides users with the ability to manage their account's websites and apps (Stores, Bookings, Blog etc.). In addition, the MCP also helps devs create new sites using Wix Headless, the Wix Design system and more.",
+  "domain": "wix.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Wix MCP server",
+      "endpoint": "https://mcp.wix.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://manage.wix.com",
+  "category": "stores",
+  "tier": "listed",
+  "rank": 52,
+  "registryName": "com.wix/mcp",
+  "examples": ["How did my site do this month?"]
+}

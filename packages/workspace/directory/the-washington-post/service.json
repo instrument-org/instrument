@@ -1,0 +1,16 @@
+{
+  "slug": "the-washington-post",
+  "name": "The Washington Post",
+  "tagline": "Articles, saved stories, and subscription.",
+  "benefit": "find articles and summarize saved stories",
+  "description": "The Washington Post has its articles past the paywall, your saved stories, and your subscription details.",
+  "domain": "washingtonpost.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.washingtonpost.com/",
+  "category": "entertainment",
+  "aliases": ["washington post", "wapo"],
+  "tier": "listed",
+  "rank": 30,
+  "examples": ["What stories have I saved?", "When does my subscription renew?"]
+}

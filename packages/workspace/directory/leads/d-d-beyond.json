@@ -1,0 +1,16 @@
+{
+  "lead": "D&D Beyond",
+  "domain": "dndbeyond.com",
+  "verdict": "added",
+  "slug": "dnd-beyond",
+  "appStoreId": "1501810129",
+  "webSignIn": "https://www.dndbeyond.com/sign-in",
+  "webCanDo": "Access your character sheets via your browser or the D&D Beyond mobile app, synced instantly across devices.",
+  "evidence": [
+    "https://www.dndbeyond.com/en/players",
+    "https://en.wikipedia.org/wiki/D%26D_Beyond",
+    "https://www.dndbeyond.com/sign-in"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

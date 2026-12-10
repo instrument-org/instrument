@@ -1,0 +1,12 @@
+{
+  "lead": "Financial Times: Business News",
+  "domain": "ft.com",
+  "verdict": "held:fetch-blocked",
+  "appStoreId": "1200842933",
+  "webSignIn": null,
+  "webCanDo": "Unverified: FT subscription with myFT feed and saved articles.",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "note": "ft.com and help.ft.com refuse fetches and search budget ran out. Likely add once verified (accounts.ft.com sign-in, myFT).",
+  "date": "2026-12-05"
+}

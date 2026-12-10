@@ -1,0 +1,15 @@
+{
+  "lead": "Life360: Family Safety & GPS",
+  "domain": "life360.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "384830320",
+  "webSignIn": null,
+  "webCanDo": "Nothing: Life360 help says the app is not supported on desktop or laptop computers; the old web map is not offered.",
+  "evidence": [
+    "https://support.life360.com/hc/en-us/articles/23053708235159-Life360-Compatible-Devices-and-Device-OS-Requirements",
+    "https://support.life360.com/hc/en-us/articles/23053465742743-Privacy-Center"
+  ],
+  "evidenceKind": "fetched",
+  "note": "app.life360.com answers behind Cloudflare (403 to fetches), so whether a stub web page remains is unverified; the help article is explicit that computers and iPads are unsupported. Export is a personal-information request from the in-app Privacy Center, not a self-serve download. No public API (unofficial reverse-engineered ones only).",
+  "date": "2026-12-05"
+}

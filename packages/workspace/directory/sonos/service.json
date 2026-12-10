@@ -1,0 +1,30 @@
+{
+  "slug": "sonos",
+  "name": "Sonos",
+  "tagline": "Speakers and what they play.",
+  "benefit": "play music and control your speakers",
+  "description": "Control playback, volume and grouping on your Sonos speakers.",
+  "domain": "sonos.com",
+  "home": "https://play.sonos.com/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Early access, for an S2 system."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Sonos MCP server",
+      "endpoint": "https://mcp.ws.sonos.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.sonos.macController2"],
+  "category": "life",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["What’s playing right now?"],
+  "docsUrl": "https://tech-blog.sonos.com/posts/sonos-27mcp/"
+}

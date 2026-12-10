@@ -1,6 +1,11 @@
 import { defineConfig } from "vitest/config";
 
+import { writeDirectorySeed } from "./scripts/assemble-directory.ts";
 import { GLOBAL_DEFINES } from "./scripts/lib/define-globals";
+
+// The app directory as `directory/` has it now, so a test reads an edit
+// there without an install in between.
+writeDirectorySeed();
 
 export default defineConfig({
   define: Object.fromEntries(

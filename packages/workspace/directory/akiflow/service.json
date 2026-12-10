@@ -1,0 +1,34 @@
+{
+  "slug": "akiflow",
+  "name": "Akiflow",
+  "tagline": "Tasks and time blocks in one inbox.",
+  "benefit": "add tasks and plan your day",
+  "description": "Tasks and time blocks in one inbox.",
+  "domain": "akiflow.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Akiflow MCP server",
+      "endpoint": "https://mcp.akiflow.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.akiflow.akiflow"],
+  "category": "tasks",
+  "tier": "listed",
+  "registryName": "com.akiflow/akiflow",
+  "home": "https://web.akiflow.com",
+  "rank": 390,
+  "examples": [
+    "What’s on my plate today?",
+    "What’s still sitting in my inbox?",
+    "What did I get done this week?"
+  ]
+}

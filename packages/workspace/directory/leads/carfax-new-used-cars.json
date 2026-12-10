@@ -1,0 +1,17 @@
+{
+  "lead": "CARFAX - New & Used Cars",
+  "domain": "carfax.com",
+  "verdict": "added",
+  "slug": "carfax",
+  "appStoreId": "479267592",
+  "webSignIn": "https://auth.carfax.com/",
+  "webCanDo": "CARFAX Car Care: service history, maintenance and recall alerts, vehicle value, plus purchased CARFAX reports.",
+  "evidence": [
+    "https://www.carfax.com/signin",
+    "https://www.carfax.com/Service/",
+    "https://support.carfax.com/article/can-i-add-a-diy-service-into-carfax-car-care/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "carfax.com/signin redirects through auth.carfax.com.",
+  "date": "2026-12-05"
+}

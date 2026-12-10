@@ -1,0 +1,20 @@
+{
+  "slug": "1-800-contacts",
+  "name": "1-800 Contacts",
+  "tagline": "Orders, prescriptions, and reorders.",
+  "benefit": "reorder your contacts and track orders",
+  "description": "1-800 Contacts's account: contact lens orders and order history, reorders, and saved prescriptions. Reached on the web: the user signs in to 1800contacts.com in Instrument's browser.",
+  "domain": "1800contacts.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.1800contacts.com",
+  "signIn": "https://www.1800contacts.com/account",
+  "category": "shopping",
+  "aliases": ["1800 contacts"],
+  "tier": "listed",
+  "examples": [
+    "When did I last order contacts?",
+    "Where is my order?",
+    "When does my prescription expire?"
+  ]
+}

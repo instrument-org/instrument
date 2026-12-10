@@ -1,0 +1,13 @@
+{
+  "lead": "SAP Concur",
+  "domain": "concur.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": ["https://www.concursolutions.com/", "https://www.concur.com/"],
+  "evidenceKind": "fetched",
+  "note": "concursolutions.com returns 200 with the real 'Sign in to Concur' page (username, email or SSO code); employee features from concur.com. Employer-provided like ADP; company sign-in is often SSO.",
+  "date": "2026-12-09",
+  "slug": "sap-concur",
+  "appStoreId": "335023774"
+}

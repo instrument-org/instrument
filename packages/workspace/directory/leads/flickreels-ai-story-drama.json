@@ -1,0 +1,11 @@
+{
+  "lead": "FlickReels - AI Story & Drama",
+  "domain": "flickreels.net",
+  "verdict": "held:no-web-sign-in-found",
+  "appStoreId": "6514312894",
+  "webSignIn": null,
+  "webCanDo": "Episodes play on the site; unlocking more sends you to the app; no web sign-in found.",
+  "evidence": ["https://www.flickreels.net/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

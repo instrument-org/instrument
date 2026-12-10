@@ -1,0 +1,19 @@
+{
+  "slug": "webull",
+  "name": "Webull",
+  "tagline": "Positions, orders, and balances.",
+  "benefit": "check your holdings and orders",
+  "description": "Webull is an online brokerage for stocks, ETFs, options, and crypto. A signed-in person has their portfolio, positions, order history, watchlists, and account balances. Reached on the web: the user signs in to webull.com in Instrument's browser.",
+  "domain": "webull.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.webull.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 57,
+  "examples": [
+    "What's my account balance?",
+    "What positions do I hold?",
+    "What orders did I place this month?"
+  ]
+}

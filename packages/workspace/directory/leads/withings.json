@@ -1,0 +1,17 @@
+{
+  "lead": "Withings",
+  "domain": "withings.com",
+  "verdict": "added",
+  "slug": "withings",
+  "appStoreId": "542701020",
+  "webSignIn": "https://account.withings.com/new_workflow/login",
+  "webCanDo": "Online Dashboard: weight, sleep, activity and heart data from Withings devices, trends, devices on the account.",
+  "evidence": [
+    "https://support.withings.com/hc/en-us/articles/115006378048-Health-Mate-Online-Dashboard-I-cannot-login-to-my-account-What-should-I-do-",
+    "https://account.withings.com/new_workflow/login",
+    "https://healthmate.withings.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Consumer device data like Garmin and Oura (both in life), not a health portal; list, never feature.",
+  "date": "2026-12-05"
+}

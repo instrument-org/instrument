@@ -1,0 +1,17 @@
+{
+  "lead": "Current - Mobile Banking",
+  "domain": "current.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1077366211",
+  "webSignIn": null,
+  "webCanDo": "Login requires a phone number and code in the app; statements, linked banks and taxes are all in the app. Plaid linking only.",
+  "evidence": [
+    "https://support.current.com/hc/en-us/articles/4408250104859-How-do-I-log-in-to-my-Current-Account",
+    "https://support.current.com/hc/en-us/articles/4408093009563-Where-can-I-find-my-monthly-account-statements",
+    "https://support.current.com/hc/en-us/articles/5358814544283-How-do-I-link-my-Current-Account-through-Plaid",
+    "https://apps.apple.com/us/app/id1077366211"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Export is monthly statements from the app. Plaid aggregation reaches it from budgeting apps, not a personal API.",
+  "date": "2026-12-05"
+}

@@ -2,7 +2,17 @@
 
 The app directory is the list of services Instrument knows by name: the Apps page, a search for a service, and what a chat is told it can work in. This page is the whole set of rules for what gets a listing, what is left out and why, and how a listing is checked. It is public on purpose, so anyone can see why a service is or isn't there.
 
-The directory's rows are in [`catalog-seed.json`](../../packages/workspace/src/lib/apps/catalog-seed.json), described by `AppCatalogEntrySchema` in [`catalog.ts`](../../packages/workspace/src/lib/apps/catalog.ts). The API serves the copy on the `directory` branch, which every installed app reads. A push to `main` does not publish it: CI ([`publish-directory.yml`](../../.github/workflows/publish-directory.yml)) fast-forwards `directory` to that commit once the newest stable and beta releases read its directory without an entry throwing or being lost ([`check-directory-against-releases.ts`](../../scripts/check-directory-against-releases.ts)), so a row added here reaches every app within minutes of passing.
+The directory is [`packages/workspace/directory/`](../../packages/workspace/directory), one folder per service named by its slug. The API serves it from the `directory` branch, which every installed app reads. A push to `main` does not publish it: CI ([`publish-directory.yml`](../../.github/workflows/publish-directory.yml)) assembles it, and once the newest stable and beta releases read it without an entry throwing or being lost ([`check-directory-against-releases.ts`](../../scripts/check-directory-against-releases.ts)) appends a commit to `directory` with the assembled file, so a row added here reaches every app within minutes of passing.
+
+## Where a service lives
+
+A service's folder, `directory/<slug>/`, has everything about it:
+
+- `service.json`: its row, described by `AppCatalogEntrySchema` in [`catalog.ts`](../../packages/workspace/src/lib/apps/catalog.ts).
+- `icon.svg` or `icon.png`, `icon.json` (where the icon came from, its license, and its `look`, which Studio's `directory-icons:measure` writes) and `cutout.png` (the icon cut from its tile for a dark plate, written by the same script).
+- `scripts/`: a Mac app's scripts, one file each, named from its `service.json` by `script` (`"script": "scripts/today.applescript"`). Only the scripts a build ships run; a served directory never adds or changes one.
+
+[`assemble-directory.ts`](../../packages/workspace/scripts/assemble-directory.ts) puts the folders together, in slug order, into the one file the app builds in and the API serves (`src/lib/apps/catalog-seed.json`, never committed), with a `revision`: when an entry last changed, by the newest commit that touched one, so it only moves forward. Install runs it, and so do the test runs and the Studio build, so an edit is read without a step of its own. Adding a service is adding its folder; removing one is removing it.
 
 ## What a listing means
 
@@ -41,7 +51,7 @@ Services that move money (banks, cards, brokerages, crypto) or hold health recor
 - From the service's own pages: its sign-in page, its help center and what a signed-in person sees. Never copied from a list's description, and never from memory.
 - A row claims only the product's own address. A product on a company's subdomain gets that host; a product sharing a company's domain with others is limited to its own path (`homePathOnly`), so the directory never names a page as a service it isn't.
 - Its suggested questions are about the person's own data there ("Which orders arrive this week?").
-- Its icon is the service's own, from its App Store listing or its site, recorded with its source in [`directory-icons/manifest.json`](../../packages/workspace/directory-icons/manifest.json).
+- Its icon is the service's own, from its App Store listing or its site, recorded with its source in the folder's `icon.json`.
 
 ## Order
 
@@ -60,7 +70,7 @@ A chart pass compares the charts with the directory by the seller's domain, neve
 
 ## Every lead gets a verdict
 
-Every candidate a pass turns up is recorded in the ledger, `directory-leads.json` in the workspace package, with one verdict:
+Every candidate a pass turns up is recorded in the ledger, `directory/leads/`, one file per lead named by the lead as a slug (`keeper-password-manager.json`), with one verdict:
 
 - `added`: the slug it became.
 - `covered-by:<slug>`: an existing row's account already covers it (an alias may be added).

@@ -1,0 +1,20 @@
+{
+  "slug": "ll-bean",
+  "name": "L.L.Bean",
+  "tagline": "Orders, returns, and saved items.",
+  "benefit": "track your orders and start returns",
+  "description": "L.L.Bean's online store for outdoor clothing and gear: online orders, returns, and saved items. Reached on the web: the user signs in to llbean.com in Instrument's browser.",
+  "domain": "llbean.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.llbean.com",
+  "category": "shopping",
+  "aliases": ["llbean", "ll bean"],
+  "tier": "listed",
+  "rank": 69,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What can I still return?"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "Consumer Reports",
+  "domain": "consumerreports.org",
+  "verdict": "added",
+  "slug": "consumer-reports",
+  "appStoreId": "606511415",
+  "webSignIn": "https://secure.consumerreports.org/ec/account/digital-login",
+  "webCanDo": "'After signing in, clicking your name in the top right corner of our website will bring you to My CR, a hub for your account settings and benefits.'",
+  "evidence": [
+    "https://www.consumerreports.org/member-support/",
+    "https://secure.consumerreports.org/ec/account/digital-login"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

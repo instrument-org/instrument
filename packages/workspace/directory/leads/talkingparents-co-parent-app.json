@@ -1,0 +1,12 @@
+{
+  "lead": "TalkingParents: Co-Parent App",
+  "domain": "talkingparents.com",
+  "verdict": "added",
+  "slug": "talkingparents",
+  "appStoreId": "1092220726",
+  "webSignIn": "https://app.talkingparents.com/login",
+  "webCanDo": "Co-parents use secure messages, a shared calendar, shared payments, vault files and unalterable records in the web app.",
+  "evidence": ["https://talkingparents.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

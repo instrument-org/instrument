@@ -1,0 +1,11 @@
+{
+  "lead": "BusyCal",
+  "domain": "busymac.com",
+  "verdict": "held:bundle-download-not-built",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: .mcpb bundle.",
+  "evidence": ["https://www.busymac.com/docs/busycal/70624-mcp/"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: Claude desktop extension. Already pending from 12-07.",
+  "date": "2026-12-09"
+}

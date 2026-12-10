@@ -1,0 +1,15 @@
+{
+  "lead": "WeChat",
+  "domain": "wechat.com",
+  "verdict": "held:web-login-restricted",
+  "appStoreId": "414478124",
+  "webSignIn": "https://web.wechat.com/",
+  "webCanDo": "Basic chats and file transfer after a QR scan from the phone each time; many accounts are refused web login.",
+  "evidence": [
+    "https://blog.omnichat.ai/wechat-web-and-desktop/",
+    "https://en.wikipedia.org/wiki/WeChat"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Like WhatsApp Web: phone-tethered. Worth a manual check in Instrument's browser before any row.",
+  "date": "2026-12-05"
+}

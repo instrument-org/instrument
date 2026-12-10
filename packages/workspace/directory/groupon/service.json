@@ -1,0 +1,19 @@
+{
+  "slug": "groupon",
+  "name": "Groupon",
+  "tagline": "Vouchers, orders, and Groupon Bucks.",
+  "benefit": "find unused vouchers and check Groupon Bucks",
+  "description": "Groupon's marketplace of local deals and travel offers: purchased vouchers, order history, and Groupon Bucks. Reached on the web: the user signs in to groupon.com in Instrument's browser.",
+  "domain": "groupon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.groupon.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 96,
+  "examples": [
+    "What vouchers have I not used?",
+    "What have I bought this year?",
+    "When do my vouchers expire?"
+  ]
+}

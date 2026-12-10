@@ -1,0 +1,18 @@
+{
+  "lead": "MS NOW: Live & Breaking News",
+  "domain": "ms.now",
+  "verdict": "added",
+  "slug": "ms-now",
+  "appStoreId": "396885309",
+  "webSignIn": "https://www.ms.now/sign-in",
+  "webCanDo": "Members watch the 24/7 livestream and full episodes, join member Q&As and member-only series.",
+  "evidence": [
+    "https://www.ms.now/",
+    "https://www.ms.now/membership",
+    "https://msnow.zendesk.com/hc/en-us/articles/53449370189851-How-do-I-register-for-an-MS-NOW-account",
+    "https://msnow.zendesk.com/hc/en-us/articles/54219388229787-How-Can-I-Watch-MS-NOW"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Formerly MSNBC; paid membership launched 2026. Livestream also unlocks with a TV provider sign-in.",
+  "date": "2026-12-05"
+}

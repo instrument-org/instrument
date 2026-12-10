@@ -1,0 +1,12 @@
+{
+  "lead": "Citizen: Safety & Live Video",
+  "domain": "citizen.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1039889567",
+  "webSignIn": null,
+  "webCanDo": "None: citizen.com promotes only the mobile app; no sign-in or map link.",
+  "evidence": ["https://citizen.com/"],
+  "evidenceKind": "fetched",
+  "note": "App Store compatibility lists iPhone/iPad only, no Mac. support.citizen.com blocked fetches (Cloudflare).",
+  "date": "2026-12-05"
+}

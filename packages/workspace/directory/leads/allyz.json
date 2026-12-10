@@ -1,0 +1,17 @@
+{
+  "lead": "Allyz®",
+  "domain": "allianztravelinsurance.com",
+  "verdict": "added",
+  "slug": "allianz-travel-insurance",
+  "appStoreId": "598587147",
+  "webSignIn": "https://www.allianztravelinsurance.com/account/home",
+  "webCanDo": "When you create an account, you can access all your travel insurance plans, old and new, in one place",
+  "evidence": [
+    "https://www.allianztravelinsurance.com/account/home",
+    "https://www.allianztravelinsurance.com/claims-center.htm",
+    "https://www.allianztravelinsurance.com/travel/insurance-101/how-our-website-can-help.htm"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Row named for Allianz Travel Insurance (the US site), not the Allyz app name. Travel insurance, not a health insurer; seed already lists geico/state-farm.",
+  "date": "2026-12-05"
+}

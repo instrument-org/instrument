@@ -1,0 +1,20 @@
+{
+  "slug": "luma",
+  "name": "Luma",
+  "tagline": "Events, tickets, and calendars.",
+  "benefit": "look up your tickets and events you host",
+  "description": "Event pages and ticketing for meetups and launches: events a person is attending or hosting, tickets, and subscribed calendars. Reached on the web: the user signs in to luma.com in Instrument's browser.",
+  "domain": "luma.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://luma.com",
+  "category": "life",
+  "aliases": ["lu.ma"],
+  "tier": "listed",
+  "rank": 17,
+  "examples": [
+    "What events am I going to?",
+    "Which events am I hosting?",
+    "What tickets do I have coming up?"
+  ]
+}

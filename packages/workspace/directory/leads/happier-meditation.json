@@ -1,0 +1,15 @@
+{
+  "lead": "Happier Meditation",
+  "domain": "meditatehappier.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "992210239",
+  "webSignIn": null,
+  "webCanDo": "Nothing to listen to: the help center says there is no web-based or computer app; the web manages web-bought subscriptions only.",
+  "evidence": [
+    "https://support.meditatehappier.com/article/111-using-happier-meditation-on-a-computer",
+    "https://support.meditatehappier.com/article/301-manage-web-subscription",
+    "https://apps.apple.com/us/app/id992210239"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

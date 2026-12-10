@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "lovable.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "71c21682927e1a57b6fc755f89005616c1731d973661b3c9353415fa2209c46d",
+    "ink": {
+      "height": 1,
+      "light": 0.897,
+      "solidity": 0.768,
+      "width": 0.984,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

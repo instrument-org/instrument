@@ -1,0 +1,30 @@
+{
+  "slug": "replit",
+  "name": "Replit",
+  "tagline": "Apps built and hosted in the browser.",
+  "benefit": "find your apps and check their deployments",
+  "description": "Create, find, inspect, update and publish Replit apps.",
+  "domain": "replit.com",
+  "home": "https://replit.com/~",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Replit MCP server",
+      "endpoint": "https://mcp.replit.com/server/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.electron.replit"],
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["What apps do I have?", "Which of my apps aren’t published?"],
+  "docsUrl": "https://docs.replit.com/platforms/mcp-server"
+}

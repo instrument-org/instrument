@@ -1,0 +1,15 @@
+{
+  "lead": "Shell: Fuel, Charge & More",
+  "domain": "shell.us",
+  "verdict": "held:little-web-use",
+  "appStoreId": "1410234033",
+  "webSignIn": null,
+  "webCanDo": "Nothing found: fuelrewards.com now redirects to a Shell marketing page; pay-at-pump and rewards live in the app.",
+  "evidence": [
+    "https://www.fuelrewards.com/",
+    "https://www.shell.us/rewards-and-savings/fuel-rewards.html"
+  ],
+  "evidenceKind": "fetched",
+  "note": "No web sign-in surfaced in what could be fetched; search budget was exhausted before confirming.",
+  "date": "2026-12-05"
+}

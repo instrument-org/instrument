@@ -1,0 +1,18 @@
+{
+  "lead": "GoodLinks",
+  "domain": "goodlinks.app",
+  "verdict": "added",
+  "slug": "goodlinks",
+  "appStoreId": "1474335294",
+  "webSignIn": null,
+  "webCanDo": "No web app: the library lives in the GoodLinks app (iCloud sync). On the Mac, GoodLinks 4.1 ships a CLI with an MCP server inside the app (Contents/MacOS/CLI/goodlinks mcp-server) that reads and updates links, article text, tags and highlights while the app runs with API access on; GoodLinks 3.2 added a local REST API at http://localhost:9428/api/v1 with a bearer token from Settings > API.",
+  "evidence": [
+    "https://goodlinks.app/help/mcp-server/",
+    "https://goodlinks.app/help/cli/",
+    "https://goodlinks.app/api/",
+    "https://goodlinks.app/releases/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Found by a chat that looked for it and didn't find it. Row uses the server in the app (no token to paste) rather than the REST API. Bundle id com.ngocluu.goodlinks and team 9CR7T2DMDG read from GoodLinks 4.1.2's signature; tools/list answered with no token from a bare environment.",
+  "date": "2026-12-09"
+}

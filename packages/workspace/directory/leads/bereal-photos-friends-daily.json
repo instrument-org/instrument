@@ -1,0 +1,16 @@
+{
+  "lead": "BeReal: Photos & Friends Daily",
+  "domain": "bereal.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1459645446",
+  "webSignIn": null,
+  "webCanDo": "Nothing: bereal.com is a marketing and ads site; its web link deep-links to the app download.",
+  "evidence": [
+    "https://bereal.com/",
+    "https://help.bereal.com/hc/en-us/articles/7539627724701-Share-Download-Memories",
+    "https://bereal.com/privacy"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Export is a privacy-law access request (copy of your data); Memories can be downloaded one by one in the app.",
+  "date": "2026-12-05"
+}

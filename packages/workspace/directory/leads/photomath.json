@@ -1,0 +1,15 @@
+{
+  "lead": "Photomath",
+  "domain": "photomath.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "919087726",
+  "webSignIn": null,
+  "webCanDo": "No web version; photomath.com only links to the app install page.",
+  "evidence": [
+    "https://photomath.com/",
+    "https://apps.apple.com/us/app/id919087726"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Students use it, so it also brushes the children's and school-products exclusion. App Store compatibility lists iPhone/iPad only, no Mac. Google support help center page could not be read (rate-limited).",
+  "date": "2026-12-05"
+}

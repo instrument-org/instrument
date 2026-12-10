@@ -1,0 +1,33 @@
+{
+  "slug": "tally",
+  "name": "Tally",
+  "tagline": "Forms and their responses.",
+  "benefit": "build forms and read their responses",
+  "description": "Create and edit forms, and summarize and filter their submissions. Free on every Tally plan.",
+  "domain": "tally.so",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Tally MCP server",
+      "endpoint": "https://api.tally.so/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "data",
+  "tier": "listed",
+  "examples": [
+    "Which responses to my bug report form mention crashes?",
+    "How many people joined my waitlist this week?",
+    "Compare the completion rates of my two onboarding forms"
+  ],
+  "home": "https://tally.so/dashboard",
+  "signIn": "https://tally.so/login",
+  "docsUrl": "https://tally.so/help/claude-connector"
+}

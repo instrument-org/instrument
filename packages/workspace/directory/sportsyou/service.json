@@ -1,0 +1,21 @@
+{
+  "slug": "sportsyou",
+  "name": "SportsYou",
+  "tagline": "Team messages, schedules, and files.",
+  "benefit": "check team schedules and read coach messages",
+  "description": "SportsYou is a messaging platform for school and club sports teams; a signed-in person has team feeds, messages from coaches, schedules, and shared files. Reached on the web: the user signs in to sportsyou.com in Instrument's browser.",
+  "domain": "sportsyou.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://sportsyou.com",
+  "signIn": "https://sportsyou.com/login",
+  "category": "social",
+  "aliases": ["sportsyou"],
+  "tier": "listed",
+  "rank": 27,
+  "examples": [
+    "Which messages haven't I answered?",
+    "What's on my team schedule?",
+    "What did I miss in my notifications?"
+  ]
+}

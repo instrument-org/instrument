@@ -1,0 +1,19 @@
+{
+  "slug": "kismia",
+  "name": "Kismia",
+  "tagline": "Matches, messages, and likes.",
+  "benefit": "catch up on your messages and matches",
+  "description": "Kismia's dating site: a signed-in person has their conversations, people to discover and search, profile visitors and likes, their profile, and their Premium subscription. Reached on the web: the user signs in to kismia.com in Instrument's browser.",
+  "domain": "kismia.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://kismia.com",
+  "signIn": "https://kismia.com/login",
+  "category": "social",
+  "tier": "listed",
+  "examples": [
+    "Who messaged me this week?",
+    "Who visited my profile?",
+    "Which conversations are waiting on me?"
+  ]
+}

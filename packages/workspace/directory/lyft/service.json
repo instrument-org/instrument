@@ -1,0 +1,20 @@
+{
+  "slug": "lyft",
+  "name": "Lyft",
+  "tagline": "Rides, receipts, and payment methods.",
+  "benefit": "find past rides and pull up receipts",
+  "description": "Lyft's ride service on the web: ride history, receipts, and account details. Reached on the web: the user signs in to lyft.com in Instrument's browser.",
+  "domain": "lyft.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.lyft.com",
+  "signIn": "https://www.lyft.com/login",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 36,
+  "examples": [
+    "What rides did I take last month?",
+    "What did I spend on rides this year?",
+    "What was my last ride?"
+  ]
+}

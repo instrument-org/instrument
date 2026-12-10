@@ -1,0 +1,15 @@
+{
+  "lead": "Private Photo Vault - Pic Safe",
+  "domain": "privatephotovault.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "417571834",
+  "webSignIn": null,
+  "webCanDo": "Nothing: the vendor states there is no browser login or online photo viewer; Cloud Vault is reached only in the app.",
+  "evidence": [
+    "https://privatephotovault.com/photo-vault-online/",
+    "https://privatephotovault.com/faq/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Encrypted by design; even with the iPad app on a Mac, an agent reading it would defeat its purpose.",
+  "date": "2026-12-05"
+}

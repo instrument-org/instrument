@@ -1,0 +1,32 @@
+{
+  "slug": "heptabase",
+  "name": "Heptabase",
+  "tagline": "Cards, whiteboards, and journals.",
+  "benefit": "search your cards and add to your journal",
+  "description": "Search and read your cards, journals, whiteboards, and PDFs, write notes, and sort your Inbox. Needs a Pro, Premium, or Premium+ plan or a free trial; some edits need Heptabase open.",
+  "domain": "heptabase.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid Heptabase plan or a trial."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Heptabase MCP server",
+      "endpoint": "https://api.heptabase.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Find my notes about renewable energy and summarize them",
+    "Append this summary to today’s journal",
+    "Suggest a whiteboard or tag for each card in my Inbox"
+  ],
+  "home": "https://app.heptabase.com",
+  "docsUrl": "https://support.heptabase.com/en/articles/12679581-how-to-use-heptabase-mcp"
+}

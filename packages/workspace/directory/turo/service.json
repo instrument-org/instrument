@@ -1,0 +1,19 @@
+{
+  "slug": "turo",
+  "name": "Turo",
+  "tagline": "Trips, cars, and messages.",
+  "benefit": "check your trips and messages",
+  "description": "Turo's car-sharing marketplace: a signed-in person has their upcoming and past trips as a renter, and their listed cars and messages as a host. Reached on the web: the user signs in to turo.com in Instrument's browser.",
+  "domain": "turo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://turo.com",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 40,
+  "examples": [
+    "When is my next trip?",
+    "What trips have I taken this year?",
+    "What's my reservation number?"
+  ]
+}

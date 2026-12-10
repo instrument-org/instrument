@@ -1,0 +1,17 @@
+{
+  "lead": "CheapOair",
+  "domain": "cheapoair.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": [
+    "https://www.cheapoair.com/profiles/#/sign-in",
+    "https://m.cheapoair.com/mytrips",
+    "https://www.cheapoair.com/rewards?tag=rewards"
+  ],
+  "evidenceKind": "fetched",
+  "note": "cheapoair.com answers curl with Akamai Access Denied (403); headless Chrome got a full page. My Trips and rewards from its own pages read through search; the loyalty program now appears as ClubMiles.",
+  "date": "2026-12-09",
+  "slug": "cheapoair",
+  "appStoreId": "436858222"
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "nextdoor",
+  "name": "Nextdoor",
+  "tagline": "Neighborhood posts, messages, and groups.",
+  "benefit": "check your notifications and saved posts",
+  "description": "Nextdoor is a neighborhood social network. A signed-in person has their neighborhood feed, local posts, groups, saved posts, and messages. Reached on the web: the user signs in to nextdoor.com in Instrument's browser.",
+  "domain": "nextdoor.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://nextdoor.com/",
+  "signIn": "https://nextdoor.com/login/",
+  "category": "social",
+  "tier": "listed",
+  "rank": 19,
+  "examples": [
+    "What did I miss in my notifications?",
+    "What have I saved?",
+    "Which messages haven't I answered?"
+  ]
+}

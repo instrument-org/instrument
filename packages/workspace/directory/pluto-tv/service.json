@@ -1,0 +1,20 @@
+{
+  "slug": "pluto-tv",
+  "name": "Pluto TV",
+  "tagline": "Channels, watch list, and history.",
+  "benefit": "find your watch list and favorite channels",
+  "description": "Pluto TV is free streaming TV: a signed-in person has their favorite channels, on-demand watch list, and viewing history across devices. Reached on the web: the user signs in to pluto.tv in Instrument's browser.",
+  "domain": "pluto.tv",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://pluto.tv",
+  "signIn": "https://pluto.tv/account/sign-in",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 18.75,
+  "examples": [
+    "What's on my watch list?",
+    "Which channels have I favorited?",
+    "What did I watch last?"
+  ]
+}

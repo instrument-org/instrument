@@ -1,0 +1,19 @@
+{
+  "slug": "untappd",
+  "name": "Untappd",
+  "tagline": "Check-ins, badges, and wishlist.",
+  "benefit": "look back at your check-ins and badges",
+  "description": "Untappd is a social beer check-in service: a signed-in person has their check-in history, beers they've had, badges, friends' activity, and wishlist. Reached on the web: the user signs in to untappd.com in Instrument's browser.",
+  "domain": "untappd.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://untappd.com",
+  "signIn": "https://untappd.com/login",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What beers did I check in this month?",
+    "Which badges have I earned?",
+    "What's on my wishlist?"
+  ]
+}

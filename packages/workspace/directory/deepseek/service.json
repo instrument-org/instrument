@@ -1,0 +1,19 @@
+{
+  "slug": "deepseek",
+  "name": "DeepSeek",
+  "tagline": "Chats.",
+  "benefit": "search your chats and ask DeepSeek",
+  "examples": [
+    "What have I asked DeepSeek about most?",
+    "Back up all my DeepSeek chats"
+  ],
+  "description": "Work in your DeepSeek account on DeepSeek's site: find and read past chats, and export them.",
+  "domain": "deepseek.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://chat.deepseek.com",
+  "category": "ai",
+  "aliases": [],
+  "tier": "listed",
+  "rank": 14
+}

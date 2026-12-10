@@ -1,0 +1,19 @@
+{
+  "lead": "ReciMe: Recipes & Meal Planner",
+  "domain": "recime.app",
+  "verdict": "added",
+  "slug": "recime",
+  "appStoreId": "1593779280",
+  "webSignIn": "https://www.recime.app/?loginModal=true",
+  "webCanDo": "FAQ: \"Can I use ReciMe on my computer? Yes, you can! ... You can also use our web application to save and access all your recipes. Click here to log in.\"",
+  "evidence": [
+    "https://www.recime.app/",
+    "https://www.recime.app/dashboard/cookbooks",
+    "https://chromewebstore.google.com/detail/recime-extension/pfldidmekndhkehcoikjgaiajcfnmfga",
+    "https://apps.apple.com/us/app/id1593779280",
+    "https://www.recime.app/?loginModal=true"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web scope inferred from the site's JavaScript routes and the login modal; the help center is client-rendered and could not be read. Least sure of this add.",
+  "date": "2026-12-05"
+}

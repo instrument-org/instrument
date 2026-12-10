@@ -1,0 +1,17 @@
+{
+  "lead": "GoodRx: Prescription Savings",
+  "domain": "goodrx.com",
+  "verdict": "added",
+  "slug": "goodrx",
+  "appStoreId": "485357017",
+  "webSignIn": "https://www.goodrx.com/signin",
+  "webCanDo": "Logging into your account on the GoodRx website: go to GoodRx.com, click Sign up / Sign In, enter your email and the 6-digit code. (Medicine Cabinet and Rewards help describes them in the app only; web-side features unconfirmed.)",
+  "evidence": [
+    "https://support.goodrx.com/hc/en-us/articles/115005084443-Logging-in-to-your-GoodRx-account",
+    "https://support.goodrx.com/hc/en-us/articles/17613838405019-Medicine-Cabinet",
+    "https://www.goodrx.com/signin"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Health-adjacent: a discount service, not a health portal or insurer, so drafted as listed-never-featured. Medicine Cabinet help describes the app; the web side is sign-in, coupons and Gold. Parent should rule. Recheck: sign-in page behind a bot check (row's /login returns 404; /signin returns 403 PerimeterX 'Access to this page has been denied').",
+  "date": "2026-12-05"
+}

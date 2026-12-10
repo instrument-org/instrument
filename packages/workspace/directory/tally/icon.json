@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://tally.so/favicon.svg",
+  "license": "trademark",
+  "look": {
+    "darkInk": {
+      "height": 0.969,
+      "light": 1,
+      "solidity": 0.478,
+      "width": 1,
+      "x": 0,
+      "y": 0.016
+    },
+    "digest": "f5cb0e40798e9f646cd8433442c6ac47910dbb1f3f21240ddab37c48ce9f6eeb",
+    "ink": {
+      "height": 0.969,
+      "light": 0,
+      "solidity": 0.478,
+      "width": 1,
+      "x": 0,
+      "y": 0.016
+    }
+  }
+}

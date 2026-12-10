@@ -1,0 +1,20 @@
+{
+  "slug": "td-bank",
+  "name": "TD Bank",
+  "tagline": "Accounts, cards, and statements.",
+  "benefit": "check your balances and statements",
+  "description": "TD Bank's online banking: checking and savings accounts, credit cards, balances, and statements. Reached on the web: the user signs in to td.com in Instrument's browser.",
+  "domain": "td.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.td.com",
+  "category": "money",
+  "aliases": ["td"],
+  "tier": "listed",
+  "rank": 18,
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "Which bills are due this week?"
+  ]
+}

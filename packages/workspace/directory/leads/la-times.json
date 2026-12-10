@@ -1,0 +1,17 @@
+{
+  "lead": "LA Times",
+  "domain": "latimes.com",
+  "verdict": "added",
+  "slug": "los-angeles-times",
+  "appStoreId": "373238146",
+  "webSignIn": "https://membership.latimes.com/",
+  "webCanDo": "Terms cover Digital Subscriptions and Print Delivery + Unlimited Digital Access, and cancelling via the cancel option on your account online. (No official FAQ page found; eNewspaper at enewspaper.latimes.com.)",
+  "evidence": [
+    "https://apps.apple.com/us/app/la-times/id373238146",
+    "https://membership.latimes.com/",
+    "https://www.latimes.com/subscriber-terms-and-conditions"
+  ],
+  "evidenceKind": "fetched",
+  "note": "No official help page found; matches the existing news subscription rows (the-washington-post). Sign-in URL not confirmed. Coordinator curl check of sign-in URL: login.latimes.com redirects to the subscription center, 200.",
+  "date": "2026-12-05"
+}

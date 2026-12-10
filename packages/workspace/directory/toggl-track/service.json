@@ -1,0 +1,20 @@
+{
+  "slug": "toggl-track",
+  "name": "Toggl Track",
+  "tagline": "Time entries, projects and reports.",
+  "benefit": "track your time and see where it went",
+  "description": "Toggl Track's time tracker: the running timer, time entries, projects, clients, tags and reports. Toggl Track is the earlier Toggl app, kept for the people who use it; the newer Toggl, at app.toggl.com, signs in with the same account. Reached on the web: the user signs in to track.toggl.com in Instrument's browser.",
+  "domain": "track.toggl.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://track.toggl.com/timer",
+  "signIn": "https://track.toggl.com/login",
+  "category": "tasks",
+  "aliases": ["toggl"],
+  "tier": "listed",
+  "examples": [
+    "How many hours did I track this week?",
+    "Start a timer for the Acme project",
+    "What did I work on yesterday?"
+  ]
+}

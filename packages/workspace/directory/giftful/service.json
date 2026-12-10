@@ -1,0 +1,19 @@
+{
+  "slug": "giftful",
+  "name": "Giftful",
+  "tagline": "Wishlists, registries, and gifts.",
+  "benefit": "keep your wishlists and registries up to date",
+  "description": "Giftful's wishlist and registry service: a signed-in person has their wishlists and registries, friends' lists, and the gifts they reserved. Reached on the web: the user signs in to giftful.com in Instrument's browser.",
+  "domain": "giftful.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://giftful.com",
+  "signIn": "https://giftful.com/login",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "What's on my wishlist?",
+    "Which gifts have I reserved for others?",
+    "Whose lists do I follow?"
+  ]
+}

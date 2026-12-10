@@ -1,0 +1,33 @@
+{
+  "slug": "supabase",
+  "name": "Supabase",
+  "tagline": "Projects, tables, SQL, and edge functions.",
+  "benefit": "run SQL on your projects and check tables",
+  "description": "Execute SQL queries on PostgreSQL databases, design and modify table schemas, deploy serverless edge functions, and configure user authentication.",
+  "domain": "supabase.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Supabase MCP server",
+      "endpoint": "https://mcp.supabase.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://supabase.com/dashboard",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 18,
+  "registryName": "com.supabase/mcp",
+  "examples": [
+    "How many users signed up this week?",
+    "What tables are in my project?",
+    "Are there any security warnings on my project?"
+  ]
+}

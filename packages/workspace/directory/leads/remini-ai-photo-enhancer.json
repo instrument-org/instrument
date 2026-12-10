@@ -1,0 +1,15 @@
+{
+  "lead": "Remini - AI Photo Enhancer",
+  "domain": "app.remini.ai",
+  "verdict": "held:little-web-use",
+  "appStoreId": "1470373330",
+  "webSignIn": "https://app.remini.ai/",
+  "webCanDo": "Upload a photo and enhance it; Remini Web is a separate subscription from the phone app, with no sign of a saved library or history.",
+  "evidence": [
+    "https://app.remini.ai/",
+    "https://remini.zendesk.com/hc/en-us/articles/19181030725265-I-paid-for-a-subscription-on-mobile-and-want-to-use-it-on-Remini-Web"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Same shape as Pixelcut (rejected 12-03): a one-shot tool whose account holds only a plan. Could be reconsidered with the other AI photo tools.",
+  "date": "2026-12-05"
+}

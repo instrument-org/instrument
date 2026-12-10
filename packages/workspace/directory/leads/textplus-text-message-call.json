@@ -1,0 +1,14 @@
+{
+  "lead": "textPlus: Text Message + Call",
+  "domain": "textplus.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "314487667",
+  "webSignIn": null,
+  "webCanDo": "textplus.com is a marketing site with download buttons only; texting and the number live in the app.",
+  "evidence": [
+    "https://textplus.com/en/",
+    "https://apps.apple.com/us/app/id314487667"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

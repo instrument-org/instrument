@@ -1,0 +1,17 @@
+{
+  "lead": "Aeroméxico",
+  "domain": "aeromexico.com",
+  "verdict": "added",
+  "slug": "aeromexico",
+  "appStoreId": "6453332631",
+  "webSignIn": "https://aeromexico.com",
+  "webCanDo": "Aeromexico Rewards points, award booking, My Trips (seats, bags, check-in).",
+  "evidence": [
+    "https://thepointsguy.com/loyalty-programs/ultimate-guide-to-aeromexico-club-premier",
+    "https://en.wikipedia.org/wiki/Aerom%C3%A9xico_Rewards",
+    "https://aeromexico.com"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Log in button on the home page; no dedicated sign-in URL confirmed. Recheck: sign-in page behind a bot check (200 but body is a 'Site Maintenance / Oops! Something went wrong' block page on every aeromexico.com URL tried with curl (likely bot filter); form not seen. Uncertain).",
+  "date": "2026-12-05"
+}

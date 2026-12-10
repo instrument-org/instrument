@@ -1,0 +1,22 @@
+{
+  "slug": "chatgpt",
+  "name": "ChatGPT",
+  "tagline": "Chats, projects, and memory.",
+  "benefit": "search your past chats and saved memories",
+  "examples": [
+    "Import what ChatGPT remembers about me",
+    "What have I asked ChatGPT about most?",
+    "Back up all my ChatGPT chats"
+  ],
+  "description": "Work in your ChatGPT account on OpenAI's site: find and read past chats, export them, and read what it remembers about you.",
+  "domain": "chatgpt.com",
+  "authMethods": [],
+  "interfaces": [],
+  "macBundleIds": ["com.openai.chat", "com.openai.codex"],
+  "home": "https://chatgpt.com",
+  "category": "ai",
+  "aliases": ["openai", "gpt"],
+  "tier": "featured",
+  "rank": 5,
+  "signIn": "https://chatgpt.com/auth/login"
+}

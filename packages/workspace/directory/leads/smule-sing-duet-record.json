@@ -1,0 +1,16 @@
+{
+  "lead": "Smule: Sing, Duet & Record",
+  "domain": "smule.com",
+  "verdict": "added",
+  "slug": "smule",
+  "appStoreId": "509993510",
+  "webSignIn": "https://www.smule.com/user/login",
+  "webCanDo": "Profile and recordings, listening, billing account; singing itself is mostly in the app.",
+  "evidence": [
+    "https://www.smule.com/user/login",
+    "https://en.wikipedia.org/wiki/Smule"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Weak: login page and /billing/account route seen in page config; no help page on web features fetched. Could be held:little-web-use.",
+  "date": "2026-12-05"
+}

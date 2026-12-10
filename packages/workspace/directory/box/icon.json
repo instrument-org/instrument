@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "box.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "b9ae87ddcafe2940ca279a65a7e277e5147929944b777107ce2c20f6d974c55b",
+    "ink": {
+      "height": 0.531,
+      "light": 0,
+      "solidity": 0.448,
+      "width": 1,
+      "x": 0,
+      "y": 0.234
+    }
+  }
+}

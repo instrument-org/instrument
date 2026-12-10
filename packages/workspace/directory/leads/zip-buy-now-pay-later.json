@@ -1,0 +1,12 @@
+{
+  "lead": "Zip - Buy Now, Pay Later",
+  "domain": "zip.co",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "1425045070",
+  "webSignIn": "https://customer.us.zip.co/en-US/login",
+  "webCanDo": "Customers sign in on the web to see their pay-in-4 plans and payments.",
+  "evidence": ["https://zip.co/us"],
+  "evidenceKind": "fetched",
+  "note": "Low confidence on depth: the page pushes the app for purchases and changing payment dates; what the web account shows is not stated.",
+  "date": "2026-12-05"
+}

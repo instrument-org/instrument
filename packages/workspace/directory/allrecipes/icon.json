@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.allrecipes.com/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "a8dc319934994c0bd8636964401c75fd3c876974f28e66fb371852b1f91d749e",
+    "ink": {
+      "height": 1,
+      "light": 0.98,
+      "solidity": 0.798,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "slug": "onenote",
+  "name": "OneNote",
+  "tagline": "Notebooks, sections, and pages.",
+  "benefit": "search and read your notebooks",
+  "description": "Microsoft OneNote for the web: a signed-in person has their notebooks, sections and pages, stored in OneDrive. Reached on the web: the user signs in to onenote.com in Instrument's browser.",
+  "domain": "onenote.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.onenote.com",
+  "category": "notes",
+  "aliases": ["microsoft onenote"],
+  "family": "microsoft",
+  "tier": "listed",
+  "rank": 11.5,
+  "examples": [
+    "What did I write in my notebook this week?",
+    "Which notebook has my meeting notes?",
+    "Find the page about my trip"
+  ]
+}

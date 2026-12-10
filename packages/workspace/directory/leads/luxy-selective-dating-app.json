@@ -1,0 +1,11 @@
+{
+  "lead": "Luxy - Selective Dating App",
+  "domain": "onluxy.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Sign-up only: web sign-up then 'Download the Luxy app'; web login is offline.",
+  "evidence": ["https://www.onluxy.com/luxy-dating-help-center.html"],
+  "evidenceKind": "fetched",
+  "note": "Help center: 'The web version of Luxy has been temporarily taken offline due to security upgrading.' Re-check later.",
+  "date": "2026-12-05"
+}

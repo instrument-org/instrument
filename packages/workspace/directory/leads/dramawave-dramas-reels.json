@@ -1,0 +1,14 @@
+{
+  "lead": "DramaWave - Dramas & Reels",
+  "domain": "mydramawave.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "6670430706",
+  "webSignIn": null,
+  "webCanDo": "Mobile web pages exist (profile, my-subscription, coins) but look like in-app webviews; a third-party guide could not confirm a web player.",
+  "evidence": [
+    "https://m.mydramawave.com/profile",
+    "https://www.vertical-drama.net/guides/watch-dramawave-on-pc-and-tv/"
+  ],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

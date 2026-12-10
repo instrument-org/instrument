@@ -1,0 +1,15 @@
+{
+  "lead": "Whole Foods Market",
+  "domain": "wholefoodsmarket.com",
+  "verdict": "covered-by:amazon",
+  "appStoreId": "320029256",
+  "webSignIn": null,
+  "webCanDo": "Online Whole Foods orders, Prime savings and the in-store code all run on the Amazon account at wholefoods.amazon.com.",
+  "evidence": [
+    "https://www.wholefoodsmarket.com/customer-service/topics/amazon",
+    "https://wholefoods.amazon.com/"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Suggest alias 'whole foods' on amazon.",
+  "date": "2026-12-05"
+}

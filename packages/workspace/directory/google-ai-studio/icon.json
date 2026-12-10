@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.gstatic.com/images/branding/productlogos/ai_studio/v1/web-96dp/logo_ai_studio_color_2x_web_96dp.png",
+  "license": "trademark",
+  "look": {
+    "digest": "50847292b22187ddb5623f57faac525e70d193bb9ffb40d1926f972ac55b9ddb",
+    "ink": {
+      "height": 0.781,
+      "light": 0.965,
+      "solidity": 0.801,
+      "width": 0.781,
+      "x": 0.109,
+      "y": 0.109
+    }
+  }
+}

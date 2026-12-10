@@ -1,0 +1,18 @@
+{
+  "lead": "Turkish Airlines",
+  "domain": "turkishairlines.com",
+  "verdict": "added",
+  "slug": "turkish-airlines",
+  "appStoreId": "1283414961",
+  "webSignIn": null,
+  "webCanDo": "Through its MCP server, signed in with Miles&Smiles: flight search, the member's bookings and profile (scopes profile:read, bookings:read, flights:search).",
+  "evidence": [
+    "https://claude.com/marketplace/connectors/turkish-airlines",
+    "https://mcp-app.turkishtechlab.com/.well-known/oauth-protected-resource/mcp",
+    "https://mcp-app.turkishtechlab.com/.well-known/oauth-authorization-server",
+    "https://turkishtechnology.com/en/blog/ai-and-machine-learning/revolutionizing-travel-ai-how-we-built-turkish-airlines"
+  ],
+  "evidenceKind": "fetched",
+  "note": "MCP probed: 401 to initialize, protected-resource and authorization-server metadata read, dynamic registration with Instrument's loopback redirect answered 201, the authorization page answered 200; script:try-directory-sign-ins accepted. mcp-app.turkishtechlab.com is the Claude connector's host; the older mcp.turkishtechlab.com answers the same way. turkishairlines.com drops curl's connection, so its sign-in page was not seen. App Store 103,164 ratings; Travel #98 free.",
+  "date": "2026-12-09"
+}

@@ -1,0 +1,35 @@
+{
+  "slug": "dropbox",
+  "name": "Dropbox",
+  "tagline": "Files and folders, searched and read.",
+  "benefit": "search your files and read what's in them",
+  "examples": [
+    "What files did I change this week?",
+    "Find my most recent PDFs"
+  ],
+  "description": "Dropbox's MCP server searches a Dropbox, reads what it finds, and follows the sharing a file already carries.",
+  "domain": "dropbox.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Dropbox sign-in",
+      "note": "Signs in on Dropbox's own site in Instrument's browser. Dropbox's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Dropbox MCP server",
+      "endpoint": "https://mcp.dropbox.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Dropbox registers only the MCP partners it has approved"
+      }
+    }
+  ],
+  "macBundleIds": ["com.getdropbox.dropbox"],
+  "home": "https://www.dropbox.com/home",
+  "category": "files",
+  "tier": "featured",
+  "rank": 52
+}

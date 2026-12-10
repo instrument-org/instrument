@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/vsco/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.278,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    },
+    "digest": "1cb1bab33cb2565b84d0ddcb8ce38349ac7de3a1a3b536196b9a13b53e0e725a",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.278,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

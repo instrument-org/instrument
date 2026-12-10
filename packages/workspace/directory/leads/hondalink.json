@@ -1,0 +1,12 @@
+{
+  "lead": "HondaLink",
+  "domain": "honda.com",
+  "verdict": "covered-by:honda",
+  "appStoreId": "750465030",
+  "webSignIn": "https://mygarage.honda.com",
+  "webCanDo": "HondaLink uses the Honda owner account (MyGarage) the existing honda row covers.",
+  "evidence": ["https://apps.apple.com/us/app/id750465030"],
+  "evidenceKind": "indirect",
+  "note": "App Store text links mygarage.honda.com; suggest alias 'hondalink' on the honda row.",
+  "date": "2026-12-05"
+}

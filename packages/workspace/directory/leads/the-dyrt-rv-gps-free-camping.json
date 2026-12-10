@@ -1,0 +1,12 @@
+{
+  "lead": "The Dyrt RV GPS & Free Camping",
+  "domain": "thedyrt.com",
+  "verdict": "added",
+  "slug": "the-dyrt",
+  "appStoreId": "1187626329",
+  "webSignIn": "https://thedyrt.com/signin",
+  "webCanDo": "Saved campgrounds, reviews, RV trip plans, and PRO membership.",
+  "evidence": ["https://thedyrt.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,13 @@
+{
+  "lead": "Hot Topic: Pop Culture Fashion",
+  "domain": null,
+  "verdict": "added",
+  "slug": "hot-topic",
+  "appStoreId": "1178741843",
+  "webSignIn": "https://www.hottopic.com/login",
+  "webCanDo": "Online orders, account, Hot Topic Rewards.",
+  "evidence": ["https://www.hottopic.com/", "https://www.hottopic.com/login"],
+  "evidenceKind": "fetched",
+  "note": "Lead domain null; store is hottopic.com.",
+  "date": "2026-12-05"
+}

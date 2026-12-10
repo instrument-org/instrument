@@ -1,0 +1,15 @@
+{
+  "lead": "Google AI Studio",
+  "domain": "aistudio.google.com",
+  "verdict": "added",
+  "slug": "google-ai-studio",
+  "webSignIn": "https://aistudio.google.com/library",
+  "webCanDo": "Saved prompts and chats (kept in Google Drive), API keys, imported projects, usage, and billing tier.",
+  "evidence": [
+    "https://aistudio.google.com/docs/api-key",
+    "https://www.skills.google/focuses/129386"
+  ],
+  "evidenceKind": "fetched",
+  "note": "/library redirects to Google sign-in (fetched). Host is aistudio.google.com, not google.com. Separate from the gemini row (gemini.google.com).",
+  "date": "2026-12-05"
+}

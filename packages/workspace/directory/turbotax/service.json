@@ -1,0 +1,21 @@
+{
+  "slug": "turbotax",
+  "name": "TurboTax",
+  "tagline": "Tax returns, documents, and refunds.",
+  "benefit": "find past tax returns and check your refund",
+  "description": "Intuit's tax filing product: a signed-in person has current and prior-year returns, saved tax documents, and refund status. Reached on the web: the user signs in to turbotax.intuit.com in Instrument's browser.",
+  "domain": "turbotax.intuit.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myturbotax.intuit.com/",
+  "signIn": "https://turbotax.intuit.com/mytt_login/index.jsp",
+  "category": "money",
+  "aliases": ["intuit turbotax"],
+  "tier": "listed",
+  "rank": 81,
+  "examples": [
+    "What was my refund last year?",
+    "What tax years have I filed?",
+    "Which tax documents have I saved?"
+  ]
+}

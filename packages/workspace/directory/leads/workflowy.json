@@ -1,0 +1,17 @@
+{
+  "lead": "Workflowy",
+  "domain": "workflowy.com",
+  "verdict": "added",
+  "slug": "workflowy",
+  "appStoreId": "551139514",
+  "webSignIn": "https://workflowy.com/login/",
+  "webCanDo": "The whole outline: notes, tasks, tags, dates, mirrors, boards, search; it is a web app first.",
+  "evidence": [
+    "https://workflowy.com/login/",
+    "https://community.workflowy.com/t/get-started/1650",
+    "https://community.workflowy.com/t/workflowy-desktop-mcp/1695"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web way only. The desktop app's Local MCP serves at a Connection Link that carries a private token and a port the person can change, so the directory has no fixed address for it; and Workflowy is not installed here to check. App Store 8,269 ratings.",
+  "date": "2026-12-09"
+}

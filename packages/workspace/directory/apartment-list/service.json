@@ -1,0 +1,19 @@
+{
+  "slug": "apartment-list",
+  "name": "Apartment List",
+  "tagline": "Matches, favorites, and searches.",
+  "benefit": "review the apartments you saved",
+  "description": "Apartment List's rental search: a signed-in renter has their matched listings, favorite apartments, and saved search preferences. Reached on the web: the user signs in to apartmentlist.com in Instrument's browser.",
+  "domain": "apartmentlist.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.apartmentlist.com",
+  "signIn": "https://www.apartmentlist.com/users/login",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "Which apartments have I favorited?",
+    "What are my newest matches?",
+    "Which saved apartments are under my budget?"
+  ]
+}

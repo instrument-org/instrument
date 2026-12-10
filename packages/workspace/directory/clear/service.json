@@ -1,0 +1,21 @@
+{
+  "slug": "clear",
+  "name": "CLEAR",
+  "tagline": "Membership, billing, and family members.",
+  "benefit": "check your CLEAR+ membership and billing",
+  "description": "CLEAR is an airport identity membership service. A signed-in person has their CLEAR+ membership, billing, and added family members. Reached on the web: the user signs in to clearme.com in Instrument's browser.",
+  "domain": "clearme.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.clearme.com",
+  "signIn": "https://my.clearme.com/s/",
+  "category": "travel",
+  "aliases": ["clear plus", "clear+", "clearme"],
+  "tier": "listed",
+  "rank": 43,
+  "examples": [
+    "When does my membership renew?",
+    "Who is on my membership?",
+    "What's my membership status?"
+  ]
+}

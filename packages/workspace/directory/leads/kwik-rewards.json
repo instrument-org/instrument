@@ -1,0 +1,17 @@
+{
+  "lead": "Kwik Rewards",
+  "domain": "kwikrewards.com",
+  "verdict": "added",
+  "slug": "kwik-rewards",
+  "appStoreId": "1324738781",
+  "webSignIn": "https://www.kwikrewards.com/",
+  "webCanDo": "Kwik Rewards loyalty account: visits tracked, spending visits on in-store and partner rewards, sweepstakes entries.",
+  "evidence": [
+    "https://www.kwikrewards.com/",
+    "https://www.kwiktrip.com/kwik-rewards-welcome",
+    "https://apps.apple.com/us/app/id1324738781"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Kwik Trip says visits are tracked on the app or on kwikrewards.com and rewards are spent from the mobile app or online account.",
+  "date": "2026-12-05"
+}

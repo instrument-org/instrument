@@ -1,0 +1,20 @@
+{
+  "slug": "con-edison",
+  "name": "Con Edison",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "check your bill and energy use",
+  "description": "Electric and gas utility for New York City and Westchester: bills, payment history, and energy use. Reached on the web: the user signs in to coned.com in Instrument's browser.",
+  "domain": "coned.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.coned.com",
+  "category": "home",
+  "aliases": ["coned", "con ed"],
+  "tier": "listed",
+  "rank": 43,
+  "examples": [
+    "When is my bill due?",
+    "How much was last month's bill?",
+    "How much energy have I used this month?"
+  ]
+}

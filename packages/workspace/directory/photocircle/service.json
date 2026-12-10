@@ -1,0 +1,18 @@
+{
+  "slug": "photocircle",
+  "name": "PhotoCircle",
+  "tagline": "Circles, photos, and videos.",
+  "benefit": "find photos and videos in your shared circles",
+  "description": "PhotoCircle is private photo and video sharing for families and groups. A signed-in subscriber has their Circles and the photos and videos shared in them on PhotoCircle for Web, which needs PhotoCircle+ or a Premium plan. Reached on the web: the user signs in to photocircle.app in Instrument's browser.",
+  "domain": "photocircle.app",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://photocircle.app/",
+  "category": "social",
+  "tier": "listed",
+  "examples": [
+    "What was added to my circles this week?",
+    "Which circles am I in?",
+    "Who shared the most photos lately?"
+  ]
+}

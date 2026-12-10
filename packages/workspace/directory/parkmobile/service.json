@@ -1,0 +1,19 @@
+{
+  "slug": "parkmobile",
+  "name": "ParkMobile",
+  "tagline": "Sessions, vehicles, and receipts.",
+  "benefit": "find your parking sessions and receipts",
+  "description": "Street and garage parking payment account: parking sessions, saved vehicles, and receipts. Reached on the web: the user signs in to parkmobile.io in Instrument's browser.",
+  "domain": "parkmobile.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.parkmobile.io",
+  "category": "home",
+  "tier": "listed",
+  "rank": 36,
+  "examples": [
+    "Where did I park last?",
+    "Which vehicles are on my account?",
+    "What did I spend on parking this month?"
+  ]
+}

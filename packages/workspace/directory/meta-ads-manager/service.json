@@ -1,0 +1,19 @@
+{
+  "slug": "meta-ads-manager",
+  "name": "Meta Ads Manager",
+  "tagline": "Facebook and Instagram ad campaigns.",
+  "benefit": "check how your ads are doing",
+  "description": "Meta Ads Manager has your Facebook and Instagram ad campaigns, their budgets, and how each one performed.",
+  "domain": "adsmanager.facebook.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://adsmanager.facebook.com/adsmanager/",
+  "category": "marketing",
+  "aliases": ["facebook ads", "instagram ads", "ads manager"],
+  "tier": "listed",
+  "rank": 16,
+  "examples": [
+    "How did my ads do this week?",
+    "Which campaign has the lowest cost per result?"
+  ]
+}

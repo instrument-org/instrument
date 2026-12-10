@@ -1,0 +1,23 @@
+{
+  "slug": "drawio",
+  "name": "draw.io",
+  "tagline": "Diagrams drawn from a description.",
+  "benefit": "draw diagrams from a description",
+  "description": "Diagrams drawn from a description.",
+  "domain": "draw.io",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "draw.io MCP server",
+      "endpoint": "https://mcp.draw.io/mcp",
+      "auth": "none"
+    }
+  ],
+  "macBundleIds": ["com.jgraph.drawio.desktop"],
+  "category": "design",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "io.draw/mcp",
+  "home": "https://app.diagrams.net"
+}

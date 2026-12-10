@@ -1,0 +1,20 @@
+{
+  "slug": "google-play-console",
+  "name": "Google Play Console",
+  "tagline": "Google Play listings, releases, and review status.",
+  "benefit": "check the status of your Google Play releases",
+  "description": "Google Play Console shows your published apps, release tracks, and publishing status.",
+  "domain": "play.google.com",
+  "interfaces": [],
+  "home": "https://play.google.com/console",
+  "homePathOnly": true,
+  "signIn": "https://accounts.google.com/ServiceLogin?service=androiddeveloper&continue=https%3A%2F%2Fplay.google.com%2Fconsole%2Fdeveloper%2F",
+  "category": "developer",
+  "family": "google",
+  "tier": "listed",
+  "rank": 106,
+  "examples": [
+    "Which releases are in review?",
+    "What version is live in production?"
+  ]
+}

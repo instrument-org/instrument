@@ -1,0 +1,18 @@
+{
+  "lead": "Grant Cash Advance",
+  "domain": "grantcash.com",
+  "verdict": "added",
+  "slug": "grant-cash-advance",
+  "appStoreId": "6472350114",
+  "webSignIn": "https://app.grantcash.com/login",
+  "webCanDo": "Homepage has a desktop 'Log In' button to app.grantcash.com/login and FAQ \"You can securely connect your bank during sign-up\" (support center 403; thin confirmation)",
+  "evidence": [
+    "https://app.grantcash.com/login",
+    "https://www.grantcash.com/",
+    "https://support.grantcash.com/hc/en-us/articles/39692193590029-How-does-repayment-work",
+    "https://apps.apple.com/us/app/id6472350114"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help center describes everything in the app; whether the web shows balance owed and repayment dates is unverified. Moves money, so listed and never featured.",
+  "date": "2026-12-05"
+}

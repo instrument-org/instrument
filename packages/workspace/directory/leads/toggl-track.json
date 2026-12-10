@@ -1,0 +1,17 @@
+{
+  "lead": "Toggl Track",
+  "domain": "track.toggl.com",
+  "verdict": "added",
+  "slug": "toggl-track",
+  "appStoreId": "1291898086",
+  "webSignIn": "https://track.toggl.com/login",
+  "webCanDo": "Timer, time entries, projects, clients, tags and reports. Toggl Track stays supported with no sunset date; the newer Toggl (app.toggl.com) uses the same login.",
+  "evidence": [
+    "https://track.toggl.com/login",
+    "https://docs.toggl.com/toggl-faq-for-toggl-track-users",
+    "https://docs.toggl.com/toggl-mcp-and-cli"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web way only. Toggl's hosted MCP (https://app.toggl.com/mcp) is the newer Toggl's, scope focus, and its authorization server (accounts.toggl.com) takes a client metadata document only, no registration; the consent page checks the client after sign-in, so Instrument's document is untried without a Toggl account. See the held lead for Toggl. App Store 9,636 ratings, now named Toggl Track (Legacy).",
+  "date": "2026-12-09"
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "scryfall",
+  "name": "Scryfall",
+  "tagline": "Collection, decks, and card lists.",
+  "benefit": "search cards and open your decks",
+  "description": "A search engine and database for Magic: The Gathering cards. A signed-in person has a card collection, decks, and saved lists. Reached on the web: the user signs in to scryfall.com in Instrument's browser.",
+  "domain": "scryfall.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://scryfall.com",
+  "category": "games",
+  "tier": "listed",
+  "rank": 28,
+  "examples": [
+    "How many cards are in my collection?",
+    "What decks have I built?",
+    "Which cards are in my wishlist?"
+  ]
+}

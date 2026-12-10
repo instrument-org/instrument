@@ -1,0 +1,33 @@
+{
+  "slug": "metricool",
+  "name": "Metricool",
+  "tagline": "Social analytics and scheduling.",
+  "benefit": "read your social analytics and schedule posts",
+  "description": "Read social analytics, and schedule and publish posts.",
+  "domain": "metricool.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Metricool MCP server",
+      "endpoint": "https://ai.metricool.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "How did my posts do this week?",
+    "What’s scheduled?",
+    "When is the best time to post?"
+  ],
+  "home": "https://app.metricool.com",
+  "docsUrl": "https://help.metricool.com/how-to-connect-metricools-mcp-eqp9h"
+}

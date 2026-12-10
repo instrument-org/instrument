@@ -1,0 +1,19 @@
+{
+  "slug": "sporcle",
+  "name": "Sporcle",
+  "tagline": "Quiz scores, history, and playlists.",
+  "benefit": "look up your quiz scores and saved quizzes",
+  "description": "Sporcle is a trivia quiz site. A signed-in person has quiz scores, play history, saved quizzes, and playlists. Reached on the web: the user signs in to sporcle.com in Instrument's browser.",
+  "domain": "sporcle.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.sporcle.com",
+  "category": "games",
+  "tier": "listed",
+  "rank": 24,
+  "examples": [
+    "What quizzes have I played lately?",
+    "What quizzes have I saved?",
+    "What's my best score this year?"
+  ]
+}

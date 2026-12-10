@@ -1,0 +1,19 @@
+{
+  "slug": "the-zeus-network",
+  "name": "The Zeus Network",
+  "tagline": "Shows, episodes, and subscription.",
+  "benefit": "watch Zeus shows and check your subscription",
+  "description": "The Zeus Network streams reality shows by subscription: a signed-in person watches shows and episodes and manages their plan. Reached on the web: the user signs in to thezeusnetwork.com in Instrument's browser.",
+  "domain": "thezeusnetwork.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.thezeusnetwork.com",
+  "signIn": "https://www.thezeusnetwork.com/login",
+  "category": "entertainment",
+  "aliases": ["zeus"],
+  "tier": "listed",
+  "examples": [
+    "When does my Zeus subscription renew?",
+    "What new episodes are out?"
+  ]
+}

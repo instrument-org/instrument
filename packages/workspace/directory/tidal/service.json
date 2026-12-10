@@ -1,0 +1,18 @@
+{
+  "slug": "tidal",
+  "name": "TIDAL",
+  "tagline": "Music streaming, playlists, and your collection.",
+  "benefit": "find your playlists and saved music",
+  "description": "TIDAL has your playlists, saved albums and tracks, and the artists you follow.",
+  "domain": "tidal.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://listen.tidal.com/",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 46,
+  "examples": [
+    "Which albums did I add to my collection recently?",
+    "What’s on my workout playlist?"
+  ]
+}

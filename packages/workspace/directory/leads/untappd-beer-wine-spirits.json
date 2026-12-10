@@ -1,0 +1,13 @@
+{
+  "lead": "Untappd: Beer, Wine & Spirits",
+  "domain": "untappd.com",
+  "verdict": "added",
+  "slug": "untappd",
+  "appStoreId": "449141888",
+  "webSignIn": "https://untappd.com/login",
+  "webCanDo": "Profile with check-in history, beers had, badges, friends' activity, wishlist.",
+  "evidence": ["https://untappd.com/login", "https://untappd.com/"],
+  "evidenceKind": "fetched",
+  "note": "Sign-in confirmed; history and feed on web from knowledge, homepage frames check-ins as app features.",
+  "date": "2026-12-05"
+}

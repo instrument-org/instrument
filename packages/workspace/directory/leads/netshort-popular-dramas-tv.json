@@ -1,0 +1,11 @@
+{
+  "lead": "NetShort - Popular Dramas & TV",
+  "domain": "netshort.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "6504849169",
+  "webSignIn": null,
+  "webCanDo": "Site shows dramas with Play Now, but its strings say 'You need to download the app to watch this episode'; no web account found.",
+  "evidence": ["https://netshort.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://platform.claude.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "80d44929f58e59c32e70dcae320504a7471c688b51133a4d4738eed43aa829e6",
+    "ink": {
+      "height": 1,
+      "light": 0.202,
+      "solidity": 0.948,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

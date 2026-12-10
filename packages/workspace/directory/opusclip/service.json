@@ -1,0 +1,28 @@
+{
+  "slug": "opusclip",
+  "name": "OpusClip",
+  "tagline": "Short clips cut from long videos.",
+  "benefit": "cut short clips from your long videos",
+  "description": "Short clips cut from long videos.",
+  "domain": "opus.pro",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "OpusClip MCP server",
+      "endpoint": "https://mcp.opus.pro/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "registryName": "io.github.opus-pro/opusclip",
+  "home": "https://clip.opus.pro",
+  "rank": 225
+}

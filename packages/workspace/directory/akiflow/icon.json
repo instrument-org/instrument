@@ -1,0 +1,17 @@
+{
+  "source": "app-store",
+  "id": 1621279084,
+  "license": "trademark",
+  "override": "thesvg draws the mark inside a ring the Akiflow app icon does not use",
+  "look": {
+    "digest": "3116a984553326044d9343e96460cacb66b30d4390c95755cc2b7c897db5a25e",
+    "ink": {
+      "height": 1,
+      "light": 0.891,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

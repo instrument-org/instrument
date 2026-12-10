@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "supabase.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "1572d6482798c011e55dae3e9c0c04f050f5f1a0f235fb5052ce898867fe2921",
+    "ink": {
+      "height": 1,
+      "light": 0.991,
+      "solidity": 0.418,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0
+    }
+  }
+}

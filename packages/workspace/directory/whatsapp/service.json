@@ -1,0 +1,20 @@
+{
+  "slug": "whatsapp",
+  "name": "WhatsApp",
+  "tagline": "Chats, groups, and calls.",
+  "benefit": "catch up on your chats and groups",
+  "description": "WhatsApp is a messaging service with private chats, groups, and calls. A signed-in person has their conversations and the photos, links and documents shared in them on WhatsApp Web, linked by scanning a QR code with their phone. Reached on the web: the user signs in to web.whatsapp.com in Instrument's browser.",
+  "domain": "whatsapp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.whatsapp.com",
+  "category": "mail",
+  "aliases": ["whatsapp web"],
+  "tier": "listed",
+  "rank": 5,
+  "examples": [
+    "What did I miss in my group chats?",
+    "Which messages haven't I answered?",
+    "Where did someone send me the address for Saturday?"
+  ]
+}

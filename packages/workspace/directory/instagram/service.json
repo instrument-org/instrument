@@ -1,0 +1,21 @@
+{
+  "slug": "instagram",
+  "name": "Instagram",
+  "tagline": "Feed, messages, and saved posts.",
+  "benefit": "check your notifications and reply to messages",
+  "description": "Instagram is a photo and video social network. A signed-in person has their feed, stories, direct messages, notifications, followers, and saved posts. Reached on the web: the user signs in to instagram.com in Instrument's browser.",
+  "domain": "instagram.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.instagram.com/",
+  "signIn": "https://www.instagram.com/accounts/login/",
+  "category": "social",
+  "aliases": ["insta", "ig"],
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "What did I miss in my notifications?",
+    "What have I saved?",
+    "Which messages haven't I answered?"
+  ]
+}

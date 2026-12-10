@@ -1,0 +1,20 @@
+{
+  "slug": "exxon-mobil-rewards",
+  "name": "Exxon Mobil Rewards+",
+  "tagline": "Points, status, and activity.",
+  "benefit": "check your fuel rewards points",
+  "description": "Exxon Mobil's fuel rewards program: a signed-in member has their points balance, status, and earning and redemption activity. Reached on the web: the user signs in to rewards.exxonmobilfuels.com in Instrument's browser.",
+  "domain": "rewards.exxonmobilfuels.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://rewards.exxonmobilfuels.com",
+  "signIn": "https://rewards.exxonmobilfuels.com/en/welcome/login",
+  "category": "cars",
+  "aliases": ["exxon", "mobil"],
+  "tier": "listed",
+  "examples": [
+    "How many Rewards+ points do I have?",
+    "What did I earn on my last fill-up?",
+    "When do my points expire?"
+  ]
+}

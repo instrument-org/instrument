@@ -1,0 +1,16 @@
+{
+  "lead": "Marco Polo - Video Messenger",
+  "domain": "marcopolo.me",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "912561374",
+  "webSignIn": null,
+  "webCanDo": "Nothing for messaging: app.marcopolo.me only serves account preservation, auth and broadcast-subscription routes; help says the app is for Android and iOS.",
+  "evidence": [
+    "https://support.marcopolo.me/article/100-compatibility",
+    "https://app.marcopolo.me/",
+    "https://support.marcopolo.me/article/324-saving-polos-multi-select-and-bulk-export"
+  ],
+  "evidenceKind": "fetched",
+  "note": "App Store marks the iOS binary as runnable on Apple silicon Macs; help says computer use is not optimized. Export is bulk download of a chat's Polos to the device (needs verified email).",
+  "date": "2026-12-05"
+}

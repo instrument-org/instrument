@@ -1,0 +1,18 @@
+{
+  "source": "dashboard-icons",
+  "path": "svg/google-search-console.svg",
+  "version": "a3b1928ca23eb004d33577c7473474aeb0d58bef",
+  "license": "Apache-2.0",
+  "override": "svgl has no Search Console mark",
+  "look": {
+    "digest": "faa2495c90de75e24cb7f42014cb52eb3f6be485afb9a97fad1bd098a498716b",
+    "ink": {
+      "height": 0.906,
+      "light": 0.881,
+      "solidity": 0.863,
+      "width": 1,
+      "x": 0,
+      "y": 0.047
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "taco-bell",
+  "name": "Taco Bell",
+  "tagline": "Orders, rewards, and saved items.",
+  "benefit": "check your rewards and favorite orders",
+  "description": "Taco Bell's ordering site and Rewards account: a signed-in person has past orders, rewards points, and favorite items. Reached on the web: the user signs in to tacobell.com in Instrument's browser.",
+  "domain": "tacobell.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.tacobell.com",
+  "category": "food",
+  "aliases": ["tacobell"],
+  "tier": "listed",
+  "rank": 24,
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?",
+    "Where is my order?"
+  ]
+}

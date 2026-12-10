@@ -1,0 +1,17 @@
+{
+  "lead": "Crypto.com",
+  "domain": "crypto.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://web.crypto.com/login",
+    "https://help.crypto.com/en/articles/9805295-crypto-com-web-user-guide",
+    "https://help.crypto.com/en/articles/9805250-how-do-i-log-in-to-crypto-com-web"
+  ],
+  "evidenceKind": "fetched",
+  "note": "web.crypto.com/login redirects to accounts.crypto.com, 200 'Crypto.com | Log in'. Sign-in is a QR scan from the app, or email plus a passkey or emailed link and SMS code. Earn, card and CSV export are app-only per the web guide.",
+  "date": "2026-12-09",
+  "slug": "crypto-com",
+  "appStoreId": "1262148500"
+}

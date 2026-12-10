@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "gemini.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "2635d1916cacfcde97b69f024c2b4a5faa8f64085a8df281261f311a834f8a48",
+    "ink": {
+      "height": 1,
+      "light": 0.949,
+      "solidity": 0.366,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

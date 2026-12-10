@@ -1,0 +1,13 @@
+{
+  "lead": "Quicken: Budget & Track Money",
+  "domain": "simplifi.quicken.com",
+  "verdict": "added",
+  "slug": "quicken-simplifi",
+  "appStoreId": "1449777194",
+  "webSignIn": "https://simplifi.quicken.com/",
+  "webCanDo": "Quicken Simplifi web app: budgets, spending, cash flow, investments, net worth; Classic on app.quicken.com.",
+  "evidence": ["https://www.quicken.com/"],
+  "evidenceKind": "fetched",
+  "note": "The App Store app is Quicken Simplifi.",
+  "date": "2026-12-05"
+}

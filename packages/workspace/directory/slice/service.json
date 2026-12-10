@@ -1,0 +1,18 @@
+{
+  "slug": "slice",
+  "name": "Slice",
+  "tagline": "Orders, pizzerias, and rewards.",
+  "benefit": "reorder from your local pizzeria",
+  "description": "Slice's ordering service for local pizzerias: a signed-in person has their past orders, saved addresses and payment, and Slice Rewards points. Reached on the web: the user signs in to slicelife.com in Instrument's browser.",
+  "domain": "slicelife.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://slicelife.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What did I order last time?",
+    "How many pizza points do I have?",
+    "Where is my order?"
+  ]
+}

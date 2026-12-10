@@ -1,0 +1,16 @@
+{
+  "lead": "Bandsintown Concerts",
+  "domain": "bandsintown.com",
+  "verdict": "added",
+  "slug": "bandsintown",
+  "appStoreId": "471394851",
+  "webSignIn": "https://www.bandsintown.com/",
+  "webCanDo": "To sign up on the web, go to Bandsintown.com and click the Sign Up/Login button ... After creating an account you can follow artists, find concerts, and discover new artists!",
+  "evidence": [
+    "https://help.bandsintown.com/en/articles/3643329-how-do-i-sign-up-for-bandsintown",
+    "https://www.bandsintown.com/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Fan accounts sign up and log in on bandsintown.com; artist side is a separate site. Recheck: sign-in page behind a bot check (403 Cloudflare \"Attention Required!\" challenge).",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,77 @@
+{
+  "slug": "figma",
+  "name": "Figma",
+  "tagline": "Design files, components, and variables.",
+  "benefit": "find your design files and comments",
+  "description": "Figma is worked on its site in Instrument's browser: the user signs in at figma.com there, which works on every plan, free Starter included. Figma's hosted MCP server (mcp.figma.com) takes only clients on Figma's own MCP catalog and refuses to register any other (a bare 403 at its registration endpoint), so it is not a way in from here. The Figma desktop app also runs an MCP server at http://127.0.0.1:3845/mcp with no sign-in, but only for a Dev or Full seat on a paid plan (Professional, Organization, Enterprise, Education or Government); a free Starter account, or a View or Collab seat, cannot turn it on, so offer it only when the user says they have such a seat. To turn it on: open a Design file in the up-to-date desktop app, select nothing, switch to Dev Mode (the toolbar toggle, or Shift D), and click Enable desktop MCP server in the MCP server section of the right sidebar. Then `instrument app new figma-desktop --name 'Figma desktop' --mcp http://127.0.0.1:3845/mcp --auth none`; it answers only while the desktop app is open with a Design file.",
+  "domain": "figma.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Figma sign-in",
+      "note": "Signs in on figma.com in Instrument's browser, on any plan. Figma's own MCP sign-in takes only clients Figma has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Figma MCP server (approved clients only)",
+      "endpoint": "https://mcp.figma.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "askAt": "https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/",
+        "why": "Figma registers only the clients in its catalog"
+      }
+    },
+    {
+      "format": "mcp-app",
+      "name": "Figma desktop MCP server",
+      "endpoint": "http://127.0.0.1:3845/mcp",
+      "auth": "none",
+      "otherWay": true,
+      "limits": "Answers only while the Figma desktop app is open with its desktop MCP server on, and takes a Dev or Full seat on a paid plan. It reads the file open in Figma and cannot write to the canvas.",
+      "steps": [
+        {
+          "text": "Install the Figma desktop app.",
+          "check": {
+            "app": "com.figma.Desktop"
+          },
+          "action": {
+            "open": "https://www.figma.com/downloads/"
+          },
+          "label": "Get Figma"
+        },
+        {
+          "text": "Open a design file in Figma, switch to Dev Mode (Shift D), and click Enable desktop MCP server in the right sidebar.",
+          "inApp": [
+            {
+              "text": "Open a design file"
+            },
+            {
+              "text": "Switch to Dev Mode",
+              "keys": ["⇧", "D"]
+            },
+            {
+              "text": "Click Enable desktop MCP server",
+              "detail": "It’s in the MCP server section of the right sidebar."
+            }
+          ],
+          "check": {
+            "answers": "http://127.0.0.1:3845/mcp"
+          },
+          "action": {
+            "openApp": "com.figma.Desktop"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.figma.Desktop"],
+  "home": "https://www.figma.com/files",
+  "category": "design",
+  "tier": "featured",
+  "rank": 7,
+  "registryName": "com.figma.mcp/mcp",
+  "docsUrl": "https://developers.figma.com/docs/figma-mcp-server/local-server-installation/",
+  "signIn": "https://www.figma.com/login"
+}

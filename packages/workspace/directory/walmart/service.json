@@ -1,0 +1,16 @@
+{
+  "slug": "walmart",
+  "name": "Walmart",
+  "tagline": "Orders, pickup, and delivery.",
+  "benefit": "track your orders and find past purchases",
+  "description": "Walmart's store and account: orders, pickup and delivery, and purchase history. Reached on the web: the user signs in to walmart.com in Instrument's browser.",
+  "domain": "walmart.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.walmart.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 11,
+  "examples": ["When does my order arrive?", "What did I buy last month?"],
+  "signIn": "https://www.walmart.com/account/login"
+}

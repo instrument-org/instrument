@@ -1,0 +1,21 @@
+{
+  "slug": "exa",
+  "name": "Exa",
+  "tagline": "Web search.",
+  "description": "Exa gives agents web search and page contents through its Search API, structured collection building through Websets, and live search tools through a hosted MCP server.",
+  "domain": "exa.ai",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Exa MCP server",
+      "endpoint": "https://mcp.exa.ai/mcp",
+      "auth": "none"
+    }
+  ],
+  "home": "https://dashboard.exa.ai",
+  "category": "research",
+  "tier": "hidden",
+  "rank": 96,
+  "registryName": "ai.exa/exa"
+}

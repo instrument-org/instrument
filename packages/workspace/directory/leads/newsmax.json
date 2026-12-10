@@ -1,0 +1,12 @@
+{
+  "lead": "Newsmax",
+  "domain": "newsmaxtv.com",
+  "verdict": "excluded:little-signed-in-use",
+  "appStoreId": "878180850",
+  "webSignIn": null,
+  "webCanDo": "Newsmax+ paid streaming of live content; web sign-in not verified (site timed out).",
+  "evidence": ["https://en.wikipedia.org/wiki/Newsmax_Media"],
+  "evidenceKind": "indirect",
+  "note": "A news outlet described as conservative to far-right, not a party or advocacy group; Fox (fox) is already listed, so the rule likely allows it. Needs a ruling and a sign-in check. | 2026-12-05 ruling: no signed-in state useful to an agent",
+  "date": "2026-12-05"
+}

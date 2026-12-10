@@ -1,0 +1,15 @@
+{
+  "lead": "Google Wallet",
+  "domain": "wallet.google.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "6761386270",
+  "webSignIn": "https://wallet.google.com",
+  "webCanDo": "Manage payment methods on the Google Wallet website.",
+  "evidence": [
+    "https://wallet.google.com/",
+    "https://support.google.com/wallet/answer/12059326"
+  ],
+  "evidenceKind": "fetched",
+  "note": "wallet.google.com redirects to Google sign-in. Help confirms payment methods on the website; transactions and passes on the web are not confirmed. Moves money: listed, never featured.",
+  "date": "2026-12-05"
+}

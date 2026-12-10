@@ -1,0 +1,11 @@
+{
+  "lead": "Read AI",
+  "domain": "read.ai",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web sign-in.",
+  "evidence": ["https://claude.com/marketplace/connectors/read-ai"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: App Store 1,144 ratings. Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+  "date": "2026-12-09"
+}

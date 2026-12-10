@@ -1,0 +1,16 @@
+{
+  "lead": "Priority Pass+",
+  "domain": "prioritypass.com",
+  "verdict": "added",
+  "slug": "priority-pass",
+  "appStoreId": "6739207531",
+  "webSignIn": "https://www.prioritypass.com/en-GB/login",
+  "webCanDo": "Digital membership card, membership details, renewal, payment card and outstanding fees, receipts.",
+  "evidence": [
+    "https://www.prioritypass.com/login",
+    "https://memberhelp.prioritypass.com/en/support/home"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Many members get it through a credit card; those sign in the same way. /login redirects to the en-GB locale.",
+  "date": "2026-12-05"
+}

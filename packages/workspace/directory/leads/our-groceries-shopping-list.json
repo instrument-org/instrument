@@ -1,0 +1,16 @@
+{
+  "lead": "Our Groceries Shopping List",
+  "domain": "ourgroceries.com",
+  "verdict": "added",
+  "slug": "ourgroceries",
+  "appStoreId": "325851015",
+  "webSignIn": "https://www.ourgroceries.com/sign-in",
+  "webCanDo": "Everyone can access these lists on their phone or web browser. Whenever anyone updates a list, everyone else sees the changes right away.",
+  "evidence": [
+    "https://www.ourgroceries.com/user-guide",
+    "https://www.ourgroceries.com/faq",
+    "https://www.ourgroceries.com/sign-in"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

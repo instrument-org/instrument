@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://libbyapp.com/icons/libby-icon-ios-180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "b0649995f19d4446b2f2ecd7e6d8f5411daa567b01f07894039d3d30ba1f7953",
+    "ink": {
+      "height": 1,
+      "light": 0.265,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

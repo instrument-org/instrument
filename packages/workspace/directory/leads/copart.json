@@ -1,0 +1,11 @@
+{
+  "lead": "Copart",
+  "domain": "copart.com",
+  "verdict": "held:refuses-browser",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": ["https://www.copart.com"],
+  "evidenceKind": "indirect",
+  "note": "Its pages returned a blank bot-check page to the in-app browser on 2026-12-09 (Imperva).",
+  "date": "2026-12-09"
+}

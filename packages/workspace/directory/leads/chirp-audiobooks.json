@@ -1,0 +1,16 @@
+{
+  "lead": "Chirp Audiobooks",
+  "domain": "chirpbooks.com",
+  "verdict": "added",
+  "slug": "chirp",
+  "appStoreId": "1438652819",
+  "webSignIn": "https://www.chirpbooks.com/users/sign_in",
+  "webCanDo": "Buy discounted audiobooks on the site; account has purchased library and wishlist.",
+  "evidence": [
+    "https://www.chirpbooks.com/",
+    "https://www.chirpbooks.com/users/sign_in"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Sign-in confirmed; listening in the browser not confirmed (site says listen in the Chirp app). Purchases happen on the website.",
+  "date": "2026-12-05"
+}

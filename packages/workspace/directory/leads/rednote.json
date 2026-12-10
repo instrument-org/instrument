@@ -1,0 +1,16 @@
+{
+  "lead": "rednote",
+  "domain": "xiaohongshu.com",
+  "verdict": "held:web-use-unconfirmed",
+  "appStoreId": "741292507",
+  "webSignIn": "https://www.rednote.com/login",
+  "webCanDo": "Web feed on xiaohongshu.com/explore with notes, saves, and messages; sign-in by QR from the app or phone number and SMS code.",
+  "evidence": [
+    "https://www.rednote.com/login?redirectPath=https%3A%2F%2Fwww.xiaohongshu.com%2Fexplore",
+    "https://en.wikipedia.org/wiki/Xiaohongshu",
+    "https://www.rednote.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Phone-number sign-in works without the app per guides; QR is the usual path. Some accounts need the app once first. Recheck: no-help-page-on-own-domain: web sign-in confirmed (QR or phone+SMS), but no official page found confirming signed-in web use; WebSearch budget ran out; 200, 'Log in - rednote' SPA; login bundle has QR-code login and phone number + 'Get code' SMS login strings.",
+  "date": "2026-12-05"
+}

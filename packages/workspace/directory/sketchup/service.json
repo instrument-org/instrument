@@ -1,0 +1,31 @@
+{
+  "slug": "sketchup",
+  "name": "SketchUp",
+  "tagline": "3D models from a description.",
+  "benefit": "model 3D objects from a description",
+  "description": "Builds new SketchUp models from a description and saves each revision as a .skp file to download; it can't open or edit an existing model. A free account can generate 30 models.",
+  "domain": "sketchup.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Signs in with a Trimble ID."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "SketchUp MCP server",
+      "endpoint": "https://api.sketchup.com/mcp/v1/sketchup/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Model an 18 by 42 inch coffee table with tapered legs",
+    "Model a two-story house with a 30 by 45 foot base and a gable roof"
+  ],
+  "home": "https://app.sketchup.com",
+  "docsUrl": "https://help.sketchup.com/en/sketchup-claude-connector"
+}

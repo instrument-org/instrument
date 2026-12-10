@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "midjourney.svg",
+  "dark": "midjourney-dark.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 0.844,
+      "light": 1,
+      "solidity": 0.209,
+      "width": 1,
+      "x": 0,
+      "y": 0.078
+    },
+    "digest": "a6975df0a9502acc31405b0d75347208a05c4b701b2e313cda4be7eca2913cc4",
+    "ink": {
+      "height": 0.844,
+      "light": 0,
+      "solidity": 0.209,
+      "width": 1,
+      "x": 0,
+      "y": 0.078
+    }
+  }
+}

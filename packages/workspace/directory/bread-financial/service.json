@@ -1,0 +1,19 @@
+{
+  "slug": "bread-financial",
+  "name": "Bread Financial",
+  "tagline": "Store cards, balances, and payments.",
+  "benefit": "check your store card balances and due dates",
+  "description": "Bread Financial (formerly Comenity) issues store and co-branded credit cards; each card has its own Account Center with the balance, statements, transactions, and payments. Reached on the web: the user signs in to breadfinancial.com in Instrument's browser.",
+  "domain": "breadfinancial.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.breadfinancial.com/en/credit-card-sign-in-search.html",
+  "category": "money",
+  "aliases": ["comenity"],
+  "tier": "listed",
+  "examples": [
+    "What's my balance on my store card?",
+    "When is my payment due?",
+    "What did I charge last month?"
+  ]
+}

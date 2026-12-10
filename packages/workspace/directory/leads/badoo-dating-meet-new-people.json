@@ -1,0 +1,16 @@
+{
+  "lead": "Badoo Dating: Meet New People",
+  "domain": "badoo.com",
+  "verdict": "added",
+  "slug": "badoo",
+  "appStoreId": "351331194",
+  "webSignIn": "https://badoo.com/signin",
+  "webCanDo": "Full dating on badoo.com: sign up, see likes, match and chat, edit profile and bio, Invisible mode, payments.",
+  "evidence": [
+    "https://support.badoo.com/hc/en-us/articles/32091368450205-Signing-up-and-logging-in",
+    "https://support.badoo.com/hc/en-us/articles/34381542591261-Viewing-who-s-liked-you"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Unlike Bumble (same owner), Badoo web still works. No passwords: each login uses a code sent to phone or email, or Google (no Facebook on the web); optional passkey.",
+  "date": "2026-12-05"
+}

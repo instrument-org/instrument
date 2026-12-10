@@ -1,0 +1,14 @@
+{
+  "lead": "Universal Studios Hollywood™",
+  "domain": "universalstudioshollywood.com",
+  "verdict": "held:unverified",
+  "appStoreId": "1148662693",
+  "webSignIn": null,
+  "webCanDo": "Unknown: site is a JavaScript shell to fetches; could not see whether tickets or passes live in a web account.",
+  "evidence": [
+    "https://www.universalstudioshollywood.com/web/en/us/my-account"
+  ],
+  "evidenceKind": "fetched",
+  "note": "/web/en/us/my-account returns 200 but the page is client-rendered; content not readable. Decide alongside Universal Orlando (other half of the leads).",
+  "date": "2026-12-05"
+}

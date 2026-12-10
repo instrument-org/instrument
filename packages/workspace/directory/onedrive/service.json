@@ -1,0 +1,48 @@
+{
+  "slug": "onedrive",
+  "name": "OneDrive",
+  "tagline": "Files, plus Word, Excel, and PowerPoint documents.",
+  "benefit": "search your files and read documents",
+  "examples": [
+    "Find the files I edited yesterday",
+    "Summarize the newest file shared with me",
+    "What’s in my Documents folder?"
+  ],
+  "description": "Microsoft's file storage, SharePoint, and Office documents. Reached through Microsoft Graph after you sign in with Microsoft, or on the web.",
+  "apiGuide": {
+    "endpoints": "- `GET /me`: the signed-in account.\n- `GET /me/drive`: the drive (owner, quota). `GET /me/drive/root/children`: the top folder's items.\n- `GET /me/drive/root:/Documents/Notes:/children`: a folder by path (the colons open and close the path); `GET /me/drive/root:/Documents/report.docx`: one item by path.\n- `GET /me/drive/items/{id}` and `GET /me/drive/items/{id}/children`: by ID. An item has `file` or `folder`, `name`, `size`, `lastModifiedDateTime`, `webUrl`, `parentReference`.\n- `GET /me/drive/root/search(q='words')`: search names and contents.\n- `GET /me/drive/recent`: recently used files. `GET /me/drive/sharedWithMe`: files others shared.\n- `GET /me/drive/items/{id}/content`: the file's bytes (a redirect to a download URL). Text, CSV and JSON read well; Office files are binary, so prefer `GET /me/drive/items/{id}/content?format=pdf` only when the user needs the content and nothing else will do.\n- `PUT /me/drive/root:/Documents/notes.txt:/content`: create or replace a small file (up to 4 MB) with the body as its content.\n- `POST /me/drive/items/{parent-id}/children`: a folder, body `{\"name\": \"...\", \"folder\": {}, \"@microsoft.graph.conflictBehavior\": \"rename\"}`.\n- `PATCH /me/drive/items/{id}`: rename with `{\"name\": \"...\"}`, move with `{\"parentReference\": {\"id\": \"...\"}}`. `DELETE /me/drive/items/{id}` sends it to the recycle bin.\n- `POST /me/drive/items/{id}/createLink`: a sharing link, body `{\"type\": \"view\", \"scope\": \"anonymous\"}` (`edit`, `organization` also valid).\n- Excel workbooks: `GET /me/drive/items/{id}/workbook/worksheets`, then `/worksheets/{name}/usedRange` for the values.",
+    "conventions": "- OData query options go in `--param`: `--param '$top=25'`, `--param '$select=id,subject'`, `--param '$filter=...'`, `--param '$orderby=...'`. Ask for only the fields you need with `$select`; full objects are large.\n- A list answers `{\"value\": [...]}` and, when there is more, `@odata.nextLink`: a full URL. Request its path after `/v1.0` with the same query string; stop when the link is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Dates and times are ISO 8601 in UTC unless a field says otherwise.\n- Errors answer `{\"error\": {\"code\", \"message\"}}`. 403 `ErrorAccessDenied` or `Authorization_RequestDenied` means the account or the sign-in lacks a permission; 429 carries `Retry-After` in seconds.\n- A path in the address is URL-encoded segment by segment (a space is `%20`).\n- Deleting or overwriting a file is the user's word, not yours: ask first.",
+    "test": "/me"
+  },
+  "domain": "onedrive.live.com",
+  "home": "https://onedrive.live.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Microsoft sign-in",
+      "note": "Signs in with OAuth in the browser through Instrument's own Microsoft client, for personal, work, and school accounts."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Microsoft Graph",
+      "endpoint": "https://graph.microsoft.com/v1.0",
+      "auth": "oauth-client",
+      "clientId": "eb827d4c-f05a-4857-be47-496124fa5c50",
+      "tokenExchange": "api",
+      "scope": "offline_access User.Read Files.ReadWrite.All",
+      "authorizationParams": {
+        "prompt": "select_account"
+      },
+      "authorizationEndpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
+    }
+  ],
+  "macBundleIds": ["com.microsoft.OneDrive", "com.microsoft.OneDrive-mac"],
+  "category": "files",
+  "aliases": ["sharepoint", "excel", "word", "powerpoint"],
+  "family": "microsoft",
+  "tier": "featured",
+  "rank": 38,
+  "signIn": "https://onedrive.live.com/login/"
+}

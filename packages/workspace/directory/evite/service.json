@@ -1,0 +1,19 @@
+{
+  "slug": "evite",
+  "name": "Evite",
+  "tagline": "Events, guest lists, and RSVPs.",
+  "benefit": "check your events, guest lists and RSVPs",
+  "description": "Evite is an online invitation service. A signed-in person has the events they host or were invited to, with guest lists and RSVPs. Reached on the web: the user signs in to evite.com in Instrument's browser.",
+  "domain": "evite.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.evite.com",
+  "category": "life",
+  "tier": "listed",
+  "rank": 14,
+  "examples": [
+    "What events do I have coming up?",
+    "Who has RSVPed to my event?",
+    "Which invitations haven't I answered?"
+  ]
+}

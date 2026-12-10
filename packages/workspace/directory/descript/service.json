@@ -1,0 +1,34 @@
+{
+  "slug": "descript",
+  "name": "Descript",
+  "tagline": "Video and podcast editing by text.",
+  "benefit": "find your projects and edit transcripts",
+  "description": "Import media, edit video and audio by text, manage projects and publish.",
+  "domain": "descript.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Descript MCP server",
+      "endpoint": "https://api.descript.com/v2/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.descript.beachcube"],
+  "category": "design",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What projects do I have?",
+    "How long is my latest recording?",
+    "Summarize what I said in my latest recording"
+  ],
+  "home": "https://web.descript.com",
+  "docsUrl": "https://help.descript.com/api-and-mcp/mcp-custom"
+}

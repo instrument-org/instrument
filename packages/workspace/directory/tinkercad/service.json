@@ -1,0 +1,20 @@
+{
+  "slug": "tinkercad",
+  "name": "Tinkercad",
+  "tagline": "Designs, projects, and classes.",
+  "benefit": "find your designs and circuits",
+  "description": "Autodesk's free browser-based 3D design, circuits, and code-blocks tool. A signed-in person has their 3D designs, circuit and code projects, and any classes they teach or join. Reached on the web: the user signs in to tinkercad.com in Instrument's browser.",
+  "domain": "tinkercad.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.tinkercad.com",
+  "signIn": "https://www.tinkercad.com/login",
+  "category": "design",
+  "tier": "listed",
+  "rank": 12,
+  "examples": [
+    "What designs have I made?",
+    "Which designs did I edit last?",
+    "What classes am I in?"
+  ]
+}

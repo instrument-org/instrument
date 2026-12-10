@@ -1,0 +1,33 @@
+{
+  "slug": "cal-com",
+  "name": "Cal.com",
+  "tagline": "Scheduling links and bookings.",
+  "benefit": "check your bookings and availability",
+  "description": "Manage bookings, event types, schedules and availability.",
+  "domain": "cal.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Cal.com MCP server",
+      "endpoint": "https://mcp.cal.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "calendar",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "Who booked time with me this week?",
+    "What event types do I have?"
+  ],
+  "aliases": ["cal"],
+  "home": "https://app.cal.com",
+  "docsUrl": "https://cal.com/docs/mcp-server"
+}

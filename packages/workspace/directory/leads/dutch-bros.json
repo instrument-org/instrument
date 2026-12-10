@@ -1,0 +1,14 @@
+{
+  "lead": "Dutch Bros",
+  "domain": "dutchbros.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1529179884",
+  "webSignIn": null,
+  "webCanDo": "Order Ahead and Dutch Rewards are app-only; the site sells merch only.",
+  "evidence": [
+    "https://www.dutchbros.com/order-ahead/",
+    "https://www.dutchbros.com/terms-of-service/"
+  ],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,19 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "rocket-lawyer",
+  "name": "Rocket Lawyer",
+  "tagline": "Legal documents, signatures, and questions.",
+  "benefit": "find your legal documents and signatures",
+  "description": "Rocket Lawyer makes legal documents and gives access to attorneys. A signed-in member has a dashboard of their documents, signed copies from RocketSign, uploaded files, and answers to legal questions they asked. Reached on the web: the user signs in to rocketlawyer.com in Instrument's browser.",
+  "domain": "rocketlawyer.com",
+  "home": "https://www.rocketlawyer.com",
+  "signIn": "https://www.rocketlawyer.com/login-register.rl",
+  "category": "life",
+  "examples": [
+    "Which documents are still waiting for a signature?",
+    "Where is my signed lease?",
+    "What did the attorney say about my question?"
+  ]
+}

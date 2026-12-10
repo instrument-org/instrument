@@ -1,0 +1,30 @@
+{
+  "slug": "wordpress-com",
+  "name": "WordPress.com",
+  "tagline": "Websites and blogs.",
+  "benefit": "read and edit your posts and pages",
+  "description": "Read and edit the posts, pages and settings of your WordPress.com sites.",
+  "domain": "wordpress.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "WordPress.com MCP server",
+      "endpoint": "https://public-api.wordpress.com/wpcom/v2/mcp/v1",
+      "auth": "oauth"
+    }
+  ],
+  "category": "stores",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["What are my latest posts?", "Which drafts are unfinished?"],
+  "aliases": ["wordpress"],
+  "home": "https://wordpress.com/home",
+  "docsUrl": "https://developer.wordpress.com/docs/mcp/"
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "clickup",
+  "name": "ClickUp",
+  "tagline": "Tasks, docs, and spaces.",
+  "benefit": "find tasks, update them and read your docs",
+  "description": "Unlock powerful AI-driven automation by connecting your favorite AI tools directly to ClickUp tasks, docs, Chat, and more.",
+  "domain": "clickup.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "ClickUp MCP server",
+      "endpoint": "https://mcp.clickup.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.clickup.desktop-app"],
+  "home": "https://app.clickup.com",
+  "category": "tasks",
+  "tier": "listed",
+  "rank": 30,
+  "examples": [
+    "What’s on my plate this week?",
+    "What’s overdue?",
+    "What changed in my tasks since yesterday?"
+  ]
+}

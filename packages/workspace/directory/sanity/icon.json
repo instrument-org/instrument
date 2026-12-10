@@ -1,0 +1,26 @@
+{
+  "source": "thesvg",
+  "path": "icons/sanity/light.svg",
+  "dark": "icons/sanity/dark.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 0.609,
+      "light": 1,
+      "solidity": 0.508,
+      "width": 0.734,
+      "x": 0.125,
+      "y": 0.188
+    },
+    "digest": "fa7578b4c0e1385edca06c0e6dd68f2fce164b27f3ec917cbdaf09b1994bdace",
+    "ink": {
+      "height": 0.609,
+      "light": 0,
+      "solidity": 0.508,
+      "width": 0.734,
+      "x": 0.125,
+      "y": 0.188
+    }
+  }
+}

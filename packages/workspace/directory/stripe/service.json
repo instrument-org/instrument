@@ -1,0 +1,50 @@
+{
+  "slug": "stripe",
+  "name": "Stripe",
+  "tagline": "Payments, customers, and invoices.",
+  "benefit": "look up payments and customers",
+  "description": "Stripe ships an official MCP server with documentation search and account tools, a meticulously specified REST API, and the Stripe CLI. Restricted API keys make it one of the safest services to hand to an autonomous agent.",
+  "domain": "stripe.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth (MCP)",
+      "note": "Granular, user-based, revocable from the Dashboard. Recommended for MCP clients."
+    },
+    {
+      "type": "api_key",
+      "label": "Restricted API key",
+      "note": "For autonomous agents and non-OAuth clients. Never hand an agent your full secret key."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Stripe MCP",
+      "endpoint": "https://mcp.stripe.com",
+      "auth": "oauth"
+    },
+    {
+      "format": "openapi",
+      "name": "Stripe REST API",
+      "endpoint": "https://api.stripe.com",
+      "auth": "api_key"
+    },
+    {
+      "format": "cli",
+      "name": "stripe",
+      "auth": "oauth"
+    }
+  ],
+  "docsUrl": "https://docs.stripe.com",
+  "home": "https://dashboard.stripe.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 11,
+  "registryName": "com.stripe/mcp",
+  "examples": [
+    "How much did I make this month?",
+    "Which payments failed this week?",
+    "Who are my newest customers?"
+  ]
+}

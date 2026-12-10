@@ -1,0 +1,13 @@
+{
+  "lead": "Docker Desktop",
+  "domain": "docker.com",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: docker mcp gateway (stdio).",
+  "evidence": [
+    "https://docs.docker.com/ai/mcp-catalog-and-toolkit/get-started/"
+  ],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No consumer measure. Developer category.",
+  "date": "2026-12-09"
+}

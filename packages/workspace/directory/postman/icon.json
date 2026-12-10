@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "postman.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "fabffdf59af14792aff1b52ad653ff4ddf045c792ad0da8d7ff6894579b41171",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.796,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

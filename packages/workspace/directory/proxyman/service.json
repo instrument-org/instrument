@@ -1,0 +1,66 @@
+{
+  "slug": "proxyman",
+  "name": "Proxyman",
+  "tagline": "Captured HTTP and HTTPS traffic, and rules for debugging it.",
+  "benefit": "inspect captured requests and set up debugging rules",
+  "examples": [
+    "Show the latest requests to api.example.com",
+    "Why did the last request to the login endpoint fail?",
+    "Export that request as a cURL command"
+  ],
+  "description": "Proxyman on this Mac, worked through the server that comes with the app: the requests and responses it has captured, and its breakpoints, Map Local and Map Remote rules and scripts.",
+  "domain": "proxyman.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Proxyman on this computer",
+      "note": "No sign-in: the Proxyman app has the captured traffic, and its own server works in it."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Proxyman MCP server",
+      "bundleId": "com.proxyman.NSProxy",
+      "program": "Contents/MacOS/mcp-server",
+      "teamId": "3X57WP8E8V",
+      "limits": "Answers only while Proxyman is open with Enable MCP Server on. It reads what Proxyman has captured, so traffic has to pass through Proxyman first.",
+      "steps": [
+        {
+          "text": "Install Proxyman.",
+          "check": {
+            "app": "com.proxyman.NSProxy"
+          },
+          "action": {
+            "open": "https://proxyman.com/download"
+          },
+          "label": "Get Proxyman"
+        },
+        {
+          "text": "Turn on Enable MCP Server in Proxyman’s Settings › MCP, and keep Proxyman open.",
+          "inApp": [
+            {
+              "text": "Open Settings"
+            },
+            {
+              "text": "Choose MCP"
+            },
+            {
+              "text": "Turn on Enable MCP Server"
+            }
+          ],
+          "check": {
+            "file": "~/Library/Application Support/com.proxyman.NSProxy/mcp-handshake.json"
+          },
+          "action": {
+            "openApp": "com.proxyman.NSProxy"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.proxyman.NSProxy"],
+  "docsUrl": "https://docs.proxyman.com/mcp",
+  "category": "developer",
+  "tier": "listed"
+}

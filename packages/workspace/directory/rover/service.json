@@ -1,0 +1,19 @@
+{
+  "slug": "rover",
+  "name": "Rover",
+  "tagline": "Bookings, messages, and sitters.",
+  "benefit": "look up your bookings and message sitters",
+  "description": "Pet sitting and dog walking marketplace: bookings, messages, and saved sitters. Reached on the web: the user signs in to rover.com in Instrument's browser.",
+  "domain": "rover.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.rover.com",
+  "category": "home",
+  "tier": "listed",
+  "rank": 38,
+  "examples": [
+    "What bookings do I have coming up?",
+    "Which sitters have I booked before?",
+    "What messages haven't I answered?"
+  ]
+}

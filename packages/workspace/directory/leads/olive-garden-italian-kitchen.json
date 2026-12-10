@@ -1,0 +1,17 @@
+{
+  "lead": "Olive Garden Italian Kitchen",
+  "domain": "olivegarden.com",
+  "verdict": "added",
+  "slug": "olive-garden",
+  "appStoreId": "1067313166",
+  "webSignIn": "https://www.olivegarden.com/customer-service/handle-auth-urls?action=login",
+  "webCanDo": "Help pages (registration, account-login) return the same empty shell to curl and WebFetch; benefits text not readable from the service's own pages",
+  "evidence": [
+    "https://www.olivegarden.com/customer-service/account-login",
+    "https://www.olivegarden.com/customer-service/registration",
+    "https://www.olivegarden.com/customer-service/handle-auth-urls?action=login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (200 but a 7 KB Next.js shell with an Akamai Bot Manager sensor script; account-login redirects to handle-auth-urls?action=login and no form renders without JS. Uncertain whether it is a challenge or a plain client-side auth redirect).",
+  "date": "2026-12-05"
+}

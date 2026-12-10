@@ -1,0 +1,16 @@
+{
+  "lead": "Bread Financial",
+  "domain": "breadfinancial.com",
+  "verdict": "added",
+  "slug": "bread-financial",
+  "appStoreId": "1600495551",
+  "webSignIn": "https://www.breadfinancial.com/en/credit-card-sign-in-search.html",
+  "webCanDo": "After signing in through Account Center or the mobile app you can check your balance, review transactions, schedule your payments, and more",
+  "evidence": [
+    "https://www.breadfinancial.com/en/credit-card-sign-in-search.html",
+    "https://www.breadfinancial.com/en/help-center.html"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Each store card has its own Account Center on comenity.net, found through the search page; the row's signIn is that search page. Least sure on how well one row serves many card sites.",
+  "date": "2026-12-05"
+}

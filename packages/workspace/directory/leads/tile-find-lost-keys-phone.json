@@ -1,0 +1,15 @@
+{
+  "lead": "Tile - Find lost keys & phone",
+  "domain": "tile.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "664939913",
+  "webSignIn": null,
+  "webCanDo": "Nothing: tile.com now redirects to life360.com, and Tile help (on the Life360 support site) covers only the Tile and Life360 apps.",
+  "evidence": [
+    "https://support.life360.com/hc/en-us/articles/30582950113303-Find-My-Tile",
+    "https://support.life360.com/hc/en-us/articles/23053708235159-Life360-Compatible-Devices-and-Device-OS-Requirements"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Same owner and fate as Life360 (lead above). Any future Life360 route would cover Tile too.",
+  "date": "2026-12-05"
+}

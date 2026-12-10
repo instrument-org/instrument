@@ -1,0 +1,18 @@
+{
+  "lead": "WHOOP",
+  "domain": "whoop.com",
+  "verdict": "added",
+  "slug": "whoop",
+  "appStoreId": "933944389",
+  "webSignIn": "https://app.whoop.com/",
+  "webCanDo": "Log in at app.whoop.com to view daily Strain, Recovery and Sleep, trends and membership. (Help site is JS-only Salesforce, old /hc/ URLs return 401; content seen only via search index, not fetched.)",
+  "evidence": [
+    "https://support.whoop.com/hc/en-us/articles/360042471234-Navigating-the-WHOOP-Web-App",
+    "https://support.whoop.com/s/article/Accessing-Membership-Information",
+    "https://app.whoop.com/",
+    "https://support.whoop.com/s/article/Navigating-the-WHOOP-Mobile-App?language=en_US"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Wearable data is health-adjacent, but fitness trackers (Oura, Garmin) are already listed under life. Recheck: sign-in page behind a bot check (403 Cloudflare 'Attention Required!' challenge).",
+  "date": "2026-12-05"
+}

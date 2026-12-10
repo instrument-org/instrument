@@ -1,0 +1,17 @@
+{
+  "slug": "smoothie-king",
+  "name": "Smoothie King",
+  "tagline": "Orders, favorites, and rewards.",
+  "benefit": "reorder your smoothie",
+  "description": "Smoothie King's online ordering: a signed-in person has their past orders and favorites, and sees the Healthy Rewards of an account made in the app. Reached on the web: the user signs in to smoothieking.com in Instrument's browser.",
+  "domain": "smoothieking.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://order.smoothieking.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What did I order last time?",
+    "Which smoothies are in my favorites?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Zoosk - Social Dating App",
+  "domain": "zoosk.com",
+  "verdict": "added",
+  "slug": "zoosk",
+  "appStoreId": "349160522",
+  "webSignIn": "https://app.zoosk.com/",
+  "webCanDo": "Web: view and edit profile, browse recommended matches, messages, account settings and subscription.",
+  "evidence": [
+    "https://support.zoosk.com/hc/en-us/articles/51350760189716-How-do-I-log-in-and-log-out",
+    "https://support.zoosk.com/hc/en-us/articles/51224065372820-How-do-I-sign-up-for-Zoosk",
+    "https://www.zoosk.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Login with Google, Apple, Facebook, or email one-time code (no password: an emailed code every login). zoosk.com's Log In button links to app.zoosk.com.",
+  "date": "2026-12-05"
+}

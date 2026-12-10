@@ -1,0 +1,65 @@
+{
+  "slug": "agenda",
+  "name": "Agenda",
+  "tagline": "Notes and projects on a timeline in Agenda.",
+  "benefit": "find your notes and plan your projects",
+  "examples": [
+    "What did I write down in Monday’s meeting notes?",
+    "Add a note to my kitchen project for this Friday",
+    "Which notes are on today’s agenda?"
+  ],
+  "description": "Agenda on this Mac, worked through the server the app runs for agents: the notes, projects and categories in Agenda, and the calendar events linked to them.",
+  "domain": "agenda.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Agenda on this computer",
+      "note": "No sign-in: the Agenda app has the notes, and its own server works in them."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Agenda MCP server",
+      "endpoint": "http://127.0.0.1:16106/mcp",
+      "auth": "none",
+      "limits": "Needs Agenda open with Agenda › Integrations › Enable MCP chosen. It searches, reads, writes and moves notes and projects, and adds, changes and deletes calendar events; a trashed note stays in Agenda’s trash, but a deleted event is gone. Templates, nested categories and archiving need Agenda Premium.",
+      "steps": [
+        {
+          "text": "Install Agenda.",
+          "check": {
+            "app": "com.momenta.agenda.macos"
+          },
+          "action": {
+            "open": "https://apps.apple.com/app/id1287445660"
+          },
+          "label": "Get Agenda"
+        },
+        {
+          "text": "Choose Agenda › Integrations › Enable MCP, and keep Agenda open.",
+          "inApp": [
+            {
+              "text": "Open the Agenda menu"
+            },
+            {
+              "text": "Choose Integrations"
+            },
+            {
+              "text": "Choose Enable MCP"
+            }
+          ],
+          "check": {
+            "answers": "http://127.0.0.1:16106/mcp"
+          },
+          "action": {
+            "openApp": "com.momenta.agenda.macos"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.momenta.agenda.macos"],
+  "docsUrl": "https://agenda.com/manual/en/automating-agenda/",
+  "category": "notes",
+  "tier": "listed"
+}

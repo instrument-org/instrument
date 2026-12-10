@@ -1,0 +1,11 @@
+{
+  "lead": "Structured",
+  "domain": "structured.app",
+  "verdict": "held:no-vendor-page",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: hosted MCP (disputed).",
+  "evidence": ["https://reassign.ai/resources/day-planners-with-an-mcp-server"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: App Store 169,864 ratings. Two competitor pages disagree.",
+  "date": "2026-12-09"
+}

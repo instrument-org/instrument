@@ -1,0 +1,19 @@
+{
+  "slug": "higgsfield",
+  "name": "Higgsfield",
+  "tagline": "Generations, credits, and usage.",
+  "benefit": "find what you've generated and check your credits",
+  "description": "Higgsfield is an AI image and video studio: a signed-in person has every image, video, and audio file they made in Assets, their credit balance and usage history, and their subscription. Reached on the web: the user signs in to higgsfield.ai in Instrument's browser.",
+  "domain": "higgsfield.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://higgsfield.ai",
+  "signIn": "https://higgsfield.ai/auth/login",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "What videos did I generate this week?",
+    "How many credits do I have left?",
+    "Which model have I spent the most credits on?"
+  ]
+}

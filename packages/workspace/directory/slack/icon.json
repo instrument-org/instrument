@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "slack.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "972ca1d4af9c45f99e1fe2ca8a8474dc717dad8eabd2e318849ccbe3687799ae",
+    "ink": {
+      "height": 1,
+      "light": 0.751,
+      "solidity": 0.493,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

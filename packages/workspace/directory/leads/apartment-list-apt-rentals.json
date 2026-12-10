@@ -1,0 +1,18 @@
+{
+  "lead": "Apartment List: Apt rentals",
+  "domain": "apartmentlist.com",
+  "verdict": "added",
+  "slug": "apartment-list",
+  "appStoreId": "659694038",
+  "webSignIn": "https://www.apartmentlist.com/users/login",
+  "webCanDo": "While on the web version of our site, you can navigate to your Short List view (liked listings are added to your Short List)",
+  "evidence": [
+    "https://www.apartmentlist.com/",
+    "https://www.appsflyer.com/customers/apartment-list/",
+    "https://www.apartmentlist.com/users/login",
+    "https://support.apartmentlist.com/faq-renter"
+  ],
+  "evidenceKind": "fetched",
+  "note": "No official help page found; 'Join / Sign in' on the homepage and magic-link sign-in. Least sure: thin signed-in value.",
+  "date": "2026-12-05"
+}

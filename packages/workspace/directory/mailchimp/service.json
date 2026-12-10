@@ -1,0 +1,18 @@
+{
+  "slug": "mailchimp",
+  "name": "Mailchimp",
+  "tagline": "Email campaigns and audiences.",
+  "benefit": "check your campaigns and audience",
+  "description": "Mailchimp has your email campaigns, audiences, and how each campaign performed.",
+  "domain": "mailchimp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://admin.mailchimp.com/",
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 17,
+  "examples": [
+    "How did my last campaign perform?",
+    "How many subscribers joined this month?"
+  ]
+}

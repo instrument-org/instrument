@@ -1,0 +1,14 @@
+{
+  "lead": "Noom Weight Loss, Food Tracker",
+  "domain": "noom.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "634598719",
+  "webSignIn": null,
+  "webCanDo": "Noom's own login steps are app-only (open the app, tap Log In); the program (lessons, logging, coaching) runs in the mobile app. Also a weight-management health service.",
+  "evidence": [
+    "https://www.noom.com/support/faqs/account-management/2025/10/accessing-and-managing-your-noom-account/",
+    "https://en.wikipedia.org/wiki/Noom"
+  ],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,31 @@
+{
+  "slug": "thumbtack",
+  "name": "Thumbtack",
+  "tagline": "Local pros for a job, with quotes.",
+  "benefit": "find local pros for repairs and projects",
+  "description": "Ask questions about repairs, maintenance, or improvements and get matched with local pros.",
+  "domain": "thumbtack.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Thumbtack sign-in",
+      "note": "Signs in on Thumbtack's own site in Instrument's browser. Thumbtack's MCP sign-in needs a client registered with Thumbtack, which Instrument doesn't have yet."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Thumbtack MCP server",
+      "endpoint": "https://mcp.thumbtack.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Thumbtack registers no clients on the spot"
+      }
+    }
+  ],
+  "home": "https://www.thumbtack.com",
+  "category": "life",
+  "tier": "listed",
+  "rank": 575,
+  "signIn": "https://www.thumbtack.com/login"
+}

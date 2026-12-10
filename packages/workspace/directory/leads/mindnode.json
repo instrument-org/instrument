@@ -1,0 +1,11 @@
+{
+  "lead": "MindNode",
+  "domain": "mindnode.com",
+  "verdict": "held:needs-installed-copy",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app: Settings › AI › Enable MCP Server.",
+  "evidence": ["https://www.mindnode.com/support/guides/mcp"],
+  "evidenceKind": "fetched",
+  "note": "Its MCP server runs as a program inside the app, and the docs give neither its path nor its arguments; the app's Copy JSON Snippet button shows both.",
+  "date": "2026-12-09"
+}

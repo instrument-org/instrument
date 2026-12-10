@@ -1,0 +1,28 @@
+{
+  "slug": "expo",
+  "name": "Expo",
+  "tagline": "React Native builds, updates, and store submissions.",
+  "benefit": "check your builds, updates and submissions",
+  "description": "Expo's MCP server reaches EAS: the builds a project has run, the over-the-air updates it has shipped, and the submissions that followed.",
+  "domain": "expo.dev",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Expo MCP server",
+      "endpoint": "https://mcp.expo.dev/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://expo.dev",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 362,
+  "examples": ["Did my latest build finish?", "Which builds failed recently?"]
+}

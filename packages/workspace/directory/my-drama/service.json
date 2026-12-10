@@ -1,0 +1,14 @@
+{
+  "slug": "my-drama",
+  "name": "My Drama",
+  "tagline": "Series, episodes, and subscription.",
+  "benefit": "pick up the short dramas you're watching",
+  "description": "My Drama streams short vertical drama series: a signed-in person has their subscription and the series they're watching. Reached on the web: the user signs in to my-drama.com in Instrument's browser.",
+  "domain": "my-drama.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my-drama.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": ["Which series am I watching?", "Is my subscription active?"]
+}

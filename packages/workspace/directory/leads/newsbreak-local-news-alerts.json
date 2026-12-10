@@ -1,0 +1,16 @@
+{
+  "lead": "NewsBreak: Local News & Alerts",
+  "domain": "newsbreak.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "1132762804",
+  "webSignIn": "https://www.newsbreak.com/login",
+  "webCanDo": "Reading local news, headlines and topics works signed out; signing in adds comments and reactions. No evidence the web shows saved articles or reading history.",
+  "evidence": [
+    "https://www.newsbreak.com/login",
+    "https://help.newsbreak.com/hc/en-us/articles/4417483895821-How-to-create-an-account-or-log-in",
+    "https://help.newsbreak.com/hc/en-us/articles/4417483319053-How-to-delete-a-comment"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web sign-in is real, but help describes the account (saved and read articles, profile comments) only in the app, and the site pushes Open in NewsBreak. A row would mostly serve signed-out reading, which needs no app. Add only if the owner wants news readers listed for their saved items.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "stackoverflow.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "cf550e1aafe44df29bb8f0cd2c368a5632e103f407f4764943e25bca33ccfe5b",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.416,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0
+    }
+  }
+}

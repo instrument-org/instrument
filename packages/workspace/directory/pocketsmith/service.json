@@ -1,0 +1,33 @@
+{
+  "slug": "pocketsmith",
+  "name": "PocketSmith",
+  "tagline": "Budgets and cash flow.",
+  "benefit": "check your budgets and add or fix transactions",
+  "description": "Read, create and change transactions, budgets, accounts and categories.",
+  "domain": "pocketsmith.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "PocketSmith MCP server",
+      "endpoint": "https://mcp.pocketsmith.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "money",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What did I spend this month?",
+    "Am I over budget anywhere?",
+    "What bills are coming up?"
+  ],
+  "home": "https://my.pocketsmith.com",
+  "docsUrl": "https://developers.pocketsmith.com/docs/pocketsmith-mcp-server"
+}

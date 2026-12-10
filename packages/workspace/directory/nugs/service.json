@@ -1,0 +1,20 @@
+{
+  "slug": "nugs",
+  "name": "nugs",
+  "tagline": "Live shows, livestreams, and library.",
+  "benefit": "play live shows you saved",
+  "description": "nugs streams live concert recordings and livestreams: a signed-in subscriber plays shows and livestreams in the web player and manages their plan. Reached on the web: the user signs in to nugs.net in Instrument's browser.",
+  "domain": "nugs.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://play.nugs.net",
+  "signIn": "https://account.nugs.net/",
+  "category": "entertainment",
+  "aliases": ["nugs.net"],
+  "tier": "listed",
+  "examples": [
+    "What shows have I saved?",
+    "Which livestreams are coming up?",
+    "When does my plan renew?"
+  ]
+}

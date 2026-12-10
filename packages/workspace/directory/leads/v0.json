@@ -1,0 +1,18 @@
+{
+  "lead": "v0",
+  "domain": "v0.app",
+  "verdict": "added",
+  "slug": "v0",
+  "appStoreId": "6745097949",
+  "webSignIn": "https://v0.app/login",
+  "webCanDo": "'Can I see a history of all my chats? Yes, you can view your chat history at v0.app/chats.'",
+  "evidence": [
+    "https://v0.app/docs/faqs.mdx",
+    "https://v0.app/docs/pricing",
+    "https://v0.app/docs/teams",
+    "https://v0.app/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "v0.app/login redirects to Vercel OAuth (fetched). Docs via search snippets. Same Vercel account as the vercel row but a different host and product, so its own row.",
+  "date": "2026-12-05"
+}

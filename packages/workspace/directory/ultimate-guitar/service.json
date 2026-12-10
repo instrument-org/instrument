@@ -1,0 +1,20 @@
+{
+  "slug": "ultimate-guitar",
+  "name": "Ultimate Guitar",
+  "tagline": "Favorites, playlists, and Pro plan.",
+  "benefit": "find your favorite songs and playlists",
+  "description": "Ultimate Guitar's tabs and chords site: favorite tabs, playlists, saved songs, and Pro subscription details. Reached on the web: the user signs in to ultimate-guitar.com in Instrument's browser.",
+  "domain": "ultimate-guitar.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.ultimate-guitar.com",
+  "category": "entertainment",
+  "aliases": ["ug", "ultimate guitar tabs"],
+  "tier": "listed",
+  "rank": 66,
+  "examples": [
+    "What tabs have I saved?",
+    "What's in my playlists?",
+    "When does my subscription renew?"
+  ]
+}

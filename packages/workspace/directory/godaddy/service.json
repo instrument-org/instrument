@@ -1,0 +1,19 @@
+{
+  "slug": "godaddy",
+  "name": "GoDaddy",
+  "tagline": "Domains, websites, and renewals.",
+  "benefit": "check your domains, DNS, and renewal dates",
+  "description": "GoDaddy is a domain registrar and website host: a signed-in customer has their domains and DNS settings, websites, email, and products with renewal dates and billing. Reached on the web: the user signs in to godaddy.com in Instrument's browser.",
+  "domain": "godaddy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.godaddy.com/products",
+  "signIn": "https://sso.godaddy.com/",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which of my domains renew soon?",
+    "What are the DNS records for my domain?",
+    "What am I paying GoDaddy for?"
+  ]
+}

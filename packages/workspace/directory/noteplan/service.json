@@ -1,0 +1,33 @@
+{
+  "slug": "noteplan",
+  "name": "NotePlan",
+  "tagline": "Notes, tasks and daily notes in NotePlan.",
+  "benefit": "search your notes and add tasks",
+  "examples": [
+    "What’s on my list for today?",
+    "Which tasks are overdue?",
+    "Add this to today’s note"
+  ],
+  "description": "NotePlan’s hosted MCP server works with the notes and tasks NotePlan syncs with CloudKit, and signs in with the Apple ID they sync with. It can’t reach notes that sync with iCloud Drive or stay on one Mac, and doesn’t work while Advanced Data Protection is on for that Apple ID. It moves notes to the Trash and can’t delete one for good; calendar events, reminders, templates and plugins are out of its reach.",
+  "domain": "noteplan.co",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with Apple in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "NotePlan MCP server",
+      "endpoint": "https://mcp.noteplan.co/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["co.noteplan.NotePlan3"],
+  "docsUrl": "https://help.noteplan.co/article/283-use-noteplan-in-claude-on-iphone-ipad-and-the-web-remote-connector",
+  "category": "notes",
+  "tier": "listed",
+  "home": "https://app.noteplan.co"
+}

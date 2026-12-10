@@ -1,0 +1,13 @@
+{
+  "lead": "Chispa: Dating App for Latinos",
+  "domain": "chispa-app.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: marketing site plus app-only help.",
+  "evidence": [
+    "https://www.chispa-app.com/",
+    "https://help.chispa-app.com/hc/en-us/articles/5907336118043-Can-t-Login-My-App-Crashed"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "fox-nation",
+  "name": "Fox Nation",
+  "tagline": "Shows, specials, and subscription.",
+  "benefit": "find shows and specials to watch",
+  "description": "Fox Nation's streaming service: a signed-in subscriber watches its shows, documentaries, and specials and manages their subscription. Reached on the web: the user signs in to nation.foxnews.com in Instrument's browser.",
+  "domain": "nation.foxnews.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://nation.foxnews.com",
+  "signIn": "https://nation.foxnews.com/account/signin/",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "What's new on Fox Nation this week?",
+    "What shows have I been watching?",
+    "When does my subscription renew?"
+  ]
+}

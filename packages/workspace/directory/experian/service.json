@@ -1,0 +1,19 @@
+{
+  "slug": "experian",
+  "name": "Experian",
+  "tagline": "Credit report, score, and alerts.",
+  "benefit": "look up your credit score and report alerts",
+  "description": "Experian's consumer credit account: credit report, credit score, and alerts. Reached on the web: the user signs in to experian.com in Instrument's browser.",
+  "domain": "experian.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://usa.experian.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 68,
+  "examples": [
+    "What's my credit score?",
+    "What changed on my credit report?",
+    "What alerts did I get?"
+  ]
+}

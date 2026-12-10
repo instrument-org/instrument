@@ -1,0 +1,32 @@
+{
+  "slug": "razorpay",
+  "name": "Razorpay",
+  "tagline": "Payments, payment links, and settlements.",
+  "benefit": "look up payments and settlements",
+  "description": "Query payments, orders, refunds, and settlements instantly through natural conversation.",
+  "domain": "razorpay.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Razorpay MCP server",
+      "endpoint": "https://mcp.razorpay.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.razorpay.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 343,
+  "examples": [
+    "How much did I collect in payments today?",
+    "Which payments were refunded this week?",
+    "When is my next settlement?"
+  ]
+}

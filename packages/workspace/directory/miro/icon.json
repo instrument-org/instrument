@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "miro-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "65f7e0d2267448c00439e7780c68f8fce6a69db512ab08d0ccd6c060db18d015",
+    "ink": {
+      "height": 1,
+      "light": 0.734,
+      "solidity": 0.95,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

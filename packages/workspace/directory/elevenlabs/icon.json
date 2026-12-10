@@ -1,0 +1,17 @@
+{
+  "source": "app-store",
+  "id": 6743162587,
+  "license": "trademark",
+  "override": "logos and thesvg draw the bare black mark, which vanishes on a dark plate",
+  "look": {
+    "digest": "8c6bffda9bc388bcfc39fbb7d7523742ebd48470c6c9ea92ec6ee50c0d8cdcbf",
+    "ink": {
+      "height": 1,
+      "light": 0.943,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

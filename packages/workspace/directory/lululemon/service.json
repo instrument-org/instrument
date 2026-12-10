@@ -1,0 +1,19 @@
+{
+  "slug": "lululemon",
+  "name": "lululemon",
+  "tagline": "Orders, returns, and membership.",
+  "benefit": "track your orders and start returns",
+  "description": "lululemon's online store and member account. A signed-in person has their orders, returns, wish list, and membership details. Reached on the web: the user signs in to lululemon.com in Instrument's browser.",
+  "domain": "lululemon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://shop.lululemon.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 61,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What can I still return?"
+  ]
+}

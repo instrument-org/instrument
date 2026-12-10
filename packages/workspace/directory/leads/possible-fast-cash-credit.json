@@ -1,0 +1,15 @@
+{
+  "lead": "Possible: Fast Cash & Credit",
+  "domain": "possiblefinance.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "1380384597",
+  "webSignIn": "https://www.possiblefinance.com",
+  "webCanDo": "A web app exists for applying and linking a bank; the company points people to the phone app for loans and support.",
+  "evidence": [
+    "https://www.possiblefinance.com/series/how-to-apply-for-a-possible-loan",
+    "https://support.possiblefinance.com/hc/en-us/articles/9508798616077-Adding-or-Linking-a-Bank-Account"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Web app is a fallback for bank linking; loans are app-first. Could be added if the owner wants every cash-advance lender.",
+  "date": "2026-12-05"
+}

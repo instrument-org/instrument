@@ -1,0 +1,15 @@
+{
+  "lead": "Alibaba.com B2B Trade App",
+  "domain": "alibaba.com",
+  "verdict": "excluded:business-only",
+  "appStoreId": "503451073",
+  "webSignIn": "https://login.alibaba.com",
+  "webCanDo": "Buyers have orders and supplier messages, but Alibaba's terms limit the site to businesses, not personal use.",
+  "evidence": [
+    "https://rule.alibaba.com/rule/detail/2041.htm",
+    "https://rule.alibaba.com/rule/detail/2034.htm"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Terms: 'may only be used by businesses ... not for individual consumers or for personal use'. AliExpress (consumer side) is already a row.",
+  "date": "2026-12-05"
+}

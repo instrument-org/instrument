@@ -1,0 +1,13 @@
+{
+  "lead": "Tinybeans Private Family Album",
+  "domain": "tinybeans.com",
+  "verdict": "added",
+  "slug": "tinybeans",
+  "appStoreId": "521633042",
+  "webSignIn": "https://tinybeans.com/login",
+  "webCanDo": "Web: view and comment on the family album, add photos, manage followers.",
+  "evidence": ["https://tinybeans.com/"],
+  "evidenceKind": "fetched",
+  "note": "Home page has Log in and web/desktop references; full feature set inferred.",
+  "date": "2026-12-05"
+}

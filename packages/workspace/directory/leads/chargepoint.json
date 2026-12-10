@@ -1,0 +1,16 @@
+{
+  "lead": "ChargePoint®",
+  "domain": "chargepoint.com",
+  "verdict": "added",
+  "slug": "chargepoint",
+  "appStoreId": "356866743",
+  "webSignIn": "https://sso.chargepoint.com/",
+  "webCanDo": "The driver portal shows charging activity, monthly statements, stations and the account.",
+  "evidence": [
+    "https://www.chargepoint.com/drivers/",
+    "https://driver.chargepoint.com/charging-activity",
+    "https://www.chargepoint.com/resources/chargepoint-driver-portal-tour"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

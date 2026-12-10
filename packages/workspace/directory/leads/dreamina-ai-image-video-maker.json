@@ -1,0 +1,13 @@
+{
+  "lead": "Dreamina AI: Image&Video Maker",
+  "domain": "dreamina.capcut.com",
+  "verdict": "added",
+  "slug": "dreamina",
+  "appStoreId": "6749606485",
+  "webSignIn": "https://dreamina.capcut.com/ai-tool/home?need_login=true",
+  "webCanDo": "Generate images and video on a canvas workspace with free and paid credits.",
+  "evidence": ["https://dreamina.capcut.com/"],
+  "evidenceKind": "fetched",
+  "note": "Separate product from the seed's capcut row (capcut.com editor), on its own host, so a separate row rather than an alias. Not on the AI agent's list; the AI agent may want to check overlap. Whether it signs in with a CapCut account is unconfirmed.",
+  "date": "2026-12-05"
+}

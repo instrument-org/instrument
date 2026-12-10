@@ -1,0 +1,15 @@
+{
+  "lead": "PetDesk",
+  "domain": "petdesk.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "631377773",
+  "webSignIn": null,
+  "webCanDo": "None for pet owners: the website login is 'Practice Login' for clinics; pet parents are sent to the mobile app.",
+  "evidence": [
+    "https://petdesk.com/contact-us",
+    "https://petdesk.com/download-app-for-pet-health"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The web side is a business tool for clinics (excluded as business-only). App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

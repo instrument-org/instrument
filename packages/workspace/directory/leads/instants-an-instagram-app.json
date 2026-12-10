@@ -1,0 +1,14 @@
+{
+  "lead": "Instants, an Instagram app",
+  "domain": "instagram.com",
+  "verdict": "covered-by:instagram",
+  "appStoreId": "6756442328",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: phone app.",
+  "evidence": [
+    "https://apps.apple.com/us/app/instants-an-instagram-app/id6756442328"
+  ],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (US App Store charts). Measure: Social #11 free. Sign-in page not checked; the page is the App Store listing.",
+  "date": "2026-12-09"
+}

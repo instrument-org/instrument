@@ -1,0 +1,18 @@
+{
+  "lead": "Bandcamp",
+  "domain": "bandcamp.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": [
+    "https://bandcamp.com/login",
+    "https://bandcamp.com/fans",
+    "https://get.bandcamp.help/hc/en-us/articles/23020707010199-Where-do-I-download-my-purchase",
+    "https://get.bandcamp.help/hc/en-us/articles/23020724942359-How-do-I-edit-my-Fan-Page"
+  ],
+  "evidenceKind": "fetched",
+  "note": "bandcamp.com/login returns 200 with the real sign-in page; collection, wishlist, following and purchases from Bandcamp's fan page and help center.",
+  "date": "2026-12-09",
+  "slug": "bandcamp",
+  "appStoreId": "706408639"
+}

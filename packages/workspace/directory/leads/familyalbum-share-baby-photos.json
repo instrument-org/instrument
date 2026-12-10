@@ -1,0 +1,14 @@
+{
+  "lead": "FamilyAlbum: Share Baby Photos",
+  "domain": "family-album.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "935672069",
+  "webSignIn": null,
+  "webCanDo": "Browser version is a separate, invite-only, view-and-comment account; Album Admins can only use the app; computer upload site is Premium-only and cannot view albums.",
+  "evidence": [
+    "https://help.family-album.com/hc/en-us/articles/360038640593-What-s-the-difference-between-the-app-version-and-browser-version-of-FamilyAlbum",
+    "https://help.family-album.com/hc/en-us/articles/360038777953-Can-I-view-an-album-from-my-computer"
+  ],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

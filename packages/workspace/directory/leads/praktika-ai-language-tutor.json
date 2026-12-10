@@ -1,0 +1,15 @@
+{
+  "lead": "Praktika – AI Language Tutor",
+  "domain": "praktika.ai",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1624701477",
+  "webSignIn": null,
+  "webCanDo": "Nothing to study: start.praktika.ai is a web purchase funnel; the help center says lessons happen in the app on any device.",
+  "evidence": [
+    "https://praktika.ai",
+    "https://intercom.help/praktika-ai/en/articles/13605382-can-i-use-my-subscription-on-another-device",
+    "https://apps.apple.com/us/app/id1624701477"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

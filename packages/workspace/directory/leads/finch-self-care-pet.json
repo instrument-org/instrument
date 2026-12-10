@@ -1,0 +1,15 @@
+{
+  "lead": "Finch: Self-Care Pet",
+  "domain": "finchcare.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1528595748",
+  "webSignIn": null,
+  "webCanDo": "Nothing: finchcare.com is a marketing site; help says data is saved locally on the device by default, with optional backup in the app.",
+  "evidence": [
+    "https://finchcare.com/",
+    "https://help.finchcare.com/hc/en-us/articles/37780313999757-Data-Backup-and-Recovery"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Lead had no domain; finchcare.com is the vendor site. Backup is restore-only; no readable export found.",
+  "date": "2026-12-05"
+}

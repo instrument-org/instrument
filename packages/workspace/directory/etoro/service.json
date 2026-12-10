@@ -1,0 +1,18 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "etoro",
+  "name": "eToro",
+  "tagline": "Portfolio, history, and watchlists.",
+  "benefit": "check your portfolio and account statement",
+  "description": "eToro is a trading and investing platform for stocks, crypto and other assets. A signed-in person has their portfolio and its value, trade history, account statements, and watchlists. Reached on the web: the user signs in to etoro.com in Instrument's browser.",
+  "domain": "etoro.com",
+  "home": "https://www.etoro.com",
+  "category": "money",
+  "examples": [
+    "What's my portfolio worth?",
+    "Which positions did I close this month?",
+    "What's on my watchlist?"
+  ]
+}

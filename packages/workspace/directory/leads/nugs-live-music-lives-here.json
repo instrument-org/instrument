@@ -1,0 +1,13 @@
+{
+  "lead": "nugs: Live Music Lives Here",
+  "domain": "nugs.net",
+  "verdict": "added",
+  "slug": "nugs",
+  "appStoreId": "1032794422",
+  "webSignIn": "https://account.nugs.net/",
+  "webCanDo": "Web player at play.nugs.net for subscribers (shows, livestreams), account at account.nugs.net.",
+  "evidence": ["https://www.nugs.net/", "https://account.nugs.net/"],
+  "evidenceKind": "fetched",
+  "note": "account.nugs.net redirects to id.nugs.net login (curl).",
+  "date": "2026-12-05"
+}

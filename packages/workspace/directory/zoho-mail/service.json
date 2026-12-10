@@ -1,0 +1,33 @@
+{
+  "slug": "zoho-mail",
+  "name": "Zoho Mail",
+  "tagline": "Mail, folders and tags in Zoho Mail.",
+  "benefit": "search your mail and draft replies",
+  "description": "Zoho Mail through Zoho's own MCP server: search, read, send and organize mail, with folders, tags, tasks and reminders. Works with a free personal mailbox (@zohomail.com) or a business one. Its sign-in is Zoho's US accounts page (zoho.com).",
+  "domain": "mail.zoho.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Zoho Mail MCP server",
+      "endpoint": "https://mail.zohomcp.com/mcp/message",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://mail.zoho.com",
+  "docsUrl": "https://www.zoho.com/mail/help/mcp/mcp-claude.html",
+  "category": "mail",
+  "aliases": ["zoho", "zohomail"],
+  "tier": "listed",
+  "examples": [
+    "What’s unread today?",
+    "What needs a reply from me?",
+    "Find the email from Sam about the invoice"
+  ]
+}

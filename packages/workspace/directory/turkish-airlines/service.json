@@ -1,0 +1,32 @@
+{
+  "slug": "turkish-airlines",
+  "name": "Turkish Airlines",
+  "tagline": "Flights, bookings and Miles&Smiles.",
+  "benefit": "check your trips and search flights",
+  "description": "Turkish Airlines' own MCP server, signed in to with the person's Miles&Smiles account: flight search, their bookings and the member profile. Its sign-in asks to read the profile and bookings and to search flights, so booking, changing a trip or checking in is done on turkishairlines.com.",
+  "domain": "turkishairlines.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Miles&Smiles sign-in",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Turkish Airlines MCP server",
+      "endpoint": "https://mcp-app.turkishtechlab.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://www.turkishairlines.com",
+  "category": "travel",
+  "aliases": ["miles&smiles", "miles and smiles", "thy"],
+  "tier": "listed",
+  "examples": [
+    "When is my next Turkish Airlines flight?",
+    "Find flights to Istanbul next month",
+    "What’s on my booking?"
+  ]
+}

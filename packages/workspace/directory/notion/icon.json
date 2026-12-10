@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "notion.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "7fca1dbbe692a6b2591aef16423f3f7dd2fc49f5b0aa4bdb1b7ea085d6555697",
+    "ink": {
+      "height": 1,
+      "light": 0.449,
+      "solidity": 0.922,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0
+    }
+  }
+}

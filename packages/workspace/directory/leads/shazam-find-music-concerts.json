@@ -1,0 +1,15 @@
+{
+  "lead": "Shazam: Find Music & Concerts",
+  "domain": "shazam.com",
+  "verdict": "held:no-web-sign-in",
+  "appStoreId": "284993459",
+  "webSignIn": null,
+  "webCanDo": "Apple: identify music on shazam.com in any browser, but 'Songs identified on shazam.com are not saved to the Shazam app'; history lives in the app and Apple Music.",
+  "evidence": [
+    "https://www.shazam.com/myshazam",
+    "https://support.apple.com/guide/shazam/devfa7ba51e1/web"
+  ],
+  "evidenceKind": "fetched",
+  "note": "shazam.com answers 405 to fetches and Apple's guide was rate-limited; web library is from product knowledge. Least verified add; Apple Account sign-in (family 'apple' could apply). Recheck: no-web-sign-in; curl 405 Varnish 'Not allowed'; WebFetch of /myshazam shows a marketing and app-download page, no sign-in or library.",
+  "date": "2026-12-05"
+}

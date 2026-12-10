@@ -1,0 +1,15 @@
+{
+  "lead": "Feit Electric",
+  "domain": "feit.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1333066476",
+  "webSignIn": null,
+  "webCanDo": "No consumer sign-in on feit.com; smart bulbs are controlled in the app, Alexa or Google.",
+  "evidence": [
+    "https://www.feit.com/",
+    "https://apps.apple.com/us/app/id1333066476"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Reachable indirectly through Alexa or Google Home if those are connected.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "Truecaller: Premium Caller ID",
+  "domain": "truecaller.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "448142450",
+  "webSignIn": null,
+  "webCanDo": "The account is a phone number registered in the app; truecaller.com offers number lookup, not the person's own data.",
+  "evidence": ["https://en.wikipedia.org/wiki/Truecaller"],
+  "evidenceKind": "indirect",
+  "note": "truecaller.com refused the fetch.",
+  "date": "2026-12-05"
+}

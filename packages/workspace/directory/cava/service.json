@@ -1,0 +1,18 @@
+{
+  "slug": "cava",
+  "name": "CAVA",
+  "tagline": "Orders, rewards, and favorites.",
+  "benefit": "reorder your usual and check your rewards",
+  "description": "CAVA has your online orders, CAVA Rewards, and saved favorites.",
+  "domain": "cava.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://cava.com/",
+  "category": "food",
+  "tier": "listed",
+  "rank": 34,
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?"
+  ]
+}

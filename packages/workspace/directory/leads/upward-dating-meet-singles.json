@@ -1,0 +1,14 @@
+{
+  "lead": "Upward Dating: Meet Singles",
+  "domain": "upward-app.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: marketing site plus app-only help.",
+  "evidence": [
+    "https://www.upward-app.com/",
+    "https://help.upward-app.com/hc/en-us/articles/5908458395291-Can-t-Login-My-App-Crashed"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Christian dating app; would also raise the religious-organizations question, but it is a dating app, not an organization. Moot.",
+  "date": "2026-12-05"
+}

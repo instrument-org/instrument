@@ -1,0 +1,19 @@
+{
+  "slug": "aaa",
+  "name": "AAA",
+  "tagline": "Membership, roadside help, and travel bookings.",
+  "benefit": "check your membership and travel bookings",
+  "description": "AAA has your membership card and renewal, roadside assistance requests, member discounts, and trips booked through AAA Travel. Each region is served by its own club’s site.",
+  "domain": "aaa.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.aaa.com/",
+  "category": "travel",
+  "aliases": ["triple a", "auto club"],
+  "tier": "listed",
+  "rank": 43,
+  "examples": [
+    "When does my AAA membership renew?",
+    "What trips have I booked through AAA?"
+  ]
+}

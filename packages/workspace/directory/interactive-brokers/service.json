@@ -1,0 +1,33 @@
+{
+  "slug": "interactive-brokers",
+  "name": "Interactive Brokers",
+  "tagline": "Portfolio, positions, and market data.",
+  "benefit": "read your positions and market data",
+  "description": "Portfolio, positions, and market data.",
+  "domain": "ibkr.com",
+  "home": "https://www.interactivebrokers.com/portal/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Interactive Brokers MCP server",
+      "endpoint": "https://api.ibkr.com/v1/api/mcp-public",
+      "auth": "oauth"
+    }
+  ],
+  "category": "money",
+  "tier": "listed",
+  "registryName": "com.ibkr/interactive-brokers-ibkr",
+  "rank": 75,
+  "examples": [
+    "How is my portfolio doing today?",
+    "What are my biggest positions right now?",
+    "What did I buy or sell this month?"
+  ]
+}

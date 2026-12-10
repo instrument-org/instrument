@@ -1,0 +1,17 @@
+{
+  "lead": "Match Dating App: Chat & Meet",
+  "domain": "match.com",
+  "verdict": "added",
+  "slug": "match",
+  "appStoreId": "305939712",
+  "webSignIn": "https://www.match.com/",
+  "webCanDo": "Full dating on desktop: browse and search, message and unmatch, view and edit profile, manage subscription.",
+  "evidence": [
+    "https://help.match.com/hc/en-us/articles/14452026544923-Deleting-Messages-and-Unmatching",
+    "https://help.match.com/hc/en-us/articles/6241665737755-Viewing-Your-Own-Profile",
+    "https://help.match.com/hc/en-us/articles/6241726709787-Unable-to-Sign-In"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help gives Desktop steps throughout; email/password sign-in, only from the US or Canada. match.com itself is Cloudflare-blocked to fetches, so the exact login path was not seen.",
+  "date": "2026-12-05"
+}

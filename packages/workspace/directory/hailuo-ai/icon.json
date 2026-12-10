@@ -1,0 +1,17 @@
+{
+  "source": "lobe-icons",
+  "path": "hailuo-color.svg",
+  "version": "1.80.0",
+  "license": "MIT",
+  "look": {
+    "digest": "7a29d47688a571f9c3270e9a7c5f9e3b6a288ced28bc0d202cdac7ae18c6ed04",
+    "ink": {
+      "height": 1,
+      "light": 0.738,
+      "solidity": 0.621,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

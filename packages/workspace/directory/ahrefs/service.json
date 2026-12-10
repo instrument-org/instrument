@@ -1,0 +1,32 @@
+{
+  "slug": "ahrefs",
+  "name": "Ahrefs",
+  "tagline": "Backlinks, keywords, and site audits.",
+  "benefit": "research keywords and backlinks",
+  "description": "Research keywords, analyze backlinks, track rankings, and monitor brand visibility across traditional search and AI platforms.",
+  "domain": "ahrefs.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Ahrefs MCP server",
+      "endpoint": "https://api.ahrefs.com/mcp/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.ahrefs.com",
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 61,
+  "examples": [
+    "What keywords does my site rank for?",
+    "Which of my pages lost traffic lately?",
+    "Who started linking to my site recently?"
+  ]
+}

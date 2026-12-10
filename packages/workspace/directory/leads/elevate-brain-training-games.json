@@ -1,0 +1,15 @@
+{
+  "lead": "Elevate - Brain Training Games",
+  "domain": "themindcompany.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "875063456",
+  "webSignIn": null,
+  "webCanDo": "None: the product page and help center only offer app downloads.",
+  "evidence": [
+    "https://themindcompany.com/apps/elevate",
+    "https://themindcompany.com/help"
+  ],
+  "evidenceKind": "fetched",
+  "note": "App Store compatibility lists iPhone/iPad only, no Mac. support.elevateapp.com blocked fetches (403).",
+  "date": "2026-12-05"
+}

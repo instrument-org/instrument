@@ -1,0 +1,18 @@
+{
+  "slug": "n8n",
+  "name": "n8n",
+  "tagline": "Workflow automation you can host yourself.",
+  "benefit": "check your workflows and their runs",
+  "description": "Workflows that connect apps, on n8n Cloud or your own server. Each instance serves its own MCP server, under Settings, Instance-level MCP.",
+  "domain": "n8n.io",
+  "authMethods": [],
+  "interfaces": [],
+  "category": "automation",
+  "tier": "listed",
+  "examples": [
+    "Which of my workflows failed today?",
+    "Which of my workflows are active?"
+  ],
+  "home": "https://app.n8n.cloud",
+  "signIn": "https://app.n8n.cloud/login"
+}

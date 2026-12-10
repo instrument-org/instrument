@@ -1,0 +1,15 @@
+{
+  "slug": "rumble",
+  "name": "Rumble",
+  "tagline": "Channels, videos, and subscriptions.",
+  "benefit": "catch up on channels you follow",
+  "description": "Rumble is a video platform: a signed-in person follows channels, uploads and manages their own videos, and has their Rumble Premium subscription. Reached on the web: the user signs in to rumble.com in Instrument's browser.",
+  "domain": "rumble.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://rumble.com",
+  "signIn": "https://auth.rumble.com/",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": ["What's new from channels I follow?", "How are my videos doing?"]
+}

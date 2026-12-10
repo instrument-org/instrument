@@ -1,0 +1,12 @@
+{
+  "lead": "Navionics® Boating",
+  "domain": "garmin.com",
+  "verdict": "covered-by:garmin",
+  "appStoreId": "744920098",
+  "webSignIn": null,
+  "webCanDo": "Navionics charts and planning now sit on Garmin's marine maps under the Garmin account.",
+  "evidence": ["https://www.navionics.com/", "https://webapp.navionics.com/"],
+  "evidenceKind": "fetched",
+  "note": "navionics.com 301s to garmin.com and webapp.navionics.com to maps.garmin.com/marine; the app signs in with a Garmin account. Suggest alias 'navionics' on garmin.",
+  "date": "2026-12-05"
+}

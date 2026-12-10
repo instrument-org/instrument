@@ -1,0 +1,32 @@
+{
+  "slug": "klaviyo",
+  "name": "Klaviyo",
+  "tagline": "Email and SMS marketing: profiles, segments, and campaigns.",
+  "benefit": "check campaign results and look up customers",
+  "description": "Chat directly with Klaviyo to report, strategize, and launch faster. Ask for performance summaries, content and copy, optimization opportunities, and profile insights – AI responds with the full context of your Klaviyo data.",
+  "domain": "klaviyo.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Klaviyo MCP server",
+      "endpoint": "https://mcp.klaviyo.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://www.klaviyo.com",
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 48,
+  "examples": [
+    "How did my last campaign do?",
+    "Which flows bring in the most revenue?",
+    "How big is my email list?"
+  ]
+}

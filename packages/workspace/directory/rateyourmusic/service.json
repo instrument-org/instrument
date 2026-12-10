@@ -1,0 +1,20 @@
+{
+  "slug": "rateyourmusic",
+  "name": "RateYourMusic",
+  "tagline": "Ratings, lists, and collection.",
+  "benefit": "look up your ratings and collection",
+  "description": "RateYourMusic is a music database and community. A signed-in member has ratings, reviews, lists, and a collection. Reached on the web: the user signs in to rateyourmusic.com in Instrument's browser.",
+  "domain": "rateyourmusic.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://rateyourmusic.com",
+  "category": "entertainment",
+  "aliases": ["rym", "sonemic"],
+  "tier": "listed",
+  "rank": 69,
+  "examples": [
+    "What did I rate highest this year?",
+    "What's in my collection?",
+    "What's on my wishlist?"
+  ]
+}

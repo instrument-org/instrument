@@ -1,0 +1,18 @@
+{
+  "slug": "app-store-connect",
+  "name": "App Store Connect",
+  "tagline": "App Store listings, submissions, and releases.",
+  "benefit": "check your apps’ review and release status",
+  "description": "App Store Connect shows your App Store listings and the review and release status of each submitted version.",
+  "domain": "appstoreconnect.apple.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://appstoreconnect.apple.com/apps",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 105,
+  "examples": [
+    "Which of my apps are waiting for review?",
+    "What’s the status of my latest submission?"
+  ]
+}

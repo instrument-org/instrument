@@ -1,0 +1,13 @@
+{
+  "lead": "Shake Shack",
+  "domain": "shakeshack.com",
+  "verdict": "added",
+  "slug": "shake-shack",
+  "appStoreId": "317279545",
+  "webSignIn": "https://shakeshack.com/faq",
+  "webCanDo": "Order for pickup on shakeshack.com with an account that earns Shack Rewards; promo codes and birthday offer on the web.",
+  "evidence": ["https://shakeshack.com/faq"],
+  "evidenceKind": "bot-check",
+  "note": "Resolved in merge from search snippets of the brand pages (site returns 403 to fetches). Recheck: sign-in page behind a bot check (403 Cloudflare 'Attention Required' block; archive.org copy of the FAQ shows 'Sign in' / 'My Account' nav but the answers load by JS).",
+  "date": "2026-12-05"
+}

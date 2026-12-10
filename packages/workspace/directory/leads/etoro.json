@@ -1,0 +1,19 @@
+{
+  "lead": "eToro",
+  "domain": "etoro.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.etoro.com/login",
+    "https://www.etoro.com/",
+    "https://www.etoro.com/customer-service/help/70325632/what-is-the-etoro-account-statement/",
+    "https://help.etoro.com/s/article/how-do-i-manage-my-watchlist?language=en_GB",
+    "https://api-portal.etoro.com/core/vibe-code/claude-code"
+  ],
+  "evidenceKind": "fetched",
+  "note": "etoro.com is 200 but /login answers curl and headless Chrome with a DataDome challenge (403); portfolio, history, statement and watchlists from its help pages. Official hosted MCP: https://mcp.public-api.etoro.com (developer API) plus a claude.ai connector.",
+  "date": "2026-12-09",
+  "slug": "etoro",
+  "appStoreId": "674984916"
+}

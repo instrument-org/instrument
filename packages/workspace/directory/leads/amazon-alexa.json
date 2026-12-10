@@ -1,0 +1,17 @@
+{
+  "lead": "Amazon Alexa",
+  "domain": "alexa.amazon.com",
+  "verdict": "added",
+  "slug": "alexa",
+  "appStoreId": "944011620",
+  "webSignIn": "https://alexa.amazon.com/signin",
+  "webCanDo": "Alexa+ on the web: chat with history, shopping and to-do lists, calendar, smart home status and cameras.",
+  "evidence": [
+    "https://alexa.amazon.com/about",
+    "https://www.cnbc.com/2026/01/05/amazon-alexa-web-chatgpt.html",
+    "https://www.tink.de/blog/alexa-im-browser/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "alexa.com redirects to alexa.amazon.com/about with a /signin link (curl). Same Amazon account as the amazon row but a different site, so its own row on its own host. Alexa+ access was Early Access only in early 2026.",
+  "date": "2026-12-05"
+}

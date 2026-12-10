@@ -1,0 +1,19 @@
+{
+  "slug": "elicit",
+  "name": "Elicit",
+  "tagline": "Reports, papers, and library.",
+  "benefit": "find your research reports and saved papers",
+  "description": "Elicit is an AI research assistant for papers: a signed-in person has the reports it wrote for them, a library of saved papers and sources, and routines that watch for new evidence. Reached on the web: the user signs in to elicit.com in Instrument's browser.",
+  "domain": "elicit.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://elicit.com",
+  "signIn": "https://elicit.com/users/auth?show=signin",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "What reports have I run in Elicit?",
+    "Which papers are in my library on sleep?",
+    "Did any routine find new studies this week?"
+  ]
+}

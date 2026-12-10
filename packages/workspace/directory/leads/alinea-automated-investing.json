@@ -1,0 +1,16 @@
+{
+  "lead": "Alinea: Automated Investing",
+  "domain": "alinea-invest.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1554623825",
+  "webSignIn": null,
+  "webCanDo": "None; the web onboarding tells people to 'Open the Alinea app, log in, and complete onboarding there.'",
+  "evidence": [
+    "https://www.alinea-invest.com/",
+    "https://onboarding.alinea-invest.com/",
+    "https://apps.apple.com/us/app/id1554623825"
+  ],
+  "evidenceKind": "fetched",
+  "note": "App Store lists a Mac (Apple silicon, macOS 15) build of the iOS app.",
+  "date": "2026-12-05"
+}

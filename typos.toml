@@ -100,15 +100,13 @@ extend-exclude = [
   ".git/",
   # Git submodule, owned upstream.
   "registry/",
-  # Brand icons copied from their collections, ids and all.
-  "packages/workspace/directory-icons/",
   # Messages as people typed them, typos included: the decision eval asks
   # about them as they are.
   "packages/workspace/evals/decision/corpus/",
-  # The app directory and its leads ledger: brand names (Bilt, ThredUp, AMC Theatres) and the slugs
-  # stored apps are keyed by, which a "correction" renames.
-  "packages/workspace/src/lib/apps/catalog-seed.json",
-  "packages/workspace/directory-leads.json",
+  # The app directory, its icons and its leads: brand names (Bilt, ThredUp,
+  # AMC Theatres), icons copied from their collections ids and all, and the
+  # slugs stored apps are keyed by, which a "correction" renames.
+  "packages/workspace/directory/",
   # Generated or vendored, and not ours to spell.
   "pnpm-lock.yaml",
   "apps/studio/licenses/",

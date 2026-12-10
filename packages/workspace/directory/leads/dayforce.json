@@ -1,0 +1,17 @@
+{
+  "lead": "Dayforce",
+  "domain": "dayforce.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": [
+    "https://www.dayforcehcm.com/mydayforce/login.aspx",
+    "https://www.dayforce.com/",
+    "https://help.dayforce.com/r/documents/Employee-Guide/Access-Your-Year-End-Tax-Forms"
+  ],
+  "evidenceKind": "fetched",
+  "note": "dayforcehcm.com/mydayforce/login.aspx returns 200 with the real sign-in (company ID, user name, password); employee features from the Dayforce help portal.",
+  "date": "2026-12-09",
+  "slug": "dayforce",
+  "appStoreId": "456073226"
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "McAlisters Deli",
+  "domain": "mcalistersdeli.com",
+  "verdict": "added",
+  "slug": "mcalisters-deli",
+  "appStoreId": "475738160",
+  "webSignIn": "https://www.mcalistersdeli.com/signin",
+  "webCanDo": "\"Get access to rewards, favorites, order history and additional perks.\" (account banner on the FAQ; FAQ also covers redeeming rewards on online orders)",
+  "evidence": [
+    "https://www.mcalistersdeli.com/signin",
+    "https://www.mcalistersdeli.com/faq"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

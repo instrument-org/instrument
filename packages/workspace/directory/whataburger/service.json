@@ -1,0 +1,18 @@
+{
+  "slug": "whataburger",
+  "name": "Whataburger",
+  "tagline": "Orders, rewards, and favorites.",
+  "benefit": "reorder your usual and check your rewards",
+  "description": "Whataburger's online ordering and Whataburger Rewards account: past orders, rewards points, and rewards to redeem on pickup or delivery orders. Reached on the web: the user signs in to whataburger.com in Instrument's browser.",
+  "domain": "whataburger.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://whataburger.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?",
+    "Which rewards can I use now?"
+  ]
+}

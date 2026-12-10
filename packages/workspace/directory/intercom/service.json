@@ -1,0 +1,32 @@
+{
+  "slug": "intercom",
+  "name": "Intercom",
+  "tagline": "Conversations, contacts, and help center articles.",
+  "benefit": "look up customer conversations and tickets",
+  "description": "The Intercom MCP Server gives your AI tools access to customer data—conversations, tickets, and user data.",
+  "domain": "intercom.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Intercom MCP server",
+      "endpoint": "https://mcp.intercom.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.intercom.com",
+  "category": "mail",
+  "tier": "listed",
+  "rank": 13,
+  "examples": [
+    "What conversations are waiting on a reply?",
+    "What are customers asking about most?",
+    "Summarize today’s conversations"
+  ]
+}

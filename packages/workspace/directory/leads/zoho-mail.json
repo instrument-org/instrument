@@ -1,0 +1,19 @@
+{
+  "lead": "Zoho Mail",
+  "domain": "mail.zoho.com",
+  "verdict": "added",
+  "slug": "zoho-mail",
+  "appStoreId": "909262651",
+  "webSignIn": "https://mail.zoho.com",
+  "webCanDo": "Mail in the web app for free personal (@zohomail.com) and business mailboxes; through MCP, messages, folders, tags, tasks and reminders.",
+  "evidence": [
+    "https://mail.zoho.com",
+    "https://www.zoho.com/mail/how-to/create-an-email-account.html",
+    "https://www.zoho.com/mail/help/mcp/mcp-claude.html",
+    "https://claude.com/marketplace/connectors/zohomail",
+    "https://mail.zohomcp.com/.well-known/oauth-authorization-server"
+  ],
+  "evidenceKind": "fetched",
+  "note": "MCP probed at https://mail.zohomcp.com/mcp/message (the Claude connector's, published by Zoho): 401, metadata read, dynamic registration answered 200 with Instrument's loopback redirect, the authorization page redirected to Zoho's sign-in; script:try-directory-sign-ins accepted. The authorization server is on Zoho's US accounts (mcp.zoho.com). Zoho's other apps (about 15 connectors) have no rows. App Store 8,048 ratings.",
+  "date": "2026-12-09"
+}

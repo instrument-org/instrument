@@ -1,0 +1,19 @@
+{
+  "slug": "spothero",
+  "name": "SpotHero",
+  "tagline": "Reservations, receipts, and vehicles.",
+  "benefit": "find your parking bookings and receipts",
+  "description": "A parking reservation service in US and Canadian cities: upcoming and past bookings, receipts, and saved vehicles. Reached on the web: the user signs in to spothero.com in Instrument's browser.",
+  "domain": "spothero.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://spothero.com",
+  "category": "home",
+  "tier": "listed",
+  "rank": 37,
+  "examples": [
+    "What parking reservations do I have?",
+    "Where did I park last time?",
+    "What have I spent on parking?"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "slug": "lowes",
+  "name": "Lowe's",
+  "tagline": "Orders, pickup, and lists.",
+  "benefit": "track orders and find past purchases",
+  "description": "Lowe's store and account: orders, store pickup, purchase history, and lists. Reached on the web: the user signs in to lowes.com in Instrument's browser.",
+  "domain": "lowes.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.lowes.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 24,
+  "examples": [
+    "When does my order arrive?",
+    "What have I bought this year?",
+    "What's on my lists?"
+  ],
+  "aliases": ["lowes"],
+  "signIn": "https://www.lowes.com/u/login"
+}

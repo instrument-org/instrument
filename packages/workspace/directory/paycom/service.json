@@ -1,0 +1,15 @@
+{
+  "slug": "paycom",
+  "name": "Paycom",
+  "tagline": "Pay stubs, time off, and tax forms.",
+  "benefit": "find your pay stubs and check time off",
+  "description": "Paycom’s payroll and HR site has an employee’s pay stubs, tax forms, time off, and benefits.",
+  "domain": "paycomonline.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.paycomonline.net/v4/ee/web.php/app/login",
+  "category": "money",
+  "tier": "listed",
+  "rank": 88,
+  "examples": ["What was my last paycheck?", "How much time off do I have?"]
+}

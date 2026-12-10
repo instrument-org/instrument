@@ -1,0 +1,20 @@
+{
+  "slug": "american-airlines",
+  "name": "American Airlines",
+  "tagline": "Trips, miles, and status.",
+  "benefit": "check your trips and AAdvantage miles",
+  "description": "American Airlines' airline site and AAdvantage account: upcoming trips, reservations, miles, and elite status. Reached on the web: the user signs in to aa.com in Instrument's browser.",
+  "domain": "aa.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.aa.com",
+  "category": "travel",
+  "aliases": ["aa", "american", "aadvantage"],
+  "tier": "listed",
+  "rank": 19,
+  "examples": [
+    "When is my next trip?",
+    "How many miles do I have?",
+    "What's my confirmation number?"
+  ]
+}

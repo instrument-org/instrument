@@ -1,0 +1,20 @@
+{
+  "slug": "wave",
+  "name": "Wave",
+  "tagline": "Invoices, bills, and bookkeeping.",
+  "benefit": "find your invoices and transactions",
+  "description": "Wave is small business accounting software: invoices, receipts, bank transactions, bookkeeping reports, and payments. Reached on the web: the user signs in to waveapps.com in Instrument's browser.",
+  "domain": "waveapps.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.waveapps.com/",
+  "category": "money",
+  "aliases": ["wave accounting", "waveapps"],
+  "tier": "listed",
+  "rank": 84,
+  "examples": [
+    "Which invoices are unpaid?",
+    "What did my business spend last month?",
+    "What's my profit this year?"
+  ]
+}

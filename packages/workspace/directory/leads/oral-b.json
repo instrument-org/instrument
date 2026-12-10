@@ -1,0 +1,15 @@
+{
+  "lead": "Oral-B",
+  "domain": "oralb.com",
+  "verdict": "held:store-account-only",
+  "appStoreId": "698092608",
+  "webSignIn": "https://oralb.com/login.php",
+  "webCanDo": "oralb.com sign-in is the Oral-B online store (orders, offers); the app's brushing data is not on the web.",
+  "evidence": [
+    "https://oralb.com/login.php",
+    "https://apps.apple.com/us/app/id698092608"
+  ],
+  "evidenceKind": "fetched",
+  "note": "A store row (orders of brushes and heads) is possible but thin; the lead's actual data, brushing history, has no way in.",
+  "date": "2026-12-05"
+}

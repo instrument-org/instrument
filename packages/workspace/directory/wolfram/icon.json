@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/wolfram/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "0635b349b3670a2ae0969f31875105f5786e9b74f0960df44f2407183938e5ba",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.302,
+      "width": 0.938,
+      "x": 0.031,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "McDonald's",
+  "domain": "mcdonalds.com",
+  "verdict": "added",
+  "slug": "mcdonalds",
+  "appStoreId": "922103212",
+  "webSignIn": "https://www.mcdonalds.com/us/en-us/mymcdonalds.html",
+  "webCanDo": "Not confirmed from a fetched page. Search snippets of mcdonalds.com say rewards are joined and redeemed in the app and 'you will not earn points when ordering delivery through this website', so the signed-in web is thin.",
+  "evidence": [
+    "https://www.mcdonalds.com/us/en-us/mymcdonalds.html",
+    "https://www.mcdonalds.com/us/en-us/mcdonalds-app/faqen.html"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Site returns 403 to fetches; evidence is the site's own text via search snippets. Rewards are app-centric (web delivery orders earn no points), so the signed-in web is thinner than Starbucks or Chipotle. Recheck: sign-in page behind a bot check (403 Akamai 'Access Denied' to curl and WebFetch; no form visible. Uncertain: every mcdonalds.com help page also 403s, so no own-site page was read.).",
+  "date": "2026-12-05"
+}

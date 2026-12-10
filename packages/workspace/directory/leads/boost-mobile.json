@@ -1,0 +1,12 @@
+{
+  "lead": "Boost Mobile",
+  "domain": "boostmobile.com",
+  "verdict": "added",
+  "slug": "boost-mobile",
+  "appStoreId": "1587785671",
+  "webSignIn": "https://www.boostmobile.com/shop/customer/account/login/",
+  "webCanDo": "Account dashboard, billing and payments, lines and add-ons, settings.",
+  "evidence": ["https://www.boostmobile.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "fidelity",
+  "name": "Fidelity Investments",
+  "tagline": "Accounts, positions, and statements.",
+  "benefit": "review your holdings and statements",
+  "description": "Fidelity's brokerage, retirement, and fund accounts: balances, holdings, activity, and statements. Reached on the web: the user signs in to fidelity.com in Instrument's browser.",
+  "domain": "fidelity.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://digital.fidelity.com",
+  "category": "money",
+  "aliases": ["fidelity investments"],
+  "tier": "listed",
+  "rank": 50,
+  "examples": [
+    "What's my balance?",
+    "What did my accounts earn this year?",
+    "What are my biggest holdings?"
+  ]
+}

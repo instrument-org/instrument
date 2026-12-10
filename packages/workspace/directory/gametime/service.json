@@ -1,0 +1,19 @@
+{
+  "slug": "gametime",
+  "name": "Gametime",
+  "tagline": "Tickets, orders, and favorites.",
+  "benefit": "find your tickets and follow your teams",
+  "description": "Gametime is a ticket marketplace for sports, concerts and shows: a signed-in buyer has their ticket orders and the teams and performers they favorited. Reached on the web: the user signs in to gametime.co in Instrument's browser.",
+  "domain": "gametime.co",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://gametime.co",
+  "signIn": "https://gametime.co/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which tickets do I have coming up?",
+    "What did I pay for my last tickets?",
+    "Which teams am I following?"
+  ]
+}

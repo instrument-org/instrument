@@ -1,0 +1,18 @@
+{
+  "slug": "calm",
+  "name": "Calm",
+  "tagline": "Meditations, sleep stories, and your history.",
+  "benefit": "find a meditation or sleep story",
+  "description": "Calm has guided meditations, sleep stories, and music, your listening history, and your subscription.",
+  "domain": "calm.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.calm.com/app",
+  "category": "life",
+  "tier": "listed",
+  "rank": 28,
+  "examples": [
+    "What meditations have I done lately?",
+    "When does my subscription renew?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Anghami: Play Music & Podcasts",
+  "domain": "anghami.com",
+  "verdict": "added",
+  "slug": "anghami",
+  "appStoreId": "545395155",
+  "webSignIn": "https://play.anghami.com/login",
+  "webCanDo": "The WebPlayer ... available on both Free or Plus account. You can: Search for songs ... Create and share playlists ... Visit play.anghami.com/home, Click on Log In. (via Zendesk article API; HTML behind Cloudflare)",
+  "evidence": [
+    "https://support.anghami.com/hc/en-us/articles/115008275087-Play-Music-Directly-from-Your-Browser",
+    "https://support.anghami.com/hc/en-us/articles/360000506808-How-do-I-log-in-to-my-Anghami-account",
+    "https://play.anghami.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Arabic-language market leader; small US base but a real full web player.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "Super.com Cash Advance, Travel",
+  "domain": "super.com",
+  "verdict": "held:unverified",
+  "appStoreId": "1450304211",
+  "webSignIn": null,
+  "webCanDo": "Hotel booking on super.com likely works signed in; cash advance and card appear app-only. Not confirmed.",
+  "evidence": ["https://apps.apple.com/us/app/id1450304211"],
+  "evidenceKind": "indirect",
+  "note": "super.com returns a human-verification page; search budget exhausted. 2026-12-09: a Claude connector exists now (https://claude.com/marketplace/connectors/super-com); the verdict stands. Connector directory. Revisit: a server exists now; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+  "date": "2026-12-05"
+}

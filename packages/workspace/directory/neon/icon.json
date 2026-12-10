@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "neon.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "a74626966f7a08a19909da398145a12188601c66700e3d83c80fe9c01c038662",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.504,
+      "width": 0.984,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

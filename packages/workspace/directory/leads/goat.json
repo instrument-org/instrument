@@ -1,0 +1,16 @@
+{
+  "lead": "GOAT",
+  "domain": "goat.com",
+  "verdict": "added",
+  "slug": "goat",
+  "appStoreId": "966758561",
+  "webSignIn": null,
+  "webCanDo": "Buying on the website as well as the app, with orders and offers in the account (help center). Not seen signed in.",
+  "evidence": [
+    "https://support.goat.com/hc/en-us/articles/360023485932-How-do-I-place-an-order",
+    "https://support.goat.com/hc/en-us/articles/115004770728-I-placed-an-order-but-didn-t-receive-a-confirmation-email"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "goat.com, its /login and support.goat.com all answer curl with 403, so the row has no signIn and was written from help articles read through the Zendesk search API. Whether goat.com lets Instrument's browser sign in is unchecked; check it in the app and record excluded:refuses-browser if it does not. App Store 2,050,286 ratings; Shopping #73 free.",
+  "date": "2026-12-09"
+}

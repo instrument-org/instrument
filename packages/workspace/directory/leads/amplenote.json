@@ -1,0 +1,13 @@
+{
+  "lead": "Amplenote",
+  "domain": "amplenote.com",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app + web sign-in.",
+  "evidence": [
+    "https://www.amplenote.com/help/ai_mcp_server_connect_amplenote_claude_codex"
+  ],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No rating count pulled.",
+  "date": "2026-12-09"
+}

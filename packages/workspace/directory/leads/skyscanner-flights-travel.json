@@ -1,0 +1,18 @@
+{
+  "lead": "Skyscanner Flights & Travel",
+  "domain": "skyscanner.com",
+  "verdict": "added",
+  "slug": "skyscanner",
+  "appStoreId": "415458524",
+  "webSignIn": "https://www.skyscanner.com/login",
+  "webCanDo": "On our desktop and mobile websites, you can log into your account by clicking Log in ... click on your profile icon and select the Price Alerts option. (via Zendesk article API)",
+  "evidence": [
+    "https://help.skyscanner.net/hc/en-us/articles/115002677749-Where-can-I-view-and-manage-the-price-alerts-I-have-set-up",
+    "https://www.skyscanner.com/tips-and-inspiration/always-get-best-airfare-available-skyscanner-price-alerts",
+    "https://www.skyscanner.com/login",
+    "https://help.skyscanner.net/hc/en-gb/articles/115002677749-Where-can-I-view-and-manage-the-price-alerts-I-have-set-up"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (Redirects to PerimeterX captcha (sttc/px/captcha-v2) for both home and /login).",
+  "date": "2026-12-05"
+}

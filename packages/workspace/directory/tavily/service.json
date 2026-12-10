@@ -1,0 +1,26 @@
+{
+  "slug": "tavily",
+  "name": "Tavily",
+  "tagline": "Web search and page extraction.",
+  "description": "One API for search, extraction, and research. Built for the accuracy, speed, and security production agents require.",
+  "domain": "tavily.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API key",
+      "note": "A key from the service's dashboard, sent as a Bearer header."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Tavily MCP server",
+      "endpoint": "https://mcp.tavily.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.tavily.com",
+  "category": "research",
+  "tier": "hidden",
+  "rank": 168
+}

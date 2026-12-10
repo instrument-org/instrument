@@ -1,0 +1,20 @@
+{
+  "slug": "honda",
+  "name": "Honda Owners",
+  "tagline": "Vehicles, service, and recalls.",
+  "benefit": "look up your service history and recalls",
+  "description": "Honda's owner account (MyGarage). A signed-in person has their registered vehicles, service history and reminders, recalls, and warranty details. Reached on the web: the user signs in to honda.com in Instrument's browser.",
+  "domain": "honda.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mygarage.honda.com",
+  "category": "cars",
+  "aliases": ["honda owners", "mygarage", "hondalink"],
+  "tier": "listed",
+  "rank": 19,
+  "examples": [
+    "What Hondas do I own?",
+    "What service is due on my car?",
+    "Are there recalls on my car?"
+  ]
+}

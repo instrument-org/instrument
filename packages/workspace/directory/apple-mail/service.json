@@ -1,0 +1,27 @@
+{
+  "slug": "apple-mail",
+  "name": "Apple Mail",
+  "tagline": "Mail from every account added to this Mac.",
+  "benefit": "search your mail and draft replies",
+  "description": "The Mac's own Mail app, with every account added to it, Gmail and Exchange ones included. macOS asks once before Instrument controls Mail.",
+  "domain": "apple.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mac-app",
+      "name": "Mail",
+      "bundleId": "com.apple.mail",
+      "limits": "It lists, searches, and reads messages, opens a new message or a reply in Mail for the person to send, sends one, flags messages, marks them read or unread, and moves them between mailboxes. It can't save a message's attachments."
+    }
+  ],
+  "macBundleIds": ["com.apple.mail"],
+  "category": "mail",
+  "family": "apple",
+  "tier": "listed",
+  "rank": 50,
+  "examples": [
+    "What needs a reply from me today?",
+    "Summarize my unread email",
+    "Find my recent shipping confirmations"
+  ]
+}

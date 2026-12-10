@@ -1,0 +1,32 @@
+{
+  "slug": "mailerlite",
+  "name": "MailerLite",
+  "tagline": "Email newsletters, forms, and automations.",
+  "benefit": "check your campaigns and subscribers",
+  "description": "Manage subscribers, groups, and segments, draft campaigns, and check forms and automations.",
+  "domain": "mailerlite.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "MailerLite MCP server",
+      "endpoint": "https://mcp.mailerlite.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How did my last campaign do?",
+    "How many subscribers joined this month?",
+    "Which of my automations are running?"
+  ],
+  "home": "https://dashboard.mailerlite.com",
+  "docsUrl": "https://developers.mailerlite.com/mcp/"
+}

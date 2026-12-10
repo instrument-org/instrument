@@ -1,0 +1,25 @@
+{
+  "source": "logos",
+  "path": "square.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.667,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    },
+    "digest": "65a4ff2eedb7bc3043d82d0bb2bafb49ebca2a4893903ce3246cfe71b2d3cfc2",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.667,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

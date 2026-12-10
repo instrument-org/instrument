@@ -1,0 +1,15 @@
+{
+  "lead": "Great Clips Online Check-in",
+  "domain": "greatclips.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "414012602",
+  "webSignIn": null,
+  "webCanDo": "Web check-in works without an account; accounts exist only in the app.",
+  "evidence": [
+    "https://www.greatclips.com/customer-service",
+    "https://www.greatclips.com/online-check-in"
+  ],
+  "evidenceKind": "fetched",
+  "note": "FAQ: 'you can only create and access your account in our mobile app.'",
+  "date": "2026-12-05"
+}

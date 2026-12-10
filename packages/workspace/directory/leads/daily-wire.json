@@ -1,0 +1,16 @@
+{
+  "lead": "Daily Wire",
+  "domain": "dailywire.com",
+  "verdict": "excluded:little-signed-in-use",
+  "appStoreId": "1477317200",
+  "webSignIn": "https://authorize.dailywire.com/login",
+  "webCanDo": "Members watch Daily Wire shows and films (full library on dailywire.com) and manage membership.",
+  "evidence": [
+    "https://www.dailywire.com/",
+    "https://support.dailywire.com/hc/en-us/articles/19236031964307-How-to-Sign-Up-for-Daily-Wire",
+    "https://en.wikipedia.org/wiki/The_Daily_Wire"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web sign-in and real use exist. A conservative media company rather than a party or advocacy organization; treat the same way as Fox News: add if Fox News is added, else exclude. Needs the product owner's ruling. | 2026-12-05 ruling: no signed-in state useful to an agent",
+  "date": "2026-12-05"
+}

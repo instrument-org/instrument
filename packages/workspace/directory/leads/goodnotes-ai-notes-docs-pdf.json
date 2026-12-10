@@ -1,0 +1,16 @@
+{
+  "lead": "Goodnotes: AI Notes, Docs, PDF",
+  "domain": "goodnotes.com",
+  "verdict": "added",
+  "slug": "goodnotes",
+  "appStoreId": "1444383602",
+  "webSignIn": "https://web.goodnotes.com/",
+  "webCanDo": "Your Goodnotes account gives you access to your plan features and to notebooks stored in Goodnotes Cloud. Sign in with the same Goodnotes account on every device. (read via the Zendesk article API; the HTML page is behind a Cloudflare challenge)",
+  "evidence": [
+    "https://web.goodnotes.com/",
+    "https://support.goodnotes.com/hc/en-us/articles/7378735557519-Goodnotes-for-Android-Windows-and-Web-General-FAQs"
+  ],
+  "evidenceKind": "fetched",
+  "note": "web.goodnotes.com loads (title Goodnotes, app renders by script); what it can do is from knowledge, support page 403ed. Least sure on depth.",
+  "date": "2026-12-05"
+}

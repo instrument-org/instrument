@@ -1,0 +1,15 @@
+{
+  "lead": "TripIt: Travel Planner",
+  "domain": "tripit.com",
+  "verdict": "added",
+  "slug": "tripit",
+  "appStoreId": "311035142",
+  "webSignIn": "https://www.tripit.com/account/login",
+  "webCanDo": "Trips page with itineraries built from forwarded confirmations; add and edit trips, Pro alerts.",
+  "evidence": [
+    "https://help.tripit.com/en/support/solutions/articles/103000063295-sign-in-or-out-of-your-account",
+    "https://help.tripit.com/en/support/solutions/articles/103000063431-add-a-new-trip-in-the-tripit-website"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

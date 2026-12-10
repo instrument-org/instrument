@@ -1,0 +1,12 @@
+{
+  "lead": "Ground News",
+  "domain": "ground.news",
+  "verdict": "added",
+  "slug": "ground-news",
+  "appStoreId": "1324203419",
+  "webSignIn": "https://ground.news/login",
+  "webCanDo": "Personalized feed, saved stories, My News Bias dashboard and Blindspot with a subscription.",
+  "evidence": ["https://ground.news/login", "https://ground.news/subscribe"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,21 @@
+{
+  "slug": "visible",
+  "name": "Visible",
+  "tagline": "Plan, bill, and data use.",
+  "benefit": "check your bill and data use",
+  "description": "Online-only wireless carrier on Verizon's network: plan, bill, and data use in the account dashboard. Reached on the web: the user signs in to visible.com in Instrument's browser.",
+  "domain": "visible.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.visible.com",
+  "signIn": "https://www.visible.com/sign-in",
+  "category": "home",
+  "aliases": ["visible by verizon"],
+  "tier": "listed",
+  "rank": 19,
+  "examples": [
+    "When is my bill due?",
+    "How much data have I used?",
+    "When does my plan renew?"
+  ]
+}

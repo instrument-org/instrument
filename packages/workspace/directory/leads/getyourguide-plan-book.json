@@ -1,0 +1,16 @@
+{
+  "lead": "GetYourGuide: Plan & Book",
+  "domain": "getyourguide.com",
+  "verdict": "added",
+  "slug": "getyourguide",
+  "appStoreId": "705079381",
+  "webSignIn": "https://www.getyourguide.com/login",
+  "webCanDo": "No help page reachable: getyourguide.com/help, /contact and terms all 403 to curl and WebFetch.",
+  "evidence": [
+    "https://www.getyourguide.com/login",
+    "https://www.thetraveler.org/getyourguide-complete-guide-for-first-time-users/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (403 Cloudflare challenge (\"GetYourGuide – Error\" page with challenge-platform script)).",
+  "date": "2026-12-05"
+}

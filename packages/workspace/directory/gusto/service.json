@@ -1,0 +1,19 @@
+{
+  "slug": "gusto",
+  "name": "Gusto",
+  "tagline": "Pay stubs, time off, and tax forms.",
+  "benefit": "find your pay stubs and check time off",
+  "description": "Gusto's payroll and benefits site: for employees, pay stubs, tax forms, time off, and benefits; for employers, payroll runs and team records. Reached on the web: the user signs in to gusto.com in Instrument's browser.",
+  "domain": "gusto.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.gusto.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 87,
+  "examples": [
+    "What was my last paycheck?",
+    "How much time off do I have?",
+    "What did I earn this year?"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "padlet",
+  "name": "Padlet",
+  "tagline": "Boards for classes and teams.",
+  "benefit": "read your boards and post to them",
+  "description": "Boards for classes and teams.",
+  "domain": "padlet.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Padlet MCP server",
+      "endpoint": "https://mcp.padlet.com/",
+      "auth": "oauth"
+    }
+  ],
+  "category": "notes",
+  "tier": "listed",
+  "registryName": "com.padlet/padlet",
+  "home": "https://padlet.com",
+  "rank": 618,
+  "examples": [
+    "What’s new on my padlets this week?",
+    "Summarize the posts on my latest padlet",
+    "Which padlets have I made?"
+  ]
+}

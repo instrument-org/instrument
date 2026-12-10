@@ -1,0 +1,17 @@
+{
+  "lead": "MeetMe: Go Live & Meet People",
+  "domain": "meetme.com",
+  "verdict": "added",
+  "slug": "meetme",
+  "appStoreId": "372648912",
+  "webSignIn": "https://app.meetme.com/get-started",
+  "webCanDo": "MeetMe web app: browse Near You, chats and matches, Live streams, profile.",
+  "evidence": [
+    "https://support.meetme.com/hc/en-us/articles/24009849415058-Who-can-use-MeetMe-Live",
+    "https://support.meetme.com/hc/en-us/articles/24009592962578-What-can-I-do-here",
+    "https://app.meetme.com/get-started"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Social discovery and livestreaming, dating-adjacent (NextDate speed dating inside streams). Adult rule does not fit. Web routes seen in the app's JS: /chats, /chats/matches, /live, /get-started/email/login; phone or email sign-in.",
+  "date": "2026-12-05"
+}

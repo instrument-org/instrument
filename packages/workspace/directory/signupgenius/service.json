@@ -1,0 +1,19 @@
+{
+  "slug": "signupgenius",
+  "name": "SignUpGenius",
+  "tagline": "Sign-ups, slots, and reminders.",
+  "benefit": "check your sign-ups and volunteer slots",
+  "description": "SignUpGenius is an online sign-up sheet service for volunteers and events. A signed-in person has sign-ups they created or joined, their slots, and dashboard. Reached on the web: the user signs in to signupgenius.com in Instrument's browser.",
+  "domain": "signupgenius.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.signupgenius.com",
+  "category": "life",
+  "tier": "listed",
+  "rank": 18,
+  "examples": [
+    "Which sign-ups have I joined?",
+    "What slots do I have coming up?",
+    "Which sign-ups have I created?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Total Wine & More",
+  "domain": "totalwine.com",
+  "verdict": "added",
+  "slug": "total-wine",
+  "appStoreId": "1277318070",
+  "webSignIn": "https://www.totalwine.com/login",
+  "webCanDo": "Help pages (customer-service/my-account, guest/orderstatus) return the same 403",
+  "evidence": [
+    "https://www.totalwine.com/robots.txt",
+    "https://apps.apple.com/us/app/id1277318070",
+    "https://www.totalwine.com/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Site blocks fetches (403). robots.txt lists /login/ and /my-account/; App Store text describes purchase history and reordering. Recheck: sign-in page behind a bot check (403 PerimeterX 'Access to this page has been denied').",
+  "date": "2026-12-05"
+}

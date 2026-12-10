@@ -1,0 +1,17 @@
+{
+  "lead": "Kikoff: Build Credit Quickly",
+  "domain": "kikoff.com",
+  "verdict": "held:web-use-unconfirmed",
+  "appStoreId": "1525159784",
+  "webSignIn": "https://kikoff.com/login",
+  "webCanDo": "Only: \"Download the Kikoff app or visit our website kikoff.com. Tap Create an Account.\" Every management article (autopay, withdrawals) says \"Open the Kikoff app\".",
+  "evidence": [
+    "https://kikoff.com/login",
+    "https://kikoff.com/dashboard/marketplace",
+    "https://kikoffsupport.zendesk.com/hc/en-us/articles/44657772062989-I-m-having-trouble-logging-into-Kikoff",
+    "https://kikoffsupport.zendesk.com/hc/en-us/articles/44648436516621-How-to-create-an-account-with-Kikoff"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Dashboard paths exist on kikoff.com; feature depth on web inferred. Recheck: web-use-unconfirmed: web sign-in exists but no own page says what a signed-in person does on the web; 200, \"Kikoff\" React shell with \"Log in\" (dashboard routes like /dashboard/account redirect to login).",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "ebay.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "f1f14086acbef6fb8ee53d89bab7d3f0fcf927fba519edd44b9e46d9f6872989",
+    "ink": {
+      "height": 0.406,
+      "light": 0.473,
+      "solidity": 0.362,
+      "width": 1,
+      "x": 0,
+      "y": 0.297
+    }
+  }
+}

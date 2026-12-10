@@ -1,0 +1,20 @@
+{
+  "slug": "shipt",
+  "name": "Shipt",
+  "tagline": "Orders, deliveries, and membership.",
+  "benefit": "track your deliveries and reorder past items",
+  "description": "Target's same-day grocery and household delivery service: current and past orders, delivery status, saved lists, and Shipt membership. Reached on the web: the user signs in to shipt.com in Instrument's browser.",
+  "domain": "shipt.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.shipt.com",
+  "signIn": "https://www.shipt.com/login",
+  "category": "food",
+  "tier": "listed",
+  "rank": 13,
+  "examples": [
+    "Where is my order?",
+    "What did I order last time?",
+    "When does my membership renew?"
+  ]
+}

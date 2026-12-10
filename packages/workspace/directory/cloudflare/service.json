@@ -1,0 +1,56 @@
+{
+  "slug": "cloudflare",
+  "name": "Cloudflare",
+  "tagline": "Workers, bindings, docs, and observability over one sign-in.",
+  "benefit": "check your Workers and read their logs",
+  "description": "Cloudflare runs a separate MCP server per product: Workers bindings, documentation, observability, Radar and more. Each registers a client on the spot and signs in with OAuth in the browser. The server covering the whole API is not reachable from here, since it only accepts clients Cloudflare has issued in advance, so use a product-scoped one or the REST API, which takes an API token.",
+  "domain": "cloudflare.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "The product-scoped MCP servers register a client on the spot; no key to paste."
+    },
+    {
+      "type": "token",
+      "label": "API token",
+      "note": "Scoped tokens from the dashboard, sent as a Bearer header to the REST API."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Workers Bindings MCP server",
+      "endpoint": "https://bindings.mcp.cloudflare.com/mcp",
+      "auth": "oauth"
+    },
+    {
+      "format": "mcp",
+      "name": "Documentation MCP server",
+      "endpoint": "https://docs.mcp.cloudflare.com/mcp",
+      "auth": "none"
+    },
+    {
+      "format": "mcp",
+      "name": "Observability MCP server",
+      "endpoint": "https://observability.mcp.cloudflare.com/mcp",
+      "auth": "oauth"
+    },
+    {
+      "format": "openapi",
+      "name": "Cloudflare REST API",
+      "endpoint": "https://api.cloudflare.com/client/v4",
+      "auth": "token"
+    }
+  ],
+  "docsUrl": "https://developers.cloudflare.com/agents/model-context-protocol/mcp-servers-for-cloudflare/",
+  "home": "https://dash.cloudflare.com",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "com.cloudflare.mcp/mcp",
+  "examples": [
+    "How much traffic did my sites get today?",
+    "Which domains are on my account?"
+  ]
+}

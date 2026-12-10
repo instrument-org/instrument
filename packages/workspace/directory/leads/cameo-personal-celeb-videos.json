@@ -1,0 +1,17 @@
+{
+  "lead": "Cameo - Personal celeb videos",
+  "domain": "cameo.com",
+  "verdict": "added",
+  "slug": "cameo",
+  "appStoreId": "1258311581",
+  "webSignIn": "https://www.cameo.com/login",
+  "webCanDo": "'Go to cameo.com/orders — make sure you're logged into the same account you used to book.'",
+  "evidence": [
+    "https://www.cameo.com/login",
+    "https://help.cameo.com/hc/en-us",
+    "https://help.cameo.com/en/articles/12002715-how-can-i-check-the-status-of-my-cameo-video"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Site answers 406 to fetches; web ordering and an account are long-standing, footer of its help center fetched. Evidence weak. Recheck: sign-in page behind a bot check (406 with empty body to curl; WebFetch of cameo.com/orders shows 'A required part of this site couldn't load' bot-protection page).",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "inKind",
+  "domain": "inkind.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1153771822",
+  "webSignIn": null,
+  "webCanDo": "Nothing signed in: inKind is a restaurant credit app and app.inkind.com only says to download the app.",
+  "evidence": ["https://inkind.com/", "https://app.inkind.com/"],
+  "evidenceKind": "fetched",
+  "note": "The earlier guess 'meal trains' was wrong; that is a different product (mealtrain.com).",
+  "date": "2026-12-05"
+}

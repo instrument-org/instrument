@@ -1,0 +1,15 @@
+{
+  "lead": "Securus Mobile",
+  "domain": "securustech.net",
+  "verdict": "excluded:owner-ruling",
+  "appStoreId": "1059629706",
+  "webSignIn": "https://securustech.net/",
+  "webCanDo": "One account for eMessaging, scheduling Video Connect visits, and funding calls and inmate accounts from a computer.",
+  "evidence": [
+    "https://securustech.net/",
+    "https://www.securustechnologies.com/content/help/how-to-log-into-an-emessaging-account"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Same ruling question as GettingOut. | 2026-12-05 ruling: product owner declined prison messaging",
+  "date": "2026-12-05"
+}

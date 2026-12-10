@@ -1,0 +1,20 @@
+{
+  "slug": "openai-platform",
+  "name": "OpenAI Platform",
+  "tagline": "API keys, usage, and billing.",
+  "benefit": "check your OpenAI API usage, keys, and billing",
+  "description": "OpenAI's developer platform: a signed-in person has their API keys and projects, usage and spend by model and key, billing and credit grants, and the Playground. Reached on the web: the user signs in to platform.openai.com in Instrument's browser.",
+  "domain": "platform.openai.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://platform.openai.com",
+  "signIn": "https://platform.openai.com/login",
+  "category": "developer",
+  "aliases": ["openai api", "openai platform"],
+  "tier": "listed",
+  "examples": [
+    "How much did I spend on the OpenAI API this month?",
+    "Which API keys are on my projects?",
+    "What's my credit balance?"
+  ]
+}

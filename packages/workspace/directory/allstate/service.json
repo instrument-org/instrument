@@ -1,0 +1,19 @@
+{
+  "slug": "allstate",
+  "name": "Allstate",
+  "tagline": "Policies, payments, and claims.",
+  "benefit": "check your policies and claims",
+  "description": "Allstate insurance account: policies, coverage, billing, and claims. Reached on the web: the user signs in to allstate.com in Instrument's browser.",
+  "domain": "allstate.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccountrwd.allstate.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 79,
+  "examples": [
+    "When is my next payment due?",
+    "What policies do I have?",
+    "What claims have I filed?"
+  ]
+}

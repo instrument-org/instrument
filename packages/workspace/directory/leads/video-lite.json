@@ -1,0 +1,15 @@
+{
+  "lead": "Video Lite",
+  "domain": "videolite.app",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1598997500",
+  "webSignIn": null,
+  "webCanDo": "Nothing: the app is a browser wrapper for video websites with no account of its own.",
+  "evidence": [
+    "https://videolite.app",
+    "https://apps.apple.com/us/app/id1598997500"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The video sites it wraps are reachable directly in Instrument's browser.",
+  "date": "2026-12-05"
+}

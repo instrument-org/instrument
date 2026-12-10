@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn.menardc.com/main/assets/images5/icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "6e86a6659ea092d47d2da61658b2d3490eb8faa4d790348366423886e2b3e4d3",
+    "ink": {
+      "height": 1,
+      "light": 0.78,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

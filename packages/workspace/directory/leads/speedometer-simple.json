@@ -1,0 +1,12 @@
+{
+  "lead": "Speedometer Simple",
+  "domain": "speedometersimple.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "939507215",
+  "webSignIn": null,
+  "webCanDo": "No account anywhere; the site has a signed-out browser GPS speedometer.",
+  "evidence": ["https://speedometersimple.com/"],
+  "evidenceKind": "fetched",
+  "note": "Not an account service at all; nothing for a row.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,29 @@
+{
+  "slug": "shippo",
+  "name": "Shippo",
+  "tagline": "Shipping labels, rates, and tracking.",
+  "benefit": "compare shipping rates and track packages",
+  "description": "Shipping labels, rates, and tracking.",
+  "domain": "shippo.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Shippo MCP server",
+      "endpoint": "https://mcp.shippo.com",
+      "auth": "oauth"
+    }
+  ],
+  "category": "stores",
+  "tier": "listed",
+  "registryName": "com.shippo/shippo-mcp",
+  "home": "https://apps.goshippo.com",
+  "rank": 380,
+  "examples": ["Where are my packages right now?", "What did I ship this week?"]
+}

@@ -1,0 +1,21 @@
+{
+  "slug": "google-search-console",
+  "name": "Google Search Console",
+  "tagline": "Search performance and indexing.",
+  "benefit": "see how your site shows up in Google search",
+  "description": "Google Search Console has your sites’ search clicks, top queries, and indexing problems.",
+  "domain": "search.google.com",
+  "interfaces": [],
+  "home": "https://search.google.com/search-console",
+  "homePathOnly": true,
+  "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fsearch.google.com%2Fsearch-console",
+  "category": "data",
+  "aliases": ["search console"],
+  "family": "google",
+  "tier": "listed",
+  "rank": 12,
+  "examples": [
+    "Which queries brought the most clicks this month?",
+    "Which of my pages aren’t indexed?"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "brevo",
+  "name": "Brevo",
+  "tagline": "Email and SMS campaigns and contacts.",
+  "benefit": "check your campaigns and draft new ones",
+  "description": "Read email and SMS campaign results, contacts, lists, and segments, and draft campaigns and templates.",
+  "domain": "brevo.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Brevo MCP server",
+      "endpoint": "https://mcp.brevo.com/v1/brevo/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "aliases": ["sendinblue"],
+  "examples": [
+    "How did my last five email campaigns do?",
+    "Which variant won the A/B test on my last newsletter?",
+    "Which contacts signed up in the last 30 days?"
+  ],
+  "home": "https://app.brevo.com",
+  "docsUrl": "https://developers.brevo.com/docs/mcp-protocol"
+}

@@ -1,0 +1,13 @@
+{
+  "lead": "Podcast App & Player - Castbox",
+  "domain": "castbox.fm",
+  "verdict": "added",
+  "slug": "castbox",
+  "appStoreId": "1243410543",
+  "webSignIn": "https://castbox.fm/home",
+  "webCanDo": "Listen to podcasts on the web player with a signed-in account for subscriptions.",
+  "evidence": ["https://castbox.fm/"],
+  "evidenceKind": "fetched",
+  "note": "Header has Sign in and a /home web player; synced subscriptions and history not confirmed on a page.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "Chevron",
+  "domain": "chevrontexacorewards.com",
+  "verdict": "added",
+  "slug": "chevron",
+  "appStoreId": "1450978468",
+  "webSignIn": "https://www.chevrontexacorewards.com/",
+  "webCanDo": "Chevron Texaco Rewards wallet: history, Chevron cards, payment methods, offers.",
+  "evidence": [
+    "https://www.chevronwithtechron.com/",
+    "http://www.chevrontexacorewards.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Sign-in by phone number and text code. Rewards site covers Texaco too.",
+  "date": "2026-12-05"
+}

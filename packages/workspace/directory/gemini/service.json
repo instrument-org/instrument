@@ -1,0 +1,22 @@
+{
+  "slug": "gemini",
+  "name": "Gemini",
+  "tagline": "Chats and Gems.",
+  "benefit": "search your past chats",
+  "examples": ["Find an old Gemini chat", "Back up all my Gemini chats"],
+  "description": "Work in your Gemini account on Google's site: find and read past chats, export them, and use your Gems.",
+  "domain": "gemini.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "macBundleIds": ["com.google.GeminiMacOS"],
+  "home": "https://gemini.google.com",
+  "category": "ai",
+  "aliases": ["google gemini", "bard"],
+  "family": "google",
+  "tier": "featured",
+  "rank": 5,
+  "signIn": "https://accounts.google.com/ServiceLogin?continue=https://gemini.google.com/app",
+  "addAccount": "https://accounts.google.com/AddSession?continue=https://gemini.google.com/app",
+  "accountHome": "https://gemini.google.com/app?authuser={account}",
+  "accountHomeTakes": "email"
+}

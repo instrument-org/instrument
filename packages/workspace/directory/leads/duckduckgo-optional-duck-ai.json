@@ -1,0 +1,14 @@
+{
+  "lead": "DuckDuckGo, optional Duck.ai",
+  "domain": "duckduckgo.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "663592361",
+  "webSignIn": null,
+  "webCanDo": "No user account: the subscription is a random ID used to unlock VPN and Duck.ai models; free Duck.ai needs no sign-in.",
+  "evidence": [
+    "https://safe.duckduckgo.com/duckduckgo-help-pages/privacy-pro/terms-and-privacy",
+    "https://duckduckgo.com/pro"
+  ],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

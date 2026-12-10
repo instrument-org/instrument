@@ -1,0 +1,15 @@
+{
+  "lead": "Roborock",
+  "domain": "roborock.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1462875428",
+  "webSignIn": null,
+  "webCanDo": "Robot control and cleaning history live only in the Roborock app; the app page lists only App Store and Google Play.",
+  "evidence": [
+    "https://us.roborock.com/pages/roborock-app",
+    "https://apps.apple.com/us/app/id1462875428"
+  ],
+  "evidenceKind": "indirect",
+  "note": "roborock.com blocked curl (Cloudflare); WebFetch read the app page. No public API (Home Assistant uses an unofficial cloud protocol). The Roborock store's own customer account was not checked.",
+  "date": "2026-12-05"
+}

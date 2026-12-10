@@ -1,0 +1,19 @@
+{
+  "slug": "dice",
+  "name": "DICE",
+  "tagline": "Tickets to concerts and club nights.",
+  "benefit": "find shows and check your tickets",
+  "description": "DICE sells tickets to concerts, club nights, and festivals, and has the artists and venues you follow.",
+  "domain": "dice.fm",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dice.fm/",
+  "signIn": "https://dice.fm/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 53,
+  "examples": [
+    "What shows are on near me this weekend?",
+    "Which artists do I follow on DICE?"
+  ]
+}

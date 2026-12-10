@@ -1,0 +1,13 @@
+{
+  "lead": "NBC News: Breaking & US News",
+  "domain": "nbcnews.com",
+  "verdict": "added",
+  "slug": "nbc-news",
+  "appStoreId": "319740707",
+  "webSignIn": "https://www.nbcnews.com/",
+  "webCanDo": "Saved articles, Following feed, newsletters, Subscriber Hub, profile and subscription settings.",
+  "evidence": ["https://www.nbcnews.com/"],
+  "evidenceKind": "fetched",
+  "note": "Same shape as other news rows (NYT, WSJ).",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "gopuff",
+  "name": "Gopuff",
+  "tagline": "Orders, deliveries, and membership.",
+  "benefit": "reorder and track your deliveries",
+  "description": "Gopuff's delivery account: orders of groceries, snacks and household items, delivery status, and Gopuff Fam membership. Reached on the web: the user signs in to gopuff.com in Instrument's browser.",
+  "domain": "gopuff.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.gopuff.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "Where is my order?",
+    "What did I order last time?",
+    "When does my membership renew?"
+  ]
+}

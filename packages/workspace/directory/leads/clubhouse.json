@@ -1,0 +1,12 @@
+{
+  "lead": "Clubhouse",
+  "domain": "clubhouse.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1503133294",
+  "webSignIn": null,
+  "webCanDo": "Nothing: clubhouse.com is a get-the-app page with a QR code; clubhouse.com/app only links to stores.",
+  "evidence": ["https://www.clubhouse.com/", "https://clubhouse.com/app"],
+  "evidenceKind": "fetched",
+  "note": "Clubhouse once had web room links; nothing signed in remains on the site.",
+  "date": "2026-12-05"
+}

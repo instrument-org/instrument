@@ -1,0 +1,19 @@
+{
+  "slug": "snapchat",
+  "name": "Snapchat",
+  "tagline": "Chats, friends, and your account.",
+  "benefit": "read your chats and draft replies",
+  "description": "A camera and messaging app: on the web, a signed-in person has chats and their account settings and data. Reached on the web: the user signs in to snapchat.com in Instrument's browser.",
+  "domain": "snapchat.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.snapchat.com",
+  "category": "social",
+  "tier": "listed",
+  "rank": 16,
+  "examples": [
+    "Which messages haven't I answered?",
+    "Who are my friends?",
+    "What did I miss in my notifications?"
+  ]
+}

@@ -201,8 +201,8 @@ const config: Configuration = {
       to: PACKAGED_RESOURCES.systemSkills,
     },
     // The directory's icons, with how each sits on its plate and the cutouts
-    // for a dark one (`icon-looks.ts`); the manifest beside them is for the
-    // refresh script and stays behind.
+    // for a dark one (`icon-looks.ts`), as the build assembled them from the
+    // workspace package's `directory/` (electron.vite.config.ts).
     {
       filter: ["*.png", "*.svg", "looks.json", "dark/*.png"],
       from: "../../packages/workspace/directory-icons",

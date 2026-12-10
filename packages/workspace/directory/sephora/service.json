@@ -1,0 +1,20 @@
+{
+  "slug": "sephora",
+  "name": "Sephora",
+  "tagline": "Orders, Beauty Insider, and loves.",
+  "benefit": "track orders and check Beauty Insider points",
+  "description": "Sephora's beauty store and Beauty Insider account: orders, points, purchase history, and saved Loves lists. Reached on the web: the user signs in to sephora.com in Instrument's browser.",
+  "domain": "sephora.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.sephora.com",
+  "category": "shopping",
+  "aliases": ["beauty insider"],
+  "tier": "listed",
+  "rank": 36,
+  "examples": [
+    "Which orders arrive this week?",
+    "How many points do I have?",
+    "What have I bought this year?"
+  ]
+}

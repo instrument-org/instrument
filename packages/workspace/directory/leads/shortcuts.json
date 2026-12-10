@@ -1,0 +1,13 @@
+{
+  "lead": "Shortcuts",
+  "domain": "apple.com",
+  "verdict": "held:no-directory-shape",
+  "webSignIn": null,
+  "webCanDo": "Runs the person's shortcuts with /usr/bin/shortcuts, which the agent's shell already runs after asking for Shortcuts (REACHABLE_APPS in permissions/apps.ts).",
+  "evidence": [
+    "https://support.apple.com/guide/shortcuts-mac/run-shortcuts-from-the-command-line-apd455c82f02/mac"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Approved for adding on 2026-12-09 but left out: a row's `cli` way would put `shortcuts` behind connecting the app (appCommandRefusal in apps/command-gate.ts refuses a directory command until its app is connected), a second go-ahead before the Shortcuts ask that already gates it, and `mac-app` is for the Mac apps' own server, which has no Shortcuts tools. Listing it needs a way whose gate is that ask.",
+  "date": "2026-12-09"
+}

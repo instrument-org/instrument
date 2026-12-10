@@ -1,0 +1,17 @@
+{
+  "lead": "Air France - Book a flight",
+  "domain": "airfrance.us",
+  "verdict": "added",
+  "slug": "air-france",
+  "appStoreId": "391968627",
+  "webSignIn": "https://wwws.airfrance.us/",
+  "webCanDo": "Flying Blue account (miles, status), My Bookings, check-in, award booking.",
+  "evidence": [
+    "https://wwws.airfrance.us/information/flyingblue/programme",
+    "https://www.going.com/guides/how-to-book-air-france-klm-flying-blue-guide",
+    "https://wwws.airfrance.us/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Lead domain airfrance.fr; US site is airfrance.us. Same Flying Blue login works on klm.com (alias 'flying blue' added). Recheck: sign-in page behind a bot check (no response: HTTP/2 stream reset (INTERNAL_ERROR) / empty reply on wwws.airfrance.us and www.airfrance.us with curl (Akamai-style bot block); form not seen. Uncertain).",
+  "date": "2026-12-05"
+}

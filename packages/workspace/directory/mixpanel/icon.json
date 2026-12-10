@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/mixpanel/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "a5b8fa948a2526186ed6e6006fd20af12e772a904d3217c0bd186323e301a692",
+    "ink": {
+      "height": 0.969,
+      "light": 0,
+      "solidity": 0.401,
+      "width": 1,
+      "x": 0,
+      "y": 0.016
+    }
+  }
+}

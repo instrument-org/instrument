@@ -1,0 +1,22 @@
+{
+  "slug": "claude",
+  "name": "Claude",
+  "tagline": "Chats, projects, and artifacts.",
+  "benefit": "search your past chats and projects",
+  "examples": [
+    "Import what Claude remembers about me",
+    "What have I asked Claude about most?",
+    "Back up all my Claude chats"
+  ],
+  "description": "Work in your Claude account on Anthropic's site: find and read past chats, export them, and read what it remembers about you.",
+  "domain": "claude.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "macBundleIds": ["com.anthropic.claudefordesktop"],
+  "home": "https://claude.ai",
+  "category": "ai",
+  "aliases": ["anthropic"],
+  "tier": "featured",
+  "rank": 6,
+  "signIn": "https://claude.ai/login"
+}

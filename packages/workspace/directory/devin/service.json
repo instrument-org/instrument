@@ -1,0 +1,20 @@
+{
+  "slug": "devin",
+  "name": "Devin",
+  "tagline": "Sessions, repos, and usage.",
+  "benefit": "check on your Devin sessions and usage",
+  "description": "Cognition's Devin is an AI software engineer: a signed-in person has their agent sessions and what each produced, the repositories they connected, and their plan, usage, and limits. Devin Desktop, formerly Windsurf, uses the same account. Reached on the web: the user signs in to devin.ai in Instrument's browser.",
+  "domain": "devin.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.devin.ai",
+  "signIn": "https://app.devin.ai/login",
+  "category": "developer",
+  "aliases": ["windsurf", "devin desktop", "cognition"],
+  "tier": "listed",
+  "examples": [
+    "What is Devin working on right now?",
+    "Which pull requests did Devin open this week?",
+    "How much of my weekly quota is left?"
+  ]
+}

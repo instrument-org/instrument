@@ -1,0 +1,20 @@
+{
+  "slug": "remitly",
+  "name": "Remitly",
+  "tagline": "Transfers, recipients, and receipts.",
+  "benefit": "find your past transfers and saved recipients",
+  "description": "Remitly's international money transfer service: past transfers, saved recipients, and transfer receipts. Reached on the web: the user signs in to remitly.com in Instrument's browser.",
+  "domain": "remitly.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.remitly.com",
+  "signIn": "https://www.remitly.com/us/en/landing/login",
+  "category": "money",
+  "tier": "listed",
+  "rank": 48,
+  "examples": [
+    "What transfers have I sent this year?",
+    "Who are my saved recipients?",
+    "What was my last transfer?"
+  ]
+}

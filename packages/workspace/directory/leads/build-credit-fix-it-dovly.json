@@ -1,0 +1,13 @@
+{
+  "lead": "Build Credit & Fix It: Dovly",
+  "domain": "dovly.com",
+  "verdict": "added",
+  "slug": "dovly",
+  "appStoreId": "1584248673",
+  "webSignIn": "https://app.dovly.com/login",
+  "webCanDo": "Credit report monitoring, automated disputes and score tracking.",
+  "evidence": ["https://app.dovly.com/login", "https://www.dovly.com/"],
+  "evidenceKind": "fetched",
+  "note": "Money row: listed, never featured.",
+  "date": "2026-12-05"
+}

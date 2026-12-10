@@ -1,0 +1,19 @@
+{
+  "lead": "Moises: The Musician's App",
+  "domain": "moises.ai",
+  "verdict": "added",
+  "slug": "moises",
+  "appStoreId": "1515796612",
+  "webSignIn": "https://studio.moises.ai/login",
+  "webCanDo": "Web App and Desktop App: the most complete environment for producing and creating: Studio, Voice Studio, AI Mastering, Lyric Writer, WAV export; your account works across all platforms.",
+  "evidence": [
+    "https://help.moises.ai/hc/en-us/articles/8581469810844-Where-is-Moises-available",
+    "https://help.moises.ai/hc/en-us/sections/8472563545756-Web-Desktop-App",
+    "https://studio.moises.ai/app",
+    "https://studio.moises.ai/login",
+    "https://help.moises.ai/hc/en-us/articles/8581469810844-Where-can-I-use-Moises"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help center blocked fetch (403); evidence from search snippets of the help center.",
+  "date": "2026-12-05"
+}

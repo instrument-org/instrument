@@ -1,0 +1,16 @@
+{
+  "lead": "SketchUp",
+  "domain": "sketchup.trimble.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://help.sketchup.com/en/sketchup-claude-connector",
+    "https://app.sketchup.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS api.sketchup.com/mcp/v1/identity; DCR loopback 201. The MCP only creates new models and can't read existing ones, so examples are generation asks; domain set to sketchup.com (www.sketchup.com redirects to sketchup.trimble.com, the web app is app.sketchup.com). Worth a ruling.",
+  "date": "2026-12-09",
+  "slug": "sketchup",
+  "appStoreId": "796352563"
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "ReelShort - Stream Drama & TV",
+  "domain": "reelshort.com",
+  "verdict": "added",
+  "slug": "reelshort",
+  "appStoreId": "1636235979",
+  "webSignIn": "https://www.reelshort.com/login",
+  "webCanDo": "Watch short dramas in the browser, coins and VIP plans, viewing progress synced with the app.",
+  "evidence": [
+    "https://www.reelshort.com/login",
+    "https://www.reelshort.com/fandom/reelshort-website-01-25-3faa2218/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Short-drama apps read as soap operas, not adult content; app-store purchases may not carry to the web.",
+  "date": "2026-12-05"
+}

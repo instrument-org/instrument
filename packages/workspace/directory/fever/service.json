@@ -1,0 +1,19 @@
+{
+  "slug": "fever",
+  "name": "Fever",
+  "tagline": "Tickets, bookings, and saved events.",
+  "benefit": "find your bookings and search for events",
+  "description": "Fever is an event discovery and ticketing service for concerts, exhibitions, and experiences. A signed-in person has their bookings, tickets, and saved events. Reached on the web: the user signs in to feverup.com in Instrument's browser.",
+  "domain": "feverup.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://feverup.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 54,
+  "examples": [
+    "What tickets do I have coming up?",
+    "What events have I saved?",
+    "What have I booked this year?"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "Mobbin",
+  "domain": "mobbin.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": ["https://mobbin.com/mcp", "https://mobbin.com/login"],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS is Mobbin's Supabase auth; DCR loopback 201. Needs Pro, Team or Enterprise. No iPhone app.",
+  "date": "2026-12-09",
+  "slug": "mobbin"
+}

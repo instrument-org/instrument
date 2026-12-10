@@ -1,0 +1,12 @@
+{
+  "lead": "Toast - Local Restaurants",
+  "domain": "toast.app",
+  "verdict": "held:fetch-blocked",
+  "appStoreId": "1362180579",
+  "webSignIn": null,
+  "webCanDo": "Unverified: Toast Local guest account for restaurant orders and rewards.",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "note": "toasttab.com returned 403; search budget ran out. Toast's web ordering is per restaurant; a cross-restaurant guest account on web is unconfirmed.",
+  "date": "2026-12-05"
+}

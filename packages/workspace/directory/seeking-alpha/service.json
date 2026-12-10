@@ -1,0 +1,19 @@
+{
+  "slug": "seeking-alpha",
+  "name": "Seeking Alpha",
+  "tagline": "Portfolios, watchlists, and ratings.",
+  "benefit": "check news and ratings for your portfolio",
+  "description": "Seeking Alpha's investing research service: a signed-in person has their portfolios and watchlists, saved articles, and Premium ratings. Reached on the web: the user signs in to seekingalpha.com in Instrument's browser.",
+  "domain": "seekingalpha.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://seekingalpha.com",
+  "signIn": "https://seekingalpha.com/account/portfolio",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's the latest news on my portfolio?",
+    "How are the stocks on my watchlist rated?",
+    "What articles have I saved?"
+  ]
+}

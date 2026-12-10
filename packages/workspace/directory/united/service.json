@@ -1,0 +1,20 @@
+{
+  "slug": "united",
+  "name": "United Airlines",
+  "tagline": "Flights, MileagePlus miles, and status.",
+  "benefit": "check your flights and MileagePlus miles",
+  "description": "United Airlines' site and MileagePlus account: a signed-in person has their upcoming flights, reservations, miles, and elite status. Reached on the web: the user signs in to united.com in Instrument's browser.",
+  "domain": "united.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.united.com",
+  "category": "travel",
+  "aliases": ["united", "mileageplus"],
+  "tier": "listed",
+  "rank": 21,
+  "examples": [
+    "When is my next flight?",
+    "How many miles do I have?",
+    "What's my confirmation number?"
+  ]
+}

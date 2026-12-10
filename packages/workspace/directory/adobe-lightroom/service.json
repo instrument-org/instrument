@@ -1,0 +1,19 @@
+{
+  "slug": "adobe-lightroom",
+  "name": "Adobe Lightroom",
+  "tagline": "Cloud photo library and albums.",
+  "benefit": "find photos and browse your albums",
+  "description": "Lightroom on the web shows your synced photo library and albums.",
+  "domain": "lightroom.adobe.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://lightroom.adobe.com/",
+  "category": "design",
+  "aliases": ["lightroom"],
+  "tier": "listed",
+  "rank": 25,
+  "examples": [
+    "Which albums did I add photos to recently?",
+    "Find my latest edited photos."
+  ]
+}

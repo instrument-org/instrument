@@ -1,0 +1,19 @@
+{
+  "slug": "old-navy",
+  "name": "Old Navy",
+  "tagline": "Orders, returns, and rewards.",
+  "benefit": "track your orders and check your rewards",
+  "description": "Old Navy's online store, run by Gap Inc. A signed-in person has their orders, returns, wish list, and rewards. Reached on the web: the user signs in to oldnavy.gap.com in Instrument's browser.",
+  "domain": "oldnavy.gap.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://oldnavy.gap.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 53,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "How many rewards points do I have?"
+  ]
+}

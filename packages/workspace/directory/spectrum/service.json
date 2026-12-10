@@ -1,0 +1,20 @@
+{
+  "slug": "spectrum",
+  "name": "Spectrum",
+  "tagline": "Bills, usage, and services.",
+  "benefit": "check your bill and outages",
+  "description": "Spectrum is a cable, internet, mobile, and TV provider. A signed-in person has their bills, payment history, services, equipment, and usage. Reached on the web: the user signs in to spectrum.net in Instrument's browser.",
+  "domain": "spectrum.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.spectrum.net",
+  "category": "home",
+  "aliases": ["charter spectrum", "spectrum internet"],
+  "tier": "listed",
+  "rank": 14,
+  "examples": [
+    "When is my bill due?",
+    "How much was last month's bill?",
+    "What services am I subscribed to?"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "lead": "Pocket FM: Audio Dramas",
+  "domain": "pocketfm.com",
+  "verdict": "added",
+  "slug": "pocket-fm",
+  "appStoreId": "1538433480",
+  "webSignIn": "https://pocketfm.com/login",
+  "webCanDo": "Sign in to continue listening to audio series across devices and buy coins to unlock episodes in the web store.",
+  "evidence": ["https://pocketfm.com/login", "https://pocketfm.com/my-store"],
+  "evidenceKind": "fetched",
+  "note": "Login page says continue listening across devices and pick up where you left off; web playback itself not confirmed page by page.",
+  "date": "2026-12-05"
+}

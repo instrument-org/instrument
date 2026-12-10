@@ -1,0 +1,17 @@
+{
+  "lead": "LifeLock Identity",
+  "domain": "norton.com",
+  "verdict": "added",
+  "slug": "norton",
+  "appStoreId": "1422875903",
+  "webSignIn": "https://my.norton.com/",
+  "webCanDo": "My Norton dashboard: LifeLock identity alerts (confirm or dispute), financial monitoring, Norton subscriptions and billing.",
+  "evidence": [
+    "https://support.norton.com/sp/en/us/home/current/solutions/v127284302",
+    "https://support.norton.com/lifelock/en/us/home/current/solutions/v53370843",
+    "https://my.norton.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "LifeLock accounts now sign in through my.norton.com (lifelock.norton.com's login link goes to Norton sign-in). Drafted as one Norton row covering LifeLock and Norton 360.",
+  "date": "2026-12-05"
+}

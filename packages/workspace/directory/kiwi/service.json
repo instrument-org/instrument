@@ -1,0 +1,22 @@
+{
+  "slug": "kiwi",
+  "name": "Kiwi.com",
+  "tagline": "Flight search and fares.",
+  "benefit": "search flights and compare fares",
+  "description": "Flight search and fares.",
+  "domain": "kiwi.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Kiwi.com MCP server",
+      "endpoint": "https://mcp.kiwi.com",
+      "auth": "none"
+    }
+  ],
+  "home": "https://www.kiwi.com",
+  "category": "travel",
+  "aliases": ["kiwi.com"],
+  "tier": "listed",
+  "rank": 76
+}

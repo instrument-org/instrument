@@ -1,0 +1,17 @@
+{
+  "lead": "WorthPoint",
+  "domain": "worthpoint.com",
+  "verdict": "added",
+  "slug": "worthpoint",
+  "appStoreId": "1472512649",
+  "webSignIn": "https://www.worthpoint.com/app/login/auth",
+  "webCanDo": "An account is required to use the Vault; the Vault works on the web and the mobile browser. (Sold-price search on the web not confirmed from an official help page.)",
+  "evidence": [
+    "https://apps.apple.com/us/app/id1472512649",
+    "https://www.worthpoint.com/app/login/auth",
+    "https://vault.worthpoint.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "worthpoint.com returns 403 to every fetch; the App Store listing says the same login works on WorthPoint.com. Sign-in URL not confirmed. Coordinator curl check of sign-in URL: 403 bot wall to curl; App Store listing says same login works on the site.",
+  "date": "2026-12-05"
+}

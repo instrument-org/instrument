@@ -1,0 +1,18 @@
+{
+  "lead": "Wispr Flow",
+  "domain": "wisprflow.ai",
+  "verdict": "added",
+  "slug": "wispr-flow",
+  "appStoreId": "6497229487",
+  "webSignIn": null,
+  "webCanDo": "No web app (wisprflow.ai/login only hands a sign-in back to the desktop app). Through Wispr Flow's MCP server: Notetaker meetings with summaries, notes, to-dos, transcripts and attendees, connected calendars and Scratchpad notes; read only, never dictation history.",
+  "evidence": [
+    "https://docs.wisprflow.ai/articles/9551372685-connect-an-mcp-client-to-wispr-flow-remote-mcp-server?lang=en",
+    "https://claude.com/marketplace/connectors/wispr-flow",
+    "https://mcp-auth.wisprflow.com/.well-known/oauth-authorization-server",
+    "https://wisprflow.ai/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Overturns excluded:phone-only (2026-12-05, low confidence): the account has meetings and notes a hosted MCP server serves. Needs Notetaker and MCP on the account and Cloud Sync on; a free plan after its trial gets only titles for meetings older than 30 days. MCP probed at https://api.wisprflow.ai/connect/mcp: 401, metadata read, dynamic registration answered 201 with Instrument's loopback redirect, the authorization page redirected to Wispr's sign-in; script:try-directory-sign-ins accepted. App Store 21,316 ratings.",
+  "date": "2026-12-09"
+}

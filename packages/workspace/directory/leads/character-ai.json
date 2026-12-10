@@ -1,0 +1,12 @@
+{
+  "lead": "Character.AI",
+  "domain": "character.ai",
+  "verdict": "excluded:ai-companion-chat",
+  "appStoreId": "1671705818",
+  "webSignIn": null,
+  "webCanDo": "AI character companion chat.",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "note": "Excluded by rule; chart pass already marks it.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "FotMob - Soccer Live Scores",
+  "domain": "fotmob.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "488575683",
+  "webSignIn": "https://www.fotmob.com",
+  "webCanDo": "Signed in (Google or Apple), the web syncs followed teams, players and leagues with the phone app; scores and stats work signed out.",
+  "evidence": [
+    "https://www.fotmob.com/",
+    "https://apps.apple.com/us/app/id488575683"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Thin account: only followed teams and settings. Evidence is the site's own bundle strings ('Sign in to sync settings across devices', 'My teams', 'My players') and a Google sign-in prompt; no help page found (support.fotmob.com does not resolve). No dedicated sign-in URL; sign-in is a menu on the home page.",
+  "date": "2026-12-05"
+}

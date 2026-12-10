@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.llbean.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "85bb927f1c2c305e6f7b3e2dff98016455aad1a3ea14932391a3e6ebf739c623",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

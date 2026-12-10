@@ -1,0 +1,19 @@
+{
+  "slug": "deepstash",
+  "name": "Deepstash",
+  "tagline": "Ideas, stashes, and reading.",
+  "benefit": "find the ideas you saved",
+  "description": "Deepstash's reading app: a signed-in person has the ideas they saved from books and articles, organized into stashes. Reached on the web: the user signs in to deepstash.com in Instrument's browser.",
+  "domain": "deepstash.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://deepstash.com",
+  "signIn": "https://deepstash.com/",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "What ideas have I saved lately?",
+    "What's in my stashes?",
+    "Which books have I saved ideas from?"
+  ]
+}

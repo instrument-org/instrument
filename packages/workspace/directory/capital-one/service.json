@@ -1,0 +1,21 @@
+{
+  "slug": "capital-one",
+  "name": "Capital One",
+  "tagline": "Cards, balances, and statements.",
+  "benefit": "check your card balances and rewards",
+  "description": "Capital One's credit card, bank, and loan accounts online: balances, transactions, statements, and rewards. Reached on the web: the user signs in to capitalone.com in Instrument's browser.",
+  "domain": "capitalone.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccounts.capitalone.com",
+  "signIn": "https://verified.capitalone.com/auth/signin",
+  "category": "money",
+  "aliases": ["capital one 360"],
+  "tier": "listed",
+  "rank": 13,
+  "examples": [
+    "What's my balance?",
+    "What were my biggest charges this month?",
+    "How many rewards do I have?"
+  ]
+}

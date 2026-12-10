@@ -1,0 +1,20 @@
+{
+  "slug": "victorias-secret",
+  "name": "Victoria's Secret",
+  "tagline": "Orders, rewards, and saved items.",
+  "benefit": "look up your orders and check your rewards",
+  "description": "Victoria's Secret's online store and account for lingerie and apparel. A signed-in person has order history, rewards, and saved items. Reached on the web: the user signs in to victoriassecret.com in Instrument's browser.",
+  "domain": "victoriassecret.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.victoriassecret.com",
+  "category": "shopping",
+  "aliases": ["victoria's secret", "vs"],
+  "tier": "listed",
+  "rank": 66,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "How many rewards points do I have?"
+  ]
+}

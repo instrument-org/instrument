@@ -1,0 +1,34 @@
+{
+  "slug": "strava",
+  "name": "Strava",
+  "tagline": "Activities, routes, and segments.",
+  "benefit": "read your activities and routes",
+  "description": "Strava's MCP server reads activities and the routes and segments under them. The sign-in asks for read scope over the profile's own data.",
+  "domain": "strava.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Strava sign-in",
+      "note": "Signs in on Strava's own site in Instrument's browser. Strava's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Strava MCP server",
+      "endpoint": "https://mcp.strava.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Strava refuses Instrument's registration"
+      }
+    }
+  ],
+  "home": "https://www.strava.com/dashboard",
+  "category": "life",
+  "tier": "listed",
+  "rank": 35,
+  "examples": [
+    "How much did I train this week?",
+    "What was my longest activity last month?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://images.gamebanana.com/static/img/favicon/180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "b68ffc083cba5f782ca6225aadfe0dc07a7fb6b01d2a7d64f19c5eed790d769d",
+    "ink": {
+      "height": 0.875,
+      "light": 0.598,
+      "solidity": 0.521,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0.063
+    }
+  }
+}

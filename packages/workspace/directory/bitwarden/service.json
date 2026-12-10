@@ -1,0 +1,19 @@
+{
+  "slug": "bitwarden",
+  "name": "Bitwarden",
+  "tagline": "Open source passwords, filled on any site.",
+  "description": "Bitwarden's open source password manager: logins, passkeys, cards and notes, filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there; its desktop app can unlock it.",
+  "domain": "bitwarden.com",
+  "home": "https://vault.bitwarden.com/",
+  "interfaces": [
+    {
+      "format": "extension",
+      "name": "Chrome extension",
+      "storeId": "nngceckbapebfimnlniiiahkandclblb",
+      "desktopApp": true
+    }
+  ],
+  "category": "passwords",
+  "tier": "listed",
+  "rank": 11
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "delta",
+  "name": "Delta Air Lines",
+  "tagline": "Trips, SkyMiles, and boarding passes.",
+  "benefit": "check your flights and SkyMiles",
+  "description": "Delta Air Lines' airline site and SkyMiles account: upcoming flights, reservations, and miles. Reached on the web: the user signs in to delta.com in Instrument's browser.",
+  "domain": "delta.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.delta.com",
+  "category": "travel",
+  "aliases": ["delta airlines", "skymiles"],
+  "tier": "listed",
+  "rank": 20,
+  "examples": [
+    "When is my next trip?",
+    "How many miles do I have?",
+    "What trips have I taken this year?"
+  ]
+}

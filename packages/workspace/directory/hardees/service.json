@@ -1,0 +1,15 @@
+{
+  "slug": "hardees",
+  "name": "Hardee's",
+  "tagline": "Orders and rewards.",
+  "benefit": "reorder and check your stars",
+  "description": "Hardee's online ordering and My Rewards account: orders for pickup and delivery and stars earned toward rewards. Reached on the web: the user signs in to hardees.com in Instrument's browser.",
+  "domain": "hardees.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://order.hardees.com",
+  "signIn": "https://order.hardees.com/account/signup",
+  "category": "food",
+  "tier": "listed",
+  "examples": ["How many stars do I have?", "What did I order last time?"]
+}

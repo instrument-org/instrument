@@ -1,0 +1,21 @@
+{
+  "slug": "amazon",
+  "name": "Amazon",
+  "tagline": "Orders, returns, and lists.",
+  "benefit": "track orders and find past purchases",
+  "description": "Amazon's store and the account behind it: orders, returns, lists, and subscriptions. Reached on the web: the user signs in to amazon.com in Instrument's browser.",
+  "domain": "amazon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.amazon.com",
+  "category": "shopping",
+  "aliases": ["whole foods"],
+  "tier": "listed",
+  "rank": 10,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I ordered this month?",
+    "What can I still return?"
+  ],
+  "signIn": "https://www.amazon.com/gp/sign-in.html"
+}

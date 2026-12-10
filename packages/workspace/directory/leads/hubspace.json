@@ -1,0 +1,15 @@
+{
+  "lead": "Hubspace",
+  "domain": "hubspace.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1506042235",
+  "webSignIn": null,
+  "webCanDo": "No web control; the Hubspace app sets up and schedules Home Depot's smart devices, with Alexa and Google integration.",
+  "evidence": [
+    "https://hubspace.com/",
+    "https://apps.apple.com/us/app/id1506042235"
+  ],
+  "evidenceKind": "indirect",
+  "note": "hubspace.com returned 403 to fetches; evidence is the App Store description. Community reverse-engineered API exists, nothing official.",
+  "date": "2026-12-05"
+}

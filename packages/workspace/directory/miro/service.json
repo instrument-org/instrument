@@ -1,0 +1,33 @@
+{
+  "slug": "miro",
+  "name": "Miro",
+  "tagline": "Boards, frames, and sticky notes.",
+  "benefit": "read your boards and add to them",
+  "description": "Use your teams workshops, technical specs and more in your AI workflows.",
+  "domain": "miro.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Miro MCP server",
+      "endpoint": "https://mcp.miro.com/",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.electron.realtimeboard"],
+  "home": "https://miro.com/app",
+  "category": "design",
+  "tier": "listed",
+  "rank": 16,
+  "registryName": "io.github.miroapp/mcp-server",
+  "examples": [
+    "What boards did I work on recently?",
+    "Summarize the sticky notes on my latest board"
+  ]
+}

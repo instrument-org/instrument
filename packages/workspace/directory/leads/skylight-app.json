@@ -1,0 +1,18 @@
+{
+  "lead": "Skylight App",
+  "domain": "ourskylight.com",
+  "verdict": "added",
+  "slug": "skylight",
+  "appStoreId": "1438779037",
+  "webSignIn": "https://ourskylight.com/login",
+  "webCanDo": "'Access to the Skylight Desktop App is available at: https://ourskylight.com/. You can use the Skylight Desktop App with any modern web browser.' Calendar and photos named only in related article titles.",
+  "evidence": [
+    "https://skylight.zendesk.com/hc/en-us/articles/45752584519707-Access-the-Skylight-Desktop-App",
+    "https://myskylight.com/calendar",
+    "https://app.ourskylight.com/auth/signups/new",
+    "https://ourskylight.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Lead domain myskylight.com is marketing; the signed-in web app is app.ourskylight.com. Coordinator check: app.ourskylight.com root and /login answer 404 to curl; ourskylight.com/login serves the Skylight app shell, so home/signIn point there. The signed-in landing URL is unconfirmed.",
+  "date": "2026-12-05"
+}

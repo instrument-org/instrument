@@ -1,0 +1,20 @@
+{
+  "slug": "charles-schwab",
+  "name": "Charles Schwab",
+  "tagline": "Accounts, positions, and statements.",
+  "benefit": "check your holdings and statements",
+  "description": "Schwab's brokerage and banking site: brokerage and bank accounts, positions, balances, and statements. Reached on the web: the user signs in to schwab.com in Instrument's browser.",
+  "domain": "schwab.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://client.schwab.com",
+  "category": "money",
+  "aliases": ["schwab"],
+  "tier": "listed",
+  "rank": 51,
+  "examples": [
+    "What's my account balance?",
+    "What do I own in my brokerage?",
+    "What are my biggest holdings?"
+  ]
+}

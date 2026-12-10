@@ -1,0 +1,19 @@
+{
+  "slug": "suno",
+  "name": "Suno",
+  "tagline": "Songs, credits, and plan.",
+  "benefit": "look up your songs and check your credits",
+  "description": "Suno's AI music creation service: a signed-in person has their generated songs, playlists, credit balance, and plan. Reached on the web: the user signs in to suno.com in Instrument's browser.",
+  "domain": "suno.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://suno.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 46,
+  "examples": [
+    "How many credits do I have left?",
+    "What songs have I made?",
+    "When does my plan renew?"
+  ]
+}

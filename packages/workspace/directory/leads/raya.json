@@ -1,0 +1,11 @@
+{
+  "lead": "Raya",
+  "domain": "rayatheapp.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: rayatheapp.com has only 'Apply For Membership' and legal links.",
+  "evidence": ["https://www.rayatheapp.com/"],
+  "evidenceKind": "fetched",
+  "note": "iOS-only private community; no web sign-in on the official site. Third-party reviews agree.",
+  "date": "2026-12-05"
+}

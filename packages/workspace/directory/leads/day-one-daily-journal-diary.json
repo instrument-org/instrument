@@ -1,0 +1,13 @@
+{
+  "lead": "Day One: Daily Journal & Diary",
+  "domain": "dayone.me",
+  "verdict": "added",
+  "slug": "day-one",
+  "appStoreId": "1044867788",
+  "webSignIn": "https://dayone.me",
+  "webCanDo": "Write and read journal entries in the browser, synced with the Mac and phone apps.",
+  "evidence": ["https://dayoneapp.com/guides/day-one-web/"],
+  "evidenceKind": "fetched",
+  "note": "Web app lives on dayone.me, not dayoneapp.com.",
+  "date": "2026-12-05"
+}

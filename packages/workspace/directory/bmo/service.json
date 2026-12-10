@@ -1,0 +1,20 @@
+{
+  "slug": "bmo",
+  "name": "BMO",
+  "tagline": "Accounts, cards, and statements.",
+  "benefit": "search your transactions and find statements",
+  "description": "BMO's US online banking: checking, savings, and credit card accounts, with balances, transactions, and statements. Reached on the web: the user signs in to bmo.com in Instrument's browser.",
+  "domain": "bmo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://usdigital.bmo.com",
+  "category": "money",
+  "aliases": ["bmo harris"],
+  "tier": "listed",
+  "rank": 30,
+  "examples": [
+    "What's my balance?",
+    "What did I spend last month?",
+    "What were my biggest charges this month?"
+  ]
+}

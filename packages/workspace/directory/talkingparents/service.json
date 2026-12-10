@@ -1,0 +1,19 @@
+{
+  "slug": "talkingparents",
+  "name": "TalkingParents",
+  "tagline": "Messages, calendar, and payments.",
+  "benefit": "read co-parenting messages and check the schedule",
+  "description": "TalkingParents' co-parenting service: a signed-in parent has secure messages, a shared custody calendar, shared payments, vault files, and unalterable records. Reached on the web: the user signs in to talkingparents.com in Instrument's browser.",
+  "domain": "talkingparents.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.talkingparents.com",
+  "signIn": "https://app.talkingparents.com/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What did my co-parent message me this week?",
+    "Whose weekend is it next?",
+    "Which shared expenses are unpaid?"
+  ]
+}

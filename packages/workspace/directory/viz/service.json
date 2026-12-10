@@ -1,0 +1,20 @@
+{
+  "slug": "viz",
+  "name": "VIZ",
+  "tagline": "Manga, chapters, and subscriptions.",
+  "benefit": "read Shonen Jump and VIZ Manga chapters",
+  "description": "VIZ Media's manga site: a signed-in person reads Shonen Jump and VIZ Manga chapters with their subscription and manages it from their account. Reached on the web: the user signs in to viz.com in Instrument's browser.",
+  "domain": "viz.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.viz.com/shonenjump",
+  "signIn": "https://www.viz.com/account",
+  "category": "entertainment",
+  "aliases": ["shonen jump", "viz manga"],
+  "tier": "listed",
+  "examples": [
+    "Which new chapters came out this week?",
+    "When does my Shonen Jump subscription renew?",
+    "What series am I reading?"
+  ]
+}

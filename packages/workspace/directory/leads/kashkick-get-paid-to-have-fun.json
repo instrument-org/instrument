@@ -1,0 +1,17 @@
+{
+  "lead": "KashKick: Get paid to have fun",
+  "domain": "kashkick.com",
+  "verdict": "added",
+  "slug": "kashkick",
+  "appStoreId": "1667151711",
+  "webSignIn": "https://kashkick.com/login/",
+  "webCanDo": "Rewards for surveys, games and deals; the help center says members earn 'right from your phone or computer', with a web app at app.kashkick.com for balance and cash-outs.",
+  "evidence": [
+    "https://kashkick.com/",
+    "https://helpcenter.kashkick.com/en/articles/10842645-how-can-i-make-money-with-kashkick",
+    "https://helpcenter.kashkick.com/en/collections/12001808-faq"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help center pages are thin on which tasks work on the web (games need the phone); balance and Kash Out are account-level. app.kashkick.com redirects to kashkick.com signed out.",
+  "date": "2026-12-05"
+}

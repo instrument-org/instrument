@@ -1,0 +1,20 @@
+{
+  "slug": "poe",
+  "name": "Poe",
+  "tagline": "Chats, bots, and points.",
+  "benefit": "search your Poe chats and check your points",
+  "description": "Quora's Poe gives one account for chatting with many AI models: a signed-in person has their chat history, the bots they made, and their compute points balance and history. Reached on the web: the user signs in to poe.com in Instrument's browser.",
+  "domain": "poe.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://poe.com",
+  "signIn": "https://poe.com/login",
+  "category": "ai",
+  "tier": "listed",
+  "rank": 15,
+  "examples": [
+    "Which bots have I used most on Poe?",
+    "How many points do I have left this month?",
+    "Find my Poe chat about the trip itinerary."
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://scryfall.com/apple-touch-icon.png?v=741ac0ed29ea",
+  "license": "trademark",
+  "look": {
+    "digest": "2e967260f3be8f53bd7d6f899e804c554734a6b9f2a5b8bf685097a1836c2e59",
+    "ink": {
+      "height": 1,
+      "light": 0.718,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

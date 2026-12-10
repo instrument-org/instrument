@@ -1,0 +1,15 @@
+{
+  "lead": "Marvel Comics",
+  "domain": "marvelcomicsapp.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "6818062526",
+  "webSignIn": null,
+  "webCanDo": "New WEBTOON-run successor to Marvel Unlimited (which closes 2026-12-07); its site says reading works in a browser but library, follows and recommendations are app-only.",
+  "evidence": [
+    "https://marvelcomicsapp.com",
+    "https://www.marvel.com/unlimited"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Revisit once the service settles; Marvel Unlimited on marvel.com had a real web reader but is being shut down.",
+  "date": "2026-12-05"
+}

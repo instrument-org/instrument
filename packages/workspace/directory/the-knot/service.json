@@ -1,0 +1,20 @@
+{
+  "slug": "the-knot",
+  "name": "The Knot",
+  "tagline": "Checklist, guest list, and registry.",
+  "benefit": "check your guest list and registry",
+  "description": "The Knot is a wedding planning site and app. A signed-in person has a planning checklist, guest list, budget, saved vendors, and registry. Reached on the web: the user signs in to theknot.com in Instrument's browser.",
+  "domain": "theknot.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.theknot.com",
+  "category": "life",
+  "aliases": ["knot", "theknot"],
+  "tier": "listed",
+  "rank": 20,
+  "examples": [
+    "What's left on my checklist?",
+    "How many guests have RSVP'd yes?",
+    "What's my wedding budget so far?"
+  ]
+}

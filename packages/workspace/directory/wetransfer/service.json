@@ -1,0 +1,28 @@
+{
+  "slug": "wetransfer",
+  "name": "WeTransfer",
+  "tagline": "Big files sent as links.",
+  "benefit": "send big files as links",
+  "description": "Upload files and send them as WeTransfer links.",
+  "domain": "wetransfer.com",
+  "home": "https://wetransfer.com/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "WeTransfer MCP server",
+      "endpoint": "https://mcp-server.wetransfer.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "files",
+  "tier": "listed",
+  "rank": 800,
+  "docsUrl": "https://wetransfer.com/mcp"
+}

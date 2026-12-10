@@ -1,0 +1,17 @@
+{
+  "lead": "LG ThinQ",
+  "domain": "lg.com",
+  "verdict": "held:per-request-header",
+  "appStoreId": "993504342",
+  "webSignIn": null,
+  "webCanDo": "No web dashboard found for ThinQ appliances; LG publishes the ThinQ API with personal access tokens for one's own devices.",
+  "evidence": [
+    "https://smartsolution.developer.lge.com/en/apiManage/thinq_connect",
+    "https://connect-pat.lgthinq.com/",
+    "https://github.com/thinq-connect/pythinqconnect",
+    "https://apps.apple.com/us/app/id993504342"
+  ],
+  "evidenceKind": "fetched",
+  "note": "ThinQ API needs a generated x-message-id per request and a region-specific host; owner chose to hold, 2026-12-05",
+  "date": "2026-12-05"
+}

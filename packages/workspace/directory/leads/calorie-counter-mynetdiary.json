@@ -1,0 +1,16 @@
+{
+  "lead": "Calorie Counter - MyNetDiary",
+  "domain": "mynetdiary.com",
+  "verdict": "added",
+  "slug": "mynetdiary",
+  "appStoreId": "287529757",
+  "webSignIn": "https://www.mynetdiary.com/logonPage.do",
+  "webCanDo": "Food diary, exercise and weight logs, multi-day reports and data export on the web.",
+  "evidence": [
+    "https://www.mynetdiary.com/",
+    "https://www.mynetdiary.com/help/",
+    "https://www.mynetdiary.com/help/logging-food/how-do-i-download-my-log"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

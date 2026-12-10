@@ -1,0 +1,11 @@
+{
+  "lead": "Gemini Notebook",
+  "domain": "notebooklm.google",
+  "verdict": "covered-by:notebooklm",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (US App Store charts). Measure: Productivity #37 free. Seller domain differs from the row’s notebooklm.google.com; Not fetched by the sweep.",
+  "date": "2026-12-09"
+}

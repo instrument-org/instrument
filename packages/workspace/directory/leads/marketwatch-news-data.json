@@ -1,0 +1,17 @@
+{
+  "lead": "MarketWatch - News & Data",
+  "domain": "marketwatch.com",
+  "verdict": "added",
+  "slug": "marketwatch",
+  "appStoreId": "336693422",
+  "webSignIn": "https://accounts.marketwatch.com/login",
+  "webCanDo": "Subscribers read past the paywall and keep watchlists, on a Dow Jones account shared with WSJ and Barron's.",
+  "evidence": [
+    "https://apps.apple.com/us/app/id336693422",
+    "https://www.investors.com/",
+    "https://accounts.marketwatch.com/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "marketwatch.com refuses fetches. Same Dow Jones sign-in as the-wall-street-journal, but a separate site and subscription, so a separate row. Coordinator curl check of sign-in URL: redirects to Dow Jones SSO (412 to curl, bot wall). Recheck: sign-in page behind a bot check (412, redirects to sso.accounts.dowjones.com which shows 'Please enable JS and disable any ad blocker' (bot check)).",
+  "date": "2026-12-05"
+}

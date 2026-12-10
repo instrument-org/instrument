@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "pagerduty-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "0e583d8c5e4c737c5d05e0979f47f964062cc3d6c7e6ce4128c96af5265c4562",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.441,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0
+    }
+  }
+}

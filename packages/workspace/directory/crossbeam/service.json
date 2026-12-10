@@ -1,0 +1,32 @@
+{
+  "slug": "crossbeam",
+  "name": "Crossbeam",
+  "tagline": "Account overlaps with your partners, and the pipeline they feed.",
+  "benefit": "see which accounts you share with partners",
+  "description": "Crossbeam compares your accounts against your partners' and reports where they overlap; its MCP server puts that comparison in reach of an agent.",
+  "domain": "crossbeam.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Crossbeam MCP server",
+      "endpoint": "https://mcp.crossbeam.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.crossbeam.com",
+  "category": "sales",
+  "tier": "listed",
+  "rank": 219,
+  "examples": [
+    "Which of my prospects are partners’ customers?",
+    "Which partners overlap with us most?",
+    "What new overlaps showed up this week?"
+  ]
+}

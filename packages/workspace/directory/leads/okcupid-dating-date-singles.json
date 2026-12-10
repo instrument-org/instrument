@@ -1,0 +1,16 @@
+{
+  "lead": "OkCupid Dating: Date Singles",
+  "domain": "okcupid.com",
+  "verdict": "added",
+  "slug": "okcupid",
+  "appStoreId": "338701294",
+  "webSignIn": "https://www.okcupid.com/login",
+  "webCanDo": "Full dating on desktop web: Discover, likes, Match Search with filters, messages, profile and questions, settings and payment.",
+  "evidence": [
+    "https://okcupid-app.zendesk.com/hc/en-us/articles/23111137439387-How-to-navigate-OkCupid-and-find-matches",
+    "https://okcupid-app.zendesk.com/hc/en-us/articles/22982356973723-Logout"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help describes 'clicking the heart button on your desktop web' and desktop sign-out. okcupid.com is Cloudflare-blocked to fetches; /login path from long-standing convention, not seen.",
+  "date": "2026-12-05"
+}

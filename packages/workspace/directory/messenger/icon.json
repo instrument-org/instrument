@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "messenger.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "cc0fe89e6e7d25c27c2fa17849bdd44707b0cc422692b1d91baf135960bc4d42",
+    "ink": {
+      "height": 1,
+      "light": 0.423,
+      "solidity": 0.792,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

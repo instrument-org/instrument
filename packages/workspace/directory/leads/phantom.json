@@ -1,0 +1,11 @@
+{
+  "lead": "Phantom",
+  "domain": "phantom.com",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: browser extension.",
+  "evidence": ["https://phantom.com"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (US App Store charts). Proposed add (never featured: money); not yet ruled on. Measure: App Store 64k ratings; Finance #61 free. Crypto wallet, money rule; Not fetched by the sweep.",
+  "date": "2026-12-09"
+}

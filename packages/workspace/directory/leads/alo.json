@@ -1,0 +1,16 @@
+{
+  "lead": "ALO",
+  "domain": null,
+  "verdict": "added",
+  "slug": "alo",
+  "appStoreId": "1503741784",
+  "webSignIn": "https://www.aloyoga.com/account/login",
+  "webCanDo": "Weak: WebFetch saw only \"Three Levels of Benefits\" / \"Member-Only Benefits\" and the ACCOUNT link; curl gets a \"Verifying your connection\" challenge on all help pages. Uncertain.",
+  "evidence": [
+    "https://www.aloyoga.com/account/login",
+    "https://www.aloyoga.com/pages/access"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Lead domain null; store is aloyoga.com.",
+  "date": "2026-12-05"
+}

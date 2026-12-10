@@ -1,0 +1,13 @@
+{
+  "lead": "Propel: EBT, SNAP, WIC, & more",
+  "domain": "propel.app",
+  "verdict": "added",
+  "slug": "propel",
+  "appStoreId": "1112719759",
+  "webSignIn": "https://web.propel.app/",
+  "webCanDo": "Check an EBT (SNAP) balance on the web; the site's Sign In and 'Check my balance now' both go to web.propel.app.",
+  "evidence": ["https://www.propel.app/", "https://web.propel.app/"],
+  "evidenceKind": "fetched",
+  "note": "Private fintech, not a government service, so the government exclusion does not apply; it moves money-adjacent data, so list, never feature. What the web app shows beyond balance is not documented on a fetched page (help center domain did not resolve; web.propel.app is a JS app). App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

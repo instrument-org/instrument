@@ -1,0 +1,28 @@
+{
+  "slug": "apple-calendar",
+  "name": "Apple Calendar",
+  "tagline": "Events from every calendar added to this Mac.",
+  "benefit": "check your schedule and add events",
+  "description": "The Mac's own Calendar app, with every account added to it, Google and Exchange ones included. macOS asks once before Instrument reads your calendars.",
+  "domain": "apple.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mac-app",
+      "name": "Calendar",
+      "bundleId": "com.apple.iCal",
+      "limits": "It lists calendars and events and adds events; it can't change or delete an event."
+    }
+  ],
+  "macBundleIds": ["com.apple.iCal"],
+  "category": "calendar",
+  "aliases": ["ical"],
+  "family": "apple",
+  "tier": "listed",
+  "rank": 40,
+  "examples": [
+    "What’s on my calendar this week?",
+    "When is my next free afternoon?",
+    "How busy am I tomorrow?"
+  ]
+}

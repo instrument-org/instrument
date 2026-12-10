@@ -1,0 +1,21 @@
+{
+  "slug": "google-voice",
+  "name": "Google Voice",
+  "tagline": "Texts, voicemail, and call history.",
+  "benefit": "check your texts, voicemail and missed calls",
+  "description": "Google Voice has text conversations, voicemail transcripts, and call history for your Voice number.",
+  "domain": "voice.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://voice.google.com/u/0/calls",
+  "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fvoice.google.com%2Fu%2F0%2Fcalls",
+  "category": "mail",
+  "aliases": ["google voicemail"],
+  "family": "google",
+  "tier": "listed",
+  "rank": 14,
+  "examples": [
+    "Who left me a voicemail this week?",
+    "Which calls did I miss yesterday?"
+  ]
+}

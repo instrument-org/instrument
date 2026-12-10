@@ -1,0 +1,18 @@
+{
+  "slug": "adobe-express",
+  "name": "Adobe Express",
+  "tagline": "Graphic design and video projects.",
+  "benefit": "find your designs and video projects",
+  "description": "Adobe Express has the designs and videos you’ve made or saved in your projects.",
+  "domain": "express.adobe.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://new.express.adobe.com/",
+  "category": "design",
+  "tier": "listed",
+  "rank": 24,
+  "examples": [
+    "Which designs did I work on this week?",
+    "Find the latest version of my event flyer."
+  ]
+}

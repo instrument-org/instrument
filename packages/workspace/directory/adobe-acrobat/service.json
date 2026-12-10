@@ -1,0 +1,19 @@
+{
+  "slug": "adobe-acrobat",
+  "name": "Adobe Acrobat",
+  "tagline": "PDFs, e-signatures, and shared files.",
+  "benefit": "find your PDFs and check what’s waiting for signature",
+  "description": "Adobe Acrobat on the web has the PDFs you’ve stored, shared, and sent for signature.",
+  "domain": "acrobat.adobe.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://acrobat.adobe.com/",
+  "category": "notes",
+  "aliases": ["acrobat", "adobe reader"],
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "Which agreements are still waiting for a signature?",
+    "Find the PDF I shared last week."
+  ]
+}

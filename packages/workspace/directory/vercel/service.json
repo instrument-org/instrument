@@ -1,0 +1,51 @@
+{
+  "slug": "vercel",
+  "name": "Vercel",
+  "tagline": "Deployments, projects, and logs.",
+  "benefit": "check your deployments and logs",
+  "description": "Vercel's official MCP server covers documentation search, project management, and deployment analysis. The REST API and CLI give agents full control of the deploy loop — push, inspect, roll back.",
+  "domain": "vercel.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "The hosted MCP server uses OAuth in supporting clients."
+    },
+    {
+      "type": "token",
+      "label": "Access token",
+      "note": "Account tokens for the REST API; scope to a team where possible."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Vercel MCP",
+      "endpoint": "https://mcp.vercel.com",
+      "auth": "oauth"
+    },
+    {
+      "format": "openapi",
+      "name": "Vercel REST API",
+      "endpoint": "https://api.vercel.com",
+      "auth": "token"
+    },
+    {
+      "format": "cli",
+      "name": "vercel",
+      "auth": "oauth"
+    }
+  ],
+  "docsUrl": "https://vercel.com/docs",
+  "home": "https://vercel.com/dashboard",
+  "signIn": "https://vercel.com/login",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 22,
+  "registryName": "com.vercel/vercel-mcp",
+  "examples": [
+    "Did my latest deployment succeed?",
+    "Why did the last build fail?",
+    "Show me errors from production today"
+  ]
+}

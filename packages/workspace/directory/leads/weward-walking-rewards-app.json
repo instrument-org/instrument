@@ -1,0 +1,15 @@
+{
+  "lead": "WeWard - Walking Rewards App",
+  "domain": "wewardapp.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1454213029",
+  "webSignIn": null,
+  "webCanDo": "No web account; the site offers app downloads and a Chrome extension that earns Wards while shopping.",
+  "evidence": [
+    "https://www.wewardapp.com/",
+    "https://www.wewardapp.com/browser-extension"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The Chrome extension is the only desktop way in; it runs inside a browser, so it may also work in Instrument's browser if extensions are supported.",
+  "date": "2026-12-05"
+}

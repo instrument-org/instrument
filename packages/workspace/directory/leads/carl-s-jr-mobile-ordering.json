@@ -1,0 +1,16 @@
+{
+  "lead": "Carl's Jr. Mobile Ordering",
+  "domain": "carlsjr.com",
+  "verdict": "added",
+  "slug": "carls-jr",
+  "appStoreId": "1577790958",
+  "webSignIn": "https://order.carlsjr.com/account/login",
+  "webCanDo": "\"You can redeem your Stars at any time when placing an order through the app or website.\"",
+  "evidence": [
+    "https://order.carlsjr.com/account/login",
+    "https://www.carlsjr.com/faq"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (403 'Security Check - Carl's Jr.' Cloudflare challenge).",
+  "date": "2026-12-05"
+}

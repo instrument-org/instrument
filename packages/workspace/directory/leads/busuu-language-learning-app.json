@@ -1,0 +1,18 @@
+{
+  "lead": "Busuu: Language Learning App",
+  "domain": null,
+  "verdict": "added",
+  "slug": "busuu",
+  "appStoreId": "379968583",
+  "webSignIn": "https://www.busuu.com/en/login",
+  "webCanDo": "macOS and Windows: Use supported browsers like Chrome, Firefox, or Safari. No matter which device you choose, your progress will be synced to your Busuu account. (via Zendesk article API)",
+  "evidence": [
+    "https://help.busuu.com/hc/en-us/articles/16133977260049-How-do-I-log-in-to-my-account",
+    "https://en.wikipedia.org/wiki/Busuu",
+    "https://www.busuu.com/en/login",
+    "https://help.busuu.com/hc/en-us/articles/15936914780945-Where-can-I-use-Busuu"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Lead domain was null; product domain busuu.com.",
+  "date": "2026-12-05"
+}

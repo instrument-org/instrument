@@ -1,0 +1,17 @@
+{
+  "lead": "VistaPrint",
+  "domain": "vistaprint.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.vistaprint.com/my-account",
+    "https://www.vistaprint.com/customer-care/help-center/360060484031",
+    "https://www.vistaprint.com/customer-care/help-center/360050499971",
+    "https://www.vistaprint.com/customer-care/help-center/4403566635021"
+  ],
+  "evidenceKind": "fetched",
+  "note": "vistaprint.com/my-account returns 200 with a real page offering Sign In; order history, tracking, reorder and My Projects from its help center. No VistaPrint iPhone app in the US store, so the icon is the site's favicon (96px).",
+  "date": "2026-12-09",
+  "slug": "vistaprint"
+}

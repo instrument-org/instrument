@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "replicate_light.svg",
+  "dark": "replicate_dark.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.529,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    },
+    "digest": "104be54d0f5ff95290d121b172e97e5dd6f3c65959a88345d37194f5ada5369c",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.529,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

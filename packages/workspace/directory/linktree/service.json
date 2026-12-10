@@ -1,0 +1,21 @@
+{
+  "slug": "linktree",
+  "name": "Linktree",
+  "tagline": "Links, analytics, and settings.",
+  "benefit": "check your link clicks and page views",
+  "description": "Linktree is a link-in-bio page builder. A signed-in person has their link page, its links, and view and click analytics. Reached on the web: the user signs in to linktr.ee in Instrument's browser.",
+  "domain": "linktr.ee",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://linktr.ee/admin",
+  "signIn": "https://linktr.ee/login",
+  "category": "social",
+  "aliases": ["linktr.ee", "link tree"],
+  "tier": "listed",
+  "rank": 26,
+  "examples": [
+    "Which links get the most clicks?",
+    "How many views did my page get this month?",
+    "What links are on my page?"
+  ]
+}

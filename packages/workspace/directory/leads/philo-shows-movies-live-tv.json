@@ -1,0 +1,17 @@
+{
+  "lead": "Philo: Shows, Movies & Live TV",
+  "domain": "philo.com",
+  "verdict": "added",
+  "slug": "philo",
+  "appStoreId": "1248646044",
+  "webSignIn": "https://www.philo.com/login",
+  "webCanDo": "You can watch Philo on your Mac or PC using the latest, stable version of any of the supported browsers; to sign in, visit Philo.com and click Sign in.",
+  "evidence": [
+    "https://www.philo.com/login",
+    "https://help.philo.com",
+    "https://help.philo.com/using-philo/browsers/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Passwordless sign-in by link texted or emailed.",
+  "date": "2026-12-05"
+}

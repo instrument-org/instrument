@@ -1,0 +1,16 @@
+{
+  "lead": "Harvest",
+  "domain": "getharvest.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://support.getharvest.com/hc/en-us/articles/46293697226381-Harvest-MCP",
+    "https://id.getharvest.com/harvest/sign_in"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS id.getharvest.com; DCR with a loopback callback returned 201.",
+  "date": "2026-12-09",
+  "slug": "harvest",
+  "appStoreId": "355395846"
+}

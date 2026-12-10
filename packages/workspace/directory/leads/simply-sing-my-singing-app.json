@@ -1,0 +1,15 @@
+{
+  "lead": "Simply Sing: My Singing App",
+  "domain": "hellosimply.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1592900217",
+  "webSignIn": null,
+  "webCanDo": "None: every call to action goes to a join/subscribe funnel; help covers app use and subscriptions only.",
+  "evidence": [
+    "https://www.hellosimply.com/simply-sing",
+    "https://piano-help.hellosimply.com/en/collections/3969535-simply-sing"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Same Simply account as Simply Piano, Guitar and Draw (other forks). App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

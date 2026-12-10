@@ -1,0 +1,19 @@
+{
+  "slug": "care-com",
+  "name": "Care.com",
+  "tagline": "Caregivers, job posts and messages.",
+  "benefit": "check your job posts and messages with caregivers",
+  "description": "Care.com's marketplace for child care, senior care, pet care and housekeeping: a family's job posts, the applications they get, saved caregivers and messages. Reading applications and messaging caregivers takes a paid plan. Reached on the web: the user signs in to care.com in Instrument's browser.",
+  "domain": "care.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.care.com",
+  "signIn": "https://www.care.com/login",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "Who applied to my job post this week?",
+    "Which caregivers haven’t I answered yet?",
+    "What did the sitter I messaged yesterday say?"
+  ]
+}

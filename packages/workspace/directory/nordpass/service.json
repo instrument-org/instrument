@@ -1,0 +1,18 @@
+{
+  "slug": "nordpass",
+  "name": "NordPass",
+  "tagline": "Passwords and passkeys, filled on any site.",
+  "description": "NordPass's password manager, from the makers of NordVPN: logins, passkeys and cards filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
+  "domain": "nordpass.com",
+  "home": "https://app.nordpass.com/",
+  "interfaces": [
+    {
+      "format": "extension",
+      "name": "Chrome extension",
+      "storeId": "eiaeiblijfjekdanodkjadfinkhbfgcd"
+    }
+  ],
+  "category": "passwords",
+  "tier": "listed",
+  "rank": 15
+}

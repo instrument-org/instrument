@@ -1,0 +1,30 @@
+{
+  "slug": "mermaid-chart",
+  "name": "Mermaid Chart",
+  "tagline": "Mermaid diagrams, validated and rendered before they ship.",
+  "benefit": "check and render your Mermaid diagrams",
+  "description": "Mermaid Chart's MCP server validates a Mermaid diagram and renders it, searches the icon sets a diagram can draw from, and reads the syntax reference for the diagram type in hand. Every tool needs a Mermaid account; the free Basic tier is enough.",
+  "domain": "mermaidchart.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Mermaid Chart MCP server",
+      "endpoint": "https://mcp.mermaid.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://mermaid.ai/app",
+  "category": "design",
+  "aliases": ["mermaid"],
+  "tier": "listed",
+  "rank": 83,
+  "registryName": "com.mermaidchart/mermaid-mcp",
+  "docsUrl": "https://mermaid.ai/docs/ai/mcp-server"
+}

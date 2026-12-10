@@ -1,0 +1,16 @@
+{
+  "lead": "7 Brew Coffee",
+  "domain": "7brew.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "6762023973",
+  "webSignIn": "https://rewards.7brew.com/sign-in",
+  "webCanDo": "Check and redeem 7 Brew Rewards points and gift card balance; ordering is app-only.",
+  "evidence": [
+    "https://rewards.7brew.com/sign-in",
+    "https://7brew.com/rewards",
+    "https://7brew.com/support"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Signed-in web is a points page only. Add if a points balance is enough (it is regional and app-first).",
+  "date": "2026-12-05"
+}

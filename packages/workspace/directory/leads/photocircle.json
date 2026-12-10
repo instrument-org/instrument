@@ -1,0 +1,16 @@
+{
+  "lead": "PhotoCircle",
+  "domain": "photocircle.app",
+  "verdict": "added",
+  "slug": "photocircle",
+  "appStoreId": "517539894",
+  "webSignIn": "https://photocircle.app/",
+  "webCanDo": "PhotoCircle for Web, for PhotoCircle+ and Premium subscribers only: their Circles of shared photos and videos.",
+  "evidence": [
+    "https://www.photocircleapp.com/",
+    "https://faq.photocircleapp.com/hc/en/4-photocircle/faq/10-how-do-i-access-photocircle-from-my-computer/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web needs a paid plan; free users have no web access. The help article does not list what the web app does beyond access, so the row's description stays general.",
+  "date": "2026-12-05"
+}

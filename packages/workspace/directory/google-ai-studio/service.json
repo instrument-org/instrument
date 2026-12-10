@@ -1,0 +1,20 @@
+{
+  "slug": "google-ai-studio",
+  "name": "Google AI Studio",
+  "tagline": "Prompts, API keys, and usage.",
+  "benefit": "find your saved prompts and check your API keys and usage",
+  "description": "Google's workspace for the Gemini API: a signed-in person has their saved prompts and chats, their API keys and projects, and their usage and billing tier. Reached on the web: the user signs in to aistudio.google.com in Instrument's browser.",
+  "domain": "aistudio.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://aistudio.google.com",
+  "category": "developer",
+  "aliases": ["ai studio"],
+  "family": "google",
+  "tier": "listed",
+  "examples": [
+    "Which API keys do I have in AI Studio?",
+    "How much did I use the Gemini API this week?",
+    "Find my saved prompt for summarizing invoices."
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "wakatime-dark.svg",
+  "dark": "wakatime-light.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.405,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    },
+    "digest": "1dcca46a3b2d1f189dae9ecad7b84b4610680d5fc5012cabb6d1fff20ce84a77",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.406,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

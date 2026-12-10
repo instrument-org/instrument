@@ -1,0 +1,19 @@
+{
+  "slug": "starbucks",
+  "name": "Starbucks",
+  "tagline": "Stars, order history, and gift cards.",
+  "benefit": "check your Stars and past orders",
+  "description": "Starbucks' online account and Starbucks Rewards: Stars balance, order history, saved cards, and gift card balances. Reached on the web: the user signs in to starbucks.com in Instrument's browser.",
+  "domain": "starbucks.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.starbucks.com",
+  "category": "food",
+  "tier": "listed",
+  "rank": 22,
+  "examples": [
+    "How many Stars do I have?",
+    "What did I order last time?",
+    "What's my gift card balance?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "trello.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "0df9d3016b28e232355030a9f4a9c1ddaee133b8bacf9cd7d3045b26f14d9c70",
+    "ink": {
+      "height": 1,
+      "light": 0.262,
+      "solidity": 0.777,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

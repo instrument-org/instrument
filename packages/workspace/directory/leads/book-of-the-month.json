@@ -1,0 +1,16 @@
+{
+  "lead": "Book of the Month",
+  "domain": "bookofthemonth.com",
+  "verdict": "added",
+  "slug": "book-of-the-month",
+  "appStoreId": "1473873226",
+  "webSignIn": "https://www.bookofthemonth.com/login",
+  "webCanDo": "Pick or skip the monthly book, add extras, see credits, box history, pause or cancel on bookofthemonth.com.",
+  "evidence": [
+    "https://www.bookofthemonth.com/help-center/adjust-my-membership/how-do-i-skip",
+    "https://www.bookofthemonth.com/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Resolved in merge from search snippets of the brand pages (site returns 403 to fetches). Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment' challenge; help-center pages also 403 to curl and WebFetch).",
+  "date": "2026-12-05"
+}

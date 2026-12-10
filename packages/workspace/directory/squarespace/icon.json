@@ -1,0 +1,25 @@
+{
+  "source": "logos",
+  "path": "squarespace.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 0.813,
+      "light": 1,
+      "solidity": 0.542,
+      "width": 1,
+      "x": 0,
+      "y": 0.094
+    },
+    "digest": "4a3e5a308240adae35d40cf14fcd78df7839b04d459cd6e7ebc5f905c37be6c6",
+    "ink": {
+      "height": 0.813,
+      "light": 0,
+      "solidity": 0.542,
+      "width": 1,
+      "x": 0,
+      "y": 0.094
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "capital-one-shopping",
+  "name": "Capital One Shopping",
+  "tagline": "Rewards, savings, and gift cards.",
+  "benefit": "check your shopping rewards and redeem gift cards",
+  "description": "Capital One Shopping's savings account, open to anyone: a signed-in person has pending and available rewards, purchase history from the extension, and gift card redemptions. Reached on the web: the user signs in to capitaloneshopping.com in Instrument's browser.",
+  "domain": "capitaloneshopping.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://capitaloneshopping.com",
+  "signIn": "https://capitaloneshopping.com/sign-in",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 18.67,
+  "examples": [
+    "How many rewards do I have?",
+    "Which rewards are still pending?",
+    "What gift cards have I redeemed?"
+  ]
+}

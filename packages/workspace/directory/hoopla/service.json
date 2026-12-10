@@ -1,0 +1,20 @@
+{
+  "slug": "hoopla",
+  "name": "Hoopla",
+  "tagline": "Borrowed titles, history, and holds.",
+  "benefit": "find your borrowed titles and check your holds",
+  "description": "Hoopla is a library service for borrowing movies, music, comics, ebooks, and audiobooks with a library card. A signed-in person has current borrows, borrowing history, and favorites. Reached on the web: the user signs in to hoopladigital.com in Instrument's browser.",
+  "domain": "hoopladigital.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.hoopladigital.com",
+  "category": "entertainment",
+  "aliases": ["hoopla digital"],
+  "tier": "listed",
+  "rank": 61,
+  "examples": [
+    "What have I borrowed lately?",
+    "What titles are due back soon?",
+    "How many borrows do I have left?"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "NYT Cooking: Quick Tasty Meals",
+  "domain": "nytimes.com",
+  "verdict": "covered-by:the-new-york-times",
+  "appStoreId": "911422904",
+  "webSignIn": null,
+  "webCanDo": "Recipe Box and Cooking subscription on the same New York Times account at nytimes.com/cooking.",
+  "evidence": [
+    "https://thenewyorktimeshelpcenter.helpjuice.com/19698276311700-Cooking-Recipe-Box",
+    "https://thenewyorktimeshelpcenter.helpjuice.com/19629898101396-New-York-Times-Cooking-Subscription"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Same NYT account and site; the existing row already names Cooking. Suggest aliases 'nyt cooking' and 'new york times cooking' on the-new-york-times.",
+  "date": "2026-12-05"
+}

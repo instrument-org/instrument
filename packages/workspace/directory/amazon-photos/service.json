@@ -1,0 +1,20 @@
+{
+  "slug": "amazon-photos",
+  "name": "Amazon Photos",
+  "tagline": "Photos, videos, and albums.",
+  "benefit": "find your photos and sort them into albums",
+  "description": "Amazon Photos is Amazon's photo and video storage, included with Prime. A signed-in person has their photo and video library, albums, and shared Family Vault. It signs in with the Amazon account. Reached on the web: the user signs in to amazon.com/photos in Instrument's browser.",
+  "domain": "photos.amazon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.amazon.com/photos",
+  "category": "files",
+  "aliases": ["prime photos", "amazon drive"],
+  "tier": "listed",
+  "rank": 12,
+  "examples": [
+    "What photos did I take last month?",
+    "What albums do I have?",
+    "How much storage am I using?"
+  ]
+}

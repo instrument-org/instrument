@@ -1,0 +1,14 @@
+{
+  "lead": "Four | Buy Now, Pay Later",
+  "domain": "paywithfour.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1527063669",
+  "webSignIn": null,
+  "webCanDo": "None for shoppers; the FAQ says to sign up in the app and make payments in the app, and shopper.paywithfour.com has only chat support and password reset.",
+  "evidence": [
+    "https://www.paywithfour.com/faq",
+    "https://shopper.paywithfour.com/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

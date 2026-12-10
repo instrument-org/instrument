@@ -1,0 +1,15 @@
+{
+  "lead": "GTL｜Getting Out Messenger",
+  "domain": "gettingout.com",
+  "verdict": "excluded:owner-ruling",
+  "appStoreId": "6791941005",
+  "webSignIn": "https://www.gettingout.com",
+  "webCanDo": "Message incarcerated contacts, post status updates, fund the account, manage contacts.",
+  "evidence": [
+    "https://www.gettingout.com/faq/how-do-i-send-a-message-to-an-inmate/",
+    "https://www.gettingout.com/send-messages-odoc-ff/"
+  ],
+  "evidenceKind": "indirect",
+  "note": "One third-party source says it was renamed myViaPath in Oct 2026; unconfirmed. Correctional, not a government service itself, but owner may want a ruling.",
+  "date": "2026-12-05"
+}

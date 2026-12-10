@@ -1,0 +1,35 @@
+{
+  "slug": "monday",
+  "name": "monday.com",
+  "tagline": "Boards, items, and updates.",
+  "benefit": "check your boards and update tasks",
+  "examples": [
+    "What items are assigned to me?",
+    "What’s stuck or overdue?",
+    "What changed on my boards this week?"
+  ],
+  "description": "monday.com's GraphQL API lets agents query and update workspaces, boards, items, columns, and users. Its hosted MCP server wraps the platform API with agent-oriented tools.",
+  "domain": "monday.com",
+  "home": "https://auth.monday.com/login",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "monday.com MCP server",
+      "endpoint": "https://mcp.monday.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.monday.desktop"],
+  "category": "tasks",
+  "aliases": ["monday.com"],
+  "tier": "featured",
+  "rank": 12,
+  "registryName": "com.monday/monday.com"
+}

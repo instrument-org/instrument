@@ -1,0 +1,18 @@
+{
+  "slug": "plex",
+  "name": "Plex",
+  "tagline": "Libraries, watchlist, and free TV.",
+  "benefit": "find something in your library or watchlist",
+  "description": "Plex's web app: a signed-in person has their media server libraries, their watchlist, and free movies and live TV. Reached on the web: the user signs in to plex.tv in Instrument's browser.",
+  "domain": "plex.tv",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.plex.tv/desktop",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "What's on my watchlist?",
+    "What did I watch last?",
+    "Which movies are in my library?"
+  ]
+}

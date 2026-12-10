@@ -1,0 +1,18 @@
+{
+  "source": "dashboard-icons",
+  "path": "svg/draw-io.svg",
+  "version": "adca944175c9a3eb0471f78a4da87f237476d585",
+  "license": "Apache-2.0",
+  "override": "thesvg carries a one-color glyph rather than the app icon",
+  "look": {
+    "digest": "6f48f651ac596536da33bdacfcc16d9e45743739d776bbce4204052b3e1e6a06",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.999,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

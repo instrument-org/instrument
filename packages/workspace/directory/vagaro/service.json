@@ -1,0 +1,20 @@
+{
+  "slug": "vagaro",
+  "name": "Vagaro",
+  "tagline": "Appointments, classes, and favorites.",
+  "benefit": "find your appointments and class bookings",
+  "description": "Vagaro is a booking platform for salons, spas, and fitness studios. A signed-in customer has upcoming and past appointments, class bookings, and saved businesses. Reached on the web: the user signs in to vagaro.com in Instrument's browser.",
+  "domain": "vagaro.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.vagaro.com",
+  "signIn": "https://www.vagaro.com/login",
+  "category": "life",
+  "tier": "listed",
+  "rank": 27,
+  "examples": [
+    "When is my next appointment?",
+    "What appointments have I had this year?",
+    "Which businesses have I saved?"
+  ]
+}

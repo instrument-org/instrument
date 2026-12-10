@@ -1,0 +1,19 @@
+{
+  "slug": "vrbo",
+  "name": "Vrbo",
+  "tagline": "Trips, bookings, and saved homes.",
+  "benefit": "check your stays and saved homes",
+  "description": "Vrbo's vacation rental site and account: upcoming and past stays, and saved homes. Reached on the web: the user signs in to vrbo.com in Instrument's browser.",
+  "domain": "vrbo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.vrbo.com",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 15,
+  "examples": [
+    "When is my next trip?",
+    "What trips have I taken this year?",
+    "What homes have I saved?"
+  ]
+}

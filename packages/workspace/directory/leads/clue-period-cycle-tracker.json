@@ -1,0 +1,16 @@
+{
+  "lead": "Clue Period & Cycle Tracker",
+  "domain": "helloclue.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "657189652",
+  "webSignIn": "https://helloclue.com",
+  "webCanDo": "Only Clue Plus subscription purchase and billing; Clue's help says cycle tracking is not possible on the website or a computer.",
+  "evidence": [
+    "https://support.helloclue.com/hc/en-us/articles/18885234406301-Can-I-use-Clue-on-a-computer-desktop-or-a-website-version",
+    "https://support.helloclue.com/hc/en-us/articles/16176810114333-Will-my-app-subscription-be-reflected-in-my-Clue-web-account",
+    "https://apps.apple.com/us/app/id657189652"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web account exists but is billing only. Health data, so it would be listed and never featured even if a web version came. iPhone only on the App Store (no Mac).",
+  "date": "2026-12-05"
+}

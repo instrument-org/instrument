@@ -1,0 +1,17 @@
+{
+  "lead": "Vivid Seats | Buy Tickets",
+  "domain": "vividseats.com",
+  "verdict": "added",
+  "slug": "vivid-seats",
+  "appStoreId": "963355757",
+  "webSignIn": "https://www.vividseats.com/login",
+  "webCanDo": "Log in to view existing orders. (Support article: monitor the status of your order by logging in to your Vivid Seats account and clicking on \"Order History\")",
+  "evidence": [
+    "https://www.vividseats.com/contact-us/existing-orders",
+    "https://support.vividseats.com/support/solutions/articles/1000210583-how-do-i-know-if-the-seller-has-confirmed-my-order-",
+    "https://www.vividseats.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Mobile tickets themselves open in the app; orders are on the web.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "TickPick: No Fee Tickets",
+  "domain": "tickpick.com",
+  "verdict": "added",
+  "slug": "tickpick",
+  "appStoreId": "789844385",
+  "webSignIn": "https://www.tickpick.com/login/",
+  "webCanDo": "You can list tickets for sale from a desktop computer or our mobile app! You'll first need to log in and then click \"Sell Tickets\"",
+  "evidence": [
+    "https://support.tickpick.com/hc/en-us/articles/360007664193-How-do-I-list-my-tickets-for-sale",
+    "https://www.tickpick.com/login/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help article: list tickets from a desktop computer after logging in. Site itself blocks fetches.",
+  "date": "2026-12-05"
+}

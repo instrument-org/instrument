@@ -1,0 +1,11 @@
+{
+  "lead": "Zoom Workplace",
+  "domain": null,
+  "verdict": "covered-by:zoom",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: listed.",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (US App Store charts). Measure: Name match; seller URL missing or on another domain. Chart-to-row matches by domain alone would have called these new; Not fetched by the sweep.",
+  "date": "2026-12-09"
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "opentable",
+  "name": "OpenTable",
+  "tagline": "Reservations, points, and favorites.",
+  "benefit": "book a table and check your dining points",
+  "description": "OpenTable's restaurant reservation service: a signed-in person has upcoming and past reservations, dining points, and saved restaurants. Reached on the web: the user signs in to opentable.com in Instrument's browser.",
+  "domain": "opentable.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.opentable.com",
+  "category": "food",
+  "tier": "listed",
+  "rank": 42,
+  "examples": [
+    "What reservations do I have coming up?",
+    "Where have I dined this year?",
+    "How many points do I have?"
+  ]
+}

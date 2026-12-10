@@ -1,0 +1,16 @@
+{
+  "slug": "b1g-plus",
+  "name": "B1G+",
+  "tagline": "Live games, replays, and passes.",
+  "benefit": "watch Big Ten events and check your pass",
+  "description": "B1G+ streams Big Ten sports not on national TV: a signed-in person watches live and on-demand events and manages their monthly or annual pass. Reached on the web: the user signs in to bigtenplus.com in Instrument's browser.",
+  "domain": "bigtenplus.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.bigtenplus.com",
+  "signIn": "https://www.bigtenplus.com/en-int/sign-in",
+  "category": "entertainment",
+  "aliases": ["big ten plus", "b1g plus"],
+  "tier": "listed",
+  "examples": ["When does my B1G+ pass renew?", "What games are on this week?"]
+}

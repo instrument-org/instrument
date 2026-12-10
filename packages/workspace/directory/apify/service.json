@@ -1,0 +1,33 @@
+{
+  "slug": "apify",
+  "name": "Apify",
+  "tagline": "Scrapers and automation actors.",
+  "benefit": "run scrapers and download their data",
+  "description": "Apify is a cloud platform and marketplace for running web scraping, automation, and data extraction tools called Actors. It also provides hosted storage, scheduling, and related tooling for building and operating those workflows.",
+  "domain": "apify.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API key",
+      "note": "A key from the service's dashboard, sent as a Bearer header."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Apify MCP server",
+      "endpoint": "https://mcp.apify.com",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://console.apify.com",
+  "category": "research",
+  "tier": "listed",
+  "rank": 246,
+  "registryName": "com.apify/apify-mcp-server",
+  "examples": [
+    "Which actors have I run lately?",
+    "Did any of my recent runs fail?",
+    "What does each of my actors do?"
+  ]
+}

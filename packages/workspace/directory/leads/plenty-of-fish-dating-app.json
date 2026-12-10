@@ -1,0 +1,18 @@
+{
+  "lead": "Plenty of Fish : Dating App",
+  "domain": "pof.com",
+  "verdict": "added",
+  "slug": "plenty-of-fish",
+  "appStoreId": "389638243",
+  "webSignIn": "https://www.pof.com/login/",
+  "webCanDo": "Full dating on pof.com: browse, message, edit profile (birthday edits are web-only), manage membership and billing.",
+  "evidence": [
+    "https://help.pof.com/hc/en-us/articles/41812694834843-Updating-your-profile",
+    "https://help.pof.com/hc/en-us/articles/41692201097627-I-can-t-log-in-to-my-account",
+    "https://help.pof.com/hc/en-us/articles/41809295985435-How-do-I-log-out",
+    "https://www.pof.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Phone verification: POF verifies by text code; help says a browser that clears its cache 'will be prompted to verify each time you log in.' Login is also blocked while traveling to another city/country.",
+  "date": "2026-12-05"
+}

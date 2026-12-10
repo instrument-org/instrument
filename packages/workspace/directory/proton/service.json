@@ -1,0 +1,20 @@
+{
+  "slug": "proton",
+  "name": "Proton",
+  "tagline": "Mail, calendar, and drive files.",
+  "benefit": "search your inbox and check calendar events",
+  "description": "Proton is a privacy-focused account with encrypted email, calendar, and drive, and a VPN under the same sign-in. A signed-in person has their inbox, calendar events, and files. Reached on the web: the user signs in to proton.me in Instrument's browser.",
+  "domain": "proton.me",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mail.proton.me",
+  "category": "mail",
+  "aliases": ["proton mail", "protonmail"],
+  "tier": "listed",
+  "rank": 12,
+  "examples": [
+    "Which emails haven't I answered?",
+    "What's on my calendar this week?",
+    "What files did I add recently?"
+  ]
+}

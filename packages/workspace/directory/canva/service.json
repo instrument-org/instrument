@@ -1,0 +1,33 @@
+{
+  "slug": "canva",
+  "name": "Canva",
+  "tagline": "Designs, brand kits, and exports.",
+  "benefit": "find your designs and create new ones",
+  "examples": [
+    "What designs did I make recently?",
+    "What’s in my Canva folders?"
+  ],
+  "description": "Make Canva a native part of your AI workflow—an AI-powered design agent that helps you create polished visuals faster, with less friction.",
+  "domain": "canva.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Canva MCP server",
+      "endpoint": "https://mcp.canva.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.canva.CanvaDesktop"],
+  "home": "https://www.canva.com",
+  "category": "design",
+  "tier": "featured",
+  "rank": 4,
+  "registryName": "com.canva.mcp/mcp"
+}

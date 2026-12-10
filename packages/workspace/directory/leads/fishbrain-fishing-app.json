@@ -1,0 +1,13 @@
+{
+  "lead": "Fishbrain - Fishing App",
+  "domain": "fishbrain.com",
+  "verdict": "added",
+  "slug": "fishbrain",
+  "appStoreId": "477967747",
+  "webSignIn": "https://fishbrain.com/?flow=login",
+  "webCanDo": "Fishing map with catches in the area, your waypoints, regulations and Pro layers; profile and logbook.",
+  "evidence": ["https://fishbrain.com/explore", "https://fishbrain.com/login"],
+  "evidenceKind": "fetched",
+  "note": "The web map's panel lists 'Your waypoints' and 'Catch positions'.",
+  "date": "2026-12-05"
+}

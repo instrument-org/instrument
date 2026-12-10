@@ -1,0 +1,16 @@
+{
+  "lead": "Disneyland®",
+  "domain": "disneyland.disney.go.com",
+  "verdict": "added",
+  "slug": "disneyland",
+  "appStoreId": "1022164656",
+  "webSignIn": "https://disneyland.disney.go.com/login/",
+  "webCanDo": "Disneyland Resort tickets, Magic Key, dining and hotel reservations and plans on the same MyDisney account.",
+  "evidence": [
+    "https://disneyland.disney.go.com/login/",
+    "https://disneyland.disney.go.com/profile/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Same MyDisney sign-in as walt-disney-world but a different site and resort (disneyland vs disneyworld subdomain), so a row of its own like walt-disney-world. Page content is script-rendered; login and profile URLs answer 200.",
+  "date": "2026-12-05"
+}

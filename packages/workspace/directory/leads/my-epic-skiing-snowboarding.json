@@ -1,0 +1,18 @@
+{
+  "lead": "My Epic: Skiing & Snowboarding",
+  "domain": "epicpass.com",
+  "verdict": "added",
+  "slug": "epic-pass",
+  "appStoreId": "395375487",
+  "webSignIn": "https://www.epicpass.com/account/login.aspx",
+  "webCanDo": "A Pass Holder must sign into 'My Epic Account' at epicpass.com, click the Passes tab and go to Benefit Tickets to buy Epic Friend Tickets.",
+  "evidence": [
+    "https://www.epicpass.com/app.aspx",
+    "https://www.epicpass.com/waitingroom/reservations.html?t=/Plan-Your-Trip/Lift-Access/Reservations",
+    "https://www.epicpass.com/account/login.aspx",
+    "https://www.epicpass.com/benefits/friend-tickets.aspx"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Login URL redirects to a Vail waiting room, which confirms the page is live. Recheck: sign-in page behind a bot check (200 but Akamai block page: 'The system cannot process your request... support ID 18.x' (every epicpass.com page returns it to curl)).",
+  "date": "2026-12-05"
+}

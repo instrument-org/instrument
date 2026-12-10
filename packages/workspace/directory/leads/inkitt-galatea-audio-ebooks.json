@@ -1,0 +1,15 @@
+{
+  "lead": "Inkitt Galatea: Audio & eBooks",
+  "domain": "galatea.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1380362212",
+  "webSignIn": null,
+  "webCanDo": "Reading happens only in the app; galatea.com sells coin packs and subscriptions and hosts terms.",
+  "evidence": [
+    "https://galatea.com/",
+    "https://galatea.zendesk.com/hc/en-us/articles/360007829559-How-do-I-create-sign-in-to-an-account"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help center describes sign-in only in the app. Also heavily mature romance ('spice' categories), which would exclude it on its own.",
+  "date": "2026-12-05"
+}

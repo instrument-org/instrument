@@ -1,0 +1,28 @@
+{
+  "slug": "clay",
+  "name": "Clay",
+  "tagline": "Enrichment tables and go-to-market workflows.",
+  "benefit": "update your Clay tables and workflows",
+  "description": "Enrichment tables and go-to-market workflows.",
+  "domain": "clay.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Clay MCP server",
+      "endpoint": "https://api.clay.com/v3/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.clay.com",
+  "category": "sales",
+  "tier": "listed",
+  "rank": 66,
+  "examples": ["What tables do I have?", "Summarize my most recent table"]
+}

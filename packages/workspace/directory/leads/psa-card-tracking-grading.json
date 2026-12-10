@@ -1,0 +1,17 @@
+{
+  "lead": "PSA: Card Tracking & Grading",
+  "domain": "psacard.com",
+  "verdict": "added",
+  "slug": "psa",
+  "appStoreId": "996239729",
+  "webSignIn": "https://www.psacard.com/myaccount",
+  "webCanDo": "Please log into your account page on PSAcard.com to view your order status; visit My Orders to assign and manage destinations for active submissions.",
+  "evidence": [
+    "https://www.psacard.com/support/faq",
+    "https://resources.psacard.com/PSA-How-To-Submit.pdf",
+    "https://www.psacard.com/myaccount"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

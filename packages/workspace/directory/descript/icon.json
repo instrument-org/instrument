@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://static-cdn.descript.com/web/icons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "061f30ff5cbe2f60d3664cc95dd3c39c4bbb2a1d5770ee9ffababbdd65ed80b6",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.988,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

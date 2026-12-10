@@ -1,0 +1,17 @@
+{
+  "lead": "Pipedrive",
+  "domain": "pipedrive.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.pipedrive.com/en/features/mcp-server",
+    "https://support.pipedrive.com/en/article/mcp-chatgpt",
+    "https://app.pipedrive.com/auth/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS oauth.pipedrive.com; DCR loopback 201. Every plan.",
+  "date": "2026-12-09",
+  "slug": "pipedrive",
+  "appStoreId": "921456160"
+}

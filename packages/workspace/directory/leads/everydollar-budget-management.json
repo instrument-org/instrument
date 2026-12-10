@@ -1,0 +1,16 @@
+{
+  "lead": "EveryDollar: Budget Management",
+  "domain": "everydollar.com",
+  "verdict": "added",
+  "slug": "everydollar",
+  "appStoreId": "942571931",
+  "webSignIn": "https://www.everydollar.com/app",
+  "webCanDo": "Full budget on desktop: monthly plan, categories, transactions (manual or bank-connected with Premium), reports.",
+  "evidence": [
+    "https://everydollar.help.ramseysolutions.com/hc/en-us/articles/360037926212-How-to-Sign-In",
+    "https://www.ramseysolutions.com/budgeting/everydollar-a-faster-easier-way-to-budget"
+  ],
+  "evidenceKind": "fetched",
+  "note": "everydollar.com/app redirects to Ramsey account login (curl). Lead domain ramseysolutions.com is the parent.",
+  "date": "2026-12-05"
+}

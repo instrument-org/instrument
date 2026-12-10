@@ -1,0 +1,33 @@
+{
+  "slug": "fireflies",
+  "name": "Fireflies",
+  "tagline": "Meeting transcripts, summaries, and action items.",
+  "benefit": "search your transcripts and summarize calls",
+  "description": "Extract valuable insights from meeting transcripts and summaries.",
+  "domain": "fireflies.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Fireflies MCP server",
+      "endpoint": "https://api.fireflies.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.fireflies.ai",
+  "category": "calendar",
+  "tier": "listed",
+  "rank": 67,
+  "registryName": "ai.fireflies/fireflies",
+  "examples": [
+    "Summarize my last meeting",
+    "What action items do I have this week?",
+    "What was decided in this week’s meetings?"
+  ]
+}

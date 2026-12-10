@@ -1,0 +1,11 @@
+{
+  "lead": "Whisper Notes",
+  "domain": "whispernotes.app",
+  "verdict": "held:mac-app-store-build-lacks-it",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: bundled CLI + MCP (direct-download build only).",
+  "evidence": ["https://whispernotes.app/cli-mcp"],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: Mac App Store 755 ratings.",
+  "date": "2026-12-09"
+}

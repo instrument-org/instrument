@@ -1,0 +1,33 @@
+{
+  "slug": "superhuman",
+  "name": "Superhuman Mail",
+  "tagline": "The inbox: search, read, and draft.",
+  "benefit": "search your mail and draft replies",
+  "description": "The inbox: search, read, and draft.",
+  "domain": "superhuman.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Superhuman MCP server",
+      "endpoint": "https://mcp.mail.superhuman.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.superhuman.electron", "com.superhuman.mail"],
+  "home": "https://mail.superhuman.com",
+  "category": "mail",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What’s still unread from this morning?",
+    "What needs a reply from me?",
+    "Summarize what came in today"
+  ]
+}

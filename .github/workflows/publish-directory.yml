@@ -1,10 +1,12 @@
 name: Publish Directory
 
 # The API serves the app directory from the `directory` branch, and every
-# installed build reads what it serves. This moves `directory` to a main
-# commit only once the newest stable and beta releases read that commit's
-# directory without throwing or losing an entry
-# (scripts/check-directory-against-releases.ts). It only ever fast-forwards.
+# installed build reads what it serves. This assembles a main commit's
+# directory (packages/workspace/scripts/assemble-directory.ts) and, once the
+# newest stable and beta releases read it without throwing or losing an
+# entry (scripts/check-directory-against-releases.ts), appends a commit to
+# `directory` whose tree is that one file, at the path the API reads. It
+# only ever appends.
 
 on:
   push:
@@ -12,13 +14,15 @@ on:
       - main
     paths:
       - .github/workflows/publish-directory.yml
-      - packages/workspace/src/lib/apps/catalog-seed.json
+      - packages/workspace/directory/**
+      - packages/workspace/scripts/assemble-directory.ts
       - scripts/check-directory-against-releases.probe.ts
       - scripts/check-directory-against-releases.ts
   workflow_dispatch: ~
 
 # One run goes and one waits; a newer push replaces the one waiting, and a
-# run whose commit `directory` already has publishes nothing.
+# run whose commit `directory` was already published from or past publishes
+# nothing.
 concurrency:
   cancel-in-progress: false
   group: publish-directory
@@ -59,23 +63,64 @@ jobs:
             echo "::error::$GITHUB_SHA is not on main; only main's commits are published"
             exit 1
           fi
+      # Full history, so the revision is the newest commit that changed an
+      # entry (directoryRevision).
+      - name: Assemble the directory
+        run: node packages/workspace/scripts/assemble-directory.ts
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         name: Check the directory against released builds
         run: node scripts/check-directory-against-releases.ts
-      # A plain push is refused unless it fast-forwards; the checks before it
-      # say why, and leave a branch already past this commit where it is.
-      - name: Fast-forward directory
+      # A commit on top of `directory`, so a plain push fast-forwards it; the
+      # checks before it say why one is refused, and leave a branch already
+      # published from this commit or a later one where it is.
+      - name: Publish to directory
+        env:
+          SEED: packages/workspace/src/lib/apps/catalog-seed.json
         run: |
+          parent=()
           if git ls-remote --exit-code --heads origin directory > /dev/null; then
             git fetch --quiet origin directory
-            if git merge-base --is-ancestor "$GITHUB_SHA" origin/directory; then
-              echo "directory already has $GITHUB_SHA; nothing to publish"
+            tip=$(git rev-parse origin/directory)
+            # The main commit the tip was published from: named in its
+            # message, or the tip itself from when `directory` was main's.
+            from=$(git log -1 --format=%B "$tip" | sed -n 's/^Published-from: \([0-9a-f]\{40\}\)$/\1/p')
+            from=${from:-$tip}
+            if git merge-base --is-ancestor "$GITHUB_SHA" "$from"; then
+              echo "directory is published from $from, which has $GITHUB_SHA; nothing to publish"
               exit 0
             fi
-            if ! git merge-base --is-ancestor origin/directory "$GITHUB_SHA"; then
-              echo "::error::directory ($(git rev-parse origin/directory)) is not an ancestor of $GITHUB_SHA; refusing to move it. Reset it to a main commit by hand."
+            if ! git merge-base --is-ancestor "$from" "$GITHUB_SHA"; then
+              echo "::error::directory is published from $from, which is not an ancestor of $GITHUB_SHA; refusing to publish. Append a commit from a main commit by hand."
               exit 1
             fi
+            if git cat-file -e "$tip:$SEED" 2> /dev/null; then
+              if git show "$tip:$SEED" | cmp -s - "$SEED"; then
+                echo "directory already serves this directory; nothing to publish"
+                exit 0
+              fi
+              # A build refuses a directory older than its own, so a served
+              # one never moves back.
+              served=$(git show "$tip:$SEED" | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).revision)')
+              candidate=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).revision)' "$SEED")
+              if [ "$(node -e 'process.stdout.write(String(Date.parse(process.argv[1]) < Date.parse(process.argv[2])))' "$candidate" "$served")" = true ]; then
+                echo "::error::$GITHUB_SHA assembles revision $candidate, older than the $served directory serves"
+                exit 1
+              fi
+            fi
+            parent=(-p "$tip")
           fi
-          git push origin "$GITHUB_SHA:refs/heads/directory"
+          blob=$(git hash-object -w "$SEED")
+          export GIT_INDEX_FILE="$RUNNER_TEMP/directory-index"
+          rm -f "$GIT_INDEX_FILE"
+          git update-index --add --cacheinfo "100644,$blob,$SEED"
+          tree=$(git write-tree)
+          unset GIT_INDEX_FILE
+          commit=$(printf 'directory: publish the app directory from main %s\n\nPublished-from: %s\n' "${GITHUB_SHA:0:9}" "$GITHUB_SHA" |
+            GIT_AUTHOR_NAME="github-actions[bot]" \
+            GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" \
+            GIT_COMMITTER_NAME="github-actions[bot]" \
+            GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" \
+            git commit-tree "$tree" "${parent[@]}")
+          git push origin "$commit:refs/heads/directory"
+          echo "published $commit from $GITHUB_SHA"

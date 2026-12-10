@@ -1,0 +1,11 @@
+{
+  "lead": "Tower",
+  "domain": "git-tower.com",
+  "verdict": "held:cli-only-opens-views",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: bundled CLI: gittower.",
+  "evidence": ["https://www.git-tower.com/blog/tower-mac-18"],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No measure.",
+  "date": "2026-12-09"
+}

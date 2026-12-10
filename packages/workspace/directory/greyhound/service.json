@@ -1,0 +1,19 @@
+{
+  "slug": "greyhound",
+  "name": "Greyhound",
+  "tagline": "Tickets, trips, and bookings.",
+  "benefit": "find your tickets and trip details",
+  "description": "Greyhound's intercity bus site: a person has their booked tickets and trip details, changeable through Manage My Booking. Reached on the web: the user signs in to greyhound.com in Instrument's browser.",
+  "domain": "greyhound.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.greyhound.com",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 42,
+  "examples": [
+    "When is my next trip?",
+    "What's my confirmation number?",
+    "What trips have I booked?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "Splice",
+  "domain": "splice.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://support.splice.com/en/articles/14442749-getting-started-with-the-splice-mcp-server-beta",
+    "https://splice.com/sounds"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS mcp.splice.com; DCR loopback 201. Beta; downloads need a paid plan.",
+  "date": "2026-12-09",
+  "slug": "splice",
+  "appStoreId": "1108532275"
+}

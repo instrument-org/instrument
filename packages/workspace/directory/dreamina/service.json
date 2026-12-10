@@ -1,0 +1,18 @@
+{
+  "slug": "dreamina",
+  "name": "Dreamina",
+  "tagline": "Images, videos, and credits.",
+  "benefit": "find your generated images and videos",
+  "description": "Dreamina is CapCut's AI image and video generator: a signed-in person has their generations, a canvas workspace, and their credits. Reached on the web: the user signs in to dreamina.capcut.com in Instrument's browser.",
+  "domain": "dreamina.capcut.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dreamina.capcut.com/ai-tool/home",
+  "category": "ai",
+  "tier": "listed",
+  "examples": [
+    "What images did I make this week?",
+    "Which videos have I generated lately?",
+    "How many credits do I have left?"
+  ]
+}

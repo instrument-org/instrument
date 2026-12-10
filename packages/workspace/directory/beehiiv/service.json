@@ -1,0 +1,32 @@
+{
+  "slug": "beehiiv",
+  "name": "beehiiv",
+  "tagline": "Newsletters and their readers.",
+  "benefit": "check your stats and draft posts",
+  "description": "Read stats, write posts, and manage subscribers and automations.",
+  "domain": "beehiiv.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Writing needs a paid plan."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "beehiiv MCP server",
+      "endpoint": "https://mcp.beehiiv.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "How did my last issue do?",
+    "Which of my issues got the most opens?",
+    "How many subscribers joined this week?"
+  ],
+  "home": "https://app.beehiiv.com"
+}

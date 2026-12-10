@@ -1,0 +1,16 @@
+{
+  "lead": "Ideogram",
+  "domain": "ideogram.ai",
+  "verdict": "added",
+  "slug": "ideogram",
+  "webSignIn": "https://ideogram.ai/login",
+  "webCanDo": "'Find your work under Library → Generations or Uploads, and your liked images under Favorites'; Library → Characters and collections.",
+  "evidence": [
+    "https://docs.ideogram.ai/",
+    "https://docs.ideogram.ai/help/frequently-asked-questions",
+    "https://ideogram.ai/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "ideogram.ai blocks curl (403); docs via search snippets. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

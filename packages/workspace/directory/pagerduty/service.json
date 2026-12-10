@@ -1,0 +1,36 @@
+{
+  "slug": "pagerduty",
+  "name": "PagerDuty",
+  "tagline": "Incidents, services, and on-call schedules.",
+  "benefit": "check incidents and see who is on call",
+  "description": "Incidents, services, and on-call schedules.",
+  "domain": "pagerduty.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "PagerDuty sign-in",
+      "note": "Signs in on PagerDuty's own site in Instrument's browser. PagerDuty's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "PagerDuty MCP server",
+      "endpoint": "https://mcp.pagerduty.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "PagerDuty doesn't know Instrument's client metadata document"
+      }
+    }
+  ],
+  "home": "https://www.pagerduty.com",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 174,
+  "examples": [
+    "Who’s on call right now?",
+    "What incidents fired overnight?",
+    "When is my next on-call shift?"
+  ],
+  "signIn": "https://app.pagerduty.com/"
+}

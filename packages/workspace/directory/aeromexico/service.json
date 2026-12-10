@@ -1,0 +1,19 @@
+{
+  "slug": "aeromexico",
+  "name": "Aeroméxico",
+  "tagline": "Trips, points, and check-in.",
+  "benefit": "check your trips and Aeromexico Rewards points",
+  "description": "Aeroméxico's account and Aeromexico Rewards: upcoming trips, seats and bags, check-in, and points balance. Reached on the web: the user signs in to aeromexico.com in Instrument's browser.",
+  "domain": "aeromexico.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://aeromexico.com/en-us",
+  "category": "travel",
+  "aliases": ["aeromexico rewards"],
+  "tier": "listed",
+  "examples": [
+    "When is my next flight?",
+    "How many points do I have?",
+    "What seat am I in?"
+  ]
+}

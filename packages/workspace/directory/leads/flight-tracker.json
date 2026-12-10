@@ -1,0 +1,14 @@
+{
+  "lead": "Flight Tracker +",
+  "domain": "impalastudios.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "533365777",
+  "webSignIn": null,
+  "webCanDo": "Nothing: the developer site has no account; any flight is trackable signed out on many sites.",
+  "evidence": [
+    "https://www.impalastudios.com/",
+    "https://apps.apple.com/us/app/id533365777"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

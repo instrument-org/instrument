@@ -1,0 +1,17 @@
+{
+  "lead": "SIXT rent, share, ride & plus",
+  "domain": "sixt.com",
+  "verdict": "added",
+  "slug": "sixt",
+  "appStoreId": "295079411",
+  "webSignIn": "https://www.sixt.com/",
+  "webCanDo": "Help-center My Bookings articles return the same 403 to curl and WebFetch",
+  "evidence": [
+    "https://www.sixt.com/help-center/sections/change-or-modify-a-booking/",
+    "https://www.sixt.com/help-center/articles/how-do-i-change-the-dates-times-or-location-of-my-sixt-booking/",
+    "https://www.sixt.com/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (403 'Access Blocked' (Cloudflare) on home and help center).",
+  "date": "2026-12-05"
+}

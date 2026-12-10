@@ -1,0 +1,17 @@
+{
+  "lead": "USA TODAY: US & Breaking News",
+  "domain": "usatoday.com",
+  "verdict": "added",
+  "slug": "usa-today",
+  "appStoreId": "504631398",
+  "webSignIn": "https://login.usatoday.com/USAT-GUP/authenticate/",
+  "webCanDo": "Once activated, you can check out the eNewspaper, a digital replica of the print edition; subscribers update payment and share digital access at account.usatoday.com.",
+  "evidence": [
+    "https://help.usatoday.com/",
+    "https://www.aol.com/manage-account-online-160543079.html",
+    "https://login.usatoday.com/USAT-GUP/authenticate/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Sign-in URL inferred from the USA TODAY Network pattern; site's own Sign In link at top right.",
+  "date": "2026-12-05"
+}

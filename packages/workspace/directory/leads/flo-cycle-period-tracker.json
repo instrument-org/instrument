@@ -1,0 +1,16 @@
+{
+  "lead": "Flo Cycle & Period Tracker",
+  "domain": "flo.health",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1038369065",
+  "webSignIn": "https://app.flo.health",
+  "webCanDo": "Buying and managing a Premium subscription only; tracking and cycle data are in the app.",
+  "evidence": [
+    "https://help.flo.health/hc/en-us/articles/360057837892-How-do-I-cancel-a-web-subscription",
+    "https://help.flo.health/hc/en-us/articles/4406832317076-How-do-I-activate-my-web-subscription-in-the-app",
+    "https://help.flo.health/hc/en-us/articles/360054973811-How-do-I-get-a-copy-of-my-data"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web is billing only, so phone-only. Also reproductive health data, which would sit under the wait-for-health rule even with a web version. Data copy (TXT or JSON) is on request. Flo syncs with Apple Health, which is a possible indirect way in on a Mac only if Health data were reachable there (it is not today).",
+  "date": "2026-12-05"
+}

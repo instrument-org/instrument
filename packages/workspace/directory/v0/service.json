@@ -1,0 +1,20 @@
+{
+  "slug": "v0",
+  "name": "v0",
+  "tagline": "Chats, projects, and credits.",
+  "benefit": "pick up your v0 chats and check your projects and credits",
+  "description": "Vercel's v0 builds apps and sites from a description: a signed-in person has their chats, the projects those chats build with their deployments and domains, and their credit balance and usage. Reached on the web: the user signs in to v0.app in Instrument's browser.",
+  "domain": "v0.app",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://v0.app",
+  "signIn": "https://v0.app/login",
+  "category": "developer",
+  "aliases": ["v0 by vercel", "v0.dev"],
+  "tier": "listed",
+  "examples": [
+    "What projects have I built in v0?",
+    "How many credits do I have left?",
+    "Which chat built my landing page?"
+  ]
+}

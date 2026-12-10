@@ -1,0 +1,20 @@
+{
+  "slug": "einstein-bros-bagels",
+  "name": "Einstein Bros. Bagels",
+  "tagline": "Orders, rewards, and offers.",
+  "benefit": "reorder and check your rewards",
+  "description": "Einstein Bros. Bagels online ordering and rewards account: past orders, rewards, and offers. Reached on the web: the user signs in to einsteinbros.com in Instrument's browser.",
+  "domain": "einsteinbros.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.einsteinbros.com",
+  "signIn": "https://orders.einsteinbros.com/myaccount?action=login",
+  "category": "food",
+  "aliases": ["einstein bagels"],
+  "tier": "listed",
+  "examples": [
+    "What did I order last time?",
+    "Which rewards can I use?",
+    "How many points do I have?"
+  ]
+}

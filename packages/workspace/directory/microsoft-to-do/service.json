@@ -1,0 +1,20 @@
+{
+  "slug": "microsoft-to-do",
+  "name": "Microsoft To Do",
+  "tagline": "Tasks, lists, and My Day.",
+  "benefit": "check your tasks and lists",
+  "description": "Microsoft To Do: a signed-in person has their task lists, My Day, planned and flagged tasks, and lists shared with them. Reached on the web: the user signs in to to-do.office.com in Instrument's browser.",
+  "domain": "to-do.office.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://to-do.office.com/tasks/",
+  "family": "microsoft",
+  "category": "tasks",
+  "aliases": ["to do", "microsoft todo"],
+  "tier": "listed",
+  "examples": [
+    "What's on my list for today?",
+    "Which tasks are overdue?",
+    "What's in my groceries list?"
+  ]
+}

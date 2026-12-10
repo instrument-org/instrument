@@ -1,0 +1,13 @@
+{
+  "lead": "Wanderlog - Travel Planner",
+  "domain": "wanderlog.com",
+  "verdict": "added",
+  "slug": "wanderlog",
+  "appStoreId": "1476732439",
+  "webSignIn": "https://wanderlog.com/login",
+  "webCanDo": "Plan trips and itineraries, see saved places and trip plans in the web app.",
+  "evidence": ["https://wanderlog.com/login"],
+  "evidenceKind": "fetched",
+  "note": "Login page fetched (title 'Log in to Wanderlog'); trip planning on web from general product knowledge, no help page fetched (search budget ran out).",
+  "date": "2026-12-05"
+}

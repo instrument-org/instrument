@@ -1,0 +1,34 @@
+{
+  "slug": "raindrop",
+  "name": "Raindrop.io",
+  "tagline": "Bookmarks in collections.",
+  "benefit": "find, add and organize your bookmarks",
+  "description": "Find, add and organize bookmarks, collections, tags and highlights.",
+  "domain": "raindrop.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. The free plan is limited."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Raindrop.io MCP server",
+      "endpoint": "https://api.raindrop.io/rest/v2/ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["io.raindrop.mac", "io.raindrop.macapp"],
+  "category": "files",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What did I bookmark this week?",
+    "Find bookmarks I saved last month",
+    "Which collections have the most bookmarks?"
+  ],
+  "home": "https://app.raindrop.io",
+  "docsUrl": "https://help.raindrop.io/integrations/mcp"
+}

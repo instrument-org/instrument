@@ -1,0 +1,33 @@
+{
+  "slug": "trello",
+  "name": "Trello",
+  "tagline": "Boards, lists, and cards.",
+  "benefit": "look up your boards and update cards",
+  "examples": [
+    "What’s due this week?",
+    "What changed on my boards since yesterday?"
+  ],
+  "description": "Atlassian's boards for tracking work. Its MCP server signs in with an Atlassian account and registers a client on the spot.",
+  "domain": "trello.com",
+  "home": "https://trello.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Trello MCP server",
+      "endpoint": "https://mcp.trello.com/v1",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.atlassian.trello"],
+  "category": "tasks",
+  "family": "atlassian",
+  "tier": "featured",
+  "rank": 17
+}

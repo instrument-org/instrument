@@ -1,0 +1,13 @@
+{
+  "lead": "Uphold: Trade crypto & stocks",
+  "domain": null,
+  "verdict": "added",
+  "slug": "uphold",
+  "appStoreId": "1101145849",
+  "webSignIn": "https://wallet.uphold.com/login",
+  "webCanDo": "Browser wallet: balances, portfolio, trading crypto, stocks and metals, transaction history.",
+  "evidence": ["https://uphold.com/"],
+  "evidenceKind": "fetched",
+  "note": "uphold.com's Log in link goes to wallet.uphold.com/login; features from that page and search snippets (search results were mostly phishing pages, ignored). Crypto listed under the money rule.",
+  "date": "2026-12-05"
+}

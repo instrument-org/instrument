@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "ahrefs.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "81150fe49d8c1d87ded40bd74f974eb7caabfdfbf81e2de5050080ac9299d3d9",
+    "ink": {
+      "height": 0.875,
+      "light": 1,
+      "solidity": 0.73,
+      "width": 0.75,
+      "x": 0.125,
+      "y": 0.063
+    }
+  }
+}

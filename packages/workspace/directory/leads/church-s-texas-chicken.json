@@ -1,0 +1,16 @@
+{
+  "lead": "Church's Texas Chicken®",
+  "domain": "churchs.com",
+  "verdict": "added",
+  "slug": "churchs-texas-chicken",
+  "appStoreId": "653653356",
+  "webSignIn": "https://www.churchs.com/sign-in",
+  "webCanDo": "\"You can redeem points for almost anything on our menu through the Church's app and churchs.com\" (FAQ is JS-rendered; text read from the site's own public CMS that feeds /faqs)",
+  "evidence": [
+    "https://www.churchs.com/sign-in",
+    "https://www.churchs.com/rewards",
+    "https://www.churchs.com/faqs"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,13 @@
+{
+  "lead": "Boo Dating App: Date & Friends",
+  "domain": "boo.world",
+  "verdict": "added",
+  "slug": "boo",
+  "appStoreId": "1498407272",
+  "webSignIn": "https://boo.world/",
+  "webCanDo": "Boo on the web: match, messages, profile and verification, Spotlight, Boo Infinity subscription.",
+  "evidence": ["https://boo.world/faq"],
+  "evidenceKind": "fetched",
+  "note": "FAQ: 'You can also use Boo on the web via any browser'; verification and subscribing work on the web. Login is an email magic link (phone-number login retired). SIGN IN is a button on boo.world, no separate login URL found.",
+  "date": "2026-12-05"
+}

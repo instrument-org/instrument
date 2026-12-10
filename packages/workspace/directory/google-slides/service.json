@@ -1,0 +1,48 @@
+{
+  "slug": "google-slides",
+  "name": "Google Slides",
+  "tagline": "Presentations, slides, and speaker notes.",
+  "benefit": "find your presentations and edit slides",
+  "examples": ["Summarize my latest deck", "Which decks did I edit this week?"],
+  "description": "Google's presentations. Reached through the Google Slides API after you sign in with Google once Instrument's Google client clears review; until then the web app.",
+  "apiGuide": {
+    "endpoints": "- Finding a deck by name or date is Drive's, not this API's: through the Google Drive app (`GET /files` with `q=mimeType = 'application/vnd.google-apps.presentation'`) when it is set up, or from the link the user gives (`docs.google.com/presentation/d/<id>/edit`: the part after `/d/` is the ID). Drive's `export` is also the cheapest way to read one whole, as text.\n- `GET /presentations/{id}`: `title` and `slides[]`, each with its `objectId` and `pageElements[]`. A shape's text is its `shape.text.textElements[].textRun.content`, and `shape.placeholder.type` says which it is (`TITLE`, `CENTERED_TITLE`, `SUBTITLE`, `BODY`). Speaker notes are the shape whose ID is the slide's `slideProperties.notesPage.notesProperties.speakerNotesObjectId`, inside `slideProperties.notesPage.pageElements`. Trim it with `--param 'fields=title,slides(objectId,pageElements(objectId,shape(placeholder/type,text/textElements/textRun/content)))'`.\n- `GET /presentations/{id}/pages/{pageObjectId}`: one slide.\n- `POST /presentations` with `{\"title\": \"...\"}`: a new deck in the top of My Drive with one title slide. It answers the whole deck, thousands of lines with its layouts and masters; `--param 'fields=presentationId'` answers the ID alone, and `--param 'fields=presentationId,slides(objectId,pageElements(objectId,shape/placeholder/type))'` adds the title slide's placeholders, whose `objectId`s take its text. It opens at `https://docs.google.com/presentation/d/<presentationId>/edit`.\n- `POST /presentations/{id}:batchUpdate` with `{\"requests\": [...]}`: edits, applied in order, all or none.\n- A slide: `{\"createSlide\": {\"objectId\": \"slide_2\", \"insertionIndex\": 1, \"slideLayoutReference\": {\"predefinedLayout\": \"TITLE_AND_BODY\"}, \"placeholderIdMappings\": [{\"layoutPlaceholder\": {\"type\": \"TITLE\", \"index\": 0}, \"objectId\": \"slide_2_title\"}, {\"layoutPlaceholder\": {\"type\": \"BODY\", \"index\": 0}, \"objectId\": \"slide_2_body\"}]}}`. Layouts: `TITLE`, `TITLE_AND_BODY`, `TITLE_AND_TWO_COLUMNS`, `TITLE_ONLY`, `SECTION_HEADER`, `MAIN_POINT`, `BIG_NUMBER`, `BLANK`.\n- Text into a placeholder, in the same batch: `{\"insertText\": {\"objectId\": \"slide_2_body\", \"text\": \"First point\\nSecond point\"}}`; each line of a body is a bullet.\n- `{\"replaceAllText\": {\"containsText\": {\"text\": \"{{name}}\", \"matchCase\": true}, \"replaceText\": \"...\"}}` across the deck; `{\"deleteObject\": {\"objectId\": \"...\"}}` removes a slide or shape; `{\"deleteText\": {\"objectId\": \"...\", \"textRange\": {\"type\": \"ALL\"}}}` empties a shape before new text.",
+    "conventions": "- Query options go in `--param`: `--param 'fields=...'`. Ask for only the fields you need; a whole deck is large.\n- Object IDs you choose are 5 to 50 letters, digits, `_`, `-` or `:`, starting with a letter, digit or `_`, and unique in the deck; choosing them lets one batch make a slide and fill it.\n- Errors answer `{\"error\": {\"code\", \"message\", \"status\"}}`. 400 `INVALID_ARGUMENT` names the request in the batch that failed, often an object ID already taken or one that does not exist. 403 means the account can view but not edit the deck; 429 `RESOURCE_EXHAUSTED` means wait a few seconds and retry once.\n- Changing a deck the user did not ask you to change is their word, not yours: ask first.",
+    "test": "/presentations/1EAYk18WDjIG-zp_0vLm3CsfQh_i8eXc67Jo2O9C6Vuc"
+  },
+  "domain": "slides.google.com",
+  "home": "https://docs.google.com/presentation/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Google sign-in",
+      "note": "Needs Instrument's own sign-in client, which is in review with the vendor; until then the user signs in on the web."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Google Slides API",
+      "endpoint": "https://slides.googleapis.com/v1",
+      "auth": "oauth-client",
+      "tokenExchange": "api",
+      "scope": "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/presentations",
+      "authorizationParams": {
+        "access_type": "offline",
+        "prompt": "consent"
+      },
+      "authorizationEndpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+      "approval": {
+        "why": "Instrument's Google client is not verified by Google yet"
+      }
+    }
+  ],
+  "category": "notes",
+  "family": "google",
+  "tier": "featured",
+  "rank": 19,
+  "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://docs.google.com/presentation/",
+  "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://docs.google.com/presentation/",
+  "accountHome": "https://docs.google.com/presentation/?authuser={account}",
+  "accountHomeTakes": "email"
+}

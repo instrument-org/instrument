@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "buildkite-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "2ea0c177aa93bb6878c0f0eac9b3299b3afcbdba1d5dec58b411f1bb49aefee4",
+    "ink": {
+      "height": 0.656,
+      "light": 1,
+      "solidity": 0.602,
+      "width": 1,
+      "x": 0,
+      "y": 0.172
+    }
+  }
+}

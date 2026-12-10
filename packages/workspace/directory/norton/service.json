@@ -1,0 +1,19 @@
+{
+  "slug": "norton",
+  "name": "Norton",
+  "tagline": "Identity alerts, devices, and subscriptions.",
+  "benefit": "review LifeLock alerts and your subscriptions",
+  "description": "Norton and LifeLock on one account: a signed-in person has LifeLock identity alerts to confirm or dispute, financial monitoring, Norton 360 devices, and subscriptions. Reached on the web: the user signs in to norton.com in Instrument's browser.",
+  "domain": "norton.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.norton.com",
+  "category": "life",
+  "aliases": ["lifelock", "norton lifelock", "norton 360"],
+  "tier": "listed",
+  "examples": [
+    "Do I have any new LifeLock alerts?",
+    "When does my Norton subscription renew?",
+    "Which devices are protected?"
+  ]
+}

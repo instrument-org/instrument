@@ -1,0 +1,20 @@
+{
+  "slug": "perplexity",
+  "name": "Perplexity",
+  "tagline": "Searches and Spaces.",
+  "benefit": "search your past chats and ask questions",
+  "examples": [
+    "What have I searched Perplexity for most?",
+    "Back up my Perplexity library"
+  ],
+  "description": "Work in your Perplexity account on Perplexity's site: find and read past searches, and work in your Spaces.",
+  "domain": "perplexity.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "macBundleIds": ["ai.perplexity.macv3"],
+  "home": "https://www.perplexity.ai",
+  "category": "ai",
+  "aliases": ["pplx"],
+  "tier": "listed",
+  "rank": 12
+}

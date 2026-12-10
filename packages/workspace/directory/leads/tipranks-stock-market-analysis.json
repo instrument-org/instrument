@@ -1,0 +1,17 @@
+{
+  "lead": "TipRanks Stock Market Analysis",
+  "domain": "tipranks.com",
+  "verdict": "added",
+  "slug": "tipranks",
+  "appStoreId": "1237516490",
+  "webSignIn": "https://www.tipranks.com/sign-in",
+  "webCanDo": "With the TipRanks Smart Portfolio you can view all recent activity of favorite stocks; logged-in users can reach the My Account page; Ultimate members can create several portfolios.",
+  "evidence": [
+    "https://www.tipranks.com/glossary/f/faq",
+    "https://www.tipranks.com/news/labs/tipranks-ups-your-smart-portfolio-experience-with-two-new-features",
+    "https://www.tipranks.com/sign-in"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Home page fetch showed no login link in the static content; sign-in URL not confirmed. Coordinator curl check of sign-in URL: Cloudflare challenge (403) to curl; page exists. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

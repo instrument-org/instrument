@@ -1,0 +1,13 @@
+{
+  "lead": "Fable: Track & Discuss Books",
+  "domain": "fable.co",
+  "verdict": "added",
+  "slug": "fable",
+  "appStoreId": "1488170618",
+  "webSignIn": "https://fable.co/signin",
+  "webCanDo": "Book clubs, library and lists pages on the web with a sign-in.",
+  "evidence": ["https://fable.co/library", "https://fable.co/signin"],
+  "evidenceKind": "fetched",
+  "note": "Weak: home page pushes the app; web has Clubs, Books, Library pages and a Log in link to /signin. Not confirmed that reading goals/tracking work on web.",
+  "date": "2026-12-05"
+}

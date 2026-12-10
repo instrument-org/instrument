@@ -1,0 +1,20 @@
+{
+  "slug": "regal",
+  "name": "Regal",
+  "tagline": "Tickets, Crown Club, and rewards.",
+  "benefit": "buy tickets and check your Crown Club credits",
+  "description": "Regal Cinemas tickets and Regal Crown Club account: showtimes and tickets, credits, and rewards. Reached on the web: the user signs in to regmovies.com in Instrument's browser.",
+  "domain": "regmovies.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.regmovies.com",
+  "signIn": "https://www.regmovies.com/login",
+  "category": "entertainment",
+  "aliases": ["regal cinemas"],
+  "tier": "listed",
+  "examples": [
+    "How many Crown Club credits do I have?",
+    "Which rewards can I redeem?",
+    "What's playing near me tonight?"
+  ]
+}

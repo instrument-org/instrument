@@ -1,0 +1,20 @@
+{
+  "slug": "google-play-books",
+  "name": "Google Play Books",
+  "tagline": "Books, audiobooks, and purchases.",
+  "benefit": "find books and audiobooks in your library",
+  "description": "Google Play Books: a signed-in person has the ebooks and audiobooks they bought or uploaded, and reads or listens in the browser. Reached on the web: the user signs in to play.google.com in Instrument's browser.",
+  "domain": "play.google.com",
+  "interfaces": [],
+  "home": "https://play.google.com/books",
+  "homePathOnly": true,
+  "category": "entertainment",
+  "aliases": ["play books"],
+  "family": "google",
+  "tier": "listed",
+  "examples": [
+    "Which books are in my library?",
+    "What audiobooks have I bought?",
+    "Which book was I reading last?"
+  ]
+}

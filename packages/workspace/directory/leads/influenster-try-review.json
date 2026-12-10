@@ -1,0 +1,12 @@
+{
+  "lead": "Influenster: Try & Review",
+  "domain": "influenster.com",
+  "verdict": "held:unverified",
+  "appStoreId": "917701230",
+  "webSignIn": null,
+  "webCanDo": "Unknown whether reviews and product campaigns are usable signed in on the web today.",
+  "evidence": ["https://apps.apple.com/us/app/id917701230"],
+  "evidenceKind": "indirect",
+  "note": "influenster.com behind Cloudflare challenge; search budget exhausted. Lower value even if the web works.",
+  "date": "2026-12-05"
+}

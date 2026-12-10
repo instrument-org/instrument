@@ -1,0 +1,31 @@
+{
+  "slug": "shortcut",
+  "name": "Shortcut",
+  "tagline": "Stories, epics, and iterations.",
+  "benefit": "create stories and check your iterations",
+  "description": "Shortcut's MCP server creates and updates stories, reads the epics and iterations holding them, and searches across the lot.",
+  "domain": "shortcut.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Shortcut MCP server",
+      "endpoint": "https://mcp.shortcut.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.shortcut.com",
+  "category": "tasks",
+  "tier": "listed",
+  "rank": 791,
+  "examples": [
+    "What stories are assigned to me?",
+    "What changed in my stories since yesterday?"
+  ]
+}

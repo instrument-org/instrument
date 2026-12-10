@@ -1,0 +1,19 @@
+{
+  "slug": "little-caesars",
+  "name": "Little Caesars",
+  "tagline": "Orders, rewards, and favorites.",
+  "benefit": "reorder your usual and check your rewards",
+  "description": "Little Caesars has your online orders, Little Caesars Rewards, and saved favorites.",
+  "domain": "littlecaesars.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://littlecaesars.com/en-us/",
+  "category": "food",
+  "aliases": ["little caesars pizza"],
+  "tier": "listed",
+  "rank": 33,
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "plugshare",
+  "name": "PlugShare",
+  "tagline": "Chargers, check-ins, and vehicles.",
+  "benefit": "find chargers that fit your car and see your check-ins",
+  "description": "PlugShare's EV charging map with a signed-in account: saved vehicles that filter the map to compatible plugs, check-ins at stations, and an activity feed. Reached on the web: the user signs in to plugshare.com in Instrument's browser.",
+  "domain": "plugshare.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.plugshare.com",
+  "category": "cars",
+  "tier": "listed",
+  "examples": [
+    "Which vehicles are on my account?",
+    "Where did I check in to charge last?",
+    "Which chargers near me fit my car?"
+  ]
+}

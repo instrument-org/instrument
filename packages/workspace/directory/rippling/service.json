@@ -1,0 +1,19 @@
+{
+  "slug": "rippling",
+  "name": "Rippling",
+  "tagline": "Pay stubs, time off, and benefits.",
+  "benefit": "look up your pay stubs and time off",
+  "description": "Rippling's workforce platform: a signed-in employee has pay stubs, time off, benefits, and company directory. Reached on the web: the user signs in to rippling.com in Instrument's browser.",
+  "domain": "rippling.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.rippling.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 89,
+  "examples": [
+    "What was my last paycheck?",
+    "How much time off do I have?",
+    "Which benefits am I enrolled in?"
+  ]
+}

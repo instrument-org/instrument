@@ -1,0 +1,12 @@
+{
+  "lead": "Airclub - Flight Deals",
+  "domain": "joinairclub.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "6740247064",
+  "webSignIn": null,
+  "webCanDo": "Nothing: deals and account live in the app; the site is a marketing page.",
+  "evidence": ["https://www.joinairclub.com/", "https://airclub.co/"],
+  "evidenceKind": "fetched",
+  "note": "Both sites are download pages with no login.",
+  "date": "2026-12-05"
+}

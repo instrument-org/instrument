@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.icloud.com/system/icloud.com/2642Build23/favicons/default-favicon-dark-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "b401f6b4d89371438867be5cdf96aadee4625c35dcafd1125380a43dfc96304f",
+    "ink": {
+      "height": 1,
+      "light": 0.32,
+      "solidity": 0.946,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

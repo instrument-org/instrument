@@ -1,0 +1,18 @@
+{
+  "slug": "hailuo-ai",
+  "name": "Hailuo AI",
+  "tagline": "Videos and creations.",
+  "benefit": "find videos you've generated",
+  "description": "MiniMax's Hailuo AI makes video from text and images: a signed-in person has their creations and assets and their subscription. Reached on the web: the user signs in to hailuoai.video in Instrument's browser.",
+  "domain": "hailuoai.video",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://hailuoai.video/mine",
+  "category": "design",
+  "aliases": ["hailuo", "minimax"],
+  "tier": "listed",
+  "examples": [
+    "What videos did I make in Hailuo this week?",
+    "Find the clip I generated from my photo."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "Lemonade Insurance",
+  "domain": "lemonade.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1055653645",
+  "webSignIn": "https://www.lemonade.com/login",
+  "webCanDo": "Buy a policy and (renters) cancel; managing policies and filing claims require the app.",
+  "evidence": ["https://www.lemonade.com/faq"],
+  "evidenceKind": "fetched",
+  "note": "FAQ: 'Customers are required to download the app in order to manage their policy, get help from our team, and file claims.' A login redirects to me.lemonade.com, but the FAQ sends policy work to the app.",
+  "date": "2026-12-05"
+}

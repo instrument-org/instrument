@@ -1,0 +1,33 @@
+{
+  "slug": "workos",
+  "name": "WorkOS",
+  "tagline": "Enterprise auth: organizations, directories, and SSO.",
+  "benefit": "check your organizations and SSO setup",
+  "description": "WorkOS's MCP server reads and manages the organizations, directory connections, and SSO setups an app authenticates against.",
+  "domain": "workos.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "WorkOS MCP server",
+      "endpoint": "https://mcp.workos.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.workos.com",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 415,
+  "registryName": "com.workos/mcp",
+  "examples": [
+    "Which organizations have SSO set up?",
+    "Are any directory syncs failing?",
+    "How many organizations do I have?"
+  ]
+}

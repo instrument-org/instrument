@@ -1,0 +1,19 @@
+{
+  "slug": "fishbrain",
+  "name": "Fishbrain",
+  "tagline": "Catches, waypoints, and maps.",
+  "benefit": "find your catches and saved fishing spots",
+  "description": "Fishbrain's fishing app: a signed-in person has their logged catches, waypoints, and fishing maps with catches nearby and regulations, plus Pro layers. Reached on the web: the user signs in to fishbrain.com in Instrument's browser.",
+  "domain": "fishbrain.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://fishbrain.com/explore",
+  "signIn": "https://fishbrain.com/?flow=login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What have I caught this year?",
+    "What waypoints have I saved?",
+    "What's biting near my spots?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "komoot",
+  "domain": "komoot.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.komoot.com/signin",
+    "https://support.komoot.com/hc/en-us/articles/4402857453722-Planning-Tours-on-the-website",
+    "https://support.komoot.com/hc/en-us/articles/10269316327578-Collections"
+  ],
+  "evidenceKind": "fetched",
+  "note": "komoot.com/signin returns 200 with the real page; profile sections and the web planner from its help center (blocks curl) read through search.",
+  "date": "2026-12-09",
+  "slug": "komoot",
+  "appStoreId": "447374873"
+}

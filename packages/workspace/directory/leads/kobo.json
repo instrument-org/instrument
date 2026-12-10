@@ -1,0 +1,18 @@
+{
+  "lead": "Kobo",
+  "domain": "kobo.com",
+  "verdict": "added",
+  "appStoreId": "301259483",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": [
+    "https://www.kobo.com/us/en/account/signin",
+    "https://help.kobo.com/hc/en-us",
+    "https://help.kobo.com/hc/en-us/articles/360017593374-View-items-in-your-Wishlist-on-Kobo-com",
+    "https://help.kobo.com/hc/en-us/articles/360018811754-Add-Kobo-Plus-titles-from-kobo-com"
+  ],
+  "evidenceKind": "fetched",
+  "note": "kobo.com answers curl with a 'Challenged' page (403) and headless Chrome with an error page; My Books, Wishlist and My Subscriptions from help.kobo.com.",
+  "date": "2026-12-09",
+  "slug": "kobo"
+}

@@ -1,0 +1,18 @@
+{
+  "lead": "MEGA: Encrypted Cloud Storage",
+  "domain": "mega.nz",
+  "verdict": "added",
+  "slug": "mega",
+  "appStoreId": "706857885",
+  "webSignIn": "https://mega.nz/login",
+  "webCanDo": "You can play videos and music, and preview images, directly in your web browser with MEGA.",
+  "evidence": [
+    "https://en.wikipedia.org/wiki/Mega_(service)",
+    "https://techshali.com/mega-cloud-log-in/",
+    "https://mega.nz/login",
+    "https://help.mega.io/files-folders/view-move/stream-view-in-web"
+  ],
+  "evidenceKind": "fetched",
+  "note": "App Store seller domain is mega.io (marketing); the signed-in web client is mega.nz.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "roadtrippers",
+  "name": "Roadtrippers",
+  "tagline": "Trips, stops, and routes.",
+  "benefit": "look over your planned road trips and stops",
+  "description": "Roadtrippers is a road trip planner: a signed-in traveler has their saved trips with stops and routes, and their plan. Reached on the web: the user signs in to maps.roadtrippers.com in Instrument's browser.",
+  "domain": "roadtrippers.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://maps.roadtrippers.com",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "Which stops are on my next trip?",
+    "How long is my planned route?",
+    "Which trips have I saved?"
+  ]
+}

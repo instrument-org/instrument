@@ -1,0 +1,49 @@
+{
+  "slug": "slack",
+  "name": "Slack",
+  "tagline": "Read, search, and send messages where your team already works.",
+  "benefit": "search messages, summarize threads and reply",
+  "examples": [
+    "What did I miss today?",
+    "Summarize the threads where I was mentioned",
+    "What’s waiting on a reply from me?"
+  ],
+  "description": "Slack's hosted MCP server covers messaging, search, and canvases. The underlying Web API is one of the most battle-tested REST surfaces anywhere — token-based, method-oriented, and fully documented.",
+  "domain": "slack.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "The MCP server and all Slack apps authenticate through OAuth with granular scopes."
+    },
+    {
+      "type": "token",
+      "label": "Bot / user token",
+      "note": "Issued after app install; sent as a bearer header to the Web API."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Slack MCP",
+      "endpoint": "https://mcp.slack.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Slack takes only apps in its Marketplace, and Instrument's is not listed there yet"
+      }
+    },
+    {
+      "format": "openapi",
+      "name": "Slack Web API",
+      "endpoint": "https://slack.com/api",
+      "auth": "token"
+    }
+  ],
+  "macBundleIds": ["com.tinyspeck.slackmacgap"],
+  "docsUrl": "https://docs.slack.dev",
+  "home": "https://app.slack.com",
+  "category": "mail",
+  "tier": "featured",
+  "rank": 3,
+  "signIn": "https://slack.com/signin"
+}

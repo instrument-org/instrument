@@ -1,0 +1,19 @@
+{
+  "slug": "google-maps",
+  "name": "Google Maps",
+  "tagline": "Saved places, lists, and directions.",
+  "benefit": "find your saved places and lists",
+  "description": "Google Maps has the places you’ve saved, your lists, and the places you’ve searched for in your Google account.",
+  "domain": "maps.google.com",
+  "interfaces": [],
+  "home": "https://www.google.com/maps",
+  "homePathOnly": true,
+  "category": "travel",
+  "family": "google",
+  "tier": "listed",
+  "rank": 10,
+  "examples": [
+    "Which restaurants are on my Want to go list?",
+    "Find the coffee shop I saved last month."
+  ]
+}

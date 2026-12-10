@@ -1,0 +1,16 @@
+{
+  "lead": "B1G+: Watch College Sports",
+  "domain": "bigtenplus.com",
+  "verdict": "added",
+  "slug": "b1g-plus",
+  "appStoreId": "474679690",
+  "webSignIn": "https://www.bigtenplus.com/en-int/sign-in",
+  "webCanDo": "Web browsers (PC/Mac): Visit bigtenplus.com (Chrome, Firefox, Edge, Safari); you may log in with the same credentials on multiple devices.",
+  "evidence": [
+    "https://support.bigtenplus.com/hc/en-us/articles/4404943756178-Where-do-I-watch-B1G",
+    "https://support.bigtenplus.com/hc/en-us/articles/15707398869788-How-do-I-login-with-my-B1G-Account",
+    "https://www.bigtenplus.com/en-int/sign-in"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

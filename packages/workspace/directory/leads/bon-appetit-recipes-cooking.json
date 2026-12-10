@@ -1,0 +1,15 @@
+{
+  "lead": "Bon Appétit: Recipes & Cooking",
+  "domain": "bonappetit.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "312101965",
+  "webSignIn": "https://www.bonappetit.com/account/sign-in",
+  "webCanDo": "Condé Nast account; subscriber reads recipes past the paywall, saved recipes not confirmed on the web.",
+  "evidence": [
+    "https://loginslink.com/bonappetit-login",
+    "https://en.wikipedia.org/wiki/Bon_App%C3%A9tit"
+  ],
+  "evidenceKind": "indirect",
+  "note": "App Store id 312101965 is actually the Epicurious/Bon Appétit app. Sign-in URL only from a third-party aggregator; no official page on what a signed-in reader has beyond paywall access.",
+  "date": "2026-12-05"
+}

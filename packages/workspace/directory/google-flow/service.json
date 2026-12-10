@@ -1,0 +1,19 @@
+{
+  "slug": "google-flow",
+  "name": "Google Flow",
+  "tagline": "AI video projects and generated clips.",
+  "benefit": "find the clips and projects you’ve made",
+  "description": "Google Flow has the video projects and generated clips saved to your Google account.",
+  "domain": "flow.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://flow.google.com/",
+  "category": "design",
+  "family": "google",
+  "tier": "listed",
+  "rank": 37,
+  "examples": [
+    "Which clips did I make this week?",
+    "Find the latest clip in my current project."
+  ]
+}

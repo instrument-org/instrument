@@ -1,0 +1,12 @@
+{
+  "lead": "Forum, a Facebook app",
+  "domain": "facebook.com",
+  "verdict": "covered-by:facebook",
+  "appStoreId": "6758308862",
+  "webSignIn": "https://www.facebook.com/login",
+  "webCanDo": "Forum is a dedicated app for Facebook Groups (launched in Indonesia, Nov 2026); the groups themselves are on facebook.com.",
+  "evidence": ["https://about.fb.com/news/"],
+  "evidenceKind": "fetched",
+  "note": "No separate web product found.",
+  "date": "2026-12-05"
+}

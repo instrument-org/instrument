@@ -1,0 +1,11 @@
+{
+  "lead": "Streaks",
+  "domain": "streaks.app",
+  "verdict": "held:mcp-not-verified",
+  "webSignIn": null,
+  "webCanDo": "No web app. Streaks for Mac serves a read-only MCP server (tasks, history, notes, stats) while it is open, at a Server Address and with a bearer Access Token shown in Settings › MCP Server.",
+  "evidence": ["https://streaks.app/guides/use-streaks-with-ai-assistants/"],
+  "evidenceKind": "fetched",
+  "note": "Approved for adding on 2026-12-09 but left out: the address's port can change (Use a Different Port), every request needs the token, and the directory's app way asks for a key only for a program inside an app, not for a server an app serves. Streaks is not installed here. App Store 27,360 ratings.",
+  "date": "2026-12-09"
+}

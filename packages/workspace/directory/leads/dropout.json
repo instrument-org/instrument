@@ -1,0 +1,16 @@
+{
+  "lead": "Dropout",
+  "domain": "dropout.tv",
+  "verdict": "added",
+  "slug": "dropout",
+  "appStoreId": "1380833056",
+  "webSignIn": "https://watch.dropout.tv/login",
+  "webCanDo": "Stream Dropout content with zero ads; Access to the complete Dropout show library. (watch.dropout.tv/help/watching/watching-on-a-computer exists but its body renders by script)",
+  "evidence": [
+    "https://watch.dropout.tv/login",
+    "https://watch.dropout.tv/help/watching/watching-on-a-computer",
+    "https://www.dropout.tv/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

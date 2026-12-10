@@ -1,0 +1,16 @@
+{
+  "lead": "Photoroom",
+  "domain": "photoroom.com",
+  "verdict": "added",
+  "slug": "photoroom",
+  "appStoreId": "1455009060",
+  "webSignIn": "https://app.photoroom.com/login",
+  "webCanDo": "Designs and uploads in Spaces, creations from the phone app, batches, downloads, plan.",
+  "evidence": [
+    "https://help.photoroom.com/en/articles/5391506-what-can-i-do-using-photoroom-web",
+    "https://help.photoroom.com/en/articles/5366893-sign-in-to-the-photoroom-web-app"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Marketing now leads with e-commerce sellers; consumer use is still large (App Store Photo & Video #23).",
+  "date": "2026-12-05"
+}

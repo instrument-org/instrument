@@ -1,0 +1,15 @@
+{
+  "lead": "GoodNovel - Booktok, Stories",
+  "domain": "goodnovel.com",
+  "verdict": "excluded:mature-or-get-paid",
+  "appStoreId": "1503128132",
+  "webSignIn": "https://www.goodnovel.com/login",
+  "webCanDo": "Read serialized novels in the browser; library syncs with the app.",
+  "evidence": [
+    "https://www.goodnovel.com/login",
+    "https://www.goodnovel.com/tag/web-novel-login-novel-stories"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web sign-in and library are real. Rated 17+ on the App Store; the catalog is largely explicit romance (werewolf, billionaire). Needs a ruling under the adult-or-mature rule; add if that rule is read narrowly.",
+  "date": "2026-12-05"
+}

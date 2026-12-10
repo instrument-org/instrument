@@ -1,0 +1,33 @@
+{
+  "slug": "cloudinary",
+  "name": "Cloudinary",
+  "tagline": "Upload, transform, and manage images and video.",
+  "benefit": "find your media and upload new files",
+  "description": "The Cloudinary MCP servers enable you to upload, manage, transform, and analyze your media assets.",
+  "domain": "cloudinary.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Cloudinary MCP server",
+      "endpoint": "https://asset-management.mcp.cloudinary.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://console.cloudinary.com",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 247,
+  "registryName": "io.github.cloudinary/asset-management-mcp",
+  "examples": [
+    "What did I upload most recently?",
+    "Which files take up the most space?",
+    "How much storage am I using?"
+  ]
+}

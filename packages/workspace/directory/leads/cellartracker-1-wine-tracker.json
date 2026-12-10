@@ -1,0 +1,16 @@
+{
+  "lead": "CellarTracker: #1 Wine Tracker",
+  "domain": "cellartracker.com",
+  "verdict": "added",
+  "slug": "cellartracker",
+  "appStoreId": "6446102275",
+  "webSignIn": "https://www.cellartracker.com/password.asp",
+  "webCanDo": "Interface Overview for Desktop Web: the personal sections (My Wish List, My Tasting Notes, My Cellar) are at the upper right once logged in.",
+  "evidence": [
+    "https://support.cellartracker.com/article/51-interface-overview",
+    "https://www.cellartracker.com/password.asp"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Site returns 403 to fetches; support article via search. Recheck: sign-in page behind a bot check (202 AWS WAF challenge page (gokuProps script), no form visible).",
+  "date": "2026-12-05"
+}

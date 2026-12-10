@@ -1,0 +1,17 @@
+{
+  "lead": "ViX: TV, Sports and News",
+  "domain": "vix.com",
+  "verdict": "added",
+  "slug": "vix",
+  "appStoreId": "1531467766",
+  "webSignIn": "https://vix.com/",
+  "webCanDo": "PC Browser: open ViX on your web browser, select the profile icon, choose 'Iniciar sesion' and enter your email (magic link or password).",
+  "evidence": [
+    "https://ayuda.vix.com/hc/en-us/articles/28117233570061-How-can-I-log-in-to-my-ViX-account",
+    "https://thestreamable.com/video-streaming/vix/devices/windows",
+    "https://vix.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Sign-in is from the profile icon on the home page.",
+  "date": "2026-12-05"
+}

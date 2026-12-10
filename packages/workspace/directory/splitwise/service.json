@@ -1,0 +1,19 @@
+{
+  "slug": "splitwise",
+  "name": "Splitwise",
+  "tagline": "Shared expenses and balances.",
+  "benefit": "see who owes what",
+  "description": "Splitwise has your groups, shared expenses, and what each friend owes or is owed.",
+  "domain": "splitwise.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.splitwise.com/",
+  "signIn": "https://secure.splitwise.com/login",
+  "category": "money",
+  "tier": "listed",
+  "rank": 42,
+  "examples": [
+    "Who still owes me money?",
+    "What did we spend on the beach trip?"
+  ]
+}

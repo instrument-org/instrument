@@ -1,0 +1,13 @@
+{
+  "lead": "Hevy - Workout Tracker Gym Log",
+  "domain": "hevy.com",
+  "verdict": "added",
+  "slug": "hevy",
+  "appStoreId": "1458862350",
+  "webSignIn": "https://hevy.com/login",
+  "webCanDo": "Plan routines, analyze exercise progress, save others' routines and see friends' workouts on the web.",
+  "evidence": ["https://www.hevyapp.com/"],
+  "evidenceKind": "fetched",
+  "note": "Marketing site is hevyapp.com; the web app is hevy.com.",
+  "date": "2026-12-05"
+}

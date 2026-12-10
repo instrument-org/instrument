@@ -1,0 +1,19 @@
+{
+  "slug": "deepwiki",
+  "name": "DeepWiki",
+  "tagline": "Ask questions of any public repository's generated wiki.",
+  "description": "DeepWiki's public MCP server lets agents inspect a repository's wiki structure, read generated documentation, and ask questions grounded in a codebase.",
+  "domain": "deepwiki.com",
+  "home": "https://deepwiki.com/",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "DeepWiki MCP server",
+      "endpoint": "https://mcp.deepwiki.com/mcp",
+      "auth": "none"
+    }
+  ],
+  "category": "developer",
+  "tier": "hidden"
+}

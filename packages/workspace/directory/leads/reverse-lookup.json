@@ -1,0 +1,14 @@
+{
+  "lead": "Reverse Lookup",
+  "domain": "orave.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1086846780",
+  "webSignIn": null,
+  "webCanDo": "Nothing: free phone-number lookup utility with no account; orave.com is a studio site.",
+  "evidence": [
+    "https://orave.com/",
+    "https://apps.apple.com/us/app/id1086846780"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

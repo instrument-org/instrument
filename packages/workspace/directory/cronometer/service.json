@@ -1,0 +1,19 @@
+{
+  "slug": "cronometer",
+  "name": "Cronometer",
+  "tagline": "Food diary, nutrition, and health metrics.",
+  "benefit": "check your food diary and nutrition",
+  "description": "Cronometer has your food diary, nutrient totals, and the biometrics you log.",
+  "domain": "cronometer.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://cronometer.com/",
+  "signIn": "https://cronometer.com/login/",
+  "category": "life",
+  "tier": "listed",
+  "rank": 30,
+  "examples": [
+    "How much protein did I eat yesterday?",
+    "Which days this week did I hit my calorie target?"
+  ]
+}

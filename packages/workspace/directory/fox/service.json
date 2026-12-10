@@ -1,0 +1,20 @@
+{
+  "slug": "fox",
+  "name": "Fox",
+  "tagline": "Live TV, DVR, and favorites.",
+  "benefit": "find your favorite shows and what's on",
+  "description": "FOX One, Fox's streaming and TV app: a signed-in person has live FOX content through a TV provider or subscription, plus DVR recordings and favorites saved to their account. Reached on the web: the user signs in to fox.com in Instrument's browser.",
+  "domain": "fox.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.fox.com",
+  "category": "entertainment",
+  "aliases": ["fox one"],
+  "tier": "listed",
+  "rank": 24,
+  "examples": [
+    "What's in my DVR?",
+    "What have I watched lately?",
+    "What's on my favorites list?"
+  ]
+}

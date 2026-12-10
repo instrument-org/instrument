@@ -1,0 +1,21 @@
+{
+  "slug": "convex",
+  "name": "Convex",
+  "tagline": "Starting a Convex backend, and scaling one.",
+  "benefit": "set up a Convex project",
+  "description": "Convex's MCP server scaffolds an app, adds Convex to a project that already exists, and answers with the runbook for scaling one. It advises rather than reaching a deployment.",
+  "domain": "convex.dev",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Convex MCP server",
+      "endpoint": "https://mcp.convex.dev/mcp",
+      "auth": "none"
+    }
+  ],
+  "home": "https://dashboard.convex.dev",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "Rumble: Live Streaming, Videos",
+  "domain": "rumble.com",
+  "verdict": "added",
+  "slug": "rumble",
+  "appStoreId": "1518427877",
+  "webSignIn": "https://auth.rumble.com/",
+  "webCanDo": "No help page reachable: rumble.com/upload.php redirects (308) to the auth.rumble.com sign-in, which shows uploading is a signed-in web action; no help center found on the domain.",
+  "evidence": [
+    "https://en.wikipedia.org/wiki/Rumble_(company)",
+    "https://auth.rumble.com/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "rumble.com refused the fetch (403). A video platform popular with conservatives, not a partisan organization; flag in case the owner reads it otherwise. Recheck: sign-in page behind a bot check (rumble.com and rumble.com/login.php (308 to auth.rumble.com) both 403 Cloudflare \"Just a moment...\" challenge).",
+  "date": "2026-12-05"
+}

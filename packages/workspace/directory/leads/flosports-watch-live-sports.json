@@ -1,0 +1,17 @@
+{
+  "lead": "FloSports: Watch Live Sports",
+  "domain": "flosports.tv",
+  "verdict": "added",
+  "slug": "flosports",
+  "appStoreId": "1149210891",
+  "webSignIn": "https://watch.flosports.tv/",
+  "webCanDo": "'Watch anytime, on any device. Watch on any web browser or the FloSports apps.' (support.flosports.tv articles 404 to fetches.)",
+  "evidence": [
+    "https://support.flosports.tv/en/article/ae634a",
+    "https://watch.flosports.tv/",
+    "https://go.flosports.tv/apps"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Login page fetch returned only a shell; support page via search confirms browser viewing and one login for all Flo sites.",
+  "date": "2026-12-05"
+}

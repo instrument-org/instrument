@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.princess.com/etc.clientlibs/princess/clientlibs/clientlib-site/resources/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e8ce18a79b7ce222d8c53faf620971afbfebd44ba70d434f181d9fb2f5f96fb2",
+    "ink": {
+      "height": 1,
+      "light": 0.174,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

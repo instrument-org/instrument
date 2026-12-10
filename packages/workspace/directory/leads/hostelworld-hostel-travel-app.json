@@ -1,0 +1,18 @@
+{
+  "lead": "Hostelworld: Hostel Travel App",
+  "domain": "hostelworld.com",
+  "verdict": "added",
+  "slug": "hostelworld",
+  "appStoreId": "348890820",
+  "webSignIn": "https://www.hostelworld.com/pwa/login",
+  "webCanDo": "To view your booking details, please check your email or log in to your account",
+  "evidence": [
+    "https://www.hostelworld.com/robots.txt",
+    "https://apps.apple.com/us/app/id348890820",
+    "https://www.hostelworld.com/pwa/login",
+    "https://www.hostelworld.com/pwa/confirmation/1XfNMk20261102212843"
+  ],
+  "evidenceKind": "fetched",
+  "note": "robots.txt lists /account* and /signup*; help pages were rate-limited.",
+  "date": "2026-12-05"
+}

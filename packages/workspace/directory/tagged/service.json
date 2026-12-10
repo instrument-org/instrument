@@ -1,0 +1,19 @@
+{
+  "slug": "tagged",
+  "name": "Tagged",
+  "tagline": "Chats, Luvs, and livestreams.",
+  "benefit": "catch up on your chats",
+  "description": "Tagged's social network: a signed-in person has their chats, the people they've met, their Luvs, livestreams, and their profile. Reached on the web: the user signs in to tagged.com in Instrument's browser.",
+  "domain": "tagged.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.tagged.com",
+  "signIn": "https://app.tagged.com/get-started",
+  "category": "social",
+  "tier": "listed",
+  "examples": [
+    "Who messaged me today?",
+    "Which chats are unread?",
+    "Who sent me a Luv?"
+  ]
+}

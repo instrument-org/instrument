@@ -496,12 +496,9 @@ describe("an entry only its web app's path matches", () => {
   });
 });
 
-describe("the seed's revision", () => {
-  it("moves whenever the entries change", () => {
-    expect(
-      appCatalogEntriesHash(seed.entries),
-      "The directory's entries changed: run `pnpm --filter @instrument-org/workspace script:stamp-app-catalog`.",
-    ).toBe(seed.entriesHash);
+describe("the assembled seed's entriesHash", () => {
+  it("is the one catalog.ts works out", () => {
+    expect(appCatalogEntriesHash(seed.entries)).toBe(seed.entriesHash);
   });
 });
 

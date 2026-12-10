@@ -1,0 +1,19 @@
+{
+  "slug": "opensnow",
+  "name": "OpenSnow",
+  "tagline": "Forecasts, resorts, and alerts.",
+  "benefit": "check snow forecasts for your favorite resorts",
+  "description": "OpenSnow's ski weather service: a signed-in person has their favorite resorts and locations, snow forecasts and Daily Snow reports, and alerts with All-Access. Reached on the web: the user signs in to opensnow.com in Instrument's browser.",
+  "domain": "opensnow.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://opensnow.com",
+  "signIn": "https://opensnow.com/user/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which of my resorts gets the most snow this week?",
+    "What's the forecast at my favorites this weekend?",
+    "What alerts have I set?"
+  ]
+}

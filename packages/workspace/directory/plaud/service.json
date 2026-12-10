@@ -1,0 +1,32 @@
+{
+  "slug": "plaud",
+  "name": "Plaud",
+  "tagline": "Recordings, transcripts and AI notes from Plaud.",
+  "benefit": "search your recordings and read their transcripts",
+  "description": "Recordings from Plaud's recorders and app, through Plaud's own MCP server: the list of recordings, each one's transcript with speakers and timestamps, and its AI notes (summary, action items, key topics). Read only: it can't record, edit or delete. The same recordings are on web.plaud.ai.",
+  "domain": "plaud.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Plaud MCP server",
+      "endpoint": "https://mcp.plaud.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://web.plaud.ai",
+  "docsUrl": "https://docs.plaud.ai/plaud-mcp-cli/mcp",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "What were the action items from my last recording?",
+    "Find the recording where we talked about the budget",
+    "Summarize what I recorded yesterday"
+  ]
+}

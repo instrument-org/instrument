@@ -1,0 +1,19 @@
+{
+  "slug": "meetme",
+  "name": "MeetMe",
+  "tagline": "Chats, matches, and livestreams.",
+  "benefit": "catch up on your chats and matches",
+  "description": "MeetMe's social network for meeting new people: a signed-in person has their chats and matches, people near them, livestreams, and their profile. Reached on the web: the user signs in to meetme.com in Instrument's browser.",
+  "domain": "meetme.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.meetme.com",
+  "signIn": "https://app.meetme.com/get-started",
+  "category": "social",
+  "tier": "listed",
+  "examples": [
+    "Who messaged me today?",
+    "Which matches haven't I chatted with?",
+    "Who viewed my profile?"
+  ]
+}

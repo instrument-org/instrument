@@ -1,0 +1,33 @@
+{
+  "slug": "dovetail",
+  "name": "Dovetail",
+  "tagline": "Customer research: interviews, highlights, and insights.",
+  "benefit": "search your research notes and insights",
+  "description": "Search your Dovetail workspace for relevant projects, notes, docs, and themes, and get results back instantly.",
+  "domain": "dovetail.com",
+  "home": "https://app.dovetail.com/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser with Instrument's client metadata document, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Dovetail MCP server",
+      "endpoint": "https://dovetail.com/api/mcp",
+      "auth": "oauth-client",
+      "clientDocument": true
+    }
+  ],
+  "category": "research",
+  "tier": "listed",
+  "rank": 207,
+  "examples": [
+    "What are customers saying most often?",
+    "What themes came up in recent research?",
+    "Summarize my latest project"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/bitly/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "d4e3660eaf3d9775a920068cbfd52e63120f121b0bc79345e61ff8d589b0010e",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.431,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

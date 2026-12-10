@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://globalping.io/icons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.656,
+      "light": 1,
+      "solidity": 0.663,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.172
+    },
+    "digest": "ccd7d99f63b992c80e60874dc6193ac6c15261e59809d3efd1d14d384fb2c65b",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

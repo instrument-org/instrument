@@ -1,0 +1,17 @@
+{
+  "lead": "GoDaddy: Websites & Marketing",
+  "domain": "godaddy.com",
+  "verdict": "added",
+  "slug": "godaddy",
+  "appStoreId": "535811906",
+  "webSignIn": "https://sso.godaddy.com/",
+  "webCanDo": "Domains using GoDaddy nameservers can add, edit or delete DNS records in your GoDaddy account.",
+  "evidence": [
+    "https://www.godaddy.com/",
+    "https://sso.godaddy.com/",
+    "https://www.godaddy.com/help/manage-dns-records-680"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "godaddy.com blocks fetches (403); verdict from the site's known account center, same kind as squarespace and wix rows (stores). Individuals hold domain accounts. Recheck: sign-in page behind a bot check (403 Akamai \"Access Denied\" (account.godaddy.com/products too)).",
+  "date": "2026-12-05"
+}

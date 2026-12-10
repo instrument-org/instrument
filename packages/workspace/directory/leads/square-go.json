@@ -1,0 +1,14 @@
+{
+  "lead": "Square Go",
+  "domain": "squarego.app",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1623896123",
+  "webSignIn": null,
+  "webCanDo": "Nothing: squarego.app says only available on iOS; booking, rescheduling and history are app functions. Web side is Square Dashboard for businesses.",
+  "evidence": [
+    "https://squarego.app",
+    "https://squareup.com/help/us/en/article/8025-get-started-with-square-go"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

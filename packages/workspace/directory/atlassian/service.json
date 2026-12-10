@@ -1,0 +1,35 @@
+{
+  "slug": "atlassian",
+  "name": "Atlassian",
+  "tagline": "Jira issues and Confluence pages over one sign-in.",
+  "benefit": "find Jira issues and search Confluence pages",
+  "description": "Jira issues and Confluence pages over one sign-in.",
+  "domain": "atlassian.net",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Atlassian MCP server",
+      "endpoint": "https://mcp.atlassian.com/v2/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://home.atlassian.com",
+  "category": "tasks",
+  "aliases": ["jira", "confluence", "compass", "loom"],
+  "family": "atlassian",
+  "tier": "listed",
+  "rank": 41,
+  "registryName": "com.atlassian/atlassian-mcp-server",
+  "examples": [
+    "What Jira issues are assigned to me?",
+    "What changed in my issues since yesterday?",
+    "Find Confluence pages I edited recently"
+  ]
+}

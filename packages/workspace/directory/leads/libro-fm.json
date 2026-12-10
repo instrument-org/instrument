@@ -1,0 +1,17 @@
+{
+  "lead": "Libro.fm",
+  "domain": "libro.fm",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": [
+    "https://libro.fm/login",
+    "https://support.libro.fm/support/solutions/articles/48001271575-what-is-the-libro-fm-web-player-",
+    "https://support.libro.fm/support/solutions/articles/48001187421-how-do-i-add-more-credits-to-my-account-"
+  ],
+  "evidenceKind": "fetched",
+  "note": "libro.fm/login returns 200 with the real sign-in page, and /user/library sends a signed-out visitor there; library, web player, credits and wish list from its help center.",
+  "date": "2026-12-09",
+  "slug": "libro-fm",
+  "appStoreId": "1057776523"
+}

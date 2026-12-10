@@ -1,0 +1,15 @@
+{
+  "lead": "myPhonak",
+  "domain": "phonak.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1332662924",
+  "webSignIn": null,
+  "webCanDo": "None for wearers; phonak.com says 'myPhonak is a free, easy-to-use smartphone app' and 'Download the app to create an account'; the site's logins are for hearing care professionals.",
+  "evidence": [
+    "https://www.phonak.com/en-us/hearing-devices/apps/myphonak",
+    "https://www.phonak.com/en-us/sign-in"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The sign-in page mentions a 'myPhonak dashboard' but its button leads to the app's download page.",
+  "date": "2026-12-05"
+}

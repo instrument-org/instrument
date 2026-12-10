@@ -1,0 +1,20 @@
+{
+  "slug": "audiomack",
+  "name": "Audiomack",
+  "tagline": "Likes, playlists, and uploads.",
+  "benefit": "find your liked songs and playlists",
+  "description": "Audiomack's music streaming service: a signed-in person has My Library with likes, playlists, uploads, and recently played, and their Audiomack+ plan. Reached on the web: the user signs in to audiomack.com in Instrument's browser.",
+  "domain": "audiomack.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://audiomack.com/my-library",
+  "signIn": "https://audiomack.com/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 18.25,
+  "examples": [
+    "What songs have I liked lately?",
+    "What's in my playlists?",
+    "What have I played recently?"
+  ]
+}

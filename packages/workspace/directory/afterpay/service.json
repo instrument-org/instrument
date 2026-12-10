@@ -1,0 +1,19 @@
+{
+  "slug": "afterpay",
+  "name": "Afterpay",
+  "tagline": "Orders, payment schedules, and cards.",
+  "benefit": "track your installments and past orders",
+  "description": "Afterpay is a pay-in-four service owned by Block. A signed-in person has their orders, upcoming installments, payment history, and saved cards. Reached on the web: the user signs in to afterpay.com in Instrument's browser.",
+  "domain": "afterpay.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.afterpay.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 45,
+  "examples": [
+    "When is my next payment due?",
+    "How much do I still owe?",
+    "What have I bought with Afterpay?"
+  ]
+}

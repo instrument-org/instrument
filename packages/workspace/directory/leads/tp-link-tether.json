@@ -1,0 +1,16 @@
+{
+  "lead": "TP-Link Tether",
+  "domain": "tp-link.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "599496594",
+  "webSignIn": null,
+  "webCanDo": "Nothing hosted: remote router management uses the Tether app with a TP-Link ID; tplinkcloud.com is a Cloud Camera portal closing 2026-11-11.",
+  "evidence": [
+    "https://www.tp-link.com/us/tether/",
+    "https://www.tplinkcloud.com/",
+    "https://apps.apple.com/us/app/id599496594"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Every TP-Link router also has a local web admin page on the home network (tplinkwifi.net / 192.168.0.1), a real way in from the same network but not a hosted service.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "krisp",
+  "name": "Krisp",
+  "tagline": "Meeting notes and transcripts.",
+  "benefit": "search your meeting transcripts",
+  "description": "Search meetings, read transcripts, and manage action items and folders.",
+  "domain": "krisp.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid Krisp plan."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Krisp MCP server",
+      "endpoint": "https://mcp.krisp.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["ai.krisp.krispMac"],
+  "category": "calendar",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "Summarize my last meeting",
+    "What action items came up this week?",
+    "What came up in this week’s meetings?"
+  ],
+  "home": "https://app.krisp.ai"
+}

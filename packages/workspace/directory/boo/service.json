@@ -1,0 +1,18 @@
+{
+  "slug": "boo",
+  "name": "Boo",
+  "tagline": "Matches, messages, and profile.",
+  "benefit": "catch up on your matches and messages",
+  "description": "Boo's personality-based dating and friends service: a signed-in person has their matches and messages, their profile and personality type, and their Boo Infinity subscription. Reached on the web: the user signs in to boo.world in Instrument's browser.",
+  "domain": "boo.world",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://boo.world",
+  "category": "social",
+  "tier": "listed",
+  "examples": [
+    "Which matches haven't I messaged?",
+    "Who messaged me this week?",
+    "Is my account verified?"
+  ]
+}

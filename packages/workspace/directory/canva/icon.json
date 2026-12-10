@@ -1,0 +1,18 @@
+{
+  "source": "svgl",
+  "path": "canva.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "override": "the sets match Canvas LMS by name; Canva is the service listed",
+  "look": {
+    "digest": "238bd76977d1af0c0c2deb6aec3c501cf312b8139a010e3f6ceb3264c4fe3066",
+    "ink": {
+      "height": 1,
+      "light": 0.673,
+      "solidity": 0.8,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

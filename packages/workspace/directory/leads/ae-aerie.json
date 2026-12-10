@@ -1,0 +1,12 @@
+{
+  "lead": "AE + Aerie",
+  "domain": "ae.com",
+  "verdict": "covered-by:american-eagle",
+  "appStoreId": "467738064",
+  "webSignIn": "https://www.ae.com",
+  "webCanDo": "Same AE account as the existing american-eagle row (aerie already an alias).",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "note": "Seed row american-eagle (ae.com) lists 'aerie' as an alias.",
+  "date": "2026-12-05"
+}

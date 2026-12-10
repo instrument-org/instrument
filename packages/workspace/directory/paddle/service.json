@@ -1,0 +1,32 @@
+{
+  "slug": "paddle",
+  "name": "Paddle",
+  "tagline": "Subscriptions, transactions, and payouts.",
+  "benefit": "check your subscriptions and upcoming payouts",
+  "description": "Paddle is a merchant of record for software; its MCP server reads the subscriptions, transactions, and payouts that come with that arrangement.",
+  "domain": "paddle.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Paddle MCP server",
+      "endpoint": "https://mcp.paddle.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://vendors.paddle.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "How many new subscriptions did I get this month?",
+    "When is my next payout?",
+    "Which subscriptions were canceled this week?"
+  ]
+}

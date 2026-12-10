@@ -1,0 +1,29 @@
+{
+  "slug": "lovable",
+  "name": "Lovable",
+  "tagline": "Apps and websites built from a description.",
+  "benefit": "build apps and sites from a description",
+  "description": "Apps and websites built from a description.",
+  "domain": "lovable.dev",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Lovable MCP server",
+      "endpoint": "https://mcp.lovable.dev",
+      "auth": "oauth"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "registryName": "dev.lovable/mcp",
+  "home": "https://lovable.dev",
+  "rank": 42,
+  "examples": ["What projects do I have?"]
+}

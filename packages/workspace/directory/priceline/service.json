@@ -1,0 +1,19 @@
+{
+  "slug": "priceline",
+  "name": "Priceline",
+  "tagline": "Trips, bookings, and saved deals.",
+  "benefit": "find your booked flights, hotels and cars",
+  "description": "Priceline's travel booking site: a signed-in person has their booked flights, hotels, and rental cars, and their trip details. Reached on the web: the user signs in to priceline.com in Instrument's browser.",
+  "domain": "priceline.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.priceline.com",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 17,
+  "examples": [
+    "When is my next trip?",
+    "What's my confirmation number?",
+    "What trips have I booked this year?"
+  ]
+}

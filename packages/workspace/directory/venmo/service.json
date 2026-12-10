@@ -1,0 +1,19 @@
+{
+  "slug": "venmo",
+  "name": "Venmo",
+  "tagline": "Balance, payments, and cards.",
+  "benefit": "look up your payment history and balance",
+  "description": "Venmo's payment app: balance, payment history with friends, linked bank accounts and cards. Reached on the web: the user signs in to venmo.com in Instrument's browser.",
+  "domain": "venmo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.venmo.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 41,
+  "examples": [
+    "What's my Venmo balance?",
+    "What did I spend last month?",
+    "Who did I pay most this month?"
+  ]
+}

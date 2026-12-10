@@ -1,0 +1,14 @@
+{
+  "lead": "JustPlay: Earn Loyalty Rewards",
+  "domain": "gimica.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "6444946155",
+  "webSignIn": null,
+  "webCanDo": "No web account; JustPlay is a loyalty app that pays points for playing Gimica's mobile games.",
+  "evidence": [
+    "https://www.gimica.com/",
+    "https://apps.apple.com/us/app/id6444946155"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Rocket Lawyer",
+  "domain": "rocketlawyer.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.rocketlawyer.com/login-register.rl",
+    "https://www.rocketlawyer.com/help",
+    "https://www.rocketlawyer.com/business-and-contracts/service-contracts/business-service-contracts/legal-guide/rocketsign-fast-digital-signatures-and-more"
+  ],
+  "evidenceKind": "fetched",
+  "note": "rocketlawyer.com/login redirects to login-register.rl, 200 with the real sign-in; dashboard, RocketSign and attorney questions from its FAQ and guides.",
+  "date": "2026-12-09",
+  "slug": "rocket-lawyer",
+  "appStoreId": "605512447"
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "revolut",
+  "name": "Revolut",
+  "tagline": "Balances, transactions, and cards.",
+  "benefit": "check your balances and recent spending",
+  "description": "Revolut's account on the web: a signed-in person has their account details and balances, transactions, statements, and card controls such as freezing a card. Reached on the web: the user signs in to revolut.com in Instrument's browser.",
+  "domain": "revolut.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.revolut.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my balance?",
+    "What did I spend this week?",
+    "Can I download last month's statement?"
+  ]
+}

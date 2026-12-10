@@ -1,0 +1,19 @@
+{
+  "slug": "tinder",
+  "name": "Tinder",
+  "tagline": "Matches, messages, and profile.",
+  "benefit": "catch up on your matches and messages",
+  "description": "Tinder's dating service: a signed-in person has their matches and conversations, people to swipe on, their profile, and their Tinder Plus, Gold or Platinum perks. Reached on the web: the user signs in to tinder.com in Instrument's browser.",
+  "domain": "tinder.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://tinder.com",
+  "category": "social",
+  "tier": "listed",
+  "rank": 18.67,
+  "examples": [
+    "Which matches haven't I replied to?",
+    "Who did I match with this week?",
+    "What does my profile say right now?"
+  ]
+}

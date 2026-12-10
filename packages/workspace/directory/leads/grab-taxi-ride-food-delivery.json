@@ -1,0 +1,16 @@
+{
+  "lead": "Grab: Taxi Ride, Food Delivery",
+  "domain": "food.grab.com",
+  "verdict": "held:regional",
+  "appStoreId": "647268330",
+  "webSignIn": "https://food.grab.com/sg/en/",
+  "webCanDo": "GrabFood has a web ordering site with Login/Sign Up (order food online); rides and wallet are app-only.",
+  "evidence": [
+    "https://food.grab.com/sg/en/",
+    "https://www.grab.com/sg/",
+    "https://apps.apple.com/us/app/id647268330"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Row drafted in apponly-rows-held.json; hold for a regional decision since the directory ranks for US households. developer.grab.com is for partner businesses, not a personal account. GrabFood web per-country paths (/sg/en, /my/en, ...).",
+  "date": "2026-12-05"
+}

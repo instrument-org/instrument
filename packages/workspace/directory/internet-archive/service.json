@@ -1,0 +1,20 @@
+{
+  "slug": "internet-archive",
+  "name": "Internet Archive",
+  "tagline": "Borrowed books, lists, and uploads.",
+  "benefit": "find your borrowed books and uploads",
+  "description": "The Internet Archive is a digital library of books, video, audio, and web snapshots. A signed-in person has borrowed books, favorites and lists, and their own uploads. Reached on the web: the user signs in to archive.org in Instrument's browser.",
+  "domain": "archive.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://archive.org",
+  "category": "entertainment",
+  "aliases": ["archive", "wayback machine"],
+  "tier": "listed",
+  "rank": 64,
+  "examples": [
+    "What books have I borrowed?",
+    "What's on my lists?",
+    "What have I uploaded?"
+  ]
+}

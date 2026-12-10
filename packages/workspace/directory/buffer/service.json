@@ -1,0 +1,32 @@
+{
+  "slug": "buffer",
+  "name": "Buffer",
+  "tagline": "Scheduled social posts.",
+  "benefit": "see scheduled posts and how they did",
+  "description": "Schedule and edit social posts, capture ideas and read analytics.",
+  "domain": "buffer.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Buffer MCP server",
+      "endpoint": "https://mcp.buffer.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What’s scheduled this week?",
+    "Which posts did best last month?"
+  ],
+  "home": "https://publish.buffer.com",
+  "docsUrl": "https://developers.buffer.com/guides/integrations/mcp.html"
+}

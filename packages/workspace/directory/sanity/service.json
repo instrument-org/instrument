@@ -1,0 +1,33 @@
+{
+  "slug": "sanity",
+  "name": "Sanity",
+  "tagline": "Structured content: documents, schemas, and datasets.",
+  "benefit": "find and edit your content",
+  "description": "Sanity's MCP server queries a dataset with GROQ, reads the schema behind it, and writes documents back through the same shape.",
+  "domain": "sanity.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Sanity MCP server",
+      "endpoint": "https://mcp.sanity.io",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://www.sanity.io/manage",
+  "category": "stores",
+  "tier": "listed",
+  "rank": 198,
+  "registryName": "io.sanity.www/mcp",
+  "examples": [
+    "Which documents are still drafts?",
+    "What changed in my content this week?",
+    "What document types does my schema have?"
+  ]
+}

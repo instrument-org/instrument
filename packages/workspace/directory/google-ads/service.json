@@ -1,0 +1,19 @@
+{
+  "slug": "google-ads",
+  "name": "Google Ads",
+  "tagline": "Ad campaigns, budgets, and performance.",
+  "benefit": "check how your campaigns are doing",
+  "description": "Google Ads has your campaigns, budgets, and their clicks, costs, and conversions.",
+  "domain": "ads.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ads.google.com/aw/overview",
+  "category": "marketing",
+  "family": "google",
+  "tier": "listed",
+  "rank": 18,
+  "examples": [
+    "How much did my campaigns spend this week?",
+    "Which ad got the most clicks?"
+  ]
+}

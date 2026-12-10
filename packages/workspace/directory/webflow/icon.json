@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "webflow.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "80ccbdcbd49b38642b882c1ad92e25c838966907cc916bdd20526215610f7c98",
+    "ink": {
+      "height": 0.625,
+      "light": 0,
+      "solidity": 0.745,
+      "width": 1,
+      "x": 0,
+      "y": 0.188
+    }
+  }
+}

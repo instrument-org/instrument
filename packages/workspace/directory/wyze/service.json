@@ -1,0 +1,19 @@
+{
+  "slug": "wyze",
+  "name": "Wyze",
+  "tagline": "Cameras, events, and orders.",
+  "benefit": "watch your cameras and look back at events",
+  "description": "Wyze's smart home account: a signed-in person has Wyze Web View for live camera streams and event playback, and their Wyze store orders. Reached on the web: the user signs in to wyze.com in Instrument's browser.",
+  "domain": "wyze.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.wyze.com",
+  "signIn": "https://my.wyze.com/",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "What events did my cameras record today?",
+    "Which cameras are on my account?",
+    "Where is my Wyze order?"
+  ]
+}

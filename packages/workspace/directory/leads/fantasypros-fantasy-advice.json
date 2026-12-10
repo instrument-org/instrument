@@ -1,0 +1,13 @@
+{
+  "lead": "FantasyPros - Fantasy Advice",
+  "domain": "fantasypros.com",
+  "verdict": "added",
+  "slug": "fantasypros",
+  "appStoreId": "1141119371",
+  "webSignIn": "https://www.fantasypros.com/accounts/signin/",
+  "webCanDo": "Premium tools on the web (rankings, draft and league tools); signed-in account and plan.",
+  "evidence": ["https://www.fantasypros.com/"],
+  "evidenceKind": "fetched",
+  "note": "Sign-in fetched; league sync on web not confirmed (premium page rate-limited).",
+  "date": "2026-12-05"
+}

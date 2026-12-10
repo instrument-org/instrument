@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "deepseek.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "a88fae7340a5b97dd57bbcf4fc49bbef4b35f91f0b524d2f3a274ecf428c99ef",
+    "ink": {
+      "height": 0.734,
+      "light": 0.992,
+      "solidity": 0.527,
+      "width": 1,
+      "x": 0,
+      "y": 0.125
+    }
+  }
+}

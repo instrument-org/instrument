@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/quickbooks/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "9024c7fb283d989dce739142d6a226c0d7c78d00ee5e04704252e05e2edf65e9",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.655,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

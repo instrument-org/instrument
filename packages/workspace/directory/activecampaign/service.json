@@ -1,0 +1,29 @@
+{
+  "slug": "activecampaign",
+  "name": "ActiveCampaign",
+  "tagline": "Email campaigns and contacts.",
+  "benefit": "review your campaigns and contacts",
+  "description": "Analyze and manage contacts, campaigns, automations and deals.",
+  "domain": "activecampaign.com",
+  "home": "https://www.activecampaign.com/login",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. An account admin sets it up."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "ActiveCampaign MCP server",
+      "endpoint": "https://mcp.app-us1.com/http",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["How did my last campaign do?", "Who signed up this week?"],
+  "docsUrl": "https://github.com/ActiveCampaign/activecampaign-plugin"
+}

@@ -1,0 +1,32 @@
+{
+  "slug": "paypal",
+  "name": "PayPal",
+  "tagline": "Invoices, payments, and disputes.",
+  "benefit": "check your payments and invoices",
+  "description": "The PayPal MCP server enables AI agents to interact with the PayPal platform.",
+  "domain": "paypal.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "PayPal MCP server",
+      "endpoint": "https://mcp.paypal.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://www.paypal.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 122,
+  "registryName": "com.paypal.mcp/mcp",
+  "examples": [
+    "Do I have any open disputes?",
+    "What payments came in this week?"
+  ]
+}

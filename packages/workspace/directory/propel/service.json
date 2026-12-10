@@ -1,0 +1,17 @@
+{
+  "slug": "propel",
+  "name": "Propel",
+  "tagline": "EBT balance and benefits.",
+  "benefit": "check your EBT balance",
+  "description": "Propel is an app for SNAP and EBT households: a signed-in person can check their EBT card balance. Reached on the web: the user signs in to web.propel.app in Instrument's browser.",
+  "domain": "propel.app",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.propel.app/",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my EBT balance?",
+    "How much SNAP do I have left this month?"
+  ]
+}

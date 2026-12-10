@@ -1,0 +1,18 @@
+{
+  "slug": "lastpass",
+  "name": "LastPass",
+  "tagline": "Passwords and logins, filled on any site.",
+  "description": "LastPass's password manager: logins, cards and notes kept in its vault and filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there.",
+  "domain": "lastpass.com",
+  "home": "https://lastpass.com/vault/",
+  "interfaces": [
+    {
+      "format": "extension",
+      "name": "Chrome extension",
+      "storeId": "hdokiejnpimakedhajhdlcegeplioahd"
+    }
+  ],
+  "category": "passwords",
+  "tier": "listed",
+  "rank": 12
+}

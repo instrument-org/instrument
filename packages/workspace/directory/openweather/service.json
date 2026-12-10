@@ -1,0 +1,22 @@
+{
+  "slug": "openweather",
+  "name": "OpenWeather",
+  "tagline": "Current weather and forecasts.",
+  "benefit": "look up current weather and forecasts",
+  "description": "Current weather and forecasts.",
+  "domain": "openweathermap.org",
+  "home": "https://home.openweathermap.org/api_keys",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "OpenWeather MCP server",
+      "endpoint": "https://mcp.openweathermap.org/mcp",
+      "auth": "none"
+    }
+  ],
+  "category": "life",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "org.openweathermap/agents"
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "postman",
+  "name": "Postman",
+  "tagline": "Collections, environments, and requests.",
+  "benefit": "find your API collections and requests",
+  "description": "With Postman's MCP server, you can prompt AI to automate work across your Postman collections, environments, workspaces, and more.",
+  "domain": "postman.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Postman MCP server",
+      "endpoint": "https://mcp.postman.com/minimal",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.postmanlabs.mac"],
+  "home": "https://web.postman.co",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 53,
+  "registryName": "com.postman/postman-mcp-server",
+  "examples": [
+    "What collections do I have?",
+    "Which requests did I add recently?"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "granola",
+  "name": "Granola",
+  "tagline": "Meeting notes, searchable.",
+  "benefit": "search your meeting notes and draft recaps",
+  "description": "Ask questions about your work and use your conversation context to get things done.",
+  "domain": "granola.ai",
+  "home": "https://notes.granola.ai/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Granola MCP server",
+      "endpoint": "https://mcp.granola.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.granola.app"],
+  "category": "calendar",
+  "tier": "listed",
+  "rank": 23,
+  "examples": [
+    "Summarize my last meeting",
+    "What did I promise to follow up on this week?",
+    "What came up in my meetings this week?"
+  ]
+}

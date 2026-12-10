@@ -1,0 +1,14 @@
+{
+  "lead": "Gymverse: Gym Workout Planner",
+  "domain": "gymverse.app",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1048454034",
+  "webSignIn": null,
+  "webCanDo": "Nothing: gymverse.app is a marketing site and blog (by Fitness22) with no sign-in.",
+  "evidence": [
+    "https://gymverse.app/",
+    "https://apps.apple.com/us/app/id1048454034"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

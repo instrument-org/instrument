@@ -1,0 +1,12 @@
+{
+  "lead": "Albert: Budgeting and Banking",
+  "domain": "albert.com",
+  "verdict": "held:unverified",
+  "appStoreId": "1057771088",
+  "webSignIn": "https://albert.com/login",
+  "webCanDo": "Unknown: homepage has a Log in link but routes everything, even privacy opt-out, to the app.",
+  "evidence": ["https://albert.com/"],
+  "evidenceKind": "fetched",
+  "note": "Needs a help page showing what web.albert.com / login offers. Merge pass: a web login exists at signup.albert.com/login, but nothing showed what the account does there beyond signup.",
+  "date": "2026-12-05"
+}

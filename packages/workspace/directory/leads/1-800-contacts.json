@@ -1,0 +1,17 @@
+{
+  "lead": "1-800 Contacts",
+  "domain": "1800contacts.com",
+  "verdict": "added",
+  "slug": "1-800-contacts",
+  "appStoreId": "515430900",
+  "webSignIn": "https://www.1800contacts.com/account",
+  "webCanDo": "contact-us/how-to-order are JS shells or 403; account features not confirmed from own pages",
+  "evidence": [
+    "https://www.1800contacts.com/robots.txt",
+    "https://apps.apple.com/us/app/id515430900",
+    "https://www.1800contacts.com/account"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Site blocks fetches; robots.txt lists /account, /order-history, /reorder. A retailer like walgreens, so shopping. Recheck: sign-in page behind a bot check (First fetch 403 PerimeterX; with full headers 200 but a JS loading shell ('Order yours with fast, free shipping'), no form).",
+  "date": "2026-12-05"
+}

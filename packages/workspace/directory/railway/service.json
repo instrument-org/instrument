@@ -1,0 +1,33 @@
+{
+  "slug": "railway",
+  "name": "Railway",
+  "tagline": "Services, deploys, variables, and logs.",
+  "benefit": "check your deploys and logs",
+  "description": "Railway's MCP server creates and inspects projects, reads the logs of a deploy, and manages the variables a service runs with.",
+  "domain": "railway.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Railway MCP server",
+      "endpoint": "https://mcp.railway.com/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://railway.com/dashboard",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 188,
+  "registryName": "com.railway/mcp",
+  "examples": [
+    "Why did my last deploy crash?",
+    "Which services are in my projects?",
+    "Show me the logs from my latest deploy"
+  ]
+}

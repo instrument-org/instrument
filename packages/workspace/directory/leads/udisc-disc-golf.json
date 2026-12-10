@@ -1,0 +1,15 @@
+{
+  "lead": "UDisc Disc Golf",
+  "domain": "udisc.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "1072228953",
+  "webSignIn": "https://udisc.com/login",
+  "webCanDo": "Web covers event and league registration and leaderboards only; round history, scorecards and stats are app-only.",
+  "evidence": [
+    "https://help.udisc.com/en/articles/11020790-what-s-available-on-the-udisc-website",
+    "https://forum.udisc.com/t/app-vs-udisc-com-pc-version/532694"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Resolved in merge from UDisc help center.",
+  "date": "2026-12-05"
+}

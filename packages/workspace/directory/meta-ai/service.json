@@ -1,0 +1,19 @@
+{
+  "slug": "meta-ai",
+  "name": "Meta AI",
+  "tagline": "Chats and images.",
+  "benefit": "search your past chats and ask Meta AI",
+  "examples": [
+    "What have I asked Meta AI about most?",
+    "Back up all my Meta AI chats"
+  ],
+  "description": "Work in your Meta AI account on Meta's site: find and read past chats, and save the images you made.",
+  "domain": "meta.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.meta.ai",
+  "category": "ai",
+  "aliases": ["llama"],
+  "tier": "listed",
+  "rank": 10
+}

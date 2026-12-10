@@ -1,0 +1,27 @@
+{
+  "slug": "brightdata",
+  "name": "Bright Data",
+  "tagline": "Web data at scale: search results, pages, and crawls.",
+  "benefit": "search the web and scrape pages",
+  "description": "Bright Data's MCP server returns search-engine results, scrapes pages that block ordinary requests, and crawls the sites it covers into structured data.",
+  "domain": "brightdata.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Bright Data MCP server",
+      "endpoint": "https://mcp.brightdata.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://brightdata.com/cp",
+  "category": "research",
+  "tier": "listed",
+  "rank": 800
+}

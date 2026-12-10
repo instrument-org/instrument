@@ -1,0 +1,17 @@
+{
+  "lead": "Capital One Shopping: Save Now",
+  "domain": "capitaloneshopping.com",
+  "verdict": "added",
+  "slug": "capital-one-shopping",
+  "appStoreId": "1089294040",
+  "webSignIn": "https://capitaloneshopping.com/sign-in",
+  "webCanDo": "Shopping rewards balance, pending rewards, gift card redemption, price tracking; no Capital One card needed.",
+  "evidence": [
+    "https://capitaloneshopping.com/sign-in",
+    "https://capitaloneshopping.com/help",
+    "https://www.capitalone.com/learn-grow/money-management/capital-one-shopping/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Separate account from the capital-one bank row.",
+  "date": "2026-12-05"
+}

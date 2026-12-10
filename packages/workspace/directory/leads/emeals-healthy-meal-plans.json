@@ -1,0 +1,13 @@
+{
+  "lead": "eMeals - Healthy Meal Plans",
+  "domain": "emeals.com",
+  "verdict": "added",
+  "slug": "emeals",
+  "appStoreId": "575756462",
+  "webSignIn": "https://emeals.com/account/login.php",
+  "webCanDo": "Member Area: meal plans, recipes, plan add-ons.",
+  "evidence": ["https://emeals.com/"],
+  "evidenceKind": "fetched",
+  "note": "Shopping lists on web not confirmed.",
+  "date": "2026-12-05"
+}

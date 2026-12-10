@@ -1,0 +1,15 @@
+{
+  "lead": "Roadtrippers - Trip Planner",
+  "domain": "roadtrippers.com",
+  "verdict": "added",
+  "slug": "roadtrippers",
+  "appStoreId": "944060491",
+  "webSignIn": "https://maps.roadtrippers.com/",
+  "webCanDo": "Plan road trips on the web map: saved trips, stops, routes, account settings (Roadtrippers Premium).",
+  "evidence": [
+    "https://roadtrippers.com/",
+    "https://maps.roadtrippers.com/settings/account"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

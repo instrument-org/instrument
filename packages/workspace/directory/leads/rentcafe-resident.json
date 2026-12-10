@@ -1,0 +1,13 @@
+{
+  "lead": "RentCafe Resident",
+  "domain": "rentcafe.com",
+  "verdict": "added",
+  "slug": "rentcafe",
+  "appStoreId": "541403633",
+  "webSignIn": "https://www.rentcafe.com/login",
+  "webCanDo": "Resident portal: pay rent and utilities, maintenance requests, renter rewards.",
+  "evidence": ["https://www.rentcafe.com/"],
+  "evidenceKind": "fetched",
+  "note": "One central login; some properties brand their own portal.",
+  "date": "2026-12-05"
+}

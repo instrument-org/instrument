@@ -1,0 +1,16 @@
+{
+  "lead": "Audiobooks.com: Get audiobooks",
+  "domain": "audiobooks.com",
+  "verdict": "added",
+  "slug": "audiobooks-com",
+  "appStoreId": "521227008",
+  "webSignIn": "https://www.audiobooks.com/login",
+  "webCanDo": "Audiobook library and account; the sign-in page says to log in to access your library.",
+  "evidence": [
+    "https://www.audiobooks.com/",
+    "https://www.audiobooks.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web player not confirmed.",
+  "date": "2026-12-05"
+}

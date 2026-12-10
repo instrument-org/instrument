@@ -1,0 +1,16 @@
+{
+  "slug": "the-atlantic",
+  "name": "The Atlantic",
+  "tagline": "Articles, saved stories, and subscription.",
+  "benefit": "find articles and summarize saved stories",
+  "description": "The Atlantic has its articles past the paywall, your saved stories, and your subscription details.",
+  "domain": "theatlantic.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.theatlantic.com/",
+  "category": "entertainment",
+  "aliases": ["atlantic"],
+  "tier": "listed",
+  "rank": 31,
+  "examples": ["What stories have I saved?", "When does my subscription renew?"]
+}

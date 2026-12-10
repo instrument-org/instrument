@@ -1,0 +1,12 @@
+{
+  "lead": "Replit",
+  "domain": "replit.com",
+  "verdict": "covered-by:replit",
+  "appStoreId": "1614022293",
+  "webSignIn": null,
+  "webCanDo": "Already in the seed.",
+  "evidence": [],
+  "evidenceKind": "fetched",
+  "note": "Exact domain match.",
+  "date": "2026-12-05"
+}

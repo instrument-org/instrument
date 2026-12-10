@@ -1,0 +1,20 @@
+{
+  "slug": "ideogram",
+  "name": "Ideogram",
+  "tagline": "Images, favorites, and credits.",
+  "benefit": "find images you've made and check your credits",
+  "description": "Ideogram is an AI image generator known for text in images: a signed-in person has a library of their generations and uploads, favorites and collections, and their credits and plan. Reached on the web: the user signs in to ideogram.ai in Instrument's browser.",
+  "domain": "ideogram.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ideogram.ai",
+  "signIn": "https://ideogram.ai/login",
+  "category": "ai",
+  "tier": "listed",
+  "rank": 20,
+  "examples": [
+    "What images did I make in Ideogram this week?",
+    "Which images are in my favorites?",
+    "How many credits do I have left?"
+  ]
+}

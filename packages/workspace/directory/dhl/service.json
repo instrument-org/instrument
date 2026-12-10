@@ -1,0 +1,19 @@
+{
+  "slug": "dhl",
+  "name": "DHL",
+  "tagline": "Shipments, tracking, and deliveries.",
+  "benefit": "track your shipments and deliveries",
+  "description": "DHL is an international courier. A signed-in person has shipments, tracking, and delivery preferences. Reached on the web: the user signs in to dhl.com in Instrument's browser.",
+  "domain": "dhl.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.dhl.com",
+  "category": "home",
+  "tier": "listed",
+  "rank": 32,
+  "examples": [
+    "Where is my package?",
+    "Which shipments arrive this week?",
+    "What have I shipped this year?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "letterboxd",
+  "name": "Letterboxd",
+  "tagline": "Films watched, ratings, and watchlist.",
+  "benefit": "log films and update your ratings",
+  "description": "Film logging and social site: a signed-in person has a diary of films watched, ratings, reviews, lists, and a watchlist. Reached on the web: the user signs in to letterboxd.com in Instrument's browser.",
+  "domain": "letterboxd.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://letterboxd.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 33,
+  "examples": [
+    "What's on my watchlist?",
+    "What films have I watched lately?",
+    "Which films did I rate five stars?"
+  ]
+}

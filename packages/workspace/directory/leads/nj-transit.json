@@ -1,0 +1,15 @@
+{
+  "lead": "NJ TRANSIT",
+  "domain": "njtransit.com",
+  "verdict": "held:government",
+  "appStoreId": "589549928",
+  "webSignIn": "https://www.njtransit.com/mytransit",
+  "webCanDo": "My Transit login (alerts); web ticketing at webtickets.njtransit.com; mobile tickets mainly in the app.",
+  "evidence": [
+    "https://www.njtransit.com/mytransit",
+    "https://www.njtransit.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "State public transit agency; waits for a government/public services category. Web sign-in for tickets is thin.",
+  "date": "2026-12-05"
+}

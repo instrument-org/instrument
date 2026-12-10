@@ -1,0 +1,18 @@
+{
+  "lead": "CNN: Live & Breaking News",
+  "domain": "cnn.com",
+  "verdict": "added",
+  "slug": "cnn",
+  "appStoreId": "331786748",
+  "webSignIn": "https://www.cnn.com/account/log-in",
+  "webCanDo": "'Once you subscribe, here's how to watch: Open the CNN app (or go to CNN.com on your computer) and choose the Watch icon.'",
+  "evidence": [
+    "https://help.cnn.com/Answer/Detail/000001022",
+    "https://help.cnn.com/Answer/Detail/000001009",
+    "https://help.cnn.com/Answer/Detail/000001010",
+    "https://www.cnn.com/account/log-in"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Sign-in URL path inferred from 'Sign in' link described in help; verify.",
+  "date": "2026-12-05"
+}

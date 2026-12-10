@@ -1,0 +1,30 @@
+{
+  "slug": "tana",
+  "name": "Tana",
+  "tagline": "Notes and meetings, connected.",
+  "benefit": "search your notes and add new notes",
+  "description": "Read, search and write notes and items. Changes wait for your review.",
+  "domain": "tana.inc",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Tana MCP server",
+      "endpoint": "https://home.tana.inc/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["inc.tana.desktop"],
+  "category": "notes",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["What did I note this week?", "What’s in my inbox?"],
+  "home": "https://home.tana.inc",
+  "docsUrl": "https://tana.inc/learn/features/mcp"
+}

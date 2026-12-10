@@ -1,0 +1,11 @@
+{
+  "lead": "lastminute.com",
+  "domain": "lastminute.com",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": ["https://claude.com/marketplace/connectors/lastminute-com"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Claude connector directory). Proposed add; not yet ruled on. Measure: Connector directory. Travel, Europe; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+  "date": "2026-12-09"
+}

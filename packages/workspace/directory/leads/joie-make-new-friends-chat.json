@@ -1,0 +1,11 @@
+{
+  "lead": "Joie: Make New Friends & Chat",
+  "domain": "joie.mobi",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: joie.mobi has an App Store link, contact and an account-deletion form.",
+  "evidence": ["https://joie.mobi/"],
+  "evidenceKind": "fetched",
+  "note": "Not really dating: a video-chat 'make new friends' app from a Turkish developer, billed by in-app coins. Moot: no web.",
+  "date": "2026-12-05"
+}

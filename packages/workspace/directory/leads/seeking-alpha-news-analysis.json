@@ -1,0 +1,16 @@
+{
+  "lead": "Seeking Alpha: News & Analysis",
+  "domain": "seekingalpha.com",
+  "verdict": "added",
+  "slug": "seeking-alpha",
+  "appStoreId": "552799694",
+  "webSignIn": "https://seekingalpha.com/account/portfolio",
+  "webCanDo": "Portfolios and watchlists, saved articles, Premium and Quant ratings.",
+  "evidence": [
+    "https://seekingalpha.com/",
+    "https://seekingalpha.com/account/portfolio"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Sign-in is a modal; /account/portfolio answers 200 and prompts sign-in.",
+  "date": "2026-12-05"
+}

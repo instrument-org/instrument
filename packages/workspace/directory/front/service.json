@@ -1,0 +1,41 @@
+{
+  "slug": "front",
+  "name": "Front",
+  "tagline": "Shared inboxes, conversations, and drafts.",
+  "benefit": "read team emails and draft replies",
+  "description": "Front's MCP server only accepts OAuth clients Front has issued in advance, so the way in is the REST API with an API token from the app's developer settings.",
+  "domain": "front.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API key",
+      "note": "A key from the service's dashboard, sent as a Bearer header."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Front REST API",
+      "endpoint": "https://api2.frontapp.com",
+      "auth": "api_key",
+      "keyPage": "https://app.frontapp.com/settings/developers",
+      "keySteps": "An admin opens API Tokens, creates a token with access to resources, and copies it; it is shown once."
+    }
+  ],
+  "macBundleIds": ["com.frontapp.Front"],
+  "docsUrl": "https://dev.frontapp.com/reference/introduction",
+  "home": "https://app.frontapp.com",
+  "apiGuide": {
+    "conventions": "- IDs carry prefixes: `cnv_` conversation, `msg_` message, `tea_` teammate, `inb_` inbox, `cha_` channel, `tag_` tag. Search filters (`inbox:`, `tag:`, `assignee:`) take these IDs, never display names; look them up first.\n- Teammates can also be referenced by alias, e.g. `alt:email:jane@acme.com` for `author_id`.\n- Search dates (`before:`, `after:`, `during:`) are Unix timestamps in seconds. Max 15 filters per query.\n- `tag_ids` in `PATCH` replaces the whole tag set. Updating `custom_fields` erases any field you leave out.\n- A merged conversation answers 301; follow to the new ID.",
+    "endpoints": "- `GET /me`: the company the token belongs to.\n- `GET /inboxes`, `GET /teammates`, `GET /tags`, `GET /channels`: look up the IDs every other call needs.\n- `GET /conversations/search/{query}`: search with Front's syntax, URL-encoded into the path (`is:open tag:tag_123` becomes `is%3Aopen%20tag%3Atag_123`). Returns `_total` and `_results`, newest activity first.\n- `GET /conversations`: `q[statuses][]=assigned|unassigned|archived|trashed`, `limit`, `page_token`.\n- `GET /inboxes/{inbox_id}/conversations`: one inbox's conversations.\n- `GET /conversations/{id}`: subject, status, assignee, tags, recipient.\n- `GET /conversations/{id}/messages`: messages with `body` (HTML) and `text`. `sort_order=asc|desc`.\n- `GET /conversations/{id}/comments`: internal comments, newest first.\n- `POST /conversations/{id}/comments`: `{\"body\": \"...\"}`; optional `author_id` (else posts as the token).\n- `POST /conversations/{id}/drafts`: draft reply, `{\"body\": \"...\", \"channel_id\": \"cha_...\"}` required. Prefer this over sending unless the user asked to send.\n- `POST /conversations/{id}/messages`: send a reply, `{\"body\": \"...\", \"author_id\": \"tea_...\"}`; `channel_id`, `to`, `cc` optional.\n- `PATCH /conversations/{id}`: `status` (`archived`, `open`, `deleted`, `spam`), `assignee_id` (`null` unassigns), `inbox_id`, `tag_ids`. Returns 204.\n\nPagination: `limit` (default 50, max 100) and `page_token`, taken from `_pagination.next`; stop when `next` is null, not when a page is short.\n\nRate limits: per company, 50/100/200 requests per minute on Starter/Professional/Enterprise plus a burst allowance. Search counts at 40% of the company limit. A 429 carries `retry-after` in seconds.",
+    "test": "/me"
+  },
+  "category": "mail",
+  "tier": "listed",
+  "rank": 253,
+  "examples": [
+    "What conversations are assigned to me?",
+    "Which conversations are still unanswered?",
+    "Summarize what came in today"
+  ]
+}

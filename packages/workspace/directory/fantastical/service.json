@@ -1,0 +1,46 @@
+{
+  "slug": "fantastical",
+  "name": "Fantastical",
+  "tagline": "Calendar events and tasks in Fantastical.",
+  "benefit": "check your schedule and add events",
+  "examples": [
+    "What’s on my calendar tomorrow?",
+    "When am I free on Friday afternoon?",
+    "Add lunch with Sam on Thursday at noon"
+  ],
+  "description": "Fantastical on this Mac, worked through the server that comes with the app: the events and tasks of the calendars added to it.",
+  "domain": "flexibits.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Fantastical on this computer",
+      "note": "No sign-in: the Fantastical app has the calendars, and its own server works in them."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Fantastical MCP server",
+      "bundleId": "com.flexibits.fantastical2.mac",
+      "program": "Contents/Helpers/FantasticalMCP.app/Contents/MacOS/FantasticalMCP",
+      "teamId": "85C27NK92C",
+      "limits": "Needs Fantastical 4.1.17 or later.",
+      "steps": [
+        {
+          "text": "Install Fantastical.",
+          "check": {
+            "app": "com.flexibits.fantastical2.mac"
+          },
+          "action": {
+            "open": "https://flexibits.com/fantastical"
+          },
+          "label": "Get Fantastical"
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.flexibits.fantastical2.mac"],
+  "docsUrl": "https://flexibits.com/fantastical/help/fantastical-mcp-server-in-app",
+  "category": "calendar",
+  "tier": "listed"
+}

@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "google-analytics.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "e0049f055055d2cc6e0c97b8167a0a299ab34ef5a464130d1cd6ebcc1622f979",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.478,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0
+    }
+  }
+}

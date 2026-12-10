@@ -1,0 +1,20 @@
+{
+  "slug": "capcut",
+  "name": "CapCut",
+  "tagline": "Projects, templates, and exports.",
+  "benefit": "find your projects and exported videos",
+  "description": "CapCut's online photo and video editor: a signed-in person has their editing projects, saved templates and assets, and exported videos. Reached on the web: the user signs in to capcut.com in Instrument's browser.",
+  "domain": "capcut.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.capcut.com/my-edit",
+  "signIn": "https://www.capcut.com/login",
+  "category": "design",
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "What projects have I edited lately?",
+    "Which videos did I export recently?",
+    "What templates have I saved?"
+  ]
+}

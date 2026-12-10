@@ -1,0 +1,19 @@
+{
+  "slug": "los-angeles-times",
+  "name": "Los Angeles Times",
+  "tagline": "Articles, eNewspaper, and subscription.",
+  "benefit": "find articles and check your subscription",
+  "description": "The Los Angeles Times news subscription: a signed-in subscriber has articles past the paywall, the eNewspaper, and their subscription details. Reached on the web: the user signs in to latimes.com in Instrument's browser.",
+  "domain": "latimes.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.latimes.com",
+  "signIn": "https://membership.latimes.com/",
+  "category": "entertainment",
+  "aliases": ["la times", "latimes"],
+  "tier": "listed",
+  "examples": [
+    "What did the Times report on today?",
+    "When does my subscription renew?"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "lead": "Microsoft OneNote",
+  "domain": "onenote.com",
+  "verdict": "added",
+  "slug": "onenote",
+  "appStoreId": "784801555",
+  "webSignIn": "https://www.onenote.com",
+  "webCanDo": "OneNote for the web: notebooks, sections and pages stored in OneDrive.",
+  "evidence": ["https://onenote.cloud.microsoft/en-us/"],
+  "evidenceKind": "fetched",
+  "note": "Duplicate chart entry (Mac Overall chart); same verdict and row as the iOS OneNote lead.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,32 @@
+{
+  "slug": "bonsai",
+  "name": "Bonsai",
+  "tagline": "Projects, clients, time, and invoices.",
+  "benefit": "check your tasks, projects and invoices",
+  "description": "Work with tasks, projects and their budgets, clients and deals, time entries, and invoices.",
+  "domain": "hellobonsai.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Bonsai MCP server",
+      "endpoint": "https://mcp.hellobonsai.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What’s due today, and what’s overdue?",
+    "Which of my active projects are past 80% of their budget?",
+    "Which invoices haven’t been paid?"
+  ],
+  "home": "https://app.hellobonsai.com",
+  "docsUrl": "https://docs.hellobonsai.com/"
+}

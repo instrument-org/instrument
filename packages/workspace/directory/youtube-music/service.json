@@ -1,0 +1,21 @@
+{
+  "slug": "youtube-music",
+  "name": "YouTube Music",
+  "tagline": "Library, playlists, and listening history.",
+  "benefit": "find your playlists and liked songs",
+  "description": "YouTube Music is Google's music streaming service. A signed-in person has a library of saved songs, albums and artists, playlists, liked songs, and listening history. It signs in with the Google account. Reached on the web: the user signs in to music.youtube.com in Instrument's browser.",
+  "domain": "music.youtube.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://music.youtube.com",
+  "category": "entertainment",
+  "aliases": ["yt music", "youtube music premium"],
+  "family": "google",
+  "tier": "listed",
+  "rank": 20,
+  "examples": [
+    "What's in my liked songs?",
+    "Which playlists have I made?",
+    "What have I listened to lately?"
+  ]
+}

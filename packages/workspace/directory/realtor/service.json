@@ -1,0 +1,20 @@
+{
+  "slug": "realtor",
+  "name": "Realtor.com",
+  "tagline": "Saved homes, searches, and alerts.",
+  "benefit": "search your saved homes and listing alerts",
+  "description": "Realtor.com's home-listing site and account: saved homes, saved searches, and listing alerts. Reached on the web: the user signs in to realtor.com in Instrument's browser.",
+  "domain": "realtor.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.realtor.com",
+  "category": "home",
+  "aliases": ["realtor"],
+  "tier": "listed",
+  "rank": 23,
+  "examples": [
+    "What homes have I saved?",
+    "What searches have I saved?",
+    "Which saved homes changed price?"
+  ]
+}

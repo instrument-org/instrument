@@ -1,0 +1,11 @@
+{
+  "lead": "Raycast",
+  "domain": "raycast.com",
+  "verdict": "held:mcp-not-verified",
+  "webSignIn": null,
+  "webCanDo": "Raycast MCP Server (Raycast Pro) at http://127.0.0.1:8267/mcp, off by default, with a token per connected app; it shares Raycast's AI Extensions (Notes, Snippets, Quicklinks, Clipboard, Calendar and more). raycast.com's account pages are billing and settings.",
+  "evidence": ["https://manual.raycast.com/ai/model-context-protocol"],
+  "evidenceKind": "fetched",
+  "note": "Approved for adding on 2026-12-09 but left out: Raycast 2.15.1 (com.raycast.macos, team SY64MV22J9) is installed but nothing answers at 127.0.0.1:8267 (the server is off or the account lacks Pro), and the directory's app way has no key step for a bearer token on a server an app serves. Settle with a Pro account: turn the server on, Copy Configuration under Other App, and connect once.",
+  "date": "2026-12-09"
+}

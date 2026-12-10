@@ -1,0 +1,20 @@
+{
+  "slug": "progressive",
+  "name": "Progressive",
+  "tagline": "Policies, bills, and ID cards.",
+  "benefit": "find your ID cards and policy renewal dates",
+  "description": "Progressive's insurance account: auto and other policies, bills and due dates, payments history, and proof of insurance. Reached on the web: the user signs in to progressive.com in Instrument's browser.",
+  "domain": "progressive.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.progressive.com",
+  "signIn": "https://www.progressive.com/rp/login?cntgrp=A",
+  "category": "money",
+  "tier": "listed",
+  "rank": 77,
+  "examples": [
+    "When is my bill due?",
+    "What does my policy cover?",
+    "When does my policy renew?"
+  ]
+}

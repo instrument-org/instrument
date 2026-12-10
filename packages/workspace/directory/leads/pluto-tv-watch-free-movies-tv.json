@@ -1,0 +1,17 @@
+{
+  "lead": "Pluto TV: Watch Free Movies/TV",
+  "domain": "pluto.tv",
+  "verdict": "added",
+  "slug": "pluto-tv",
+  "appStoreId": "751712884",
+  "webSignIn": "https://pluto.tv/us/account/sign-in/",
+  "webCanDo": "Live TV guide on pluto.tv: \"press the F key to add or remove this channel from favorites\". Weak: support.pluto.tv articles (sign-in, favorites) render by script and returned no text to curl or WebFetch.",
+  "evidence": [
+    "https://support.pluto.tv/s/article/PTV-How-can-I-sign-in-to-my-Pluto-TV-account?language=en_US",
+    "https://www.pocket-lint.com/extra-features-you-can-use-with-a-pluto-tv-account/",
+    "https://pluto.tv/us/account/sign-in/",
+    "https://pluto.tv/us/watch/live-tv/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

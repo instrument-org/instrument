@@ -1,0 +1,11 @@
+{
+  "lead": "JetBrains IDEs",
+  "domain": "jetbrains.com",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app: local HTTP in the IDE.",
+  "evidence": ["https://www.jetbrains.com/help/idea/mcp-server.html"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: No consumer measure. Developer category.",
+  "date": "2026-12-09"
+}

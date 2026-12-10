@@ -1,0 +1,20 @@
+{
+  "slug": "adobe",
+  "name": "Adobe",
+  "tagline": "Files, plans, and account details.",
+  "benefit": "find your PDFs and Creative Cloud files",
+  "description": "Adobe's account and cloud services for Creative Cloud, Acrobat and Adobe Stock: a signed-in person has their plan and billing, cloud files and PDFs, and downloaded fonts and stock licenses. Reached on the web: the user signs in to adobe.com in Instrument's browser.",
+  "domain": "adobe.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.adobe.com",
+  "category": "design",
+  "aliases": ["creative cloud", "adobe cc"],
+  "tier": "listed",
+  "rank": 10,
+  "examples": [
+    "What plan am I on?",
+    "When does my subscription renew?",
+    "What files did I edit recently?"
+  ]
+}

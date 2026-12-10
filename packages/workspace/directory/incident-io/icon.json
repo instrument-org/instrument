@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "incident-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "dfa93e04a0dad9c75e3489ea432370a90f0192f8073005fc7d03910fbafd28b0",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.574,
+      "width": 0.75,
+      "x": 0.125,
+      "y": 0
+    }
+  }
+}

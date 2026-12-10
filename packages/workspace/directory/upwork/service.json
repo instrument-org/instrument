@@ -1,0 +1,29 @@
+{
+  "slug": "upwork",
+  "name": "Upwork",
+  "tagline": "Freelance jobs and talent.",
+  "benefit": "search jobs or talent and draft proposals",
+  "description": "Search jobs or talent, draft proposals and offers, and send messages.",
+  "domain": "upwork.com",
+  "home": "https://www.upwork.com/ab/account-security/login",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Upwork MCP server",
+      "endpoint": "https://mcp.upwork.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "sales",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["What messages are waiting on me?"],
+  "docsUrl": "https://www.upwork.com/ai/mcp"
+}

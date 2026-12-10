@@ -1,0 +1,15 @@
+{
+  "lead": "Text Me - Phone Call + Texting",
+  "domain": "go-text.me",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "514485964",
+  "webSignIn": null,
+  "webCanDo": "None: supported devices are smartphones, tablets, and Kindle only.",
+  "evidence": [
+    "https://support.go-text.me/hc/en-us/articles/235063268-What-are-the-devices-supported",
+    "https://go-text.me/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Data deletion articles only, no export. App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

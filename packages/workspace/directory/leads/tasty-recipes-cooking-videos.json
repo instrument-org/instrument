@@ -1,0 +1,12 @@
+{
+  "lead": "Tasty: Recipes, Cooking Videos",
+  "domain": "tasty.co",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1217456898",
+  "webSignIn": null,
+  "webCanDo": "tasty.co is public recipes with no sign-in or saved recipes; the account lives in the app.",
+  "evidence": ["https://tasty.co/"],
+  "evidenceKind": "fetched",
+  "note": "The recipes themselves are on tasty.co signed out, which a chat can use without a row. App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

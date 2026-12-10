@@ -1,0 +1,17 @@
+{
+  "lead": "Shonen Jump Manga & Comics",
+  "domain": "viz.com",
+  "verdict": "added",
+  "slug": "viz",
+  "appStoreId": "594237344",
+  "webSignIn": "https://www.viz.com/account",
+  "webCanDo": "Read Shonen Jump and VIZ Manga chapters in the browser with a subscription; manage the subscription at viz.com/account.",
+  "evidence": [
+    "https://www.viz.com/company-faq",
+    "https://www.viz.com/shonenjump",
+    "https://www.viz.com/account/sj_subscription"
+  ],
+  "evidenceKind": "fetched",
+  "note": "New subscriptions start only in the app; reading and account are on the web.",
+  "date": "2026-12-05"
+}

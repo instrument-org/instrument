@@ -1,0 +1,36 @@
+{
+  "slug": "wrike",
+  "name": "Wrike",
+  "tagline": "Projects, tasks, and approvals for teams.",
+  "benefit": "check your tasks and turn notes into tasks",
+  "description": "Search folders, projects, and tasks, create tasks and projects, and review and act on approvals.",
+  "domain": "wrike.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "Permanent access token",
+      "note": "Created on an app under Apps & Integrations, API; sent as a Bearer header. Wrike's MCP sign-in needs an OAuth app an administrator creates, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Wrike MCP server",
+      "endpoint": "https://mcp.wrike.com/v2",
+      "auth": "api_key",
+      "keyName": "permanent access token",
+      "keyPage": "https://www.wrike.com/frontend/apps/index.html#/api",
+      "keySteps": "Create an app, then under Permanent access token create a token and copy it."
+    }
+  ],
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "What’s urgent for me this week?",
+    "Which of my tasks are overdue?",
+    "Which approvals are waiting on me?"
+  ],
+  "home": "https://www.wrike.com/workspace.htm",
+  "signIn": "https://login.wrike.com/login/",
+  "docsUrl": "https://developers.wrike.com/wrike-mcp/"
+}

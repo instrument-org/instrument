@@ -1,0 +1,16 @@
+{
+  "lead": "Simply Guitar - Learn Guitar",
+  "domain": "hellosimply.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1476695335",
+  "webSignIn": null,
+  "webCanDo": "Nothing: help says to log in on a new phone or tablet; no web lessons or progress.",
+  "evidence": [
+    "https://piano-help.hellosimply.com/en/articles/5912386-log-in-on-multiple-devices-in-simply-guitar",
+    "https://www.hellosimply.com/",
+    "https://apps.apple.com/us/app/id1476695335"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Same account and help center as Simply Piano, Draw and Sing (other leads); App Store lists iPhone and iPad only, no Mac.",
+  "date": "2026-12-05"
+}

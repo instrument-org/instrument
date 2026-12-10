@@ -1,0 +1,12 @@
+{
+  "lead": "NASCAR MOBILE",
+  "domain": "nascar.com",
+  "verdict": "held:unverified",
+  "appStoreId": "552764013",
+  "webSignIn": null,
+  "webCanDo": "Unverified: nascar.com blocks fetches; the app's personal features (Fan Rewards membership, premium stats, live audio) may have a web sign-in.",
+  "evidence": ["https://apps.apple.com/us/app/id552764013"],
+  "evidenceKind": "indirect",
+  "note": "Most of the app is public live data and news, which needs no row. Check nascar.com Fan Rewards sign-in by hand.",
+  "date": "2026-12-05"
+}

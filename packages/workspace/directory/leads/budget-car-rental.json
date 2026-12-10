@@ -1,0 +1,13 @@
+{
+  "lead": "Budget – Car Rental",
+  "domain": "budget.com",
+  "verdict": "added",
+  "slug": "budget",
+  "appStoreId": "538787758",
+  "webSignIn": "https://www.budget.com/en/loyalty-profile/fastbreak/login",
+  "webCanDo": "Reservations (view, modify, cancel), current and past rentals, e-receipts, Fastbreak profile.",
+  "evidence": ["https://www.budget.com/en/loyalty-profile/fastbreak/login"],
+  "evidenceKind": "fetched",
+  "note": "Separate account from avis (same parent, different site and sign-in).",
+  "date": "2026-12-05"
+}

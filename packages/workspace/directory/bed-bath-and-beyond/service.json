@@ -1,0 +1,21 @@
+{
+  "slug": "bed-bath-and-beyond",
+  "name": "Bed Bath & Beyond",
+  "tagline": "Orders, lists, and registries.",
+  "benefit": "track your orders and check your registries",
+  "description": "Bed Bath & Beyond's online home goods store and account: order history, saved lists, and gift registries. Reached on the web: the user signs in to bedbathandbeyond.com in Instrument's browser.",
+  "domain": "bedbathandbeyond.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.bedbathandbeyond.com",
+  "signIn": "https://www.bedbathandbeyond.com/myaccount",
+  "category": "shopping",
+  "aliases": ["bed bath beyond", "bbby"],
+  "tier": "listed",
+  "rank": 42,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What's on my lists?"
+  ]
+}

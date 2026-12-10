@@ -1,0 +1,13 @@
+{
+  "lead": "Nespresso Store",
+  "domain": "nespresso.com",
+  "verdict": "added",
+  "slug": "nespresso",
+  "appStoreId": "1609639566",
+  "webSignIn": "https://www.nespresso.com/us/en/myaccount",
+  "webCanDo": "Orders, subscriptions and standing orders, registered machines, address book, membership status.",
+  "evidence": ["https://www.nespresso.com/us/en/"],
+  "evidenceKind": "fetched",
+  "note": "Home page links /us/en/myaccount/orders/list, /showMySubscriptions, /machines, /standing-orders. Also covers the Nespresso Smart lead in the other half.",
+  "date": "2026-12-05"
+}

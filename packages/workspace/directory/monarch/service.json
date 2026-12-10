@@ -1,0 +1,38 @@
+{
+  "slug": "monarch",
+  "name": "Monarch",
+  "tagline": "Budgets, accounts, and spending.",
+  "benefit": "check your budget and spending",
+  "description": "See accounts, budgets, transactions and net worth in Monarch Money.",
+  "domain": "monarch.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Monarch sign-in",
+      "note": "Signs in on Monarch's own site in Instrument's browser. Monarch's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Monarch MCP server",
+      "endpoint": "https://api.monarch.com/mcp",
+      "auth": "oauth-client",
+      "callback": "relay",
+      "approval": {
+        "askAt": "https://app.monarch.com/settings/integrations",
+        "why": "Monarch connects only the apps it has approved"
+      }
+    }
+  ],
+  "category": "money",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What did I spend this month?",
+    "Am I over budget anywhere?",
+    "How has my net worth changed this year?"
+  ],
+  "aliases": ["monarch money"],
+  "home": "https://app.monarch.com"
+}

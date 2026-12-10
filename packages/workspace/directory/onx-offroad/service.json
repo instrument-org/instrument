@@ -1,0 +1,19 @@
+{
+  "slug": "onx-offroad",
+  "name": "onX Offroad",
+  "tagline": "Trails, waypoints, and tracks.",
+  "benefit": "find your saved trails and waypoints",
+  "description": "onX Offroad's trail map: a signed-in person has their waypoints, tracks, and routes, synced from the app, over offroad trail maps. Reached on the web: the user signs in to offroad.onxmaps.com in Instrument's browser.",
+  "domain": "offroad.onxmaps.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://offroad.onxmaps.com/offroad",
+  "signIn": "https://offroad.onxmaps.com/offroad/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What waypoints have I saved?",
+    "Which trails have I recorded?",
+    "What routes have I planned?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "whatnot",
+  "name": "Whatnot",
+  "tagline": "Orders, bids, and saved shows.",
+  "benefit": "check your orders, bids and sales",
+  "description": "Whatnot is a live-video marketplace for collectibles and fashion. A signed-in person has their orders, bids, saved shows, and seller activity. Reached on the web: the user signs in to whatnot.com in Instrument's browser.",
+  "domain": "whatnot.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.whatnot.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 82,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What shows have I saved?"
+  ]
+}

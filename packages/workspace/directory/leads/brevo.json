@@ -1,0 +1,16 @@
+{
+  "lead": "Brevo",
+  "domain": "brevo.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://developers.brevo.com/docs/mcp-protocol",
+    "https://help.brevo.com/hc/en-us/articles/35030032898194-Brevo-connector-for-Claude-Use-your-Brevo-data-and-campaigns-in-Claude",
+    "https://app.brevo.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize https://mcp.brevo.com/v1/brevo/mcp (vendor's generic endpoint; the Claude connector uses /v1/anthropic/mcp) 401 with resource_metadata; AS mcp.brevo.com/oauth; DCR loopback 201. An MCP key as Bearer is the alternative. Brevo's iPhone apps are side apps (Conversations, Phone), so site icon.",
+  "date": "2026-12-09",
+  "slug": "brevo"
+}

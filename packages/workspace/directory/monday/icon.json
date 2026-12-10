@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "monday-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "62f4b94cda66f4840f39ca6ca98214edd118fcdb185467cce7f87ffa6a2cb8b5",
+    "ink": {
+      "height": 0.609,
+      "light": 0.557,
+      "solidity": 0.585,
+      "width": 1,
+      "x": 0,
+      "y": 0.188
+    }
+  }
+}

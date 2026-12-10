@@ -1,0 +1,19 @@
+{
+  "slug": "band",
+  "name": "BAND",
+  "tagline": "Group posts, calendars, and sign-ups.",
+  "benefit": "catch up on your groups’ posts and events",
+  "description": "BAND has private group feeds, event calendars, and sign-ups for the groups you belong to.",
+  "domain": "band.us",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.band.us/",
+  "category": "social",
+  "aliases": ["naver band"],
+  "tier": "listed",
+  "rank": 25,
+  "examples": [
+    "What events are coming up in my groups?",
+    "What did I miss in my groups this week?"
+  ]
+}

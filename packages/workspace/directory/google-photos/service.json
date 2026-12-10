@@ -1,0 +1,21 @@
+{
+  "slug": "google-photos",
+  "name": "Google Photos",
+  "tagline": "Photos, albums, and shared albums.",
+  "benefit": "find your photos and sort them into albums",
+  "description": "Google Photos is a person's photo and video library on the web. A signed-in person has their photos, albums, and shared albums. Reached on the web: the user signs in to photos.google.com in Instrument's browser.",
+  "domain": "photos.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://photos.google.com",
+  "category": "files",
+  "aliases": ["photos"],
+  "family": "google",
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "What photos did I take last month?",
+    "Which albums have I shared?",
+    "What albums do I have?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "TaxAct",
+  "domain": "taxact.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.taxact.com/auth/",
+    "https://support.taxact.com/support/24048/access-current-or-prior-year-return"
+  ],
+  "evidenceKind": "fetched",
+  "note": "taxact.com/auth/ returns 200 'TaxAct - Sign in to your Account' (taxact.com/login is a 404); My Returns & Details from its support article. App Store seller is DS Admiral Bidco, LLC, TaxAct's parent.",
+  "date": "2026-12-09",
+  "slug": "taxact",
+  "appStoreId": "6755056246"
+}

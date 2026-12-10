@@ -1,0 +1,21 @@
+{
+  "slug": "alltrails",
+  "name": "AllTrails",
+  "tagline": "Trails, with their length, difficulty, and reviews.",
+  "benefit": "find trails by length and difficulty",
+  "description": "Trails, with their length, difficulty, and reviews.",
+  "domain": "alltrails.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "AllTrails MCP server",
+      "endpoint": "https://www.alltrails.com/mcp",
+      "auth": "none"
+    }
+  ],
+  "home": "https://www.alltrails.com",
+  "category": "life",
+  "tier": "listed",
+  "rank": 175
+}

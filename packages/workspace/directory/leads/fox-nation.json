@@ -1,0 +1,16 @@
+{
+  "lead": "Fox Nation",
+  "domain": "nation.foxnews.com",
+  "verdict": "added",
+  "slug": "fox-nation",
+  "appStoreId": "1419779267",
+  "webSignIn": "https://nation.foxnews.com/account/signin/",
+  "webCanDo": "Stream Fox Nation shows, specials and live Fox News with a subscription; manage the subscription.",
+  "evidence": [
+    "https://nation.foxnews.com/account/signin/",
+    "https://help.foxnews.com/hc/en-us/articles/360009219474-How-can-I-subscribe-to-FOX-Nation"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Separate subscription and site from the fox row (fox.com); FOX One can also sign in to it, so an alias 'fox nation' on fox is the alternative. Opinion-leaning network, not a partisan organization; flag if the owner reads the partisan rule to cover media.",
+  "date": "2026-12-05"
+}

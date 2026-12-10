@@ -1,0 +1,16 @@
+{
+  "lead": "Welltory: Stress & Heart Rate",
+  "domain": "welltory.com",
+  "verdict": "added",
+  "slug": "welltory",
+  "appStoreId": "1074367771",
+  "webSignIn": "https://app.welltory.com/dashboard/",
+  "webCanDo": "A web Dashboard of HRV, stress and health charts, with CSV export of single charts or the whole dataset.",
+  "evidence": [
+    "https://help.welltory.com/en/articles/3368391-how-to-export-data-from-welltory",
+    "https://help.welltory.com/en/collections/2115053-how-to-use-my-data"
+  ],
+  "evidenceKind": "fetched",
+  "note": "app.welltory.com sits behind a Cloudflare check for fetches; the dashboard's sign-in URL is inferred from the help article's links (app.welltory.com/user/profile/). Wellness tracker, not a health portal, like the Oura row.",
+  "date": "2026-12-05"
+}

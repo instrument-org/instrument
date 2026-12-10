@@ -1,0 +1,16 @@
+{
+  "lead": "Halara",
+  "domain": "halara.com",
+  "verdict": "added",
+  "slug": "halara",
+  "appStoreId": "1545920983",
+  "webSignIn": "https://www.halara.com/account/login",
+  "webCanDo": "\"If you placed an order on our official website as a registered account member, you can log in and check the latest status in 'My Orders'.\"",
+  "evidence": [
+    "https://www.halara.com/account/login",
+    "https://www.halara.com/me/order",
+    "https://www.halara.com/pages/faq"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

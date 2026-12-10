@@ -1,0 +1,13 @@
+{
+  "lead": "Giftful - Wishlist & Registry",
+  "domain": "giftful.com",
+  "verdict": "added",
+  "slug": "giftful",
+  "appStoreId": "1450175505",
+  "webSignIn": "https://giftful.com/login",
+  "webCanDo": "Wishlists and registries, reserving gifts from friends' lists.",
+  "evidence": ["https://giftful.com/login", "https://giftful.com/signin"],
+  "evidenceKind": "fetched",
+  "note": "Login pages answer 200 but are script-rendered; what the web app holds is not verified beyond the login.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,22 @@
+{
+  "slug": "wolfram",
+  "name": "Wolfram",
+  "tagline": "Computation, math, and curated data.",
+  "benefit": "run calculations and look up facts",
+  "description": "Computation, math, and curated data.",
+  "domain": "wolfram.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Wolfram MCP server",
+      "endpoint": "https://agenttools.wolfram.com/mcp",
+      "auth": "none"
+    }
+  ],
+  "home": "https://www.wolframalpha.com",
+  "category": "research",
+  "tier": "listed",
+  "rank": 268,
+  "registryName": "com.wolfram/mcp"
+}

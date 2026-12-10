@@ -1,0 +1,19 @@
+{
+  "slug": "safeway",
+  "name": "Safeway",
+  "tagline": "Orders, Just for U deals, and lists.",
+  "benefit": "find your Just for U deals and shopping lists",
+  "description": "Safeway grocery account: delivery and pickup orders, Just for U deals, club card rewards, and shopping lists. The same sign-in works on other Albertsons banners such as Albertsons, Jewel-Osco, and Acme Markets. Reached on the web: the user signs in to safeway.com in Instrument's browser.",
+  "domain": "safeway.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.safeway.com",
+  "category": "food",
+  "tier": "listed",
+  "rank": 16,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What's on my shopping list?"
+  ]
+}

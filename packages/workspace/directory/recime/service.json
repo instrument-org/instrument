@@ -1,0 +1,19 @@
+{
+  "slug": "recime",
+  "name": "ReciMe",
+  "tagline": "Recipes, cookbooks, and meal plans.",
+  "benefit": "find saved recipes and plan meals",
+  "description": "Recipe organizer: a signed-in person has the recipes they saved from sites and social posts, sorted into cookbooks. Reached on the web: the user signs in to recime.app in Instrument's browser.",
+  "domain": "recime.app",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.recime.app/dashboard/cookbooks",
+  "signIn": "https://www.recime.app/?loginModal=true",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "Which chicken recipes have I saved?",
+    "What's in my dinner cookbook?",
+    "Which recipes did I save this month?"
+  ]
+}

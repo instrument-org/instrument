@@ -1,0 +1,14 @@
+{
+  "lead": "Nespresso Smart",
+  "domain": "nespresso.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "6480109616",
+  "webSignIn": null,
+  "webCanDo": "Connected-machine app (cup settings, maintenance, recipes); no web counterpart. The Nespresso store account is lead 158 (Nespresso Store).",
+  "evidence": [
+    "https://apps.apple.com/us/app/nespresso-smart/id6480109616",
+    "https://www.nespresso.com/us/en/machine-assistance/vertuo-up"
+  ],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

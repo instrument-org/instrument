@@ -1,0 +1,12 @@
+{
+  "lead": "Frameo",
+  "domain": "frameo.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1179744119",
+  "webSignIn": null,
+  "webCanDo": "None: Frameo sends photos from a phone to a Frameo frame; no web sign-in on frameo.com.",
+  "evidence": ["https://www.frameo.com/"],
+  "evidenceKind": "fetched",
+  "note": "support.frameo.com blocked fetches. App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

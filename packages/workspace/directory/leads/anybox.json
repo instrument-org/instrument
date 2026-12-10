@@ -1,0 +1,11 @@
+{
+  "lead": "Anybox",
+  "domain": "anybox.app",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app: stdio helper in the bundle + API key.",
+  "evidence": ["https://anybox.app/mcp"],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: Mac App Store 532 ratings. Read-later, the GoodLinks kind.",
+  "date": "2026-12-09"
+}

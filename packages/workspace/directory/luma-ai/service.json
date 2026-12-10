@@ -1,0 +1,19 @@
+{
+  "slug": "luma-ai",
+  "name": "Luma AI",
+  "tagline": "Boards, generations, and credits.",
+  "benefit": "find what you've generated and check your credits",
+  "description": "Luma's Dream Machine and Luma Agents make images and video: a signed-in person has their boards of generations, their past generations, and their credits and plan. Reached on the web: the user signs in to lumalabs.ai in Instrument's browser.",
+  "domain": "lumalabs.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.lumalabs.ai",
+  "category": "design",
+  "aliases": ["dream machine", "luma agents", "luma labs"],
+  "tier": "listed",
+  "examples": [
+    "What videos did I generate in Dream Machine this week?",
+    "What's on my latest board?",
+    "How many credits do I have left?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "DealSeek: Coupons & Discounts",
+  "domain": "dealseek.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "6745274862",
+  "webSignIn": "https://dealseek.com/login",
+  "webCanDo": "A deals and promo-code site that works signed out; an account adds favorites and email preferences.",
+  "evidence": [
+    "https://dealseek.com/llms.txt",
+    "https://dealseek.com/openapi.json",
+    "https://dealseek.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Has a public OpenAPI spec and OAuth protected-resource metadata, but it covers deal data, promo verification and deal reports, not a person's own account. Signed-out use needs no row.",
+  "date": "2026-12-05"
+}

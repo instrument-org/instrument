@@ -1,0 +1,22 @@
+{
+  "slug": "skiplagged",
+  "name": "Skiplagged",
+  "tagline": "Cheap flights and hotels.",
+  "benefit": "search cheap flights and hotels",
+  "description": "Cheap flights and hotels.",
+  "domain": "skiplagged.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Skiplagged MCP server",
+      "endpoint": "https://mcp.skiplagged.com/mcp",
+      "auth": "none"
+    }
+  ],
+  "category": "travel",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "com.skiplagged/mcp",
+  "home": "https://skiplagged.com"
+}

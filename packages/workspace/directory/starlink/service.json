@@ -1,0 +1,19 @@
+{
+  "slug": "starlink",
+  "name": "Starlink",
+  "tagline": "Plan, data usage, and billing.",
+  "benefit": "check your data usage and bill",
+  "description": "Starlink's satellite internet account: service plan, data usage, billing history, and hardware orders. Reached on the web: the user signs in to starlink.com in Instrument's browser.",
+  "domain": "starlink.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://starlink.com",
+  "category": "home",
+  "tier": "listed",
+  "rank": 21,
+  "examples": [
+    "When is my bill due?",
+    "How much data have I used?",
+    "What is my current plan?"
+  ]
+}

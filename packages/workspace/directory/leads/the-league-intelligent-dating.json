@@ -1,0 +1,14 @@
+{
+  "lead": "The League: Intelligent Dating",
+  "domain": "theleague.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: theleague.com links only to the app store.",
+  "evidence": [
+    "https://www.theleague.com/",
+    "https://www.datingapps.com/reviews/the-league/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Home page's only call to action is an app onelink; reviews say no desktop version.",
+  "date": "2026-12-05"
+}

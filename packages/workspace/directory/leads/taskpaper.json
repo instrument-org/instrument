@@ -1,0 +1,13 @@
+{
+  "lead": "TaskPaper",
+  "domain": "support.hogbaysoftware.com",
+  "verdict": "held:no-public-measure",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: applescript wrapper around the app's JavaScript API: `tell front document of application \"TaskPaper\"` to `evaluate script \"function(editor, options) {.",
+  "evidence": [
+    "https://support.hogbaysoftware.com/t/scripting-alternatives-for-tp3-applescript-and-javascript-for-applications/1317"
+  ],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+  "date": "2026-12-09"
+}

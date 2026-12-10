@@ -1,0 +1,33 @@
+{
+  "slug": "axiom",
+  "name": "Axiom",
+  "tagline": "Logs, traces, and events, queried with APL.",
+  "benefit": "query your logs and check your monitors",
+  "description": "Axiom's API lets agents ingest and query machine data and manage observability resources. Its hosted MCP server exposes query, monitor, notifier, and dashboard tools.",
+  "domain": "axiom.co",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Axiom MCP server",
+      "endpoint": "https://mcp.axiom.co/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.axiom.co",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "co.axiom/mcp",
+  "examples": [
+    "What errors came in over the last hour?",
+    "Which datasets do I have?",
+    "What’s been logged most today?"
+  ]
+}

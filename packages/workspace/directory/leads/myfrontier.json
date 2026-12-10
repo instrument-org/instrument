@@ -1,0 +1,16 @@
+{
+  "lead": "MyFrontier",
+  "domain": "frontier.com",
+  "verdict": "added",
+  "slug": "frontier-communications",
+  "appStoreId": "978439794",
+  "webSignIn": "https://frontier.com/login",
+  "webCanDo": "Frontier ID: manage the internet account, pay the bill, Auto Pay, order status, support.",
+  "evidence": [
+    "https://frontier.com/login",
+    "https://frontier.com/helpcenter/account/how-to-create-a-frontier-id"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Frontier Communications (internet), distinct from frontier-airlines (flyfrontier.com). Row named 'Frontier Communications' because the seed's frontier-airlines already answers to 'Frontier'.",
+  "date": "2026-12-05"
+}

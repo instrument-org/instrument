@@ -1,0 +1,14 @@
+{
+  "slug": "five-guys",
+  "name": "Five Guys",
+  "tagline": "Orders and catering.",
+  "benefit": "reorder your usual",
+  "description": "Five Guys's online ordering account: orders for pickup and catering. Reached on the web: the user signs in to fiveguys.com in Instrument's browser.",
+  "domain": "fiveguys.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://order.fiveguys.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": ["What did I order last time?", "Is my order ready?"]
+}

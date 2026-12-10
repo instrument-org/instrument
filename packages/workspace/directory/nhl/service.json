@@ -1,0 +1,16 @@
+{
+  "slug": "nhl",
+  "name": "NHL",
+  "tagline": "Favorite teams, tickets, and shop orders.",
+  "benefit": "check your tickets and shop orders",
+  "description": "The NHL's official site with scores, tickets, and a shop. A signed-in person has favorite teams, a profile, and shop orders. Reached on the web: the user signs in to nhl.com in Instrument's browser.",
+  "domain": "nhl.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.nhl.com",
+  "category": "entertainment",
+  "aliases": ["nhl.tv"],
+  "tier": "listed",
+  "rank": 40,
+  "examples": ["What are my favorite teams?", "What have I ordered this year?"]
+}

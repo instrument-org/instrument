@@ -1,0 +1,14 @@
+{
+  "lead": "Windsurf",
+  "domain": "windsurf.com",
+  "verdict": "covered-by:devin",
+  "webSignIn": null,
+  "webCanDo": "windsurf.com 308-redirects to devin.ai/desktop ('Devin Desktop'); plan and usage live at app.devin.ai.",
+  "evidence": [
+    "https://windsurf.com",
+    "https://docs.devin.ai/desktop/accounts/usage"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Covered by the drafted devin row, alias 'windsurf'. If devin is not added, Windsurf has no web home of its own.",
+  "date": "2026-12-05"
+}

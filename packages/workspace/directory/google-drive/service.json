@@ -1,0 +1,52 @@
+{
+  "slug": "google-drive",
+  "name": "Google Drive",
+  "tagline": "Files, Docs, Sheets, and Slides.",
+  "benefit": "search your files and update Docs and Sheets",
+  "examples": [
+    "What files did I work on last week?",
+    "Summarize the newest doc shared with me"
+  ],
+  "description": "Google's file storage and the Docs, Sheets, and Slides editors. Reached through the Google Drive API after you sign in with Google once Instrument's Google client clears review; until then the web app.",
+  "apiGuide": {
+    "endpoints": "- `GET /about` with `--param 'fields=user,storageQuota'`: the signed-in account and its storage.\n- `GET /files`: search, with `q`, `fields`, `orderBy`, `pageSize` (1000 at most). Always name the fields: `--param 'fields=nextPageToken,files(id,name,mimeType,modifiedTime,owners(displayName),webViewLink)'`; without it a file is only `id`, `name`, `mimeType`.\n- `q` joins terms with `and`, `or`, `not`, strings in single quotes (`\\'` inside one): `name contains 'budget'`, `fullText contains 'quarterly plan'`, `mimeType = 'application/vnd.google-apps.document'` (`.spreadsheet`, `.presentation`, `.folder`), `'<folderId>' in parents`, `sharedWithMe`, `'me' in owners`, `modifiedTime > '2026-10-01T00:00:00'`, and `trashed = false` on every search unless the user wants the trash.\n- Recent files: `orderBy=modifiedByMeTime desc` (what the user edited), `viewedByMeTime desc` (opened) or `modifiedTime desc` (changed by anyone), with `q=trashed = false`. Shared with the user: `q=sharedWithMe`, `orderBy=sharedWithMeTime desc`.\n- Shared drives are left out unless the search adds `includeItemsFromAllDrives=true`, `supportsAllDrives=true` and `corpora=allDrives`; the default, `corpora=user`, is My Drive and what is shared with the user.\n- `GET /files/{id}` with `fields`: one file's details (`lastModifyingUser`, `size`, `parents`, `webViewLink`).\n- `GET /files/{id}/export` with `mimeType`: a Google file's content, 10 MB at most. Docs as `text/markdown` (headings kept) or `text/plain`, Sheets as `text/csv` (the first tab only; the Google Sheets app reads the others), Slides as `text/plain`.\n- `GET /files/{id}` with `--param 'alt=media'`: any other file's bytes. Text, CSV, Markdown and JSON read well; PDFs and Office files are binary and do not. An Office file reads after `POST /files/{id}/copy` with `{\"mimeType\": \"application/vnd.google-apps.document\"}` (`.spreadsheet` for Excel, `.presentation` for PowerPoint) converts it, then `export`; the copy lands in the user's Drive, so say so and offer to trash it.\n- `POST /files`: a new empty Google file from metadata alone, body `{\"name\": \"Project brief\", \"mimeType\": \"application/vnd.google-apps.document\", \"parents\": [\"<folderId>\"]}` (`.spreadsheet`, `.presentation`, `.folder`; no `parents` is the top of My Drive), with `--param 'fields=id,webViewLink'`. Its content is written through the Google Docs, Sheets, or Slides app.\n- Uploading a file's bytes is out of reach: Drive takes them at `/upload/drive/v3`, outside this app's base, and a request here carries only JSON. Text the user wants in Drive goes in a new Google Doc, a table in a new Google Sheet; any other file the user drops in on the web.\n- `PATCH /files/{id}`: rename with `{\"name\": \"...\"}`, move with `--param 'addParents=<folderId>'` and `--param 'removeParents=<old folderId>'`, trash with `{\"trashed\": true}`.",
+    "conventions": "- Query options go in `--param`: `--param 'q=...'`, `--param 'maxResults=25'`. A parameter repeated in one request (`metadataHeaders`, `ranges`) goes in the path's own query string instead, the whole path quoted, since `--param` keeps one value per name.\n- Ask for only the fields you need with `--param 'fields=...'` (`fields=nextPageToken,files(id,name)`, slashes for nesting: `fields=sheets/properties/title`); full objects are large.\n- A list answers `nextPageToken` when there is more: repeat the request with `--param 'pageToken=<token>'` and the same other parameters; stop when it is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Errors answer `{\"error\": {\"code\", \"message\", \"status\"}}`. 403 `PERMISSION_DENIED` with `insufficientPermissions` or `ACCESS_TOKEN_SCOPE_INSUFFICIENT` means the sign-in did not ask for that, and signing in again does not change it; any other 403 means the account cannot reach that item. 429 `RESOURCE_EXHAUSTED`, or 403 `rateLimitExceeded` or `userRateLimitExceeded`, means slow down: wait a few seconds and retry once. 404 is also what an item the account cannot see answers.\n- Times are RFC 3339 (`2026-10-28T09:00:00-05:00`, or `Z` for UTC).\n- The sign-in reads every file but changes only files this app created or the user opened with it; renaming, moving, or trashing any other answers 403 or 404 and is done on the site: open the file's `webViewLink` or https://drive.google.com in a tab, asking the user to sign in if it loads signed out.\n- Hand the user a file as its `webViewLink`.\n- Trashing or overwriting a file is the user's word, not yours: ask first.",
+    "test": "/about?fields=user"
+  },
+  "domain": "drive.google.com",
+  "home": "https://drive.google.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Google sign-in",
+      "note": "Needs Instrument's own sign-in client, which is in review with the vendor; until then the user signs in on the web."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Google Drive API",
+      "endpoint": "https://www.googleapis.com/drive/v3",
+      "auth": "oauth-client",
+      "tokenExchange": "api",
+      "scope": "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file",
+      "authorizationParams": {
+        "access_type": "offline",
+        "prompt": "consent"
+      },
+      "authorizationEndpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+      "approval": {
+        "why": "Instrument's Google client is not verified by Google yet"
+      }
+    }
+  ],
+  "macBundleIds": ["com.google.drivefs"],
+  "category": "files",
+  "family": "google",
+  "tier": "featured",
+  "rank": 1,
+  "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://drive.google.com/drive/",
+  "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://drive.google.com/drive/",
+  "accountHome": "https://drive.google.com/drive/?authuser={account}",
+  "accountHomeTakes": "email"
+}

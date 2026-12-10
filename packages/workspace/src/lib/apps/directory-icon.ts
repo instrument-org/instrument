@@ -1,22 +1,23 @@
 import { PACKAGED_RESOURCES } from "@instrument-org/shared";
 import fs from "node:fs/promises";
+import path from "node:path";
 import { z } from "zod";
 
 import { AppSlugSchema } from "./manifest";
 
 /**
  * The directory's own icons, shipped with the app so a service is drawn with
- * its mark before anyone sets it up and without asking its site. One file per
- * directory slug, `<slug>.svg` or `<slug>.png`, beside the `manifest.json`
- * that says where each came from. `scripts/refresh-directory-icons.ts`
- * fetches them from the manifest; nothing at runtime reads the manifest.
+ * its mark before anyone sets it up and without asking its site. Each is kept
+ * in its service's folder under `directory/`, as `icon.svg` or `icon.png`
+ * beside the `icon.json` that says where it came from, and shipped as one
+ * folder of `<slug>.svg` or `<slug>.png` (`scripts/assemble-directory.ts`).
+ * `scripts/refresh-directory-icons.ts` fetches them from those sources;
+ * nothing at runtime reads a source.
  *
  * Drawn after the app's own icon and its Mac app's, and before its site's
  * favicon, which stays the answer for an entry with no file here.
  */
 export const DIRECTORY_ICONS_DIR_NAME = PACKAGED_RESOURCES.directoryIcons;
-
-export const DIRECTORY_ICON_MANIFEST_FILE_NAME = "manifest.json";
 
 const PinnedSourceSchema = z.object({
   /** The light-theme file in the collection, relative to its root. */
@@ -53,16 +54,33 @@ const DirectoryIconEntrySchema = z
     }),
   );
 
-export const DirectoryIconManifestSchema = z.record(
+const DirectoryIconManifestSchema = z.record(
   AppSlugSchema,
   DirectoryIconEntrySchema,
 );
 
 export type DirectoryIconEntry = z.output<typeof DirectoryIconEntrySchema>;
 
-/** The file an icon is written to, by what it is. */
-export function directoryIconFileName(slug: string, kind: "png" | "svg") {
-  return `${slug}.${kind}`;
+/** Where a service's icon came from, in its folder beside the icon. */
+const ICON_INFO_FILE = "icon.json";
+
+/**
+ * Every icon's source, by slug: the `icon.json` in each service's folder of
+ * `directoryDir` that has one.
+ */
+export async function readDirectoryIconSources(
+  directoryDir: string,
+): Promise<Record<string, DirectoryIconEntry>> {
+  const sources: Record<string, unknown> = {};
+  for (const slug of await fs.readdir(directoryDir)) {
+    const text = await fs
+      .readFile(path.join(directoryDir, slug, ICON_INFO_FILE), "utf8")
+      .catch(() => undefined);
+    if (text !== undefined) {
+      sources[slug] = JSON.parse(text);
+    }
+  }
+  return DirectoryIconManifestSchema.parse(sources);
 }
 
 /** A shipped icon's file name: a slug, then what kind of image it is. */

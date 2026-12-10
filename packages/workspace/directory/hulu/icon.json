@@ -1,0 +1,16 @@
+{
+  "source": "app-store",
+  "id": 376510438,
+  "license": "trademark",
+  "look": {
+    "digest": "b0c0df818df112b3e39e84a5cda4c45d15910ec8ec3935989f521ed524ec0cee",
+    "ink": {
+      "height": 1,
+      "light": 0.074,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

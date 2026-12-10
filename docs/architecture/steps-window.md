@@ -64,7 +64,7 @@ A caller whose own screen says it is waiting on the card hears the card go throu
 
 A new place that sends the person into another app calls `openStepsWindow` with the app's bundle id and a view. Write each step as what the person does, in the other app's own words for its controls, and add a shortcut only when it has been pressed in that app: a wrong key in a card that cannot see the app is worse than none.
 
-For an app in the directory, the lines go on the step that opens the app, as `inApp` in `catalog-seed.json` ([the steps plan](../plans/app-ways-and-steps.md)). A step without them shows its `text`.
+For an app in the directory, the lines go on the step that opens the app, as `inApp` in the app's `service.json` ([the steps plan](../plans/app-ways-and-steps.md)). A step without them shows its `text`.
 
 ## Testing
 

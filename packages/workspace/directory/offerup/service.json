@@ -1,0 +1,19 @@
+{
+  "slug": "offerup",
+  "name": "OfferUp",
+  "tagline": "Listings, saved items, and chats.",
+  "benefit": "check your listings and answer messages",
+  "description": "OfferUp is a local marketplace for buying and selling items, services, and jobs. A signed-in person has their listings, saved items, purchases, and message threads. Reached on the web: the user signs in to offerup.com in Instrument's browser.",
+  "domain": "offerup.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://offerup.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 81,
+  "examples": [
+    "What items have I listed?",
+    "What have I saved?",
+    "Which messages haven't I answered?"
+  ]
+}

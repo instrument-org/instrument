@@ -1,0 +1,19 @@
+{
+  "slug": "mileiq",
+  "name": "MileIQ",
+  "tagline": "Drives, mileage, and reports.",
+  "benefit": "classify drives and run mileage reports",
+  "description": "MileIQ's mileage tracker dashboard: a signed-in person has their recorded drives, business and personal classification, and mileage reports to download or send. Reached on the web: the user signs in to mileiq.com in Instrument's browser.",
+  "domain": "mileiq.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.mileiq.com",
+  "signIn": "https://dashboard.mileiq.com/",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How many business miles did I drive last month?",
+    "Which drives are still unclassified?",
+    "What reports have I sent?"
+  ]
+}

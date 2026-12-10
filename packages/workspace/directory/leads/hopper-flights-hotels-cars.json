@@ -1,0 +1,16 @@
+{
+  "lead": "Hopper: Flights, Hotels & Cars",
+  "domain": "hopper.com",
+  "verdict": "added",
+  "slug": "hopper",
+  "appStoreId": "904052407",
+  "webSignIn": "https://www.hopper.com/",
+  "webCanDo": "Website has Sign In and Trips; book flights, hotels and cars on the web and see trips.",
+  "evidence": [
+    "https://www.hopper.com/",
+    "https://en.wikipedia.org/wiki/Hopper_(company)"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Home page shows Sign In and a Trips hub; Wikipedia says Hopper runs an app and website.",
+  "date": "2026-12-05"
+}

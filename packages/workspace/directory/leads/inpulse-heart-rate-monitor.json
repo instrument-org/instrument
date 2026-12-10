@@ -1,0 +1,14 @@
+{
+  "lead": "InPulse - Heart Rate Monitor",
+  "domain": "aiby.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1489944782",
+  "webSignIn": null,
+  "webCanDo": "Nothing: camera-based heart rate utility with no account; aiby.com is the studio's portfolio site.",
+  "evidence": [
+    "https://aiby.com",
+    "https://apps.apple.com/us/app/id1489944782"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

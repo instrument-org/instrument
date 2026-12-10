@@ -1,0 +1,16 @@
+{
+  "lead": "ATLAS:EARTH: Collect Places",
+  "domain": "atlasearth.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1567636697",
+  "webSignIn": null,
+  "webCanDo": "The site's Login opens app.atlasearth.com, whose only routes are a session hand-off from the app and a health check; the game and its balances are in the app.",
+  "evidence": [
+    "https://www.atlasearth.com",
+    "https://app.atlasearth.com/",
+    "https://www.atlasreality.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Developer page says v2.0 comes early 2027. The web app's routes were read from its main bundle (session-transfer, healthcheck), so a lazy-loaded web account is unlikely but not ruled out.",
+  "date": "2026-12-05"
+}

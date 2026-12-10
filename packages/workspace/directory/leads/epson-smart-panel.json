@@ -1,0 +1,19 @@
+{
+  "lead": "Epson Smart Panel",
+  "domain": "epson.com",
+  "verdict": "added",
+  "slug": "epson",
+  "appStoreId": "1477796092",
+  "webSignIn": "https://epson.com/my-account/home",
+  "webCanDo": "Epson store account (orders, Track Your Order, registered products, service plans); Epson Connect portal manages printers for remote print and scan to cloud.",
+  "evidence": [
+    "https://epson.com/faq",
+    "https://epson.com/my-account/home",
+    "https://www.epsonconnect.com/",
+    "https://epson.com/developers",
+    "https://apps.apple.com/us/app/id1477796092"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Smart Panel itself is phone-only printer control; the row is the epson.com store and product account (sign-in goes through auth.epson.com). Epson Connect API is a developer print/scan API, not an account-data API. Store-account features read from epson.com navigation, not a help page.",
+  "date": "2026-12-05"
+}

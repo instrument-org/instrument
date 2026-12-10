@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.bathandbodyworks.com/mobify/bundle/422/static/img/global/apple_touch_icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "f21fb86e960939558e26699026413f060387fe90be892e85c6487200f30fe3e8",
+    "ink": {
+      "height": 1,
+      "light": 0.11,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

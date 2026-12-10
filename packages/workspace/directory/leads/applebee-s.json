@@ -1,0 +1,12 @@
+{
+  "lead": "Applebee’s",
+  "domain": "applebees.com",
+  "verdict": "held:unverified",
+  "appStoreId": "1036172835",
+  "webSignIn": null,
+  "webCanDo": "Likely online ordering (Carside To Go, delivery) and Club Applebee's rewards on applebees.com; not confirmed.",
+  "evidence": ["https://apps.apple.com/us/app/id1036172835"],
+  "evidenceKind": "indirect",
+  "note": "applebees.com is behind Cloudflare (403 to curl and WebFetch) and the search budget ran out. Household name; most likely an add once the sign-in page is seen.",
+  "date": "2026-12-05"
+}

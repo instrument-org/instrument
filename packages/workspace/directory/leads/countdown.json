@@ -1,0 +1,15 @@
+{
+  "lead": "Countdown",
+  "domain": "thecountdown.app",
+  "verdict": "excluded:no-account",
+  "appStoreId": "1403367428",
+  "webSignIn": null,
+  "webCanDo": "Web app exists at thecountdown.app/app/ but has no account; countdowns are stored in the browser, and the iOS app syncs via iCloud.",
+  "evidence": [
+    "https://thecountdown.app/",
+    "https://thecountdown.app/guides/online-countdown/",
+    "https://apps.apple.com/us/app/id1403367428"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

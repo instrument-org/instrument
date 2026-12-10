@@ -1,0 +1,53 @@
+{
+  "slug": "google-calendar",
+  "name": "Google Calendar",
+  "tagline": "Events, invites, and availability.",
+  "benefit": "check your schedule and add or move events",
+  "examples": [
+    "What’s on my calendar tomorrow?",
+    "When am I free this week?",
+    "How much of my week is meetings?"
+  ],
+  "description": "Google's calendar. Reached through the Google Calendar API after you sign in with Google once Instrument's Google client clears review; until then through Calendar on this Mac when the account is added there, or the web app.",
+  "apiGuide": {
+    "endpoints": "- `GET /users/me/calendarList`: the user's calendars (`id`, `summary`, `primary`, `accessRole`, `timeZone`, `selected`). `primary` stands for the user's main calendar in any path, and its `timeZone` is the user's.\n- `GET /calendars/primary/events` with `timeMin` and `timeMax` (RFC 3339 with an offset), `singleEvents=true` (recurring events expanded into their occurrences) and `orderBy=startTime` (only with `singleEvents=true`): the events in a window. `q` searches text; `maxResults` is 250 by default, 2500 at most. Another calendar: its `id` from the list, URL-encoded (`@` is `%40`).\n- An event has `summary`, `start` and `end` (`{\"dateTime\", \"timeZone\"}`, or `{\"date\"}` for all day, the end date exclusive), `attendees` (`email`, `responseStatus`, `self`, `organizer`), `organizer`, `location`, `description`, `hangoutLink`, `htmlLink`, `status` (`cancelled` when gone) and `eventType` (`default`, `focusTime`, `outOfOffice`, `workingLocation`, `birthday`, `fromGmail`). Time in meetings: count `default` events with other attendees, leaving out declined ones (`self` with `responseStatus: declined`) and all-day ones.\n- `GET /calendars/{calendarId}/events/{eventId}`: one event.\n- `POST /calendars/primary/events`: a new event, body `{\"summary\": \"...\", \"start\": {\"dateTime\": \"2026-10-28T15:00:00\", \"timeZone\": \"America/Chicago\"}, \"end\": {...}, \"attendees\": [{\"email\": \"a@b.com\"}], \"location\": \"...\", \"description\": \"...\"}`; give the user's own zone. A repeating one adds `\"recurrence\": [\"RRULE:FREQ=WEEKLY;COUNT=4\"]`. `--param 'sendUpdates=all'` emails the attendees; without it they get no invitation email.\n- `PATCH /calendars/primary/events/{eventId}`: change only the fields sent. Answering an invitation: PATCH `attendees` with the whole list as read, the user's own entry (`self: true`) set to `responseStatus` `accepted`, `declined` or `tentative`, and `--param 'sendUpdates=all'`.\n- `DELETE /calendars/primary/events/{eventId}`: cancels it, for every attendee when the user organizes it.\n- `POST /freeBusy`: busy times, body `{\"timeMin\": \"...\", \"timeMax\": \"...\", \"timeZone\": \"America/Chicago\", \"items\": [{\"id\": \"primary\"}, {\"id\": \"colleague@example.com\"}]}`; answers `calendars.<id>.busy: [{start, end}]`, and `errors` for a calendar the user cannot see. Free time is the window less the busy spans.",
+    "conventions": "- Query options go in `--param`: `--param 'q=...'`, `--param 'maxResults=25'`. A parameter repeated in one request (`metadataHeaders`, `ranges`) goes in the path's own query string instead, the whole path quoted, since `--param` keeps one value per name.\n- Ask for only the fields you need with `--param 'fields=...'` (`fields=nextPageToken,files(id,name)`, slashes for nesting: `fields=sheets/properties/title`); full objects are large.\n- A list answers `nextPageToken` when there is more: repeat the request with `--param 'pageToken=<token>'` and the same other parameters; stop when it is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Errors answer `{\"error\": {\"code\", \"message\", \"status\"}}`. 403 `PERMISSION_DENIED` with `insufficientPermissions` or `ACCESS_TOKEN_SCOPE_INSUFFICIENT` means the sign-in did not ask for that, and signing in again does not change it; any other 403 means the account cannot reach that item. 429 `RESOURCE_EXHAUSTED`, or 403 `rateLimitExceeded` or `userRateLimitExceeded`, means slow down: wait a few seconds and retry once. 404 is also what an item the account cannot see answers.\n- Times are RFC 3339 (`2026-10-28T09:00:00-05:00`, or `Z` for UTC).\n- Results come in the calendar's own zone unless `--param 'timeZone=...'` says otherwise; say times to the user in theirs.\n- Creating, moving, or cancelling an event with other attendees emails them: that is the user's word, not yours. Ask before any change to an event they do not organize.",
+    "test": "/users/me/calendarList?maxResults=1"
+  },
+  "domain": "calendar.google.com",
+  "home": "https://calendar.google.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Google sign-in",
+      "note": "Needs Instrument's own sign-in client, which is in review with the vendor; until then Calendar on this Mac reads a Google account added there, or the user signs in on the web."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Google Calendar API",
+      "endpoint": "https://www.googleapis.com/calendar/v3",
+      "auth": "oauth-client",
+      "tokenExchange": "api",
+      "scope": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.freebusy",
+      "authorizationParams": {
+        "access_type": "offline",
+        "prompt": "consent"
+      },
+      "authorizationEndpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+      "approval": {
+        "why": "Instrument's Google client is not verified by Google yet"
+      }
+    }
+  ],
+  "category": "calendar",
+  "aliases": ["gcal"],
+  "family": "google",
+  "tier": "featured",
+  "rank": 3,
+  "signIn": "https://accounts.google.com/ServiceLogin?service=cl&continue=https://calendar.google.com/calendar/",
+  "addAccount": "https://accounts.google.com/AddSession?service=cl&continue=https://calendar.google.com/calendar/",
+  "accountHome": "https://calendar.google.com/calendar/?authuser={account}",
+  "accountHomeTakes": "email"
+}

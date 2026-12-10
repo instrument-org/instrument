@@ -1,0 +1,12 @@
+{
+  "lead": "CoinStats: Crypto Portfolio",
+  "domain": "coinstats.app",
+  "verdict": "added",
+  "slug": "coinstats",
+  "appStoreId": "1247849330",
+  "webSignIn": "https://coinstats.app/",
+  "webCanDo": "Web portfolio tracker: connected wallets and exchanges, holdings, profit and loss.",
+  "evidence": ["https://coinstats.app/", "https://coinstats.app/portfolio/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

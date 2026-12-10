@@ -1,0 +1,19 @@
+{
+  "slug": "soundcloud",
+  "name": "SoundCloud",
+  "tagline": "Likes, playlists, and following.",
+  "benefit": "find your likes and update your playlists",
+  "description": "SoundCloud's music and audio streaming service: a signed-in person has their likes, playlists, reposts, and the artists they follow. Reached on the web: the user signs in to soundcloud.com in Instrument's browser.",
+  "domain": "soundcloud.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://soundcloud.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 45,
+  "examples": [
+    "What have I liked lately?",
+    "Which playlists have I made?",
+    "Who am I following?"
+  ]
+}

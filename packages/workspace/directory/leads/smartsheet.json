@@ -1,0 +1,17 @@
+{
+  "lead": "Smartsheet",
+  "domain": "smartsheet.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://help.smartsheet.com/articles/2483663-use-smartsheet-connector-claude",
+    "https://developers.smartsheet.com/ai-mcp/smartsheet/install-the-smartsheet-mcp-server/manually-configure-the-mcp-server",
+    "https://help.smartsheet.com/articles/2482389-generate-API-key"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize https://mcp.smartsheet.com 401 without WWW-Authenticate; PRM at the root names AS mcp.smartsheet.com, which has no registration endpoint; row uses an API access token as Bearer (vendor docs). MCP and tokens are Business and Enterprise only; Pro individuals reach it on the web. Worth a ruling under the business-only rule.",
+  "date": "2026-12-09",
+  "slug": "smartsheet",
+  "appStoreId": "568421135"
+}

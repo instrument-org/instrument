@@ -1,0 +1,19 @@
+{
+  "slug": "quicken-simplifi",
+  "name": "Quicken Simplifi",
+  "tagline": "Budget, spending, and net worth.",
+  "benefit": "check your budget and spending",
+  "description": "Quicken Simplifi is a personal finance app: a signed-in person has their connected accounts, spending plan, transactions, cash flow, investments, and net worth. Reached on the web: the user signs in to simplifi.quicken.com in Instrument's browser.",
+  "domain": "simplifi.quicken.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://simplifi.quicken.com",
+  "category": "money",
+  "aliases": ["quicken", "simplifi"],
+  "tier": "listed",
+  "examples": [
+    "How much have I spent this month?",
+    "Am I on track with my spending plan?",
+    "What's my net worth?"
+  ]
+}

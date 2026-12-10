@@ -1,0 +1,11 @@
+{
+  "lead": "Homebrew",
+  "domain": "docs.brew.sh",
+  "verdict": "held:no-public-measure",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: local-mcp-stdio, built in: `brew mcp-server`.",
+  "evidence": ["https://docs.brew.sh/MCP-Server"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+  "date": "2026-12-09"
+}

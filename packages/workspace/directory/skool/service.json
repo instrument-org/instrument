@@ -1,0 +1,19 @@
+{
+  "slug": "skool",
+  "name": "Skool",
+  "tagline": "Online communities and courses.",
+  "benefit": "catch up on your communities and courses",
+  "description": "Skool has the communities you belong to, their posts and events, and your progress in their courses.",
+  "domain": "skool.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.skool.com/",
+  "signIn": "https://www.skool.com/login",
+  "category": "social",
+  "tier": "listed",
+  "rank": 27,
+  "examples": [
+    "What’s new in my communities this week?",
+    "Which course lessons haven’t I finished?"
+  ]
+}

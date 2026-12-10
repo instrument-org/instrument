@@ -1,0 +1,11 @@
+{
+  "lead": "Screenpipe",
+  "domain": "screenpi.pe",
+  "verdict": "held:no-popularity-measure",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: vendor npm MCP over the local app.",
+  "evidence": ["https://docs.screenpipe.com/quickstart"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No measure pulled.",
+  "date": "2026-12-09"
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "BetterHelp - Therapy",
+  "domain": "betterhelp.com",
+  "verdict": "excluded:health-portal",
+  "appStoreId": "995252384",
+  "webSignIn": "https://www.betterhelp.com/login/",
+  "webCanDo": "Therapy room messages with a therapist, booking live sessions.",
+  "evidence": ["https://www.betterhelp.com/faq/"],
+  "evidenceKind": "indirect",
+  "note": "Real web sign-in exists; held out as a mental-health service waiting for a health category.",
+  "date": "2026-12-05"
+}

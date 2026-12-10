@@ -1,0 +1,25 @@
+{
+  "source": "logos",
+  "path": "amplitude-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.686,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    },
+    "digest": "4c4633494732d262e9358b9294d3cd0c48ebae141a3ee2bcd23afb11dd05690b",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.686,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

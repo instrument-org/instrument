@@ -1,0 +1,32 @@
+{
+  "slug": "webflow",
+  "name": "Webflow",
+  "tagline": "Sites, CMS collections, and pages.",
+  "benefit": "update CMS content and edit your site's pages",
+  "description": "Webflow MCP lets AI tools design pages, manage CMS content. Browse and update collections, create and edit pages, modify layouts and styles, and automate site-level tasks through natural language prompts.",
+  "domain": "webflow.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Webflow MCP server",
+      "endpoint": "https://mcp.webflow.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://webflow.com/dashboard",
+  "category": "stores",
+  "tier": "listed",
+  "rank": 24,
+  "registryName": "com.webflow/mcp",
+  "examples": [
+    "What sites do I have?",
+    "When was each of my sites last published?"
+  ]
+}

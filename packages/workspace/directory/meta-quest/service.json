@@ -1,0 +1,20 @@
+{
+  "slug": "meta-quest",
+  "name": "Meta Quest",
+  "tagline": "Orders, devices, and Meta account.",
+  "benefit": "track your orders and check your devices",
+  "description": "The Meta Store and Meta Quest account: a signed-in person has their orders for Quest headsets and Meta glasses, their devices, and their Meta account and Meta Pay settings. Reached on the web: the user signs in to meta.com in Instrument's browser.",
+  "domain": "meta.com",
+  "interfaces": [],
+  "home": "https://www.meta.com/",
+  "homePathOnly": true,
+  "category": "games",
+  "aliases": ["quest", "oculus"],
+  "tier": "listed",
+  "rank": 19,
+  "examples": [
+    "Where is my order?",
+    "What have I ordered this year?",
+    "Which devices are on my account?"
+  ]
+}

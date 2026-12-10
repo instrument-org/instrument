@@ -1,0 +1,13 @@
+{
+  "lead": "Flex - Split Your Rent & Bills",
+  "domain": "getflex.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1458274896",
+  "webSignIn": null,
+  "webCanDo": "Nothing for renters: Flex's help says to log in through the Flex app; the web portal is for property managers.",
+  "evidence": [
+    "https://help.getflex.com/hc/en-us/articles/31678086029975-Logging-in-to-your-account"
+  ],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

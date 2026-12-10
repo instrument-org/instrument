@@ -1,0 +1,20 @@
+{
+  "slug": "nba",
+  "name": "NBA",
+  "tagline": "Favorites, League Pass, and orders.",
+  "benefit": "check your League Pass and store orders",
+  "description": "The NBA's official site with scores, League Pass streaming, and a store. A signed-in person has favorite teams, a League Pass subscription, and a profile. Reached on the web: the user signs in to nba.com in Instrument's browser.",
+  "domain": "nba.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.nba.com",
+  "category": "entertainment",
+  "aliases": ["nba id", "league pass"],
+  "tier": "listed",
+  "rank": 38,
+  "examples": [
+    "What are my favorite teams?",
+    "When does my subscription renew?",
+    "What have I ordered this year?"
+  ]
+}

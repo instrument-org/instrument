@@ -1,0 +1,15 @@
+{
+  "lead": "PictureThis - Plant Identifier",
+  "domain": "picturethisai.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1252497129",
+  "webSignIn": null,
+  "webCanDo": "Nothing signed in: the site is a public plant encyclopedia; sign-in, My Garden and Premium are in the app.",
+  "evidence": [
+    "https://www.picturethisai.com/faq",
+    "https://www.picturethisai.com/identify"
+  ],
+  "evidenceKind": "fetched",
+  "note": "No sign-in link anywhere on the site; FAQ describes sign-in only inside the app.",
+  "date": "2026-12-05"
+}

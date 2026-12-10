@@ -1,0 +1,15 @@
+{
+  "lead": "My Love - Relationship Counter",
+  "domain": "bjoernbartels.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "409609608",
+  "webSignIn": null,
+  "webCanDo": "Nothing: a local counter app; the developer site is an empty page.",
+  "evidence": [
+    "https://bjoernbartels.com/",
+    "https://apps.apple.com/us/app/id409609608"
+  ],
+  "evidenceKind": "fetched",
+  "note": "No account service exists, so there is nothing to integrate.",
+  "date": "2026-12-05"
+}

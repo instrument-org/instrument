@@ -1,0 +1,20 @@
+{
+  "slug": "merrill-edge",
+  "name": "Merrill Edge",
+  "tagline": "Accounts, holdings, and statements.",
+  "benefit": "review your investments and performance",
+  "description": "Merrill Edge, Bank of America's Merrill investing and brokerage service: brokerage and retirement accounts, holdings, and statements. Reached on the web: the user signs in to ml.com in Instrument's browser.",
+  "domain": "ml.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://olui2.fs.ml.com",
+  "category": "money",
+  "aliases": ["merrill", "merrill lynch"],
+  "tier": "listed",
+  "rank": 56,
+  "examples": [
+    "What's my account balance?",
+    "What are my biggest holdings?",
+    "How did my portfolio do this year?"
+  ]
+}

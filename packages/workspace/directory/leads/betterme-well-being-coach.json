@@ -1,0 +1,17 @@
+{
+  "lead": "BetterMe Well-Being Coach",
+  "domain": "betterme.world",
+  "verdict": "added",
+  "slug": "betterme",
+  "appStoreId": "1264546236",
+  "webSignIn": "https://app.betterme.world/login",
+  "webCanDo": "Web app strings: \"Fasting tracker, calorie tracker, workout library and much more!\"",
+  "evidence": [
+    "https://betterme.world/",
+    "https://app.betterme.world/login",
+    "https://apps.apple.com/us/app/id1264546236"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web app features read from its signed-out page bundle (webAppPromo strings: at-home workouts, fasting program, personal meal plan; workouts, meals, repeat workout), not a help article. App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

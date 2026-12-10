@@ -1,0 +1,21 @@
+{
+  "slug": "disney-store",
+  "name": "Disney Store",
+  "tagline": "Orders, wish list, and reviews.",
+  "benefit": "track your orders and check your wish list",
+  "description": "Disney's official online shop for toys, apparel, and collectibles: online orders, a wish list, and product reviews. Reached on the web: the user signs in to disneystore.com in Instrument's browser.",
+  "domain": "disneystore.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.disneystore.com",
+  "signIn": "https://www.disneystore.com/account",
+  "category": "shopping",
+  "aliases": ["shop disney"],
+  "tier": "listed",
+  "rank": 90,
+  "examples": [
+    "Which orders arrive this week?",
+    "What's on my wish list?",
+    "What have I bought this year?"
+  ]
+}

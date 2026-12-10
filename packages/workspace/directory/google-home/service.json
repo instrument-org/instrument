@@ -1,0 +1,21 @@
+{
+  "slug": "google-home",
+  "name": "Google Home",
+  "tagline": "Smart home devices and camera history.",
+  "benefit": "check your devices and camera events",
+  "description": "Google Home has your smart home devices, their status, and your Nest cameras’ event history.",
+  "domain": "home.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://home.google.com/",
+  "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fhome.google.com%2F",
+  "category": "home",
+  "aliases": ["nest"],
+  "family": "google",
+  "tier": "listed",
+  "rank": 35,
+  "examples": [
+    "Did my front door camera see anyone today?",
+    "Which lights are on right now?"
+  ]
+}

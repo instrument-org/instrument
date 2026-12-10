@@ -1,0 +1,17 @@
+{
+  "lead": "Shutterstock",
+  "domain": "shutterstock.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.shutterstock.com/login",
+    "https://www.shutterstock.com/license-history",
+    "https://www.shutterstock.com/help/en/articles/10594933-do-i-lose-access-to-my-remaining-downloads-once-i-cancel-my-plan"
+  ],
+  "evidenceKind": "fetched",
+  "note": "shutterstock.com answers curl and headless Chrome with a DataDome challenge (403); License History, redownloads and plans from its help center read through search.",
+  "date": "2026-12-09",
+  "slug": "shutterstock",
+  "appStoreId": "473347409"
+}

@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/razorpay/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.442,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0
+    },
+    "digest": "cf74d1f4455b7f657935edb4d9ed32fc5a918dcf1ea5ba30e34bc7089f8596de",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.442,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0
+    }
+  }
+}

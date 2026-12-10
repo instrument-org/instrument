@@ -1,0 +1,20 @@
+{
+  "slug": "woodforest-national-bank",
+  "name": "Woodforest National Bank",
+  "tagline": "Accounts, cards, and statements.",
+  "benefit": "check your balances and statements",
+  "description": "Woodforest National Bank's online banking: checking and savings balances, transactions, and statements. Reached on the web: the user signs in to woodforest.com in Instrument's browser.",
+  "domain": "woodforest.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.woodforest.com",
+  "category": "money",
+  "aliases": ["woodforest"],
+  "tier": "listed",
+  "rank": 34,
+  "examples": [
+    "What's my balance?",
+    "What did I spend last month?",
+    "What were my biggest charges this month?"
+  ]
+}

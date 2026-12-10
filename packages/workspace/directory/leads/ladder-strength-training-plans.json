@@ -1,0 +1,15 @@
+{
+  "lead": "LADDER Strength Training Plans",
+  "domain": "joinladder.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1502936453",
+  "webSignIn": null,
+  "webCanDo": "Web is billing only (Stripe-billed members update a card); workouts, team chat and progress are in the app.",
+  "evidence": [
+    "https://www.joinladder.com/help-center/payment-methods-and-billing-history",
+    "https://www.joinladder.com/help-center/profile-and-account-settings",
+    "https://apps.apple.com/us/app/id1502936453"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

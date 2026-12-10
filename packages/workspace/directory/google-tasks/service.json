@@ -1,0 +1,16 @@
+{
+  "slug": "google-tasks",
+  "name": "Google Tasks",
+  "tagline": "To-dos and task lists.",
+  "benefit": "check your to-dos and due dates",
+  "description": "Google Tasks has your task lists, due dates, and the tasks you’ve made from Gmail and Calendar.",
+  "domain": "tasks.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://tasks.google.com/",
+  "category": "tasks",
+  "family": "google",
+  "tier": "listed",
+  "rank": 20,
+  "examples": ["What’s due this week?", "Which tasks did I add from email?"]
+}

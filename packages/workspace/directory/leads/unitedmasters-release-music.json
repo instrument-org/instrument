@@ -1,0 +1,12 @@
+{
+  "lead": "UnitedMasters: Release Music",
+  "domain": "unitedmasters.com",
+  "verdict": "held:unverified-web-dashboard",
+  "appStoreId": "1442118788",
+  "webSignIn": "https://www.unitedmasters.com/login",
+  "webCanDo": "A web login exists; whether releases and earnings are on the web is unconfirmed.",
+  "evidence": ["https://unitedmasters.com/"],
+  "evidenceKind": "fetched",
+  "note": "Help center safety check was rate-limited.",
+  "date": "2026-12-05"
+}

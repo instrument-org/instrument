@@ -1,0 +1,20 @@
+{
+  "slug": "google-meet",
+  "name": "Google Meet",
+  "tagline": "Video meetings and meeting links.",
+  "benefit": "find your upcoming meetings and their links",
+  "description": "Google Meet shows upcoming meetings from your Google account and their join links.",
+  "domain": "meet.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://meet.google.com/",
+  "signIn": "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F",
+  "category": "calendar",
+  "family": "google",
+  "tier": "listed",
+  "rank": 13,
+  "examples": [
+    "What’s my next Google Meet?",
+    "Find the link for my first meeting tomorrow."
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "slug": "dollar-general",
+  "name": "Dollar General",
+  "tagline": "Orders, coupons, and shopping list.",
+  "benefit": "track your orders and check your coupons",
+  "description": "Dollar General's online store and account. A signed-in person has order history and tracking, digital coupons in myDG Wallet, a shopping list, and gift card balance. Reached on the web: the user signs in to dollargeneral.com in Instrument's browser.",
+  "domain": "dollargeneral.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.dollargeneral.com",
+  "signIn": "https://www.dollargeneral.com/sign-in",
+  "category": "shopping",
+  "aliases": ["dg"],
+  "tier": "listed",
+  "rank": 22,
+  "examples": [
+    "Which orders arrive this week?",
+    "Which coupons have I saved?",
+    "What's on my shopping list?"
+  ]
+}

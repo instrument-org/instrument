@@ -1,0 +1,31 @@
+{
+  "slug": "instacart",
+  "name": "Instacart",
+  "tagline": "Grocery carts and orders.",
+  "benefit": "build a cart and reorder your usual groceries",
+  "description": "Find nearby stores, check product availability, turn meal ideas and recipes into groceries delivered.",
+  "domain": "instacart.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Instacart sign-in",
+      "note": "Signs in on Instacart's own site in Instrument's browser. Instacart's MCP sign-in needs a client registered with Instacart, which Instrument doesn't have yet."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Instacart MCP server",
+      "endpoint": "https://fig-mcp.instacart.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Instacart registers no clients on the spot"
+      }
+    }
+  ],
+  "home": "https://www.instacart.com",
+  "category": "food",
+  "tier": "listed",
+  "rank": 216,
+  "signIn": "https://www.instacart.com/login"
+}

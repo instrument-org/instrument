@@ -1,0 +1,21 @@
+{
+  "slug": "m-and-t-bank",
+  "name": "M&T Bank",
+  "tagline": "Accounts, transactions, and bills.",
+  "benefit": "find your transactions and bills to pay",
+  "description": "M&T Bank's online banking: checking and savings accounts, transactions, and bill pay. Reached on the web: the user signs in to mtb.com in Instrument's browser.",
+  "domain": "mtb.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://onlinebanking.mtb.com",
+  "signIn": "https://www.mtb.com/log-in",
+  "category": "money",
+  "aliases": ["m&t", "mt bank"],
+  "tier": "listed",
+  "rank": 29,
+  "examples": [
+    "What's my balance?",
+    "What did I spend last month?",
+    "Which bills are due this week?"
+  ]
+}

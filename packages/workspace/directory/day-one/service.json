@@ -1,0 +1,50 @@
+{
+  "slug": "day-one",
+  "name": "Day One",
+  "tagline": "Journals, entries, and photos.",
+  "benefit": "search and add to your journal",
+  "description": "Day One's journaling app on the web: a signed-in person writes and reads entries across their journals, synced with the Day One apps. Reached on the web: the user signs in to dayone.me in Instrument's browser. The Day One app on a Mac also comes with its own server, for a Silver or Gold subscription.",
+  "domain": "dayone.me",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Day One MCP server",
+      "bundleId": "com.bloombuilt.dayone-mac",
+      "program": "Contents/MacOS/dayone",
+      "args": ["mcp"],
+      "teamId": "5U8NS4GX82",
+      "otherWay": true,
+      "limits": "Takes a Day One Silver or Gold subscription and Day One 2026.17 or later, and does not start while Day One’s password lock is on. It lists journals and reads, creates and updates entries, only in the journals the person allowed under MCP Access Control; it cannot delete an entry, and reads at most 50 entries at a time.",
+      "steps": [
+        {
+          "text": "Install Day One.",
+          "check": {
+            "app": "com.bloombuilt.dayone-mac"
+          },
+          "action": {
+            "open": "https://apps.apple.com/app/apple-store/id1055511498"
+          },
+          "label": "Get Day One"
+        },
+        {
+          "text": "Open MCP Access Control under Labs in Day One’s settings, and allow each journal a chat may use.",
+          "action": {
+            "confirm": true
+          }
+        }
+      ]
+    }
+  ],
+  "home": "https://dayone.me",
+  "category": "notes",
+  "aliases": ["day one journal"],
+  "tier": "listed",
+  "examples": [
+    "What did I write about last week?",
+    "What was I doing a year ago today?",
+    "Which entries mention my trip?"
+  ],
+  "macBundleIds": ["com.bloombuilt.dayone-mac"],
+  "docsUrl": "https://dayoneapp.com/guides/day-one-for-mac/day-one-mcp-server/"
+}

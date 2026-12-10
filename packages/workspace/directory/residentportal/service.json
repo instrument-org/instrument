@@ -1,0 +1,19 @@
+{
+  "slug": "residentportal",
+  "name": "ResidentPortal",
+  "tagline": "Rent, maintenance, and messages.",
+  "benefit": "pay rent and track maintenance requests",
+  "description": "Entrata's ResidentPortal for apartment residents: rent balance and payments, maintenance requests, messages from property staff, and lease documents. What a property offers varies. Reached on the web: the user signs in to residentportal.com in Instrument's browser.",
+  "domain": "residentportal.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://residentportal.com/rp-app/",
+  "category": "home",
+  "aliases": ["entrata"],
+  "tier": "listed",
+  "examples": [
+    "How much rent do I owe?",
+    "Is my maintenance request done?",
+    "When did I last pay rent?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Lose It! – Calorie Counter",
+  "domain": "loseit.com",
+  "verdict": "added",
+  "slug": "lose-it",
+  "appStoreId": "297368629",
+  "webSignIn": "https://my.loseit.com/",
+  "webCanDo": "Go to my.loseit.com from a web browser, enter your email and password, then export your full Lose It! history. (Food logging on the web is not confirmed by any help page; the logging article covers the app.)",
+  "evidence": [
+    "https://loseit.zendesk.com/hc/en-us/articles/49210381551380-How-to-Log-Food-in-Lose-It",
+    "https://my.loseit.com/",
+    "https://loseit.zendesk.com/hc/en-us/articles/47497914864916-How-to-Download-Your-Data"
+  ],
+  "evidenceKind": "fetched",
+  "note": "loseit.com blocks fetches; the official help article describes logging on my.loseit.com.",
+  "date": "2026-12-05"
+}

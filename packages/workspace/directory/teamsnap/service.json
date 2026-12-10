@@ -1,0 +1,19 @@
+{
+  "slug": "teamsnap",
+  "name": "TeamSnap",
+  "tagline": "Teams, schedules, and payments.",
+  "benefit": "check team schedules and who's coming",
+  "description": "Youth and amateur sports team management: rosters, game and practice schedules, availability, messages, and fee payments. Reached on the web: the user signs in to teamsnap.com in Instrument's browser.",
+  "domain": "teamsnap.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.teamsnap.com",
+  "category": "life",
+  "tier": "listed",
+  "rank": 22,
+  "examples": [
+    "What games are on my schedule?",
+    "Which events haven't I replied to?",
+    "What do I still owe in team fees?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "Slice - Order Local Pizza",
+  "domain": "slicelife.com",
+  "verdict": "added",
+  "slug": "slice",
+  "appStoreId": "699705083",
+  "webSignIn": "https://slicelife.com",
+  "webCanDo": "Order from local pizzerias, account with addresses and payment, past orders, Slice Rewards.",
+  "evidence": [
+    "https://slicelife.com/",
+    "https://apps.apple.com/us/app/id699705083"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Home page ships sign-in, user account and order confirmation page bundles.",
+  "date": "2026-12-05"
+}

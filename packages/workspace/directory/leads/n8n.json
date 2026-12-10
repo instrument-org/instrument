@@ -1,0 +1,15 @@
+{
+  "lead": "n8n",
+  "domain": "n8n.io",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://docs.n8n.io/advanced-ai/mcp/accessing-n8n-mcp-server/",
+    "https://app.n8n.cloud/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web-only row: n8n's MCP server is per instance (https://<instance>/mcp-server/http, enabled by an owner under Settings, Instance-level MCP), so there is no fixed endpoint to probe or list. No iPhone app.",
+  "date": "2026-12-09",
+  "slug": "n8n"
+}

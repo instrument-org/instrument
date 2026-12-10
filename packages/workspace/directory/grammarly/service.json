@@ -1,0 +1,24 @@
+{
+  "slug": "grammarly",
+  "name": "Grammarly",
+  "tagline": "Documents, suggestions, and writing stats.",
+  "benefit": "find your documents and review suggestions",
+  "description": "Grammarly's writing assistant: a person's saved documents, writing suggestions, and weekly writing insights. Reached on the web: the user signs in to grammarly.com in Instrument's browser.",
+  "domain": "grammarly.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.grammarly.com",
+  "signIn": "https://www.grammarly.com/signin",
+  "category": "notes",
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "What documents have I written lately?",
+    "How was my writing this week?",
+    "When does my subscription renew?"
+  ],
+  "browserExtension": {
+    "description": "Get writing suggestions as you type on any site.",
+    "storeId": "kbfnbcaeplbcioakkpcpgfkobkghlhen"
+  }
+}

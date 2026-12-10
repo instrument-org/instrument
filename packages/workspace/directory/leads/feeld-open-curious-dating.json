@@ -1,0 +1,13 @@
+{
+  "lead": "Feeld: Open & Curious Dating",
+  "domain": "feeld.co",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: 'Feeld is a mobile-only app.'",
+  "evidence": [
+    "https://support.feeld.co/hc/en-gb/articles/18822360342812-Tech-requirements-for-using-Feeld"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Adult rule: arguably fits (positioned around kink, non-monogamy and group dynamics, explicit desires in profiles), but moot since there is no web.",
+  "date": "2026-12-05"
+}

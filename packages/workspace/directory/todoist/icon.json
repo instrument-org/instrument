@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "todoist.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "827ce67f2f62f7095e06de37f3e93363b4faa4daabf17d6761d785bcad70ad83",
+    "ink": {
+      "height": 1,
+      "light": 0.182,
+      "solidity": 0.988,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

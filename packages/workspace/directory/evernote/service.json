@@ -1,0 +1,30 @@
+{
+  "slug": "evernote",
+  "name": "Evernote",
+  "tagline": "Notes, notebooks, and tasks.",
+  "benefit": "search your notes and file them in notebooks",
+  "description": "Search, read and write notes, and manage notebooks, tags and tasks.",
+  "domain": "evernote.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid Evernote plan."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Evernote MCP server",
+      "endpoint": "https://mcp.evernote.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.evernote.Evernote"],
+  "category": "notes",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["What did I save this week?"],
+  "home": "https://www.evernote.com/client/web",
+  "docsUrl": "https://dev.evernote.com/mcp/faq"
+}

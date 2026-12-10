@@ -1,0 +1,15 @@
+{
+  "lead": "Crunch Fitness",
+  "domain": "crunch.com",
+  "verdict": "added",
+  "slug": "crunch-fitness",
+  "appStoreId": "398210959",
+  "webSignIn": "https://members.crunch.com/sign_in",
+  "webCanDo": "Crunch Fitness Peak members can make reservations online 22 hours prior to the start of class; some clubs offer online cancellation through your Member Portal.",
+  "evidence": [
+    "https://members.crunch.com/sign_in",
+    "https://www.crunch.com/faq"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "DistroKid",
+  "domain": "distrokid.com",
+  "verdict": "added",
+  "slug": "distrokid",
+  "appStoreId": "1548832265",
+  "webSignIn": "https://distrokid.com/signin/",
+  "webCanDo": "Sign in to DistroKid and click Bank: total earnings with breakdown by artist, song or service, withdrawals, and what DistroKid owes you.",
+  "evidence": [
+    "https://support.distrokid.com/hc/en-us/articles/360013534474-Using-the-DistroKid-Bank-to-See-Your-Earnings",
+    "https://support.distrokid.com/hc/en-us/categories/360001857274-Getting-Paid",
+    "https://distrokid.com/signin/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "GDevelop - Create & Play Games",
+  "domain": "gdevelop.io",
+  "verdict": "added",
+  "slug": "gdevelop",
+  "appStoreId": "1663675754",
+  "webSignIn": "https://editor.gdevelop.io",
+  "webCanDo": "Build games in the web editor with cloud-saved projects, and see each game's dashboard: analytics, player feedback, leaderboards and exports.",
+  "evidence": [
+    "https://gdevelop.io/",
+    "https://wiki.gdevelop.io/gdevelop5/interface/games/",
+    "https://wiki.gdevelop.io/gdevelop5/interface/games-dashboard/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

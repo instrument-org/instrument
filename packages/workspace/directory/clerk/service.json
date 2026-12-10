@@ -1,0 +1,31 @@
+{
+  "slug": "clerk",
+  "name": "Clerk",
+  "tagline": "Clerk SDK snippets for the framework in hand.",
+  "benefit": "look up your users and set up sign-in",
+  "description": "Clerk's MCP server signs in with the user's Clerk Dashboard account and acts as them, within their workspace role: it creates and configures applications, manages users, and sets up production instances, and it hands back SDK snippets for a task and framework. It never returns secret keys.",
+  "domain": "clerk.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Clerk MCP server",
+      "endpoint": "https://mcp.clerk.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.clerk.com",
+  "signIn": "https://dashboard.clerk.com/sign-in",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 418,
+  "registryName": "io.github.clerk/mcp-server",
+  "examples": ["How many people signed up for my apps this week?"],
+  "docsUrl": "https://clerk.com/docs/guides/ai/mcp/clerk-mcp-server"
+}

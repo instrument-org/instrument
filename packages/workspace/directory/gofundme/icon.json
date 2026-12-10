@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.gofundme.com/nextassets/shared/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e421ee1b805fbd84a47adaff56eae10cf12bb3a1b7fb26cd13d4c56a26183576",
+    "ink": {
+      "height": 1,
+      "light": 0.909,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

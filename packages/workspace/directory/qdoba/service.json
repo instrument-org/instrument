@@ -1,0 +1,18 @@
+{
+  "slug": "qdoba",
+  "name": "QDOBA",
+  "tagline": "Orders, rewards, and points.",
+  "benefit": "reorder your usual and check your rewards",
+  "description": "QDOBA's online ordering and QDOBA Rewards account: past orders, points and rewards to apply at checkout, and points claimed for in-restaurant visits. Reached on the web: the user signs in to order.qdoba.com in Instrument's browser.",
+  "domain": "order.qdoba.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://order.qdoba.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?",
+    "Which rewards can I use?"
+  ]
+}

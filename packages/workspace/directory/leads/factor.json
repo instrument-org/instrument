@@ -1,0 +1,13 @@
+{
+  "lead": "Factor",
+  "domain": "factor75.com",
+  "verdict": "added",
+  "slug": "factor",
+  "appStoreId": "1015997735",
+  "webSignIn": "https://www.factor75.com/login",
+  "webCanDo": "Upcoming deliveries and meal selection, skipping or rescheduling a week, order history, subscription settings and payment methods (paths /my-deliveries and /account-settings/* in the sign-in page's own bundle).",
+  "evidence": ["https://www.factor75.com/login"],
+  "evidenceKind": "fetched",
+  "note": "Its own account on factor75.com, not covered by the hellofresh row; the sign-in page also offers \"Log in with HelloFresh\". App Store 237,397 ratings; Food & Drink #91 free.",
+  "date": "2026-12-09"
+}

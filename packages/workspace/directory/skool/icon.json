@@ -1,0 +1,17 @@
+{
+  "source": "site",
+  "url": "https://assets.skool.com/skool/8d5e2d4df1b645148f07ae0d9df14c51.png",
+  "license": "trademark",
+  "override": "App Store art wears a seasonal hat",
+  "look": {
+    "digest": "e4dfc339801aa21355b48ea3210306fedf368428beafe394aeb4007a4b40091b",
+    "ink": {
+      "height": 1,
+      "light": 0.836,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

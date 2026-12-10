@@ -1,0 +1,32 @@
+{
+  "slug": "apollo",
+  "name": "Apollo.io",
+  "tagline": "Contact and company data for prospecting.",
+  "benefit": "find people and companies to contact",
+  "description": "Search Apollo's database to find the right people and companies, then enrich records to reveal verified contact details when you're ready.",
+  "domain": "apollo.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Apollo.io MCP server",
+      "endpoint": "https://mcp.apollo.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.apollo.io",
+  "category": "sales",
+  "tier": "listed",
+  "rank": 34,
+  "registryName": "io.github.apolloio/apollo-mcp",
+  "examples": [
+    "Which of my sequences is doing best?",
+    "Who replied to my outreach this week?"
+  ]
+}

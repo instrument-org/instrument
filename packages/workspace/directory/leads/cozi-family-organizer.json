@@ -1,0 +1,16 @@
+{
+  "lead": "Cozi Family Organizer",
+  "domain": "cozi.com",
+  "verdict": "added",
+  "slug": "cozi",
+  "appStoreId": "407108860",
+  "webSignIn": "https://my.cozi.com/",
+  "webCanDo": "These features are available when you sign in to your Cozi account from a desktop web browser (calendar month view, lists, etc.)",
+  "evidence": [
+    "https://www.cozi.com/faq/",
+    "https://www.cozi.com/blog/whats-new-cozi-web-experience/",
+    "https://my.cozi.com/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

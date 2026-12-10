@@ -1,0 +1,13 @@
+{
+  "lead": "PayByPhone Parking",
+  "domain": "paybyphone.com",
+  "verdict": "added",
+  "slug": "paybyphone",
+  "appStoreId": "448474183",
+  "webSignIn": "https://m2.paybyphone.com",
+  "webCanDo": "Start and pay for parking sessions in the PayByPhone web app.",
+  "evidence": ["https://www.paybyphone.com/"],
+  "evidenceKind": "fetched",
+  "note": "Home page sends parking codes to the m2 web app (m2.paybyphone.co.uk in the UK page). Parking history on web is from memory.",
+  "date": "2026-12-05"
+}

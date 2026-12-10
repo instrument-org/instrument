@@ -1,0 +1,33 @@
+{
+  "slug": "docsend",
+  "name": "DocSend",
+  "tagline": "Shared documents and who viewed them.",
+  "benefit": "find your documents and see who viewed them",
+  "description": "Find and read DocSend documents, and see who viewed them and for how long.",
+  "domain": "docsend.com",
+  "home": "https://www.docsend.com/login",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid DocSend plan."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "DocSend MCP server",
+      "endpoint": "https://docsend.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "files",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "Who viewed my documents this week?",
+    "Which pages did people spend the most time on?",
+    "What documents have I shared?"
+  ],
+  "docsUrl": "https://help.dropbox.com/integrations/connect-docsend-mcp-server"
+}

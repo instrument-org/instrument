@@ -1,0 +1,13 @@
+{
+  "lead": "Jack in the Box® Order App",
+  "domain": "jackinthebox.com",
+  "verdict": "added",
+  "slug": "jack-in-the-box",
+  "appStoreId": "1283768751",
+  "webSignIn": "https://www.jackinthebox.com/",
+  "webCanDo": "Order online for pickup or delivery; rewards points are earned on app orders.",
+  "evidence": ["https://www.jackinthebox.com/"],
+  "evidenceKind": "fetched",
+  "note": "Home page: 'Order Jack in the Box online for pickup or delivery' and 'Order in the app to earn rewards'. Row avoids rewards claims.",
+  "date": "2026-12-05"
+}

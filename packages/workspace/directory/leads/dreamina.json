@@ -1,0 +1,12 @@
+{
+  "lead": "Dreamina",
+  "domain": "dreamina.capcut.com",
+  "verdict": "held:same-account-unverified",
+  "appStoreId": "6749606485",
+  "webSignIn": null,
+  "webCanDo": "CapCut's AI image/video generator on dreamina.capcut.com.",
+  "evidence": ["https://dreamina.capcut.com"],
+  "evidenceKind": "fetched",
+  "note": "Likely a CapCut account (covered-by:capcut with alias 'dreamina') if the capcut row matches subdomains; not verified.",
+  "date": "2026-12-05"
+}

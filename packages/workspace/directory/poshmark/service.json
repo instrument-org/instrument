@@ -1,0 +1,20 @@
+{
+  "slug": "poshmark",
+  "name": "Poshmark",
+  "tagline": "Orders, likes, and closet.",
+  "benefit": "check your sales and purchases",
+  "description": "Poshmark is a marketplace for buying and selling secondhand fashion. A signed-in person has purchases, sales, liked items, and their closet. Reached on the web: the user signs in to poshmark.com in Instrument's browser.",
+  "domain": "poshmark.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://poshmark.com",
+  "signIn": "https://poshmark.com/login",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 76,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What items have I liked?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "My BMW",
+  "domain": "bmwusa.com",
+  "verdict": "added",
+  "slug": "my-bmw",
+  "appStoreId": "1519457734",
+  "webSignIn": "https://mybmw.bmwusa.com/",
+  "webCanDo": "In the My BMW portal on the Internet you can access information on your BMW vehicles as well as your profile data and payment methods",
+  "evidence": [
+    "https://mybmw.bmwusa.com/",
+    "https://apps.apple.com/us/app/id1519457734",
+    "https://faq.bmwusa.com/s/article/My-BMW-Portal-Login-Anmeldung-Zugangsdaten-WWImj?language=en_US"
+  ],
+  "evidenceKind": "fetched",
+  "note": "mybmw.bmwusa.com answers with title 'My BMW' but renders with JavaScript, so the signed-in contents are from the App Store text and the Honda/Toyota owner-row pattern. Least sure.",
+  "date": "2026-12-05"
+}

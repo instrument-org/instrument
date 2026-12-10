@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "granola-light.svg",
+  "dark": "granola-dark.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.501,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0
+    },
+    "digest": "8811f80ec818d843fc7a5ecbae25221c6b4f3c181d833581185df8c17dfcf2ba",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.501,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0
+    }
+  }
+}

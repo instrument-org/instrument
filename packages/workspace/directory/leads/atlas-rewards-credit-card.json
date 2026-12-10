@@ -1,0 +1,15 @@
+{
+  "lead": "Atlas - Rewards Credit Card",
+  "domain": "atlasfin.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1617487581",
+  "webSignIn": null,
+  "webCanDo": "Nothing: atlasfin.com is a sign-up page; App Store says approval and use happen in the app.",
+  "evidence": [
+    "https://www.atlasfin.com/",
+    "https://apps.apple.com/us/app/id1617487581"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Not atlascard.com (a different premium card, which does have a web sign-in at app.atlascard.com). Lead's seller is Exto Inc., atlasfin.com. Help center client-rendered; not read.",
+  "date": "2026-12-05"
+}

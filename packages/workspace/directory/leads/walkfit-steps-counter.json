@@ -1,0 +1,16 @@
+{
+  "lead": "WalkFit: Steps counter",
+  "domain": "welltech.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1457956232",
+  "webSignIn": "https://app.walk-fit.io/log-in",
+  "webCanDo": "Web stub: app.walk-fit.io has log-in, account, subscription, fitness guides and printable workouts; step history stays in the app.",
+  "evidence": [
+    "https://walkfit.welltech.com/",
+    "https://app.walk-fit.io/",
+    "https://apps.apple.com/us/app/id1457956232"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web routes read from the app bundle at app.walk-fit.io: /log-in, /account, /account/subscription, /fitness-guides, /printable-workouts.",
+  "date": "2026-12-05"
+}

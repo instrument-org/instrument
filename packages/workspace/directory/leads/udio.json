@@ -1,0 +1,17 @@
+{
+  "lead": "Udio",
+  "domain": "udio.com",
+  "verdict": "added",
+  "slug": "udio",
+  "webSignIn": "https://www.udio.com/login",
+  "webCanDo": "Library with folders, playlists, 'Favorites stores all your liked songs', and a Trash Bin for deleted songs.",
+  "evidence": [
+    "https://help.udio.com",
+    "https://artifactr.net/udio-download/",
+    "https://www.udio.com/login",
+    "https://help.udio.com/en/articles/10736800-organize-your-music"
+  ],
+  "evidenceKind": "fetched",
+  "note": "/library and /my-creations redirect to /login (fetched). Category entertainment to match suno.",
+  "date": "2026-12-05"
+}

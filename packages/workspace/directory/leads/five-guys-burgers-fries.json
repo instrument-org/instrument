@@ -1,0 +1,12 @@
+{
+  "lead": "Five Guys Burgers & Fries",
+  "domain": "fiveguys.com",
+  "verdict": "added",
+  "slug": "five-guys",
+  "appStoreId": "457494327",
+  "webSignIn": "https://order.fiveguys.com/account/signup",
+  "webCanDo": "Online ordering and catering with an account.",
+  "evidence": ["https://www.fiveguys.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

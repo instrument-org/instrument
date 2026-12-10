@@ -1,0 +1,11 @@
+{
+  "lead": "Hammerspoon",
+  "domain": "hammerspoon.org",
+  "verdict": "held:no-public-measure",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: cli (`hs`, over `hs.",
+  "evidence": ["https://www.hammerspoon.org/docs/hs.ipc.html"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+  "date": "2026-12-09"
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://browserbase.com/favicon.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "1484d495a5d5f737779be49ce094cd159f36ac20893307563bfcab5ec1801800",
+    "ink": {
+      "height": 1,
+      "light": 0.216,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

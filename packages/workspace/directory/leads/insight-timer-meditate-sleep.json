@@ -1,0 +1,13 @@
+{
+  "lead": "Insight Timer: Meditate, Sleep",
+  "domain": "insighttimer.com",
+  "verdict": "added",
+  "slug": "insight-timer",
+  "appStoreId": "337472899",
+  "webSignIn": "https://insighttimer.com/login",
+  "webCanDo": "Free meditation library on the web, courses, and the signed-in account.",
+  "evidence": ["https://insighttimer.com/login", "https://insighttimer.com/"],
+  "evidenceKind": "fetched",
+  "note": "Signed-in features on web (stats, bookmarks) not confirmed.",
+  "date": "2026-12-05"
+}

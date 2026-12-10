@@ -1,0 +1,33 @@
+{
+  "slug": "incident-io",
+  "name": "incident.io",
+  "tagline": "Incidents, who responded, and what was left to do.",
+  "benefit": "check open incidents and who's responding",
+  "description": "incident.io's MCP server reads live and past incidents, the responders on them, and the follow-up actions they left behind.",
+  "domain": "incident.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "incident.io MCP server",
+      "endpoint": "https://mcp.incident.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.incident.io",
+  "category": "developer",
+  "aliases": ["incident.io"],
+  "tier": "listed",
+  "rank": 146,
+  "examples": [
+    "Are there any incidents open right now?",
+    "What happened in the last incident?",
+    "What follow-ups are still open?"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "coinbase",
+  "name": "Coinbase",
+  "tagline": "Crypto balances, trades, and history.",
+  "benefit": "check your portfolio value and past trades",
+  "description": "Coinbase is a cryptocurrency exchange and wallet. A signed-in person has their asset balances, portfolio value, and transaction history. Reached on the web: the user signs in to coinbase.com in Instrument's browser.",
+  "domain": "coinbase.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.coinbase.com",
+  "signIn": "https://www.coinbase.com/signin",
+  "category": "money",
+  "tier": "listed",
+  "rank": 54,
+  "examples": [
+    "What's my portfolio worth?",
+    "What crypto do I own?",
+    "What were my last transactions?"
+  ]
+}

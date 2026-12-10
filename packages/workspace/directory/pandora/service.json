@@ -1,0 +1,19 @@
+{
+  "slug": "pandora",
+  "name": "Pandora",
+  "tagline": "Stations, thumbs, and subscription.",
+  "benefit": "find your stations and liked songs",
+  "description": "Pandora's personalized radio, music, and podcast service: a signed-in person has their stations, thumbs up and down history, and subscription plan. Reached on the web: the user signs in to pandora.com in Instrument's browser.",
+  "domain": "pandora.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.pandora.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 42,
+  "examples": [
+    "Which stations do I have?",
+    "What have I thumbed up lately?",
+    "When does my subscription renew?"
+  ]
+}

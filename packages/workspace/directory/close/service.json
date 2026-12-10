@@ -1,0 +1,33 @@
+{
+  "slug": "close",
+  "name": "Close",
+  "tagline": "Leads, calls, and email for small sales teams.",
+  "benefit": "look up your leads, calls and emails",
+  "description": "Leads, calls, and email for small sales teams.",
+  "domain": "close.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Close MCP server",
+      "endpoint": "https://mcp.close.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "sales",
+  "tier": "listed",
+  "registryName": "com.close/close-mcp",
+  "home": "https://app.close.com",
+  "rank": 80,
+  "examples": [
+    "Which leads haven’t heard from me in a week?",
+    "How many calls did I make yesterday?",
+    "What’s in my pipeline this month?"
+  ]
+}

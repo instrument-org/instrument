@@ -1,0 +1,31 @@
+{
+  "slug": "zoominfo",
+  "name": "ZoomInfo",
+  "tagline": "Company and contact data for prospecting.",
+  "benefit": "find companies and contact details",
+  "description": "ZoomInfo's MCP server searches its company and contact database and enriches records an agent already holds.",
+  "domain": "zoominfo.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "ZoomInfo sign-in",
+      "note": "Signs in on ZoomInfo's own site in Instrument's browser. ZoomInfo's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "ZoomInfo MCP server",
+      "endpoint": "https://mcp.zoominfo.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "ZoomInfo registers only the vendors it has approved, by name"
+      }
+    }
+  ],
+  "home": "https://app.zoominfo.com",
+  "category": "sales",
+  "tier": "listed",
+  "rank": 47,
+  "registryName": "io.github.Zoominfo/zoominfo-mcp"
+}

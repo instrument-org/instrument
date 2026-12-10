@@ -1,0 +1,31 @@
+{
+  "slug": "square",
+  "name": "Square",
+  "tagline": "Payments, catalog, orders, and customers.",
+  "benefit": "read today's sales and look up customers",
+  "description": "Access Square’s commerce platform to view transaction data, manage customer profiles, track inventory, process payments, and analyze sales patterns.",
+  "domain": "squareup.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Square MCP server",
+      "endpoint": "https://mcp.squareup.com/sse",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.squareup.com/dashboard",
+  "category": "money",
+  "tier": "listed",
+  "rank": 57,
+  "examples": [
+    "What were today’s sales?",
+    "Who are my most frequent customers?"
+  ]
+}

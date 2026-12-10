@@ -1,0 +1,16 @@
+{
+  "lead": "Cleo AI: Cash Advance & Budget",
+  "domain": "meetcleo.com",
+  "verdict": "held:no-web-sign-in",
+  "appStoreId": "1447274646",
+  "webSignIn": null,
+  "webCanDo": "Only: \"your account requires a one-time code to log in. This code is sent to your email from the log in screen.\" Help center searches for web/browser/desktop/website found only app instructions.",
+  "evidence": [
+    "https://www.meetcleo.com/sign-in",
+    "https://moneycheck.com/meet-cleo-review/",
+    "https://web.meetcleo.com/faqs/en/articles/8718673-i-can-t-get-into-my-cleo-account"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Recheck: no-web-sign-in-found: sign-in URL redirects to the marketing home and help describes app-only use; www.meetcleo.com/sign-in answers 301 to https://web.meetcleo.com/ (marketing home, 403 Cloudflare challenge); web.meetcleo.com/sign-in also 403 challenge. No sign-in route seen..",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "desmos",
+  "name": "Desmos",
+  "tagline": "Graphs, saved work, and classes.",
+  "benefit": "find your saved graphs and classes",
+  "description": "Desmos offers a graphing calculator and other math tools. A signed-in person has saved graphs and, in classroom tools, classes and activities. Reached on the web: the user signs in to desmos.com in Instrument's browser.",
+  "domain": "desmos.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.desmos.com",
+  "category": "life",
+  "aliases": ["desmos graphing calculator"],
+  "tier": "listed",
+  "rank": 42,
+  "examples": [
+    "Which graphs have I saved?",
+    "What did I work on last?",
+    "Which classes am I in?"
+  ]
+}

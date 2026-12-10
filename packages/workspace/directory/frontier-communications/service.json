@@ -1,0 +1,20 @@
+{
+  "slug": "frontier-communications",
+  "name": "Frontier Communications",
+  "tagline": "Internet, bills, and service.",
+  "benefit": "check your internet bill and service",
+  "description": "Frontier Communications's account: internet service, bills and Auto Pay, order status, and equipment returns. Reached on the web: the user signs in to frontier.com in Instrument's browser.",
+  "domain": "frontier.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://frontier.com",
+  "signIn": "https://frontier.com/login",
+  "category": "home",
+  "aliases": ["frontier internet", "myfrontier"],
+  "tier": "listed",
+  "examples": [
+    "How much is my Frontier bill?",
+    "When is my bill due?",
+    "Is Auto Pay on?"
+  ]
+}

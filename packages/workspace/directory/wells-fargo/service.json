@@ -1,0 +1,21 @@
+{
+  "slug": "wells-fargo",
+  "name": "Wells Fargo",
+  "tagline": "Accounts, cards, and statements.",
+  "benefit": "check your balances and statements",
+  "description": "Wells Fargo's online banking: checking, savings, credit card, and loan accounts with balances, transactions, and statements. Reached on the web: the user signs in to wellsfargo.com in Instrument's browser.",
+  "domain": "wellsfargo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.wellsfargo.com",
+  "signIn": "https://connect.secure.wellsfargo.com/auth/login/present?origin=cob&LOB=CONS",
+  "category": "money",
+  "aliases": ["wells fargo bank"],
+  "tier": "listed",
+  "rank": 12,
+  "examples": [
+    "What's my balance?",
+    "What did I spend last month?",
+    "Which bills are due this week?"
+  ]
+}

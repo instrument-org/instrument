@@ -1,0 +1,18 @@
+{
+  "lead": "LegalZoom",
+  "domain": "legalzoom.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.legalzoom.com/my/login",
+    "https://www.legalzoom.com/",
+    "https://help.legalzoom.com/docs/accessing-documents",
+    "https://investors.legalzoom.com/news-releases/news-release-details/legalzoom-announces-redesigned-business-account-and-mobile-app"
+  ],
+  "evidenceKind": "fetched",
+  "note": "legalzoom.com/my/login returns 200 'LegalZoom Sign In' (/sign-in is a 410); account contents from its sign-in page, help docs and the redesign release. The LegalZoom iPhone app is new (7 ratings) but the same seller.",
+  "date": "2026-12-09",
+  "slug": "legalzoom",
+  "appStoreId": "6760735891"
+}

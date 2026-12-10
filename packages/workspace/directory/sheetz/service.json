@@ -1,0 +1,19 @@
+{
+  "slug": "sheetz",
+  "name": "Sheetz",
+  "tagline": "Orders, rewards, and wallet.",
+  "benefit": "reorder your usual and check your Rewardz points",
+  "description": "Sheetz's online ordering and My Sheetz Rewardz account: food orders for pickup or delivery, saved payment in the wallet, and Rewardz points and offers. Reached on the web: the user signs in to orders.sheetz.com in Instrument's browser.",
+  "domain": "orders.sheetz.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://orders.sheetz.com",
+  "signIn": "https://orders.sheetz.com/auth/",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What did I order last time?",
+    "How many Rewardz points do I have?",
+    "Which offers are on my account?"
+  ]
+}

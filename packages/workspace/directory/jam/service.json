@@ -1,0 +1,32 @@
+{
+  "slug": "jam",
+  "name": "Jam",
+  "tagline": "Bug reports with the console, network, and steps attached.",
+  "benefit": "read your bug reports and their console errors",
+  "description": "Jam's MCP is the fast lane between Jam recordings and your dev tools.",
+  "domain": "jam.dev",
+  "home": "https://jam.dev/login",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Jam MCP server",
+      "endpoint": "https://mcp.jam.dev/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "developer",
+  "tier": "listed",
+  "rank": 263,
+  "examples": [
+    "What bugs were reported this week?",
+    "Summarize my most recent Jam",
+    "Which Jams have console errors?"
+  ]
+}

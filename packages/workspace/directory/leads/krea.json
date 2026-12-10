@@ -1,0 +1,15 @@
+{
+  "lead": "Krea",
+  "domain": "krea.ai",
+  "verdict": "added",
+  "slug": "krea",
+  "webSignIn": "https://www.krea.ai/login",
+  "webCanDo": "Assets grid of past generations, agent sessions, compute unit usage, plan.",
+  "evidence": [
+    "https://www.krea.ai/docs/image-generation",
+    "https://www.krea.ai/docs/user-guide/help-and-support/compute-units"
+  ],
+  "evidenceKind": "fetched",
+  "note": "/assets redirects to /login (fetched).",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "air-france",
+  "name": "Air France",
+  "tagline": "Trips, miles, and check-in.",
+  "benefit": "check your trips and Flying Blue miles",
+  "description": "Air France's account and Flying Blue: upcoming bookings, check-in, miles balance, and status. Reached on the web: the user signs in to airfrance.us in Instrument's browser.",
+  "domain": "airfrance.us",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://wwws.airfrance.us/",
+  "category": "travel",
+  "aliases": ["flying blue"],
+  "tier": "listed",
+  "examples": [
+    "When is my next flight?",
+    "How many Flying Blue miles do I have?",
+    "What's my booking reference?"
+  ]
+}

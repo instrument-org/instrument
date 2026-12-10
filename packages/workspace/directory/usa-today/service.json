@@ -1,0 +1,19 @@
+{
+  "slug": "usa-today",
+  "name": "USA TODAY",
+  "tagline": "Articles, e-Newspaper, and subscription.",
+  "benefit": "read the e-Newspaper and manage your subscription",
+  "description": "USA TODAY's news subscription: a signed-in subscriber has unlimited articles, the e-Newspaper, and their subscription, billing, and delivery settings. Reached on the web: the user signs in to usatoday.com in Instrument's browser.",
+  "domain": "usatoday.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.usatoday.com",
+  "signIn": "https://login.usatoday.com/USAT-GUP/authenticate/",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "When does my subscription renew?",
+    "Is my paper delivery on hold?",
+    "What's in today's e-Newspaper?"
+  ]
+}

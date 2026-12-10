@@ -1,0 +1,17 @@
+{
+  "slug": "weverse",
+  "name": "Weverse",
+  "tagline": "Artists, communities, and orders.",
+  "benefit": "catch up on your artists' communities",
+  "description": "Weverse is a fan platform: a signed-in person follows artist communities and posts and has their Weverse Shop orders. Reached on the web: the user signs in to weverse.io in Instrument's browser.",
+  "domain": "weverse.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://weverse.io",
+  "category": "social",
+  "tier": "listed",
+  "examples": [
+    "What did my artists post today?",
+    "Where is my Weverse Shop order?"
+  ]
+}

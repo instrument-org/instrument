@@ -1,0 +1,18 @@
+{
+  "slug": "paybyphone",
+  "name": "PayByPhone",
+  "tagline": "Parking sessions, receipts, and vehicles.",
+  "benefit": "pay for parking and find past receipts",
+  "description": "PayByPhone's parking payment service: a signed-in driver starts and extends parking sessions and has their vehicles and parking history in the web app. Reached on the web: the user signs in to paybyphone.com in Instrument's browser.",
+  "domain": "paybyphone.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://m2.paybyphone.com",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "Where did I park last?",
+    "How much did I spend on parking this month?",
+    "When does my current parking session end?"
+  ]
+}

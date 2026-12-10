@@ -1,0 +1,17 @@
+{
+  "lead": "CVS Health",
+  "domain": "cvs.com",
+  "verdict": "added",
+  "slug": "cvs",
+  "appStoreId": "395545555",
+  "webSignIn": "https://www.cvs.com/account/login",
+  "webCanDo": "Signed-in CVS.com account: prescription records and online purchase after one-time Prescription Management verification, 'the status and history of your orders', ExtraBucks rewards status online.",
+  "evidence": [
+    "https://www.cvs.com/retail/help/help-subtopic-my-account-help",
+    "https://www.cvs.com/retail/help/help-subtopic-help-with-extracare",
+    "https://www.cvs.com/account/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Walgreens is listed under shopping; CVS follows it. Health-adjacent, so listed, never featured. Sign-in URL from the site's own pattern, not fetched. Recheck: sign-in page behind a bot check (403 Akamai 'Access Denied').",
+  "date": "2026-12-05"
+}

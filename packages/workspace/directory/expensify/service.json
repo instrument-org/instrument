@@ -1,0 +1,32 @@
+{
+  "slug": "expensify",
+  "name": "Expensify",
+  "tagline": "Expenses and reimbursements.",
+  "benefit": "search your expenses and reimbursements",
+  "description": "Search and analyze expenses, reports and reimbursements. It cannot change them.",
+  "domain": "expensify.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Expensify MCP server",
+      "endpoint": "https://www.expensify.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "money",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What have I spent this month?",
+    "Which reports are waiting on approval?",
+    "What are my biggest expenses this quarter?"
+  ],
+  "home": "https://new.expensify.com"
+}

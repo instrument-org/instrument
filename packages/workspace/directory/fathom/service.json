@@ -1,0 +1,30 @@
+{
+  "slug": "fathom",
+  "name": "Fathom",
+  "tagline": "Meeting recordings, transcripts, and summaries.",
+  "benefit": "find meeting summaries and action items",
+  "description": "Access your meeting summaries, transcripts, and action items so you can ask questions and build deliverables grounded in what was actually said on your calls. No copy-pasting summaries. No context switching. Just better outputs, faster.",
+  "domain": "fathom.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Fathom MCP server",
+      "endpoint": "https://api.fathom.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["video.fathom.electron"],
+  "home": "https://fathom.video/home",
+  "category": "calendar",
+  "tier": "listed",
+  "rank": 55,
+  "registryName": "ai.fathom.api/mcp",
+  "examples": ["Summarize my last meeting", "What did I commit to this week?"]
+}

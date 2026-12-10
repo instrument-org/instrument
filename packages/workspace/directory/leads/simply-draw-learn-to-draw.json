@@ -1,0 +1,15 @@
+{
+  "lead": "Simply Draw: Learn to Draw",
+  "domain": "hellosimply.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1639875485",
+  "webSignIn": null,
+  "webCanDo": "Nothing: same Simply account as Simply Piano, used only in the mobile apps; the site sells subscriptions.",
+  "evidence": [
+    "https://piano-help.hellosimply.com/en/collections/9222857-simply-draw",
+    "https://piano-help.hellosimply.com/en/articles/6719540-can-i-use-simply-on-more-than-one-device"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The device-support article names only Piano and Guitar explicitly; Draw's help collection mentions iOS-only features and no web or desktop use.",
+  "date": "2026-12-05"
+}

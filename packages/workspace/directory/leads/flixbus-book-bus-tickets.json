@@ -1,0 +1,13 @@
+{
+  "lead": "FlixBus: Book Bus Tickets",
+  "domain": "flixbus.com",
+  "verdict": "added",
+  "slug": "flixbus",
+  "appStoreId": "778437357",
+  "webSignIn": "https://shop.flixbus.com/rebooking/login",
+  "webCanDo": "Manage My Booking: look up, change or cancel bus trips, trip tracker.",
+  "evidence": ["https://www.flixbus.com/"],
+  "evidenceKind": "fetched",
+  "note": "The web sign-in found is a booking lookup (booking number plus email); a full customer account was not confirmed. Least sure.",
+  "date": "2026-12-05"
+}

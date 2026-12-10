@@ -1,0 +1,12 @@
+{
+  "lead": "AP News",
+  "domain": "apnews.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "364677107",
+  "webSignIn": null,
+  "webCanDo": "Free AP accounts exist (saved stories, fewer ads), but there is no subscription and little else signed in.",
+  "evidence": ["https://apps.apple.com/us/app/id364677107"],
+  "evidenceKind": "indirect",
+  "note": "apnews.com refuses fetches (403). A household name, so the owner may want it anyway for saved stories.",
+  "date": "2026-12-05"
+}

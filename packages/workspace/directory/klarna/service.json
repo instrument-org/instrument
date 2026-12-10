@@ -1,0 +1,19 @@
+{
+  "slug": "klarna",
+  "name": "Klarna",
+  "tagline": "Purchases, payments, and cards.",
+  "benefit": "see what you owe and when payments are due",
+  "description": "Klarna's pay-later account: purchases, upcoming payments, and linked cards. Reached on the web: the user signs in to klarna.com in Instrument's browser.",
+  "domain": "klarna.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.klarna.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 43,
+  "examples": [
+    "Which payments are due this week?",
+    "What have I bought with Klarna?",
+    "What do I still owe?"
+  ]
+}

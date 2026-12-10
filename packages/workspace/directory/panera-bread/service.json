@@ -1,0 +1,20 @@
+{
+  "slug": "panera-bread",
+  "name": "Panera Bread",
+  "tagline": "Orders, MyPanera, and Sip Club.",
+  "benefit": "check your MyPanera rewards and past orders",
+  "description": "Panera Bread is a bakery-cafe chain with online ordering and the MyPanera rewards account. A signed-in person has past orders, rewards, and Sip Club subscription status. Reached on the web: the user signs in to panerabread.com in Instrument's browser.",
+  "domain": "panerabread.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.panerabread.com",
+  "category": "food",
+  "aliases": ["panera", "mypanera"],
+  "tier": "listed",
+  "rank": 34,
+  "examples": [
+    "What did I order last time?",
+    "What rewards do I have?",
+    "When does my Sip Club renew?"
+  ]
+}

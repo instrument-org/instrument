@@ -1,0 +1,20 @@
+{
+  "slug": "aws",
+  "name": "AWS",
+  "tagline": "Console, resources, and billing.",
+  "benefit": "check your resources and billing",
+  "description": "Amazon Web Services' Management Console: a signed-in person has their cloud resources by service and region, alarms, and the account's billing and cost reports. It signs in with an AWS account or IAM user, separate from an Amazon shopping account. Reached on the web: the user signs in to console.aws.amazon.com in Instrument's browser.",
+  "domain": "aws.amazon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://console.aws.amazon.com",
+  "category": "developer",
+  "aliases": ["amazon web services", "aws console"],
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What's my AWS bill this month?",
+    "Which EC2 instances are running?",
+    "Are any CloudWatch alarms firing?"
+  ]
+}

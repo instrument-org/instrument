@@ -1,0 +1,19 @@
+{
+  "slug": "hudl",
+  "name": "Hudl",
+  "tagline": "Game film, highlights, and team schedules.",
+  "benefit": "find game film and highlights",
+  "description": "Hudl has your team’s game film, highlights, stats, and schedule.",
+  "domain": "hudl.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.hudl.com/",
+  "signIn": "https://www.hudl.com/login",
+  "category": "life",
+  "tier": "listed",
+  "rank": 23,
+  "examples": [
+    "Where’s the film from last Friday’s game?",
+    "What highlights were added this week?"
+  ]
+}

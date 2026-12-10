@@ -1,0 +1,34 @@
+{
+  "slug": "zoom",
+  "name": "Zoom",
+  "tagline": "Meetings, recordings, and summaries.",
+  "benefit": "find your recordings and summarize meetings",
+  "examples": ["Summarize my last meeting"],
+  "description": "Meetings, recordings, and summaries.",
+  "domain": "zoom.us",
+  "home": "https://app.zoom.us/wc/home",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Zoom sign-in",
+      "note": "Signs in on Zoom's own site in Instrument's browser. Zoom's MCP sign-in needs a client registered with Zoom, which Instrument doesn't have yet."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Zoom MCP server",
+      "endpoint": "https://mcp.zoom.us/mcp/zoom/streamable",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Zoom registers no clients on the spot"
+      }
+    }
+  ],
+  "macBundleIds": ["us.zoom.xos"],
+  "category": "calendar",
+  "tier": "featured",
+  "rank": 31,
+  "registryName": "io.github.zoom/zoom-workspace",
+  "signIn": "https://zoom.us/signin"
+}

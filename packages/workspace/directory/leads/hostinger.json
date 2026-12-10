@@ -1,0 +1,17 @@
+{
+  "lead": "Hostinger",
+  "domain": "hostinger.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://auth.hostinger.com/login",
+    "https://hpanel.hostinger.com/",
+    "https://support.hostinger.com/en/articles/6940479-how-to-use-the-domains-section-in-hpanel",
+    "https://www.hostinger.com/support/11079316-hostinger-api-mcp-server/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "auth.hostinger.com/login and hpanel answer curl with a Cloudflare 'Just a moment' (403); headless Chrome got a real page. Dashboard contents from its support articles. Official hosted MCP at https://mcp.hostinger.com (OAuth). No Hostinger iPhone app; icon is the site's apple-touch-icon.",
+  "date": "2026-12-09",
+  "slug": "hostinger"
+}

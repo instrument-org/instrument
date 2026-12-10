@@ -1,0 +1,16 @@
+{
+  "lead": "TextExpander",
+  "domain": "textexpander.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: hosted MCP.",
+  "evidence": [
+    "https://textexpander.com/learn/textexpander-ai-feature-overview-and-faqs/textexpander-mcp-server-getting-started-guide",
+    "https://app.textexpander.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize https://mcp.textexpander.com/mcp 401 with resource_metadata; AS mcp.textexpander.com; DCR loopback 201.",
+  "date": "2026-12-09",
+  "slug": "textexpander",
+  "appStoreId": "6805960547"
+}

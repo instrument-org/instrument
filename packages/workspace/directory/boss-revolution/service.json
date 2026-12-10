@@ -1,0 +1,18 @@
+{
+  "slug": "boss-revolution",
+  "name": "BOSS Revolution",
+  "tagline": "Calling balance, top-ups, and history.",
+  "benefit": "check your calling balance and send top-ups",
+  "description": "BOSS Revolution international calling and mobile top-up account: calling balance and recharge, top-ups sent abroad, and transaction history. Reached on the web: the user signs in to bossrevolution.com in Instrument's browser.",
+  "domain": "bossrevolution.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.bossrevolution.com/",
+  "signIn": "https://account.bossrevolution.com/login?language=en",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "What is my calling balance?",
+    "What top-ups did I send last month?"
+  ]
+}

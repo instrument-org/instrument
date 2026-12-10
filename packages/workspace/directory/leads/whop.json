@@ -1,0 +1,16 @@
+{
+  "lead": "Whop",
+  "domain": "whop.com",
+  "verdict": "excluded:mature-or-get-paid",
+  "appStoreId": "1600181492",
+  "webSignIn": "https://whop.com/login",
+  "webCanDo": "Buyers see joined memberships, order history, active subscriptions, billing and cancellations for products bought from creators.",
+  "evidence": [
+    "https://whop.com/login",
+    "https://docs.whop.com/memberships-and-access/accessing-your-purchase/how-to-find-your-purchase",
+    "https://docs.whop.com/payments-and-billing/manage-billing/billing-portal"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Also a seller platform; row aims at the buyer side. Much of the catalog is trading/betting-signal groups and get-rich courses; worth a human look before listing.",
+  "date": "2026-12-05"
+}

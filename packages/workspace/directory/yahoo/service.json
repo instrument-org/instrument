@@ -1,0 +1,21 @@
+{
+  "slug": "yahoo",
+  "name": "Yahoo",
+  "tagline": "Mail, finance, and fantasy sports.",
+  "benefit": "search your mail and check your watchlists",
+  "description": "Yahoo's account and services: Yahoo Mail, Yahoo Finance portfolios and watchlists, and fantasy sports leagues. Reached on the web: the user signs in to yahoo.com in Instrument's browser.",
+  "domain": "yahoo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mail.yahoo.com",
+  "signIn": "https://login.yahoo.com/",
+  "category": "mail",
+  "aliases": ["yahoo mail", "yahoo finance"],
+  "tier": "listed",
+  "rank": 10,
+  "examples": [
+    "Which emails haven't I answered?",
+    "How are my watchlist stocks doing?",
+    "How is my fantasy team doing?"
+  ]
+}

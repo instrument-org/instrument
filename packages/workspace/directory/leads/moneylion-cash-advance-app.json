@@ -1,0 +1,16 @@
+{
+  "lead": "MoneyLion: Cash Advance App",
+  "domain": "moneylion.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "1064677082",
+  "webSignIn": "https://web.moneylion.com/login",
+  "webCanDo": "A web dashboard for accounts, tracked finances, loans and credit, with support chat; Instacash is app-only.",
+  "evidence": [
+    "https://www.moneylion.com/",
+    "https://web.moneylion.com/",
+    "https://www.moneylion.com/resources/getting-started-with-moneylion"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Low confidence on depth: MoneyLion itself recommends the app and says Instacash is app-only. Moves money, so listed and never featured.",
+  "date": "2026-12-05"
+}

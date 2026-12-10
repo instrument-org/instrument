@@ -1,0 +1,33 @@
+{
+  "slug": "tldraw",
+  "name": "tldraw",
+  "tagline": "Whiteboards and diagrams.",
+  "benefit": "read your boards and draw on them",
+  "description": "Find, read, and draw on your tldraw.com files, and read and reply to comments. A file has to be open in the browser for the agent to reach it.",
+  "domain": "tldraw.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser with Instrument's client metadata document, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "tldraw MCP server",
+      "endpoint": "https://mcp.tldraw.com/mcp",
+      "auth": "oauth-client",
+      "clientDocument": true
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Walk me through the diagram in this file",
+    "Draw a flowchart beside my notes with the steps we agreed on",
+    "Which comments on my files need a reply?"
+  ],
+  "home": "https://www.tldraw.com",
+  "docsUrl": "https://mcp.tldraw.com/"
+}

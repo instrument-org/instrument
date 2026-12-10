@@ -1,0 +1,20 @@
+{
+  "slug": "mlb",
+  "name": "MLB",
+  "tagline": "Teams, subscriptions, and tickets.",
+  "benefit": "check your tickets and MLB.TV subscription",
+  "description": "MLB.com is Major League Baseball's site for scores, news, video, and MLB.TV. A signed-in person has a favorite team, their subscriptions, and ticket orders. Reached on the web: the user signs in to mlb.com in Instrument's browser.",
+  "domain": "mlb.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.mlb.com",
+  "category": "entertainment",
+  "aliases": ["major league baseball", "mlb.tv"],
+  "tier": "listed",
+  "rank": 39,
+  "examples": [
+    "What's my favorite team?",
+    "When does my subscription renew?",
+    "What tickets do I have coming up?"
+  ]
+}

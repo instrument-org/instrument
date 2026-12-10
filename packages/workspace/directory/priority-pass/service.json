@@ -1,0 +1,15 @@
+{
+  "slug": "priority-pass",
+  "name": "Priority Pass",
+  "tagline": "Membership card, renewals, and payments.",
+  "benefit": "find your membership card and fees",
+  "description": "Priority Pass airport lounge membership: a signed-in member has their digital membership card, membership details, renewal, and fees and receipts. Reached on the web: the user signs in to prioritypass.com in Instrument's browser.",
+  "domain": "prioritypass.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.prioritypass.com",
+  "signIn": "https://www.prioritypass.com/en-GB/login",
+  "category": "travel",
+  "tier": "listed",
+  "examples": ["When does my Priority Pass expire?", "Do I owe any guest fees?"]
+}

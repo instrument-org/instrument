@@ -1,0 +1,15 @@
+{
+  "lead": "PLAYFUL REWARDS: Earn Rewards",
+  "domain": "playfulrewards.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1631584032",
+  "webSignIn": null,
+  "webCanDo": "Nothing: the site is a download page with leftover template text and no sign-in.",
+  "evidence": [
+    "https://www.playfulrewards.com/",
+    "https://apps.apple.com/us/app/id1631584032"
+  ],
+  "evidenceKind": "fetched",
+  "note": "App Store lists a Mac (Apple silicon) build of the iPad app. No API, extension or export found.",
+  "date": "2026-12-05"
+}

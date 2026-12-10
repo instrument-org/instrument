@@ -1,0 +1,18 @@
+{
+  "slug": "waze",
+  "name": "Waze",
+  "tagline": "Live traffic, saved places, and routes.",
+  "benefit": "plan a drive with live traffic",
+  "description": "Waze has live traffic, crashes, and police reports from other drivers, plus your saved places like home and work.",
+  "domain": "waze.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.waze.com/live-map/",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "How long will it take to drive to work right now?",
+    "Is there traffic on my way home?"
+  ]
+}

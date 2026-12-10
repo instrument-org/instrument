@@ -1,0 +1,19 @@
+{
+  "slug": "olive-garden",
+  "name": "Olive Garden",
+  "tagline": "Orders, favorites, and order history.",
+  "benefit": "reorder your to-go favorites",
+  "description": "Olive Garden's online to-go and catering ordering: a signed-in person has their order history and saved favorite dishes. The account is shared with Darden's other restaurants. Reached on the web: the user signs in to olivegarden.com in Instrument's browser.",
+  "domain": "olivegarden.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.olivegarden.com",
+  "signIn": "https://www.olivegarden.com/customer-service/account-login",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What did I order last time?",
+    "Which dishes have I saved as favorites?",
+    "Where is my to-go order?"
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "slug": "github",
+  "name": "GitHub",
+  "tagline": "Repos, issues, pull requests, and Actions.",
+  "benefit": "find issues and review pull requests",
+  "examples": [
+    "What pull requests are waiting on my review?",
+    "What changed in my repos this week?",
+    "Which of my pull requests have new comments?"
+  ],
+  "description": "GitHub exposes more agent-callable surface area than almost any service: a fully-specified REST API, a GraphQL API, the `gh` CLI, and a remote MCP server. The MCP server takes no client registered on the spot, so it signs in through Instrument's own GitHub App; the REST API with a fine-grained personal access token is the other way in.",
+  "domain": "github.com",
+  "authMethods": [
+    {
+      "type": "pat",
+      "label": "Personal access token",
+      "note": "Fine-grained PATs let you scope access per-repo and per-permission; sent as a Bearer header."
+    },
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in to the MCP server through Instrument's own GitHub App; the person picks the repositories it may use on GitHub's install page."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "GitHub MCP server",
+      "endpoint": "https://api.githubcopilot.com/mcp/",
+      "auth": "oauth-client",
+      "tokenExchange": "api",
+      "thenSteps": [
+        {
+          "text": "Private repositories work once you choose them on GitHub.",
+          "action": {
+            "open": "https://github.com/apps/instrument-app/installations/new"
+          },
+          "label": "Choose repositories"
+        }
+      ],
+      "limits": "A private repository is reachable only once the user has chosen it for Instrument's GitHub App. One that answers 404 or is missing from a list has likely not been chosen: tell the user to press Choose repositories on GitHub's page in Apps, which opens https://github.com/apps/instrument-app/installations/new, rather than concluding it does not exist.",
+      "clientId": "Iv23lidA5vS7haTDRBGh"
+    },
+    {
+      "format": "openapi",
+      "name": "GitHub REST API",
+      "endpoint": "https://api.github.com",
+      "auth": "token",
+      "keyName": "token",
+      "keyPage": "https://github.com/settings/personal-access-tokens/new?name=Instrument&description=Used%20by%20Instrument&expires_in=366&contents=read&issues=write&pull_requests=write&actions=read",
+      "keySteps": "Choose the repositories Instrument may use, then generate the token."
+    },
+    {
+      "format": "graphql",
+      "name": "GitHub GraphQL API",
+      "endpoint": "https://api.github.com/graphql",
+      "auth": "token"
+    },
+    {
+      "format": "cli",
+      "name": "gh",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.github.GitHubClient"],
+  "docsUrl": "https://docs.github.com",
+  "home": "https://github.com",
+  "apiGuide": {
+    "conventions": "- A fine-grained token sees only the repos and permissions the user granted; a repo outside that set returns 404, not 403. Say so rather than concluding the repo does not exist.\n- `/notifications` does not work with fine-grained tokens (classic only).\n- Issues and PRs share one number space; comment on a PR through the issues comments endpoint. Review comments on diff lines are a separate API.\n- Timestamps are ISO 8601 UTC (`2026-09-01T00:00:00Z`); search qualifiers take dates like `created:>=2026-09-01`.\n- In `q`, `author:@me` is the token's user.",
+    "endpoints": "- `GET /user`: the token's user.\n- `GET /user/repos`: repos the token can reach. `sort=updated`, `affiliation`, `per_page`.\n- `GET /repos/{owner}/{repo}`: repo metadata, default branch.\n- `GET /repos/{owner}/{repo}/issues`: `state=open|closed|all`, `labels`, `assignee`, `since` (ISO 8601). Includes pull requests; they carry a `pull_request` key.\n- `GET /repos/{owner}/{repo}/pulls`: `state`, `head`, `base`. `GET .../pulls/{number}/files` lists changed files.\n- `GET /repos/{owner}/{repo}/issues/{number}/comments`: the conversation on an issue or PR.\n- `GET /search/issues`: `q` such as `repo:o/r is:issue is:open author:me label:bug`. Include `is:issue` or `is:pr`. Up to 1000 results.\n- `GET /repos/{owner}/{repo}/contents/{path}`: file content, base64 in `content`; `ref` picks a branch or sha. A directory returns a list.\n- `GET /repos/{owner}/{repo}/commits`: `sha`, `path`, `since`, `until`, `author`.\n- `POST /repos/{owner}/{repo}/issues`: `{\"title\": \"...\", \"body\": \"...\", \"labels\": [], \"assignees\": []}`.\n- `POST /repos/{owner}/{repo}/issues/{number}/comments`: `{\"body\": \"...\"}`; also comments on a PR.\n- `PATCH /repos/{owner}/{repo}/issues/{number}`: `state` (`closed`, `open`), `title`, `body`, `labels`.\n\nPagination: `per_page` (max 100, default 30) and `page`; the `Link` response header names the next page. Search caps at 1000 results.\n\nRate limits: 5000 requests per hour; search 30 per minute; at most 80 content-creating requests per minute and 500 per hour. A 403 or 429 with `x-ratelimit-remaining: 0` means wait for `x-ratelimit-reset` (epoch seconds).\n\nHeaders: `X-GitHub-Api-Version` is optional; without it GitHub uses `2022-11-28`, which everything above targets. `Accept: application/vnd.github+json` is recommended but not required.",
+    "test": "/user"
+  },
+  "category": "developer",
+  "aliases": ["gh", "github copilot"],
+  "tier": "listed",
+  "rank": 104,
+  "registryName": "io.github.github/github-mcp-server"
+}

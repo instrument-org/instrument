@@ -1,0 +1,16 @@
+{
+  "lead": "CloudLibrary",
+  "domain": "yourcloudlibrary.com",
+  "verdict": "added",
+  "slug": "cloudlibrary",
+  "appStoreId": "466446054",
+  "webSignIn": "https://www.yourcloudlibrary.com/en/home.html",
+  "webCanDo": "Patrons sign in with library card and PIN, then borrow, read and listen in the browser; loans and holds.",
+  "evidence": [
+    "http://www.yourcloudlibrary.com/en/home.html",
+    "https://www.yourcloudlibrary.com/en/ereader.html"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Same kind as Libby and hoopla, which are listed.",
+  "date": "2026-12-05"
+}

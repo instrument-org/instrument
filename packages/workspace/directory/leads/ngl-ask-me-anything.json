@@ -1,0 +1,15 @@
+{
+  "lead": "NGL: ask me anything",
+  "domain": "ngl.link",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1596550932",
+  "webSignIn": null,
+  "webCanDo": "Only the public ngl.link/<user> page where others send anonymous questions; the inbox and account are in the app.",
+  "evidence": [
+    "https://ngl-support.zendesk.com/hc/en-us/articles/49380251979028-How-do-I-create-an-NGL-account",
+    "https://ngl-support.zendesk.com/hc/en-us/articles/49380269370516-Why-do-I-see-an-error-when-opening-my-NGL-link",
+    "https://apps.apple.com/us/app/id1596550932"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

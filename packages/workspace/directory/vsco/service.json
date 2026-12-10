@@ -1,0 +1,19 @@
+{
+  "slug": "vsco",
+  "name": "VSCO",
+  "tagline": "Photos, profile, and edits.",
+  "benefit": "find your photos and edits",
+  "description": "VSCO is a photo community and editor: a signed-in person has their profile and gallery, their feed, and private uploads they edit in VSCO Studio on the web. Reached on the web: the user signs in to vsco.co in Instrument's browser.",
+  "domain": "vsco.co",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://vsco.co",
+  "signIn": "https://vsco.co/user/login",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "What have I posted lately?",
+    "Which photos are in my Studio?",
+    "What plan am I on?"
+  ]
+}

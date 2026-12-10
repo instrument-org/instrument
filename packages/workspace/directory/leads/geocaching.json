@@ -1,0 +1,15 @@
+{
+  "lead": "Geocaching®",
+  "domain": "geocaching.com",
+  "verdict": "added",
+  "slug": "geocaching",
+  "appStoreId": "329541503",
+  "webSignIn": "https://www.geocaching.com/account/signin",
+  "webCanDo": "Dashboard with finds, logs, lists, souvenirs, statistics, and trackables.",
+  "evidence": [
+    "https://www.geocaching.com/help/index.php?amp=&amp=&id=29&pg=kb.chapter&pgid=792",
+    "https://www.geocaching.com/help/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

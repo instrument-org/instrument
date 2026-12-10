@@ -1,0 +1,25 @@
+{
+  "source": "logos",
+  "path": "dovetail-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.387,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0
+    },
+    "digest": "19d355805f45debc7dd1ec2710442af484f903ed73c48a8de44bd7c44c69c037",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.387,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "MTA TrainTime",
+  "domain": "mta.info",
+  "verdict": "excluded:government",
+  "appStoreId": "1104885987",
+  "webSignIn": null,
+  "webCanDo": "traintime.mta.info is a signed-out departures and train-tracking page; tickets and trip sharing are app-only.",
+  "evidence": [
+    "https://traintime.mta.info/",
+    "https://apps.apple.com/us/app/id1104885987"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Public transit authority: waits for a government category. The web tracker needs no sign-in.",
+  "date": "2026-12-05"
+}

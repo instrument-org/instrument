@@ -1,0 +1,18 @@
+{
+  "lead": "Morningstar Investor",
+  "domain": "morningstar.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.morningstar.com/sign-in",
+    "https://www.morningstar.com/mm/investor/portfolio-management-tools",
+    "https://www.morningstar.com/help-center/portfolio",
+    "https://www.morningstar.com/help-center/premium-and-portfolio-manager/portfolios-in-portfolio-manager-vs-investor"
+  ],
+  "evidenceKind": "fetched",
+  "note": "morningstar.com/sign-in redirects to login-prod.morningstar.com and answers curl with an empty 202 (a bot check); portfolios, account linking, X-Ray and watchlists from its product and help pages read through search.",
+  "date": "2026-12-09",
+  "slug": "morningstar",
+  "appStoreId": "310716163"
+}

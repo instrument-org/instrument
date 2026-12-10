@@ -1,0 +1,14 @@
+{
+  "lead": "iFIT Workouts",
+  "domain": "ifit.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1274601042",
+  "webSignIn": "https://www.ifit.com/login",
+  "webCanDo": "ifit.com now points members to the app for workout stats, history (Calendar) and equipment; my.ifit.com is membership support only.",
+  "evidence": [
+    "https://www.ifit.com/what-is-new",
+    "https://my.ifit.com/MC/s/article/Signing-into-my-ifit-com"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

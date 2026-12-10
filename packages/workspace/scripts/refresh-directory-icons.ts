@@ -1,6 +1,7 @@
 /**
- * Fetches the directory's bundled icons from the sources `manifest.json`
- * pins, and writes one `<slug>.svg` or `<slug>.png` per entry beside it.
+ * Fetches the directory's bundled icons from the sources each service's
+ * `icon.json` pins, and writes its `icon.svg` or `icon.png` beside it, in the
+ * service's folder under `directory/`.
  *
  * Each SVG is cleaned of anything that could run or reach out (scripts, event
  * handlers, links and references outside the file), padded to a square
@@ -8,8 +9,9 @@
  * background or the mark is one color a theme's ground would swallow,
  * carries both halves behind a `prefers-color-scheme` switch. A
  * PNG is kept as fetched once it is square and at least 128px. A file that
- * comes out the same is left alone, and a file whose slug left the manifest
- * is removed, so a run with nothing upstream changed changes nothing.
+ * comes out the same is left alone, and an icon whose folder has no
+ * `icon.json` is removed, so a run with nothing upstream changed changes
+ * nothing.
  *
  * The contact sheet draws every icon on a light and a dark plate at the
  * sizes the app uses, so a review approves pictures rather than paths. It is
@@ -27,20 +29,23 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 
 import {
-  DIRECTORY_ICON_MANIFEST_FILE_NAME,
-  DIRECTORY_ICONS_DIR_NAME,
   type DirectoryIconEntry,
-  DirectoryIconManifestSchema,
-  directoryIconFileName,
+  readDirectoryIconSources,
 } from "../src/lib/apps/directory-icon";
 import { checkAppIcon } from "../src/lib/apps/icon";
+import {
+  CUTOUT_FILE,
+  DIRECTORY_DIR,
+  directorySlugs,
+  ICON_FILES,
+  writeDirectoryIcons,
+} from "./assemble-directory.ts";
 import { themeHalves } from "./lib/icon-contrast";
 
-const ICONS_DIR = path.resolve(
-  import.meta.dirname,
-  "..",
-  DIRECTORY_ICONS_DIR_NAME,
-);
+/** A service's icon file of a kind, in its folder. */
+function iconFile(slug: string, kind: "png" | "svg"): string {
+  return path.join(DIRECTORY_DIR, slug, `icon.${kind}`);
+}
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
@@ -71,14 +76,7 @@ if (!values.sheet) {
 process.exitCode = await main(path.resolve(values.sheet));
 
 async function main(sheetPath: string): Promise<number> {
-  const manifest = DirectoryIconManifestSchema.parse(
-    JSON.parse(
-      await fs.readFile(
-        path.join(ICONS_DIR, DIRECTORY_ICON_MANIFEST_FILE_NAME),
-        "utf8",
-      ),
-    ),
-  );
+  const manifest = await readDirectoryIconSources(DIRECTORY_DIR);
   const only = values.only?.split(",").map((slug) => slug.trim());
   const entries = Object.entries(manifest).filter(
     ([slug]) => !only || only.includes(slug),
@@ -95,7 +93,7 @@ async function main(sheetPath: string): Promise<number> {
       }
       if (await writeIfChanged(slug, icon)) {
         written += 1;
-        console.log(`wrote ${directoryIconFileName(slug, icon.kind)}`);
+        console.log(`wrote ${slug}/icon.${icon.kind}`);
       }
     } catch (error) {
       failures.push(
@@ -105,14 +103,24 @@ async function main(sheetPath: string): Promise<number> {
   });
 
   if (!only) {
-    for (const file of await fs.readdir(ICONS_DIR)) {
-      const slug = /^(.+)\.(?:png|svg)$/.exec(file)?.[1];
-      if (slug && !(slug in manifest)) {
-        await fs.rm(path.join(ICONS_DIR, file));
-        console.log(`removed ${file}`);
+    for (const slug of directorySlugs()) {
+      if (slug in manifest) {
+        continue;
+      }
+      for (const name of [...ICON_FILES, CUTOUT_FILE]) {
+        const file = path.join(DIRECTORY_DIR, slug, name);
+        if (
+          await fs.rm(file).then(
+            () => true,
+            () => false,
+          )
+        ) {
+          console.log(`removed ${slug}/${name}`);
+        }
       }
     }
   }
+  writeDirectoryIcons();
 
   await fs.writeFile(sheetPath, await contactSheet(manifest));
   console.log(
@@ -391,11 +399,8 @@ async function writeIfChanged(
   slug: string,
   icon: { bytes: Buffer; kind: "png" | "svg" },
 ): Promise<boolean> {
-  const target = path.join(ICONS_DIR, directoryIconFileName(slug, icon.kind));
-  const other = path.join(
-    ICONS_DIR,
-    directoryIconFileName(slug, icon.kind === "svg" ? "png" : "svg"),
-  );
+  const target = iconFile(slug, icon.kind);
+  const other = iconFile(slug, icon.kind === "svg" ? "png" : "svg");
   await fs.rm(other, { force: true });
   const existing = await fs.readFile(target).catch(() => undefined);
   if (existing?.equals(icon.bytes)) {
@@ -482,7 +487,7 @@ async function findFile(
 ): Promise<undefined | { bytes: Buffer; kind: "png" | "svg" }> {
   for (const kind of ["svg", "png"] as const) {
     const bytes = await fs
-      .readFile(path.join(ICONS_DIR, directoryIconFileName(slug, kind)))
+      .readFile(iconFile(slug, kind))
       .catch(() => undefined);
     if (bytes) {
       return { bytes, kind };

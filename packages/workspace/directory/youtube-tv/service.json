@@ -1,0 +1,21 @@
+{
+  "slug": "youtube-tv",
+  "name": "YouTube TV",
+  "tagline": "Live TV, DVR recordings, and billing.",
+  "benefit": "check your DVR recordings and billing",
+  "description": "YouTube TV is a subscription service for live TV from broadcast and cable networks. A signed-in person has a library of DVR recordings, followed shows and teams, and the plan and billing details. Reached on the web: the user signs in to tv.youtube.com in Instrument's browser.",
+  "domain": "tv.youtube.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://tv.youtube.com",
+  "category": "entertainment",
+  "aliases": ["youtubetv", "yttv"],
+  "family": "google",
+  "tier": "listed",
+  "rank": 19,
+  "examples": [
+    "What's in my DVR library?",
+    "What shows am I recording?",
+    "When does my membership renew?"
+  ]
+}

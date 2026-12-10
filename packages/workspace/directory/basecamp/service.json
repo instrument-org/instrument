@@ -1,0 +1,33 @@
+{
+  "slug": "basecamp",
+  "name": "Basecamp",
+  "tagline": "Projects, to-dos, and messages.",
+  "benefit": "read your to-dos and post messages",
+  "description": "Read and update projects, to-dos, messages, cards, docs and chats.",
+  "domain": "basecamp.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Basecamp MCP server",
+      "endpoint": "https://mcp.basecamp.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "tasks",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What’s assigned to me?",
+    "What changed in my projects today?",
+    "Summarize the latest messages"
+  ],
+  "home": "https://launchpad.37signals.com",
+  "docsUrl": "https://basecamp.com/ai"
+}

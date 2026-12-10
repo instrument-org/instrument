@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.duke-energy.com/dist/jsspublic/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.875,
+      "light": 0.61,
+      "solidity": 0.42,
+      "width": 0.859,
+      "x": 0.078,
+      "y": 0.063
+    },
+    "digest": "f7a190ef3595c9c38edbe8325902dac80ccfcb41834ce22f3146abd0144375b7",
+    "ink": {
+      "height": 1,
+      "light": 0.895,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

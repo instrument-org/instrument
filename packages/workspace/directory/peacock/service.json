@@ -1,0 +1,20 @@
+{
+  "slug": "peacock",
+  "name": "Peacock",
+  "tagline": "Watchlist, profiles, and subscription.",
+  "benefit": "check your list and what you've started",
+  "description": "NBCUniversal's streaming service. A signed-in person has profiles, a watchlist, continue-watching titles, and plan and billing details. Reached on the web: the user signs in to peacocktv.com in Instrument's browser.",
+  "domain": "peacocktv.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.peacocktv.com",
+  "category": "entertainment",
+  "aliases": ["peacock tv"],
+  "tier": "listed",
+  "rank": 16,
+  "examples": [
+    "What's on my watchlist?",
+    "What have I watched lately?",
+    "When does my subscription renew?"
+  ]
+}

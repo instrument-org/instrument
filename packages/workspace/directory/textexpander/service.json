@@ -1,0 +1,32 @@
+{
+  "slug": "textexpander",
+  "name": "TextExpander",
+  "tagline": "Snippets typed with a short abbreviation.",
+  "benefit": "find and edit your snippets",
+  "description": "Search, create, and edit your Snippets and Groups, and see how often you use them.",
+  "domain": "textexpander.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "TextExpander MCP server",
+      "endpoint": "https://mcp.textexpander.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "List my Snippet Groups",
+    "How many Snippets are in each of my groups?",
+    "Which of my Snippets do I use most?"
+  ],
+  "home": "https://app.textexpander.com",
+  "docsUrl": "https://textexpander.com/learn/textexpander-ai-feature-overview-and-faqs/textexpander-mcp-server-getting-started-guide"
+}

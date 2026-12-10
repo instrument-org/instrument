@@ -1,0 +1,12 @@
+{
+  "lead": "OpenAI Platform",
+  "domain": "platform.openai.com",
+  "verdict": "added",
+  "slug": "openai-platform",
+  "webSignIn": "https://platform.openai.com/login",
+  "webCanDo": "API keys, projects, usage and spend analytics, billing and credit grants, Playground.",
+  "evidence": ["https://help.openai.com/en/articles/10478918-api-platform-faq"],
+  "evidenceKind": "fetched",
+  "note": "Login page answers 200 with title 'OpenAI Platform'. chatgpt row already takes the 'openai' alias; keep this one to 'openai api'.",
+  "date": "2026-12-05"
+}

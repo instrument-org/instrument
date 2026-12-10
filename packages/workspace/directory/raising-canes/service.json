@@ -1,0 +1,19 @@
+{
+  "slug": "raising-canes",
+  "name": "Raising Cane’s",
+  "tagline": "Orders, rewards, and favorites.",
+  "benefit": "reorder your usual and check your rewards",
+  "description": "Raising Cane’s has your online orders, Caniac Club rewards, and saved favorites.",
+  "domain": "raisingcanes.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.raisingcanes.com/",
+  "category": "food",
+  "aliases": ["raising canes", "canes"],
+  "tier": "listed",
+  "rank": 37,
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?"
+  ]
+}

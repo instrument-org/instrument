@@ -1,0 +1,12 @@
+{
+  "lead": "ZEPETO: Avatar, Connect & Live",
+  "domain": "zepeto.me",
+  "verdict": "held:web-unverified",
+  "appStoreId": "1350301428",
+  "webSignIn": null,
+  "webCanDo": "zepeto.me redirects to web.zepeto.me, a JavaScript app titled ZEPETO; whether it has a signed-in feed or profile could not be read.",
+  "evidence": ["https://web.zepeto.me/en"],
+  "evidenceKind": "indirect",
+  "note": "Needs a real browser look at web.zepeto.me. Skews young. App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

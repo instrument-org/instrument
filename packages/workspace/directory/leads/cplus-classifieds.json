@@ -1,0 +1,15 @@
+{
+  "lead": "CPlus Classifieds",
+  "domain": "yanflex.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "955286870",
+  "webSignIn": null,
+  "webCanDo": "None; CPlus is an app that browses other classifieds sites (Craigslist and others) and has no account of its own on the web.",
+  "evidence": [
+    "https://yanflex.com/",
+    "https://apps.apple.com/us/app/id955286870"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The marketplaces it wraps (Craigslist) are the real way in.",
+  "date": "2026-12-05"
+}

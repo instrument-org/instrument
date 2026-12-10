@@ -1,0 +1,15 @@
+{
+  "lead": "inDrive. Save on city rides",
+  "domain": "indrive.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "780125801",
+  "webSignIn": null,
+  "webCanDo": "None: help covers rides, history and receipts only in the app; 'How to download the inDrive app' lists app stores only.",
+  "evidence": [
+    "https://indrive.com/help/passengers",
+    "https://indrive.com/help/passengers/how-to-download-the-indrive-app"
+  ],
+  "evidenceKind": "fetched",
+  "note": "App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

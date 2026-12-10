@@ -1,0 +1,17 @@
+{
+  "lead": "Bose Connect",
+  "domain": "bose.com",
+  "verdict": "added",
+  "slug": "bose",
+  "appStoreId": "1046510029",
+  "webSignIn": "https://www.bose.com/login?oauthProvider=Azure-AD-B2C&source=globalnav",
+  "webCanDo": "my Bose account: orders and order tracking, returns and exchanges, registered products, repair and trade-in, wish list.",
+  "evidence": [
+    "https://www.bose.com/home",
+    "https://www.bose.com/my-bose-account-perks",
+    "https://apps.apple.com/us/app/id1046510029"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Bose Connect itself is phone-only speaker control; the row is the bose.com store account. Same row as the 'Bose' lead (index 81); dedupe on slug bose. Row shared with lead \"Bose\"; one drafted row, slug bose.",
+  "date": "2026-12-05"
+}

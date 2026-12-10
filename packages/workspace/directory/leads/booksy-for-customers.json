@@ -1,0 +1,16 @@
+{
+  "lead": "Booksy for Customers",
+  "domain": "booksy.com",
+  "verdict": "added",
+  "slug": "booksy",
+  "appStoreId": "723961236",
+  "webSignIn": "https://booksy.com/en-us/",
+  "webCanDo": "Book salon and barber appointments, see upcoming and past appointments, profile and settings.",
+  "evidence": [
+    "https://help.booksy.com/hc/en-us/articles/21615958266770-How-can-I-book-an-appointment",
+    "https://help.booksy.com/hc/en-us/articles/21618023786514-How-can-I-view-my-appointments",
+    "https://booksy.com/en-us/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

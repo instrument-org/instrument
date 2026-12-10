@@ -1,0 +1,12 @@
+{
+  "lead": "WebNovel - Read Novels & Manga",
+  "domain": "webnovel.com",
+  "verdict": "held:unverified-blocked-fetch",
+  "appStoreId": "1234939196",
+  "webSignIn": "https://www.webnovel.com/login",
+  "webCanDo": "Likely a full web reader with library and coins, but every fetch hit Cloudflare and search budget ran out.",
+  "evidence": ["https://www.webnovel.com/login"],
+  "evidenceKind": "indirect",
+  "note": "Probably add; /login exists behind Cloudflare. Romance-heavy catalog, check against the mature-content rule alongside GoodNovel/Dreame.",
+  "date": "2026-12-05"
+}

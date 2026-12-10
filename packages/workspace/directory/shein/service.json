@@ -1,0 +1,19 @@
+{
+  "slug": "shein",
+  "name": "Shein",
+  "tagline": "Orders, returns, and points.",
+  "benefit": "track your orders and returns",
+  "description": "Shein's online fashion store and account: order tracking, returns, wish list, coupons, and points. Reached on the web: the user signs in to shein.com in Instrument's browser.",
+  "domain": "shein.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://us.shein.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 17,
+  "examples": [
+    "Which orders arrive this week?",
+    "What can I still return?",
+    "How many points do I have?"
+  ]
+}

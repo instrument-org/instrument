@@ -37,6 +37,7 @@
   "scripts": {
     "check:lint": "oxlint --type-aware",
     "check:types": "tsc --noEmit",
+    "directory:assemble": "node scripts/assemble-directory.ts",
     "eval": "node --disable-warning=ExperimentalWarning --import tsx evals/cli.ts",
     "eval:activity-grouping": "node --disable-warning=ExperimentalWarning --import tsx evals/activity-grouping.ts",
     "eval:chat-titles": "node --disable-warning=ExperimentalWarning --import tsx evals/chat-titles.ts",
@@ -44,6 +45,7 @@
     "eval:site-api": "node evals/site-api/probe.ts",
     "eval:site-api:report": "node evals/site-api/report.ts",
     "fix:lint": "oxlint --type-aware --fix",
+    "postinstall": "node scripts/assemble-directory.ts",
     "script:chatgpt-account-token": "tsx scripts/chatgpt-account-token.ts",
     "script:clt-shim-audit": "cross-env NODE_ENV=development node --import tsx scripts/clt-shim-audit.ts",
     "script:dump-session-transcript": "tsx scripts/dump-session-transcript.ts",
@@ -58,7 +60,6 @@
     "script:refresh-agent-browser-guide": "tsx scripts/refresh-agent-browser-guide.ts",
     "script:refresh-directory-icons": "tsx scripts/refresh-directory-icons.ts",
     "script:refresh-office-manifest": "tsx scripts/refresh-office-manifest.ts",
-    "script:stamp-app-catalog": "tsx scripts/stamp-app-catalog.ts",
     "script:sync-directory-registry": "tsx scripts/sync-directory-registry.ts",
     "script:try-directory-sign-ins": "tsx scripts/try-directory-sign-ins.ts",
     "script:run-bash": "node --import tsx scripts/run-bash.ts",

@@ -1,0 +1,20 @@
+{
+  "slug": "uber",
+  "name": "Uber",
+  "tagline": "Rides, receipts, and payment methods.",
+  "benefit": "find past trips and pull up receipts",
+  "description": "Uber's ride service and account: trip history, receipts, and account details. Reached on the web: the user signs in to uber.com in Instrument's browser.",
+  "domain": "uber.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.uber.com",
+  "signIn": "https://auth.uber.com/login-redirect?next_url=https://www.uber.com",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 35,
+  "examples": [
+    "What rides did I take last month?",
+    "What did I spend on rides this year?",
+    "What was my last trip?"
+  ]
+}

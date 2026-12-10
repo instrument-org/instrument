@@ -1,0 +1,33 @@
+{
+  "slug": "harvest",
+  "name": "Harvest",
+  "tagline": "Time tracking, budgets, and invoices.",
+  "benefit": "track time and check your project budgets",
+  "description": "Start and stop timers, log and edit time, run time reports, check project budgets, and draft invoices from tracked time.",
+  "domain": "getharvest.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Harvest MCP server",
+      "endpoint": "https://api.harvestapp.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "How many hours did I track last week?",
+    "How much of my project budgets is used this month?",
+    "Which billable time isn’t invoiced yet?"
+  ],
+  "home": "https://id.getharvest.com",
+  "signIn": "https://id.getharvest.com/harvest/sign_in",
+  "docsUrl": "https://support.getharvest.com/hc/en-us/articles/46293697226381-Harvest-MCP"
+}

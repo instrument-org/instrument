@@ -1,0 +1,12 @@
+{
+  "lead": "Google Earth",
+  "domain": "earth.google.com",
+  "verdict": "held:unverified",
+  "appStoreId": "293622097",
+  "webSignIn": "https://earth.google.com/web/",
+  "webCanDo": "Google Earth on the web with projects saved to Google Drive (from knowledge, not confirmed this pass).",
+  "evidence": ["https://earth.google.com/web/"],
+  "evidenceKind": "fetched",
+  "note": "Fetch reached only the browser-support launcher; Google help pages 404ed and search budget ran out. Likely add as a google-family row on earth.google.com if projects count as enough signed-in use.",
+  "date": "2026-12-05"
+}

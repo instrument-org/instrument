@@ -1,0 +1,19 @@
+{
+  "slug": "state-farm",
+  "name": "State Farm",
+  "tagline": "Policies, bills, and claims.",
+  "benefit": "check your bills and claims",
+  "description": "State Farm's insurance and banking account site: auto, home, and life policies, billing, claims, ID cards, and State Farm Bank accounts. Reached on the web: the user signs in to statefarm.com in Instrument's browser.",
+  "domain": "statefarm.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.statefarm.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 76,
+  "examples": [
+    "When is my bill due?",
+    "What policies do I have?",
+    "What claims have I filed?"
+  ]
+}

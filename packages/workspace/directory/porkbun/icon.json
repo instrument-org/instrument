@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://porkbun.com/images/favicons/apple-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "aa45ed4c463486f8166ddf3711b2aa194668324f3b72d1cca68f1b9b872843a5",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.798,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

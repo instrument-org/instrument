@@ -1,0 +1,16 @@
+{
+  "lead": "NPR: National & Local News",
+  "domain": "npr.org",
+  "verdict": "held:little-web-use",
+  "appStoreId": "324906251",
+  "webSignIn": "https://www.npr.org/",
+  "webCanDo": "An npr.org account only sets a local station; NPR+ donor perks (plus.npr.org) are podcast feeds signed in by emailed link.",
+  "evidence": [
+    "https://help.npr.org/",
+    "https://donate.plus.npr.org/",
+    "https://npr.brightspotcdn.com/aa/b9/8ec2d1584f9f9565886f05b49246/setting-up-npr-for-current-sustainers.pdf"
+  ],
+  "evidenceKind": "indirect",
+  "note": "npr.org timed out on fetch.",
+  "date": "2026-12-05"
+}

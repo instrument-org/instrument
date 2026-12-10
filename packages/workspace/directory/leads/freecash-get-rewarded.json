@@ -1,0 +1,12 @@
+{
+  "lead": "Freecash - Get Rewarded",
+  "domain": "freecash.com",
+  "verdict": "excluded:mature-or-get-paid",
+  "appStoreId": "1673567402",
+  "webSignIn": "https://freecash.com/en/signin",
+  "webCanDo": "Earn by completing game, survey and app offers; coin balance, offer history and cashouts.",
+  "evidence": ["https://freecash.com/en/signin", "https://freecash.com/en"],
+  "evidenceKind": "fetched",
+  "note": "Real signed-in web use, but a get-paid-to offer wall; drop it if the owner sees it as low-value. Not gambling as such.",
+  "date": "2026-12-05"
+}

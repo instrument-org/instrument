@@ -1,0 +1,19 @@
+{
+  "slug": "dovly",
+  "name": "Dovly",
+  "tagline": "Credit reports, disputes, and score.",
+  "benefit": "check your credit score and disputes",
+  "description": "Dovly's credit improvement service: a signed-in person has their credit reports and score, and the disputes it files on their behalf. Reached on the web: the user signs in to dovly.com in Instrument's browser.",
+  "domain": "dovly.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.dovly.com",
+  "signIn": "https://app.dovly.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my credit score?",
+    "Which disputes are open?",
+    "What changed on my credit report?"
+  ]
+}

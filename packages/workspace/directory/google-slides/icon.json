@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "google-slides.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "afdb7727757adc7986354585243111deb10fe54471b0425417ab09812abea75a",
+    "ink": {
+      "height": 0.984,
+      "light": 1,
+      "solidity": 0.949,
+      "width": 0.703,
+      "x": 0.141,
+      "y": 0
+    }
+  }
+}

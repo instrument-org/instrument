@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.klaviyo.com/icons/icon-512x512.png",
+  "license": "trademark",
+  "look": {
+    "digest": "03be517d341f8f1422f42ffbe226fa8fb1b4345531b330f74c915290db826bb6",
+    "ink": {
+      "height": 1,
+      "light": 0.722,
+      "solidity": 0.796,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

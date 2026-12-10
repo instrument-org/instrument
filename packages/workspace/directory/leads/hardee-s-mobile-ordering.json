@@ -1,0 +1,12 @@
+{
+  "lead": "Hardee's Mobile Ordering",
+  "domain": "hardees.com",
+  "verdict": "added",
+  "slug": "hardees",
+  "appStoreId": "1577790947",
+  "webSignIn": "https://order.hardees.com/account/signup",
+  "webCanDo": "Online ordering and My Rewards stars, earned on web orders when signed in.",
+  "evidence": ["https://www.hardees.com/myrewards"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "Brigit: Cash Advance & Credit",
+  "domain": "hellobrigit.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "1341884073",
+  "webSignIn": "https://app.hellobrigit.com/login",
+  "webCanDo": "On the website: log in at https://app.hellobrigit.com/login, go to Settings, tap My Subscription, select Cancel & Switch to Free plan.",
+  "evidence": [
+    "https://help.hellobrigit.com/hc/en-us/articles/24909277796621-How-do-I-cancel-or-downgrade-my-Brigit-subscription",
+    "https://app.hellobrigit.com/settings",
+    "https://app.hellobrigit.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web app looks thinner than the phone app; advances and credit builder may be phone-first. Least sure of how much is on web. Recheck: web-account-billing-only: help shows the web login only for subscription settings; advances, bank changes and Credit Builder are described in the app; 200, SPA shell titled 'Protect your bank balance - Brigit'.",
+  "date": "2026-12-05"
+}

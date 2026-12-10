@@ -1,0 +1,19 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "komoot",
+  "name": "komoot",
+  "tagline": "Routes, activities, and collections.",
+  "benefit": "find your planned routes and past activities",
+  "description": "komoot is a route planner for hiking, cycling and running. A signed-in person has their planned routes, completed activities, saved and personal collections, and the web route planner. Reached on the web: the user signs in to komoot.com in Instrument's browser.",
+  "domain": "komoot.com",
+  "home": "https://www.komoot.com",
+  "signIn": "https://www.komoot.com/signin",
+  "category": "life",
+  "examples": [
+    "Which routes have I planned?",
+    "How far did I hike this month?",
+    "What's in my collections?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "microsoft-copilot.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "5fd31294bf7b4b8c0f8d27f0f03abe099ad71720afe5e269c65920e479010290",
+    "ink": {
+      "height": 0.906,
+      "light": 0.867,
+      "solidity": 0.711,
+      "width": 1,
+      "x": 0,
+      "y": 0.047
+    }
+  }
+}

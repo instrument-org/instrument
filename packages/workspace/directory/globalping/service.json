@@ -1,0 +1,28 @@
+{
+  "slug": "globalping",
+  "name": "Globalping",
+  "tagline": "Ping, traceroute, DNS, and HTTP from probes around the world.",
+  "benefit": "run ping, traceroute and DNS checks worldwide",
+  "description": "Ping, traceroute, DNS, and HTTP from probes around the world.",
+  "domain": "globalping.io",
+  "home": "https://dash.globalping.io/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Globalping MCP server",
+      "endpoint": "https://mcp.globalping.dev/sse",
+      "auth": "oauth"
+    }
+  ],
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "io.globalping/mcp"
+}

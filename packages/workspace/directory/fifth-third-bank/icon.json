@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.53.com/etc/designs/fifth-third/favicons/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.688,
+      "light": 0.52,
+      "solidity": 0.971,
+      "width": 0.766,
+      "x": 0.109,
+      "y": 0.156
+    },
+    "digest": "93a40e3bdb11ad62759844bb247d65294339f1a4cd84a31eac1d3fd7fb9d0dc9",
+    "ink": {
+      "height": 1,
+      "light": 0.755,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "slug": "goodlinks",
+  "name": "GoodLinks",
+  "tagline": "Saved links, highlights and tags in GoodLinks.",
+  "benefit": "find your saved articles and highlights",
+  "examples": [
+    "What have I saved but not read yet?",
+    "Find the articles I saved about home espresso",
+    "What did I highlight this week?"
+  ],
+  "description": "GoodLinks on this Mac, worked through the server that comes with the app: the saved links, their article text, tags and highlights in GoodLinks’s library.",
+  "domain": "goodlinks.app",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "GoodLinks on this computer",
+      "note": "No sign-in: the GoodLinks app has the library, and its own server works in it."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "GoodLinks MCP server",
+      "bundleId": "com.ngocluu.goodlinks",
+      "program": "Contents/MacOS/CLI/goodlinks",
+      "args": ["mcp-server"],
+      "teamId": "9CR7T2DMDG",
+      "limits": "Needs GoodLinks 4.1 or later, open with API access on in its Settings › API. It searches, reads, saves, edits and tags links, reads an article’s text, and searches, annotates and exports highlights; a deleted link goes to GoodLinks’s trash.",
+      "steps": [
+        {
+          "text": "Install GoodLinks.",
+          "check": {
+            "app": "com.ngocluu.goodlinks"
+          },
+          "action": {
+            "open": "https://goodlinks.app"
+          },
+          "label": "Get GoodLinks"
+        },
+        {
+          "text": "Turn on API access in GoodLinks’s Settings › API, and keep GoodLinks open.",
+          "inApp": [
+            {
+              "text": "Open Settings"
+            },
+            {
+              "text": "Choose API"
+            },
+            {
+              "text": "Turn on API Server"
+            }
+          ],
+          "check": {
+            "answers": "http://localhost:9428/api/v1"
+          },
+          "action": {
+            "openApp": "com.ngocluu.goodlinks"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.ngocluu.goodlinks"],
+  "docsUrl": "https://goodlinks.app/help/mcp-server/",
+  "category": "notes",
+  "tier": "listed"
+}

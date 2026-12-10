@@ -1,0 +1,18 @@
+{
+  "slug": "nbc-news",
+  "name": "NBC News",
+  "tagline": "Saved stories, newsletters, and subscription.",
+  "benefit": "find stories you saved and manage newsletters",
+  "description": "NBC News's site with an account: a signed-in reader has saved articles, a feed of topics they follow, their newsletters, and their subscription. Reached on the web: the user signs in to nbcnews.com in Instrument's browser.",
+  "domain": "nbcnews.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.nbcnews.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which articles have I saved?",
+    "Which newsletters am I signed up for?",
+    "When does my subscription renew?"
+  ]
+}

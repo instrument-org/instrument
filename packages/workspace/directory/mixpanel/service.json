@@ -1,0 +1,32 @@
+{
+  "slug": "mixpanel",
+  "name": "Mixpanel",
+  "tagline": "Events, funnels, and retention, asked for in plain words.",
+  "benefit": "run funnel and retention reports",
+  "description": "Run segmentation, funnel, and retention analyses, explore your event taxonomy, manage Lexicon metadata, analyze session replays, and resolve data quality issues.",
+  "domain": "mixpanel.com",
+  "home": "https://mixpanel.com/project/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Mixpanel MCP server",
+      "endpoint": "https://mcp.mixpanel.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "data",
+  "tier": "listed",
+  "rank": 104,
+  "examples": [
+    "How many people signed up yesterday?",
+    "Which events are most common this week?",
+    "How many new users come back after a week?"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/alltrails/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 0.781,
+      "light": 1,
+      "solidity": 0.383,
+      "width": 1,
+      "x": 0,
+      "y": 0.109
+    },
+    "digest": "d71bd358bd19e025ea365e160d40d512e3eab698c32089c5fb7ffddcb3dccfd3",
+    "ink": {
+      "height": 0.781,
+      "light": 0,
+      "solidity": 0.383,
+      "width": 1,
+      "x": 0,
+      "y": 0.109
+    }
+  }
+}

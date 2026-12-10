@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://flyfrontier-com-frontdoor-en-chh3dufqdpdff8h9.a02.azurefd.net/favicon/apple-touch-icon-152x152.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.75,
+      "light": 0,
+      "solidity": 0.545,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0.125
+    },
+    "digest": "e4f9b49d7c5574493f14ce819867cac14aec53a88a6713efbffee518d897640b",
+    "ink": {
+      "height": 1,
+      "light": 0.694,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

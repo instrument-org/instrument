@@ -1,0 +1,27 @@
+{
+  "source": "thesvg",
+  "path": "icons/clerk/light.svg",
+  "dark": "icons/clerk/dark.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "override": "svgl and logos carry the mark Clerk retired",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.533,
+      "width": 0.797,
+      "x": 0,
+      "y": 0
+    },
+    "digest": "7f8ea4ca044b865dd46b88119665747eebf33bb9da5af6af8f69c2baf561c99a",
+    "ink": {
+      "height": 1,
+      "light": 0.57,
+      "solidity": 0.547,
+      "width": 0.797,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

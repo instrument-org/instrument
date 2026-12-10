@@ -1,0 +1,13 @@
+{
+  "lead": "Bonsai",
+  "domain": "hellobonsai.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": ["https://docs.hellobonsai.com/"],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS app.hellobonsai.com; DCR loopback 201 (also advertises client metadata documents). app.hellobonsai.com answers curl with 403, so check it loads in Instrument's browser. App Store listing is \"Bonsai by Zoom\".",
+  "date": "2026-12-09",
+  "slug": "bonsai",
+  "appStoreId": "1333596451"
+}

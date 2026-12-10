@@ -1,0 +1,13 @@
+{
+  "lead": "BODi Fitness: Home Workouts",
+  "domain": "bodi.com",
+  "verdict": "added",
+  "slug": "bodi",
+  "appStoreId": "1031660123",
+  "webSignIn": "https://www.bodi.com/login?authLocale=en-US",
+  "webCanDo": "Stream workout programs at bodi.com/app; My Account, My Orders, My Subscriptions.",
+  "evidence": ["https://www.bodi.com/"],
+  "evidenceKind": "fetched",
+  "note": "Lead domain beachbodyondemand.com is the old name; the brand is BODi on bodi.com.",
+  "date": "2026-12-05"
+}

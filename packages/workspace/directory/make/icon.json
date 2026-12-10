@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/make/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "e6d19c00dc3148576184505cc33fe324b8b81232b04d4e4da30259b857fc39a6",
+    "ink": {
+      "height": 0.719,
+      "light": 0,
+      "solidity": 0.654,
+      "width": 1,
+      "x": 0,
+      "y": 0.141
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "slug": "discord",
+  "name": "Discord",
+  "tagline": "Servers, messages, and friends.",
+  "benefit": "find your mentions and reply to messages",
+  "description": "Discord is a chat service organized into servers and channels, with direct messages, group chats, and voice rooms. A signed-in person has their servers, unread messages, mentions, and friends list. Reached on the web: the user signs in to discord.com in Instrument's browser.",
+  "domain": "discord.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://discord.com/channels/@me",
+  "signIn": "https://discord.com/login",
+  "category": "social",
+  "aliases": ["discordapp"],
+  "tier": "listed",
+  "rank": 17,
+  "examples": [
+    "What did I miss in my mentions?",
+    "Which messages haven't I answered?",
+    "Which servers am I in?"
+  ]
+}

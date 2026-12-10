@@ -1,0 +1,16 @@
+{
+  "lead": "Upstart: Personal Loans + More",
+  "domain": "upstart.com",
+  "verdict": "added",
+  "slug": "upstart",
+  "appStoreId": "6450968733",
+  "webSignIn": "https://www.upstart.com/login",
+  "webCanDo": "Your My Account dashboard is the central hub for managing your Upstart loans and in-progress applications. From here you can review balances, update payment methods, view your loan documents, and more.",
+  "evidence": [
+    "https://upstarthelp.upstart.com/security-account-access/sign-in-and-manage-your-loan-in-my-account",
+    "https://www.upstart.com/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (403 Cloudflare \"Just a moment...\" challenge).",
+  "date": "2026-12-05"
+}

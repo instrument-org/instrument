@@ -1,0 +1,20 @@
+{
+  "slug": "barclays-us",
+  "name": "Barclays US",
+  "tagline": "Cards, balances, and statements.",
+  "benefit": "check your card charges and due dates",
+  "description": "Barclays US credit card accounts, including store and partner cards: balances, transactions, statements, and rewards. Reached on the web: the user signs in to barclaysus.com in Instrument's browser.",
+  "domain": "barclaysus.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.barclaysus.com",
+  "category": "money",
+  "aliases": ["barclaycard"],
+  "tier": "listed",
+  "rank": 39,
+  "examples": [
+    "What's my balance?",
+    "What did I spend last month?",
+    "When is my payment due?"
+  ]
+}

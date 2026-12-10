@@ -1,0 +1,19 @@
+{
+  "slug": "workflowy",
+  "name": "Workflowy",
+  "tagline": "Notes, lists and tasks in one outline.",
+  "benefit": "search, read and add to your outline",
+  "description": "Workflowy's single nested outline: notes, tasks and projects as bullets, with tags, dates, mirrors and boards. Reached on the web: the user signs in to workflowy.com in Instrument's browser.",
+  "domain": "workflowy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://workflowy.com",
+  "signIn": "https://workflowy.com/login/",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "What’s on my today list in Workflowy?",
+    "Find my notes tagged #ideas",
+    "Add this to my project list"
+  ]
+}

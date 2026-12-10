@@ -1,0 +1,20 @@
+{
+  "slug": "webtoon",
+  "name": "WEBTOON",
+  "tagline": "Subscriptions, library, and Coins.",
+  "benefit": "check your subscribed series and new chapters",
+  "description": "WEBTOON is a platform for reading webcomics. A signed-in person has subscribed series, reading history, a library of saved episodes, and a Coins balance. Reached on the web: the user signs in to webtoons.com in Instrument's browser.",
+  "domain": "webtoons.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.webtoons.com",
+  "category": "entertainment",
+  "aliases": ["webtoons"],
+  "tier": "listed",
+  "rank": 63,
+  "examples": [
+    "Which series have I subscribed to?",
+    "What have I read lately?",
+    "How many Coins do I have?"
+  ]
+}

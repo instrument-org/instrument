@@ -1,0 +1,19 @@
+{
+  "slug": "viator",
+  "name": "Viator",
+  "tagline": "Tours, tickets, and bookings.",
+  "benefit": "find your booked tours and tickets",
+  "description": "Viator's tours and activities marketplace and account: booked tours, tickets, and past bookings. Reached on the web: the user signs in to viator.com in Instrument's browser.",
+  "domain": "viator.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.viator.com",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 50,
+  "examples": [
+    "What tours do I have coming up?",
+    "What have I booked this year?",
+    "What's my confirmation number?"
+  ]
+}

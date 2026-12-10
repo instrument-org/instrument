@@ -1,0 +1,19 @@
+{
+  "slug": "the-storygraph",
+  "name": "The StoryGraph",
+  "tagline": "Reading tracker, stats, and to-read pile.",
+  "benefit": "see what you’re reading and what’s next",
+  "description": "The StoryGraph has the books you’re reading, your to-read pile, your reviews, and your reading stats.",
+  "domain": "thestorygraph.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.thestorygraph.com/",
+  "category": "entertainment",
+  "aliases": ["storygraph"],
+  "tier": "listed",
+  "rank": 61,
+  "examples": [
+    "How many books have I read this year?",
+    "What’s at the top of my to-read pile?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/overleaf/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "e3c43880da17c9c8a406465c1eb92ddae8a91987c55c49530cc218a9affb1cce",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.399,
+      "width": 0.859,
+      "x": 0.063,
+      "y": 0
+    }
+  }
+}

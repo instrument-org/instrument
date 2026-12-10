@@ -1,0 +1,26 @@
+{
+  "slug": "paper",
+  "name": "Paper",
+  "tagline": "The design canvas that is open right now, read and edited in place.",
+  "benefit": "read your open design and edit its layers",
+  "description": "Paper's MCP server runs inside Paper Desktop rather than in the cloud, so it reaches the file open on this machine instead of an account somewhere. An agent reads the selection, the node tree, and the computed styles, writes HTML into an artboard, moves and restyles nodes, and exports PNG, SVG, or MP4. There is nothing to sign in to and nothing to install, and the free plan includes 100 MCP tool calls a week. Paper Desktop has to be running with a file open before connecting, since connecting tests the server at once and nothing answers when it is not; the user opens it and connecting is tried again.",
+  "domain": "paper.design",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Paper Desktop MCP server",
+      "endpoint": "http://127.0.0.1:29979/mcp",
+      "auth": "none"
+    }
+  ],
+  "docsUrl": "https://paper.design/docs/mcp",
+  "home": "https://paper.design",
+  "category": "design",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What fonts and colors does this design use?",
+    "What could be clearer in the design I have open?"
+  ]
+}

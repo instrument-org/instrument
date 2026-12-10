@@ -1,0 +1,46 @@
+{
+  "slug": "todoist",
+  "name": "Todoist",
+  "tagline": "Tasks, projects, and reminders.",
+  "benefit": "create tasks and organize your projects",
+  "examples": [
+    "What’s due today?",
+    "What’s overdue?",
+    "What did I finish this week?"
+  ],
+  "description": "Todoist is a task manager with a mature developer platform. Agents can create and complete tasks, organize projects, and query filters through the unified v1 REST API or the official hosted MCP server.",
+  "domain": "todoist.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "Personal API token",
+      "note": "Best for personal scripts and single-user agents."
+    },
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Required for multi-user apps. Newer apps get expiring access tokens with rotating refresh tokens."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Todoist MCP",
+      "endpoint": "https://ai.todoist.net/mcp",
+      "auth": "oauth"
+    },
+    {
+      "format": "openapi",
+      "name": "Todoist API v1",
+      "endpoint": "https://api.todoist.com/api/v1",
+      "auth": "api_key"
+    }
+  ],
+  "macBundleIds": ["com.todoist.mac.Todoist"],
+  "docsUrl": "https://developer.todoist.com",
+  "home": "https://app.todoist.com",
+  "category": "tasks",
+  "tier": "featured",
+  "rank": 45,
+  "registryName": "net.todoist/mcp"
+}

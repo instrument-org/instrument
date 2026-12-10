@@ -1,0 +1,19 @@
+{
+  "slug": "firebase",
+  "name": "Firebase",
+  "tagline": "App backends, databases, and hosting.",
+  "benefit": "check your Firebase projects",
+  "description": "The Firebase console has your projects, their databases, sign-in users, hosting, and crash reports.",
+  "domain": "firebase.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://console.firebase.google.com/",
+  "category": "developer",
+  "family": "google",
+  "tier": "listed",
+  "rank": 40,
+  "examples": [
+    "Which of my apps had new crashes this week?",
+    "When was my site last deployed?"
+  ]
+}

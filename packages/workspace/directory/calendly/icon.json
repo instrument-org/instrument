@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "calendly.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "51760f0b8c38283be89d540d9fe385a9fe0b780ff8ce1aeefcae705d4565e71f",
+    "ink": {
+      "height": 0.531,
+      "light": 0.178,
+      "solidity": 0.593,
+      "width": 0.563,
+      "x": 0.219,
+      "y": 0.234
+    }
+  }
+}

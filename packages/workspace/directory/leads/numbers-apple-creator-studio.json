@@ -1,0 +1,14 @@
+{
+  "lead": "Numbers (Apple Creator Studio)",
+  "domain": "apple.com",
+  "verdict": "added",
+  "slug": "apple-numbers",
+  "webSignIn": null,
+  "webCanDo": "No web way of its own; the MCP server Numbers serves works in the open spreadsheets.",
+  "evidence": [
+    "https://support.apple.com/guide/keynote/connect-external-agents-to-keynote-tan59af18df1/mac"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Probed on this Mac on 2026-12-09: initialize, tools/list and a tools/call answered at http://127.0.0.1:8865/mcp.",
+  "date": "2026-12-09"
+}

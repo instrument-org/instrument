@@ -1,0 +1,20 @@
+{
+  "slug": "wendys",
+  "name": "Wendy's",
+  "tagline": "Orders, rewards, and saved items.",
+  "benefit": "find your past orders and Wendy's Rewards",
+  "description": "Wendy's ordering site and Wendy's Rewards account: a signed-in person has past orders, rewards points, and favorite items. Reached on the web: the user signs in to wendys.com in Instrument's browser.",
+  "domain": "wendys.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://order.wendys.com",
+  "category": "food",
+  "aliases": ["wendys"],
+  "tier": "listed",
+  "rank": 28,
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?",
+    "What have I ordered this year?"
+  ]
+}

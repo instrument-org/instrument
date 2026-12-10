@@ -1,0 +1,18 @@
+{
+  "slug": "runway",
+  "name": "Runway",
+  "tagline": "AI video projects and generated media.",
+  "benefit": "find your generated clips and project assets",
+  "description": "Runway has your generation sessions, uploaded assets, and shared projects in its web workspace.",
+  "domain": "app.runwayml.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.runwayml.com/",
+  "category": "design",
+  "tier": "listed",
+  "rank": 26,
+  "examples": [
+    "Find the clips I generated this week.",
+    "Which assets are in my latest project?"
+  ]
+}

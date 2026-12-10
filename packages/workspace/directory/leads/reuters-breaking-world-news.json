@@ -1,0 +1,16 @@
+{
+  "lead": "Reuters - Breaking World News",
+  "domain": "reuters.com",
+  "verdict": "held:web-use-unconfirmed",
+  "appStoreId": "602660809",
+  "webSignIn": "https://www.reuters.com/account/sign-in/",
+  "webCanDo": "A Reuters account and subscription gives full access, My News with saved articles, and newsletters.",
+  "evidence": [
+    "https://apps.apple.com/us/app/-/id602660809",
+    "https://play.google.com/store/apps/details?id=com.thomsonreuters.reuters",
+    "https://www.reuters.com/account/sign-in/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Evidence is the app listings; the web paywall uses the same account. Sign-in URL not confirmed. Coordinator curl check of sign-in URL: 200. Recheck: help-unverified: sign-in page is live, but every reuters.com help/FAQ page returns 401 captcha to curl and WebFetch is blocked; help.reuters.com is a JS-only Salesforce site; 200, React SPA shell titled 'Reuters' (regspa, canonical /subscribe/).",
+  "date": "2026-12-05"
+}

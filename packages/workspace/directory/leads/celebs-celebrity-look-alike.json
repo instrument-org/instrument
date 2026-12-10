@@ -1,0 +1,14 @@
+{
+  "lead": "Celebs - Celebrity Look Alike",
+  "domain": "celebsapp.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1488127870",
+  "webSignIn": null,
+  "webCanDo": "Nothing: selfie lookalike novelty with no account; site has only privacy and terms.",
+  "evidence": [
+    "https://www.celebsapp.com",
+    "https://apps.apple.com/us/app/id1488127870"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

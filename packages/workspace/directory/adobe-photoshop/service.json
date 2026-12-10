@@ -1,0 +1,19 @@
+{
+  "slug": "adobe-photoshop",
+  "name": "Adobe Photoshop",
+  "tagline": "Photo editing and cloud documents.",
+  "benefit": "find your Photoshop files",
+  "description": "Photoshop on the web opens the cloud documents you’ve saved from Photoshop on any device.",
+  "domain": "photoshop.adobe.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://photoshop.adobe.com/",
+  "category": "design",
+  "aliases": ["photoshop"],
+  "tier": "listed",
+  "rank": 22,
+  "examples": [
+    "Which Photoshop files did I work on this week?",
+    "Find my latest poster file."
+  ]
+}

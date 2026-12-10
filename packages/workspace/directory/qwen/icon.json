@@ -1,0 +1,17 @@
+{
+  "source": "lobe-icons",
+  "path": "qwen-color.svg",
+  "version": "1.80.0",
+  "license": "MIT",
+  "look": {
+    "digest": "4408a0e21fe2789f5e7e9a655259657c672ff8ee131b0cfcd04a12caf243d040",
+    "ink": {
+      "height": 0.906,
+      "light": 0.114,
+      "solidity": 0.382,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0.047
+    }
+  }
+}

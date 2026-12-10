@@ -1,0 +1,18 @@
+{
+  "source": "dashboard-icons",
+  "path": "svg/google-docs.svg",
+  "version": "adca944175c9a3eb0471f78a4da87f237476d585",
+  "license": "Apache-2.0",
+  "override": "svgl has no Docs mark and thesvg carries a one-color glyph rather than the app icon",
+  "look": {
+    "digest": "770b84bd576d377f5b1821f0d1fda2fa65d4e4028e182bbb6f26b3dbfe4e8a45",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.945,
+      "width": 0.719,
+      "x": 0.141,
+      "y": 0
+    }
+  }
+}

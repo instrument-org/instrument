@@ -1,0 +1,18 @@
+{
+  "slug": "synthesia",
+  "name": "Synthesia",
+  "tagline": "Videos, avatars, and credits.",
+  "benefit": "find your videos and check your credits",
+  "description": "Synthesia makes videos with AI avatars and voices: a signed-in person has their videos, their media library, and their credits and plan. Reached on the web: the user signs in to synthesia.io in Instrument's browser.",
+  "domain": "synthesia.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.synthesia.io",
+  "signIn": "https://app.synthesia.io/#/login",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which videos have I made in Synthesia?",
+    "How many video minutes are left this month?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Bose",
+  "domain": "bose.com",
+  "verdict": "added",
+  "slug": "bose",
+  "appStoreId": "1364986984",
+  "webSignIn": "https://www.bose.com/login",
+  "webCanDo": "My Bose account: order tracking, returns, registered products, warranty check, wish list and member perks.",
+  "evidence": [
+    "https://www.bose.com/login",
+    "https://www.bose.com/my-bose-account-perks",
+    "https://apps.apple.com/us/app/id1364986984"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The Bose app itself (headphone and speaker control) has no web or Mac version (App Store page lists no Mac); the row is for the bose.com store account. Same domain as lead 'Bose Connect' (index 55): one row covers both.",
+  "date": "2026-12-05"
+}

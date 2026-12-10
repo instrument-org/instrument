@@ -1,0 +1,16 @@
+{
+  "lead": "Hailuo AI",
+  "domain": "hailuoai.video",
+  "verdict": "added",
+  "slug": "hailuo-ai",
+  "webSignIn": "https://hailuoai.video",
+  "webCanDo": "'Mine' dashboard of creations and assets, subscription.",
+  "evidence": [
+    "https://hailuoai.video",
+    "https://hailuoai.video/mine",
+    "https://a16z.com/100-gen-ai-apps-5/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Added from a16z top 100 (5th ed., Aug 2025) web list. /mine title 'Hailuo AI Dashboard for Account and Creations Online'. Sign-in is a modal on the home page. Credits not confirmed.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,13 @@
+{
+  "lead": "Gametime - Last Minute Tickets",
+  "domain": "gametime.co",
+  "verdict": "added",
+  "slug": "gametime",
+  "appStoreId": "630687854",
+  "webSignIn": "https://gametime.co/login",
+  "webCanDo": "Buy last-minute tickets on the web; signed-in account with favorites and ticket orders.",
+  "evidence": ["https://gametime.co/login", "https://gametime.co/"],
+  "evidenceKind": "fetched",
+  "note": "Web login and favorites modal exist; whether every ticket type is viewable on the web (vs app) not confirmed.",
+  "date": "2026-12-05"
+}

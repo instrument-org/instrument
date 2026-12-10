@@ -1,0 +1,47 @@
+{
+  "slug": "devonthink",
+  "name": "DEVONthink",
+  "tagline": "Documents, notes and databases in DEVONthink.",
+  "benefit": "search and file your documents",
+  "examples": [
+    "Find the contract I scanned last month",
+    "What did I add to my inbox this week?",
+    "Summarize the PDFs in my Research group"
+  ],
+  "description": "DEVONthink on this Mac, worked through the server that comes with the app: the documents and notes in whichever databases are open.",
+  "domain": "devontechnologies.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "DEVONthink on this computer",
+      "note": "No sign-in: the DEVONthink app has the databases, and its own server works in them."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "DEVONthink MCP server",
+      "bundleId": "com.devon-technologies.think",
+      "program": "Contents/Library/LoginItems/DEVONthink MCP.app/Contents/MacOS/DEVONthink MCP",
+      "args": ["--stdio"],
+      "teamId": "679S2QUWR8",
+      "limits": "Needs DEVONthink 4.3 or later in the Pro or Server edition, on macOS 15 or later. It works in the databases open in DEVONthink, and may open DEVONthink when it is closed. Items and databases the person marked Exclude from Chat & MCP stay out of reach. It moves records to the Trash and cannot delete one for good.",
+      "steps": [
+        {
+          "text": "Install DEVONthink.",
+          "check": {
+            "app": "com.devon-technologies.think"
+          },
+          "action": {
+            "open": "https://www.devontechnologies.com/apps/devonthink"
+          },
+          "label": "Get DEVONthink"
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.devon-technologies.think"],
+  "docsUrl": "https://www.devontechnologies.com/blog/20260526-devonthink-mcp-server",
+  "category": "files",
+  "tier": "listed"
+}

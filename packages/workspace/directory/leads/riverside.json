@@ -1,0 +1,16 @@
+{
+  "lead": "Riverside",
+  "domain": "riverside.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://support.riverside.com/hc/en-us/articles/37803607978141-Connect-to-Riverside-MCP",
+    "https://riverside.com/dashboard"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS riverside.com/auth; DCR loopback 201, though the vendor says it adds AI clients on request, so the sign-in may still refuse an unlisted client. Grow, Webinar or Business plans.",
+  "date": "2026-12-09",
+  "slug": "riverside",
+  "appStoreId": "1554443872"
+}

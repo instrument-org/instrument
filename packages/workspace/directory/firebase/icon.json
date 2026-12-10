@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "firebase.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "5703ba5fade77b3fe14c7b0cc35f1de9ece39811394d60891fb4ac2d92938a31",
+    "ink": {
+      "height": 0.938,
+      "light": 0.4,
+      "solidity": 0.664,
+      "width": 0.734,
+      "x": 0.125,
+      "y": 0.031
+    }
+  }
+}

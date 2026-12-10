@@ -1,0 +1,19 @@
+{
+  "slug": "flowkey",
+  "name": "flowkey",
+  "tagline": "Songs, courses, and progress.",
+  "benefit": "pick up the piano songs you're learning",
+  "description": "flowkey's piano lessons in the browser: a signed-in person has their song lessons and courses, progress, and favorites. Reached on the web: the user signs in to flowkey.com in Instrument's browser.",
+  "domain": "flowkey.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.flowkey.com",
+  "signIn": "https://app.flowkey.com/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which songs am I learning?",
+    "Which course am I on?",
+    "What songs have I saved?"
+  ]
+}

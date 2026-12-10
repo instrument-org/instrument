@@ -1,0 +1,19 @@
+{
+  "slug": "petsmart",
+  "name": "PetSmart",
+  "tagline": "Orders, Autoship, and appointments.",
+  "benefit": "check Autoship orders and grooming bookings",
+  "description": "PetSmart's online store and services account. A signed-in person has their orders, Autoship deliveries, grooming and training appointments, pet profiles, and Treats points. Reached on the web: the user signs in to petsmart.com in Instrument's browser.",
+  "domain": "petsmart.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.petsmart.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 39,
+  "examples": [
+    "Which orders arrive this week?",
+    "What Autoship orders do I have?",
+    "What appointments do I have coming up?"
+  ]
+}

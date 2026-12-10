@@ -1,0 +1,14 @@
+{
+  "lead": "Too Good To Go: End Food Waste",
+  "domain": "toogoodtogo.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1060683933",
+  "webSignIn": null,
+  "webCanDo": "Customers order only in the app; the web login (store.toogoodtogo.com) is for partner businesses.",
+  "evidence": [
+    "https://store.toogoodtogo.com/login",
+    "https://www.drugstoredivas.net/too-good-to-go-app-review/"
+  ],
+  "evidenceKind": "indirect",
+  "date": "2026-12-05"
+}

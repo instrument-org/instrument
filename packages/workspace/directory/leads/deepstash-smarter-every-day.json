@@ -1,0 +1,13 @@
+{
+  "lead": "Deepstash: Smarter Every Day!",
+  "domain": "deepstash.com",
+  "verdict": "added",
+  "slug": "deepstash",
+  "appStoreId": "1445023295",
+  "webSignIn": "https://deepstash.com/",
+  "webCanDo": "Read and save ideas from books and articles into stashes; library and profile.",
+  "evidence": ["https://deepstash.com/", "https://deepstash.com/library"],
+  "evidenceKind": "fetched",
+  "note": "Log in link on every page; that saved stashes show on the web was not verified (pages script-rendered). Low confidence.",
+  "date": "2026-12-05"
+}

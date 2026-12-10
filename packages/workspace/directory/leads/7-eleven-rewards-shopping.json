@@ -1,0 +1,12 @@
+{
+  "lead": "7-Eleven: Rewards & Shopping",
+  "domain": "7-eleven.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "589653414",
+  "webSignIn": "https://www.7-eleven.com/7rewards",
+  "webCanDo": "7Rewards members sign in on the website, and 7NOW delivery orders are placed on the web.",
+  "evidence": ["https://www.7-eleven.com/"],
+  "evidenceKind": "fetched",
+  "note": "Low confidence on depth: points are pushed to the app, and 7NOW lives on 7now.com, a separate host. Could instead be a 7NOW row.",
+  "date": "2026-12-05"
+}

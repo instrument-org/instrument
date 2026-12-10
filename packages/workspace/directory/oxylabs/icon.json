@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://oxylabs.io/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "c5b7686ed33f00118b2e6c44c38e5dc88eabe7a1856925ae1614ec9f127d2ad1",
+    "ink": {
+      "height": 1,
+      "light": 0.129,
+      "solidity": 0.994,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

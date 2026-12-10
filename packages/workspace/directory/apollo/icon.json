@@ -1,0 +1,17 @@
+{
+  "source": "site",
+  "url": "https://www.apollo.io/apple-icon.png",
+  "license": "trademark",
+  "override": "svgl and thesvg carry the mark Apollo retired",
+  "look": {
+    "digest": "25ae17edffd848672eceaca705a64de7e7e5226db6d81a8a89208c8def07064f",
+    "ink": {
+      "height": 1,
+      "light": 0.758,
+      "solidity": 0.997,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

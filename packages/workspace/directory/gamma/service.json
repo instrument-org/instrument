@@ -1,0 +1,32 @@
+{
+  "slug": "gamma",
+  "name": "Gamma",
+  "tagline": "Presentations, documents, and sites generated from an outline.",
+  "benefit": "build presentations from a short prompt",
+  "description": "Gamma generates beautifully designed content from prompts or notes, with smart layouts, customizable themes, and AI visuals.",
+  "domain": "gamma.app",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Gamma sign-in",
+      "note": "Signs in on Gamma's own site in Instrument's browser. Gamma's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Gamma MCP server",
+      "endpoint": "https://mcp.gamma.app/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "askAt": "https://developers.gamma.app/mcp/gamma-mcp-server",
+        "why": "Gamma refuses Instrument's callback address, and takes requests to approve one"
+      }
+    }
+  ],
+  "category": "notes",
+  "tier": "listed",
+  "rank": 21,
+  "examples": ["What decks have I made?"],
+  "home": "https://gamma.app"
+}

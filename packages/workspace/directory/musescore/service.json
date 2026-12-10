@@ -1,0 +1,19 @@
+{
+  "slug": "musescore",
+  "name": "MuseScore",
+  "tagline": "Scores, favorites, and playlists.",
+  "benefit": "find your saved sheet music",
+  "description": "MuseScore.com is a sheet music community and library. A signed-in person has saved and favorited scores, playlists, and any scores they uploaded. Reached on the web: the user signs in to musescore.com in Instrument's browser.",
+  "domain": "musescore.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://musescore.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 67,
+  "examples": [
+    "What scores have I favorited?",
+    "What's in my playlists?",
+    "What scores have I uploaded?"
+  ]
+}

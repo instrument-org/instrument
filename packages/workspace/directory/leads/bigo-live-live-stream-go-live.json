@@ -1,0 +1,12 @@
+{
+  "lead": "BIGO LIVE-Live Stream, Go Live",
+  "domain": "bigo.tv",
+  "verdict": "excluded:mature-or-get-paid",
+  "appStoreId": "1077137248",
+  "webSignIn": "https://www.bigo.tv/",
+  "webCanDo": "Watch and follow live streams, chat and gift on bigo.tv.",
+  "evidence": ["https://www.bigo.tv/"],
+  "evidenceKind": "fetched",
+  "note": "Live streaming with virtual gifting, rated 17+, with a reputation for suggestive streams. Needs a ruling; add as social if the mature rule is read narrowly.",
+  "date": "2026-12-05"
+}

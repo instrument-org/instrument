@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "prisma.svg",
+  "dark": "prisma_dark.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.347,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0
+    },
+    "digest": "093487671bfb19b23bac9c230b479f5df74c9f2b7dbc333d151a94d8305e91ec",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.347,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "America's Test Kitchen",
+  "domain": "americastestkitchen.com",
+  "verdict": "added",
+  "slug": "americas-test-kitchen",
+  "appStoreId": "1365223384",
+  "webSignIn": "https://www.americastestkitchen.com/sign_in",
+  "webCanDo": "Favorites and saved recipes, reviews and ratings, membership across ATK, Cook's Illustrated and Cook's Country.",
+  "evidence": [
+    "https://www.americastestkitchen.com/sign_in",
+    "https://www.americastestkitchen.com/favorites"
+  ],
+  "evidenceKind": "fetched",
+  "note": "/favorites redirects to sign-in, which shows a signed-in favorites page exists.",
+  "date": "2026-12-05"
+}

@@ -5,6 +5,9 @@
 //
 //   node scripts/check-directory-against-releases.ts [--seed <file>] [--tag <tag>]...
 //
+// --seed defaults to the directory this checkout assembled
+// (packages/workspace/scripts/assemble-directory.ts).
+//
 // With no --tag, checks the newest stable release (`vX.Y.Z`) and the newest
 // beta (`vX.Y.Z-beta.N`). For each tag it checks the release out detached in
 // a temporary worktree, installs the workspace package's dependencies, and
@@ -33,12 +36,15 @@ const CARD_FUNCTIONS = [
 ];
 const WORKSPACE = "packages/workspace";
 const PROBE_TEST = `${WORKSPACE}/src/directory-release-probe.test.ts`;
+/** The assembled directory, and what assembles it, in the workspace package. */
+const SEED = "src/lib/apps/catalog-seed.json";
+const ASSEMBLER = "scripts/assemble-directory.ts";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const { values } = parseArgs({
   options: {
     seed: {
-      default: `${WORKSPACE}/src/lib/apps/catalog-seed.json`,
+      default: `${WORKSPACE}/${SEED}`,
       type: "string",
     },
     tag: { multiple: true, type: "string" },
@@ -145,6 +151,15 @@ function checkTag(tag: string, candidate: unknown): string[] {
     const install = installDependencies(checkout);
     if (install !== undefined) {
       return [`${tag}: pnpm install failed\n${install}`];
+    }
+    // A build whose directory is assembled from folders assembles it on
+    // install, which `--ignore-scripts` skips.
+    const assembler = path.join(checkout, WORKSPACE, ASSEMBLER);
+    if (
+      !fs.existsSync(path.join(checkout, WORKSPACE, SEED)) &&
+      fs.existsSync(assembler)
+    ) {
+      execFileSync("node", [assembler], { cwd: checkout, stdio: "ignore" });
     }
     const catalogFile = path.join(
       checkout,

@@ -1,0 +1,19 @@
+{
+  "slug": "headspace",
+  "name": "Headspace",
+  "tagline": "Meditations, sleep, and stats.",
+  "benefit": "play meditations and check your stats",
+  "description": "Headspace's meditation and sleep library: a signed-in person plays meditations, sleep and focus sessions, sees their usage stats, and manages their subscription. Reached on the web: the user signs in to headspace.com in Instrument's browser.",
+  "domain": "headspace.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.headspace.com",
+  "signIn": "https://www.headspace.com/login",
+  "category": "life",
+  "tier": "listed",
+  "rank": 18.5,
+  "examples": [
+    "How many minutes have I meditated?",
+    "When does my subscription renew?"
+  ]
+}

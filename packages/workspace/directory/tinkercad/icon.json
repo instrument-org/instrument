@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/tinkercad/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "b617ae980f6ab7126d36c58186911b17e1d94b2472c777a4a80c372afaa88e0c",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.735,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

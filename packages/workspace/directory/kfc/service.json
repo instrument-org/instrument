@@ -1,0 +1,19 @@
+{
+  "slug": "kfc",
+  "name": "KFC",
+  "tagline": "Orders, rewards, and favorites.",
+  "benefit": "reorder your usual and check your rewards",
+  "description": "KFC has your online orders, KFC Rewards points, and saved favorites.",
+  "domain": "kfc.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.kfc.com/",
+  "category": "food",
+  "aliases": ["kentucky fried chicken"],
+  "tier": "listed",
+  "rank": 24,
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?"
+  ]
+}

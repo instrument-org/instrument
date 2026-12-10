@@ -1,0 +1,19 @@
+{
+  "slug": "dropout",
+  "name": "Dropout",
+  "tagline": "Shows, episodes, and subscription.",
+  "benefit": "pick up the episode you left off and find new seasons",
+  "description": "Dropout is a comedy streaming service: a signed-in subscriber watches its shows in the browser, picks up where they left off, and manages their subscription. Reached on the web: the user signs in to watch.dropout.tv in Instrument's browser.",
+  "domain": "watch.dropout.tv",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://watch.dropout.tv",
+  "signIn": "https://watch.dropout.tv/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which episode was I watching?",
+    "What new episodes came out this week?",
+    "When does my subscription renew?"
+  ]
+}

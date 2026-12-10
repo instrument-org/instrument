@@ -1,0 +1,15 @@
+{
+  "lead": "Termius - Modern SSH Client",
+  "domain": "termius.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "549039908",
+  "webSignIn": "https://account.termius.com/login",
+  "webCanDo": "Account, billing and vault/team management only; SSH sessions run in the desktop and phone apps.",
+  "evidence": [
+    "https://account.termius.com/login",
+    "https://docs.termius.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "No browser SSH client found; the web account is a settings stub.",
+  "date": "2026-12-05"
+}

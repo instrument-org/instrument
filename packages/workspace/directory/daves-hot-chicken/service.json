@@ -1,0 +1,19 @@
+{
+  "slug": "daves-hot-chicken",
+  "name": "Dave's Hot Chicken",
+  "tagline": "Orders, rewards, and points.",
+  "benefit": "reorder your usual and check your points",
+  "description": "Dave's Hot Chicken's online ordering and rewards account: pickup orders, past orders, and rewards points to redeem for food. Reached on the web: the user signs in to daveshotchicken.com in Instrument's browser.",
+  "domain": "daveshotchicken.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://daveshotchicken.com",
+  "category": "food",
+  "aliases": ["daves"],
+  "tier": "listed",
+  "examples": [
+    "What did I order last time?",
+    "How many points do I have?",
+    "Which rewards can I get now?"
+  ]
+}

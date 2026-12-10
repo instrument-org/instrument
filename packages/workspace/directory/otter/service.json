@@ -1,0 +1,31 @@
+{
+  "slug": "otter",
+  "name": "Otter.ai",
+  "tagline": "Meeting notes and transcripts.",
+  "benefit": "find what was said in your meetings",
+  "description": "Otter's MCP Server integrates with Otter.ai's meeting intelligence platform, enabling users to search meeting transcripts, retrieve conversation records, and extract insights.",
+  "domain": "otter.ai",
+  "home": "https://otter.ai/home",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Otter.ai MCP server",
+      "endpoint": "https://mcp.otter.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "calendar",
+  "tier": "listed",
+  "rank": 105,
+  "examples": [
+    "Summarize my last meeting",
+    "What action items came up this week?"
+  ]
+}

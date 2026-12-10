@@ -529,14 +529,14 @@ const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
 export type AppCatalogEntry = z.output<typeof AppCatalogEntrySchema>;
 
 /**
- * The directory as the seed holds it and our API serves it. `revision` is
- * when its entries last changed, as an ISO time, so a build can tell a served
- * copy older than its own; `entriesHash` is what a test checks the entries
- * against, so an edit that forgets to move the revision fails. Entries stay
+ * The directory as the seed holds it and our API serves it, both assembled
+ * from `directory/` (`scripts/assemble-directory.ts`). `revision` is when
+ * its entries last changed, as an ISO time, so a build can tell a served
+ * copy older than its own; `entriesHash` is a digest of the entries. Entries stay
  * unknown here and are read one at a time, so one a build cannot read costs
  * that entry rather than the directory.
  */
-export const AppCatalogDocumentSchema = z.object({
+const AppCatalogDocumentSchema = z.object({
   entries: z.array(z.unknown()),
   entriesHash: z.string(),
   revision: z.iso.datetime(),

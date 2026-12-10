@@ -1,0 +1,11 @@
+{
+  "lead": "Manta - Manga, Manhwa, Novels",
+  "domain": "manta.net",
+  "verdict": "held:unverified-web-sign-in",
+  "appStoreId": "1536116642",
+  "webSignIn": null,
+  "webCanDo": "Site lists Manga/Comic/Novel tabs and a membership icon, but no sign-in or web reader could be confirmed (JS-only page, search budget gone).",
+  "evidence": ["https://manta.net/en"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,25 @@
+{
+  "slug": "freshbooks",
+  "name": "FreshBooks",
+  "tagline": "Invoices, expenses, and accounting reports.",
+  "benefit": "check your invoices and see how your business is doing",
+  "description": "Read invoices, payments, estimates, expenses, clients, and accounting reports such as profit and loss. The connection only reads.",
+  "domain": "freshbooks.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot with our API's relay as its callback, since FreshBooks takes only https callbacks, so there is no key to paste."
+    }
+  ],
+  "interfaces": [],
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which invoices are overdue?",
+    "Who owes me money right now?",
+    "What was my profit last month?"
+  ],
+  "home": "https://my.freshbooks.com",
+  "docsUrl": "https://support.freshbooks.com/hc/en-us/articles/47907329443597"
+}

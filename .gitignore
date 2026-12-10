@@ -31,6 +31,11 @@ agent-reference.local.json
 # Turbo
 .turbo
 
+# The app directory, assembled from packages/workspace/directory/ on install
+# and before it is read (packages/workspace/scripts/assemble-directory.ts)
+/packages/workspace/src/lib/apps/catalog-seed.json
+/packages/workspace/directory-icons/
+
 # Electron Builder
 /apps/studio/dist
 

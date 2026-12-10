@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/brex/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 0.813,
+      "light": 1,
+      "solidity": 0.535,
+      "width": 1,
+      "x": 0,
+      "y": 0.094
+    },
+    "digest": "e9451de3e62d9db46083e5951af42607b68f705514a2a991a7908ebe6c97b082",
+    "ink": {
+      "height": 0.813,
+      "light": 0,
+      "solidity": 0.535,
+      "width": 1,
+      "x": 0,
+      "y": 0.094
+    }
+  }
+}

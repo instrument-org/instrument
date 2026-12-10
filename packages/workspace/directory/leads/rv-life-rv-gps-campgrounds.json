@@ -1,0 +1,17 @@
+{
+  "lead": "RV LIFE - RV GPS & Campgrounds",
+  "domain": "rvlife.com",
+  "verdict": "added",
+  "slug": "rv-life",
+  "appStoreId": "1275803975",
+  "webSignIn": "https://tripwizard.rvlife.com/login",
+  "webCanDo": "To access Trip Wizard's web version: go to https://tripwizard.rvlife.com and sign in using your RV LIFE account to begin planning trips.",
+  "evidence": [
+    "https://support.rvlife.com/hc/en-us/articles/11308031070999-How-Do-I-Download-Trip-Wizard",
+    "https://support.rvlife.com/hc/en-us/articles/11499474424983-One-Login-For-All-RV-LIFE-Sites",
+    "https://tripwizard.rvlife.com/login",
+    "https://support.rvlife.com/en-us/articles/17253406-how-do-i-download-trip-wizard"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

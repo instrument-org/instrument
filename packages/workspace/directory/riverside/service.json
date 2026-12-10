@@ -1,0 +1,32 @@
+{
+  "slug": "riverside",
+  "name": "Riverside",
+  "tagline": "Podcast and video recording and editing.",
+  "benefit": "search your recordings and make clips",
+  "description": "Search recordings and transcripts, edit by description, make captioned clips, and schedule them to social platforms. Needs a Grow, Webinar, or Business plan.",
+  "domain": "riverside.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a Grow, Webinar, or Business plan."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Riverside MCP server",
+      "endpoint": "https://mcp.riverside.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Find the three strongest moments in my latest episode",
+    "Make a vertical clip with captions from my latest recording",
+    "Schedule that clip to YouTube Shorts for Tuesday at 9am"
+  ],
+  "home": "https://riverside.com/dashboard",
+  "docsUrl": "https://support.riverside.com/hc/en-us/articles/37803607978141-Connect-to-Riverside-MCP"
+}

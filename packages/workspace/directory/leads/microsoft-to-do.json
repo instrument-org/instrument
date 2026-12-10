@@ -1,0 +1,16 @@
+{
+  "lead": "Microsoft To Do",
+  "domain": "to-do.office.com",
+  "verdict": "added",
+  "slug": "microsoft-to-do",
+  "appStoreId": "1274495053",
+  "webSignIn": "https://to-do.office.com/tasks/",
+  "webCanDo": "Task lists, My Day, planned and flagged tasks, synced with the Microsoft account.",
+  "evidence": [
+    "https://to-do.office.com/tasks/",
+    "https://apps.apple.com/us/app/id1274495053"
+  ],
+  "evidenceKind": "fetched",
+  "note": "to-do.office.com redirects to /tasks/ (web app host responds; body not readable to curl). Also at to-do.live.com for personal accounts. Microsoft family.",
+  "date": "2026-12-05"
+}

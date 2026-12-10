@@ -1,0 +1,17 @@
+{
+  "lead": "VSCO: Photo & Video Editor",
+  "domain": "vsco.co",
+  "verdict": "added",
+  "slug": "vsco",
+  "appStoreId": "588013838",
+  "webSignIn": "https://vsco.co/user/login",
+  "webCanDo": "Go to studio.vsco.co and sign in; upload images, apply presets and tools, export at full resolution. (Help center is also behind Cloudflare 403; content seen only via search index, not fetched.)",
+  "evidence": [
+    "https://support.vsco.co/en/articles/12698448-how-to-sign-in-sign-out-or-fix-sign-in-issues",
+    "https://support.vsco.co/en/articles/12698484-vsco-studio-on-web",
+    "https://vsco.co/user/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "vsco.co blocked fetch (403); support pages via search. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

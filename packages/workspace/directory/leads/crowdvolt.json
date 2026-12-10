@@ -1,0 +1,13 @@
+{
+  "lead": "CrowdVolt",
+  "domain": "crowdvolt.com",
+  "verdict": "added",
+  "slug": "crowdvolt",
+  "appStoreId": "6784803198",
+  "webSignIn": "https://www.crowdvolt.com/",
+  "webCanDo": "Buy and sell tickets to New York club nights, concerts and festivals; account for listings, purchases and referrals.",
+  "evidence": ["https://www.crowdvolt.com/"],
+  "evidenceKind": "fetched",
+  "note": "Small (754 ratings) and New York only; purchases/listings view on web inferred from the marketplace. Could be held for size.",
+  "date": "2026-12-05"
+}

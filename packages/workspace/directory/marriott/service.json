@@ -1,0 +1,20 @@
+{
+  "slug": "marriott",
+  "name": "Marriott",
+  "tagline": "Stays, points, and status.",
+  "benefit": "look up your stays and Bonvoy points",
+  "description": "Marriott's hotel booking site and Bonvoy account: upcoming stays, past stays, points, and member status. Reached on the web: the user signs in to marriott.com in Instrument's browser.",
+  "domain": "marriott.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.marriott.com",
+  "category": "travel",
+  "aliases": ["marriott bonvoy", "bonvoy"],
+  "tier": "listed",
+  "rank": 29,
+  "examples": [
+    "When is my next stay?",
+    "How many points do I have?",
+    "What stays have I had this year?"
+  ]
+}

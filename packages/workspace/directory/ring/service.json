@@ -1,0 +1,20 @@
+{
+  "slug": "ring",
+  "name": "Ring",
+  "tagline": "Devices, events, and subscription.",
+  "benefit": "check your cameras and recent alerts",
+  "description": "Ring makes video doorbells and home security cameras. A signed-in person has their devices, recorded events, alerts, and subscription plan. Reached on the web: the user signs in to ring.com in Instrument's browser.",
+  "domain": "ring.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.ring.com",
+  "category": "home",
+  "aliases": ["ring doorbell"],
+  "tier": "listed",
+  "rank": 34,
+  "examples": [
+    "What events did my doorbell record today?",
+    "Which devices do I have?",
+    "When does my plan renew?"
+  ]
+}

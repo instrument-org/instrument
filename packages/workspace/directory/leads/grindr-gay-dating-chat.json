@@ -1,0 +1,15 @@
+{
+  "lead": "Grindr - Gay Dating & Chat",
+  "domain": "grindr.com",
+  "verdict": "added",
+  "slug": "grindr",
+  "appStoreId": "319881193",
+  "webSignIn": "https://web.grindr.com/login",
+  "webCanDo": "Grindr Web: browse the nearby grid, full-screen profiles, chat, view private albums, download personal data. Needs an XTRA or Unlimited subscription.",
+  "evidence": [
+    "https://help.grindr.com/hc/en-us/articles/16252250890771-Grindr-Web"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Adult rule judged not to fit: a mainstream gay/bi/trans dating and social app, not a site known for adult content. Caveats: web only for XTRA/Unlimited subscribers; app-only: sign-up, subscriptions/purchases, Fresh/Explore grids, video chat, expiring media. Email/password or third-party login, no QR; browser location and pop-ups required; 15-minute idle logout unless Stay Logged In.",
+  "date": "2026-12-05"
+}

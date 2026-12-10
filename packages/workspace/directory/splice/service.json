@@ -1,0 +1,32 @@
+{
+  "slug": "splice",
+  "name": "Splice",
+  "tagline": "Samples, loops, and stacks.",
+  "benefit": "find samples and build stacks",
+  "description": "Search the sample catalog, build and edit stacks that save to your library, and download samples with your credits. Downloads need a Sounds+, Creator, or Creator+ plan.",
+  "domain": "splice.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Splice MCP server",
+      "endpoint": "https://mcp.splice.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Find a gritty boom bap drum loop around 90 BPM",
+    "Build me a lo-fi stack at 85 BPM with soft drums and jazzy keys",
+    "Swap the drums in my stack for something punchier"
+  ],
+  "home": "https://splice.com/sounds",
+  "docsUrl": "https://support.splice.com/en/articles/14442749-getting-started-with-the-splice-mcp-server-beta"
+}

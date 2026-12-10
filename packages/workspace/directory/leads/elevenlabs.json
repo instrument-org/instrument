@@ -1,0 +1,11 @@
+{
+  "lead": "ElevenLabs",
+  "domain": "elevenlabs.io",
+  "verdict": "covered-by:elevenlabs",
+  "appStoreId": "6743162587",
+  "webSignIn": null,
+  "webCanDo": "Already in the seed (design).",
+  "evidence": [],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "onX Backcountry: 3D Trail Maps",
+  "domain": "backcountry.onxmaps.com",
+  "verdict": "added",
+  "slug": "onx-backcountry",
+  "appStoreId": "1529165366",
+  "webSignIn": "https://backcountry.onxmaps.com/backcountry/login",
+  "webCanDo": "onX Backcountry Web Map: trails, waypoints, routes and 3D maps synced with the app.",
+  "evidence": [
+    "https://backcountry.onxmaps.com/backcountry/login",
+    "https://support.onxmaps.com/hc/en-us/articles/4422141473037-Using-your-Markups-across-onX-Hunt-Offroad-Backcountry-and-Fish"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Own host and login; separate product and membership from Hunt and Offroad.",
+  "date": "2026-12-05"
+}

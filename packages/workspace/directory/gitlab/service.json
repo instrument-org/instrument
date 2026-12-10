@@ -1,0 +1,33 @@
+{
+  "slug": "gitlab",
+  "name": "GitLab",
+  "tagline": "Repos, merge requests, issues, and pipelines.",
+  "benefit": "find merge requests and update issues",
+  "description": "GitLab's MCP server is part of the platform's own API and takes a client registered on the spot, which is where it parts company with GitHub's: an agent reaches projects, merge requests, issues, and CI over a browser sign-in with no token pasted anywhere.",
+  "domain": "gitlab.com",
+  "home": "https://gitlab.com/dashboard/projects",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "GitLab MCP server",
+      "endpoint": "https://gitlab.com/api/v4/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "developer",
+  "tier": "listed",
+  "rank": 465,
+  "registryName": "com.gitlab/mcp",
+  "examples": [
+    "What merge requests are waiting on my review?",
+    "Why did my last pipeline fail?",
+    "What issues are assigned to me?"
+  ]
+}

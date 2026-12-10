@@ -1,0 +1,19 @@
+{
+  "slug": "mynetdiary",
+  "name": "MyNetDiary",
+  "tagline": "Food diary, weight, and reports.",
+  "benefit": "check your food diary and nutrition reports",
+  "description": "MyNetDiary is a calorie and nutrition tracker: a signed-in person has their food diary, exercise and weight logs, calorie budget, and multi-day reports. Reached on the web: the user signs in to mynetdiary.com in Instrument's browser.",
+  "domain": "mynetdiary.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.mynetdiary.com",
+  "signIn": "https://www.mynetdiary.com/logonPage.do",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "How many calories did I eat yesterday?",
+    "How has my weight changed this month?",
+    "What did I eat most this week?"
+  ]
+}

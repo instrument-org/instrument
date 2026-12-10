@@ -1,0 +1,18 @@
+{
+  "slug": "welltory",
+  "name": "Welltory",
+  "tagline": "Stress, HRV, and health charts.",
+  "benefit": "read your stress and HRV trends",
+  "description": "Welltory measures heart rate variability and stress. A signed-in person has a dashboard of their measurements and health charts, with CSV export of any chart or the whole dataset. Reached on the web: the user signs in to welltory.com in Instrument's browser.",
+  "domain": "welltory.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.welltory.com/dashboard/",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "How has my stress changed this month?",
+    "What was my HRV this week?",
+    "Which day this week was I most stressed?"
+  ]
+}

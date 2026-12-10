@@ -1,0 +1,20 @@
+{
+  "slug": "eureka-surveys",
+  "name": "Eureka",
+  "tagline": "Surveys, balance, and cashouts.",
+  "benefit": "check your survey earnings and cashouts",
+  "description": "Eureka is a paid-survey rewards site: a signed-in person has available surveys, their balance, their profile, and cashouts to PayPal, bank, or gift cards. Reached on the web: the user signs in to eurekasurveys.com in Instrument's browser.",
+  "domain": "eurekasurveys.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://eurekasurveys.com",
+  "signIn": "https://eurekasurveys.com/?login=true",
+  "category": "shopping",
+  "aliases": ["eureka surveys"],
+  "tier": "listed",
+  "examples": [
+    "How much have I earned on Eureka?",
+    "Can I cash out yet?",
+    "What have I cashed out so far?"
+  ]
+}

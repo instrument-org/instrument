@@ -1,0 +1,19 @@
+{
+  "slug": "vinted",
+  "name": "Vinted",
+  "tagline": "Orders, sales, and favorites.",
+  "benefit": "check your sales and messages",
+  "description": "Vinted's marketplace for secondhand clothing and accessories: purchases, sales, messages, and favorited items. Reached on the web: the user signs in to vinted.com in Instrument's browser.",
+  "domain": "vinted.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.vinted.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 78,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I sold this year?",
+    "What have I saved?"
+  ]
+}

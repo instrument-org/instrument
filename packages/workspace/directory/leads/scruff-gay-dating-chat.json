@@ -1,0 +1,14 @@
+{
+  "lead": "SCRUFF - Gay Dating & Chat",
+  "domain": "scruff.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: scruff.com is a 'Get the app' landing page; help articles describe sign-in in the app only.",
+  "evidence": [
+    "https://www.scruff.com/",
+    "https://support.scruff.com/portal/en/kb/articles/go-offline-online-sign-in-out"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Adult rule: does not fit as a rule (mainstream gay dating and social app), though it is hookup-forward ('Random play/NSA' tags on the home page). Moot: no web.",
+  "date": "2026-12-05"
+}

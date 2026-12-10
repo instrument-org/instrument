@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/excalidraw/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "a77003a1eb9e163d17730eefab5f90c2c11eba75906ab4c661d7bd894249ec1b",
+    "ink": {
+      "height": 1,
+      "light": 0.891,
+      "solidity": 0.592,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

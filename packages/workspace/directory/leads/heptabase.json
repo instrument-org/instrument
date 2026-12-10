@@ -1,0 +1,16 @@
+{
+  "lead": "Heptabase",
+  "domain": "heptabase.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: CLI through the desktop app + hosted MCP.",
+  "evidence": [
+    "https://support.heptabase.com/en/articles/12679581-how-to-use-heptabase-mcp",
+    "https://app.heptabase.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize https://api.heptabase.com/mcp 401 with resource_metadata; AS api.heptabase.com (OpenID config); DCR loopback 201. Needs Pro, Premium or Premium+ or a trial.",
+  "date": "2026-12-09",
+  "slug": "heptabase",
+  "appStoreId": "6445801508"
+}

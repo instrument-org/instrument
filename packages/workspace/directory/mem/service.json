@@ -1,0 +1,34 @@
+{
+  "slug": "mem",
+  "name": "Mem",
+  "tagline": "Notes that organize themselves.",
+  "benefit": "search your notes and write new ones",
+  "description": "Notes that organize themselves, searched by an agent.",
+  "domain": "mem.ai",
+  "home": "https://app.mem.ai/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Mem MCP server",
+      "endpoint": "https://mcp.mem.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["org.memlabs.Mem"],
+  "category": "notes",
+  "tier": "listed",
+  "rank": 293,
+  "registryName": "io.github.mem-labs/mem",
+  "examples": [
+    "What did I write about this week?",
+    "Summarize my most recent notes",
+    "What topics come up most in my notes?"
+  ]
+}

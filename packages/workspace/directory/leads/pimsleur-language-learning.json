@@ -1,0 +1,13 @@
+{
+  "lead": "Pimsleur | Language Learning",
+  "domain": "pimsleur.com",
+  "verdict": "added",
+  "slug": "pimsleur",
+  "appStoreId": "1405735469",
+  "webSignIn": "https://learn.pimsleur.com/",
+  "webCanDo": "Launch My Course on learn.pimsleur.com: audio lessons and progress in the browser; store account and subscription.",
+  "evidence": ["https://www.pimsleur.com/", "https://learn.pimsleur.com/"],
+  "evidenceKind": "fetched",
+  "note": "Header link 'Launch My Course' goes to learn.pimsleur.com (200, 'Pimsleur').",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Bolt: Request a Ride",
+  "domain": "bolt.eu",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "675033630",
+  "webSignIn": null,
+  "webCanDo": "Nothing for riders: rides are ordered only in the iOS and Android app; the web has support pages and a Bolt for Business portal (business-only).",
+  "evidence": [
+    "https://bolt.eu/en/",
+    "https://bolt.eu/en/privacy/",
+    "https://bolt.eu/en/business/",
+    "https://apps.apple.com/us/app/id675033630"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Export is a personal data request form, not an instant download. Bolt Business has a web dashboard but is business-only.",
+  "date": "2026-12-05"
+}

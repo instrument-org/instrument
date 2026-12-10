@@ -1,0 +1,11 @@
+{
+  "lead": "Posh – Create & Find Events",
+  "domain": "posh.vip",
+  "verdict": "held:unverified",
+  "appStoreId": "1556928106",
+  "webSignIn": "https://posh.vip/login",
+  "webCanDo": "Login link exists; whether attendees see their tickets on web is unconfirmed (page renders by script, points to apps).",
+  "evidence": ["https://posh.vip/", "https://posh.vip/login"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

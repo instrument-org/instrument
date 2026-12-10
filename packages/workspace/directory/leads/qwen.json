@@ -1,0 +1,17 @@
+{
+  "lead": "Qwen",
+  "domain": "chat.qwen.ai",
+  "verdict": "added",
+  "slug": "qwen",
+  "webSignIn": "https://chat.qwen.ai/auth",
+  "webCanDo": "Official Qwen blog invites users to try models 'in Qwen Chat Web (chat.qwen.ai) and mobile APP'; synced chat history is confirmed only by third-party pages.",
+  "evidence": [
+    "https://www.llmnesia.com/blog/qwen-history-not-loading-fix",
+    "https://try-qwen-ai.com/help/chat-history-not-loading-or-missing/",
+    "https://chat.qwen.ai/auth",
+    "https://qwenlm.github.io/blog/qwen3/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "chat.qwen.ai/auth answers 200 (fetched). Feature evidence is third-party only; a 'Qwen Studio' rename is claimed by one unofficial site and not confirmed. Domain is chat.qwen.ai, not qwen.ai (model and research site).",
+  "date": "2026-12-05"
+}

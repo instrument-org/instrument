@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://mobbin.com/mobbin-marketing-pages/images/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "38a823c720d24f194e987a65729dd0a44696285d847f1bc292de2a8a9ecf93f9",
+    "ink": {
+      "height": 1,
+      "light": 0.216,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

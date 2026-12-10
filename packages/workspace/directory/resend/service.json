@@ -1,0 +1,39 @@
+{
+  "slug": "resend",
+  "name": "Resend",
+  "tagline": "Email sent through one API key.",
+  "benefit": "send emails and look up your contacts",
+  "description": "Resend is an email API built for developers. The official MCP server exposes sending, contacts, audiences, broadcasts, and domain management; the REST API is small enough for an agent to learn in one read.",
+  "domain": "resend.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API key",
+      "note": "One key, sent as a bearer header. Scoped keys can restrict to sending-only."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Resend MCP",
+      "auth": "api_key"
+    },
+    {
+      "format": "openapi",
+      "name": "Resend REST API",
+      "endpoint": "https://api.resend.com",
+      "auth": "api_key",
+      "keyPage": "https://resend.com/api-keys",
+      "keySteps": "Create an API key and copy it."
+    }
+  ],
+  "docsUrl": "https://resend.com/docs",
+  "home": "https://resend.com/emails",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 147,
+  "examples": [
+    "Did my emails get delivered today?",
+    "Which emails bounced this week?"
+  ]
+}

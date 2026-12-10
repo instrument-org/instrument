@@ -1,0 +1,21 @@
+{
+  "slug": "ynab",
+  "name": "YNAB",
+  "tagline": "Budget, accounts, and transactions.",
+  "benefit": "check your budget categories and spending",
+  "description": "You Need A Budget, a paid budgeting web app: a signed-in person has budget categories, linked accounts, transactions, and spending reports. Reached on the web: the user signs in to ynab.com in Instrument's browser.",
+  "domain": "ynab.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.ynab.com",
+  "signIn": "https://app.ynab.com/users/sign_in",
+  "category": "money",
+  "aliases": ["you need a budget"],
+  "tier": "listed",
+  "rank": 72,
+  "examples": [
+    "What did I spend last month?",
+    "How much is left in groceries?",
+    "What were my biggest charges this month?"
+  ]
+}

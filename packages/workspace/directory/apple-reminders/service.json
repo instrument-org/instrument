@@ -1,0 +1,27 @@
+{
+  "slug": "apple-reminders",
+  "name": "Apple Reminders",
+  "tagline": "Reminders and lists on this Mac and iCloud.",
+  "benefit": "read your reminders and add new ones",
+  "examples": [
+    "What’s on my reminders for today?",
+    "Which reminders are overdue?",
+    "What’s coming up this week?"
+  ],
+  "description": "The Mac's own Reminders app, with the lists synced to this Mac, iCloud's included. macOS asks once before Instrument reads your reminders.",
+  "domain": "apple.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mac-app",
+      "name": "Reminders",
+      "bundleId": "com.apple.reminders",
+      "limits": "It lists reminders and reminder lists and adds reminders; it can't complete, change, or delete one."
+    }
+  ],
+  "macBundleIds": ["com.apple.reminders"],
+  "category": "tasks",
+  "family": "apple",
+  "tier": "featured",
+  "rank": 24
+}

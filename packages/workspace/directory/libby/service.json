@@ -1,0 +1,20 @@
+{
+  "slug": "libby",
+  "name": "Libby",
+  "tagline": "Loans, holds, and shelf.",
+  "benefit": "check your loans and holds",
+  "description": "Libby is the public-library app from OverDrive for borrowing ebooks and audiobooks: a signed-in person has current loans, holds with wait times, and a shelf of tagged titles. The web reader signs in with a library card. Reached on the web: the user signs in to libbyapp.com in Instrument's browser.",
+  "domain": "libbyapp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://libbyapp.com",
+  "category": "entertainment",
+  "aliases": ["overdrive"],
+  "tier": "listed",
+  "rank": 60,
+  "examples": [
+    "What books do I have on loan?",
+    "When are my loans due?",
+    "Where am I in line on my holds?"
+  ]
+}

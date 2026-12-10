@@ -1,0 +1,12 @@
+{
+  "lead": "FOX News: US & World Headlines",
+  "domain": "foxnews.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "367623543",
+  "webSignIn": "https://www.foxnews.com/",
+  "webCanDo": "A free Fox News account: newsletters and comments; video subscription is Fox Nation.",
+  "evidence": ["https://www.foxnews.com/"],
+  "evidenceKind": "fetched",
+  "note": "Fox Nation is drafted separately; the free news account has little to ask about. Same partisan-media question as Daily Wire if it comes back.",
+  "date": "2026-12-05"
+}

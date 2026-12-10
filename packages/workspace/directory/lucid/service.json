@@ -1,0 +1,32 @@
+{
+  "slug": "lucid",
+  "name": "Lucid",
+  "tagline": "Lucidchart diagrams and Lucidspark boards.",
+  "benefit": "find your diagrams and draw new ones",
+  "description": "Lucidchart diagrams and Lucidspark boards.",
+  "domain": "lucid.app",
+  "home": "https://lucid.app/documents",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Lucid MCP server",
+      "endpoint": "https://mcp.lucid.app/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "rank": 31,
+  "registryName": "app.lucid.mcp/lucid",
+  "examples": [
+    "What documents did I edit recently?",
+    "Summarize my most recent diagram"
+  ]
+}

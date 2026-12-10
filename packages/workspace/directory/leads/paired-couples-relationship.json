@@ -1,0 +1,15 @@
+{
+  "lead": "Paired: Couples & Relationship",
+  "domain": "paired.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1469609343",
+  "webSignIn": null,
+  "webCanDo": "No web app; the help center covers only the app (daily questions, partner answers, subscription).",
+  "evidence": [
+    "https://support.paired.com/en/collections/316158-faqs",
+    "https://apps.apple.com/us/app/id1469609343"
+  ],
+  "evidenceKind": "fetched",
+  "note": "App Store rates it 18+ for sexual content, so it may fall under the mature-content rule too.",
+  "date": "2026-12-05"
+}

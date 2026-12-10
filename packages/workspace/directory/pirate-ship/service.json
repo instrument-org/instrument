@@ -1,0 +1,20 @@
+{
+  "slug": "pirate-ship",
+  "name": "Pirate Ship",
+  "tagline": "Shipments, labels, and tracking.",
+  "benefit": "track your shipments and find past labels",
+  "description": "Pirate Ship's discounted shipping service: shipment history, printed labels, tracking, and shipping spend. Reached on the web: the user signs in to pirateship.com in Instrument's browser.",
+  "domain": "pirateship.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ship.pirateship.com",
+  "category": "stores",
+  "aliases": ["pirateship"],
+  "tier": "listed",
+  "rank": 10,
+  "examples": [
+    "Where are my packages?",
+    "What did I ship last month?",
+    "How much have I spent on shipping?"
+  ]
+}

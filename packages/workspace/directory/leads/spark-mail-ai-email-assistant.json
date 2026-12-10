@@ -1,0 +1,12 @@
+{
+  "lead": "Spark Mail: AI Email Assistant",
+  "domain": "sparkmailapp.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "997102246",
+  "webSignIn": null,
+  "webCanDo": "No web version found; Spark is a desktop and mobile client for mail accounts the directory already lists (Gmail, Outlook, iCloud).",
+  "evidence": ["https://sparkmailapp.com/help"],
+  "evidenceKind": "fetched",
+  "note": "Help page lists only Mac, Windows, iPhone, iPad and Android downloads.",
+  "date": "2026-12-05"
+}

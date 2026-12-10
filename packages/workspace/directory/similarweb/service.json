@@ -1,0 +1,30 @@
+{
+  "slug": "similarweb",
+  "name": "Similarweb",
+  "tagline": "Traffic and audience estimates for any site.",
+  "benefit": "look up a site's traffic and audience",
+  "description": "Similarweb estimates how much traffic a site gets and where it comes from; its MCP server answers that for a domain an agent names, including one it does not own.",
+  "domain": "similarweb.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Similarweb sign-in",
+      "note": "Signs in on Similarweb's own site in Instrument's browser. Similarweb's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Similarweb MCP server",
+      "endpoint": "https://mcp.similarweb.com/mcp",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Similarweb blocks Instrument's registration"
+      }
+    }
+  ],
+  "home": "https://pro.similarweb.com",
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 124
+}

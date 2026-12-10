@@ -1,0 +1,17 @@
+{
+  "lead": "Public",
+  "domain": "public.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://public.com/login",
+    "https://help.public.com/en/articles/5057637-where-do-i-find-my-account-documents",
+    "https://help.public.com/en/articles/2707970-how-do-i-access-my-tax-documents"
+  ],
+  "evidenceKind": "fetched",
+  "note": "public.com/login returns 200 'Login | Public.com'; Documents (statements, trade confirmations, tax statements) on Public for Web from its help center.",
+  "date": "2026-12-09",
+  "slug": "public",
+  "appStoreId": "1204112719"
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "typefully",
+  "name": "Typefully",
+  "tagline": "Social posts, drafted and scheduled.",
+  "benefit": "draft posts and see what's scheduled",
+  "description": "Social posts, drafted and scheduled.",
+  "domain": "typefully.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Typefully MCP server",
+      "endpoint": "https://mcp.typefully.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "registryName": "com.typefully/mcp",
+  "home": "https://typefully.com",
+  "rank": 371,
+  "examples": [
+    "What posts do I have scheduled?",
+    "Which of my posts did best lately?",
+    "What drafts haven’t I published yet?"
+  ]
+}

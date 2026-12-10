@@ -1,0 +1,11 @@
+{
+  "lead": "Affinity (by Canva)",
+  "domain": "affinity.studio",
+  "verdict": "held:unsupported-transport",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app: local MCP served by the app.",
+  "evidence": ["https://www.affinity.studio/help/ai-connector-setup/"],
+  "evidenceKind": "indirect",
+  "note": "Third-party projects place its local server at localhost:6767/sse, the older SSE transport the app's MCP client lacks; the vendor documents no port.",
+  "date": "2026-12-09"
+}

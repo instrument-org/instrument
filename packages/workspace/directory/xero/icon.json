@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "xero.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "666aac1b07bc1a30b1cc3695697f5e9d624572c14e19eddaa1cc1bc0c8c0903b",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.795,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

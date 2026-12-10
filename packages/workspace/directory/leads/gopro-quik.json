@@ -1,0 +1,13 @@
+{
+  "lead": "GoPro Quik",
+  "domain": "gopro.com",
+  "verdict": "added",
+  "slug": "gopro",
+  "appStoreId": "561350520",
+  "webSignIn": "https://gopro.com/login",
+  "webCanDo": "GoPro subscribers browse, download and upload their cloud media in the GoPro web app.",
+  "evidence": ["https://gopro.com/en/us/shop/quik-app-video-photo-editor"],
+  "evidenceKind": "fetched",
+  "note": "Media library path (gopro.com/media-library) is from memory, not the fetched page.",
+  "date": "2026-12-05"
+}

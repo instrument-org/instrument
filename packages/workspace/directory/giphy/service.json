@@ -1,0 +1,19 @@
+{
+  "slug": "giphy",
+  "name": "GIPHY",
+  "tagline": "Favorites, uploads, and collections.",
+  "benefit": "find your favorite GIFs and your uploads",
+  "description": "GIF and sticker library: a signed-in person has their Favorites, the GIFs and stickers they uploaded to their channel, and Collections that group them. Reached on the web: the user signs in to giphy.com in Instrument's browser.",
+  "domain": "giphy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://giphy.com/favorites",
+  "signIn": "https://giphy.com/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which GIFs have I favorited lately?",
+    "What have I uploaded to my channel?",
+    "What is in my collections?"
+  ]
+}

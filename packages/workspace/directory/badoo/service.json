@@ -1,0 +1,19 @@
+{
+  "slug": "badoo",
+  "name": "Badoo",
+  "tagline": "Matches, chats, and likes.",
+  "benefit": "catch up on your chats and likes",
+  "description": "Badoo's dating service: a signed-in person has their chats, the people who liked them, their matches, their profile, and their Premium and credits. Reached on the web: the user signs in to badoo.com in Instrument's browser.",
+  "domain": "badoo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://badoo.com",
+  "signIn": "https://badoo.com/signin",
+  "category": "social",
+  "tier": "listed",
+  "examples": [
+    "Who liked me this week?",
+    "Which chats haven't I answered?",
+    "What does my bio say?"
+  ]
+}

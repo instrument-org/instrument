@@ -1,0 +1,19 @@
+{
+  "slug": "webex",
+  "name": "Webex",
+  "tagline": "Meetings, recordings, and messages.",
+  "benefit": "find your recordings and upcoming meetings",
+  "description": "Cisco Webex has your scheduled meetings, recordings and their transcripts, and team messages.",
+  "domain": "webex.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.webex.com/",
+  "category": "calendar",
+  "aliases": ["cisco webex"],
+  "tier": "listed",
+  "rank": 32,
+  "examples": [
+    "What meetings do I have today?",
+    "Summarize my last recorded meeting."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Arlo Secure: Home Security",
+  "domain": "arlo.com",
+  "verdict": "added",
+  "slug": "arlo",
+  "appStoreId": "1459289784",
+  "webSignIn": "https://my.arlo.com/",
+  "webCanDo": "Arlo KB article on live streaming 'your Arlo device from a web browser' (troubleshooting steps for browser live view). Library on the web is from search snippets only.",
+  "evidence": [
+    "https://my.arlo.com/",
+    "https://kb.arlo.com/000062289/How-do-I-access-my-Arlo-cameras-from-a-web-browser",
+    "https://kb.arlo.com/000039099/Why-am-I-unable-to-live-stream-my-Arlo-camera-from-a-web-browser"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "my.arlo.com sits behind Cloudflare (403 to curl) and the KB pages are script-rendered; arlo.com's header links 'Sign in' to my.arlo.com. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

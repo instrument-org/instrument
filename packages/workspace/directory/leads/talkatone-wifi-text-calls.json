@@ -1,0 +1,15 @@
+{
+  "lead": "Talkatone: WiFi Text & Calls",
+  "domain": "talkatone.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "397648381",
+  "webSignIn": null,
+  "webCanDo": "Nothing: calls and texts only in the app; the help center has no web or desktop article.",
+  "evidence": [
+    "https://talkatone.zendesk.com/hc",
+    "https://apps.apple.com/us/app/id397648381"
+  ],
+  "evidenceKind": "indirect",
+  "note": "talkatone.com blocked fetches (redirect loop, then 403); evidence is the help center search for web, computer and desktop.",
+  "date": "2026-12-05"
+}

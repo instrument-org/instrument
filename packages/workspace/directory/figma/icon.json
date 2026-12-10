@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "figma.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "161b343b90bc82d855104d8b013b7e715be85f6ff746154ef56bf5987fe28ccb",
+    "ink": {
+      "height": 1,
+      "light": 0.804,
+      "solidity": 0.727,
+      "width": 0.672,
+      "x": 0.156,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "lead": "Muzz: Where Muslims Marry",
+  "domain": "muzz.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Sign-up only: app.muzz.com creates a profile then hands off with 'Download Muzz to like profiles and find your partner'.",
+  "evidence": [
+    "https://app.muzz.com/us/en/signup",
+    "https://muzz.com/us/en/help/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Read from app.muzz.com's handoff strings; help center has no web article. Religious-organizations rule does not fit (a marriage app for Muslims, not an organization). Confidence medium: a 'Log in' link exists on app.muzz.com.",
+  "date": "2026-12-05"
+}

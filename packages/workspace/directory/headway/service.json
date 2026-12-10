@@ -1,0 +1,19 @@
+{
+  "slug": "headway",
+  "name": "Headway",
+  "tagline": "Summaries, library, and progress.",
+  "benefit": "find the book summaries you've saved",
+  "description": "Headway is a book-summary service: a signed-in subscriber reads and listens to its summaries library on the web, with their saved books and subscription. Reached on the web: the user signs in to makeheadway.com in Instrument's browser.",
+  "domain": "makeheadway.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.makeheadway.com",
+  "signIn": "https://app.makeheadway.com/auth/log-in",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which summaries have I saved?",
+    "What did I read last?",
+    "When does my subscription renew?"
+  ]
+}

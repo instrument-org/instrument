@@ -1,0 +1,28 @@
+{
+  "slug": "semgrep",
+  "name": "Semgrep",
+  "tagline": "Scan code for bugs and security issues.",
+  "benefit": "scan your code for bugs and security issues",
+  "description": "Scan code for bugs and security issues.",
+  "domain": "semgrep.dev",
+  "home": "https://semgrep.dev/orgs/-/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Semgrep MCP server",
+      "endpoint": "https://mcp.semgrep.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["Which open findings across my projects matter most?"]
+}

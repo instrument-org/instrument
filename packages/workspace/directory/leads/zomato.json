@@ -1,0 +1,11 @@
+{
+  "lead": "Zomato",
+  "domain": null,
+  "verdict": "held:outside-the-us-measures",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": ["https://claude.com/marketplace/connectors/zomato"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Claude connector directory). Measure: Connector directory; no US measure. The doc’s measures are US-only; Personal-account judgment is a subagent's, from the connector catalog's data; vendor pages not fetched.",
+  "date": "2026-12-09"
+}

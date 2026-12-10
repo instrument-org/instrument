@@ -1,0 +1,20 @@
+{
+  "slug": "disney-plus",
+  "name": "Disney+",
+  "tagline": "Watchlist, profiles, and subscription.",
+  "benefit": "check your watchlist and continue watching",
+  "description": "Disney's streaming service. A signed-in person has profiles, a watchlist, continue-watching titles, and subscription and billing details. The sign-in is a shared Disney account. Reached on the web: the user signs in to disneyplus.com in Instrument's browser.",
+  "domain": "disneyplus.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.disneyplus.com",
+  "category": "entertainment",
+  "aliases": ["disney plus"],
+  "tier": "listed",
+  "rank": 14,
+  "examples": [
+    "What's on my watchlist?",
+    "What have I watched lately?",
+    "When does my subscription renew?"
+  ]
+}

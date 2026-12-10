@@ -1,0 +1,78 @@
+{
+  "slug": "obsidian",
+  "name": "Obsidian",
+  "tagline": "Markdown notes in vaults on your computer.",
+  "benefit": "search, read and add to your notes",
+  "examples": [
+    "What did I write in today’s daily note?",
+    "Which notes link to this project?",
+    "Add this to my daily note"
+  ],
+  "description": "Obsidian on this computer, worked through its own command line. Turn on Command line interface under Advanced in Obsidian’s Settings › General, and keep Obsidian open while a chat uses it.",
+  "domain": "obsidian.md",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Obsidian on this computer",
+      "note": "No sign-in: the Obsidian app has the vaults, and its command line works in them."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "cli",
+      "name": "obsidian",
+      "limits": "A command starts Obsidian when it isn't open. vault=<name> goes first to pick a vault (else the one open in Obsidian); file=<name> or path=<path in the vault> picks a note. Many commands take format=json. A vault is also a plain folder of Markdown files, readable and editable directly where the chat reaches it, Obsidian closed or not. Link a note in a reply as [title](obsidian://open?path=<its absolute path, URL-encoded>), which opens it in Obsidian."
+    }
+  ],
+  "ways": [
+    {
+      "id": "cli",
+      "label": "Use the Obsidian app",
+      "line": "Chats work in your vaults through Obsidian’s command line.",
+      "reach": {
+        "format": "cli",
+        "name": "obsidian"
+      },
+      "steps": [
+        {
+          "text": "Install Obsidian.",
+          "check": {
+            "app": "md.obsidian"
+          },
+          "action": {
+            "open": "https://obsidian.md/download"
+          },
+          "label": "Get Obsidian"
+        },
+        {
+          "text": "Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password.",
+          "inApp": [
+            {
+              "text": "Open Settings"
+            },
+            {
+              "text": "Turn on Command line interface",
+              "detail": "It’s under Advanced, at the bottom of General."
+            },
+            {
+              "text": "Click Register",
+              "detail": "Enter your Mac password if asked."
+            }
+          ],
+          "check": {
+            "run": "obsidian version",
+            "has": "installer"
+          },
+          "action": {
+            "openApp": "md.obsidian"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["md.obsidian"],
+  "docsUrl": "https://obsidian.md/help/cli",
+  "category": "notes",
+  "tier": "listed",
+  "rank": 60
+}

@@ -1,0 +1,48 @@
+{
+  "slug": "teams",
+  "name": "Microsoft Teams",
+  "tagline": "Chats, channels, and meetings.",
+  "benefit": "search your chats and meetings",
+  "description": "Microsoft's team chat and meetings. Reached through Microsoft Graph once Instrument's Microsoft client is verified; until then the Teams app on this Mac or the web app.",
+  "apiGuide": {
+    "endpoints": "- `GET /me`: the signed-in account.\n- `GET /me/chats`: the user's one-on-one, group and meeting chats. `$expand=members` names who is in each; `$expand=lastMessagePreview` with `$orderby=lastMessagePreview/createdDateTime desc` puts the latest first.\n- `GET /me/chats/{chat-id}/messages`: a chat's messages, newest first, `$top` up to 50. `body.content` is HTML; `from.user.displayName` is the sender.\n- `POST /me/chats/{chat-id}/messages`: send, body `{\"body\": {\"content\": \"...\"}}` (`\"contentType\": \"html\"` for formatting).\n- `GET /me/joinedTeams`: the teams the user is in. `GET /teams/{team-id}/channels`: a team's channels.\n- `POST /teams/{team-id}/channels/{channel-id}/messages`: post in a channel, body as for a chat. `POST .../messages/{message-id}/replies`: reply in a thread.\n- Reading channel messages is not open to this sign-in: Microsoft gives that permission only with an administrator's approval.",
+    "conventions": "- OData query options go in `--param`: `--param '$top=25'`, `--param '$select=id,subject'`, `--param '$filter=...'`, `--param '$orderby=...'`. Ask for only the fields you need with `$select`; full objects are large.\n- A list answers `{\"value\": [...]}` and, when there is more, `@odata.nextLink`: a full URL. Request its path after `/v1.0` with the same query string; stop when the link is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Dates and times are ISO 8601 in UTC unless a field says otherwise.\n- Errors answer `{\"error\": {\"code\", \"message\"}}`. 403 `ErrorAccessDenied` or `Authorization_RequestDenied` means the account or the sign-in lacks a permission; 429 carries `Retry-After` in seconds.\n- Sending a message is the user's word, not yours: show them the text first unless they asked you to send it.\n- Chat IDs look like `19:...@thread.v2` or `19:...@unq.gbl.spaces`; URL-encode them in a path (`:` stays, `@` is fine).",
+    "test": "/me"
+  },
+  "domain": "teams.microsoft.com",
+  "home": "https://teams.microsoft.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Microsoft sign-in",
+      "note": "Needs Instrument's own Microsoft sign-in client, which isn't open to everyone yet. Personal Microsoft accounts can sign in with it; work or school accounts can once Microsoft verifies Instrument as its publisher. Until then the Teams app on this Mac, or the web app."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Microsoft Graph",
+      "endpoint": "https://graph.microsoft.com/v1.0",
+      "auth": "oauth-client",
+      "tokenExchange": "api",
+      "scope": "offline_access User.Read Chat.ReadWrite ChatMessage.Send Team.ReadBasic.All Channel.ReadBasic.All ChannelMessage.Send",
+      "authorizationParams": {
+        "prompt": "select_account"
+      },
+      "authorizationEndpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+      "approval": {
+        "why": "Instrument's Microsoft client is not open to everyone for Teams yet"
+      }
+    }
+  ],
+  "macBundleIds": ["com.microsoft.teams2"],
+  "category": "mail",
+  "aliases": ["microsoft teams"],
+  "family": "microsoft",
+  "tier": "listed",
+  "rank": 70,
+  "examples": [
+    "What did I miss today?",
+    "Summarize the chats where I was mentioned"
+  ]
+}

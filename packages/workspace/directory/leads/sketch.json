@@ -1,0 +1,15 @@
+{
+  "lead": "Sketch",
+  "domain": "sketch.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app: localhost:31126/mcp.",
+  "evidence": [
+    "https://www.sketch.com/docs/mcp-server/",
+    "https://itunes.apple.com/lookup?id=1667260533"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Written from the vendor's docs; endpoint, auth, version and the direct build's bundle id are documented. The Mac App Store build has no MCP server, so the install check names the direct build. Never connected from an installed copy.",
+  "date": "2026-12-09",
+  "slug": "sketch"
+}

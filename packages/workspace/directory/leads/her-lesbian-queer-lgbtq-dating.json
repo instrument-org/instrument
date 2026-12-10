@@ -1,0 +1,13 @@
+{
+  "lead": "HER:Lesbian&Queer LGBTQ Dating",
+  "domain": "weareher.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: 'We do not currently offer an online version.'",
+  "evidence": [
+    "https://support.weareher.com/hc/en-us/articles/36993508031131-Can-I-use-HER-online-or-on-mobile-web"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Adult rule does not fit: a mainstream dating and community app for lesbian, queer and FLINTA people. Moot: no web.",
+  "date": "2026-12-05"
+}

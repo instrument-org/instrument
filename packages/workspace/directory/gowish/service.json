@@ -1,0 +1,19 @@
+{
+  "slug": "gowish",
+  "name": "GoWish",
+  "tagline": "Wishlists, wishes, and reservations.",
+  "benefit": "keep your wishlists up to date",
+  "description": "GoWish's digital wishlist: a signed-in person has their wishlists and saved wishes, the lists friends shared with them, and the gifts they reserved. Reached on the web: the user signs in to gowish.com in Instrument's browser.",
+  "domain": "gowish.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://gowish.com/en",
+  "signIn": "https://gowish.com/en/login",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "What's on my wishlist?",
+    "Which wishes have I reserved for others?",
+    "Whose wishlists are shared with me?"
+  ]
+}

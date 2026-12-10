@@ -1,0 +1,12 @@
+{
+  "lead": "Trailforks: Offline Bike Maps",
+  "domain": "trailforks.com",
+  "verdict": "held:unverified-blocked-fetch",
+  "appStoreId": "987986743",
+  "webSignIn": "https://www.trailforks.com/login/",
+  "webCanDo": "Trail database site likely has ride logs, trail reports and favorites for signed-in riders, not confirmed.",
+  "evidence": ["https://en.wikipedia.org/wiki/Trailforks"],
+  "evidenceKind": "indirect",
+  "note": "Cloudflare blocked every fetch; Outside-owned (same account as Gaia GPS?). Probably add once checked.",
+  "date": "2026-12-05"
+}

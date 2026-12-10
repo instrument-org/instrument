@@ -1,0 +1,33 @@
+{
+  "slug": "roam-research",
+  "name": "Roam Research",
+  "tagline": "Linked notes in a graph.",
+  "benefit": "search your graph and write new pages",
+  "description": "Search, read and write your graphs, at the access you choose.",
+  "domain": "roamresearch.com",
+  "home": "https://roamresearch.com/#/app",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Roam Research MCP server",
+      "endpoint": "https://mcp.roamresearch.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.roam-research.desktop-app"],
+  "category": "notes",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What did I write this week?",
+    "What’s still open on this week’s pages?"
+  ],
+  "aliases": ["roam"]
+}

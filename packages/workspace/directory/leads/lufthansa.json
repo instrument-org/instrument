@@ -1,0 +1,16 @@
+{
+  "lead": "Lufthansa",
+  "domain": "lufthansa.com",
+  "verdict": "added",
+  "slug": "lufthansa",
+  "appStoreId": "299219152",
+  "webSignIn": "https://www.lufthansa.com/us/en/login",
+  "webCanDo": "my-bookings and Travel ID FAQ return the same 403",
+  "evidence": [
+    "https://apps.apple.com/us/app/id299219152",
+    "https://www.lufthansa.com/us/en/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "lufthansa.com blocks fetches (403); App Store text names Travel ID and Miles & More login and lufthansa.com. Recheck: sign-in page behind a bot check (403, 'Lufthansa' Cloudflare block page).",
+  "date": "2026-12-05"
+}

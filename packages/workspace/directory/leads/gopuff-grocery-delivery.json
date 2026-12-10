@@ -1,0 +1,17 @@
+{
+  "lead": "Gopuff - Grocery Delivery",
+  "domain": "gopuff.com",
+  "verdict": "added",
+  "slug": "gopuff",
+  "appStoreId": "722804810",
+  "webSignIn": "https://www.gopuff.com/",
+  "webCanDo": "Create an account using the Gopuff app or online at www.gopuff.com, add everything you need to your cart, and check out",
+  "evidence": [
+    "https://www.gopuff.com/",
+    "https://apps.apple.com/us/app/id722804810",
+    "https://www.gopuff.com/e/faq"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Site is behind a Cloudflare challenge; the page title shows a shopping site and the App Store text points to gopuff.com. Sign-in page not read. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

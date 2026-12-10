@@ -1,0 +1,20 @@
+{
+  "slug": "leonardo-ai",
+  "name": "Leonardo.Ai",
+  "tagline": "Images, collections, and tokens.",
+  "benefit": "find images you've made and check your tokens",
+  "description": "Leonardo.Ai is an AI image and video generator: a signed-in person has a library of what they generated, their collections, and their token balance and plan. Reached on the web: the user signs in to leonardo.ai in Instrument's browser.",
+  "domain": "leonardo.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.leonardo.ai",
+  "category": "ai",
+  "aliases": ["leonardo"],
+  "tier": "listed",
+  "rank": 19,
+  "examples": [
+    "What images did I make in Leonardo this week?",
+    "How many tokens do I have left?",
+    "What's in my collections?"
+  ]
+}

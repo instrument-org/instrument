@@ -1,0 +1,11 @@
+{
+  "lead": "Grok Bot",
+  "domain": "x.ai",
+  "verdict": "covered-by:grok",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: phone app.",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (US App Store charts). Measure: Productivity #8 grossing. X Corp’s Grok app; Not fetched by the sweep.",
+  "date": "2026-12-09"
+}

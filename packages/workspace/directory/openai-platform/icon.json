@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://platform.openai.com/favicon-platform.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "a06ed52a866b7636f30eb118aedb4564396d012ca196f08dbb32123e6fb43488",
+    "ink": {
+      "height": 1,
+      "light": 0.229,
+      "solidity": 0.78,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "Tilt: Cash Advance & Credit",
+  "domain": "tilt.com",
+  "verdict": "held:web-unverified",
+  "appStoreId": "1136397354",
+  "webSignIn": null,
+  "webCanDo": "tilt.com has a 'Log in' button (JavaScript, no plain link); Tilt's help says billing is managed 'in the mobile app' and no article confirms a web account.",
+  "evidence": [
+    "https://tilt.com/",
+    "https://support.tilt.com/kb/en/account-maintenance-504252"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Could be a credit-card web portal; needs a real browser click on Log in. Cash-advance apps move money, so list, never feature. App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "googleMaps.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "0bdd0cd04fd564a00a081bca71b2ad299334e3a9e35cba63ae365d6a95b40e88",
+    "ink": {
+      "height": 1,
+      "light": 0.755,
+      "solidity": 0.568,
+      "width": 0.719,
+      "x": 0.141,
+      "y": 0
+    }
+  }
+}

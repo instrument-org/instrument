@@ -1,0 +1,20 @@
+{
+  "slug": "google-analytics",
+  "name": "Google Analytics",
+  "tagline": "Website traffic and conversions.",
+  "benefit": "see how your site’s traffic is doing",
+  "description": "Google Analytics has your sites’ visitors, traffic sources, and conversions.",
+  "domain": "analytics.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://analytics.google.com/analytics/web/",
+  "category": "data",
+  "aliases": ["ga4"],
+  "family": "google",
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "How many visitors did my site get last week?",
+    "Where is my traffic coming from?"
+  ]
+}

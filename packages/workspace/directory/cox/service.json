@@ -1,0 +1,20 @@
+{
+  "slug": "cox",
+  "name": "Cox",
+  "tagline": "Bills, usage, and services.",
+  "benefit": "find your bills and data usage",
+  "description": "Cox's internet, TV, and phone provider with an online account: bills, data usage, and plan details. Reached on the web: the user signs in to cox.com in Instrument's browser.",
+  "domain": "cox.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.cox.com",
+  "category": "home",
+  "aliases": ["cox communications"],
+  "tier": "listed",
+  "rank": 15,
+  "examples": [
+    "When is my bill due?",
+    "How much data have I used?",
+    "How much was last month's bill?"
+  ]
+}

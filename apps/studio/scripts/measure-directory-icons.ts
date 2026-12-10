@@ -1,10 +1,11 @@
 /**
  * Measures every icon the directory ships for how the app draws it on a
- * plate, and writes what it found beside the icons: `looks.json` (each
- * icon's ink, in each scheme an SVG draws differently in, with its bytes'
- * digest) and `dark/<slug>.png`, the logo of an icon drawn on a white tile
- * cut from the tile for a dark plate. The app reads both as they are, so it
- * never reads an icon's pixels to draw it.
+ * plate, and writes what it found in each service's folder beside its icon:
+ * the `look` in `icon.json` (the icon's ink, in each scheme an SVG draws
+ * differently in, with its bytes' digest) and `cutout.png`, the logo of an
+ * icon drawn on a white tile cut from the tile for a dark plate. The app
+ * reads both as they are, assembled into the folder it ships
+ * (`assemble-directory.ts`), so it never reads an icon's pixels to draw it.
  *
  * Run it after `script:refresh-directory-icons` changes an icon; a test
  * fails on an icon whose look is missing or older than the icon.
@@ -17,11 +18,14 @@
  *   pnpm --filter @instrument-org/studio directory-icons:measure
  */
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
 import { chromium, type Page } from "playwright";
+import { z } from "zod";
 
 import {
   INK_SAMPLE_SIDE,
@@ -29,24 +33,21 @@ import {
   inkOf,
 } from "../src/shared/icon-fit.ts";
 import {
-  SHIPPED_CUTOUTS_DIR,
-  SHIPPED_LOOKS_FILE,
-  type ShippedIconLooksSchema,
-} from "../src/shared/icon-look.ts";
+  CUTOUT_FILE,
+  DIRECTORY_DIR,
+  directorySlugs,
+  ICON_FILES,
+  ICON_INFO_FILE,
+  writeDirectoryIcons,
+} from "../../../packages/workspace/scripts/assemble-directory.ts";
+import { type ShippedIconLooksSchema } from "../src/shared/icon-look.ts";
 import {
   CUT_SIDE,
   type Pixels,
   whiteTileCutout,
 } from "../src/shared/white-tile-cutout.ts";
 
-type ShippedLooks = import("zod").output<typeof ShippedIconLooksSchema>;
-
-const ICONS_DIR = path.resolve(
-  import.meta.dirname,
-  "../../../packages/workspace/directory-icons",
-);
-const CUTOUTS_DIR = path.join(ICONS_DIR, SHIPPED_CUTOUTS_DIR);
-const ICON_FILE = /^([a-z0-9][a-z0-9-]*)\.(png|svg)$/;
+type ShippedLook = z.output<typeof ShippedIconLooksSchema>[string];
 
 type Drawn = { data: string; height: number; width: number };
 
@@ -152,16 +153,19 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.setContent("<!doctype html><body></body>");
-  const looks: ShippedLooks = {};
-  const cutouts = new Set<string>();
-  await fs.mkdir(CUTOUTS_DIR, { recursive: true });
+  let measured = 0;
+  let cutouts = 0;
   try {
-    const files = (await fs.readdir(ICONS_DIR)).filter((file) =>
-      ICON_FILE.test(file),
-    );
-    for (const file of files.toSorted()) {
-      const [, slug = "", kind = ""] = ICON_FILE.exec(file) ?? [];
-      const bytes = await fs.readFile(path.join(ICONS_DIR, file));
+    for (const slug of directorySlugs()) {
+      const folder = path.join(DIRECTORY_DIR, slug);
+      const name = ICON_FILES.find((file) =>
+        existsSync(path.join(folder, file)),
+      );
+      if (name === undefined) {
+        continue;
+      }
+      const kind = path.extname(name).slice(1);
+      const bytes = await fs.readFile(path.join(folder, name));
       const src = dataUrl(bytes, kind);
       const sample = { side: INK_SAMPLE_SIDE, square: true };
       const ink = inkOf(await draw(page, src, { ...sample, scheme: "light" }));
@@ -177,38 +181,48 @@ async function main() {
         }),
       );
       let cutoutInk: IconInk | undefined;
+      const cutoutFile = path.join(folder, CUTOUT_FILE);
       if (cutout) {
         const png = await encodePng(page, cutout);
         cutoutInk = inkOf(
           await draw(page, dataUrl(png, "png"), { ...sample, scheme: "dark" }),
         );
         if (cutoutInk) {
-          await fs.writeFile(path.join(CUTOUTS_DIR, `${slug}.png`), png);
-          cutouts.add(`${slug}.png`);
+          await fs.writeFile(cutoutFile, png);
+          cutouts += 1;
         }
       }
-      looks[file] = {
+      if (!cutoutInk) {
+        await fs.rm(cutoutFile, { force: true });
+      }
+      const look: ShippedLook = {
         ...(cutoutInk && { cutoutInk }),
         ...(!sameInk(darkInk, ink) && { darkInk: darkInk ?? null }),
         digest: createHash("sha256").update(bytes).digest("hex"),
         ink: ink ?? null,
       };
+      // The rest of the file is where the icon came from, which the
+      // refresh script reads.
+      const infoFile = path.join(folder, ICON_INFO_FILE);
+      const info = z
+        .record(z.string(), z.unknown())
+        .parse(JSON.parse(await fs.readFile(infoFile, "utf8")));
+      await fs.writeFile(
+        infoFile,
+        `${JSON.stringify({ ...info, look }, null, 2)}\n`,
+      );
+      measured += 1;
     }
   } finally {
     await browser.close();
   }
-  for (const file of await fs.readdir(CUTOUTS_DIR)) {
-    if (!cutouts.has(file)) {
-      await fs.rm(path.join(CUTOUTS_DIR, file));
-    }
-  }
-  await fs.writeFile(
-    path.join(ICONS_DIR, SHIPPED_LOOKS_FILE),
-    `${JSON.stringify(looks, null, 2)}\n`,
-  );
-  console.log(
-    `measured ${Object.keys(looks).length} icons, ${cutouts.size} with a cutout`,
-  );
+  // In the formatter's layout, which the format hook and `pnpm fix` hold
+  // the files to.
+  execFileSync("oxfmt", ["--disable-nested-config", DIRECTORY_DIR], {
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  writeDirectoryIcons();
+  console.log(`measured ${measured} icons, ${cutouts} with a cutout`);
 }
 
 await main();

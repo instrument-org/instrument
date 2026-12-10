@@ -1,0 +1,17 @@
+{
+  "lead": "ecobee by Generac",
+  "domain": "ecobee.com",
+  "verdict": "added",
+  "slug": "ecobee",
+  "appStoreId": "916985674",
+  "webSignIn": "https://www.ecobee.com/consumerportal/index.html",
+  "webCanDo": "Once your ecobee Account is active, you can remotely view and control your ecobee Product from the ecobee Website or ecobee App. (support.ecobee.com \"Using the ecobee Web Portal\" renders by script)",
+  "evidence": [
+    "https://www.ecobee.com/consumerportal/index.html",
+    "https://britehomes.com/wp-content/uploads/2019/10/ecobee-Thermostat-User-Guide.pdf",
+    "https://www.ecobee.com/en-us/privacy-policy/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Portal page fetched (SPA); feature list from ecobee's own user guide PDF hosted by a builder.",
+  "date": "2026-12-05"
+}

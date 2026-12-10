@@ -1,0 +1,15 @@
+{
+  "lead": "Upside: Gas & Food Cash Back",
+  "domain": "upside.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1099997174",
+  "webSignIn": null,
+  "webCanDo": "None: Upside works only on phones; the only website login is the business dashboard.",
+  "evidence": [
+    "https://support.upside.com/hc/en-us/articles/48931958276507-What-do-I-need-to-use-Upside",
+    "https://www.upside.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help article: 'You cannot use the app on laptops, desktops, or tablets.' dashboard.upside.com is for merchants. Privacy request page exists (https://www.upside.com/data-and-security/privacy-request) but no self-serve download is stated.",
+  "date": "2026-12-05"
+}

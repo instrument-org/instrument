@@ -1,0 +1,33 @@
+{
+  "slug": "kajabi",
+  "name": "Kajabi",
+  "tagline": "Courses, memberships, and a storefront.",
+  "benefit": "check your courses and members",
+  "description": "Courses, memberships, and a storefront.",
+  "domain": "kajabi.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Kajabi MCP server",
+      "endpoint": "https://mcp.kajabi.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "stores",
+  "tier": "listed",
+  "registryName": "com.kajabi/kajabi",
+  "home": "https://app.kajabi.com",
+  "rank": 50,
+  "examples": [
+    "How many people joined my courses this month?",
+    "Which members haven’t logged in lately?",
+    "What were my sales last week?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Porkbun",
+  "domain": "porkbun.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: desktop extension + web.",
+  "evidence": [
+    "https://porkbun.com/account/login",
+    "https://kb.porkbun.com/article/173-how-to-use-domain-management",
+    "https://kb.porkbun.com/article/45-how-to-renew-domain-names",
+    "https://kb.porkbun.com/article/303-official-porkbun-mcp-server"
+  ],
+  "evidenceKind": "fetched",
+  "note": "porkbun.com/account/login returns 200 with the real sign-in, and Domain Management sends a signed-out visitor there; contents from its knowledge base. Official hosted MCP at https://mcp.porkbun.com/mcp (OAuth). No Porkbun-published iPhone app, so the icon is the site's 180px apple-icon.",
+  "date": "2026-12-09",
+  "slug": "porkbun"
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "kindle",
+  "name": "Kindle",
+  "tagline": "Library, highlights, and notes.",
+  "benefit": "find your books and highlights",
+  "description": "Amazon's Kindle for Web reader: a signed-in person has their ebook library, reading progress, and highlights and notes. It signs in with the Amazon account. Reached on the web: the user signs in to read.amazon.com in Instrument's browser.",
+  "domain": "read.amazon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://read.amazon.com/kindle-library",
+  "category": "entertainment",
+  "aliases": ["kindle cloud reader", "amazon kindle"],
+  "tier": "listed",
+  "rank": 59,
+  "examples": [
+    "What books are in my library?",
+    "What have I highlighted lately?",
+    "What am I reading right now?"
+  ]
+}

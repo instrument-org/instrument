@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/thumbtack/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "0b54833e72bb7ef560863b361e29c9ac2fdf80a9e8a0e995cb2d105f9676c8b3",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.705,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "allianz-travel-insurance",
+  "name": "Allianz Travel Insurance",
+  "tagline": "Policies, claims, and quotes.",
+  "benefit": "check your travel policies and claim status",
+  "description": "Allianz Travel Insurance's US account: a signed-in traveler has their policies, saved quotes, and claims with their status. Reached on the web: the user signs in to allianztravelinsurance.com in Instrument's browser.",
+  "domain": "allianztravelinsurance.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.allianztravelinsurance.com/account/home",
+  "category": "travel",
+  "aliases": ["allianz travel", "allyz"],
+  "tier": "listed",
+  "examples": [
+    "Which trips are covered?",
+    "What's the status of my claim?",
+    "What does my policy cover?"
+  ]
+}

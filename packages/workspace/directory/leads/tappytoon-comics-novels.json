@@ -1,0 +1,13 @@
+{
+  "lead": "Tappytoon Comics & Novels",
+  "domain": "tappytoon.com",
+  "verdict": "added",
+  "slug": "tappytoon",
+  "appStoreId": "985615352",
+  "webSignIn": "https://www.tappytoon.com/en",
+  "webCanDo": "Read comics and novels on the web, with a library of unread and purchased series and points.",
+  "evidence": ["https://www.tappytoon.com/en"],
+  "evidenceKind": "fetched",
+  "note": "Home page has Log In and a /me/library route. It carries a 'steamy' tag for some titles, but the catalog is mainstream romance and fantasy webtoons like WEBTOON's.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.nationalgridus.com/assets/images/favicons/apple-touch-icon.png?v=OmJ605EadX",
+  "license": "trademark",
+  "look": {
+    "digest": "6a580f531e1edf9e8cf17422c833e754b391b3bd38bbe243f594ca90551ff6d8",
+    "ink": {
+      "height": 1,
+      "light": 0.119,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

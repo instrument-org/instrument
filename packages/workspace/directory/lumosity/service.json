@@ -1,0 +1,19 @@
+{
+  "slug": "lumosity",
+  "name": "Lumosity",
+  "tagline": "Workouts, scores, and progress.",
+  "benefit": "check your training streak and scores",
+  "description": "Lumosity's brain training account: a signed-in person has their daily workout, games, scores and progress, and training history across web and phone. Reached on the web: the user signs in to lumosity.com in Instrument's browser.",
+  "domain": "lumosity.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.lumosity.com",
+  "signIn": "https://app.lumosity.com/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What's my training streak?",
+    "Which games have I improved on most?",
+    "How did I score this week?"
+  ]
+}

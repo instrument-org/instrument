@@ -1,0 +1,20 @@
+{
+  "slug": "t-rowe-price",
+  "name": "T. Rowe Price",
+  "tagline": "Accounts, holdings, and statements.",
+  "benefit": "check your balances and fund holdings",
+  "description": "T. Rowe Price's investment and retirement accounts: balances, fund holdings, activity, and statements. Reached on the web: the user signs in to troweprice.com in Instrument's browser.",
+  "domain": "troweprice.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.troweprice.com",
+  "category": "money",
+  "aliases": ["t rowe", "troweprice"],
+  "tier": "listed",
+  "rank": 61,
+  "examples": [
+    "What's my balance?",
+    "What funds do I own?",
+    "What did my account earn this year?"
+  ]
+}

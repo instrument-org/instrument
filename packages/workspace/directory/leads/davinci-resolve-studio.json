@@ -1,0 +1,13 @@
+{
+  "lead": "DaVinci Resolve Studio",
+  "domain": "blackmagicdesign.com",
+  "verdict": "held:vendor-page-not-fetched",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: MCP program inside the bundle (21.1).",
+  "evidence": [
+    "https://www.newsshooter.com/2026/09/07/blackmagic-design-davinci-resolve-21-1/"
+  ],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No measure pulled. Only a news write-up fetched.",
+  "date": "2026-12-09"
+}

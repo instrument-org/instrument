@@ -1,0 +1,20 @@
+{
+  "slug": "xbox",
+  "name": "Xbox",
+  "tagline": "Games, achievements, and subscriptions.",
+  "benefit": "check your achievements and Game Pass status",
+  "description": "Microsoft's gaming service. A signed-in person has a game library, achievements, friends, Game Pass status, and purchase history on their Microsoft account. Reached on the web: the user signs in to xbox.com in Instrument's browser.",
+  "domain": "xbox.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.xbox.com",
+  "category": "games",
+  "aliases": ["xbox live", "game pass"],
+  "tier": "listed",
+  "rank": 13,
+  "examples": [
+    "What games do I own?",
+    "When does Game Pass renew?",
+    "What achievements did I earn lately?"
+  ]
+}

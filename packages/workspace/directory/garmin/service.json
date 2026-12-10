@@ -1,0 +1,21 @@
+{
+  "slug": "garmin",
+  "name": "Garmin",
+  "tagline": "Activities, devices, and health stats.",
+  "benefit": "look up your workouts and sleep",
+  "description": "Garmin account and Garmin Connect: recorded activities, paired devices, sleep and health stats, and training history. Reached on the web: the user signs in to garmin.com in Instrument's browser.",
+  "domain": "garmin.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://connect.garmin.com",
+  "signIn": "https://www.garmin.com/en-US/account/",
+  "category": "life",
+  "aliases": ["garmin connect", "navionics"],
+  "tier": "listed",
+  "rank": 29,
+  "examples": [
+    "What was my last run?",
+    "How did I sleep last night?",
+    "How many miles did I run this month?"
+  ]
+}

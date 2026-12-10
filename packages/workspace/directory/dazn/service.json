@@ -1,0 +1,20 @@
+{
+  "slug": "dazn",
+  "name": "DAZN",
+  "tagline": "Subscription, watchlist, and events.",
+  "benefit": "see upcoming events and your watchlist",
+  "description": "DAZN is a live and on-demand sports streaming service. A signed-in person has a subscription, saved content, and upcoming events. Reached on the web: the user signs in to dazn.com in Instrument's browser.",
+  "domain": "dazn.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.dazn.com",
+  "signIn": "https://www.dazn.com/signin",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 27,
+  "examples": [
+    "When does my subscription renew?",
+    "What's on my watchlist?",
+    "What have I watched lately?"
+  ]
+}

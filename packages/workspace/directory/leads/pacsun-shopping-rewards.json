@@ -1,0 +1,12 @@
+{
+  "lead": "Pacsun: Shopping & Rewards",
+  "domain": "pacsun.com",
+  "verdict": "held:unverified",
+  "appStoreId": "437373394",
+  "webSignIn": null,
+  "webCanDo": "Likely orders and Pacsun Rewards in an account; not confirmed.",
+  "evidence": ["https://apps.apple.com/us/app/id437373394"],
+  "evidenceKind": "indirect",
+  "note": "pacsun.com blocks bots (PerimeterX 403); search budget exhausted. Mall retailer with an ecommerce account, most likely an add.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Wrike",
+  "domain": "wrike.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://developers.wrike.com/wrike-mcp/",
+    "https://developers.wrike.com/docs/mcp-legacy-authentication-pat",
+    "https://login.wrike.com/login/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize https://mcp.wrike.com/v2 401 with no WWW-Authenticate; PRM at /.well-known/oauth-protected-resource/v2 names login.wrike.com/oauth2, no registration endpoint (an admin creates the OAuth app); row uses a permanent access token as Bearer. Free plan exists.",
+  "date": "2026-12-09",
+  "slug": "wrike",
+  "appStoreId": "890048871"
+}

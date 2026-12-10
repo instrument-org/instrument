@@ -1,0 +1,21 @@
+{
+  "slug": "aol-mail",
+  "name": "AOL Mail",
+  "tagline": "Email, contacts, and calendar.",
+  "benefit": "search your mail and draft replies",
+  "description": "AOL's web email service: a signed-in person has their inbox, folders, contacts, and calendar. Reached on the web: the user signs in to aol.com in Instrument's browser.",
+  "domain": "aol.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mail.aol.com",
+  "signIn": "https://login.aol.com/",
+  "category": "mail",
+  "aliases": ["aol"],
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "Which emails haven't I answered?",
+    "What did I get from my bank this week?",
+    "What's on my calendar this week?"
+  ]
+}

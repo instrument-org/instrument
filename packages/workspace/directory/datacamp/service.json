@@ -1,0 +1,19 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "datacamp",
+  "name": "DataCamp",
+  "tagline": "Courses, progress, and XP.",
+  "benefit": "check your courses and progress",
+  "description": "DataCamp teaches data science, AI and programming through courses, tracks and projects. A signed-in learner has courses in progress, completed courses, tracks and projects, XP and streaks, and certifications. Reached on the web: the user signs in to datacamp.com in Instrument's browser.",
+  "domain": "datacamp.com",
+  "home": "https://app.datacamp.com",
+  "signIn": "https://www.datacamp.com/users/sign_in",
+  "category": "life",
+  "examples": [
+    "Which courses am I in the middle of?",
+    "Which tracks have I finished?",
+    "How much XP did I earn this week?"
+  ]
+}

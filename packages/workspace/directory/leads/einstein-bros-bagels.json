@@ -1,0 +1,15 @@
+{
+  "lead": "Einstein Bros Bagels",
+  "domain": "einsteinbros.com",
+  "verdict": "added",
+  "slug": "einstein-bros-bagels",
+  "appStoreId": "1405128897",
+  "webSignIn": "https://orders.einsteinbros.com/myaccount?action=login",
+  "webCanDo": "Order online for pickup or delivery and use Einstein Bros. Rewards.",
+  "evidence": [
+    "https://www.einsteinbros.com/",
+    "https://www.einsteinbros.com/rewards/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

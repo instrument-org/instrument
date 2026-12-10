@@ -1,0 +1,16 @@
+{
+  "slug": "smartthings",
+  "name": "SmartThings",
+  "tagline": "Smart home devices and routines.",
+  "benefit": "check your devices and routines",
+  "description": "Samsung SmartThings has your connected devices, their status, your rooms, and your routines.",
+  "domain": "smartthings.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.smartthings.com/",
+  "category": "home",
+  "aliases": ["samsung smartthings"],
+  "tier": "listed",
+  "rank": 35,
+  "examples": ["Which lights are on right now?", "Is the front door locked?"]
+}

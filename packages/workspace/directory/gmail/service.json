@@ -1,0 +1,53 @@
+{
+  "slug": "gmail",
+  "name": "Gmail",
+  "tagline": "Mail, threads, labels, and drafts.",
+  "benefit": "search your mail and draft replies",
+  "examples": [
+    "What emails need a reply from me today?",
+    "Summarize my unread email",
+    "What did I miss in my inbox this week?"
+  ],
+  "description": "Google's email. Reached through the Gmail API after you sign in with Google once Instrument's Google client clears review; until then through Mail on this Mac when the account is added there, or the web app.",
+  "apiGuide": {
+    "endpoints": "- `GET /users/me/profile`: the signed-in address (`emailAddress`), with message and thread totals.\n- `GET /users/me/messages` with `--param 'q=...'`: a search in Gmail's own syntax (`is:unread in:inbox`, `from:ana@example.com`, `subject:invoice`, `newer_than:2d`, `after:2026/10/01 before:2026/10/08`, `has:attachment`, `label:work`, `category:primary`, `-in:chats`). It answers IDs only (`messages: [{id, threadId}]`, `resultSizeEstimate`); `maxResults` is 100 by default, 500 at most.\n- `GET '/users/me/messages/{id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date'`: headers, `snippet` and `labelIds` (`UNREAD`, `INBOX`, `IMPORTANT`, `STARRED`) without the body: the cheap way through a list.\n- `GET /users/me/messages/{id}` (`format=full`, the default): `payload` is the MIME tree. The text is in `payload.body.data` for a one-part message, otherwise in `payload.parts[]`, nested under `multipart/alternative` or `multipart/mixed`; take the `text/plain` part, `text/html` when there is none. `body.data` is base64url: decode it with `Buffer.from(data, 'base64url')` in node.\n- `GET /users/me/messages/{messageId}/attachments/{id}`: an attachment a part names by `body.attachmentId`, as base64url `data`.\n- `GET /users/me/threads` with `q`, and `GET /users/me/threads/{id}` (`format=metadata` or `full`): a conversation's messages, oldest first. Who still owes a reply is read from the last message's `From`.\n- `GET /users/me/labels`: label names and IDs (`INBOX`, `SENT`, `DRAFT`, `SPAM`, `TRASH`, `CATEGORY_PERSONAL`, and the user's own as `Label_...`).\n- `POST /users/me/drafts`: a draft, body `{\"message\": {\"raw\": \"<base64url>\"}}`. `raw` is an RFC 2822 message: `To:`, `Subject:`, `Content-Type: text/plain; charset=UTF-8`, a blank line, the text, with CRLF line ends; make it with `Buffer.from(mime).toString('base64url')` in node. A reply adds `\"threadId\"` beside `raw`, and `In-Reply-To:` and `References:` headers carrying the original's `Message-ID` header, with `Subject: Re: ...`.\n- `GET /users/me/drafts`, `GET /users/me/drafts/{id}`, and `PUT /users/me/drafts/{id}` with the same body as a new draft to replace it.\n- `POST /users/me/drafts/send` with `{\"id\": \"<draft id>\"}` sends a draft; `POST /users/me/messages/send` with `{\"raw\": ...}` sends at once.",
+    "conventions": "- Query options go in `--param`: `--param 'q=...'`, `--param 'maxResults=25'`. A parameter repeated in one request (`metadataHeaders`, `ranges`) goes in the path's own query string instead, the whole path quoted, since `--param` keeps one value per name.\n- Ask for only the fields you need with `--param 'fields=...'` (`fields=nextPageToken,files(id,name)`, slashes for nesting: `fields=sheets/properties/title`); full objects are large.\n- A list answers `nextPageToken` when there is more: repeat the request with `--param 'pageToken=<token>'` and the same other parameters; stop when it is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Errors answer `{\"error\": {\"code\", \"message\", \"status\"}}`. 403 `PERMISSION_DENIED` with `insufficientPermissions` or `ACCESS_TOKEN_SCOPE_INSUFFICIENT` means the sign-in did not ask for that, and signing in again does not change it; any other 403 means the account cannot reach that item. 429 `RESOURCE_EXHAUSTED`, or 403 `rateLimitExceeded` or `userRateLimitExceeded`, means slow down: wait a few seconds and retry once. 404 is also what an item the account cannot see answers.\n- Times are RFC 3339 (`2026-10-28T09:00:00-05:00`, or `Z` for UTC).\n- `me` in a path is the signed-in account.\n- The sign-in reads mail and writes drafts. Marking read, archiving, labeling, and deleting answer 403 here and are done on the site: open https://mail.google.com in a tab and do them there, asking the user to sign in if it loads signed out.\n- Sending is the user's word, not yours: write a draft, show it, and send only when they asked to send.",
+    "test": "/users/me/profile"
+  },
+  "domain": "gmail.com",
+  "home": "https://mail.google.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Google sign-in",
+      "note": "Needs Instrument's own sign-in client, which is in review with the vendor; until then Mail on this Mac reads a Gmail account added there, or the user signs in on the web."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Gmail API",
+      "endpoint": "https://gmail.googleapis.com/gmail/v1",
+      "auth": "oauth-client",
+      "tokenExchange": "api",
+      "scope": "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
+      "authorizationParams": {
+        "access_type": "offline",
+        "prompt": "consent"
+      },
+      "authorizationEndpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+      "approval": {
+        "why": "Instrument's Google client is not verified by Google yet"
+      }
+    }
+  ],
+  "category": "mail",
+  "aliases": ["google mail"],
+  "family": "google",
+  "tier": "featured",
+  "rank": 2,
+  "signIn": "https://accounts.google.com/ServiceLogin?service=mail&continue=https://mail.google.com/mail/",
+  "addAccount": "https://accounts.google.com/AddSession?service=mail&continue=https://mail.google.com/mail/",
+  "accountHome": "https://mail.google.com/mail/?authuser={account}",
+  "accountHomeTakes": "email"
+}

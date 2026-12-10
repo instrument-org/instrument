@@ -1,0 +1,12 @@
+{
+  "lead": "Synthesia",
+  "domain": "synthesia.io",
+  "verdict": "added",
+  "slug": "synthesia",
+  "webSignIn": "https://app.synthesia.io/#/login",
+  "webCanDo": "Videos and media library, avatars, credits and plan; free Basic plan on the individual tab.",
+  "evidence": ["https://www.synthesia.io/pricing"],
+  "evidenceKind": "fetched",
+  "note": "Business-leaning (training videos); kept because the free Basic plan is sold to individuals. Weakest of the adds on 'people use it at home'.",
+  "date": "2026-12-05"
+}

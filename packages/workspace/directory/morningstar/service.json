@@ -1,0 +1,20 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "morningstar",
+  "name": "Morningstar Investor",
+  "tagline": "Portfolios, watchlists, and X-Ray.",
+  "benefit": "check your portfolios and watchlists",
+  "description": "Morningstar Investor is Morningstar's investment research site. A signed-in person has portfolios from linked brokerage accounts or holdings they entered, Portfolio X-Ray of what they own, and watchlists. Reached on the web: the user signs in to morningstar.com in Instrument's browser.",
+  "domain": "morningstar.com",
+  "home": "https://www.morningstar.com",
+  "signIn": "https://www.morningstar.com/sign-in",
+  "category": "money",
+  "aliases": ["morningstar"],
+  "examples": [
+    "What's my portfolio worth?",
+    "How is my portfolio split across sectors?",
+    "What's on my watchlist?"
+  ]
+}

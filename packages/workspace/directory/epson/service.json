@@ -1,0 +1,19 @@
+{
+  "slug": "epson",
+  "name": "Epson",
+  "tagline": "Orders, printers, and service plans.",
+  "benefit": "track ink orders and check your registered printers",
+  "description": "Epson's online store and Epson account: orders and order tracking, registered printers and other products, and extended service plans. Reached on the web: the user signs in to epson.com in Instrument's browser.",
+  "domain": "epson.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://epson.com",
+  "signIn": "https://epson.com/my-account/home",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "Where is my ink order?",
+    "Which Epson printers are registered to me?",
+    "When does my service plan end?"
+  ]
+}

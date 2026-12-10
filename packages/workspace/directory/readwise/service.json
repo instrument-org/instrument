@@ -1,0 +1,33 @@
+{
+  "slug": "readwise",
+  "name": "Readwise",
+  "tagline": "Highlights and saved reading.",
+  "benefit": "search your highlights and saved articles",
+  "description": "Search and edit your highlights, and save, tag and read Reader documents.",
+  "domain": "readwise.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Readwise MCP server",
+      "endpoint": "https://mcp2.readwise.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "notes",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What did I highlight this week?",
+    "Which books have I highlighted most?",
+    "What’s unread in Reader?"
+  ],
+  "home": "https://readwise.io/dashboard",
+  "docsUrl": "https://docs.readwise.io/tools/mcp"
+}

@@ -1,0 +1,29 @@
+{
+  "slug": "whimsical",
+  "name": "Whimsical",
+  "tagline": "Flowcharts, mind maps, and wireframes.",
+  "benefit": "create flowcharts and mind maps",
+  "description": "Flowcharts, mind maps, and wireframes.",
+  "domain": "whimsical.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Whimsical MCP server",
+      "endpoint": "https://mcp.whimsical.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.whimsical.desktop"],
+  "category": "design",
+  "tier": "listed",
+  "registryName": "com.whimsical/mcp",
+  "home": "https://whimsical.com",
+  "rank": 183
+}

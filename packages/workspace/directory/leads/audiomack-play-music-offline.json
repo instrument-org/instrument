@@ -1,0 +1,15 @@
+{
+  "lead": "Audiomack - Play Music Offline",
+  "domain": "audiomack.com",
+  "verdict": "added",
+  "slug": "audiomack",
+  "appStoreId": "921765888",
+  "webSignIn": "https://audiomack.com/login",
+  "webCanDo": "My Library: likes, playlists, uploads, recently played and feed; Audiomack+ subscription.",
+  "evidence": [
+    "https://audiomack.com/login",
+    "https://audiomack.com/my-library"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

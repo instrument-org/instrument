@@ -1,0 +1,20 @@
+{
+  "slug": "fubo",
+  "name": "Fubo",
+  "tagline": "Live TV, recordings, and subscription.",
+  "benefit": "check your recordings and channel lineup",
+  "description": "A live TV streaming service with sports and channels. A signed-in person has a channel lineup, cloud DVR recordings, a watchlist, and subscription and billing details. Reached on the web: the user signs in to fubo.tv in Instrument's browser.",
+  "domain": "fubo.tv",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.fubo.tv",
+  "category": "entertainment",
+  "aliases": ["fubo", "fubotv"],
+  "tier": "listed",
+  "rank": 26,
+  "examples": [
+    "What have I recorded?",
+    "What's on my watchlist?",
+    "When does my subscription renew?"
+  ]
+}

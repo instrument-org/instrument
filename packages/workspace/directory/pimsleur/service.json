@@ -1,0 +1,19 @@
+{
+  "slug": "pimsleur",
+  "name": "Pimsleur",
+  "tagline": "Lessons, courses, and progress.",
+  "benefit": "continue your language lessons",
+  "description": "Pimsleur's language courses: a signed-in person plays their audio lessons in the browser, tracks progress through each course, and manages their subscription. Reached on the web: the user signs in to pimsleur.com in Instrument's browser.",
+  "domain": "pimsleur.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://learn.pimsleur.com",
+  "signIn": "https://learn.pimsleur.com/",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which lesson am I on?",
+    "How far am I through my course?",
+    "When does my subscription renew?"
+  ]
+}

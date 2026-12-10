@@ -1,0 +1,19 @@
+{
+  "slug": "kling-ai",
+  "name": "Kling AI",
+  "tagline": "AI video and image generation.",
+  "benefit": "find videos and images you’ve generated",
+  "description": "Kling AI’s web studio has the videos and images you’ve generated in your account.",
+  "domain": "kling.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://kling.ai/app/",
+  "category": "design",
+  "aliases": ["kling"],
+  "tier": "listed",
+  "rank": 36,
+  "examples": [
+    "Which clips did I generate this week?",
+    "Find the most recent video I made."
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "Epoch Times: Live & Breaking",
+  "domain": "theepochtimes.com",
+  "verdict": "excluded:little-signed-in-use",
+  "appStoreId": "670443321",
+  "webSignIn": null,
+  "webCanDo": "Subscriber news site.",
+  "evidence": [
+    "https://en.wikipedia.org/wiki/The_Epoch_Times",
+    "https://www.npr.org/2024/06/13/nx-s1-5005297/epoch-times-turmoil-money-laundering"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Affiliated with the Falun Gong movement and described as a pro-Trump outlet; both the religious and partisan exclusions apply. | 2026-12-05 ruling: no signed-in state useful to an agent",
+  "date": "2026-12-05"
+}

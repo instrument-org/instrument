@@ -1,0 +1,17 @@
+{
+  "lead": "Resident Portal Mobile",
+  "domain": "residentportal.com",
+  "verdict": "added",
+  "slug": "residentportal",
+  "appStoreId": "443831139",
+  "webSignIn": "https://residentportal.com/rp-app/",
+  "webCanDo": "Feature list: \"Online rent payments and work order submission\", \"24/7 resident access to documents\" (operatingSystem: Web) on maker Entrata's own product page",
+  "evidence": [
+    "https://info.residentportal.com/",
+    "https://www.entrata.com/products/residentportal",
+    "https://residentportal.com/rp-app/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Lead domain entrata.com; the resident product is residentportal.com. Each property also has its own subdomain; features vary by property.",
+  "date": "2026-12-05"
+}

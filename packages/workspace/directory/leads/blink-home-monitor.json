@@ -1,0 +1,17 @@
+{
+  "lead": "Blink Home Monitor",
+  "domain": "blinkforhome.com",
+  "verdict": "held:mac-app-only",
+  "appStoreId": "1013961111",
+  "webSignIn": "https://blink.com/users/sign_in",
+  "webCanDo": "A blinkforhome.com sign-in exists (Blink help says passkeys sign in to the app or blinkforhome.com) but no help page shows camera clips or live view on the web; it appears to be account/plan management.",
+  "evidence": [
+    "https://support.blinkforhome.com/en_US/account-and-login/how-to-set-up-manage-passkeys-for-your-blink-account",
+    "https://blink.com/users/sign_in",
+    "https://apps.apple.com/us/app/id1013961111",
+    "https://blinkforhome.com/s/Blink-EUDA-3P-Onboarding-Developer-Document-New.pdf"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The iPhone app runs on Apple silicon Macs (App Store lists Mac, macOS 14+, M1). The site footer links a 'Data Portability' developer document (EU Data Act third-party onboarding), which may be a data-access route, at least in the EU. The sign-in page's post-reset text offers 'Proceed to Ring.com', hinting at a tie to Ring accounts; ring row exists in the seed.",
+  "date": "2026-12-05"
+}

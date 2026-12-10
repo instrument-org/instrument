@@ -1,0 +1,18 @@
+{
+  "lead": "Plaud",
+  "domain": "plaud.ai",
+  "verdict": "added",
+  "slug": "plaud",
+  "appStoreId": "6450364080",
+  "webSignIn": "https://web.plaud.ai",
+  "webCanDo": "Through Plaud's MCP server: the list of recordings, each one's transcript with speakers and timestamps, and its AI notes. Read only. web.plaud.ai is the web app its sign-in opens.",
+  "evidence": [
+    "https://docs.plaud.ai/plaud-mcp-cli/mcp",
+    "https://claude.com/marketplace/connectors/plaud",
+    "https://mcp.plaud.ai/.well-known/oauth-authorization-server",
+    "https://web.plaud.ai"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Overturns held:needs-evidence (2026-12-05), which waited on proof that recordings are reachable: Plaud's own MCP server serves them. MCP probed at https://mcp.plaud.ai/mcp: 401, metadata read, dynamic registration answered 201 with Instrument's loopback redirect, the authorization page redirected to web.plaud.ai/platform/oauth; script:try-directory-sign-ins accepted. Productivity #30; App Store 24,781 ratings.",
+  "date": "2026-12-09"
+}

@@ -1,0 +1,19 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "sap-concur",
+  "name": "SAP Concur",
+  "tagline": "Expense reports, receipts, and trips.",
+  "benefit": "check your expense reports and receipts",
+  "description": "SAP Concur is the expense and travel service many employers use. A signed-in employee has their expense reports and their status, receipts, company card charges, and trips booked through Concur Travel. Reached on the web: the user signs in to concursolutions.com in Instrument's browser.",
+  "domain": "concursolutions.com",
+  "home": "https://www.concursolutions.com",
+  "category": "money",
+  "aliases": ["concur"],
+  "examples": [
+    "Which expense reports are still waiting for approval?",
+    "Which card charges still need a receipt?",
+    "When is my next business trip?"
+  ]
+}

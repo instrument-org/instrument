@@ -1,0 +1,16 @@
+{
+  "lead": "WeightWatchers Program",
+  "domain": "weightwatchers.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "331308914",
+  "webSignIn": "https://auth.weightwatchers.com/v2/login/",
+  "webCanDo": "Starting April 30, 2024, program living features which include tracking Connect and MyDay will be removed from the website and only be available on the WW app. (US article: web keeps recipes, workshop finder, support, invite a friend, account settings.)",
+  "evidence": [
+    "https://www.weightwatchers.com/uk/help-hub-faqs/technical-help",
+    "https://auth.weightwatchers.com/v2/login/",
+    "https://foundations.weightwatchers.ca/help/article/616edae1440ae00019b22ce8-en_CA/can-i-follow-the-program-from-a-desktop-device"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Web tracking (cmx.weightwatchers.com/nui/my-day) is described only by unofficial guides; official help covers web login. Coordinator curl check of sign-in URL: cmx.weightwatchers.com redirects to this login, 200. Recheck: web-account-settings-only: food tracking and My Day were removed from the website in 2024; 200, 'Sign-in' username/password form (cmx.weightwatchers.com redirects here).",
+  "date": "2026-12-05"
+}

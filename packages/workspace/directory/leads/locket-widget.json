@@ -1,0 +1,15 @@
+{
+  "lead": "Locket Widget",
+  "domain": "locket.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1600525061",
+  "webSignIn": null,
+  "webCanDo": "None: help center lists only iOS and Android downloads.",
+  "evidence": [
+    "https://help.locket.com/en/collections/19130510-account",
+    "https://help.locket.com/en/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Partly a teen product (has a Parent Center). App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

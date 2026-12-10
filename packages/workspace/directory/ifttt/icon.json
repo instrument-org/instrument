@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/ifttt/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 0.281,
+      "light": 1,
+      "solidity": 0.642,
+      "width": 1,
+      "x": 0,
+      "y": 0.359
+    },
+    "digest": "e5b0535d71eb307dc1279fe5c1b6ad176d1d8382e740d6b39e1e73686a1a0957",
+    "ink": {
+      "height": 0.281,
+      "light": 0,
+      "solidity": 0.642,
+      "width": 1,
+      "x": 0,
+      "y": 0.359
+    }
+  }
+}

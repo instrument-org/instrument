@@ -1,0 +1,19 @@
+{
+  "slug": "hevy",
+  "name": "Hevy",
+  "tagline": "Workouts, routines, and progress.",
+  "benefit": "review workouts and plan routines",
+  "description": "Hevy's workout tracker: a signed-in person has their logged workouts, routines, exercise progress, and friends' workouts on the web. Reached on the web: the user signs in to hevy.com in Instrument's browser.",
+  "domain": "hevy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://hevy.com",
+  "signIn": "https://hevy.com/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What did I lift last workout?",
+    "How has my bench press progressed?",
+    "Which routines have I saved?"
+  ]
+}

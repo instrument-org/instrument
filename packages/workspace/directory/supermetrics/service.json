@@ -1,0 +1,33 @@
+{
+  "slug": "supermetrics",
+  "name": "Supermetrics",
+  "tagline": "Marketing data from every ad platform at once.",
+  "benefit": "compare ad spend across platforms",
+  "description": "Supermetrics collects marketing data from the ad and analytics platforms a team runs on; its MCP server queries that collection rather than each platform in turn.",
+  "domain": "supermetrics.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Supermetrics MCP server",
+      "endpoint": "https://mcp.supermetrics.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://team.supermetrics.com",
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "com.supermetrics/supermetrics",
+  "examples": [
+    "Which ad campaign did best last month?",
+    "How much did we spend on ads this week?",
+    "Which channel brought the most traffic?"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "amc-theatres",
+  "name": "AMC Theatres",
+  "tagline": "Tickets, A-List, and AMC Stubs.",
+  "benefit": "find showtimes and look up your tickets",
+  "description": "AMC's movie theater chain site and account: tickets, showtimes, the AMC Stubs rewards program, and A-List membership. Reached on the web: the user signs in to amctheatres.com in Instrument's browser.",
+  "domain": "amctheatres.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.amctheatres.com",
+  "category": "entertainment",
+  "aliases": ["amc", "amc stubs"],
+  "tier": "listed",
+  "rank": 56,
+  "examples": [
+    "What tickets do I have coming up?",
+    "How many Stubs points do I have?",
+    "What movies have I seen lately?"
+  ]
+}

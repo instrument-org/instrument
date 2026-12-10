@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://corp-backend.brevo.com/wp-content/uploads/2025/07/Brevo_logo.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "014f76609db66b93cf8b7f311f94193954f4b804a4948eeffa7606624e92bb0f",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.795,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

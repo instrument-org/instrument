@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "zoom.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "085146b2624d44f5d274a2232a5afaa5bd82d075bd7e6dec4c558880c10b222f",
+    "ink": {
+      "height": 1,
+      "light": 0.301,
+      "solidity": 0.847,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

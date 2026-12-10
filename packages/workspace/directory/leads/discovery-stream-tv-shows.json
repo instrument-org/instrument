@@ -1,0 +1,12 @@
+{
+  "lead": "discovery+ | Stream TV Shows",
+  "domain": "discoveryplus.com",
+  "verdict": "added",
+  "slug": "discovery-plus",
+  "appStoreId": "1498327873",
+  "webSignIn": "https://auth.discoveryplus.com/login?flow=login",
+  "webCanDo": "Stream discovery+ shows on a computer, plan and account.",
+  "evidence": ["https://www.discoveryplus.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/hubspot/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "f16e45769f4b396a5d07e41faedaf31611bca15e86589bda460a21a03657a2c2",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.316,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0
+    }
+  }
+}

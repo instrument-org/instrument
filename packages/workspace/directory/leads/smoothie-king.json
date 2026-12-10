@@ -1,0 +1,17 @@
+{
+  "lead": "Smoothie King",
+  "domain": "smoothieking.com",
+  "verdict": "added",
+  "slug": "smoothie-king",
+  "appStoreId": "448122894",
+  "webSignIn": "https://order.smoothieking.com/account/signup",
+  "webCanDo": "Scan your app in store or order ahead to earn points on every single purchase (but the FAQ says: the Smoothie King app is required to create a Healthy Rewards account)",
+  "evidence": [
+    "https://order.smoothieking.com/account/signup",
+    "https://www.smoothieking.com/healthy-rewards",
+    "https://www.smoothieking.com/healthy-rewards/healthy-rewards-faqs"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

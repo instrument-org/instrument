@@ -1,0 +1,20 @@
+{
+  "slug": "walt-disney-world",
+  "name": "Walt Disney World",
+  "tagline": "Tickets, reservations, and plans.",
+  "benefit": "check park tickets and dining reservations",
+  "description": "Walt Disney World Resort's official site and its MyDisney account. A signed-in person has their park tickets, dining and resort reservations, and plans. Reached on the web: the user signs in to disneyworld.disney.go.com in Instrument's browser.",
+  "domain": "disneyworld.disney.go.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://disneyworld.disney.go.com",
+  "category": "travel",
+  "aliases": ["disney world", "wdw", "my disney experience"],
+  "tier": "listed",
+  "rank": 49,
+  "examples": [
+    "What tickets do I have coming up?",
+    "What reservations do I have coming up?",
+    "When is my next trip?"
+  ]
+}

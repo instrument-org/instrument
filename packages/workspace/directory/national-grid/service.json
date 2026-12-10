@@ -1,0 +1,20 @@
+{
+  "slug": "national-grid",
+  "name": "National Grid",
+  "tagline": "Bills, usage, and account.",
+  "benefit": "check your bill and energy use",
+  "description": "Electric and gas utility across New York and Massachusetts: bills, payment history, and usage. Reached on the web: the user signs in to nationalgridus.com in Instrument's browser.",
+  "domain": "nationalgridus.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.nationalgridus.com",
+  "signIn": "https://myaccount.nationalgrid.com/login",
+  "category": "home",
+  "tier": "listed",
+  "rank": 46,
+  "examples": [
+    "When is my bill due?",
+    "How much was last month's bill?",
+    "How much energy have I used lately?"
+  ]
+}

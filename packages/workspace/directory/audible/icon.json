@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/audible/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "eeb32097e8c46a17d49c90fd400c1f7d58311b749275e1e6339a4b546df95115",
+    "ink": {
+      "height": 0.625,
+      "light": 1,
+      "solidity": 0.334,
+      "width": 1,
+      "x": 0,
+      "y": 0.188
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "slug": "greenhouse",
+  "name": "Greenhouse",
+  "tagline": "Open roles, candidates, and interview scorecards.",
+  "benefit": "review candidates for your open roles",
+  "description": "Greenhouse's MCP server reaches the applicant tracking system: which roles are open, who is in them, and what the interviewers wrote down.",
+  "domain": "greenhouse.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Greenhouse MCP server",
+      "endpoint": "https://mcp.greenhouse.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.greenhouse.io",
+  "category": "sales",
+  "tier": "listed",
+  "rank": 704,
+  "examples": [
+    "Which roles are open right now?",
+    "Who applied this week?",
+    "Which candidates are waiting on feedback?"
+  ]
+}

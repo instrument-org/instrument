@@ -1,0 +1,15 @@
+{
+  "lead": "Da Fit",
+  "domain": "moyoung.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1316004998",
+  "webSignIn": null,
+  "webCanDo": "No web account; Da Fit is the companion app for budget smartwatches, syncing to Apple Health.",
+  "evidence": [
+    "https://www.moyoung.com/",
+    "https://apps.apple.com/us/app/id1316004998"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Apple Health sync is the only route out of the app.",
+  "date": "2026-12-05"
+}

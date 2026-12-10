@@ -1,0 +1,15 @@
+{
+  "lead": "Tally",
+  "domain": "tally.so",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://tally.so/help/claude-connector",
+    "https://tally.so/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS api.tally.so/mcp; DCR loopback 201. Free on every plan. No iPhone app.",
+  "date": "2026-12-09",
+  "slug": "tally"
+}

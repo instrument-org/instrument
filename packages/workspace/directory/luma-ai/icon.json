@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/luma/color.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "MIT",
+  "look": {
+    "digest": "5881d578322fe748152cccdafaadd4a2360f88cc4573a30c8a3225c33c752970",
+    "ink": {
+      "height": 1,
+      "light": 0.743,
+      "solidity": 0.513,
+      "width": 0.875,
+      "x": 0.078,
+      "y": 0
+    }
+  }
+}

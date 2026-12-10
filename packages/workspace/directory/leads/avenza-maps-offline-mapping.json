@@ -1,0 +1,15 @@
+{
+  "lead": "Avenza Maps: Offline Mapping",
+  "domain": "avenza.com",
+  "verdict": "held:web-is-map-store-only",
+  "appStoreId": "388424049",
+  "webSignIn": "https://store.avenza.com/account/login",
+  "webCanDo": "The Avenza Map Store's customer account (orders of maps) and a subscription manager; the maps themselves, placemarks and tracks live in the app.",
+  "evidence": [
+    "https://www.avenza.com/my-account-2/",
+    "https://store.avenza.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Avenza is merging into Blue Marble Geographics and avenza.com is being retired. A store-orders row is possible but thin; store.avenza.com blocked curl (Cloudflare).",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "SharkClean",
+  "domain": "sharkclean.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1271409097",
+  "webSignIn": null,
+  "webCanDo": "None found: a robot-vacuum control app; sharkclean.com is the store and blocked fetches.",
+  "evidence": ["https://apps.apple.com/us/app/id1271409097"],
+  "evidenceKind": "indirect",
+  "note": "sharkclean.com returned 403. App Store compatibility lists iPhone and Apple Vision only, no Mac.",
+  "date": "2026-12-05"
+}

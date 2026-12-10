@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/fal/color.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "MIT",
+  "look": {
+    "digest": "a0b409fbabaa82bc938575b5ffeee50bbb4b06a50e269e8898644b976dfdb66a",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.401,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

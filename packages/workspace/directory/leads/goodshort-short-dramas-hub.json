@@ -1,0 +1,13 @@
+{
+  "lead": "GoodShort - Short Dramas Hub",
+  "domain": "goodshort.com",
+  "verdict": "added",
+  "slug": "goodshort",
+  "appStoreId": "6448176203",
+  "webSignIn": "https://www.goodshort.com/",
+  "webCanDo": "Followed dramas (library), coin top-up and subscription management on the web.",
+  "evidence": ["https://www.goodshort.com/"],
+  "evidenceKind": "fetched",
+  "note": "Web top-up is advertised at 10% more value than the app, which suggests real web use; web playback of full episodes not confirmed. Least sure of the adds.",
+  "date": "2026-12-05"
+}

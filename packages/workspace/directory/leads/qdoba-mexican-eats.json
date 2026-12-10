@@ -1,0 +1,17 @@
+{
+  "lead": "QDOBA Mexican Eats",
+  "domain": "order.qdoba.com",
+  "verdict": "added",
+  "slug": "qdoba",
+  "appStoreId": "1172435208",
+  "webSignIn": "https://order.qdoba.com/account/signup",
+  "webCanDo": "\"Redeeming online? Make sure you sign-in online before placing your order, add items to your basket and hit 'Apply Reward' at checkout\" (live 403; archive.org copy of 2026-11-16)",
+  "evidence": [
+    "https://www.qdoba.com/terms-of-use",
+    "https://order.qdoba.com/account/signup",
+    "https://www.qdoba.com/rewards"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Resolved in merge from search snippets of the brand pages (site returns 403 to fetches). Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment' challenge).",
+  "date": "2026-12-05"
+}

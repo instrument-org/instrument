@@ -1,0 +1,19 @@
+{
+  "slug": "kraken",
+  "name": "Kraken",
+  "tagline": "Balances, trades, and transfers.",
+  "benefit": "check your balances and recent trades",
+  "description": "Kraken's crypto and stock exchange: a signed-in person has their balances, buys and sells, recurring buys, staking and earn, and deposits and withdrawals. Reached on the web: the user signs in to kraken.com in Instrument's browser.",
+  "domain": "kraken.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.kraken.com",
+  "signIn": "https://id.kraken.com/sign-in",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What's my portfolio worth?",
+    "What did I buy this month?",
+    "Which recurring buys do I have?"
+  ]
+}

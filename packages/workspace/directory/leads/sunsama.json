@@ -1,0 +1,11 @@
+{
+  "lead": "Sunsama",
+  "domain": "sunsama.com",
+  "verdict": "held:no-vendor-page",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: hosted MCP.",
+  "evidence": ["https://reassign.ai/resources/day-planners-with-an-mcp-server"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No count.",
+  "date": "2026-12-09"
+}

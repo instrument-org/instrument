@@ -1,0 +1,20 @@
+{
+  "slug": "gasbuddy",
+  "name": "GasBuddy",
+  "tagline": "Savings, favorites, and price alerts.",
+  "benefit": "check prices at your favorite stations",
+  "description": "GasBuddy is a fuel price tracker and savings program. A signed-in person has favorite stations, price alerts, and savings and rewards. Reached on the web: the user signs in to gasbuddy.com in Instrument's browser.",
+  "domain": "gasbuddy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.gasbuddy.com",
+  "category": "cars",
+  "aliases": ["gas buddy"],
+  "tier": "listed",
+  "rank": 22,
+  "examples": [
+    "Which stations have I favorited?",
+    "What price alerts do I have?",
+    "How much have I saved?"
+  ]
+}

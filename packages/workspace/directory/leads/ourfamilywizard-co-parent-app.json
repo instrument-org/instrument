@@ -1,0 +1,12 @@
+{
+  "lead": "OurFamilyWizard Co-Parent App",
+  "domain": "ourfamilywizard.com",
+  "verdict": "added",
+  "slug": "ourfamilywizard",
+  "appStoreId": "497405393",
+  "webSignIn": "https://ofw.ourfamilywizard.com/ofw/login.form",
+  "webCanDo": "Co-parents message, keep a shared parenting calendar with trade requests, and log and settle shared expenses.",
+  "evidence": ["https://www.ourfamilywizard.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

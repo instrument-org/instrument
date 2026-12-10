@@ -1,0 +1,30 @@
+{
+  "slug": "capacities",
+  "name": "Capacities",
+  "tagline": "Notes organized as objects.",
+  "benefit": "search your notes and add to your daily note",
+  "description": "Search, read, create and edit notes and tasks, and save to your daily note.",
+  "domain": "capacities.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs Capacities Pro."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Capacities MCP server",
+      "endpoint": "https://api.capacities.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["io.capacities.app"],
+  "category": "notes",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["What did I write in my daily notes this week?"],
+  "home": "https://app.capacities.io",
+  "docsUrl": "https://docs.capacities.io/developer/model-context-protocol"
+}

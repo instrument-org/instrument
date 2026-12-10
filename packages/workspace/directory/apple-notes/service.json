@@ -1,0 +1,26 @@
+{
+  "slug": "apple-notes",
+  "name": "Apple Notes",
+  "tagline": "Notes and folders on this Mac and iCloud.",
+  "benefit": "search, read and add to your notes",
+  "examples": [
+    "What did I write down this week?",
+    "Summarize my most recent note"
+  ],
+  "description": "The Mac's own Notes app, with the notes synced to this Mac, iCloud's included. macOS asks once before Instrument controls Notes.",
+  "domain": "apple.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mac-app",
+      "name": "Notes",
+      "bundleId": "com.apple.Notes",
+      "limits": "It lists, searches, reads, creates, adds to, moves, and deletes notes. It can't open or change a locked one, or add to one that has attachments."
+    }
+  ],
+  "macBundleIds": ["com.apple.Notes"],
+  "category": "notes",
+  "family": "apple",
+  "tier": "featured",
+  "rank": 20
+}

@@ -1,0 +1,18 @@
+{
+  "lead": "Angel: Stream TV & Movies",
+  "domain": "angel.com",
+  "verdict": "added",
+  "slug": "angel",
+  "appStoreId": "1473663873",
+  "webSignIn": "https://auth.angel.com/u/login",
+  "webCanDo": "On the Angel Studios website select the show; if you qualify for early access and are logged in, you see early access episodes in the livestreams tab.",
+  "evidence": [
+    "https://support.angel.com/hc/en-us/articles/41071565334807-How-Do-I-Purchase-a-Guild-Membership",
+    "https://www.angel.com/account/guild-membership",
+    "https://auth.angel.com/u/login",
+    "https://support.angel.com/hc/en-us/articles/11100906489495-How-do-I-watch-Livestreams-and-Early-Access-Web-Browser"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Angel Studios makes faith-oriented family titles, but it is a streaming service, not a religious organization.",
+  "date": "2026-12-05"
+}

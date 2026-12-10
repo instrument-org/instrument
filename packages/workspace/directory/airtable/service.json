@@ -1,0 +1,30 @@
+{
+  "slug": "airtable",
+  "name": "Airtable",
+  "tagline": "Bases, tables, and records.",
+  "benefit": "find and edit records in your tables",
+  "examples": ["What does each of my bases keep track of?"],
+  "description": "You can ask questions, create and update records, and analyze your data—all through conversation.",
+  "domain": "airtable.com",
+  "home": "https://airtable.com/workspaces",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Airtable MCP server",
+      "endpoint": "https://mcp.airtable.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.FormaGrid.Airtable"],
+  "category": "data",
+  "tier": "featured",
+  "rank": 16,
+  "registryName": "com.airtable/mcp"
+}

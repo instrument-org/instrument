@@ -1,0 +1,52 @@
+{
+  "slug": "google-docs",
+  "name": "Google Docs",
+  "tagline": "Documents, comments, and edits.",
+  "benefit": "find your documents and edit their text",
+  "examples": [
+    "Summarize the doc I edited last",
+    "Which docs were shared with me this week?",
+    "Which docs did others edit this week?"
+  ],
+  "description": "Google's documents. Reached through the Google Docs API after you sign in with Google once Instrument's Google client clears review; until then the web app.",
+  "apiGuide": {
+    "endpoints": "- Finding a doc by name or date is Drive's, not this API's: through the Google Drive app (`GET /files` with `q=mimeType = 'application/vnd.google-apps.document'`) when it is set up, or from the link the user gives (`docs.google.com/document/d/<id>/edit`: the part after `/d/` is the ID). Drive's `export` is also the cheapest way to read one whole, as text.\n- `GET /documents/{id}`: `title` and `body.content`, a list of structural elements. A paragraph's text is its `paragraph.elements[].textRun.content`, its style `paragraph.paragraphStyle.namedStyleType` (`TITLE`, `HEADING_1` to `HEADING_6`, `NORMAL_TEXT`), and every element has `startIndex` and `endIndex`. Trim it with `--param 'fields=title,body/content(startIndex,endIndex,paragraph(elements/textRun/content,paragraphStyle/namedStyleType))'`.\n- A doc with tabs: `--param 'includeTabsContent=true'` answers `tabs[].documentTab.body` instead of `body`, which otherwise is the first tab alone.\n- Who changed what, and when, is not here: Drive's `modifiedTime` and `lastModifyingUser` say when and by whom.\n- `POST /documents` with `{\"title\": \"...\"}`: a new empty doc in the top of My Drive. It answers the whole document; `--param 'fields=documentId'` answers its `documentId` alone. It opens at `https://docs.google.com/document/d/<documentId>/edit`.\n- `POST /documents/{id}:batchUpdate` with `{\"requests\": [...]}`: edits, applied in order, all or none.\n- Add at the end: `{\"insertText\": {\"endOfSegmentLocation\": {}, \"text\": \"Next steps\\nShip the beta.\\n\"}}`. At a place: `{\"insertText\": {\"location\": {\"index\": 1}, \"text\": \"...\"}}`; index 1 is the start of the body, and the last place text can go is the body's last `endIndex` less 1.\n- A heading: `{\"updateParagraphStyle\": {\"range\": {\"startIndex\": 1, \"endIndex\": 12}, \"paragraphStyle\": {\"namedStyleType\": \"HEADING_1\"}, \"fields\": \"namedStyleType\"}}`. Bullets: `{\"createParagraphBullets\": {\"range\": {...}, \"bulletPreset\": \"BULLET_DISC_CIRCLE_SQUARE\"}}` (`NUMBERED_DECIMAL_ALPHA_ROMAN` for numbers).\n- `{\"replaceAllText\": {\"containsText\": {\"text\": \"old\", \"matchCase\": true}, \"replaceText\": \"new\"}}`; `{\"deleteContentRange\": {\"range\": {\"startIndex\": ..., \"endIndex\": ...}}}`.\n- Writing a new doc: one batch that inserts all the text at index 1, then styles each heading's range, worked out from where it falls in the text (index = 1 + its offset).",
+    "conventions": "- Query options go in `--param`: `--param 'fields=...'`. Ask for only the fields you need; a whole document is large.\n- Indexes count UTF-16 code units, as JavaScript's `length` does, so an emoji is 2. Every insert or delete moves the indexes after it: in one batch, insert at the end first or work from the back of the doc forward.\n- Errors answer `{\"error\": {\"code\", \"message\", \"status\"}}`. 400 `INVALID_ARGUMENT` names the request in the batch that failed, usually an index outside a paragraph. 403 means the account can view but not edit the doc; 429 `RESOURCE_EXHAUSTED` means wait a few seconds and retry once.\n- Changing a doc the user did not ask you to change is their word, not yours: ask first.",
+    "test": "/documents/195j9eDD3ccgjQRttHhJPymLJUCOUjs-jmwTrekvdjFE"
+  },
+  "domain": "docs.google.com",
+  "home": "https://docs.google.com/document/",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Google sign-in",
+      "note": "Needs Instrument's own sign-in client, which is in review with the vendor; until then the user signs in on the web."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Google Docs API",
+      "endpoint": "https://docs.googleapis.com/v1",
+      "auth": "oauth-client",
+      "tokenExchange": "api",
+      "scope": "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/documents",
+      "authorizationParams": {
+        "access_type": "offline",
+        "prompt": "consent"
+      },
+      "authorizationEndpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+      "approval": {
+        "why": "Instrument's Google client is not verified by Google yet"
+      }
+    }
+  ],
+  "category": "notes",
+  "family": "google",
+  "tier": "featured",
+  "rank": 18,
+  "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://docs.google.com/document/",
+  "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://docs.google.com/document/",
+  "accountHome": "https://docs.google.com/document/?authuser={account}",
+  "accountHomeTakes": "email"
+}

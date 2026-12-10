@@ -1,0 +1,13 @@
+{
+  "lead": "Banfield Pet Hospital",
+  "domain": "banfield.com",
+  "verdict": "added",
+  "slug": "banfield",
+  "appStoreId": "799061555",
+  "webSignIn": "https://www.banfield.com/login-registration/Sign-Up-1",
+  "webCanDo": "MyBanfield: pet care history and records, appointments, prescription refills, Optimum Wellness Plan payments.",
+  "evidence": ["https://www.banfield.com/login-registration/Sign-Up-1"],
+  "evidenceKind": "fetched",
+  "note": "Pet health, not a human health portal; flag if the health rule is meant to cover vets.",
+  "date": "2026-12-05"
+}

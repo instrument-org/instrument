@@ -1,0 +1,17 @@
+{
+  "lead": "Bumper: Car VIN Check History",
+  "domain": "bumper.com",
+  "verdict": "added",
+  "slug": "bumper",
+  "appStoreId": "1543977359",
+  "webSignIn": "https://www.bumper.com/login/",
+  "webCanDo": "Members run and reopen vehicle history reports (Recent Reports), see market values, report counts and order history on the online dashboard.",
+  "evidence": [
+    "https://www.bumper.com/",
+    "https://support.bumper.com/hc/en-us/articles/360052990133-How-do-I-log-into-my-Bumper-account",
+    "https://www.bumper.com/billing/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Login link fetched from the home page; dashboard features from the help center via search snippets.",
+  "date": "2026-12-05"
+}

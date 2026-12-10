@@ -1,0 +1,13 @@
+{
+  "lead": "Cinema 4D",
+  "domain": "help.maxon.net",
+  "verdict": "held:no-public-measure",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: local MCP built into the app, token-protected; transport and port are not stated in the help page.",
+  "evidence": [
+    "https://help.maxon.net/c4d/en-us/Content/html/What_is_an_MCP_Server.html"
+  ],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+  "date": "2026-12-09"
+}

@@ -1,0 +1,17 @@
+{
+  "lead": "Ride with GPS",
+  "domain": "ridewithgps.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": [
+    "https://ridewithgps.com/login",
+    "https://support.ridewithgps.com/hc/en-us/articles/9951381001243-Explore-Your-Route-Library",
+    "https://support.ridewithgps.com/hc/en-us/articles/4419029875739-The-Ride-with-GPS-Dashboard"
+  ],
+  "evidenceKind": "fetched",
+  "note": "ridewithgps.com/login returns 200 with a real page; route library, activities and collections from its help center (Zendesk, which blocks curl) read through search.",
+  "date": "2026-12-09",
+  "slug": "ride-with-gps",
+  "appStoreId": "893687399"
+}

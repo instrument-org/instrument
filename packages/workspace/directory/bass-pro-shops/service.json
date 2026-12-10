@@ -1,0 +1,18 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "bass-pro-shops",
+  "name": "Bass Pro Shops",
+  "tagline": "Orders, wish list, and CLUB points.",
+  "benefit": "track your orders and check your CLUB points",
+  "description": "Bass Pro Shops' outdoor gear store. A signed-in person has their order history and order status, a wish list, product subscriptions, and their CLUB points balance; the same account works on cabelas.com. Reached on the web: the user signs in to basspro.com in Instrument's browser.",
+  "domain": "basspro.com",
+  "home": "https://www.basspro.com",
+  "category": "shopping",
+  "examples": [
+    "Where is my order?",
+    "How many CLUB points do I have?",
+    "What's on my wish list?"
+  ]
+}

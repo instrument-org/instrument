@@ -1,0 +1,20 @@
+{
+  "slug": "pottery-barn",
+  "name": "Pottery Barn",
+  "tagline": "Orders, rewards, and registries.",
+  "benefit": "track your orders and check Key Rewards",
+  "description": "Pottery Barn's home furnishings store and account: orders, Key Rewards, favorites, registries, and design boards. Reached on the web: the user signs in to potterybarn.com in Instrument's browser.",
+  "domain": "potterybarn.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.potterybarn.com",
+  "signIn": "https://www.potterybarn.com/account/",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 43,
+  "examples": [
+    "Which orders arrive this week?",
+    "What's in my favorites?",
+    "What have I bought this year?"
+  ]
+}

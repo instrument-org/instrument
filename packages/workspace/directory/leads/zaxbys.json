@@ -1,0 +1,12 @@
+{
+  "lead": "Zaxbys",
+  "domain": "zaxbys.com",
+  "verdict": "held:unverified",
+  "appStoreId": "480603264",
+  "webSignIn": null,
+  "webCanDo": "Unknown: zaxbys.com refuses fetches and the App Store listing mentions no web ordering.",
+  "evidence": ["https://apps.apple.com/us/app/id480603264"],
+  "evidenceKind": "indirect",
+  "note": "Web search budget ran out before this lead. Likely has online ordering, but not shown here.",
+  "date": "2026-12-05"
+}

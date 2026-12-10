@@ -1,0 +1,35 @@
+{
+  "slug": "calendly",
+  "name": "Calendly",
+  "tagline": "Event types, scheduled events, and availability.",
+  "benefit": "check your meetings and open times",
+  "examples": [
+    "Who booked time with me this week?",
+    "Did anyone cancel on me lately?",
+    "What do I have booked tomorrow?"
+  ],
+  "description": "Event types, scheduled events, and availability.",
+  "domain": "calendly.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Calendly sign-in",
+      "note": "Signs in on Calendly's own site in Instrument's browser. Calendly's MCP sign-in takes only apps it has approved, which Instrument is not."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Calendly MCP server",
+      "endpoint": "https://mcp.calendly.com",
+      "auth": "oauth-client",
+      "approval": {
+        "why": "Calendly refuses Instrument's registration"
+      }
+    }
+  ],
+  "home": "https://calendly.com/app",
+  "category": "calendar",
+  "tier": "featured",
+  "rank": 14
+}

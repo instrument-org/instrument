@@ -1,0 +1,12 @@
+{
+  "lead": "Universal Orlando Resort",
+  "domain": "universalorlando.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "878217080",
+  "webSignIn": "https://www.universalorlando.com/account/en/us/account-management/create-account",
+  "webCanDo": "Account gives offers, faster checkout and in-park notifications; hotel reservations are a separate lookup; Annual Pass member home.",
+  "evidence": ["https://www.universalorlando.com/web/en/us"],
+  "evidenceKind": "fetched",
+  "note": "Walt Disney World is listed; if ticket and pass management on web is confirmed this becomes add.",
+  "date": "2026-12-05"
+}

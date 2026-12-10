@@ -1,0 +1,20 @@
+{
+  "slug": "17track",
+  "name": "17TRACK",
+  "tagline": "Tracked packages and carriers.",
+  "benefit": "track your saved packages across carriers",
+  "description": "17TRACK is a parcel tracking service that follows packages across many carriers worldwide. A signed-in person has a saved list of tracked parcels and their status. Reached on the web: the user signs in to 17track.net in Instrument's browser.",
+  "domain": "17track.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.17track.net",
+  "category": "home",
+  "aliases": ["17 track"],
+  "tier": "listed",
+  "rank": 33,
+  "examples": [
+    "Where is my package?",
+    "Which packages arrive this week?",
+    "Which parcels have been delivered?"
+  ]
+}

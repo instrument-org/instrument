@@ -1,0 +1,19 @@
+{
+  "slug": "halara",
+  "name": "Halara",
+  "tagline": "Orders and tracking.",
+  "benefit": "track your orders",
+  "description": "Halara's activewear store account: orders and order status. Reached on the web: the user signs in to halara.com in Instrument's browser.",
+  "domain": "halara.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.halara.com",
+  "signIn": "https://www.halara.com/account/login",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "Where is my order?",
+    "What did I order last month?",
+    "Has my return been processed?"
+  ]
+}

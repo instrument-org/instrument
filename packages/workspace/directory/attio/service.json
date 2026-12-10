@@ -1,0 +1,31 @@
+{
+  "slug": "attio",
+  "name": "Attio",
+  "tagline": "A CRM of records and lists.",
+  "benefit": "look up contacts, log notes and add tasks",
+  "description": "Look up contacts and companies, find decision makers, and discover email addresses. Log notes from calls and meetings, track engagement history, and create follow-up tasks with deadlines.",
+  "domain": "attio.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Attio MCP server",
+      "endpoint": "https://mcp.attio.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.attio.com",
+  "category": "sales",
+  "tier": "listed",
+  "rank": 137,
+  "examples": [
+    "Which deals have gone quiet lately?",
+    "Who did I talk to most recently?"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "lead": "PicCollage: Magic Photo Editor",
+  "domain": "piccollage.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "448639966",
+  "webSignIn": "https://piccollage.com/login_page",
+  "webCanDo": "A browser collage editor exists; nothing shows saved work or an account library on the web.",
+  "evidence": ["https://piccollage.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

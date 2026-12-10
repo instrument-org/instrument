@@ -1,0 +1,11 @@
+{
+  "lead": "Once: Chat & Connect App",
+  "domain": "getonce.com",
+  "verdict": "held:not-dating",
+  "webSignIn": "https://www.getonce.com/",
+  "webCanDo": "Unknown: a web email/password log-in and sign-up flow exists, but the site no longer describes a dating product.",
+  "evidence": ["https://www.getonce.com/"],
+  "evidenceKind": "fetched",
+  "note": "Site now reads 'NOT ANOTHER DATING APP ... Find Your Perfect Chat Partner', 'Iconic Chat App', with 'Sparks' spent on gifts and chats. The funnel looks like a paid chat-partner product, not the original one-match-a-day dating app. Needs a human look before listing.",
+  "date": "2026-12-05"
+}

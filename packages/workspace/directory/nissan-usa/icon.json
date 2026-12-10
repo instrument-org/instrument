@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/nissan/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "ec02b986e446d33ac41929766c18e3a1a2c651b53e6b7fdd2f0a9cfe204aca16",
+    "ink": {
+      "height": 0.844,
+      "light": 0,
+      "solidity": 0.196,
+      "width": 1,
+      "x": 0,
+      "y": 0.078
+    }
+  }
+}

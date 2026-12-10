@@ -1,0 +1,16 @@
+{
+  "lead": "Kia Access",
+  "domain": "owners.kia.com",
+  "verdict": "added",
+  "slug": "kia",
+  "appStoreId": "1280548773",
+  "webSignIn": "https://owners.kia.com/us/en/kia-owner-portal.html",
+  "webCanDo": "\"To take full advantage of our online scheduling tool, as well as many other owner benefits, sign in to your Kia owner's account.\"",
+  "evidence": [
+    "https://owners.kia.com/us/en/kia-owner-portal.html",
+    "https://apps.apple.com/us/app/kia-access/id1280548773",
+    "https://owners.kia.com/us/en/service-page/schedule-service.html"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

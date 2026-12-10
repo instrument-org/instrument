@@ -1,0 +1,19 @@
+{
+  "slug": "espn",
+  "name": "ESPN",
+  "tagline": "Favorite teams, fantasy, and your plan.",
+  "benefit": "check your fantasy leagues and favorite teams",
+  "description": "Sports news, scores, and streaming: a signed-in person has favorite teams and players, fantasy leagues, and an ESPN streaming subscription. Reached on the web: the user signs in to espn.com in Instrument's browser.",
+  "domain": "espn.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.espn.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 35,
+  "examples": [
+    "How did my favorite teams do last night?",
+    "What fantasy leagues am I in?",
+    "When does my ESPN subscription renew?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "dayforce",
+  "name": "Dayforce",
+  "tagline": "Pay, schedule, and time off.",
+  "benefit": "check your pay, schedule, and time off",
+  "description": "Dayforce's payroll, HR and scheduling service: a signed-in employee has pay details, year-end tax forms such as the W-2, their work schedule, and time-off balances and requests. Reached on the web: the user signs in to dayforcehcm.com in Instrument's browser.",
+  "domain": "dayforcehcm.com",
+  "home": "https://www.dayforcehcm.com/mydayforce/login.aspx",
+  "category": "money",
+  "aliases": ["ceridian", "ceridian dayforce"],
+  "examples": [
+    "When do I work next week?",
+    "How much vacation time do I have?",
+    "Where is my W-2?"
+  ]
+}

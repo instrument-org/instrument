@@ -1,0 +1,12 @@
+{
+  "lead": "Remini",
+  "domain": "remini.ai",
+  "verdict": "held:needs-evidence",
+  "appStoreId": "1470373330",
+  "webSignIn": null,
+  "webCanDo": "app.remini.ai 'Remini Web | Photo Enhancer' shows an upload box; account area not confirmed.",
+  "evidence": ["https://app.remini.ai"],
+  "evidenceKind": "fetched",
+  "note": "Photo & Video #22.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,70 @@
+{
+  "slug": "spark",
+  "name": "Spark",
+  "tagline": "Mail, calendars and contacts in Spark.",
+  "benefit": "search your mail and draft replies",
+  "examples": [
+    "What needs a reply from me today?",
+    "Summarize my unread email",
+    "Draft a reply to the latest message from Sam"
+  ],
+  "description": "Spark on this Mac, worked through the server that comes with the app: the mail, calendars and contacts of the accounts added to it.",
+  "domain": "sparkmailapp.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Spark on this computer",
+      "note": "No sign-in: the Spark app has the accounts, and its own server works in them."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Spark MCP server",
+      "bundleId": "com.readdle.SparkDesktop",
+      "program": "Contents/MacOS/SparklyRemote",
+      "args": ["mcp"],
+      "teamId": "3L68KQB4HG",
+      "limits": "Needs Spark Desktop 3.29 or later, the copy from sparkmailapp.com, open or running in the background. What it may do in each account is the person’s choice in Spark’s Settings › AI Agents: Off, Read, Triage or Send. Reading is on every Spark plan; Triage and Send take Spark Pro.",
+      "steps": [
+        {
+          "text": "Install Spark.",
+          "check": {
+            "app": "com.readdle.SparkDesktop"
+          },
+          "action": {
+            "open": "https://sparkmailapp.com/download"
+          },
+          "label": "Get Spark"
+        },
+        {
+          "text": "In Spark’s Settings › AI Agents, click Setup CLI and choose what each account allows.",
+          "inApp": [
+            {
+              "text": "Open Settings",
+              "keys": ["⌘", ","]
+            },
+            {
+              "text": "Choose AI Agents"
+            },
+            {
+              "text": "Click Setup CLI",
+              "detail": "Then choose what each account allows."
+            }
+          ],
+          "check": {
+            "command": "spark"
+          },
+          "action": {
+            "openApp": "com.readdle.SparkDesktop"
+          }
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.readdle.SparkDesktop"],
+  "docsUrl": "https://sparkmailapp.com/help/spark-cli/set-up-spark-cli-with-your-ai-agents",
+  "category": "mail",
+  "aliases": ["spark mail", "spark desktop", "readdle spark"],
+  "tier": "listed"
+}

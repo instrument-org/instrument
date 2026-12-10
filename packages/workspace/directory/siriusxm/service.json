@@ -1,0 +1,21 @@
+{
+  "slug": "siriusxm",
+  "name": "SiriusXM",
+  "tagline": "Favorites, listening history, and plan.",
+  "benefit": "look up your favorite channels and shows",
+  "description": "SiriusXM is satellite and streaming radio with a web player. A signed-in person has favorite channels and shows, recent listening, and subscription and billing details. Reached on the web: the user signs in to siriusxm.com in Instrument's browser.",
+  "domain": "siriusxm.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.siriusxm.com",
+  "signIn": "https://care.siriusxm.com/accountcenter/login",
+  "category": "entertainment",
+  "aliases": ["sirius", "sirius xm"],
+  "tier": "listed",
+  "rank": 44,
+  "examples": [
+    "What are my favorite channels?",
+    "What have I listened to lately?",
+    "When does my subscription renew?"
+  ]
+}

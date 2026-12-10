@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "perplexity.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "020b449a8f0129682cfcc19630041ba7a0a52526f47663ca2d203623c852d4cc",
+    "ink": {
+      "height": 0.844,
+      "light": 0,
+      "solidity": 0.251,
+      "width": 0.625,
+      "x": 0.188,
+      "y": 0.078
+    }
+  }
+}

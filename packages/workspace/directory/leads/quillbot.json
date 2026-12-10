@@ -1,0 +1,17 @@
+{
+  "lead": "QuillBot",
+  "domain": "quillbot.com",
+  "verdict": "added",
+  "slug": "quillbot",
+  "appStoreId": "6463116243",
+  "webSignIn": "https://quillbot.com/login",
+  "webCanDo": "'Log in to your Premium QuillBot account at quillbot.com. Open the Paraphraser tool... click the History icon'; Premium only, up to 50 entries a month. (Read via Zendesk article API.)",
+  "evidence": [
+    "https://help.quillbot.com/hc/en-us/articles/35855537348119-Where-can-I-find-my-paraphrasing-history-in-Quillbot",
+    "https://quillbot.com/premium",
+    "https://quillbot.com/login"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "quillbot.com blocks curl. History is Premium-only, 50 entries a month; for free users the signed-in web adds little. Category notes to sit beside grammarly. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...' challenge).",
+  "date": "2026-12-05"
+}

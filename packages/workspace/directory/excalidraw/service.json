@@ -1,0 +1,21 @@
+{
+  "slug": "excalidraw",
+  "name": "Excalidraw",
+  "tagline": "Whiteboard diagrams drawn from a description.",
+  "benefit": "sketch diagrams on a whiteboard",
+  "description": "Whiteboard diagrams drawn from a description.",
+  "domain": "excalidraw.com",
+  "home": "https://excalidraw.com/",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Excalidraw MCP server",
+      "endpoint": "https://mcp.excalidraw.com/mcp",
+      "auth": "none"
+    }
+  ],
+  "category": "design",
+  "tier": "listed",
+  "rank": 60
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "claude-console",
+  "name": "Claude Console",
+  "tagline": "API keys, usage, and billing.",
+  "benefit": "check your Claude API usage, keys, and billing",
+  "description": "Anthropic's console for the Claude API: a signed-in person has their API keys and workspaces, usage and cost by model, billing and credit balance, and rate limits. Reached on the web: the user signs in to platform.claude.com in Instrument's browser.",
+  "domain": "platform.claude.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://platform.claude.com",
+  "signIn": "https://platform.claude.com/login",
+  "category": "developer",
+  "aliases": ["anthropic console", "claude platform", "anthropic api"],
+  "tier": "listed",
+  "examples": [
+    "How much did I spend on the Claude API this month?",
+    "Which API keys are active in my workspace?",
+    "What are my rate limits?"
+  ]
+}

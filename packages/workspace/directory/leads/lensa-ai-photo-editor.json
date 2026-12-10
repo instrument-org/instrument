@@ -1,0 +1,12 @@
+{
+  "lead": "Lensa AI: Photo Editor",
+  "domain": "lensa.app",
+  "verdict": "held:little-web-use",
+  "appStoreId": "1436732536",
+  "webSignIn": "https://lensa.app/sign-in/",
+  "webCanDo": "Unverified: lensa.app has a sign-in page but it renders only with JavaScript and the site promotes the phone app.",
+  "evidence": ["https://lensa.app/", "https://lensa.app/sign-in/"],
+  "evidenceKind": "fetched",
+  "note": "prisma-ai.com/lensa redirects to lensa.app. Could not confirm what a signed-in person does on the web.",
+  "date": "2026-12-05"
+}

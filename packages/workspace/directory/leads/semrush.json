@@ -1,0 +1,17 @@
+{
+  "lead": "Semrush",
+  "domain": "semrush.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://developer.semrush.com/api/v4/semrush-mcp/server-setup/",
+    "https://developer.semrush.com/api/v4/semrush-mcp/access/",
+    "https://www.semrush.com/login/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize https://mcp.semrush.com/v2/mcp (the vendor's generic endpoint; the Claude connector uses /claude/v1/mcp) 401 with resource_metadata; AS oauth.semrush.com; DCR loopback 201. API key alternative is an `Authorization: Apikey` header. Paid plans with API units.",
+  "date": "2026-12-09",
+  "slug": "semrush",
+  "appStoreId": "1458602050"
+}

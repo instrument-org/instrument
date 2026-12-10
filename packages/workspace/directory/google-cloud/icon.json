@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "google-cloud.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "98a81875bdb284d7be9fca5f7be039e01deb6f1da8d1b7f22a4900d2db03d2dc",
+    "ink": {
+      "height": 0.813,
+      "light": 0.792,
+      "solidity": 0.567,
+      "width": 1,
+      "x": 0,
+      "y": 0.094
+    }
+  }
+}

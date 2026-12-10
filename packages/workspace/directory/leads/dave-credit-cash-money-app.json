@@ -1,0 +1,11 @@
+{
+  "lead": "Dave: Credit, Cash & Money App",
+  "domain": "dave.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1193801909",
+  "webSignIn": null,
+  "webCanDo": "Nothing: Dave's FAQ says managing the account, ExtraCash and support all require the app.",
+  "evidence": ["https://dave.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

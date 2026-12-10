@@ -1,0 +1,13 @@
+{
+  "lead": "ParkWhiz - #1 Parking App",
+  "domain": "parkwhiz.com",
+  "verdict": "added",
+  "slug": "parkwhiz",
+  "appStoreId": "595743376",
+  "webSignIn": "https://www.parkwhiz.com/account/login/",
+  "webCanDo": "Book parking and see parking passes and past bookings in the account.",
+  "evidence": ["https://www.parkwhiz.com/account/login/"],
+  "evidenceKind": "fetched",
+  "note": "Login page fetched ('Sign in or create an account to start parking'); passes/bookings detail not confirmed on a help page.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "slug": "x",
+  "name": "X",
+  "tagline": "Posts, people, and threads.",
+  "benefit": "search posts and check your bookmarks",
+  "examples": ["What did I miss in my X notifications?"],
+  "description": "X, formerly Twitter. Instrument's own X tools search posts and read threads on the user's Grok plan; their timeline, bookmarks, notifications, and posting are on x.com, signed in, in Instrument's browser.",
+  "domain": "x.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://x.com",
+  "category": "social",
+  "aliases": ["twitter"],
+  "tier": "listed",
+  "rank": 800
+}

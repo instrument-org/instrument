@@ -1,0 +1,13 @@
+{
+  "lead": "BOSS Revolution: Call & Top up",
+  "domain": "bossrevolution.com",
+  "verdict": "added",
+  "slug": "boss-revolution",
+  "appStoreId": "586745548",
+  "webSignIn": "https://account.bossrevolution.com/login?language=en",
+  "webCanDo": "International calling balance and recharge, mobile top-ups to other countries, transaction history, profile.",
+  "evidence": ["https://www.bossrevolution.com/en-us/"],
+  "evidenceKind": "fetched",
+  "note": "Home page links account.bossrevolution.com /calling/recharge, /top-up, /history, /account/profile.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,21 @@
+{
+  "slug": "runsignup",
+  "name": "RunSignUp",
+  "tagline": "Race registrations, results, and teams.",
+  "benefit": "find your race registrations and results",
+  "description": "RunSignUp is a registration and event platform for races and other endurance events. A signed-in person has their race registrations, results, and teams or fundraising pages; organizers also manage their events. Reached on the web: the user signs in to runsignup.com in Instrument's browser.",
+  "domain": "runsignup.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://runsignup.com",
+  "signIn": "https://runsignup.com/Login",
+  "category": "life",
+  "aliases": ["run signup"],
+  "tier": "listed",
+  "rank": 21,
+  "examples": [
+    "Which races am I registered for?",
+    "What were my race results?",
+    "What races do I have coming up?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "hellofresh",
+  "name": "HelloFresh",
+  "tagline": "Meals, deliveries, and plan.",
+  "benefit": "check your next box and pick your meals",
+  "description": "A meal kit subscription: the upcoming box and chosen meals, delivery schedule, past orders, and plan settings. Reached on the web: the user signs in to hellofresh.com in Instrument's browser.",
+  "domain": "hellofresh.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.hellofresh.com",
+  "category": "food",
+  "tier": "listed",
+  "rank": 21,
+  "examples": [
+    "What's in my next box?",
+    "When is my next delivery?",
+    "What meals did I get last time?"
+  ]
+}

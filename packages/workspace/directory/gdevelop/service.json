@@ -1,0 +1,18 @@
+{
+  "slug": "gdevelop",
+  "name": "GDevelop",
+  "tagline": "Games, projects, and analytics.",
+  "benefit": "open your game projects and check player stats",
+  "description": "GDevelop's no-code game engine: a signed-in person has their cloud-saved projects in the web editor, their games with analytics, player feedback, and leaderboards, and their exports. Reached on the web: the user signs in to gdevelop.io in Instrument's browser.",
+  "domain": "gdevelop.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://editor.gdevelop.io",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Which game projects have I worked on lately?",
+    "How many players did my game get this week?",
+    "What feedback have players left?"
+  ]
+}

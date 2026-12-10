@@ -1,0 +1,14 @@
+{
+  "lead": "Notability",
+  "domain": "notability.com",
+  "verdict": "held:no-agent-way-on-the-mac",
+  "appStoreId": "360593530",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web viewer + Mac app.",
+  "evidence": [
+    "https://apps.apple.com/us/app/notability-ai-notes-study/id360593530"
+  ],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (US App Store charts). Measure: App Store 467,738 ratings; Mac free #77. Web side is a viewer; check what a signed-in person can do; Sign-in page not checked; the page is the App Store listing.",
+  "date": "2026-12-09"
+}

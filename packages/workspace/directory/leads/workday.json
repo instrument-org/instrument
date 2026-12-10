@@ -1,0 +1,12 @@
+{
+  "lead": "Workday",
+  "domain": "workday.com",
+  "verdict": "held:awaiting-ruling",
+  "appStoreId": "316800034",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": ["https://apps.apple.com/us/app/workday/id316800034"],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 1,961,200 ratings; Business #13 free. Pay and time off; ADP, Gusto, Paychex and Rippling are rows already; Sign-in page not checked; the page is the App Store listing.",
+  "date": "2026-12-09"
+}

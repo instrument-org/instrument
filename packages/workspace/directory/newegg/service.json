@@ -1,0 +1,19 @@
+{
+  "slug": "newegg",
+  "name": "Newegg",
+  "tagline": "Orders, returns, and wishlists.",
+  "benefit": "track your orders and start returns",
+  "description": "Newegg's online store for computer hardware and electronics; a signed-in person has orders, returns, and wishlists. Reached on the web: the user signs in to newegg.com in Instrument's browser.",
+  "domain": "newegg.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.newegg.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 31,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What can I still return?"
+  ]
+}

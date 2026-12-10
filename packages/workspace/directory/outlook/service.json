@@ -1,0 +1,47 @@
+{
+  "slug": "outlook",
+  "name": "Outlook",
+  "tagline": "Mail and calendar on Microsoft 365.",
+  "benefit": "search your mail and draft replies",
+  "examples": [
+    "What needs a reply from me today?",
+    "Summarize my unread email",
+    "What meetings do I have this afternoon?"
+  ],
+  "description": "Microsoft's mail and calendar, for work and personal accounts. Reached through Microsoft Graph after you sign in with Microsoft, or through the Outlook or Mail app on this Mac, or the web app.",
+  "apiGuide": {
+    "endpoints": "- `GET /me`: the signed-in account (displayName, mail, userPrincipalName).\n- `GET /me/mailFolders/inbox/messages`: the inbox, newest first with `$orderby=receivedDateTime desc`. Unread: `$filter=isRead eq false`. `GET /me/messages` is every folder.\n- `GET /me/messages` with `$search=\"words\"` (quotes included): full-text search; it cannot be combined with `$orderby`.\n- `GET /me/messages/{id}`: one message; `body.content` is HTML unless `body.contentType` is `text`. `conversationId` groups a thread: `$filter=conversationId eq '<id>'`.\n- `GET /me/mailFolders`: folders with their IDs; well-known names (`inbox`, `drafts`, `sentitems`, `archive`, `deleteditems`) work in place of an ID.\n- `POST /me/messages`: a draft, body `{\"subject\": \"...\", \"body\": {\"contentType\": \"Text\", \"content\": \"...\"}, \"toRecipients\": [{\"emailAddress\": {\"address\": \"a@b.com\"}}]}`. `POST /me/messages/{id}/send` sends it.\n- `POST /me/messages/{id}/createReply` (or `/createReplyAll`): a reply draft to edit and send. `POST /me/messages/{id}/reply` with `{\"comment\": \"...\"}` replies at once.\n- `POST /me/sendMail`: send at once, body `{\"message\": {...as a draft...}, \"saveToSentItems\": true}`; answers 202 with no body.\n- `PATCH /me/messages/{id}`: `{\"isRead\": true}`, `{\"categories\": [...]}`, `{\"flag\": {\"flagStatus\": \"flagged\"}}`. `POST /me/messages/{id}/move` with `{\"destinationId\": \"archive\"}`.\n- `GET /me/calendarView?startDateTime=...&endDateTime=...`: events in a window, recurring ones expanded; both bounds are required. `$orderby=start/dateTime`.\n- `GET /me/events/{id}`, `POST /me/events` (body `{\"subject\", \"start\": {\"dateTime\", \"timeZone\"}, \"end\": {...}, \"attendees\": [{\"emailAddress\": {\"address\"}, \"type\": \"required\"}], \"location\": {\"displayName\"}}`), `PATCH` and `DELETE /me/events/{id}`.\n- `POST /me/events/{id}/accept`, `/tentativelyAccept`, `/decline`: body `{\"comment\": \"...\", \"sendResponse\": true}`.\n- `GET /me/calendars`: the account's calendars; `GET /me/calendars/{id}/calendarView` for one of them.",
+    "conventions": "- OData query options go in `--param`: `--param '$top=25'`, `--param '$select=id,subject'`, `--param '$filter=...'`, `--param '$orderby=...'`. Ask for only the fields you need with `$select`; full objects are large.\n- A list answers `{\"value\": [...]}` and, when there is more, `@odata.nextLink`: a full URL. Request its path after `/v1.0` with the same query string; stop when the link is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Dates and times are ISO 8601 in UTC unless a field says otherwise.\n- Errors answer `{\"error\": {\"code\", \"message\"}}`. 403 `ErrorAccessDenied` or `Authorization_RequestDenied` means the account or the sign-in lacks a permission; 429 carries `Retry-After` in seconds.\n- Sending mail is the user's word, not yours: draft first and send only when they asked to send.\n- An event's `start` and `end` are `{\"dateTime\": \"2026-10-21T15:00:00\", \"timeZone\": \"America/Chicago\"}`; give the user's own zone when you create one. Results come back in UTC.",
+    "test": "/me"
+  },
+  "domain": "outlook.com",
+  "home": "https://outlook.office.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "Microsoft sign-in",
+      "note": "Signs in with OAuth in the browser through Instrument's own Microsoft client, for personal, work, and school accounts."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Microsoft Graph",
+      "endpoint": "https://graph.microsoft.com/v1.0",
+      "auth": "oauth-client",
+      "clientId": "eb827d4c-f05a-4857-be47-496124fa5c50",
+      "tokenExchange": "api",
+      "scope": "offline_access User.Read Mail.ReadWrite Mail.Send Calendars.ReadWrite",
+      "authorizationParams": {
+        "prompt": "select_account"
+      },
+      "authorizationEndpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
+    }
+  ],
+  "macBundleIds": ["com.microsoft.Outlook"],
+  "category": "mail",
+  "aliases": ["microsoft outlook", "hotmail", "outlook.com"],
+  "family": "microsoft",
+  "tier": "featured",
+  "rank": 13
+}

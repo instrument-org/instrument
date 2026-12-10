@@ -1,0 +1,18 @@
+{
+  "lead": "Care.com",
+  "domain": "care.com",
+  "verdict": "added",
+  "slug": "care-com",
+  "appStoreId": "328453619",
+  "webSignIn": "https://www.care.com/login",
+  "webCanDo": "A family's job posts, applications, saved caregivers and messages; posting a job and messaging from desktop are in the help center. Reading applications and messaging take a paid plan.",
+  "evidence": [
+    "https://www.care.com/login",
+    "https://www.care.com/",
+    "https://help.care.com/families/s/article/How-do-I-post-a-job-1560430846998?language=en_US",
+    "https://help.care.com/families/s/article/How-do-I-message-or-contact-a-caregiver-about-a-booking?language=en_US"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Sign-in page and home page fetched (email, Google, Apple, SSO). The help center is a Salesforce app curl gets only a shell of; its two articles were read through a search tool. App Store: 44,085 ratings for the family app, 168,215 for the caregiver app (id 1367528046); Lifestyle #93 grossing.",
+  "date": "2026-12-09"
+}

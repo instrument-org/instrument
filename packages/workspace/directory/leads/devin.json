@@ -1,0 +1,15 @@
+{
+  "lead": "Devin",
+  "domain": "devin.ai",
+  "verdict": "added",
+  "slug": "devin",
+  "webSignIn": "https://app.devin.ai/login",
+  "webCanDo": "Agent sessions, connected repositories, plans, usage and limits at app.devin.ai/settings.",
+  "evidence": [
+    "https://docs.devin.ai/",
+    "https://docs.devin.ai/desktop/accounts/usage"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Free, Pro ($20) and Max plans for individuals per docs. devin.ai is Cognition's product domain only, so domain devin.ai with home app.devin.ai.",
+  "date": "2026-12-05"
+}

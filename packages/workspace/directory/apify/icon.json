@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://apify.com/apple-icon.png?apple-icon.1qabm0kj8blk6.png?dpl=9832c6f2e4",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.719,
+      "light": 0.719,
+      "solidity": 0.591,
+      "width": 0.719,
+      "x": 0.141,
+      "y": 0.141
+    },
+    "digest": "cf5aa7716eff4eeea410f5f18ff8aeca637558cc450e834d1d82929343452efe",
+    "ink": {
+      "height": 1,
+      "light": 0.933,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

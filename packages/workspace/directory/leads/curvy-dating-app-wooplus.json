@@ -1,0 +1,10 @@
+{
+  "lead": "Curvy Dating App: WooPlus",
+  "domain": "wooplus.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: wooplus.com is a blog and download page with no login.",
+  "evidence": ["https://www.wooplus.com/", "https://www.wooplus.com/faq/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

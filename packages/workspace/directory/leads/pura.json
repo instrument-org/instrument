@@ -1,0 +1,17 @@
+{
+  "lead": "Pura",
+  "domain": "pura.com",
+  "verdict": "added",
+  "slug": "pura",
+  "appStoreId": "1215372874",
+  "webSignIn": "https://pura.com/account",
+  "webCanDo": "Fragrance orders and subscriptions, saved lists, Pura Rewards points.",
+  "evidence": [
+    "https://pura.com/",
+    "https://pura.com/pages/rewards",
+    "https://apps.apple.com/us/app/id1215372874"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Home page links /account and /account/lists; a review mentions changing subscriptions on the website. Device control is app-only.",
+  "date": "2026-12-05"
+}

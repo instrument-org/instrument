@@ -1,0 +1,11 @@
+{
+  "lead": "Bruno",
+  "domain": "usebruno.com",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: vendor npm package @usebruno/mcp.",
+  "evidence": ["https://github.com/usebruno/bruno-mcp"],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: GitHub 48.8k stars.",
+  "date": "2026-12-09"
+}

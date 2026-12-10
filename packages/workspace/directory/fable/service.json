@@ -1,0 +1,18 @@
+{
+  "slug": "fable",
+  "name": "Fable",
+  "tagline": "Book clubs, lists, and reading.",
+  "benefit": "check your book clubs and lists",
+  "description": "Fable is a social reading app: a signed-in person has their book clubs, library and lists, and reading progress. Reached on the web: the user signs in to fable.co in Instrument's browser.",
+  "domain": "fable.co",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://fable.co",
+  "signIn": "https://fable.co/signin",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "What are my book clubs reading?",
+    "What's on my want-to-read list?"
+  ]
+}

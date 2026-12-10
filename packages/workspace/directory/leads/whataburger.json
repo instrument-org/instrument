@@ -1,0 +1,17 @@
+{
+  "lead": "Whataburger",
+  "domain": "whataburger.com",
+  "verdict": "added",
+  "slug": "whataburger",
+  "appStoreId": "1141643627",
+  "webSignIn": "https://whataburger.com/",
+  "webCanDo": "Any online order placed ... through the Whataburger App or Whataburger.com automatically counts as an entry ... (Rewards points). whataburger.com FAQ renders by script, so the \"signed in, online orders earn points\" line was not seen directly.",
+  "evidence": [
+    "https://whataburger.com/home/faqs?type=ordering",
+    "https://whataburger.com/benefits",
+    "https://whataburger.com/",
+    "https://stories.whataburger.com/whataburger-celebrates-75-chance-to-win-75000-rewards-points/"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

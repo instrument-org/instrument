@@ -1,0 +1,20 @@
+{
+  "slug": "speechify",
+  "name": "Speechify",
+  "tagline": "Library, folders, and plan.",
+  "benefit": "find documents in your Speechify library",
+  "description": "Speechify reads documents and web pages aloud: a signed-in person has a library of the files and links they imported, organized in folders and synced with the phone app, and their subscription. Reached on the web: the user signs in to speechify.com in Instrument's browser.",
+  "domain": "speechify.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.speechify.com",
+  "signIn": "https://app.speechify.com/login",
+  "category": "ai",
+  "tier": "listed",
+  "rank": 22,
+  "examples": [
+    "What's in my Speechify library?",
+    "Which documents did I add this week?",
+    "Is my Speechify Premium still active?"
+  ]
+}

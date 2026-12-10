@@ -1,0 +1,33 @@
+{
+  "slug": "circleback",
+  "name": "Circleback",
+  "tagline": "Meeting notes and action items.",
+  "benefit": "search meeting notes and action items",
+  "description": "Search meetings and transcripts, and edit notes and action items.",
+  "domain": "circleback.ai",
+  "home": "https://app.circleback.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Circleback MCP server",
+      "endpoint": "https://circleback.ai/api/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "calendar",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "Summarize my last meeting",
+    "What action items do I have open?",
+    "What did we decide in this week’s meetings?"
+  ],
+  "docsUrl": "https://circleback.ai/integrations/mcp"
+}

@@ -1,0 +1,21 @@
+{
+  "slug": "wise",
+  "name": "Wise",
+  "tagline": "Balances, transfers, and cards.",
+  "benefit": "check your currency balances and transfers",
+  "description": "Wise is a multi-currency money account and transfer service. A signed-in person has currency balances, transfer history, and card details. Reached on the web: the user signs in to wise.com in Instrument's browser.",
+  "domain": "wise.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://wise.com",
+  "signIn": "https://wise.com/login",
+  "category": "money",
+  "aliases": ["transferwise"],
+  "tier": "listed",
+  "rank": 49,
+  "examples": [
+    "What's my balance in each currency?",
+    "What transfers have I made this year?",
+    "What did I spend last month?"
+  ]
+}

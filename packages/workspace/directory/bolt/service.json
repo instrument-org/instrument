@@ -1,0 +1,20 @@
+{
+  "slug": "bolt",
+  "name": "Bolt",
+  "tagline": "Projects, tokens, and plan.",
+  "benefit": "pick up your Bolt projects and check your tokens",
+  "description": "StackBlitz's Bolt builds websites and apps from a prompt: a signed-in person has their projects, their token balance, and their subscription. Reached on the web: the user signs in to bolt.new in Instrument's browser.",
+  "domain": "bolt.new",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://bolt.new",
+  "signIn": "https://bolt.new/login",
+  "category": "developer",
+  "aliases": ["bolt.new"],
+  "tier": "listed",
+  "examples": [
+    "What projects do I have in Bolt?",
+    "How many tokens do I have left today?",
+    "When does my Bolt plan renew?"
+  ]
+}

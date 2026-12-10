@@ -1,0 +1,12 @@
+{
+  "lead": "Circle Communities",
+  "domain": "circle.so",
+  "verdict": "held:no-single-site",
+  "appStoreId": "1509651625",
+  "webSignIn": null,
+  "webCanDo": "Members use each community on its own subdomain or custom domain; no central member home found.",
+  "evidence": ["https://help.circle.so/", "https://login.circle.so/sign_in"],
+  "evidenceKind": "fetched",
+  "note": "A row would need a per-community address; a chat can set up the person's own community as a web app.",
+  "date": "2026-12-05"
+}

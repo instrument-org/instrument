@@ -1,0 +1,16 @@
+{
+  "lead": "Blood Donor American Red Cross",
+  "domain": "redcrossblood.org",
+  "verdict": "added",
+  "slug": "red-cross-blood",
+  "appStoreId": "911428916",
+  "webSignIn": "https://www.redcrossblood.org/account-login.html",
+  "webCanDo": "Create an account to easily schedule future appointments, manage existing appointments, see your blood type, view results of your mini-physical, and track donation history",
+  "evidence": [
+    "https://www.redcrossblood.org/account-login.html",
+    "https://www.redcross.org/sign-in.html"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Holds mini-physical results, so list, never feature. Least sure whether the owner treats it as a health portal.",
+  "date": "2026-12-05"
+}

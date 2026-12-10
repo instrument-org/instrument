@@ -1,0 +1,33 @@
+{
+  "slug": "mongodb",
+  "name": "MongoDB Atlas",
+  "tagline": "Projects, clusters, and the database users on them.",
+  "benefit": "check your clusters and database users",
+  "description": "MongoDB's MCP server only accepts OAuth clients MongoDB has issued in advance. The way in is the Atlas Administration API with a service account, which manages projects, clusters, and database users.",
+  "domain": "mongodb.com",
+  "authMethods": [
+    {
+      "type": "token",
+      "label": "Service account",
+      "note": "Client credentials from Atlas, exchanged for a Bearer token."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "openapi",
+      "name": "Atlas Administration API",
+      "endpoint": "https://cloud.mongodb.com/api/atlas/v2",
+      "auth": "token"
+    }
+  ],
+  "docsUrl": "https://www.mongodb.com/docs/atlas/reference/api-resources-spec/",
+  "home": "https://cloud.mongodb.com",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 352,
+  "examples": [
+    "Which clusters do I have running?",
+    "Which databases use the most storage?"
+  ],
+  "signIn": "https://account.mongodb.com/account/login"
+}

@@ -1,0 +1,16 @@
+{
+  "lead": "Bojangles App",
+  "domain": "bojangles.com",
+  "verdict": "added",
+  "slug": "bojangles",
+  "appStoreId": "1564685788",
+  "webSignIn": "https://bojangles.com/",
+  "webCanDo": "bojangles.com/update-account (account FAQ) returns the same 403",
+  "evidence": [
+    "https://apps.apple.com/us/app/id1564685788",
+    "https://bojangles.com/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "bojangles.com is behind a Cloudflare challenge; order.bojangles.com resolves (Netlify). App Store mentions 'app-only offers'. Least sure. Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment...'; order.bojangles.com redirects to bojangles.com).",
+  "date": "2026-12-05"
+}

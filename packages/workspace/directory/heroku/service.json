@@ -1,0 +1,32 @@
+{
+  "slug": "heroku",
+  "name": "Heroku",
+  "tagline": "Apps, dynos, add-ons, and logs.",
+  "benefit": "check your apps and read deploy logs",
+  "description": "Heroku's MCP server manages apps and the dynos under them, reads config and add-ons, and pulls the logs behind a release that went wrong.",
+  "domain": "heroku.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Heroku MCP server",
+      "endpoint": "https://mcp.heroku.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.heroku.com",
+  "category": "developer",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What apps do I have running?",
+    "Show me the logs from my latest deploy",
+    "Did any of my apps have errors today?"
+  ]
+}

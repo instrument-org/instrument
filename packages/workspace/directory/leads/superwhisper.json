@@ -1,0 +1,11 @@
+{
+  "lead": "Superwhisper",
+  "domain": "superwhisper.com",
+  "verdict": "held:server-outside-app",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: bundled CLI: superwhisper mcp.",
+  "evidence": ["https://superwhisper.com/docs/get-started/cli"],
+  "evidenceKind": "fetched",
+  "note": "superwhisper mcp is a command-line tool installed by a script into /usr/local/bin or ~/.local/bin, not a program inside the app, so no row format fits yet.",
+  "date": "2026-12-09"
+}

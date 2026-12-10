@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://hex.tech/favicon.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "d82f98312845cca4c2f283e0278d76d0a57350fc887203a45dbd1363c093291a",
+    "ink": {
+      "height": 1,
+      "light": 0.215,
+      "solidity": 0.997,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

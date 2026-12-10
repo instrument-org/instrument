@@ -1,0 +1,19 @@
+{
+  "slug": "google-keep",
+  "name": "Google Keep",
+  "tagline": "Notes, lists, and reminders.",
+  "benefit": "find your notes and lists",
+  "description": "Google Keep has your notes, checklists, labels, and reminders.",
+  "domain": "keep.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://keep.google.com/",
+  "category": "notes",
+  "family": "google",
+  "tier": "listed",
+  "rank": 7,
+  "examples": [
+    "What’s on my grocery list?",
+    "Find the note with my Wi-Fi password."
+  ]
+}

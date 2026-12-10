@@ -1,0 +1,14 @@
+{
+  "lead": "Bumble Dating App: Meet & Date",
+  "domain": "bumble.com",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: bumble.com/app now says 'Bumble is now app-only.'",
+  "evidence": [
+    "https://support.bumble.com/hc/en-us/articles/30996192802973-An-update-on-Bumble-web",
+    "https://bumble.com/app"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Bumble web discontinued: 'you'll now see a prompt to download the Bumble app instead of signing in on the web.' The brief's bumble.com/app premise is out of date.",
+  "date": "2026-12-05"
+}

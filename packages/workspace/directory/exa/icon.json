@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "exa-icon.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "af55e7d4a447f2d6f2e1db501c942605bbbdc22742bc7b83457abc0920d5d2e5",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.56,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0
+    }
+  }
+}

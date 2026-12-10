@@ -1,0 +1,16 @@
+{
+  "lead": "Klover - Instant Cash Advance",
+  "domain": "joinklover.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1471211372",
+  "webSignIn": null,
+  "webCanDo": "Nothing: the site is marketing and FAQs; no member sign-in.",
+  "evidence": [
+    "https://www.joinklover.com/",
+    "https://www.joinklover.com/faqs",
+    "https://apps.apple.com/us/app/id1471211372"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Export is a privacy data-access request, not a self-serve download.",
+  "date": "2026-12-05"
+}

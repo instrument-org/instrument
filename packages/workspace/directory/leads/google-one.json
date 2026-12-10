@@ -1,0 +1,12 @@
+{
+  "lead": "Google One",
+  "domain": "one.google.com",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "1451784328",
+  "webSignIn": "https://one.google.com",
+  "webCanDo": "See what uses Google storage, free it up in the storage manager, manage the plan, its benefits and family sharing.",
+  "evidence": ["https://one.google.com/about"],
+  "evidenceKind": "fetched",
+  "note": "Mostly plan and storage management, which is thin, but 'what is using my storage' is a real question. Seed's family field is on API rows only (gmail, google-drive); web rows like google-photos have none, so no family drafted.",
+  "date": "2026-12-05"
+}

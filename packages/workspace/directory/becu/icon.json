@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.becu.org/images/becu-app-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "9dcdf5fa50ccfe9302954f47491c4f3df3d52b8691b0159be585fbe11fa650aa",
+    "ink": {
+      "height": 1,
+      "light": 0.316,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

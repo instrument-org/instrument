@@ -1,0 +1,20 @@
+{
+  "slug": "wyndham-hotels",
+  "name": "Wyndham Hotels",
+  "tagline": "Stays, points, and member levels.",
+  "benefit": "check your stays and Wyndham Rewards points",
+  "description": "Wyndham Hotels & Resorts is a hotel group with the Wyndham Rewards program. A signed-in person has their upcoming stays, points balance, and member level. Reached on the web: the user signs in to wyndhamhotels.com in Instrument's browser.",
+  "domain": "wyndhamhotels.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.wyndhamhotels.com",
+  "category": "travel",
+  "aliases": ["wyndham", "wyndham rewards"],
+  "tier": "listed",
+  "rank": 33,
+  "examples": [
+    "When is my next stay?",
+    "How many points do I have?",
+    "What's my member level?"
+  ]
+}

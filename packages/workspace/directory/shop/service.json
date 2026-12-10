@@ -1,0 +1,16 @@
+{
+  "slug": "shop",
+  "name": "Shop",
+  "tagline": "Order tracking across online stores.",
+  "benefit": "track your orders from online stores",
+  "description": "Shop, from Shopify, tracks orders from many online stores in one place and has your saved stores and Shop Pay details.",
+  "domain": "shop.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://shop.com/",
+  "category": "shopping",
+  "aliases": ["shop app", "shop pay"],
+  "tier": "listed",
+  "rank": 20,
+  "examples": ["Where are my packages?", "What did I order last month?"]
+}

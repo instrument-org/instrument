@@ -1,0 +1,14 @@
+{
+  "slug": "vix",
+  "name": "ViX",
+  "tagline": "Shows, sports, and Premium plan.",
+  "benefit": "watch ViX and check your plan",
+  "description": "ViX is TelevisaUnivision's Spanish-language streaming service: a signed-in person watches shows, novelas, and sports, with ViX Premium on a paid plan. Reached on the web: the user signs in to vix.com in Instrument's browser.",
+  "domain": "vix.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://vix.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": ["Which ViX plan am I on?", "When does ViX Premium renew?"]
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "Elicit",
+  "domain": "elicit.com",
+  "verdict": "added",
+  "slug": "elicit",
+  "webSignIn": "https://elicit.com/users/auth?show=signin",
+  "webCanDo": "Research reports, a library of saved papers and sources, and routines that track new evidence.",
+  "evidence": ["https://elicit.com"],
+  "evidenceKind": "fetched",
+  "note": "Sign-in link read from home page; the page itself is behind Cloudflare. Free plan not confirmed (FAQ heading unanswered in fetched text).",
+  "date": "2026-12-05"
+}

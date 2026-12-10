@@ -1,0 +1,20 @@
+{
+  "slug": "hollister",
+  "name": "Hollister",
+  "tagline": "Orders, rewards, and saved items.",
+  "benefit": "look up your orders and check your rewards",
+  "description": "Hollister's online store and account for clothing. A signed-in person has order history, rewards, and saved items. Reached on the web: the user signs in to hollisterco.com in Instrument's browser.",
+  "domain": "hollisterco.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.hollisterco.com",
+  "category": "shopping",
+  "aliases": ["hollister co"],
+  "tier": "listed",
+  "rank": 67,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "How many rewards points do I have?"
+  ]
+}

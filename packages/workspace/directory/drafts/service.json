@@ -1,0 +1,46 @@
+{
+  "slug": "drafts",
+  "name": "Drafts",
+  "tagline": "Drafts, tags and actions in Drafts.",
+  "benefit": "capture text and find your drafts",
+  "examples": [
+    "What’s in my Drafts inbox?",
+    "Save this as a new draft tagged ideas",
+    "Find my drafts about the launch"
+  ],
+  "description": "Drafts on this Mac, worked through Agile Tortoise’s own MCP server, which runs on this computer and controls Drafts. macOS asks once before Instrument controls Drafts.",
+  "domain": "getdrafts.com",
+  "authMethods": [
+    {
+      "type": "app",
+      "label": "Drafts on this computer",
+      "note": "No sign-in: the Drafts app has the drafts, and macOS asks once before Instrument controls it."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-local",
+      "name": "Drafts MCP server",
+      "package": "@agiletortoise/drafts-mcp-server",
+      "runtime": "node",
+      "limits": "Needs Drafts 50.0.3 or later, opened at least once. It lists, searches, reads, creates and updates drafts, tags, flags, archives and trashes them, and runs Drafts actions.",
+      "steps": [
+        {
+          "text": "Install Drafts.",
+          "check": {
+            "app": "com.agiletortoise.Drafts-OSX"
+          },
+          "action": {
+            "open": "https://getdrafts.com"
+          },
+          "label": "Get Drafts"
+        }
+      ],
+      "bundleId": "com.agiletortoise.Drafts-OSX"
+    }
+  ],
+  "macBundleIds": ["com.agiletortoise.Drafts-OSX"],
+  "docsUrl": "https://github.com/agiletortoise/drafts-mcp-server",
+  "category": "notes",
+  "tier": "listed"
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "Capital One Shopping Extension",
+  "domain": "capitaloneshopping.com",
+  "verdict": "covered-by:capital-one-shopping",
+  "appStoreId": "1477110326",
+  "webSignIn": null,
+  "webCanDo": "Same Capital One Shopping account as the main app.",
+  "evidence": ["https://capitaloneshopping.com/sign-in"],
+  "evidenceKind": "fetched",
+  "note": "The Safari extension shares the account; covered by the drafted capital-one-shopping row.",
+  "date": "2026-12-05"
+}

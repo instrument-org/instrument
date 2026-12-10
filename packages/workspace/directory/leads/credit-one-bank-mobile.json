@@ -1,0 +1,13 @@
+{
+  "lead": "Credit One Bank Mobile",
+  "domain": "creditonebank.com",
+  "verdict": "added",
+  "slug": "credit-one-bank",
+  "appStoreId": "1128712763",
+  "webSignIn": "https://www.creditonebank.com/",
+  "webCanDo": "Card account: pay the bill, statements, balance and available credit (sign-in form on the home page, then secure.creditonebank.com).",
+  "evidence": ["https://www.creditonebank.com/"],
+  "evidenceKind": "fetched",
+  "note": "Home page title 'Sign In to Pay Your Bill'; page embeds Okta sign-in for secure.creditonebank.com. Card issuer under Money.",
+  "date": "2026-12-05"
+}

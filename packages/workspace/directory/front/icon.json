@@ -1,0 +1,17 @@
+{
+  "source": "app-store",
+  "id": 983808769,
+  "license": "trademark",
+  "override": "every set carries the mark Front retired",
+  "look": {
+    "digest": "f334ea31391bbeabd37af5a12d9942db2d45c5d4cfd37e65e3448daa7903b426",
+    "ink": {
+      "height": 1,
+      "light": 0.783,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

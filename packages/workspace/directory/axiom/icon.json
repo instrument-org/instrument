@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "axiom-light.svg",
+  "dark": "axiom-dark.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 0.844,
+      "light": 1,
+      "solidity": 0.568,
+      "width": 1,
+      "x": 0,
+      "y": 0.078
+    },
+    "digest": "b8494c77b74a6426aeaba0675c54efee778875300c54e2bc331d0f202128086f",
+    "ink": {
+      "height": 0.844,
+      "light": 0,
+      "solidity": 0.568,
+      "width": 1,
+      "x": 0,
+      "y": 0.078
+    }
+  }
+}

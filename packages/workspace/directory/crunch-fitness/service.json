@@ -1,0 +1,20 @@
+{
+  "slug": "crunch-fitness",
+  "name": "Crunch Fitness",
+  "tagline": "Membership, classes, and billing.",
+  "benefit": "check your class reservations and membership",
+  "description": "Crunch Fitness's member portal: a signed-in member has their membership and billing, workout history, and class reservations. Reached on the web: the user signs in to crunch.com in Instrument's browser.",
+  "domain": "crunch.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://members.crunch.com",
+  "signIn": "https://members.crunch.com/sign_in",
+  "category": "life",
+  "aliases": ["crunch"],
+  "tier": "listed",
+  "examples": [
+    "What classes have I booked?",
+    "When is my next membership payment?",
+    "How often did I go this month?"
+  ]
+}

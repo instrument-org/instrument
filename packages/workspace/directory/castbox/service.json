@@ -1,0 +1,17 @@
+{
+  "slug": "castbox",
+  "name": "Castbox",
+  "tagline": "Podcasts, subscriptions, and episodes.",
+  "benefit": "find new episodes of your podcasts",
+  "description": "Castbox's podcast app: a signed-in listener has their subscribed podcasts and episodes on the web player. Reached on the web: the user signs in to castbox.fm in Instrument's browser.",
+  "domain": "castbox.fm",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://castbox.fm/home",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which of my podcasts have new episodes?",
+    "What podcasts am I subscribed to?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "cozi",
+  "name": "Cozi",
+  "tagline": "Family calendar, lists, and meals.",
+  "benefit": "check the family calendar and shopping list",
+  "description": "Cozi's family organizer: a signed-in family has a shared calendar, shopping and to-do lists, a meal planner, and saved recipes, all on the web. Reached on the web: the user signs in to cozi.com in Instrument's browser.",
+  "domain": "cozi.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.cozi.com",
+  "category": "calendar",
+  "aliases": ["cozi family organizer"],
+  "tier": "listed",
+  "examples": [
+    "What's on the family calendar this week?",
+    "What's on the shopping list?",
+    "What dinners are planned?"
+  ]
+}

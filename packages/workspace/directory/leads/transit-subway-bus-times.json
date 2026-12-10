@@ -1,0 +1,15 @@
+{
+  "lead": "Transit - Subway & Bus Times",
+  "domain": "transitapp.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "498151501",
+  "webSignIn": null,
+  "webCanDo": "Nothing: transitapp.com is a marketing site with a download button; its API page is for transit-agency partners.",
+  "evidence": [
+    "https://transitapp.com/",
+    "https://transitapp.com/partners/apis"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Transit's partner API serves trip data to businesses, not a person's account. The app itself is mostly useful without an account.",
+  "date": "2026-12-05"
+}

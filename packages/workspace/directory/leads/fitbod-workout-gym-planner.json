@@ -1,0 +1,17 @@
+{
+  "lead": "Fitbod: Workout & Gym Planner",
+  "domain": "fitbod.me",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1041517543",
+  "webSignIn": "https://app.fitbod.me",
+  "webCanDo": "Only account, subscription, notification settings, promo codes and feature requests; workouts are in the app.",
+  "evidence": [
+    "https://help.fitbod.me/hc/en-us/articles/15932124434199-How-to-Sign-Up-Log-in",
+    "https://help.fitbod.me/hc/en-us/articles/1500003987562-How-to-Update-Your-Account-Information",
+    "https://help.fitbod.me/hc/en-us/articles/360009643814-What-s-the-difference-between-subscribing-through-the-app-vs-the-Fitbod-website",
+    "https://apps.apple.com/us/app/id1041517543"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help says after web sign-up you are prompted to download the app. Workouts reach Apple Health, which is a side way to the data.",
+  "date": "2026-12-05"
+}

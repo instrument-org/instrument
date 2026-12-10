@@ -1,0 +1,17 @@
+{
+  "lead": "Revolut: send, spend, and save",
+  "domain": "revolut.com",
+  "verdict": "added",
+  "slug": "revolut",
+  "appStoreId": "932493382",
+  "webSignIn": "https://app.revolut.com/",
+  "webCanDo": "help.revolut.com web-app article and revolut.com blog both return the same 403 security check to curl and WebFetch; not confirmed from own pages",
+  "evidence": [
+    "https://help.revolut.com/en-US/help/more/revolut-web-app/what-features-are-supported-on-the-web-app/",
+    "https://www.revolut.com/blog/post/introducing-the-revolut-web-app/",
+    "https://app.revolut.com/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Web login is approved from the phone app. Recheck: sign-in page behind a bot check (403, 'Just a quick security check | Revolut' challenge page).",
+  "date": "2026-12-05"
+}

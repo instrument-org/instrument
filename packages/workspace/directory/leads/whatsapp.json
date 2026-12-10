@@ -1,0 +1,16 @@
+{
+  "lead": "WhatsApp",
+  "domain": "whatsapp.com",
+  "verdict": "added",
+  "slug": "whatsapp",
+  "appStoreId": "310633997",
+  "webSignIn": "https://web.whatsapp.com",
+  "webCanDo": "Chats and calls on WhatsApp Web, linked by QR from the phone.",
+  "evidence": [
+    "docs/findings/whatsapp-web-refuses-the-in-app-browser.md",
+    "https://web.whatsapp.com"
+  ],
+  "evidenceKind": "fetched",
+  "note": "WhatsApp Web refused the browser while its User-Agent named the app. With the stock Chrome identity a phone linked by QR and the chat list loaded in a test build.",
+  "date": "2026-12-05"
+}

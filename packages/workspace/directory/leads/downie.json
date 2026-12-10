@@ -1,0 +1,13 @@
+{
+  "lead": "Downie",
+  "domain": "charliemonroe.net",
+  "verdict": "held:no-setup-documented",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: mcp-app (macOS 26+).",
+  "evidence": [
+    "https://software.charliemonroe.net/trial/downie/v4/rnotes.html"
+  ],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: Setapp; no rating count found. Release note only: 4.13.6, Nov 24.",
+  "date": "2026-12-09"
+}

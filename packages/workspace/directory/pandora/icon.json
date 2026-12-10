@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/pandora/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "4f2a5af207b96e61f42686869d828227e5ed009e6b9989ad9ebd87d8d4053260",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.782,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0
+    }
+  }
+}

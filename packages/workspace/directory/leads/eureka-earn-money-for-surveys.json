@@ -1,0 +1,13 @@
+{
+  "lead": "Eureka: Earn money for surveys",
+  "domain": "eurekasurveys.com",
+  "verdict": "added",
+  "slug": "eureka-surveys",
+  "appStoreId": "1466346433",
+  "webSignIn": "https://eurekasurveys.com/?login=true",
+  "webCanDo": "Take paid surveys, see the balance, and cash out to PayPal, bank, or gift cards; the site says it is an app and website usable 'on your phone or computer'.",
+  "evidence": ["https://eurekasurveys.com/", "https://eurekasurveys.com/help"],
+  "evidenceKind": "fetched",
+  "note": "Help FAQ describes Cashouts and Profile tabs. App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

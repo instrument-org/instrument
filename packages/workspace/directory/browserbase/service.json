@@ -1,0 +1,29 @@
+{
+  "slug": "browserbase",
+  "name": "Browserbase",
+  "tagline": "A cloud browser driven by describing the step, not the selector.",
+  "benefit": "run web tasks in a cloud browser",
+  "description": "Browserbase runs headless browsers in the cloud. Its MCP server drives one through act, observe, and extract, so a page is worked in the words of what to do rather than in selectors that break.",
+  "domain": "browserbase.com",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API key",
+      "note": "A key from the service's dashboard, sent as a Bearer header."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Browserbase MCP server",
+      "endpoint": "https://mcp.browserbase.com/mcp",
+      "auth": "api_key",
+      "keyPage": "https://www.browserbase.com/settings",
+      "keySteps": "Copy the API key from Settings."
+    }
+  ],
+  "home": "https://www.browserbase.com/overview",
+  "category": "research",
+  "tier": "listed",
+  "rank": 800
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "Canon Camera Connect",
+  "domain": "imaging-saas.canon",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "944097177",
+  "webSignIn": null,
+  "webCanDo": "Nothing: Camera Connect pairs the phone with a Canon camera over Wi-Fi or Bluetooth; it has no account.",
+  "evidence": [
+    "https://ssw.imaging-saas.canon/app/app.html?app=cc",
+    "https://apps.apple.com/us/app/id944097177"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Related but separate: Canon's image.canon cloud has a web sign-in where camera photos can upload, and EOS Utility on Mac controls cameras; neither is this app. Mac availability from the App Store page (no Mac listed).",
+  "date": "2026-12-05"
+}

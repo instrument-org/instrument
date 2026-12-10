@@ -1,0 +1,42 @@
+{
+  "slug": "notion",
+  "name": "Notion",
+  "tagline": "Pages, databases, and comments.",
+  "benefit": "search your pages and add or reorganize notes",
+  "examples": ["What did I edit this week?"],
+  "description": "Notion's hosted MCP server lets agents search, create, and reorganize workspace content. The REST API underneath uses internal integrations with explicit page-level sharing — a natural permission boundary for agents.",
+  "domain": "notion.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "The MCP server and public integrations use OAuth."
+    },
+    {
+      "type": "api_key",
+      "label": "Internal integration secret",
+      "note": "For personal/workspace automations; pages must be explicitly shared with the integration."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Notion MCP",
+      "endpoint": "https://mcp.notion.com/mcp",
+      "auth": "oauth"
+    },
+    {
+      "format": "openapi",
+      "name": "Notion REST API",
+      "endpoint": "https://api.notion.com/v1",
+      "auth": "api_key"
+    }
+  ],
+  "macBundleIds": ["notion.id"],
+  "docsUrl": "https://developers.notion.com",
+  "home": "https://app.notion.com",
+  "category": "notes",
+  "tier": "featured",
+  "rank": 6,
+  "registryName": "com.notion/mcp"
+}

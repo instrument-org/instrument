@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "workos.svg",
+  "dark": "workos-light.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 0.875,
+      "light": 1,
+      "solidity": 0.638,
+      "width": 1,
+      "x": 0,
+      "y": 0.063
+    },
+    "digest": "fc3a6cb7b22313b9096716b95c17431a220819d3578c43bf7decf91ba1c9c58c",
+    "ink": {
+      "height": 0.875,
+      "light": 0.001,
+      "solidity": 0.638,
+      "width": 1,
+      "x": 0,
+      "y": 0.063
+    }
+  }
+}

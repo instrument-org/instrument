@@ -1,0 +1,13 @@
+{
+  "lead": "Laravel Herd",
+  "domain": "herd.laravel.com",
+  "verdict": "held:no-popularity-measure",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: MCP program inside the bundle.",
+  "evidence": [
+    "https://herd.laravel.com/docs/macos/advanced-usage/ai-integrations"
+  ],
+  "evidenceKind": "fetched",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Measure: No measure found.",
+  "date": "2026-12-09"
+}

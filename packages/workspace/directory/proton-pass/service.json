@@ -1,0 +1,19 @@
+{
+  "slug": "proton-pass",
+  "name": "Proton Pass",
+  "tagline": "Passwords and email aliases, filled on any site.",
+  "description": "Proton's password manager: logins, passkeys and hide-my-email aliases, end-to-end encrypted and filled on sign-in pages. Added as its Chrome extension in Instrument's browser and signed in to there; its desktop app can unlock it.",
+  "domain": "pass.proton.me",
+  "home": "https://pass.proton.me/",
+  "interfaces": [
+    {
+      "format": "extension",
+      "name": "Chrome extension",
+      "storeId": "ghmbeldphafepmbegfdlkpapadhbakde",
+      "desktopApp": true
+    }
+  ],
+  "category": "passwords",
+  "tier": "listed",
+  "rank": 16
+}

@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/bank-of-america/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 0.531,
+      "light": 1,
+      "solidity": 0.315,
+      "width": 1,
+      "x": 0,
+      "y": 0.234
+    },
+    "digest": "5bb34734e0c62672d744cb8bb35452abaa20a29c45327e450abbd4e3b02efba2",
+    "ink": {
+      "height": 0.531,
+      "light": 0,
+      "solidity": 0.315,
+      "width": 1,
+      "x": 0,
+      "y": 0.234
+    }
+  }
+}

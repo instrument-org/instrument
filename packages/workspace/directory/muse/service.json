@@ -1,0 +1,19 @@
+{
+  "slug": "muse",
+  "name": "Muse",
+  "tagline": "Meta's personal agent.",
+  "benefit": "check on what Muse is working on and read your chats",
+  "examples": [
+    "What is Muse working on for me right now?",
+    "What did I ask Muse to do this week?"
+  ],
+  "description": "Muse is Meta's personal AI agent. Work in a person's Muse account on its site: read past chats with Muse and see the plans and tasks it is working on. Reached on the web: the user signs in to muse.ai in Instrument's browser.",
+  "domain": "muse.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://muse.ai",
+  "category": "ai",
+  "aliases": ["muse from meta"],
+  "tier": "listed",
+  "rank": 11
+}

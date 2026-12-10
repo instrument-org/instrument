@@ -1,0 +1,19 @@
+{
+  "slug": "onx-backcountry",
+  "name": "onX Backcountry",
+  "tagline": "Trails, waypoints, and routes.",
+  "benefit": "find your saved trails and plan routes",
+  "description": "onX Backcountry's trail map: a signed-in person has their waypoints, tracks, and routes, synced from the app, over trail and 3D maps. Reached on the web: the user signs in to backcountry.onxmaps.com in Instrument's browser.",
+  "domain": "backcountry.onxmaps.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://backcountry.onxmaps.com/backcountry",
+  "signIn": "https://backcountry.onxmaps.com/backcountry/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What waypoints have I saved?",
+    "Which hikes have I recorded?",
+    "What routes have I planned?"
+  ]
+}

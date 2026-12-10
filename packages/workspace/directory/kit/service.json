@@ -1,0 +1,33 @@
+{
+  "slug": "kit",
+  "name": "Kit",
+  "tagline": "Newsletters for creators.",
+  "benefit": "see how your emails did and draft new ones",
+  "description": "Manage subscribers and tags, and draft and send broadcasts and sequences.",
+  "domain": "kit.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid Kit plan."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Kit MCP server",
+      "endpoint": "https://app.kit.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "How did my last broadcast do?",
+    "Which broadcasts got the most clicks?",
+    "How many subscribers joined this month?"
+  ],
+  "aliases": ["convertkit"],
+  "home": "https://app.kit.com"
+}

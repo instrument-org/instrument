@@ -1,0 +1,19 @@
+{
+  "slug": "anghami",
+  "name": "Anghami",
+  "tagline": "Music, playlists, and podcasts.",
+  "benefit": "play your playlists and find what you liked",
+  "description": "Anghami is a music and podcast streaming service: a signed-in listener has their library, playlists, liked songs, and followed artists in the web player, on a Free or Plus plan. Reached on the web: the user signs in to play.anghami.com in Instrument's browser.",
+  "domain": "anghami.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://play.anghami.com",
+  "signIn": "https://play.anghami.com/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "What songs have I liked lately?",
+    "Which playlists have I made?",
+    "What was I listening to last?"
+  ]
+}

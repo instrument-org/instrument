@@ -1,0 +1,16 @@
+{
+  "lead": "Lime - #RideGreen",
+  "domain": "li.me",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1199780189",
+  "webSignIn": null,
+  "webCanDo": "Nothing: help says an account is created in the Lime app; ride history and receipts are in the app or by email.",
+  "evidence": [
+    "https://help.li.me/hc/en-us/articles/115004745467-Creating-a-Lime-account",
+    "https://help.li.me/hc/en-us/articles/360040492294-How-to-get-a-tax-invoice",
+    "https://help.li.me/hc/en-us/articles/360008373614-Getting-a-ride-receipt"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Ride receipts arrive by email, so a mail app already reaches ride history. li.me is behind a bot check. Lime publishes a GBFS feed of vehicle availability, which is public data, not the person's account.",
+  "date": "2026-12-05"
+}

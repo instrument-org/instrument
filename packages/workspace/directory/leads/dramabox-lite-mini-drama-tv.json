@@ -1,0 +1,14 @@
+{
+  "lead": "DramaBox Lite - Mini Drama TV",
+  "domain": "dramaboxdb.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "6755754589",
+  "webSignIn": "https://www.dramaboxdb.com/",
+  "webCanDo": "dramaboxdb.com shows a Log in label and a series catalog, but points viewers to the app (/downloadapp); no evidence episodes or coins work on the web.",
+  "evidence": [
+    "https://www.dramaboxdb.com/",
+    "https://en.wikipedia.org/wiki/DramaBox"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

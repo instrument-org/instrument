@@ -1,0 +1,16 @@
+{
+  "lead": "El Pollo Loco - Loco Rewards",
+  "domain": "elpolloloco.com",
+  "verdict": "added",
+  "slug": "el-pollo-loco",
+  "appStoreId": "1138437085",
+  "webSignIn": "https://order.elpolloloco.com/account/login",
+  "webCanDo": "\"Sign in to your Loco Rewards account on the app or at elpolloloco.com\" (to redeem rewards at checkout)",
+  "evidence": [
+    "https://order.elpolloloco.com/account/login",
+    "https://www.elpolloloco.com/rewards/"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (403 Cloudflare 'Just a moment' managed challenge).",
+  "date": "2026-12-05"
+}

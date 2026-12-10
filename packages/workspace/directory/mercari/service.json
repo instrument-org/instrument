@@ -1,0 +1,19 @@
+{
+  "slug": "mercari",
+  "name": "Mercari",
+  "tagline": "Orders, sales, and favorites.",
+  "benefit": "check your sales, purchases and balance",
+  "description": "Mercari is a marketplace for buying and selling secondhand goods. A signed-in person has their purchases, sales, listings, likes, and balance. Reached on the web: the user signs in to mercari.com in Instrument's browser.",
+  "domain": "mercari.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.mercari.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 79,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I sold so far?",
+    "What's my Mercari balance?"
+  ]
+}

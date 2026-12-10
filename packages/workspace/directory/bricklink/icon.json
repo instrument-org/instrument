@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://static.bricklink.com/renovate/img/favicon/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "1f72ab4a130075145ea56be567f8250a469947a85aff500e715832bb41b7c91f",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

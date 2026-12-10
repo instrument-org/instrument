@@ -1,0 +1,20 @@
+{
+  "slug": "goodreads",
+  "name": "Goodreads",
+  "tagline": "Bookshelves, reading goals, and reviews.",
+  "benefit": "update your shelves and ratings",
+  "description": "Book tracking and review community: a signed-in person has bookshelves (want to read, reading, read), ratings, reviews, and a yearly reading goal. Reached on the web: the user signs in to goodreads.com in Instrument's browser.",
+  "domain": "goodreads.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.goodreads.com",
+  "signIn": "https://www.goodreads.com/user/sign_in",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 58,
+  "examples": [
+    "What books are on my want-to-read shelf?",
+    "What am I reading right now?",
+    "How many books have I read this year?"
+  ]
+}

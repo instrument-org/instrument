@@ -1,0 +1,32 @@
+{
+  "slug": "productboard",
+  "name": "Productboard",
+  "tagline": "Customer insights, features, and the roadmap over them.",
+  "benefit": "read customer notes and check your roadmap",
+  "description": "Productboard's MCP server reads the notes customers sent, the features they were attached to, and the roadmap that ordered them.",
+  "domain": "productboard.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Productboard MCP server",
+      "endpoint": "https://mcp.productboard.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.productboard.com",
+  "category": "tasks",
+  "tier": "listed",
+  "rank": 430,
+  "examples": [
+    "What are customers asking for most?",
+    "What’s on the roadmap this quarter?",
+    "What feedback came in this week?"
+  ]
+}

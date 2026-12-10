@@ -1,0 +1,19 @@
+{
+  "slug": "agoda",
+  "name": "Agoda",
+  "tagline": "Bookings, trips, and rewards.",
+  "benefit": "check your upcoming bookings and past stays",
+  "description": "Agoda's hotel and travel booking site and account: upcoming bookings, past stays, and rewards. Reached on the web: the user signs in to agoda.com in Instrument's browser.",
+  "domain": "agoda.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.agoda.com",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 34,
+  "examples": [
+    "When is my next trip?",
+    "What trips have I taken this year?",
+    "What's my confirmation number?"
+  ]
+}

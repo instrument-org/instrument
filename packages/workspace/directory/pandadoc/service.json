@@ -1,0 +1,33 @@
+{
+  "slug": "pandadoc",
+  "name": "PandaDoc",
+  "tagline": "Proposals, quotes, and e-signatures.",
+  "benefit": "find your proposals and signing status",
+  "description": "Proposals, quotes, and e-signatures.",
+  "domain": "pandadoc.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "PandaDoc MCP server",
+      "endpoint": "https://mcp.pandadoc.com/v1/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "notes",
+  "tier": "listed",
+  "registryName": "com.pandadoc.mcp/mcp",
+  "home": "https://app.pandadoc.com",
+  "rank": 79,
+  "examples": [
+    "Which documents are waiting to be signed?",
+    "What did I send out this week?",
+    "Which proposals were viewed recently?"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "MGM Rewards - Hotels & Dining",
+  "domain": "mgmresorts.com",
+  "verdict": "held:unverified",
+  "appStoreId": "366518979",
+  "webSignIn": null,
+  "webCanDo": "Likely MGM Rewards tier credits, offers and hotel reservations on mgmresorts.com; not confirmed.",
+  "evidence": ["https://apps.apple.com/us/app/id366518979"],
+  "evidenceKind": "indirect",
+  "note": "mgmresorts.com refuses curl and WebFetch. An App Store review mentions booking 'through the app or website'. Big brand; most likely an add once seen. Casino resort: check the gambling rule (rewards cover hotels and dining, not betting).",
+  "date": "2026-12-05"
+}

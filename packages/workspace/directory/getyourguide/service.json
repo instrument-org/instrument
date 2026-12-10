@@ -1,0 +1,19 @@
+{
+  "slug": "getyourguide",
+  "name": "GetYourGuide",
+  "tagline": "Bookings, activities, and wishlist.",
+  "benefit": "check your tour bookings and change plans",
+  "description": "GetYourGuide is a tours and activities marketplace: a signed-in traveler has their upcoming and past bookings, with options to change or cancel, and a wishlist. Reached on the web: the user signs in to getyourguide.com in Instrument's browser.",
+  "domain": "getyourguide.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.getyourguide.com",
+  "signIn": "https://www.getyourguide.com/login",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "What activities have I booked for my trip?",
+    "Can I still cancel my tour for free?",
+    "What is on my wishlist?"
+  ]
+}

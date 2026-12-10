@@ -1,0 +1,15 @@
+{
+  "lead": "Robokiller: Spam Call Blocker",
+  "domain": "robokiller.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1022831885",
+  "webSignIn": "https://app.robokiller.com/login?existing=true",
+  "webCanDo": "app.robokiller.com is a sign-up and plan checkout; no page shows call logs, blocked lists or voicemail on the web.",
+  "evidence": [
+    "https://www.robokiller.com/",
+    "https://app.robokiller.com/login?existing=true"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Low confidence: the web account is likely subscription-only (Bending Spoons). support.robokiller.com blocked fetches. Call blocking is a phone function, so no web way can do the job. App Store compatibility lists iPhone/iPad only, no Mac.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.hostinger.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e742bd169346850ae7e2865029a8671d82f878a62c1fff38e9b1eb45c5aa7a8e",
+    "ink": {
+      "height": 1,
+      "light": 0.167,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

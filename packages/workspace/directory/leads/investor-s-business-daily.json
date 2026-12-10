@@ -1,0 +1,13 @@
+{
+  "lead": "Investor's Business Daily",
+  "domain": "investors.com",
+  "verdict": "added",
+  "slug": "investors-business-daily",
+  "appStoreId": "1132274579",
+  "webSignIn": "https://myibd.investors.com/secure/signin.aspx",
+  "webCanDo": "IBD Digital subscribers read past the paywall, use stock lists and ratings, and manage their subscription.",
+  "evidence": ["https://www.investors.com/"],
+  "evidenceKind": "fetched",
+  "note": "Sign-in link fetched from the home page; feature list from general knowledge of IBD Digital, not a help page (investors.com blocks the fetch tool).",
+  "date": "2026-12-05"
+}

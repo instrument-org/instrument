@@ -1,0 +1,15 @@
+{
+  "lead": "UFC",
+  "domain": "ufcfightpass.com",
+  "verdict": "added",
+  "slug": "ufc-fight-pass",
+  "appStoreId": "534568162",
+  "webSignIn": "https://ufcfightpass.com/login",
+  "webCanDo": "Visit UFC Fight Pass to order the PPV; to cast, visit https://ufcfightpass.com/ in your Chrome browser.",
+  "evidence": [
+    "https://ufcfightpass.com/login",
+    "https://www.ufc.com/how-to-watch-ufc-fight-pass"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

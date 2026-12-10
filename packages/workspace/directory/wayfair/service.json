@@ -1,0 +1,19 @@
+{
+  "slug": "wayfair",
+  "name": "Wayfair",
+  "tagline": "Orders, lists, and deliveries.",
+  "benefit": "track deliveries and start returns",
+  "description": "Wayfair is an online store for furniture and home goods. A signed-in person has their orders, delivery tracking, idea boards and lists, and returns. Reached on the web: the user signs in to wayfair.com in Instrument's browser.",
+  "domain": "wayfair.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.wayfair.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 40,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I saved to my lists?",
+    "What can I still return?"
+  ]
+}

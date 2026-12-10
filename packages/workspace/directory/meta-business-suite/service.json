@@ -1,0 +1,18 @@
+{
+  "slug": "meta-business-suite",
+  "name": "Meta Business Suite",
+  "tagline": "Facebook and Instagram publishing, messages, and insights.",
+  "benefit": "check scheduled posts and messages for your pages",
+  "description": "Meta Business Suite has a content planner, post insights, and a combined inbox for the Facebook Pages and Instagram accounts you manage.",
+  "domain": "business.facebook.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://business.facebook.com/",
+  "category": "marketing",
+  "tier": "listed",
+  "rank": 16,
+  "examples": [
+    "What posts are scheduled for this week?",
+    "Which messages in my inbox still need a reply?"
+  ]
+}

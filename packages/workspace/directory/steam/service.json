@@ -1,0 +1,20 @@
+{
+  "slug": "steam",
+  "name": "Steam",
+  "tagline": "Library, wishlist, and purchases.",
+  "benefit": "check your wishlist and library",
+  "description": "Steam is a PC game store and community. A signed-in person has a game library, wishlist, purchase history, friends, and wallet balance. Reached on the web: the user signs in to steampowered.com in Instrument's browser.",
+  "domain": "steampowered.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://store.steampowered.com",
+  "category": "games",
+  "aliases": ["steam community", "steam store"],
+  "tier": "listed",
+  "rank": 11,
+  "examples": [
+    "What games do I own?",
+    "What's on my wishlist?",
+    "What have I bought this year?"
+  ]
+}

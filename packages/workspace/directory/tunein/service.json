@@ -1,0 +1,19 @@
+{
+  "slug": "tunein",
+  "name": "TuneIn",
+  "tagline": "Stations, podcasts, and favorites.",
+  "benefit": "play your favorite stations and podcasts",
+  "description": "TuneIn's radio and podcast service: a signed-in person has a library of favorite stations, shows, and podcasts and their Premium listening. Reached on the web: the user signs in to tunein.com in Instrument's browser.",
+  "domain": "tunein.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://tunein.com",
+  "signIn": "https://tunein.com/login/",
+  "category": "entertainment",
+  "aliases": ["tunein radio"],
+  "tier": "listed",
+  "examples": [
+    "What stations are in my favorites?",
+    "Which podcasts have I saved?"
+  ]
+}

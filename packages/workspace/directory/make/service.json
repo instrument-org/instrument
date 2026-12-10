@@ -1,0 +1,34 @@
+{
+  "slug": "make",
+  "name": "Make",
+  "tagline": "Run and inspect Make scenarios.",
+  "benefit": "run your scenarios and check the results",
+  "description": "Run and inspect Make scenarios.",
+  "domain": "make.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Make MCP server",
+      "endpoint": "https://mcp.make.com",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://www.make.com",
+  "category": "automation",
+  "aliases": ["integromat"],
+  "tier": "listed",
+  "rank": 73,
+  "registryName": "com.make/mcp-server",
+  "examples": [
+    "Which scenarios failed today?",
+    "What scenarios do I have running?",
+    "Which scenario runs most often?"
+  ]
+}

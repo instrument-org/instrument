@@ -1,0 +1,16 @@
+{
+  "lead": "Firehouse Subs",
+  "domain": "firehousesubs.com",
+  "verdict": "added",
+  "slug": "firehouse-subs",
+  "appStoreId": "894658475",
+  "webSignIn": "https://www.firehousesubs.com/v2/signin",
+  "webCanDo": "FAQ and Rewards Terms pages are the same JS-only shell to curl and WebFetch, so web ordering/rewards is not confirmed from page text",
+  "evidence": [
+    "https://www.firehousesubs.com/frequently-asked-questions",
+    "https://www.firehousesubs.com/terms-conditions-rewards",
+    "https://www.firehousesubs.com/v2/signin"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

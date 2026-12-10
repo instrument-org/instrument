@@ -1,0 +1,21 @@
+{
+  "slug": "facebook",
+  "name": "Facebook",
+  "tagline": "Feed, messages, and notifications.",
+  "benefit": "check your notifications and answer messages",
+  "description": "Meta's social network: a signed-in person has a news feed, messages, groups, events, and saved posts. Reached on the web: the user signs in to facebook.com in Instrument's browser.",
+  "domain": "facebook.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.facebook.com",
+  "signIn": "https://www.facebook.com/login/",
+  "category": "social",
+  "aliases": ["fb"],
+  "tier": "listed",
+  "rank": 10,
+  "examples": [
+    "What did I miss in my notifications?",
+    "Which messages haven't I answered?",
+    "What have I saved?"
+  ]
+}

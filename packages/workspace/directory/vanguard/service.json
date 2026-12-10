@@ -1,0 +1,19 @@
+{
+  "slug": "vanguard",
+  "name": "Vanguard",
+  "tagline": "Accounts, holdings, and statements.",
+  "benefit": "check your balances and holdings",
+  "description": "Vanguard's investment accounts: balances, holdings, and statements. Reached on the web: the user signs in to vanguard.com in Instrument's browser.",
+  "domain": "vanguard.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://investor.vanguard.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 52,
+  "examples": [
+    "What's my account balance?",
+    "What funds do I hold?",
+    "What did my accounts earn this year?"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "lead": "OpenCode",
+  "domain": "opencode.ai",
+  "verdict": "held:thin-web-account",
+  "appStoreId": "6788226734",
+  "webSignIn": "https://opencode.ai/auth",
+  "webCanDo": "OpenCode Console: API keys, credits and billing, usage, Go subscription.",
+  "evidence": [
+    "https://open-code.ai/en/docs/zen",
+    "https://www.turboai.dev/blog/opencode-2-versions"
+  ],
+  "evidenceKind": "indirect",
+  "note": "Web is the console only (keys, credits, usage); the agent itself runs locally. Developer-only; weakest add here, could be held as console-only.",
+  "date": "2026-12-05"
+}

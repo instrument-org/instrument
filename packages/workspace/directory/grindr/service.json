@@ -1,0 +1,19 @@
+{
+  "slug": "grindr",
+  "name": "Grindr",
+  "tagline": "Chats, nearby profiles, and albums.",
+  "benefit": "catch up on your chats",
+  "description": "Grindr Web, which needs a paid XTRA or Unlimited plan: a signed-in subscriber has their chats, the grid of profiles nearby, and their private albums. Reached on the web: the user signs in to web.grindr.com in Instrument's browser.",
+  "domain": "grindr.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.grindr.com",
+  "signIn": "https://web.grindr.com/login",
+  "category": "social",
+  "tier": "listed",
+  "examples": [
+    "Which chats haven't I answered?",
+    "Who messaged me today?",
+    "Who's nearby right now?"
+  ]
+}

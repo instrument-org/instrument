@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://devin.ai/icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "f348baaa6bf835eba9a89b119ae745c10713c8b0cc7764c047916ecc9e8b66fa",
+    "ink": {
+      "height": 1,
+      "light": 0.121,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

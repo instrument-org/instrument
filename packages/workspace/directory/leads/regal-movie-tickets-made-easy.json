@@ -1,0 +1,17 @@
+{
+  "lead": "Regal: Movie Tickets Made Easy",
+  "domain": "regmovies.com",
+  "verdict": "added",
+  "slug": "regal",
+  "appStoreId": "502912815",
+  "webSignIn": "https://www.regmovies.com/login",
+  "webCanDo": "\"logging in to your Crown Club account and then navigating to the 'My Account' tab ... you can also view account information (including your credit balance), redeem credits\" (live 403; archive.org copy of 2023-11-27; program is now named Regal Rewards)",
+  "evidence": [
+    "https://www.regmovies.com/login",
+    "https://rewards.regmovies.com/pages/rewards-center-faq",
+    "https://www.regmovies.com/static/en/us/help/crown-club-faq"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Where past tickets show on the web was not confirmed. Recheck: sign-in page behind a bot check (403 Cloudflare 'Attention Required' block).",
+  "date": "2026-12-05"
+}

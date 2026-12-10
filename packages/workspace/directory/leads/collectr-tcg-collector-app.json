@@ -1,0 +1,17 @@
+{
+  "lead": "Collectr - TCG Collector App",
+  "domain": "getcollectr.com",
+  "verdict": "added",
+  "slug": "collectr",
+  "appStoreId": "1603892248",
+  "webSignIn": "https://app.getcollectr.com/portfolio",
+  "webCanDo": "Collectr's own site links 'Open App' to app.getcollectr.com, whose page says 'See your portfolio value for raw, graded, and sealed cards, monitor gains and losses'. Notion help center returned no readable text.",
+  "evidence": [
+    "https://app.getcollectr.com/portfolio",
+    "https://getcollectr.com/pro",
+    "https://getcollectr.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "No dedicated sign-in URL found; the portfolio page is the signed-in surface.",
+  "date": "2026-12-05"
+}

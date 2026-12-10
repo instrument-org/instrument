@@ -1,0 +1,18 @@
+{
+  "lead": "Casey's",
+  "domain": "caseys.com",
+  "verdict": "added",
+  "slug": "caseys",
+  "appStoreId": "1470522110",
+  "webSignIn": "https://www.caseys.com/login",
+  "webCanDo": "You’ll earn 10 points for every dollar that is spent in Casey’s stores, in the app, or at caseys.com ... Online, simply login to your Rewards account and start ordering!",
+  "evidence": [
+    "https://www.caseys.com/login",
+    "https://www.caseys.com/faq/ordering/account",
+    "https://www.caseys.com/rewards",
+    "https://blog.caseys.com/preview-posts/how-to-redeem-caseys-rewards-points"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (403 Cloudflare \"Just a moment...\" challenge (caseys.com FAQ pages too)).",
+  "date": "2026-12-05"
+}

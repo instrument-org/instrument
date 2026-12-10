@@ -1,0 +1,12 @@
+{
+  "lead": "OpenSnow",
+  "domain": "opensnow.com",
+  "verdict": "added",
+  "slug": "opensnow",
+  "appStoreId": "780890907",
+  "webSignIn": "https://opensnow.com/user/login",
+  "webCanDo": "Favorite resorts, snow forecasts and Daily Snow, alerts, All-Access subscription.",
+  "evidence": ["https://opensnow.com/user/login"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

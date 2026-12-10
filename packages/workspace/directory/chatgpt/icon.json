@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "openai.svg",
+  "dark": "openai_dark.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 0.656,
+      "light": 1,
+      "solidity": 0.419,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.172
+    },
+    "digest": "b0877707e5f33e692973174873191642929ed2d72c7c26041d4638c3db9ca651",
+    "ink": {
+      "height": 0.656,
+      "light": 0,
+      "solidity": 0.419,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.172
+    }
+  }
+}

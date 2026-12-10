@@ -1,0 +1,14 @@
+{
+  "lead": "Cursor",
+  "domain": "cursor.com",
+  "verdict": "covered-by:grok",
+  "webSignIn": null,
+  "webCanDo": "cursor.com says 'Cursor is now Grok Build'; billing and usage live at grok.com/dashboard, cursor.com plans are legacy.",
+  "evidence": [
+    "https://cursor.com",
+    "https://docs.grok.com/build/agents-window/help/account-and-billing/billing"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Decide: alias 'cursor'/'grok build' on the grok row (same grok.com account and dashboard) or a separate Grok Build developer row. cursor.com/dashboard still exists for legacy plans.",
+  "date": "2026-12-05"
+}

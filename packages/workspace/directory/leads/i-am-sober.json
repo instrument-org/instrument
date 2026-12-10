@@ -1,0 +1,16 @@
+{
+  "lead": "I Am Sober",
+  "domain": "iamsober.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "672904239",
+  "webSignIn": null,
+  "webCanDo": "Nothing: the site has articles, a savings calculator and a Get Started onboarding funnel; no sign-in.",
+  "evidence": [
+    "https://iamsober.com/en/site/home",
+    "https://iamsober.com/en/site/gdpr",
+    "https://apps.apple.com/us/app/id672904239"
+  ],
+  "evidenceKind": "fetched",
+  "note": "No export found on vendor pages; GDPR page points only to support email.",
+  "date": "2026-12-05"
+}

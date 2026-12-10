@@ -1,0 +1,15 @@
+{
+  "lead": "Period Tracker Period Calendar",
+  "domain": "abishkking.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "896501514",
+  "webSignIn": null,
+  "webCanDo": "Nothing: no account at all; the App Store text says data stays on the device.",
+  "evidence": [
+    "https://abishkking.com",
+    "https://apps.apple.com/us/app/id896501514"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Local-only by design ('No account needed... data stays 100% on your device').",
+  "date": "2026-12-05"
+}

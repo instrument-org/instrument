@@ -1,0 +1,20 @@
+{
+  "slug": "patreon",
+  "name": "Patreon",
+  "tagline": "Memberships, posts, and payments.",
+  "benefit": "check new posts from creators you back",
+  "description": "Patreon is a membership platform where people support creators. A signed-in person has the creators they back, those creators' posts, and their payment history. Reached on the web: the user signs in to patreon.com in Instrument's browser.",
+  "domain": "patreon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.patreon.com",
+  "signIn": "https://www.patreon.com/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 28,
+  "examples": [
+    "Which creators do I support?",
+    "What new posts did I miss?",
+    "What did I pay last month?"
+  ]
+}

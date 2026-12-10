@@ -1,0 +1,19 @@
+{
+  "slug": "angel",
+  "name": "Angel",
+  "tagline": "Shows, Guild benefits, and membership.",
+  "benefit": "find what to watch and your Guild perks",
+  "description": "Angel Studios' streaming service: a signed-in person has its shows and movies, Angel Guild benefits such as early access and theater tickets, and their membership. Reached on the web: the user signs in to angel.com in Instrument's browser.",
+  "domain": "angel.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.angel.com",
+  "category": "entertainment",
+  "aliases": ["angel studios", "angel guild"],
+  "tier": "listed",
+  "examples": [
+    "What's new in early access?",
+    "Which movie tickets can I claim?",
+    "When does my Guild membership renew?"
+  ]
+}

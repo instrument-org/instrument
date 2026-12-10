@@ -1,0 +1,12 @@
+{
+  "lead": "myQ Garage & Access Control",
+  "domain": "myq.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "456282559",
+  "webSignIn": "https://www.myq.com/login",
+  "webCanDo": "Store and plan account only (account profile, plans); garage control, cameras and history live in the app.",
+  "evidence": ["https://www.myq.com/app", "https://www.myq.com/login"],
+  "evidenceKind": "indirect",
+  "note": "myq.com/login and /my-account/account-profile exist but render client-side and account.myq.com is behind a bot check, so what the web account shows is inferred from the site menu (My Account, Plans, Shop). myQ closed its unofficial API to third parties; integrations go through the business-only Works with myQ partner program. Seller domain in lead was chamberlaingroup.com; the product domain is myq.com.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,12 @@
+{
+  "lead": "Fender Play: Learn Guitar",
+  "domain": "fender.com",
+  "verdict": "held:unverified",
+  "appStoreId": "1226057939",
+  "webSignIn": null,
+  "webCanDo": "Likely video lessons and progress on the web; not confirmed.",
+  "evidence": ["https://apps.apple.com/us/app/id1226057939"],
+  "evidenceKind": "indirect",
+  "note": "fender.com and support.fender.com return Cloudflare challenges; search budget exhausted. If added, it sits on a shared company domain and needs homePathOnly with a /play home.",
+  "date": "2026-12-05"
+}

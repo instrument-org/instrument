@@ -1,0 +1,12 @@
+{
+  "lead": "Lovable",
+  "domain": "lovable.dev",
+  "verdict": "covered-by:lovable",
+  "appStoreId": "6757471107",
+  "webSignIn": null,
+  "webCanDo": "Already in the seed (category design).",
+  "evidence": [],
+  "evidenceKind": "fetched",
+  "note": "Exact domain match. Note it sits in design while v0/Bolt here go to developer.",
+  "date": "2026-12-05"
+}

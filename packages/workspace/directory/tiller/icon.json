@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://tiller.com/wp-content/uploads/2022/11/cropped-tiller-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.844,
+      "light": 0,
+      "solidity": 0.44,
+      "width": 0.625,
+      "x": 0.203,
+      "y": 0.078
+    },
+    "digest": "635919387053bf14705e9281609a2b439d346a8f3d5290050802405fd0539ced",
+    "ink": {
+      "height": 1,
+      "light": 0.807,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

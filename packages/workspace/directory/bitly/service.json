@@ -1,0 +1,32 @@
+{
+  "slug": "bitly",
+  "name": "Bitly",
+  "tagline": "Short links, QR codes, and click counts.",
+  "benefit": "see link clicks and make short links",
+  "description": "Short links, QR codes, and click counts.",
+  "domain": "bitly.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Bitly MCP server",
+      "endpoint": "https://api-ssl.bitly.com/v4/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "marketing",
+  "tier": "listed",
+  "registryName": "com.bitly/mcp",
+  "home": "https://app.bitly.com",
+  "rank": 215,
+  "examples": [
+    "Which of my links got the most clicks?",
+    "What links have I made lately?"
+  ]
+}

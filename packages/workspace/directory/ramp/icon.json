@@ -1,0 +1,25 @@
+{
+  "source": "dashboard-icons",
+  "path": "svg/ramp.svg",
+  "version": "adca944175c9a3eb0471f78a4da87f237476d585",
+  "license": "Apache-2.0",
+  "look": {
+    "darkInk": {
+      "height": 0.844,
+      "light": 1,
+      "solidity": 0.319,
+      "width": 1,
+      "x": 0,
+      "y": 0.078
+    },
+    "digest": "ec37b543325d02b0cd70ac494dce259979b65f638985bec4fa07add5a33133b4",
+    "ink": {
+      "height": 0.844,
+      "light": 0,
+      "solidity": 0.319,
+      "width": 1,
+      "x": 0,
+      "y": 0.078
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "nespresso",
+  "name": "Nespresso",
+  "tagline": "Orders, subscriptions, and machines.",
+  "benefit": "reorder coffee and check your subscription",
+  "description": "Nespresso's store account: orders, coffee subscriptions and standing orders, registered machines, and membership status. Reached on the web: the user signs in to nespresso.com in Instrument's browser.",
+  "domain": "nespresso.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.nespresso.com/us/en/",
+  "signIn": "https://www.nespresso.com/us/en/myaccount",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "Where is my coffee order?",
+    "When does my next subscription ship?",
+    "Which machines are registered to me?"
+  ]
+}

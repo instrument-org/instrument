@@ -1,0 +1,15 @@
+{
+  "lead": "FloatMe: Fast Cash Advance App",
+  "domain": "floatme.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1395667279",
+  "webSignIn": null,
+  "webCanDo": "Nothing: floats, repayments and deletion are all in the app; the help center names no web account.",
+  "evidence": [
+    "https://www.floatme.com/",
+    "https://intercom.help/floatme/en/articles/15947844-how-do-i-delete-my-account",
+    "https://apps.apple.com/us/app/id1395667279"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

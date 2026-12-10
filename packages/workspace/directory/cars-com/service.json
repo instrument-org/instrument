@@ -1,0 +1,20 @@
+{
+  "slug": "cars-com",
+  "name": "Cars.com",
+  "tagline": "Saved cars, searches, and alerts.",
+  "benefit": "check your saved cars and price alerts",
+  "description": "Cars.com is a car shopping site. A signed-in person has saved vehicles, saved searches, and price alerts. Reached on the web: the user signs in to cars.com in Instrument's browser.",
+  "domain": "cars.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.cars.com",
+  "category": "cars",
+  "aliases": ["cars"],
+  "tier": "listed",
+  "rank": 12,
+  "examples": [
+    "Which cars have I saved?",
+    "What searches have I saved?",
+    "Which saved cars dropped in price?"
+  ]
+}

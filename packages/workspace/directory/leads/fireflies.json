@@ -1,0 +1,10 @@
+{
+  "lead": "Fireflies",
+  "domain": "fireflies.ai",
+  "verdict": "covered-by:fireflies",
+  "webSignIn": null,
+  "webCanDo": "Already in the seed (calendar).",
+  "evidence": [],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,32 @@
+{
+  "slug": "tldv",
+  "name": "tl;dv",
+  "tagline": "Meeting recordings and notes.",
+  "benefit": "search your transcripts and read meeting notes",
+  "description": "Search and read meeting transcripts and notes.",
+  "domain": "tldv.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs tl;dv Pro."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "tl;dv MCP server",
+      "endpoint": "https://mcp.tldv.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "calendar",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "Summarize my last meeting",
+    "What action items came up this week?"
+  ],
+  "aliases": ["tldv"],
+  "home": "https://tldv.io/app"
+}

@@ -1,0 +1,14 @@
+{
+  "lead": "Unit Converter - Best Unit App",
+  "domain": "unitsplusconverter.com",
+  "verdict": "excluded:no-account",
+  "appStoreId": "623691968",
+  "webSignIn": null,
+  "webCanDo": "No account at all; a local unit converter.",
+  "evidence": [
+    "https://www.unitsplusconverter.com/",
+    "https://apps.apple.com/us/app/id623691968"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

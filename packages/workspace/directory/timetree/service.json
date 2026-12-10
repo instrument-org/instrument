@@ -1,0 +1,19 @@
+{
+  "slug": "timetree",
+  "name": "TimeTree",
+  "tagline": "Shared calendars and events.",
+  "benefit": "check your shared calendars",
+  "description": "TimeTree is a shared calendar for families and groups: a signed-in person has their calendars, the events on them, and who shares each one. Reached on the web: the user signs in to timetreeapp.com in Instrument's browser.",
+  "domain": "timetreeapp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://timetreeapp.com/calendars",
+  "signIn": "https://timetreeapp.com/signin",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "What's on our family calendar this weekend?",
+    "Who added the dentist appointment?",
+    "What events do I have next week?"
+  ]
+}

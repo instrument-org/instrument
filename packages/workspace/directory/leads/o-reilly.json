@@ -1,0 +1,17 @@
+{
+  "lead": "O’Reilly",
+  "domain": "oreilly.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://www.oreilly.com/member/login/",
+    "https://www.oreilly.com/",
+    "https://www.oreilly.com/online-learning/support/features"
+  ],
+  "evidenceKind": "fetched",
+  "note": "oreilly.com/member/login/ answers curl and headless Chrome with Akamai Access Denied (403), though oreilly.com itself is 200; profile, history, playlists and highlights from its support features page read through search.",
+  "date": "2026-12-09",
+  "slug": "oreilly",
+  "appStoreId": "881697395"
+}

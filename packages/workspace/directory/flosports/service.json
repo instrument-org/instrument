@@ -1,0 +1,19 @@
+{
+  "slug": "flosports",
+  "name": "FloSports",
+  "tagline": "Live events, replays, and subscription.",
+  "benefit": "find live events and replays",
+  "description": "FloSports streams niche and college sports across its Flo sites on one subscription: a signed-in person watches live events and replays and manages their plan. Reached on the web: the user signs in to flosports.tv in Instrument's browser.",
+  "domain": "flosports.tv",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.flosports.tv",
+  "signIn": "https://watch.flosports.tv/",
+  "category": "entertainment",
+  "aliases": ["flo sports"],
+  "tier": "listed",
+  "examples": [
+    "When does my subscription renew?",
+    "What live events are on this weekend?"
+  ]
+}

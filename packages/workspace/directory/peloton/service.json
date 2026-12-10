@@ -1,0 +1,22 @@
+{
+  "slug": "peloton",
+  "name": "Peloton",
+  "tagline": "Classes, and a training plan built out of them.",
+  "benefit": "search classes and schedule them into a plan",
+  "description": "Peloton's MCP server searches the class catalog and schedules what it finds into a training plan.",
+  "domain": "onepeloton.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Peloton MCP server",
+      "endpoint": "https://mcp.onepeloton.com/mcp",
+      "auth": "none"
+    }
+  ],
+  "home": "https://members.onepeloton.com",
+  "category": "life",
+  "tier": "listed",
+  "rank": 800,
+  "examples": ["Find a 20-minute low-impact ride"]
+}

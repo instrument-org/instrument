@@ -1,0 +1,16 @@
+{
+  "lead": "Waymo",
+  "domain": "waymo.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1343524838",
+  "webSignIn": null,
+  "webCanDo": "Nothing: waymo.com has no rider sign-in; rides, account and Trusted Tester are in the app.",
+  "evidence": [
+    "https://waymo.com/faq/",
+    "https://waymo.com/",
+    "https://apps.apple.com/us/app/id1343524838"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Partial way in: in some cities Waymo rides are booked through Uber, and those trips show in the Uber account (seed has uber). Waymo's own app: iPhone only, no Mac. Data export not verified (no search budget).",
+  "date": "2026-12-05"
+}

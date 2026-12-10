@@ -1,0 +1,20 @@
+{
+  "slug": "churchs-texas-chicken",
+  "name": "Church's Texas Chicken",
+  "tagline": "Orders, rewards, and deals.",
+  "benefit": "reorder and check your Real Rewards points",
+  "description": "Church's Texas Chicken online ordering and Real Rewards account: orders, points, and member deals. Reached on the web: the user signs in to churchs.com in Instrument's browser.",
+  "domain": "churchs.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.churchs.com",
+  "signIn": "https://www.churchs.com/sign-in",
+  "category": "food",
+  "aliases": ["churchs chicken"],
+  "tier": "listed",
+  "examples": [
+    "How many rewards points do I have?",
+    "What did I order last time?",
+    "Which deals can I use?"
+  ]
+}

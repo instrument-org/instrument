@@ -1,0 +1,19 @@
+{
+  "slug": "seatgeek",
+  "name": "SeatGeek",
+  "tagline": "Tickets, favorites, and orders.",
+  "benefit": "find your tickets and check your orders",
+  "description": "SeatGeek is a ticket marketplace for sports, concerts, and theater. A signed-in person has tickets, past orders, and favorite teams and artists. Reached on the web: the user signs in to seatgeek.com in Instrument's browser.",
+  "domain": "seatgeek.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://seatgeek.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 51,
+  "examples": [
+    "What tickets do I have coming up?",
+    "What events have I been to?",
+    "Which teams do I follow?"
+  ]
+}

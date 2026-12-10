@@ -1,0 +1,20 @@
+{
+  "slug": "b-and-h-photo",
+  "name": "B&H Photo",
+  "tagline": "Orders, wish lists, and returns.",
+  "benefit": "track your orders and start returns",
+  "description": "B&H Photo's online store for cameras, audio, and computers; a signed-in person has orders, wish lists, and returns. Reached on the web: the user signs in to bhphotovideo.com in Instrument's browser.",
+  "domain": "bhphotovideo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.bhphotovideo.com",
+  "category": "shopping",
+  "aliases": ["b&h", "bh photo", "bhphoto"],
+  "tier": "listed",
+  "rank": 32,
+  "examples": [
+    "Which orders arrive this week?",
+    "What have I bought this year?",
+    "What's on my wish list?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "jack-in-the-box",
+  "name": "Jack in the Box",
+  "tagline": "Orders, pickup, and delivery.",
+  "benefit": "reorder your usual for pickup or delivery",
+  "description": "Jack in the Box's online ordering: a signed-in person orders for pickup or delivery and sees their past orders and saved favorites. Reached on the web: the user signs in to jackinthebox.com in Instrument's browser.",
+  "domain": "jackinthebox.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.jackinthebox.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What did I order last time?",
+    "Where is my delivery?",
+    "What are my saved favorites?"
+  ]
+}

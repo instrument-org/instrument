@@ -1,0 +1,33 @@
+{
+  "slug": "framer",
+  "name": "Framer",
+  "tagline": "Websites you design and publish.",
+  "benefit": "edit your pages and publish your site",
+  "description": "Design pages, edit layouts, manage content and publish sites.",
+  "domain": "framer.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Framer MCP server",
+      "endpoint": "https://mcp.framer.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "macBundleIds": ["com.framer.electron"],
+  "category": "stores",
+  "tier": "listed",
+  "rank": 800,
+  "examples": [
+    "What’s on my home page?",
+    "Which changes aren’t published yet?"
+  ],
+  "home": "https://framer.com/projects",
+  "docsUrl": "https://www.framer.com/help/articles/getting-started-with-framer-mcp/"
+}

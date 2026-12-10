@@ -1,0 +1,13 @@
+{
+  "lead": "Xcode",
+  "domain": "apple.com",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: xcrun mcpbridge (stdio).",
+  "evidence": [
+    "https://developer.apple.com/documentation/xcode/giving-external-agents-access-to-xcode"
+  ],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: On every Mac with Xcode. Developer category; needs a project open.",
+  "date": "2026-12-09"
+}

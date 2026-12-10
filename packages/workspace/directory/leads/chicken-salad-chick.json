@@ -1,0 +1,16 @@
+{
+  "lead": "Chicken Salad Chick",
+  "domain": "chickensaladchick.com",
+  "verdict": "added",
+  "slug": "chicken-salad-chick",
+  "appStoreId": "950774184",
+  "webSignIn": "https://www.chickensaladchick.com/account/signup/",
+  "webCanDo": "Order online (Order Now, group orders) with a Chick Rewards account and personal info pages.",
+  "evidence": [
+    "https://www.chickensaladchick.com/account/signup/",
+    "https://chickensaladchick.com/rewards"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Rewards page leans on the app; site has account pages and ordering config (Spendgo loyalty). Thinner web side than most chains.",
+  "date": "2026-12-05"
+}

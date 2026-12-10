@@ -1,0 +1,19 @@
+{
+  "slug": "pocket-fm",
+  "name": "Pocket FM",
+  "tagline": "Audio series, episodes, and coins.",
+  "benefit": "pick up the series you were listening to",
+  "description": "Pocket FM is an audio series service: a signed-in listener picks up the series they were listening to, browses shows, and buys coins to unlock episodes in the store. Reached on the web: the user signs in to pocketfm.com in Instrument's browser.",
+  "domain": "pocketfm.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://pocketfm.com",
+  "signIn": "https://pocketfm.com/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which series was I listening to?",
+    "How many coins do I have?",
+    "What episode did I stop on?"
+  ]
+}

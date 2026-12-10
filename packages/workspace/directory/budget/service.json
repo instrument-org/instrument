@@ -1,0 +1,20 @@
+{
+  "slug": "budget",
+  "name": "Budget",
+  "tagline": "Reservations, rentals, and receipts.",
+  "benefit": "check your car rental reservations",
+  "description": "Budget car rental account: reservations to view, change, or cancel, current and past rentals, receipts, and the Fastbreak profile. Reached on the web: the user signs in to budget.com in Instrument's browser.",
+  "domain": "budget.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.budget.com/en/home",
+  "signIn": "https://www.budget.com/en/loyalty-profile/fastbreak/login",
+  "category": "travel",
+  "aliases": ["budget car rental"],
+  "tier": "listed",
+  "examples": [
+    "When do I pick up my rental car?",
+    "How much was my last rental?",
+    "Can I change my reservation?"
+  ]
+}

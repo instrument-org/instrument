@@ -1,0 +1,30 @@
+{
+  "slug": "oxylabs",
+  "name": "Oxylabs",
+  "tagline": "Scrape a page, crawl a site, or read a marketplace listing.",
+  "benefit": "pull data from web pages",
+  "description": "Oxylabs' MCP server scrapes a URL, maps and crawls a site, and returns search-engine and marketplace results as structured data.",
+  "domain": "oxylabs.io",
+  "authMethods": [
+    {
+      "type": "api_key",
+      "label": "API key",
+      "note": "A key from the service's dashboard, sent as a Bearer header."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Oxylabs MCP server",
+      "endpoint": "https://mcp.oxylabs.io/mcp",
+      "auth": "header:X-Oxylabs-AI-Studio-Api-Key",
+      "keyPage": "https://aistudio.oxylabs.io/",
+      "keySteps": "Open Settings in AI Studio and copy the API key."
+    }
+  ],
+  "home": "https://dashboard.oxylabs.io",
+  "category": "research",
+  "tier": "listed",
+  "rank": 800,
+  "registryName": "io.oxylabs/oxylabs-mcp"
+}

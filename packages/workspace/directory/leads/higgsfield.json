@@ -1,0 +1,13 @@
+{
+  "lead": "Higgsfield",
+  "domain": "higgsfield.ai",
+  "verdict": "added",
+  "slug": "higgsfield",
+  "webSignIn": "https://higgsfield.ai/auth/login",
+  "webCanDo": "Assets library of every image, video and audio made, credits, usage history, subscription.",
+  "evidence": [
+    "https://higgsfield.ai/creator-hub/help-center/getting-started/whats-in-my-higgsfield-account"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

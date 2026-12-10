@@ -1,0 +1,16 @@
+{
+  "lead": "Credit Genie: Get Cash Advance",
+  "domain": "creditgenie.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1588301749",
+  "webSignIn": null,
+  "webCanDo": "app.creditgenie.com is a sign-up and cash-advance application funnel; its own code tells an existing member 'Download the app to sign in.'",
+  "evidence": [
+    "https://creditgenie.com/",
+    "https://app.creditgenie.com/",
+    "https://apps.apple.com/us/app/id1588301749"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The web bundle also has /sign-in, /settings and /store/order-history routes, so a thin web account may exist behind the funnel; unverified without an account. Cash-advance lender, so money rules apply if it ever qualifies.",
+  "date": "2026-12-05"
+}

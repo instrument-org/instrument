@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://bolt.new/static/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e8950aaa7a5d56f022a9b39c8c3880ba98b0cd91f80b51818ea1b49a6de080ec",
+    "ink": {
+      "height": 1,
+      "light": 0.222,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

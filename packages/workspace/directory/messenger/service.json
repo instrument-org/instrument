@@ -1,0 +1,19 @@
+{
+  "slug": "messenger",
+  "name": "Messenger",
+  "tagline": "Facebook chats and group conversations.",
+  "benefit": "find messages and catch up on your chats",
+  "description": "Messenger has your Facebook chats, group conversations, and shared photos and links.",
+  "domain": "messenger.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.messenger.com/",
+  "category": "mail",
+  "aliases": ["facebook messenger"],
+  "tier": "listed",
+  "rank": 12,
+  "examples": [
+    "Which chats haven’t I answered?",
+    "Where did someone send me the address for Saturday?"
+  ]
+}

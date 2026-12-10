@@ -1,0 +1,15 @@
+{
+  "lead": "Gaia GPS: Mobile Trail Maps",
+  "domain": "gaiagps.com",
+  "verdict": "excluded:little-signed-in-use",
+  "appStoreId": "1201979492",
+  "webSignIn": "https://www.gaiagps.com/login/",
+  "webCanDo": "gaiagps.com/map shows and edits saved tracks, routes, waypoints and folders, imports and exports GPX.",
+  "evidence": [
+    "https://help.gaiagps.com/hc/en-us/articles/1500006139521-View-Saved-Data-Tracks-Routes-Waypoints-Offline-Maps-Folders-Areas-Hikes-on-gaiagps-com",
+    "https://help.gaiagps.com/hc/en-us/articles/115003640168-Manage-Saved-Tracks-on-gaiagps-com"
+  ],
+  "evidenceKind": "fetched",
+  "note": "2026-12-05 ruling: no signed-in state useful to an agent",
+  "date": "2026-12-05"
+}

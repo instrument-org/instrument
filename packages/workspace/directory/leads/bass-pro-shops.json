@@ -1,0 +1,18 @@
+{
+  "lead": "Bass Pro Shops",
+  "domain": "basspro.com",
+  "verdict": "added",
+  "appStoreId": "579875139",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": [
+    "https://www.basspro.com/shop/AjaxLogonForm",
+    "https://help.basspro.com/shipping-b7c5a969/how-do-i-check-my-order-status-or-track-my-package-3f034492",
+    "https://help.basspro.com/club-mastercard-outdoor-rewards-loyalty-programs-5a99132c/how-do-i-view-my-club-points-7a74b30b",
+    "https://www.basspro.com/shop/en/ManageClubAccount"
+  ],
+  "evidenceKind": "fetched",
+  "note": "basspro.com answers curl and headless Chrome with Akamai Access Denied (403); account contents from help.basspro.com articles read through search.",
+  "date": "2026-12-09",
+  "slug": "bass-pro-shops"
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.tldraw.com/favicon.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "14cf8915339785456ebdb3c8c7f85d3a01173145eb96e7033e0b09b5304ac0ea",
+    "ink": {
+      "height": 0.969,
+      "light": 0.943,
+      "solidity": 0.993,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.031
+    }
+  }
+}

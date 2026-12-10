@@ -1,0 +1,19 @@
+{
+  "slug": "kroger",
+  "name": "Kroger",
+  "tagline": "Orders, pickup, and digital coupons.",
+  "benefit": "reorder groceries and check your fuel points",
+  "description": "Kroger's online grocery store and rewards account: pickup and delivery orders, purchase history, digital coupons, and fuel points. Reached on the web: the user signs in to kroger.com in Instrument's browser.",
+  "domain": "kroger.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.kroger.com",
+  "category": "food",
+  "tier": "listed",
+  "rank": 14,
+  "examples": [
+    "What did I order last time?",
+    "Which orders arrive this week?",
+    "How many fuel points do I have?"
+  ]
+}

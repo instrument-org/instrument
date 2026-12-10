@@ -229,7 +229,7 @@ That answers the transcript's `subprocess.run(["instrument", ...])` in the words
 
 **Landed in phase 2, as bundled MCP apps.** All six Mac data apps (Calendar, Reminders, Contacts, Mail, Notes, Messages) are local MCP apps on one server the app ships, in the Apps area like every other app. What the code said when this was weighed:
 
-- **They were already apps everywhere except where they work.** The directory listed `apple-calendar`, `apple-mail` and the rest as entries with a `mac-app` interface ([`catalog-seed.json`](../../packages/workspace/src/lib/apps/catalog-seed.json), `catalogWayIn` in [`way-in.ts`](../../packages/workspace/src/lib/apps/way-in.ts)), Connect on one dead-ended in `setUpFromDirectory`, and `app catalog` sent the agent to `instrument calendar` instead.
+- **They were already apps everywhere except where they work.** The directory listed `apple-calendar`, `apple-mail` and the rest as entries with a `mac-app` interface ([`service.json`](../../packages/workspace/directory/apple-calendar/service.json), `catalogWayIn` in [`way-in.ts`](../../packages/workspace/src/lib/apps/way-in.ts)), Connect on one dead-ended in `setUpFromDirectory`, and `app catalog` sent the agent to `instrument calendar` instead.
 - **One namespace for scripts.** As apps, they are `instrument.apps["apple-calendar"]` (Node) and `instrument.app("apple-calendar")` (Python) beside `google-calendar`, discovered by the same `instrument app tools <slug>`.
 - **The description moved out of every prompt.** `computerCommandsText` put six paragraphs of Mac app usage into every session on a Mac. As apps, each has a guide, written from its tools' descriptions when it is set up, which a chat reads once the app is connected.
 

@@ -1,0 +1,11 @@
+{
+  "lead": "Little Snitch",
+  "domain": "help.obdev.at",
+  "verdict": "held:no-public-measure",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: cli (`littlesnitch`), gated by a setting and by root.",
+  "evidence": ["https://help.obdev.at/littlesnitch7/admin-command-line"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps, long tail). Measure: no public measure of use found. One of 76 small Mac apps held together; the page is from the 12-07 survey files or the sweep's notes.",
+  "date": "2026-12-09"
+}

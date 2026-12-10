@@ -1,0 +1,16 @@
+{
+  "lead": "onX Offroad: Trail Maps & GPS",
+  "domain": "offroad.onxmaps.com",
+  "verdict": "added",
+  "slug": "onx-offroad",
+  "appStoreId": "1475112177",
+  "webSignIn": "https://offroad.onxmaps.com/offroad/login",
+  "webCanDo": "onX Offroad Web Map: trail maps, waypoints, tracks and routes synced with the app.",
+  "evidence": [
+    "https://offroad.onxmaps.com/offroad/login",
+    "https://onxor.zendesk.com/hc/en-us/articles/4417403305741-Logging-in-to-the-onX-Offroad-App-and-onX-Offroad-Web-Map"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Overturns the 12-03 rejection: its own web map host and login. Markups do not sync between onX products, so each product is its own row.",
+  "date": "2026-12-05"
+}

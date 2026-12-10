@@ -1,0 +1,26 @@
+{
+  "source": "svgl",
+  "path": "mermaid-logo-light.svg",
+  "dark": "mermaid-logo-dark.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "darkInk": {
+      "height": 0.563,
+      "light": 1,
+      "solidity": 0.54,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.219
+    },
+    "digest": "77cbb5eb388ce0e5afa727e883acf92e7dab343c98a667d81e9f146bd7e356bc",
+    "ink": {
+      "height": 0.563,
+      "light": 0,
+      "solidity": 0.54,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.219
+    }
+  }
+}

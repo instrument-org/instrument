@@ -1,0 +1,12 @@
+{
+  "lead": "Whitepages: People Search",
+  "domain": "whitepages.com",
+  "verdict": "held:fetch-blocked-people-search",
+  "appStoreId": "287734809",
+  "webSignIn": null,
+  "webCanDo": "Unverified: people-search Premium account.",
+  "evidence": [],
+  "evidenceKind": "indirect",
+  "note": "whitepages.com refused every fetch and search budget ran out. People search raises a privacy question; needs a ruling as well as evidence.",
+  "date": "2026-12-05"
+}

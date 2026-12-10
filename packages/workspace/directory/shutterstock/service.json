@@ -1,0 +1,18 @@
+{
+  "authMethods": [],
+  "interfaces": [],
+  "tier": "listed",
+  "slug": "shutterstock",
+  "name": "Shutterstock",
+  "tagline": "Licenses, downloads, and collections.",
+  "benefit": "find images you licensed and redownload them",
+  "description": "Shutterstock licenses stock photos, video and music. A signed-in customer has their license history with free redownloads, collections, and their plan and remaining downloads. Reached on the web: the user signs in to shutterstock.com in Instrument's browser.",
+  "domain": "shutterstock.com",
+  "home": "https://www.shutterstock.com",
+  "category": "design",
+  "examples": [
+    "Which images have I licensed this year?",
+    "How many downloads are left on my plan?",
+    "What's in my collections?"
+  ]
+}

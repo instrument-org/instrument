@@ -1,0 +1,11 @@
+{
+  "lead": "Free People",
+  "domain": "freepeople.com",
+  "verdict": "held:refuses-browser",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": ["https://www.freepeople.com"],
+  "evidenceKind": "indirect",
+  "note": "Its pages returned a blank bot-check page to the in-app browser on 2026-12-09 (DataDome).",
+  "date": "2026-12-09"
+}

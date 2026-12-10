@@ -1,0 +1,18 @@
+{
+  "slug": "wanderlog",
+  "name": "Wanderlog",
+  "tagline": "Trips, itineraries, and places.",
+  "benefit": "look up your trip plans and saved places",
+  "description": "Wanderlog's travel planner: a signed-in person has their trip plans, day-by-day itineraries, and saved places. Reached on the web: the user signs in to wanderlog.com in Instrument's browser.",
+  "domain": "wanderlog.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://wanderlog.com",
+  "signIn": "https://wanderlog.com/login",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "What's on my itinerary for my next trip?",
+    "Which places have I saved for this trip?"
+  ]
+}

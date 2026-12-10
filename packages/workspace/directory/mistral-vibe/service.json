@@ -1,0 +1,20 @@
+{
+  "slug": "mistral-vibe",
+  "name": "Mistral Vibe",
+  "tagline": "Chats, libraries, and projects.",
+  "benefit": "search your Vibe chats and the libraries you built",
+  "description": "Vibe, formerly Le Chat, is Mistral's AI assistant: a signed-in person has their past conversations, libraries of documents they uploaded, projects, and their plan. Reached on the web: the user signs in to chat.mistral.ai in Instrument's browser.",
+  "domain": "chat.mistral.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://chat.mistral.ai",
+  "category": "ai",
+  "aliases": ["le chat", "mistral", "vibe"],
+  "tier": "listed",
+  "rank": 25,
+  "examples": [
+    "What did I ask Vibe about last week?",
+    "Which documents are in my libraries?",
+    "Find the chat where I drafted the cover letter."
+  ]
+}

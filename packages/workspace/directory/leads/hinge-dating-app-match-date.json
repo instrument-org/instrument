@@ -1,0 +1,15 @@
+{
+  "lead": "Hinge Dating App: Match & Date",
+  "domain": "hinge.co",
+  "verdict": "excluded:phone-only",
+  "webSignIn": null,
+  "webCanDo": "Nothing: hinge.co is marketing and help only.",
+  "evidence": [
+    "https://help.hinge.co/hc/en-us/articles/26845979318803-What-is-Hinge",
+    "https://help.hinge.co/hc/en-us/articles/36311513168019-Basic-Troubleshooting",
+    "https://hinge.co/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help center: 'Download the Hinge app for iOS and Android'; every login and troubleshooting article is app-only; no web article exists. Third-party claims of app.hinge.co are unreliable (one reports it redirecting to webhook.site).",
+  "date": "2026-12-05"
+}

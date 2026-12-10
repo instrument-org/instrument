@@ -1,0 +1,18 @@
+{
+  "slug": "popeyes",
+  "name": "Popeyes",
+  "tagline": "Orders, rewards, and favorites.",
+  "benefit": "reorder your usual and check your rewards",
+  "description": "Popeyes has your online orders, Popeyes Rewards points, and saved favorites.",
+  "domain": "popeyes.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.popeyes.com/",
+  "category": "food",
+  "tier": "listed",
+  "rank": 24,
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?"
+  ]
+}

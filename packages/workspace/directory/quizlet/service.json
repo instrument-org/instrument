@@ -1,0 +1,19 @@
+{
+  "slug": "quizlet",
+  "name": "Quizlet",
+  "tagline": "Study sets, folders, and classes.",
+  "benefit": "find your study sets and classes",
+  "description": "Quizlet is a study site. A signed-in person has study sets, folders, classes, and study progress. Reached on the web: the user signs in to quizlet.com in Instrument's browser.",
+  "domain": "quizlet.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://quizlet.com",
+  "category": "life",
+  "tier": "listed",
+  "rank": 35,
+  "examples": [
+    "Which study sets have I made?",
+    "What did I study last?",
+    "Which classes am I in?"
+  ]
+}

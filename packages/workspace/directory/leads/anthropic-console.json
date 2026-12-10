@@ -1,0 +1,12 @@
+{
+  "lead": "Anthropic Console",
+  "domain": "platform.claude.com",
+  "verdict": "added",
+  "slug": "claude-console",
+  "webSignIn": "https://platform.claude.com/login",
+  "webCanDo": "API keys, workspaces, usage and cost, billing and credits, rate limits.",
+  "evidence": ["https://platform.claude.com/docs/en/release-notes/overview"],
+  "evidenceKind": "fetched",
+  "note": "Renamed Claude Console in Sept 2025; console.anthropic.com redirects to platform.claude.com since 2026-01-12 (curl confirmed redirect). Host is platform.claude.com, distinct from the claude row's claude.ai.",
+  "date": "2026-12-05"
+}

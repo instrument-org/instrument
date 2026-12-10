@@ -1,0 +1,16 @@
+{
+  "lead": "Tinder Dating App: Date & Chat",
+  "domain": "tinder.com",
+  "verdict": "added",
+  "slug": "tinder",
+  "appStoreId": "547702041",
+  "webSignIn": "https://tinder.com/",
+  "webCanDo": "Tinder for Web: swipe, match, chat with matches, edit profile, use Plus/Gold/Platinum perks.",
+  "evidence": [
+    "https://www.help.tinder.com/hc/en-us/articles/115004647686-Tinder-Overview",
+    "https://www.help.tinder.com/hc/en-us/articles/115005668326-Grant-Access-to-Device-Location"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Help center says 'visit Tinder.com to use Tinder for Web' and gives tinder.com location steps; feature list is from press/third-party guides. Sign-in is a modal on tinder.com (phone number with SMS code, Google, Facebook); a phone-number login sends an SMS code each time. Browser location permission required.",
+  "date": "2026-12-05"
+}

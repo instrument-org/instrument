@@ -1,0 +1,17 @@
+{
+  "lead": "Headspace: Sleep & Meditation",
+  "domain": "headspace.com",
+  "verdict": "added",
+  "slug": "headspace",
+  "appStoreId": "493145008",
+  "webSignIn": "https://www.headspace.com/login",
+  "webCanDo": "Full library in the browser (Meditate, Sleep, Focus), usage stats, account and subscription at my.headspace.com.",
+  "evidence": [
+    "https://www.dartmouth.edu/wellness/health_living_resources/mindfulness/headspace_faq.pdf",
+    "https://my.headspace.com/",
+    "https://www.headspace.com/login"
+  ],
+  "evidenceKind": "fetched",
+  "note": "/login redirects to auth.headspace.com (curl). Calm is already a row (life).",
+  "date": "2026-12-05"
+}

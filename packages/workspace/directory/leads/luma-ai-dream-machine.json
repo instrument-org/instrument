@@ -1,0 +1,15 @@
+{
+  "lead": "Luma AI (Dream Machine)",
+  "domain": "lumalabs.ai",
+  "verdict": "added",
+  "slug": "luma-ai",
+  "webSignIn": "https://app.lumalabs.ai",
+  "webCanDo": "Boards of generated images and video, generations, credits and plan; Dream Machine boards still at dream-machine.lumalabs.ai, new app at app.lumalabs.ai (Luma Agents).",
+  "evidence": [
+    "https://lumalabs.ai/dream-machine",
+    "https://dream-machine.lumalabs.ai"
+  ],
+  "evidenceKind": "fetched",
+  "note": "lumalabs.ai/dream-machine now redirects to lumalabs.ai/app (Luma Agents); app.lumalabs.ai redirects to auth.lumalabs.ai sign-up. lumalabs.ai is Luma's own company domain with nothing unrelated on it, so domain lumalabs.ai. Distinct from the events row luma (luma.com). No free plan listed; individual plans from $30.",
+  "date": "2026-12-05"
+}

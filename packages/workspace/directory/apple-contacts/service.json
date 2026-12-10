@@ -1,0 +1,27 @@
+{
+  "slug": "apple-contacts",
+  "name": "Apple Contacts",
+  "tagline": "People from every account added to this Mac.",
+  "benefit": "look up people in your contacts",
+  "examples": [
+    "Which contacts are missing a phone number?",
+    "Find contacts that look like duplicates"
+  ],
+  "description": "The Mac's own Contacts app, with every account added to it, iCloud and Google ones included. macOS asks once before Instrument reads your contacts.",
+  "domain": "apple.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mac-app",
+      "name": "Contacts",
+      "bundleId": "com.apple.AddressBook",
+      "limits": "It looks people up by name, company, email or phone; it can't add or change a contact."
+    }
+  ],
+  "macBundleIds": ["com.apple.AddressBook"],
+  "category": "mail",
+  "aliases": ["address book"],
+  "family": "apple",
+  "tier": "listed",
+  "rank": 48
+}

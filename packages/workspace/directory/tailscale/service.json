@@ -1,0 +1,19 @@
+{
+  "slug": "tailscale",
+  "name": "Tailscale",
+  "tagline": "Private network devices and access settings.",
+  "benefit": "find devices on your network",
+  "description": "The Tailscale admin console shows your tailnet’s devices, connection status, and access settings.",
+  "domain": "login.tailscale.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://console.tailscale.com/admin/machines",
+  "category": "developer",
+  "aliases": ["tailnet"],
+  "tier": "listed",
+  "rank": 110,
+  "examples": [
+    "Which devices are on my tailnet?",
+    "Which devices haven’t connected recently?"
+  ]
+}

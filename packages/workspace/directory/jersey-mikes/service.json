@@ -1,0 +1,19 @@
+{
+  "slug": "jersey-mikes",
+  "name": "Jersey Mike’s",
+  "tagline": "Orders, rewards, and favorites.",
+  "benefit": "reorder your usual and check your rewards",
+  "description": "Jersey Mike’s has your online orders, Shore Points rewards, and saved favorites.",
+  "domain": "jerseymikes.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.jerseymikes.com/",
+  "category": "food",
+  "aliases": ["jersey mikes"],
+  "tier": "listed",
+  "rank": 36,
+  "examples": [
+    "What did I order last time?",
+    "How many rewards points do I have?"
+  ]
+}

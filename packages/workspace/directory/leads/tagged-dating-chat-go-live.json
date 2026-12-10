@@ -1,0 +1,17 @@
+{
+  "lead": "Tagged Dating: Chat & Go Live!",
+  "domain": "tagged.com",
+  "verdict": "added",
+  "slug": "tagged",
+  "appStoreId": "358899126",
+  "webSignIn": "https://app.tagged.com/get-started",
+  "webCanDo": "Tagged web app: browse people, chat, Luv, Live streams, Pets game.",
+  "evidence": [
+    "https://support.tagged.com/hc/en-us/articles/26446060224018-Who-can-use-Tagged-Live",
+    "https://support.tagged.com/hc/en-us/articles/32797011845138-How-do-I-access-Luv-on-the-new-website",
+    "https://support.tagged.com/hc/en-us/articles/26444001233938-How-do-I-verify-my-account"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Social discovery network more than a dating app (livestreams, virtual gifts, Pets game). Adult rule does not fit. Face-scan verification, when prompted, is app-only.",
+  "date": "2026-12-05"
+}

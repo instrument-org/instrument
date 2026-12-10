@@ -1,0 +1,12 @@
+{
+  "lead": "Daily Mail: Breaking News Live",
+  "domain": "dailymail.com",
+  "verdict": "held:little-web-use",
+  "appStoreId": "384101264",
+  "webSignIn": "https://www.dailymail.com/registration/login.html",
+  "webCanDo": "A free account for commenting; no web subscription or saved library found.",
+  "evidence": ["https://www.dailymail.co.uk/home/index.html"],
+  "evidenceKind": "fetched",
+  "note": "dailymail.co.uk redirects to dailymail.com in the US.",
+  "date": "2026-12-05"
+}

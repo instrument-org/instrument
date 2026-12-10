@@ -1,0 +1,19 @@
+{
+  "slug": "1password",
+  "name": "1Password",
+  "tagline": "Passwords, passkeys and cards, filled on any site.",
+  "description": "1Password's password manager: logins, passkeys, cards and notes kept in its vault and filled on sign-in pages. Added as its Chrome extension in Instrument's browser; the 1Password app unlocks it once it takes the browser.",
+  "domain": "1password.com",
+  "home": "https://my.1password.com/",
+  "interfaces": [
+    {
+      "format": "extension",
+      "name": "Chrome extension",
+      "storeId": "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
+      "desktopApp": true
+    }
+  ],
+  "category": "passwords",
+  "tier": "listed",
+  "rank": 10
+}

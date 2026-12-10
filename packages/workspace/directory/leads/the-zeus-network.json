@@ -1,0 +1,13 @@
+{
+  "lead": "The Zeus Network",
+  "domain": "thezeusnetwork.com",
+  "verdict": "added",
+  "slug": "the-zeus-network",
+  "appStoreId": "1399446592",
+  "webSignIn": "https://www.thezeusnetwork.com/login",
+  "webCanDo": "Subscription streaming of Zeus reality shows in the browser.",
+  "evidence": ["https://www.thezeusnetwork.com/"],
+  "evidenceKind": "fetched",
+  "note": "Home page says 'Watch on your Computer' at thezeusnetwork.com. Reality TV with mature themes but not adult content; parent may want to rule.",
+  "date": "2026-12-05"
+}

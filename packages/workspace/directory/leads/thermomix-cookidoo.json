@@ -1,0 +1,11 @@
+{
+  "lead": "Thermomix Cookidoo",
+  "domain": "cookidoo.thermomix.com",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: web sign-in.",
+  "evidence": ["https://cookidoo.thermomix.com"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (US App Store charts). Proposed add; not yet ruled on. Measure: App Store 37k ratings; Food & Drink #63 grossing. Not fetched by the sweep.",
+  "date": "2026-12-09"
+}

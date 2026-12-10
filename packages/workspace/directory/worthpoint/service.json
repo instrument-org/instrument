@@ -1,0 +1,19 @@
+{
+  "slug": "worthpoint",
+  "name": "WorthPoint",
+  "tagline": "Sold prices, Vault, and plan.",
+  "benefit": "look up prices and your Vault",
+  "description": "WorthPoint's antiques and collectibles price guide: a signed-in subscriber has sold-price searches, their Vault of collectibles, and their plan. Reached on the web: the user signs in to worthpoint.com in Instrument's browser.",
+  "domain": "worthpoint.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.worthpoint.com",
+  "signIn": "https://www.worthpoint.com/login",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "What's in my Vault?",
+    "What has this item sold for lately?",
+    "When does my plan renew?"
+  ]
+}

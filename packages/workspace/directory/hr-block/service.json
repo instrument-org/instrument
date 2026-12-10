@@ -1,0 +1,20 @@
+{
+  "slug": "hr-block",
+  "name": "H&R Block",
+  "tagline": "Tax returns, documents, and refunds.",
+  "benefit": "check your refund status and find tax documents",
+  "description": "H&R Block's tax preparation site: filed and in-progress tax returns, tax documents, and refund status. Reached on the web: the user signs in to hrblock.com in Instrument's browser.",
+  "domain": "hrblock.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.hrblock.com",
+  "category": "money",
+  "aliases": ["hr block", "h and r block"],
+  "tier": "listed",
+  "rank": 82,
+  "examples": [
+    "What was my refund last year?",
+    "What tax documents do I have?",
+    "What's the status of my return?"
+  ]
+}

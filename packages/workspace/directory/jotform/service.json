@@ -1,0 +1,32 @@
+{
+  "slug": "jotform",
+  "name": "Jotform",
+  "tagline": "Forms, submissions, and approvals.",
+  "benefit": "check your forms and read submissions",
+  "description": "Forms, submissions, and approvals.",
+  "domain": "jotform.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Jotform MCP server",
+      "endpoint": "https://mcp.jotform.com/",
+      "auth": "oauth"
+    }
+  ],
+  "category": "data",
+  "tier": "listed",
+  "registryName": "com.jotform/mcp",
+  "home": "https://www.jotform.com/myforms",
+  "rank": 20,
+  "examples": [
+    "Which forms got new submissions this week?",
+    "Summarize my latest form responses"
+  ]
+}

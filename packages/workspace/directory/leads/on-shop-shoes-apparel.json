@@ -1,0 +1,17 @@
+{
+  "lead": "On: Shop Shoes & Apparel",
+  "domain": "on.com",
+  "verdict": "added",
+  "slug": "on-running",
+  "appStoreId": "6449706677",
+  "webSignIn": "https://www.on.com/en-us/user/spree_user/sign_in",
+  "webCanDo": "\"If you have an On account, you can request an eligible return directly from your order history.\" (live page is a JS shell; archive.org copy of 2026-01-17)",
+  "evidence": [
+    "https://www.on.com/en-us/faq/returns-and-exchanges",
+    "https://customer-service.on-running.com/en-us/orders",
+    "https://www.on.com/en-us/user/spree_user/sign_in"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Sign-in URL not confirmed; account icon on the store.",
+  "date": "2026-12-05"
+}

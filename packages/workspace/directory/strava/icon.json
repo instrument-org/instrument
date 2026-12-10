@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/strava/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "bf106685526a8f5b574e38b4a44d4141e11450af39274d283a4bc6ceabb97830",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.322,
+      "width": 0.719,
+      "x": 0.141,
+      "y": 0
+    }
+  }
+}

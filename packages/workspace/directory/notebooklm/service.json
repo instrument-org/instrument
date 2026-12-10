@@ -1,0 +1,21 @@
+{
+  "slug": "notebooklm",
+  "name": "NotebookLM",
+  "tagline": "Notebooks, sources, and notes.",
+  "benefit": "search your notebooks and summarize sources",
+  "description": "Google's AI notebook tool: a signed-in person has notebooks, the sources uploaded to each, and saved notes and generated summaries. Reached on the web: the user signs in to notebooklm.google.com in Instrument's browser.",
+  "domain": "notebooklm.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://notebooklm.google.com",
+  "category": "ai",
+  "aliases": ["notebook lm", "google notebooklm"],
+  "family": "google",
+  "tier": "listed",
+  "rank": 13,
+  "examples": [
+    "What notebooks do I have?",
+    "Which sources are in my latest notebook?",
+    "What notes have I saved?"
+  ]
+}

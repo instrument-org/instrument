@@ -1,0 +1,18 @@
+{
+  "slug": "sixt",
+  "name": "SIXT",
+  "tagline": "Bookings, rentals, and invoices.",
+  "benefit": "check and change your car rental bookings",
+  "description": "SIXT's rental account: My Bookings with upcoming and past rentals, changes and extensions, rental agreements, and invoices. Reached on the web: the user signs in to sixt.com in Instrument's browser.",
+  "domain": "sixt.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.sixt.com",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "When is my next rental?",
+    "Can I extend my rental?",
+    "Where's the invoice for my last rental?"
+  ]
+}

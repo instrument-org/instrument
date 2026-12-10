@@ -1,0 +1,20 @@
+{
+  "slug": "red-cross-blood",
+  "name": "Red Cross Blood Donor",
+  "tagline": "Appointments, donations, and blood type.",
+  "benefit": "manage your donation appointments",
+  "description": "The American Red Cross blood donor account: a signed-in donor has their donation appointments, donation history, blood type, and mini-physical results. Reached on the web: the user signs in to redcrossblood.org in Instrument's browser.",
+  "domain": "redcrossblood.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.redcrossblood.org",
+  "signIn": "https://www.redcrossblood.org/account-login.html",
+  "category": "life",
+  "aliases": ["red cross blood"],
+  "tier": "listed",
+  "examples": [
+    "When is my next donation appointment?",
+    "How many times have I donated?",
+    "When can I donate again?"
+  ]
+}

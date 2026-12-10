@@ -1,0 +1,21 @@
+{
+  "slug": "trivago",
+  "name": "trivago",
+  "tagline": "Hotel prices compared across booking sites.",
+  "benefit": "search hotels and compare prices",
+  "description": "the trivago MCP server enables users to search for hotels and other accommodations using coordinates or broader geographic areas such as cities and countries.",
+  "domain": "trivago.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "trivago MCP server",
+      "endpoint": "https://mcp.trivago.com/mcp",
+      "auth": "none"
+    }
+  ],
+  "home": "https://www.trivago.com",
+  "category": "travel",
+  "tier": "listed",
+  "rank": 141
+}

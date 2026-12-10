@@ -1,0 +1,21 @@
+{
+  "slug": "grok",
+  "name": "Grok",
+  "tagline": "Chats and projects.",
+  "benefit": "search your past chats",
+  "examples": [
+    "Import what Grok remembers about me",
+    "What have I asked Grok about most?",
+    "Back up all my Grok chats"
+  ],
+  "description": "Work in your Grok account on xAI's site: find and read past chats, export them, and read what it remembers about you.",
+  "domain": "grok.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://grok.com",
+  "category": "ai",
+  "aliases": ["xai", "cursor", "grok build"],
+  "tier": "featured",
+  "rank": 40,
+  "signIn": "https://grok.com/sign-in"
+}

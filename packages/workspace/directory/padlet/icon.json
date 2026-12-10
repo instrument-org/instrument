@@ -1,0 +1,17 @@
+{
+  "source": "app-store",
+  "id": 834618886,
+  "license": "trademark",
+  "override": "thesvg carries the single-color crane Padlet replaced",
+  "look": {
+    "digest": "9c1efb3cb3cecf54681e476deaf0f8b1d6515989ea0c3aecaf1abfd2c8c92177",
+    "ink": {
+      "height": 1,
+      "light": 0.134,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

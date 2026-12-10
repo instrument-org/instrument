@@ -1,0 +1,16 @@
+{
+  "lead": "IHOP",
+  "domain": "ihop.com",
+  "verdict": "added",
+  "slug": "ihop",
+  "appStoreId": "572284095",
+  "webSignIn": "https://www.ihop.com/en/rewards",
+  "webCanDo": "\"Open your IHOP app or log in to your account at ihop.com/rewards. Select a reward in the Stack Market ... enter it online at checkout.\" (live page 403; read from archive.org copy of 2026-01-13)",
+  "evidence": [
+    "https://www.ihop.com/en/rewards",
+    "https://www.ihop.com/en/about-ihop/faqs/rewards"
+  ],
+  "evidenceKind": "bot-check",
+  "note": "Recheck: sign-in page behind a bot check (403 Cloudflare 'Attention Required' block (curl and WebFetch)).",
+  "date": "2026-12-05"
+}

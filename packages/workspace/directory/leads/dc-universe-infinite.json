@@ -1,0 +1,17 @@
+{
+  "lead": "DC UNIVERSE INFINITE",
+  "domain": "dcuniverseinfinite.com",
+  "verdict": "added",
+  "slug": "dc-universe-infinite",
+  "appStoreId": "1329018000",
+  "webSignIn": "https://www.dcuniverseinfinite.com/",
+  "webCanDo": "Web (US & UK ONLY): ... Go to dcuniverseinfinite.com and perform a hard refresh of the page",
+  "evidence": [
+    "https://www.dcuniverseinfinite.com/browse/comics",
+    "https://support.dcuniverseinfinite.com/hc/en-us/articles/35536903406355-I-m-having-trouble-logging-in-to-my-DC-UNIVERSE-INFINITE-account",
+    "https://www.dcuniverseinfinite.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Support page covers web login troubleshooting (US only).",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "pipedrive",
+  "name": "Pipedrive",
+  "tagline": "Deals, contacts, and pipelines.",
+  "benefit": "look up deals and log follow-ups",
+  "description": "Search deals, contacts, organizations, and leads, read pipeline and activity history, and create and update deals, contacts, and activities.",
+  "domain": "pipedrive.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Pipedrive MCP server",
+      "endpoint": "https://mcp.pipedrive.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which open deals haven’t been updated in two weeks?",
+    "Which deals are likely to close this month?",
+    "What follow-ups do I have this week?"
+  ],
+  "home": "https://app.pipedrive.com",
+  "signIn": "https://app.pipedrive.com/auth/login",
+  "docsUrl": "https://www.pipedrive.com/en/features/mcp-server"
+}

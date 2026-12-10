@@ -1,0 +1,15 @@
+{
+  "lead": "Signal - Private Messenger",
+  "domain": "signal.org",
+  "verdict": "held:mac-app-only",
+  "appStoreId": "874139669",
+  "webSignIn": null,
+  "webCanDo": "Nothing: Signal has no web client; desktop apps link to the phone.",
+  "evidence": [
+    "https://signal.org/download/",
+    "https://support.signal.org/hc/en-us/articles/360007059752-Backup-and-Restore-Messages"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Mac desktop app (linked to the phone) is the only way in: Instrument could reach it only through computer use. Backups are encrypted and restore-only, no readable export; no official API (signal-cli is an unofficial client).",
+  "date": "2026-12-05"
+}

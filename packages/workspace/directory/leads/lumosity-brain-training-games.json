@@ -1,0 +1,16 @@
+{
+  "lead": "Lumosity: Brain Training Games",
+  "domain": "lumosity.com",
+  "verdict": "added",
+  "slug": "lumosity",
+  "appStoreId": "577232024",
+  "webSignIn": "https://app.lumosity.com/login",
+  "webCanDo": "When playing Lumosity games on the web, you can adjust the Game Size to better fit your screen",
+  "evidence": [
+    "https://app.lumosity.com/login",
+    "https://help.lumosity.com/hc/en-us/articles/202172580-What-does-and-doesn-t-sync-between-my-web-and-mobile-training",
+    "https://help.lumosity.com/hc/en-us/articles/31131605736471-Adjusting-Game-Size-on-Lumosity-Web"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

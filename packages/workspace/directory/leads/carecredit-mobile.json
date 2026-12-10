@@ -1,0 +1,12 @@
+{
+  "lead": "CareCredit Mobile",
+  "domain": "carecredit.com",
+  "verdict": "covered-by:synchrony",
+  "appStoreId": "1031312446",
+  "webSignIn": "https://synchrony.com/accounts/?client=paysol",
+  "webCanDo": "CareCredit cardholder sign-in goes to Synchrony's account center, which the synchrony row already names.",
+  "evidence": ["https://www.carecredit.com/"],
+  "evidenceKind": "fetched",
+  "note": "Suggest alias 'carecredit' on the synchrony row.",
+  "date": "2026-12-05"
+}

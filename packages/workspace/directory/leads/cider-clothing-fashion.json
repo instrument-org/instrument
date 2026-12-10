@@ -1,0 +1,16 @@
+{
+  "lead": "CIDER - Clothing & Fashion",
+  "domain": "shopcider.com",
+  "verdict": "added",
+  "slug": "cider",
+  "appStoreId": "1539133680",
+  "webSignIn": "https://www.shopcider.com/user/account",
+  "webCanDo": "Account FAQ lists \"What if I can't find my order in my account?\" beside self-service Start Return, Track Order, Check Refunds (FAQ answers not in static HTML; somewhat thin)",
+  "evidence": [
+    "https://www.shopcider.com/user/account",
+    "https://m.shopcider.com/support/faq/list",
+    "https://www.shopcider.com/support/faq/list.html"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

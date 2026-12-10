@@ -1,0 +1,12 @@
+{
+  "lead": "FreePrints – Print Photos",
+  "domain": "freeprintsnow.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "518158653",
+  "webSignIn": null,
+  "webCanDo": "Nothing: ordering happens only in the FreePrints app.",
+  "evidence": ["https://www.freeprintsnow.com/"],
+  "evidenceKind": "fetched",
+  "note": "freeprintsapp.com redirects to freeprintsnow.com.",
+  "date": "2026-12-05"
+}

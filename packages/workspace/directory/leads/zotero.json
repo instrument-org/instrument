@@ -1,0 +1,11 @@
+{
+  "lead": "Zotero",
+  "domain": "zotero.org",
+  "verdict": "held:awaiting-ruling",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: local API on the running app + web library.",
+  "evidence": ["https://www.zotero.org/support/dev/web_api/v3/local_api"],
+  "evidenceKind": "indirect",
+  "note": "From the 2026-12-09 delta (Mac apps with an agent interface). Proposed add; not yet ruled on. Measure: App Store 439 ratings.",
+  "date": "2026-12-09"
+}

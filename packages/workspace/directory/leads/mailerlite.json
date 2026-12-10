@@ -1,0 +1,16 @@
+{
+  "lead": "MailerLite",
+  "domain": "mailerlite.com",
+  "verdict": "added",
+  "webSignIn": null,
+  "webCanDo": "Way in the sweep cited: remote MCP + web.",
+  "evidence": [
+    "https://developers.mailerlite.com/mcp/",
+    "https://accounts.mailerlite.com/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "probed 2026-12-09: initialize 401 with resource_metadata; AS mcp.mailerlite.com; DCR loopback 201.",
+  "date": "2026-12-09",
+  "slug": "mailerlite",
+  "appStoreId": "1586139546"
+}

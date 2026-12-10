@@ -1,0 +1,21 @@
+{
+  "slug": "epic-games",
+  "name": "Epic Games",
+  "tagline": "Library, wishlist, and purchases.",
+  "benefit": "check your library, wishlist and purchases",
+  "description": "Epic Games' store and account for Fortnite and other games. A signed-in person has a game library, wishlist, purchase history, and a linked friends list. Reached on the web: the user signs in to epicgames.com in Instrument's browser.",
+  "domain": "epicgames.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://store.epicgames.com",
+  "signIn": "https://www.epicgames.com/id/login",
+  "category": "games",
+  "aliases": ["epic", "epic games store"],
+  "tier": "listed",
+  "rank": 16,
+  "examples": [
+    "What games are in my library?",
+    "What's on my wishlist?",
+    "What have I bought this year?"
+  ]
+}

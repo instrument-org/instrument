@@ -1,0 +1,18 @@
+{
+  "lead": "Taskrabbit",
+  "domain": "taskrabbit.com",
+  "verdict": "added",
+  "slug": "taskrabbit",
+  "appStoreId": "374165361",
+  "webSignIn": "https://www.taskrabbit.com/login",
+  "webCanDo": "Booking a Tasker on the website, the online dashboard of tasks, canceling a task there, and the chat with a Tasker.",
+  "evidence": [
+    "https://www.taskrabbit.com/",
+    "https://support.taskrabbit.com/hc/en-us/articles/46260428230939-How-Do-I-Cancel-a-Task",
+    "https://support.taskrabbit.com/hc/en-us/articles/46260409256859-Can-I-Book-a-Same-Day-Task",
+    "https://support.taskrabbit.com/hc/en-us/articles/46260413103259-How-Do-I-Chat-with-my-Tasker-After-a-Task-Is-Completed"
+  ],
+  "evidenceKind": "fetched",
+  "note": "/login redirects to login.taskrabbit.com (Auth0); /dashboard redirects to sign-in. Web way only: its Claude connector at https://mcp.taskrabbit.com/mcp answers initialize only for protocol 2026-07-28 (the SDK speaks 2025-11-25), its resource is /v1/client/mcp, which wants an Mcp-Method header, and its authorization server (login.taskrabbit.com) has no registration endpoint or CIMD. Revisit when the SDK speaks that protocol and Taskrabbit registers clients. App Store 45,751 ratings; Lifestyle #56 free.",
+  "date": "2026-12-09"
+}

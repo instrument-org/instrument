@@ -1,0 +1,13 @@
+{
+  "lead": "Songsterr Tabs & Chords",
+  "domain": "songsterr.com",
+  "verdict": "added",
+  "slug": "songsterr",
+  "appStoreId": "399211291",
+  "webSignIn": "https://www.songsterr.com/signin",
+  "webCanDo": "Saved tabs (My tabs), Songsterr Plus playback tools, downloads and printing.",
+  "evidence": ["https://www.songsterr.com/", "https://www.songsterr.com/plus"],
+  "evidenceKind": "fetched",
+  "note": "What signed-in free users keep is only the My tabs list; most value is Plus.",
+  "date": "2026-12-05"
+}

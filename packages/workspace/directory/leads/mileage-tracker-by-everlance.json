@@ -1,0 +1,17 @@
+{
+  "lead": "Mileage Tracker by Everlance",
+  "domain": "everlance.com",
+  "verdict": "added",
+  "slug": "everlance",
+  "appStoreId": "985378916",
+  "webSignIn": "https://dashboard.everlance.com/",
+  "webCanDo": "Article gives Mobile and Web Dashboard steps to filter, classify or delete multiple transactions.",
+  "evidence": [
+    "https://help.everlance.com/hc/en-us/articles/360000125772-How-can-I-view-my-mileage-and-expense-reports-",
+    "https://help.everlance.com/hc/en-us/articles/45326540821659-How-to-Transfer-Your-Apple-Subscription-to-the-Everlance-Web-Dashboard-on-a-PC",
+    "https://dashboard.everlance.com/",
+    "https://help.everlance.com/hc/en-us/articles/45326688353819-How-to-Search-Filter-Classify-or-Delete-Multiple-Transactions"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

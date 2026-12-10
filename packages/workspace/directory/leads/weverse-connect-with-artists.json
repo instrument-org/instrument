@@ -1,0 +1,17 @@
+{
+  "lead": "Weverse: Connect with Artists",
+  "domain": "weverse.io",
+  "verdict": "added",
+  "slug": "weverse",
+  "appStoreId": "1456559188",
+  "webSignIn": "https://weverse.io/",
+  "webCanDo": "Make sure that you are logged into your Weverse account that you purchased your ticket with to access your event ... you will see the \"Enter\" button appear on the page. (Weverse concerts in a browser; read via Zendesk article API. General weverse.io community help not found.)",
+  "evidence": [
+    "https://en.wikipedia.org/wiki/Weverse",
+    "https://weverse.io/",
+    "https://concert-support.weverse.io/hc/en-us/articles/13671858713879-Entering-a-Show"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Wikipedia says available as a website; sign-in flow not seen (page renders by script).",
+  "date": "2026-12-05"
+}

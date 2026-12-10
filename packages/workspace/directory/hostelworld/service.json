@@ -1,0 +1,19 @@
+{
+  "slug": "hostelworld",
+  "name": "Hostelworld",
+  "tagline": "Bookings, hostels, and trips.",
+  "benefit": "check your hostel bookings",
+  "description": "Hostelworld's booking account: a signed-in traveler has their hostel bookings and their details. Reached on the web: the user signs in to hostelworld.com in Instrument's browser.",
+  "domain": "hostelworld.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.hostelworld.com",
+  "signIn": "https://www.hostelworld.com/pwa/login",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "Which hostels have I booked?",
+    "When is my next check-in?",
+    "How much is left to pay on my booking?"
+  ]
+}

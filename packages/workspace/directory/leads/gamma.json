@@ -1,0 +1,11 @@
+{
+  "lead": "Gamma",
+  "domain": "gamma.app",
+  "verdict": "covered-by:gamma",
+  "appStoreId": "6768404578",
+  "webSignIn": null,
+  "webCanDo": "Already in the seed (notes).",
+  "evidence": [],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,15 @@
+{
+  "slug": "bloomberg",
+  "name": "Bloomberg",
+  "tagline": "Articles, saved stories, and subscription.",
+  "benefit": "find articles and summarize saved stories",
+  "description": "Bloomberg has its articles past the paywall, your saved stories, and your subscription details.",
+  "domain": "bloomberg.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.bloomberg.com/",
+  "category": "entertainment",
+  "tier": "listed",
+  "rank": 31,
+  "examples": ["What stories have I saved?", "When does my subscription renew?"]
+}

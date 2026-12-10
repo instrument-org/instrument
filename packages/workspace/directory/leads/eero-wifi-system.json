@@ -1,0 +1,15 @@
+{
+  "lead": "eero wifi system",
+  "domain": "eero.com",
+  "verdict": "excluded:phone-only",
+  "appStoreId": "1023499075",
+  "webSignIn": null,
+  "webCanDo": "eero states the network can only be managed in the mobile app, not a web browser.",
+  "evidence": [
+    "https://eero.com/support/articles/what-is-the-eero-app",
+    "https://apps.apple.com/us/app/id1023499075"
+  ],
+  "evidenceKind": "fetched",
+  "note": "eero's own help page says Apple silicon Macs can run the iPad app. Business management (eero Insight) is for ISPs and businesses.",
+  "date": "2026-12-05"
+}

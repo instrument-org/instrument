@@ -1,0 +1,14 @@
+{
+  "lead": "Toggl",
+  "domain": "app.toggl.com",
+  "verdict": "held:cimd-untried",
+  "webSignIn": "https://accounts.toggl.com/focus/login/",
+  "webCanDo": "The newer Toggl (formerly Toggl 2.0 and Toggl Focus): tasks, projects, time entries, time blocks, reports; same login as Toggl Track. Hosted MCP at https://app.toggl.com/mcp (https://app.eu.toggl.com/mcp for EU organizations).",
+  "evidence": [
+    "https://docs.toggl.com/toggl-mcp-and-cli",
+    "https://accounts.toggl.com/.well-known/oauth-authorization-server"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Its authorization server takes a client metadata document and offers no registration endpoint; the consent page checks the client only after sign-in, so Instrument's document is untried without a Toggl account (script:try-directory-sign-ins reaches the authorization page, which proves nothing for CIMD). Add as an `oauth` MCP way, on the toggl-track row or a row of its own, once a signed-in connect works. App Store: Toggl: Track Time & Plan Work, 103 ratings.",
+  "date": "2026-12-09"
+}

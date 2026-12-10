@@ -1,0 +1,19 @@
+{
+  "slug": "arlo",
+  "name": "Arlo",
+  "tagline": "Cameras, recordings, and modes.",
+  "benefit": "watch your cameras and find recordings",
+  "description": "Arlo's home security account: a signed-in person has live view of their cameras, the recorded library, arming modes, and their Arlo Secure plan. Reached on the web: the user signs in to arlo.com in Instrument's browser.",
+  "domain": "arlo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.arlo.com",
+  "signIn": "https://my.arlo.com/",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "What did my cameras record today?",
+    "Which cameras are on my account?",
+    "What mode is my system in?"
+  ]
+}

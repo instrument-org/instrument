@@ -1,0 +1,20 @@
+{
+  "slug": "lake-michigan-credit-union",
+  "name": "Lake Michigan Credit Union",
+  "tagline": "Accounts, loans, and statements.",
+  "benefit": "check your balances and loan payments",
+  "description": "Lake Michigan Credit Union's online banking: member checking, savings, and loan accounts, with balances, transactions, and statements. Reached on the web: the user signs in to lmcu.org in Instrument's browser.",
+  "domain": "lmcu.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://olb.lmcu.org",
+  "category": "money",
+  "aliases": ["lmcu"],
+  "tier": "listed",
+  "rank": 35,
+  "examples": [
+    "What's my balance?",
+    "What did I spend last month?",
+    "What were my biggest charges this month?"
+  ]
+}

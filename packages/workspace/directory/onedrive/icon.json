@@ -1,0 +1,17 @@
+{
+  "source": "svgl",
+  "path": "microsoft-onedrive.svg",
+  "version": "ecb9adaafe41c578742e94fce90e6cc03c48a574",
+  "license": "MIT",
+  "look": {
+    "digest": "caae751e8f92c4c218d7c6e3331d702212850a2a115da239cf86844131a3179a",
+    "ink": {
+      "height": 0.625,
+      "light": 0.805,
+      "solidity": 0.786,
+      "width": 1,
+      "x": 0,
+      "y": 0.188
+    }
+  }
+}

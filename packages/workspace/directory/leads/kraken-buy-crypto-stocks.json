@@ -1,0 +1,13 @@
+{
+  "lead": "Kraken: Buy Crypto & Stocks",
+  "domain": "kraken.com",
+  "verdict": "added",
+  "slug": "kraken",
+  "appStoreId": "1481947260",
+  "webSignIn": "https://id.kraken.com/sign-in",
+  "webCanDo": "Crypto and stock balances, buys and sells, recurring buys, earn, deposits and withdrawals.",
+  "evidence": ["https://www.kraken.com/"],
+  "evidenceKind": "fetched",
+  "note": "Crypto listed under the money rule.",
+  "date": "2026-12-05"
+}

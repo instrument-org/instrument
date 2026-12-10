@@ -1,0 +1,28 @@
+{
+  "slug": "apple-music",
+  "name": "Apple Music",
+  "tagline": "Songs and playlists in this Mac's Music library.",
+  "benefit": "search your library and build playlists",
+  "examples": [
+    "What have I been listening to lately?",
+    "Which songs have I played the most?",
+    "What did I add to my library lately?"
+  ],
+  "description": "The Mac's own Music library, with its playlists, plays and ratings, and its player. macOS asks once before Instrument reads your music, and once before it controls Music.",
+  "domain": "apple.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mac-app",
+      "name": "Music",
+      "bundleId": "com.apple.Music",
+      "limits": "It lists playlists and finds songs by search, artist, album, genre or playlist, with plays, ratings and when each was played. It plays, pauses and skips, says what is playing, and adds songs to the person's own playlists. Playback takes macOS's permission to control Music."
+    }
+  ],
+  "macBundleIds": ["com.apple.Music"],
+  "category": "entertainment",
+  "aliases": ["itunes", "music library", "apple music library"],
+  "family": "apple",
+  "tier": "listed",
+  "rank": 45
+}

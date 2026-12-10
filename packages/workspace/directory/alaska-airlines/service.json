@@ -1,0 +1,20 @@
+{
+  "slug": "alaska-airlines",
+  "name": "Alaska Airlines",
+  "tagline": "Trips, Atmos points, and boarding passes.",
+  "benefit": "check your flights and rewards points",
+  "description": "Alaska Airlines' airline site and Atmos Rewards account: upcoming flights, reservations, and rewards points. Reached on the web: the user signs in to alaskaair.com in Instrument's browser.",
+  "domain": "alaskaair.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.alaskaair.com",
+  "category": "travel",
+  "aliases": ["alaska air", "atmos rewards"],
+  "tier": "listed",
+  "rank": 23,
+  "examples": [
+    "When is my next trip?",
+    "How many points do I have?",
+    "What's my confirmation number?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "lead": "GIPHY: The GIF Search Engine",
+  "domain": "giphy.com",
+  "verdict": "added",
+  "slug": "giphy",
+  "appStoreId": "974748812",
+  "webSignIn": "https://giphy.com/login",
+  "webCanDo": "A signed-in person has their Favorites, their uploads and channel, and Collections that organize them.",
+  "evidence": [
+    "https://giphy.com/login",
+    "https://support.giphy.com/hc/en-us/articles/360019823511-How-to-Favorite-GIPHY-GIFs",
+    "https://support.giphy.com/hc/en-us/articles/360019670012-Sign-Up-for-a-GIPHY-Account",
+    "https://support.giphy.com/hc/en-us/articles/360039947311-Organize-Your-Content-Into-Collections"
+  ],
+  "evidenceKind": "fetched",
+  "note": "The earlier app-only verdict was wrong: giphy.com has full sign-in. The GIPHY API is a developer key for search and upload, not a person's Favorites, so api is false. Mac app is GIPHY Capture, a GIF recorder that uploads to the account. Browser extension not verified (web search budget was spent).",
+  "date": "2026-12-05"
+}

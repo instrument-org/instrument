@@ -1,0 +1,16 @@
+{
+  "lead": "TeraBox: 1TB Cloud & AI Space",
+  "domain": "terabox.com",
+  "verdict": "added",
+  "slug": "terabox",
+  "appStoreId": "1509453185",
+  "webSignIn": "https://www.terabox.com/login",
+  "webCanDo": "Upload, browse, download, share and delete files in TeraBox cloud storage from the browser.",
+  "evidence": [
+    "https://www.terabox.com/login",
+    "https://blog.terabox.com/terabox-login-your-beginners-guide-to-terabox/"
+  ],
+  "evidenceKind": "fetched",
+  "note": "TeraBox's own blog says the web app works for Mac users in place of a desktop app.",
+  "date": "2026-12-05"
+}

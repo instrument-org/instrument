@@ -1,0 +1,18 @@
+{
+  "lead": "Willow - Watch Live Cricket",
+  "domain": "willow.tv",
+  "verdict": "added",
+  "slug": "willow",
+  "appStoreId": "370916083",
+  "webSignIn": "https://www.willow.tv/premium-subscription/user/login",
+  "webCanDo": "Existing account holders log in with email OTP or Google/Apple/TVE; the willow.tv website is used to log in, and live streams play on the site.",
+  "evidence": [
+    "https://en.wikipedia.org/wiki/Willow_(TV_channel)",
+    "https://apps.apple.com/us/app/-/id370916083",
+    "https://www.willow.tv/premium-subscription/user/login",
+    "https://www.willow.tv/info/faqs"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Wikipedia says willow.tv has streamed to subscribers since 2003; the app is now 'Willow by Cricbuzz', so the web home may have moved. Sign-in URL not confirmed. Coordinator curl check of sign-in URL: 200, login page.",
+  "date": "2026-12-05"
+}

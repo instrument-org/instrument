@@ -1,0 +1,12 @@
+{
+  "lead": "Pixelcut: AI Photo & Video",
+  "domain": "pixelcut.ai",
+  "verdict": "held:little-web-use",
+  "appStoreId": "1534785237",
+  "webSignIn": "https://oauth.pixelcut.ai",
+  "webCanDo": "Web editor at pixelcut.ai/create for background removal and AI edits; no evidence of a saved library or history.",
+  "evidence": ["https://www.pixelcut.ai/", "https://www.pixelcut.ai/create"],
+  "evidenceKind": "fetched",
+  "note": "12-03 rejection mostly holds: sign-in and a web editor exist, but nothing shows a signed-in library worth asking about. Page is script-rendered, so not fully verified.",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "kickstarter",
+  "name": "Kickstarter",
+  "tagline": "Backed projects, pledges, and saves.",
+  "benefit": "check your pledges and project updates",
+  "description": "Kickstarter is a crowdfunding platform for creative projects. A signed-in person has the projects they backed, their pledges, saved projects, and updates. Reached on the web: the user signs in to kickstarter.com in Instrument's browser.",
+  "domain": "kickstarter.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.kickstarter.com",
+  "category": "shopping",
+  "tier": "listed",
+  "rank": 100,
+  "examples": [
+    "Which projects have I backed?",
+    "How much have I pledged this year?",
+    "What have I saved?"
+  ]
+}

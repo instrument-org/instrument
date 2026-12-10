@@ -1,0 +1,15 @@
+{
+  "lead": "iQIYI - Dramas, Anime, Shows",
+  "domain": "iq.com",
+  "verdict": "added",
+  "slug": "iqiyi",
+  "appStoreId": "1461999674",
+  "webSignIn": "https://www.iq.com/personal?type=settings",
+  "webCanDo": "Watch dramas and anime in the browser, VIP membership, watch history and Watch Later.",
+  "evidence": [
+    "https://www.iq.com/",
+    "https://www.iq.com/vip/privilege?is_privilege=1"
+  ],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

@@ -1,0 +1,32 @@
+{
+  "slug": "ramp",
+  "name": "Ramp",
+  "tagline": "Cards, transactions, and spend policies.",
+  "benefit": "see spending by card and vendor",
+  "description": "Enables secure, read-only access to Ramp data for customer-defined logic.",
+  "domain": "ramp.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Ramp MCP server",
+      "endpoint": "https://ramp-mcp-remote.ramp.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.ramp.com",
+  "category": "money",
+  "tier": "listed",
+  "rank": 97,
+  "examples": [
+    "How much did we spend this month?",
+    "Which cards spent the most last week?",
+    "Who are our biggest vendors?"
+  ]
+}

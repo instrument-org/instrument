@@ -1,0 +1,19 @@
+{
+  "slug": "groupme",
+  "name": "GroupMe",
+  "tagline": "Group chats, direct messages, and likes.",
+  "benefit": "search your group chats and direct messages",
+  "description": "GroupMe is a group messaging service. A signed-in person has their group chats, direct messages, shared photos, and liked messages in the web app. Reached on the web: the user signs in to groupme.com in Instrument's browser.",
+  "domain": "groupme.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.groupme.com",
+  "category": "mail",
+  "tier": "listed",
+  "rank": 15,
+  "examples": [
+    "What did I miss in my groups?",
+    "Which messages haven't I answered?",
+    "What messages have I liked?"
+  ]
+}

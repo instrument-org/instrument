@@ -1,0 +1,17 @@
+{
+  "lead": "Sheetz Food Delivery & Rewards",
+  "domain": "sheetz.com",
+  "verdict": "added",
+  "slug": "sheetz",
+  "appStoreId": "623188302",
+  "webSignIn": "https://orders.sheetz.com/auth/",
+  "webCanDo": "To check your balance on the web at www.Sheetz.com log in, navigate to your account, and click ‘My Wallet.’",
+  "evidence": [
+    "https://orders.sheetz.com/auth/",
+    "https://orders.sheetz.com/account/myWallet",
+    "https://www.sheetz.com/FAQ"
+  ],
+  "evidenceKind": "fetched",
+  "note": "Search snippets of the official sign-in and wallet pages; ordering site lives on orders.sheetz.com.",
+  "date": "2026-12-05"
+}

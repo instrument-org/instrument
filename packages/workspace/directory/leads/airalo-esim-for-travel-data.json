@@ -1,0 +1,12 @@
+{
+  "lead": "Airalo: eSIM for travel & data",
+  "domain": "airalo.com",
+  "verdict": "added",
+  "slug": "airalo",
+  "appStoreId": "1475911720",
+  "webSignIn": "https://www.airalo.com/auth/login",
+  "webCanDo": "Account on the web: buy eSIMs, see installed eSIMs and data left, top up, Airmoney.",
+  "evidence": ["https://www.airalo.com/auth/login", "https://www.airalo.com/"],
+  "evidenceKind": "fetched",
+  "date": "2026-12-05"
+}

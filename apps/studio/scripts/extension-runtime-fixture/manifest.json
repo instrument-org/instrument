@@ -4,5 +4,6 @@
   "version": "1",
   "permissions": ["tabs", "nativeMessaging"],
   "optional_permissions": ["bookmarks"],
-  "background": { "service_worker": "worker.js" }
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_popup": "popup.html" }
 }

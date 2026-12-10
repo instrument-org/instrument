@@ -327,7 +327,8 @@ export function BrowserExtensionButtons({
               itself takes the pointer. */}
           <browser-action-list
             className={cn(
-              "[-webkit-app-region:no-drag]",
+              // A button's hover and open-popup fill, as the bar's own controls draw theirs.
+              "[--browser-action-hover-bg:color-mix(in_oklab,var(--color-foreground)_8%,transparent)] [-webkit-app-region:no-drag]",
               !hasPinned && "hidden",
               PINNED_EXTENSIONS_FOLD,
             )}

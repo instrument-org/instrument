@@ -1,7 +1,7 @@
 // Checks the patched electron-chrome-extensions against what Chrome does,
 // in Electron itself, without the app: listeners, tabs.remove,
-// windows.remove, permissions.request's user gesture, an extension
-// unloading with its page open, and native messaging. Each expectation is
+// windows.remove, permissions.request's user gesture, when an action's popup
+// closes, an extension unloading with its page open, and native messaging. Each expectation is
 // Chromium's (docs/findings/password-manager-extensions.md says where to
 // read it). Run after changing patches/electron-chrome-extensions@*.patch:
 //
@@ -260,6 +260,77 @@ async function main() {
     { answer: "answered false", asked: 1 },
   );
 
+  // Popups: ExtensionPopup in chrome/browser/ui/views/extensions/extension_popup.cc
+  // and ExtensionViewHost in chrome/browser/extensions/extension_view_host.cc.
+  // `show` is replaced so no window comes up.
+  type Popup = {
+    browserWindow?: BrowserWindow;
+    destroy: () => void;
+    hidden: boolean;
+    isDestroyed: () => boolean;
+    show: () => void;
+  };
+  const popups: Popup[] = [];
+  extensions.on("browser-action-popup-created", (created: Popup) => {
+    popups.push(created);
+    created.show = () => {
+      created.hidden = false;
+    };
+  });
+  /** Opens a fresh popup, closing one a check before left open. */
+  const openPopup = async () => {
+    const count = popups.length;
+    popups.at(-1)?.destroy();
+    await run(`chrome.action.openPopup({ windowId: ${window.id} })`);
+    for (let i = 0; i < 50; i++) {
+      const created = popups[count];
+      if (created && !created.hidden) {
+        return created;
+      }
+      await sleep(50);
+    }
+    return undefined;
+  };
+  const pressEscape = async (opened?: Popup) => {
+    const contents = opened?.browserWindow?.webContents;
+    contents?.focus();
+    contents?.sendInputEvent({ keyCode: "Escape", type: "keyDown" });
+    contents?.sendInputEvent({ keyCode: "Escape", type: "keyUp" });
+    await sleep(300);
+  };
+
+  extensions.selectTab(window.webContents);
+  let opened = await openPopup();
+  await opened?.browserWindow?.webContents.executeJavaScript(
+    `document.addEventListener("keydown", (event) => { if (event.key === "Escape") event.preventDefault(); }, { once: true }); true`,
+  );
+  await pressEscape(opened);
+  const keptForPage = opened?.isDestroyed() === false;
+  await pressEscape(opened);
+  check(
+    "Escape closes a popup unless its page handles it",
+    { closed: opened?.isDestroyed(), keptForPage },
+    { closed: true, keptForPage: true },
+  );
+  opened = await openPopup();
+  const fourth = new BrowserWindow({
+    show: false,
+    webPreferences: { session: guestSession },
+  });
+  await fourth.loadURL("data:text/html,four");
+  extensions.addTab(fourth.webContents, window);
+  extensions.selectTab(fourth.webContents);
+  await sleep(100);
+  check(
+    "a popup closes when another tab in its window becomes active",
+    opened?.isDestroyed(),
+    true,
+  );
+  extensions.selectTab(window.webContents);
+  extensions.removeTab(fourth.webContents);
+  fourth.destroy();
+  const popupBeforeUnload = await openPopup();
+
   // Native messaging: a port to a host, a message with non-ASCII text, and
   // the host ending with the port or the extension.
   const before = echoHosts();
@@ -292,6 +363,11 @@ async function main() {
     `try { chrome.tabs.onCreated.addListener(() => {}); } catch {} true`,
   );
   await sleep(300);
+  check(
+    "a popup closes when its extension unloads",
+    popupBeforeUnload?.isDestroyed(),
+    true,
+  );
   check(
     "a page left after its extension unloads throws nothing in main",
     uncaught,

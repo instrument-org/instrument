@@ -1,6 +1,6 @@
 # A third sighting of the quit-teardown livelock
 
-**Status:** open, passive · **Check after:** 2026-12-01, or at once after an update that left the app spinning with no window · **Last checked:** 2026-10-24
+**Status:** open, passive · **Check after:** 2027-01-15, or at once after an update that left the app spinning with no window · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -20,3 +20,7 @@ Any Mac that just installed an update from the prompt. When it happens, sample t
 
 - **A sighting with a sample:** add it to the finding as the third sighting, and name the spinning frame.
 - **No sighting by the check date:** move the date out once. Close it after that if update installs have kept working, and leave the finding open.
+
+## Result so far
+
+2026-12-10, the primary Mac's main logs from 2026-09-29: no sighting. Of 24 update installs whose next launch is logged, every one launched again within 6 seconds of `Quitting to install the staged update` (median 4). Several quits end on `tearing down browser views` or `services settled`, all followed by a launch seconds later, which is the log flush the signal warns about. Builds before the `exiting` stage never logged it. Date moved out once; close at the next check if installs keep relaunching promptly.

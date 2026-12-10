@@ -1,6 +1,6 @@
 # Whether ChatGPT citation markers have become common enough to strip
 
-**Status:** open · **Check after:** 2026-11-21 · **Last checked:** 2026-10-24
+**Status:** closed 2026-12-10 · **Check after:** 2026-11-21 · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -23,3 +23,5 @@ The primary Mac's workspace records (`.instrument/chats/*/*.jsonl`), read-only.
 ## Result so far
 
 2026-10-24: one text part in 2,624 carried a marker, and none had a hidden span. Only 4 sessions in the converted records searched, too few for a rate.
+
+2026-12-10, the primary Mac's records: 126 sessions searched the web, 122 of them since 2026-10-24, with 838 assistant messages among them; none carried a marker. The one marker in all 2,934 assistant messages is the 2026-08-14 one already counted, and no message had a hidden span. The scan matched that real marker, so the zero is trusted. Closed: the rate is nowhere near the threshold, and the finding keeps the parked filter for a new sighting.

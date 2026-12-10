@@ -1,6 +1,6 @@
 # Whether the unattended-step and output-limit caps ever trip
 
-**Status:** open · **Check after:** 2026-11-21 · **Last checked:** 2026-10-24
+**Status:** closed 2026-12-10 · **Check after:** 2026-11-21 · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -28,3 +28,5 @@ The primary Mac's workspace records, and any beta tester's records offered for a
 ## Result so far
 
 2026-10-24, the primary Mac's 398 chats: no `data-maxSteps`, no `data-outputLimit`, and no `finishReason` of `length`. The caps were only a week old, so this says little yet.
+
+2026-12-10, the primary Mac's 574 chats (2026-04-15 to 2026-12-10, about 12,000 recorded finish reasons): still no `data-maxSteps`, no `data-outputLimit`, and no `finishReason` of `length`. Closed as the answers above say: both caps stay as backstops.

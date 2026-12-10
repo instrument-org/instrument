@@ -37,7 +37,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [How often the app restarts itself to install an update, and whether anyone notices](automatic-update-restarts.md): closed as answered: automatic installs reached their requested builds on all three computers · Last checked: 2026-11-08
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): open · Check after: 2026-12-15, and only once a build that runs these migrations has been the newest release for four weeks · Last checked: never
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): open · Check after: 2026-12-10, after a week on a beta that times reads without the time the computer slept · Last checked: 2026-11-26
-- [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): open · Check after: 2026-11-21 · Last checked: 2026-10-24
+- [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-12-21 · Last checked: 2026-12-07
 - [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): open · Check after: a week of real chats on a Claude account · Last checked: 2026-11-08 (no Claude account requests in the inspected activity)
 - [Why reply streams drop partway](dropped-reply-streams.md): open · Check after: 2026-11-22, or when production exception reports are accessible · Last checked: 2026-11-08
@@ -56,7 +56,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): open · Check after: 2026-12-04
 - [Whether page links without a link token can stop opening](page-links-without-a-token.md): open · Check after: 2026-12-13, 30 days after the pages worker began giving every new page a link token, plus a day for its bucket's lifecycle rule · Last ch...
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): open · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for a week · Last checked: never
-- [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2026-12-01, or at once after an update that left the app spinning with no window · Last checked: 2026-10-24
+- [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2027-01-15, or at once after an update that left the app spinning with no window · Last checked: 2026-12-10
 - [Whether staying on Radix still holds](radix-and-base-ui-watch.md): open · Check after: 2027-01-28 · Last checked: 2026-11-30
 - [Where app windows freeze, from the stacks their hangs record](renderer-hangs.md): open · Check after: 2026-12-07, or once a build carrying the `unresponsive` events has run two weeks of daily use on macOS and Windows · Last checked: never
 - [Why Responses streams end without a terminal event](responses-streams-ending-early.md): open · Check after: 2026-11-22, or when production exception reports are accessible · Last checked: 2026-11-08
@@ -64,12 +64,12 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a site guide shown whole keeps agents out of Amazon's search box](site-guide-shown-whole.md): open · Check after: 2026-12-23, or after five real Amazon chats on a build that shows the guide whole · Last checked: never
 - [How many skills the agent saves on its own, and how many get used](skills-the-agent-saves.md): open · Check after: 2026-12-12 · Last checked: never
 - [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: 2026-12-17, or the next time Slack asks to be connected again on a build with the refresh log · Last checked: never
-- [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): open · Check after: 2026-11-21 · Last checked: 2026-10-24
+- [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Why the stopped-reply test fails on Linux CI](stopped-reply-words-on-disk.md): closed 2026-10-26 · Check after: 2026-11-08, or the next CI failure of the test · Last checked: 2026-10-26
 - [Pages that keep playing after their tab steps away](stray-sound.md): open · Check after: 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · Last checked: never
 - [Why an agent-browser command sometimes never comes back](stuck-agent-browser-commands.md): open · Check after: 2026-12-10, or the next time the Linux or Windows test host is up, whichever is later · Last checked: 2026-11-26
 - [Which processes stay busy in real use, and whether tab sleep ended the hidden-tab cost](sustained-cpu-and-tab-sleep.md): closed as answered: no sustained-CPU episode in about two weeks of daily use, and tab sleep holds (see Result) · Last checked: 2026-11-08
-- [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): open · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: never
+- [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
 - [Whether chats use instrument window look, and whether its pictures help](window-look-use.md): open · Check after: 2027-01-06 · Last checked: never
 - [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open · Check after: 2026-12-22, after two weeks on a beta whose load line carries `windowRenderersMB` · Last checked: never
 - [Why some Windows differential updates fail](windows-differential-update-failures.md): closed 2026-10-24: the failures are a stale base, every one recovered with a full download, and nothing needs changing · Last checked: 2026-10-24

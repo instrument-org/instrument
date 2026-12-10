@@ -1,6 +1,6 @@
 # Whether a task's page card still shows only the site's icon
 
-**Status:** open · **Check after:** 2026-11-22, after a week on a beta carrying the fix below · **Last checked:** never
+**Status:** closed 2026-12-10 · **Check after:** 2026-11-22, after a week on a beta carrying the fix below · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -24,4 +24,4 @@ The main-process logs and the browser folder's `page-thumbnails` of beta machine
 
 ## Result
 
-Not yet checked.
+2026-12-10, the primary Mac's main logs since the fix shipped: no `page picture not taken` line at all over the month since, with tasks driving pages throughout. Closed as fixed; a bare card seen again reopens it with the signals above.

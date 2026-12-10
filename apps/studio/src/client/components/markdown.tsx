@@ -221,14 +221,14 @@ const pluginsByBlock = new WeakMap<PluginList, Map<string, PluginList>>();
 function blockRehypePlugins(
   rehypePlugins: PluginList,
   wordScope: string,
-  index: number,
+  place: number,
 ): PluginList {
   let byBlock = pluginsByBlock.get(rehypePlugins);
   if (!byBlock) {
     byBlock = new Map();
     pluginsByBlock.set(rehypePlugins, byBlock);
   }
-  const scope = `${wordScope}:${index}`;
+  const scope = `${wordScope}:${place}`;
   const known = byBlock.get(scope);
   if (known) {
     return known;
@@ -1536,6 +1536,35 @@ const settledMathOf = (block: string) => {
   return read;
 };
 
+/**
+ * How many blocks gone from the front of `before` the split `after` starts
+ * past: text that keeps only its end as more arrives (a file's last lines on
+ * the live card) loses whole blocks there. Read from the first settled block
+ * of `after` found in `before`, or the arriving one continuing `before`'s
+ * last; 0 when nothing matches.
+ */
+function blocksDropped(
+  before: readonly string[] | undefined,
+  after: readonly string[] | undefined,
+): number {
+  if (!before || !after) {
+    return 0;
+  }
+  for (let index = 0; index < after.length - 1; index += 1) {
+    const at = before.indexOf(after[index] ?? "", index);
+    if (at !== -1) {
+      return at - index;
+    }
+  }
+  const last = before.at(-1);
+  return after.length === 1 &&
+    before.length > 1 &&
+    last !== undefined &&
+    after[0]?.startsWith(last)
+    ? before.length - 1
+    : 0;
+}
+
 /** The HTML parser behind `rehype-raw`, loaded the first time a document has HTML. */
 const loadRawHtml = () => import("rehype-raw");
 /** What a document with math needs, loaded the first time one has some. */
@@ -1629,6 +1658,16 @@ export const Markdown = memo(
           : undefined,
       [documentUrl, isStreaming, markdown],
     );
+    // Where the first block is among every block this text has had, so a
+    // block keeps its key and its word memory when blocks ahead of it are
+    // cut away, and nothing already shown is drawn or faded in again.
+    const [split, setSplit] = useState({ blocks, first: 0 });
+    if (blocks !== split.blocks) {
+      setSplit({
+        blocks,
+        first: split.first + blocksDropped(split.blocks, blocks),
+      });
+    }
     const needsMath = useMemo(
       () =>
         blocks ? blocks.some(containsMathSyntax) : containsMathSyntax(markdown),
@@ -1870,12 +1909,12 @@ export const Markdown = memo(
                 rehypePlugins={blockRehypePlugins(
                   rehypePlugins,
                   wordScope,
-                  index,
+                  split.first + index,
                 )}
-                // The index is the right key here rather than a compromise: a
-                // block only changes identity by being the one still growing, and
-                // that one's contents have changed anyway.
-                key={index}
+                // A block only changes identity by being the one still growing,
+                // whose contents have changed anyway, or by blocks ahead of it
+                // being cut away, which `split.first` counts.
+                key={split.first + index}
                 markdown={
                   // `remend` closes what the text stops in the middle of -- an
                   // unterminated fence, a bold with only its opening `**`; see

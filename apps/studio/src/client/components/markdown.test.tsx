@@ -971,6 +971,32 @@ describe("Markdown streaming words", () => {
     },
   );
 
+  // The live card draws a file's last lines, so blocks leave from the front.
+  it("leaves words already faded in shown when the first block is cut away", () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const { container, rerender } = renderWithProviders(
+      <Markdown isStreaming markdown={"# Alpha\n\nBeta two.\n\n- Gamma"} />,
+    );
+    const first = [...container.querySelectorAll("[data-stream-word]")];
+    now = 1000;
+    rerender(
+      <Markdown isStreaming markdown={"Beta two.\n\n- Gamma three\n\nDelta"} />,
+    );
+
+    const fadingAgain = [
+      ...container.querySelectorAll('[data-stream-word=""]'),
+    ].filter(
+      (word) =>
+        !first.includes(word) &&
+        first.some((old) => old.textContent === word.textContent),
+    );
+    expect(fadingAgain).toEqual([]);
+  });
+
   it("holds a table's first row back until the row under it makes it a table", () => {
     const { container } = renderWithProviders(
       <Markdown isStreaming markdown={"One.\n\n| a | b |\n| - |"} />,

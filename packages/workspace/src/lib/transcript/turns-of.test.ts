@@ -1644,6 +1644,16 @@ describe("the work card", () => {
       `${"x".repeat(2000)}\nlast line`,
       "last line",
     ],
+    [
+      "the end of a long one from its first whole paragraph",
+      `${"x".repeat(2000)}\nend of a paragraph\n\nnext one`,
+      "next one",
+    ],
+    [
+      "the end of a long one inside a fence with the fence's opening",
+      `\`\`\`ts\n${"x\n\n".repeat(700)}last\n`,
+      `\`\`\`ts\n\n${"x\n\n".repeat(498)}last\n`,
+    ],
   ])("shows %s as it is written", (_, content, words) => {
     const [turn] = turnsOf(
       [

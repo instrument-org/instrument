@@ -623,11 +623,56 @@ function wordsOnACard(content: string | undefined, status: StepStatus) {
   if (content.length <= FILE_WORDS_CHARS) {
     return content;
   }
-  // From the first whole line, so neither a grammar nor Markdown starts reading
-  // partway through a token.
-  const tail = content.slice(-FILE_WORDS_CHARS);
-  const lineStart = tail.indexOf("\n");
-  return lineStart === -1 ? tail : tail.slice(lineStart + 1);
+  return tailOnACard(content);
+}
+
+/** A line that opens or closes a Markdown code fence, and its marker. */
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
+/**
+ * The end of a file being written, from the first paragraph outside a code
+ * fence in its last `FILE_WORDS_CHARS`. As the file grows that start moves a
+ * whole paragraph at a time, so Markdown drawn from it keeps every paragraph
+ * it has drawn as it was, and never reads a fence's closing line as an
+ * opening one. With no such paragraph, from the first whole line, its fence's
+ * opening line put back in front when it starts inside one.
+ */
+function tailOnACard(content: string): string {
+  const from = content.length - FILE_WORDS_CHARS;
+  let fence: { line: string; marker: string } | undefined;
+  let lineCut: { at: number; fence: string | undefined } | undefined;
+  let isAfterBlank = false;
+  let start = 0;
+  while (start < content.length) {
+    const newline = content.indexOf("\n", start);
+    const end = newline === -1 ? content.length : newline;
+    const line = content.slice(start, end);
+    if (start >= from) {
+      if (!fence && isAfterBlank) {
+        return content.slice(start);
+      }
+      lineCut ??= { at: start, fence: fence?.line };
+    }
+    const marker = FENCE.exec(line)?.[1];
+    if (marker !== undefined) {
+      if (!fence) {
+        fence = { line, marker };
+      } else if (
+        marker[0] === fence.marker[0] &&
+        marker.length >= fence.marker.length &&
+        line.trim() === marker
+      ) {
+        fence = undefined;
+      }
+    }
+    isAfterBlank = line.trim() === "";
+    start = end + 1;
+  }
+  if (!lineCut) {
+    return content.slice(from);
+  }
+  const tail = content.slice(lineCut.at);
+  return lineCut.fence === undefined ? tail : `${lineCut.fence}\n${tail}`;
 }
 
 /**

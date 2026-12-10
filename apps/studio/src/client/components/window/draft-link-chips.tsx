@@ -10,6 +10,7 @@ import { useContext } from "react";
 
 import { draftLinksOf } from "./draft-links";
 import { ShellContext } from "./shell-context";
+import { chatHref } from "./window-href";
 
 /** The pages, apps and chats a draft names, as chips in its composer, each taken off the draft by its x. */
 export function DraftLinkChips({ draft }: { draft: Draft }) {
@@ -33,6 +34,11 @@ export function DraftLinkChips({ draft }: { draft: Draft }) {
         }
         key={url}
         label={label}
+        target={
+          item.kind === "chat"
+            ? { href: chatHref(item.chat), kind: "screen" }
+            : { kind: "page", url: item.url }
+        }
         onRemove={() => {
           updateDraft({
             id: draft.id,

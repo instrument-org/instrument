@@ -2,12 +2,13 @@ import { AttachedItemPreview } from "@/client/components/attached-item-preview";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
 import { openClickGestures } from "@/client/hooks/use-open-target";
-import { displayPath, folderLabel } from "@/client/lib/path-utils";
-import { showInFolder } from "@/client/lib/show-in-files";
 import {
-  isFolderPath,
-  type SessionMessageDataPart,
-} from "@instrument-org/workspace/client";
+  asFolderPath,
+  displayPath,
+  folderLabel,
+} from "@/client/lib/path-utils";
+import { showInFolder } from "@/client/lib/show-in-files";
+import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { useContext } from "react";
 
 /**
@@ -28,14 +29,13 @@ export function SentFolderChips({
   return folders.map((folder) => (
     <AttachedItemPreview
       hostPath={folder.path}
+      target={{ kind: "path", path: asFolderPath(folder.path) }}
       icon={<SystemFolderIcon className="size-4 shrink-0" />}
       key={folder.path}
       label={folderLabel(folder.path)}
       onClick={(event) => {
         if (openFile) {
-          const path = isFolderPath(folder.path)
-            ? folder.path
-            : `${folder.path}/`;
+          const path = asFolderPath(folder.path);
           openClickGestures({
             open: () => {
               openFile(path, {});

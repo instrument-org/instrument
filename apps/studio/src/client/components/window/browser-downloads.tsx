@@ -4,6 +4,13 @@ import { OpenTargetIcon } from "@/client/components/open-target-icon";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/client/components/ui/context-menu";
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -14,6 +21,7 @@ import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useOpenFile } from "@/client/hooks/use-open-file";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
+import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { formatBytes } from "@instrument-org/workspace/client";
@@ -191,100 +199,165 @@ function DownloadRow({ download }: { download: Download }) {
   const dragProps = useFileDrag(
     openable && !running ? { hostPath: path } : undefined,
   );
+  const retries =
+    (download.state === "canceled" || download.state === "failed") &&
+    isWebAddress(download.url);
 
   return (
-    <li className="group/download flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-accent">
-      <button
-        {...dragProps}
-        className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-100"
-        disabled={!openable}
-        onClick={() => {
-          if (path) {
-            openFile({ hostPath: path });
-          }
-        }}
-        type="button"
-      >
-        {openable ? (
-          <OpenTargetIcon className="size-8" file={{ hostPath: path }} />
-        ) : (
-          <FileTypeIcon
-            className={cn("size-8", !running && "opacity-50")}
-            fileName={download.filename}
-          />
-        )}
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span
-            className={cn(
-              "truncate text-sm",
-              !running && !openable && "text-muted-foreground",
-            )}
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <li className="group/download flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-accent">
+          <button
+            {...dragProps}
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-100"
+            disabled={!openable}
+            onClick={() => {
+              if (path) {
+                openFile({ hostPath: path });
+              }
+            }}
+            type="button"
           >
-            {path ? nameOf(path) : download.filename}
-          </span>
-          {running && download.totalBytes > 0 && (
-            <Progress
-              className="h-1"
-              value={(download.receivedBytes / download.totalBytes) * 100}
-            />
-          )}
-          <span className="truncate text-xs text-muted-foreground">
-            {statusLine(download)}
-          </span>
-        </span>
-      </button>
-      <div className="flex shrink-0 items-center">
-        {(download.state === "canceled" || download.state === "failed") &&
-          isWebAddress(download.url) && (
-            <ToolbarTooltip label="Try again">
+            {openable ? (
+              <OpenTargetIcon className="size-8" file={{ hostPath: path }} />
+            ) : (
+              <FileTypeIcon
+                className={cn("size-8", !running && "opacity-50")}
+                fileName={download.filename}
+              />
+            )}
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span
+                className={cn(
+                  "truncate text-sm",
+                  !running && !openable && "text-muted-foreground",
+                )}
+              >
+                {path ? nameOf(path) : download.filename}
+              </span>
+              {running && download.totalBytes > 0 && (
+                <Progress
+                  className="h-1"
+                  value={(download.receivedBytes / download.totalBytes) * 100}
+                />
+              )}
+              <span className="truncate text-xs text-muted-foreground">
+                {statusLine(download)}
+              </span>
+            </span>
+          </button>
+          <div className="flex shrink-0 items-center">
+            {retries && (
+              <ToolbarTooltip label="Try again">
+                <Button
+                  className="size-7"
+                  onClick={() => {
+                    retry.mutate({ id: download.id });
+                  }}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <ArrowClockwiseIcon />
+                </Button>
+              </ToolbarTooltip>
+            )}
+            {openable && (
+              <ToolbarTooltip label={showInFolderLabel()}>
+                <Button
+                  className="size-7"
+                  onClick={() => {
+                    void showInFolder(path, { kind: "file" });
+                  }}
+                  size="icon-sm"
+                  variant="ghost"
+                >
+                  <MagnifyingGlassIcon />
+                </Button>
+              </ToolbarTooltip>
+            )}
+            <ToolbarTooltip
+              label={running ? "Stop download" : "Remove from list"}
+            >
               <Button
-                className="size-7"
+                className={cn(
+                  "size-7",
+                  !running &&
+                    "opacity-0 group-hover/download:opacity-100 focus-visible:opacity-100",
+                )}
                 onClick={() => {
-                  retry.mutate({ id: download.id });
+                  if (running) {
+                    cancel.mutate({ id: download.id });
+                  } else {
+                    remove.mutate({ id: download.id });
+                  }
                 }}
                 size="icon-sm"
                 variant="ghost"
               >
-                <ArrowClockwiseIcon />
+                <XIcon />
               </Button>
             </ToolbarTooltip>
-          )}
-        {openable && (
-          <ToolbarTooltip label={showInFolderLabel()}>
-            <Button
-              className="size-7"
-              onClick={() => {
-                void showInFolder(path, { kind: "file" });
-              }}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <MagnifyingGlassIcon />
-            </Button>
-          </ToolbarTooltip>
-        )}
-        <ToolbarTooltip label={running ? "Stop download" : "Remove from list"}>
-          <Button
-            className={cn(
-              "size-7",
-              !running &&
-                "opacity-0 group-hover/download:opacity-100 focus-visible:opacity-100",
-            )}
-            onClick={() => {
-              if (running) {
-                cancel.mutate({ id: download.id });
-              } else {
-                remove.mutate({ id: download.id });
-              }
+          </div>
+        </li>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-56">
+        {openable && !running && (
+          <ContextMenuItem
+            onSelect={() => {
+              openFile({ hostPath: path });
             }}
-            size="icon-sm"
-            variant="ghost"
           >
-            <XIcon />
-          </Button>
-        </ToolbarTooltip>
-      </div>
-    </li>
+            Open
+          </ContextMenuItem>
+        )}
+        {openable && (
+          <ContextMenuItem
+            onSelect={() => {
+              void showInFolder(path, { kind: "file" });
+            }}
+          >
+            {showInFolderLabel()}
+          </ContextMenuItem>
+        )}
+        {isWebAddress(download.url) && (
+          <>
+            {openable && <ContextMenuSeparator />}
+            <ContextMenuItem
+              onSelect={() => {
+                navigator.clipboard
+                  .writeText(download.url)
+                  .catch((error: unknown) => {
+                    toast.error("Couldn’t copy the link", { cause: error });
+                  });
+              }}
+            >
+              Copy Link
+            </ContextMenuItem>
+          </>
+        )}
+        <ContextMenuSeparator />
+        {retries && (
+          <ContextMenuItem
+            onSelect={() => {
+              retry.mutate({ id: download.id });
+            }}
+          >
+            Try Again
+          </ContextMenuItem>
+        )}
+        <ContextMenuItem
+          onSelect={() => {
+            if (running) {
+              cancel.mutate({ id: download.id });
+            } else {
+              remove.mutate({ id: download.id });
+            }
+          }}
+        >
+          {running ? "Stop Download" : "Remove from List"}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

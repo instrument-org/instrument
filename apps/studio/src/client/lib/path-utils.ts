@@ -16,3 +16,8 @@ export function filenameFromFilePath(filePath: string): string {
 export function folderLabel(folderPath: string): string {
   return folderNameFromPath(folderPath);
 }
+
+/** A folder's path as a chat path names one, with the separator after it (`isFolderPath`). */
+export function asFolderPath(folderPath: string): string {
+  return folderPath.endsWith("/") ? folderPath : `${folderPath}/`;
+}

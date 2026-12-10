@@ -69,7 +69,11 @@ import {
   readModelStatus,
 } from "@/client/lib/model-status";
 import { shouldAttachClipboardItem } from "@/client/lib/paste-clipboard";
-import { displayPath, folderLabel } from "@/client/lib/path-utils";
+import {
+  asFolderPath,
+  displayPath,
+  folderLabel,
+} from "@/client/lib/path-utils";
 import { SKILL_LIST_STALE_TIME_MS } from "@/client/lib/skill-query";
 import { captureException } from "@/client/lib/capture-exception";
 import {
@@ -1597,6 +1601,10 @@ export const PromptInput = ({
                         icon={<SystemFolderIcon className="size-4 shrink-0" />}
                         isSelected={shownPath === item.path}
                         label={folderLabel(item.path)}
+                        target={{
+                          kind: "path",
+                          path: asFolderPath(item.path),
+                        }}
                         {...(onShowItem
                           ? {
                               onClick: () => {

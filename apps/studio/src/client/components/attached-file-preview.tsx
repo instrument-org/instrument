@@ -1,3 +1,4 @@
+import { type OpenTarget } from "@/client/lib/open-target";
 import { formatBytes } from "@instrument-org/workspace/client";
 
 import { AttachedItemPreview } from "./attached-item-preview";
@@ -50,7 +51,12 @@ export function AttachedFilePreview({
           />
         )
       }
-      {...(hostPath ? { hostPath } : {})}
+      {...(hostPath
+        ? {
+            hostPath,
+            target: { kind: "path", path: hostPath } satisfies OpenTarget,
+          }
+        : {})}
       isSelected={isSelected}
       label={filename}
       onClick={onClick}

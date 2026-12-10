@@ -13,8 +13,12 @@ import {
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { addressOfTab, fileAddressOf } from "@/client/bookmarks/address";
-import { openClickGestures } from "@/client/hooks/use-open-target";
-import { displayPath } from "@/client/lib/path-utils";
+import {
+  openClickGestures,
+  useGesturesFor,
+} from "@/client/hooks/use-open-target";
+import { type OpenTarget } from "@/client/lib/open-target";
+import { asFolderPath, displayPath } from "@/client/lib/path-utils";
 import {
   COMPOSER_CHIP_CLASSNAME,
   COMPOSER_CHIP_SELECTED_CLASSNAME,
@@ -175,6 +179,7 @@ export function SentChips({
           cutsMiddle={isOnePath(chip)}
           name={nameOfChip(chip)}
           onOpen={openerOf(chip)}
+          target={targetOf(chip)}
           {...(chip.kind === "paths" && chip.items.length === 1 && chip.items[0]
             ? { onePath: { chatId, path: chip.items[0].path } }
             : {})}
@@ -183,6 +188,30 @@ export function SentChips({
       ))}
     </div>
   );
+}
+
+/** What a chip over a sent message names, whose menu a right click raises; none for several files and folders. */
+function targetOf(chip: SentChip): OpenTarget | undefined {
+  switch (chip.kind) {
+    case "chat": {
+      return { href: chatHref(ChatIdSchema.parse(chip.id)), kind: "screen" };
+    }
+    case "page": {
+      return { kind: "page", url: chip.url };
+    }
+    case "screen": {
+      return { href: chip.url, kind: "screen" };
+    }
+    case "paths": {
+      const [one] = chip.items;
+      return chip.items.length === 1 && one
+        ? {
+            kind: "path",
+            path: one.kind === "folder" ? asFolderPath(one.path) : one.path,
+          }
+        : undefined;
+    }
+  }
 }
 
 /** A chip with a path the person would write from `~` as this computer's own. */
@@ -258,6 +287,7 @@ function ContextChip({
   onePath,
   onSelect,
   slot,
+  target,
 }: {
   /** Whether the name is a file or folder's, cut in its middle when the chip is short of room. */
   cutsMiddle?: boolean;
@@ -281,6 +311,8 @@ function ContextChip({
   /** Puts the chip's tab up in its band. */
   onSelect?: () => void;
   slot: string;
+  /** What the chip names, whose menu a right click raises. */
+  target?: OpenTarget | undefined;
 }) {
   const className = cn(
     COMPOSER_CHIP_CLASSNAME,
@@ -295,6 +327,8 @@ function ContextChip({
     { isOff: drags !== undefined },
   );
   const dragProps = drags ? fileDragProps : linkDragProps;
+  const gesturesFor = useGesturesFor();
+  const onContextMenu = target && gesturesFor(target).onContextMenu;
   const version = useVersionNamed(onePath?.chatId, onePath?.path);
   const shownName = version?.name ?? name;
   const markAndName = (
@@ -349,6 +383,7 @@ function ContextChip({
               "cursor-pointer hover:bg-foreground/[0.07]",
             )}
             data-slot={slot}
+            onContextMenu={onContextMenu}
             {...openClickGestures({
               open: () => {
                 onOpen({});
@@ -365,7 +400,12 @@ function ContextChip({
             {content}
           </button>
         ) : (
-          <span {...dragProps} className={className} data-slot={slot}>
+          <span
+            {...dragProps}
+            className={className}
+            data-slot={slot}
+            onContextMenu={onContextMenu}
+          >
             {content}
           </span>
         )}

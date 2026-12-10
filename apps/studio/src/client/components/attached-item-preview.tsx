@@ -2,6 +2,8 @@ import type { MouseEvent, ReactNode } from "react";
 
 import { MiddleTruncate } from "./middle-truncate";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
+import { useGesturesFor } from "@/client/hooks/use-open-target";
+import { type OpenTarget } from "@/client/lib/open-target";
 import { ITEM_IN } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
 import { motion, useIsPresent } from "motion/react";
@@ -56,7 +58,8 @@ export function ChipPresence({ children }: { children: ReactNode }) {
 /**
  * Something attached to the message, as a chip: its mark (a file's type, a
  * folder, a picture's own thumbnail) and its name, pressed to look at it, and
- * an x that takes it out.
+ * an x that takes it out. A right click raises the menu of what it names
+ * (`target`), as the same file or folder raises it anywhere else.
  */
 export function AttachedItemPreview({
   extension = false,
@@ -66,6 +69,7 @@ export function AttachedItemPreview({
   label,
   onClick,
   onRemove,
+  target,
   tooltip,
 }: {
   /** Whether the label is a file name, whose extension stays whole when the name is cut in its middle. */
@@ -79,15 +83,19 @@ export function AttachedItemPreview({
   /** A press on the chip, with what held keys say about where it opens. */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   onRemove?: () => void;
+  /** What the chip names, whose menu a right click raises; none for words pasted in. */
+  target?: OpenTarget;
   tooltip?: ReactNode;
 }) {
   const dragProps = useFileDrag(hostPath ? { hostPath } : undefined);
+  const gesturesFor = useGesturesFor();
   const body = (
     <button
       {...dragProps}
       aria-pressed={onClick ? isSelected : undefined}
       className="flex h-full min-w-0 cursor-default items-center gap-1.5 rounded-md"
       onClick={onClick}
+      onContextMenu={target && gesturesFor(target).onContextMenu}
       type="button"
     >
       <span className="grid size-4 shrink-0 place-items-center overflow-hidden rounded-[3px] [&_img]:size-4 [&_svg]:size-4">

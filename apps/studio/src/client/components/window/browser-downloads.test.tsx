@@ -70,3 +70,41 @@ describe("a download's Try again", () => {
     expect(screen.queryByLabelText("Try again") !== null).toBe(shown);
   });
 });
+
+describe("a download's right-click menu", () => {
+  it("offers what the row's buttons do, and the link it came from", async () => {
+    const { queryClient } = renderWithProviders(
+      <BrowserDownloadsButton surfaceRef={{ current: null }} targetId="tab" />,
+    );
+    queryClient.setQueryData(
+      rpcClient.browser.live.downloads.experimental_liveOptions().queryKey,
+      [
+        {
+          exists: true,
+          filename: "report.pdf",
+          id: "download-1",
+          path: "/Users/mac-user/Downloads/report.pdf",
+          receivedBytes: 1,
+          startedAt: 0,
+          state: "completed",
+          totalBytes: 1,
+          url: "https://example.com/report.pdf",
+        },
+      ],
+    );
+
+    fireEvent.click(await screen.findByRole("button"));
+    fireEvent.contextMenu(await screen.findByText("report.pdf"));
+
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+    ).toMatchInlineSnapshot(`
+      [
+        "Open",
+        "Show in Finder",
+        "Copy Link",
+        "Remove from List",
+      ]
+    `);
+  });
+});

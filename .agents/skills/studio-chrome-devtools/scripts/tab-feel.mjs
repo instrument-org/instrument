@@ -1,7 +1,8 @@
 // Times what a person feels moving between tabs that show web pages: a switch
 // to a page tab, a switch to another tab group, a new page tab opened at an
-// address, and a resize with a page up, each with 5, 20 and 50 page tabs open
-// across tab groups. It boots nothing: it drives a running instance.
+// address, a page opened beside a chat as a second side, and a resize with
+// a page up, each with 5, 20 and 50 page tabs open across tab groups. It
+// boots nothing: it drives a running instance.
 //
 //   node studio-drive.mjs run tab-feel.mjs --allow-reload --quiet --clean-room tab-feel
 //   node studio-drive.mjs run tab-feel.mjs --quiet --clean-room tab-feel --args '{"tabs":[20],"counts":false,"out":"normal.json"}'
@@ -537,7 +538,14 @@ export default async (app, args = {}) => {
    * makes the input, `target` is the tab whose page it brings up, and
    * `settle` returns once that page is up.
    */
-  const measure = async ({ act, input, settle, target, url }) => {
+  const measure = async ({
+    act,
+    hasBlank = true,
+    input,
+    settle,
+    target,
+    url,
+  }) => {
     const before = (await guests()).find((guest) => guest.shown);
     const size = (await look()).window;
     if (counting) {
@@ -625,7 +633,9 @@ export default async (app, args = {}) => {
         );
         if (color === wanted) {
           reading.shown = frame.at - epoch(acted.at);
-          reading.blank = blankFrom === undefined ? 0 : frame.at - blankFrom;
+          if (hasBlank) {
+            reading.blank = blankFrom === undefined ? 0 : frame.at - blankFrom;
+          }
           break;
         }
         if (color !== left) {
@@ -1012,6 +1022,68 @@ export default async (app, args = {}) => {
     return readings;
   };
 
+  // A page opened beside a chat: a new tab group whose new chat is written
+  // in, so a pick in the command menu opens across from it as a second
+  // side, as a link pressed in a chat does. The side comes up as an empty
+  // card and slides in, so `blank` says nothing here.
+  const splitReadings = async (reps) => {
+    const readings = [];
+    for (let rep = 0; rep < reps; rep += 1) {
+      const before = await look();
+      const had = before.groups.length;
+      await press("Meta+n");
+      await until(
+        "a new tab group",
+        async () => (await look()).groups.length > had,
+      );
+      await sleep(400);
+      await send("Input.insertText", { text: "beside" });
+      await sleep(400);
+      opens += 1;
+      const url = pageUrl(rep % COLORS.length, `split${opens}`);
+      await press("Meta+k");
+      await sleep(400);
+      await send("Input.insertText", { text: url });
+      await sleep(400);
+      let tab;
+      const opened = async () => {
+        tab ??= (await guests()).find((guest) => guest.url === url)?.tab;
+        return tab;
+      };
+      readings.push(
+        await measure({
+          act: () => press("Enter"),
+          hasBlank: false,
+          input: { key: "Enter", type: "keydown" },
+          settle: async () => {
+            await until("the page beside the chat", opened, LOAD_MS);
+            await loaded(() => tab)();
+            const sides = (await upGroup()).sides.length;
+            if (sides !== 2) {
+              throw new Error(
+                `The page opened in a group of ${sides} side, not beside the chat.`,
+              );
+            }
+          },
+          target: () => tab,
+          url,
+        }),
+      );
+      const made = (await upGroup()).id;
+      const keep = before.groups.find((each) => each.isUp).id;
+      await inWindow(
+        "close the split's tab group",
+        `window.__studioDrive.closeGroups(${JSON.stringify([made])}, ${JSON.stringify(keep)})`,
+      );
+      await until(
+        "the split's tab group closing",
+        async () => (await look()).groups.length === had,
+      );
+      await sleep(400);
+    }
+    return readings;
+  };
+
   /** Every frame of a resize: whether the guest's box was its slot's. */
   const resize = async (name, drive) => {
     const refused = await feel("start sampling", "startSampling()");
@@ -1158,6 +1230,10 @@ export default async (app, args = {}) => {
     if (!args.only || args.only.includes("open a page tab")) {
       say(`${count} tabs: open a page tab`);
       results["open a page tab"] = await openReadings(quick);
+    }
+    if (!args.only || args.only.includes("open a page beside a chat")) {
+      say(`${count} tabs: open a page beside a chat`);
+      results["open a page beside a chat"] = await splitReadings(quick);
     }
     const resizes = {};
     if (!args.only) {

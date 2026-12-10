@@ -57,6 +57,17 @@ export function sideShare({
 }
 
 /**
+ * A chat's width beside a page as `sideShare` works it out, as CSS against
+ * the row the two sides share (`100%`), with `gap` of the row between them:
+ * so the row lays the chat out at it in the frame the row changes width,
+ * with no render to wait for.
+ */
+export function chatWidthCss(gap: number) {
+  const room = `(100% - ${gap}px)`;
+  return `min(max(${room} - ${PAGE_WIDTH}px, ${CHAT_WIDTH_TIGHT}px), ${CHAT_WIDTH}px, ${room} / 2)`;
+}
+
+/**
  * The left side's width at a share of the room two sides split past the
  * gutter, as the row lays it out: neither side below its narrowest, so a
  * share kept from a wider window stops at the right side's floor.

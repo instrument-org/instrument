@@ -111,6 +111,7 @@ import {
   pushedRails,
   scrollToShow,
   shareAt,
+  chatWidthCss,
   SIDE_WIDTH_MIN,
   sideShare,
 } from "./side-widths";
@@ -759,8 +760,23 @@ function GroupSides({
             isUp && (layout.focused === each.at) !== focusedSideIsOpening;
           const { basis, gap, isEntering, isMovingSide, isNeighborMoving, to } =
             placeOf(index);
+          // A chat beside a page nobody sized keeps its width in px, which
+          // the row lays out from its own width as the window resizes
+          // (`chatWidthCss`), where a share worked out in a render would
+          // lag the row a frame and the two sides would rock.
+          const chatPlace =
+            isTwo &&
+            !isMoving &&
+            dragged === undefined &&
+            own?.share === undefined &&
+            own?.chatSide !== undefined
+              ? own.chatSide === each.at
+                ? "chat"
+                : "rest"
+              : undefined;
           const moving = (
             <SideMotion
+              chatPlace={chatPlace}
               from={
                 isEntering
                   ? { flexBasis: "0px", flexGrow: 0 }
@@ -978,6 +994,15 @@ function widthOf(element: HTMLElement) {
 const SIDE_PLACE_HELD =
   "data-[slide-held=fixed]:grow-0! data-[slide-held=fixed]:basis-(--slide-basis)! data-[slide-held=rest]:grow!";
 
+/**
+ * A chat's place beside a page nobody sized (`data-chat-place`): the chat at
+ * its width in px against the row's own (`--chat-basis`), the page taking
+ * the rest. Over the share motion writes on the element, as a rail's slide
+ * holds the places (`SIDE_PLACE_HELD`), which goes first while it does.
+ */
+const SIDE_PLACE_CHAT =
+  "not-data-slide-held:data-[chat-place=chat]:grow-0! not-data-slide-held:data-[chat-place=chat]:basis-(--chat-basis)! not-data-slide-held:data-[chat-place=rest]:grow!";
+
 /** A side's place in the row: its share of the room, and the gap it carries. */
 // A type rather than an interface, which motion's targets need indexable.
 type SidePlace = { flexBasis: string; flexGrow: number };
@@ -992,6 +1017,7 @@ type SidePlace = { flexBasis: string; flexGrow: number };
  * (`data-guest-clip`). The gap beside it, when it has one, is part of it.
  */
 function SideMotion({
+  chatPlace,
   children,
   from,
   gap,
@@ -1001,6 +1027,8 @@ function SideMotion({
   opensFrom,
   to,
 }: {
+  /** Whether it is the place of a chat beside a page nobody sized, or the page's beside it (`SIDE_PLACE_CHAT`). */
+  chatPlace: "chat" | "rest" | undefined;
   children: ReactNode;
   /** Where its place starts, for a side opening or closing. */
   from: SidePlace | undefined;
@@ -1021,13 +1049,20 @@ function SideMotion({
       className={cn(
         "flex h-full shrink",
         SIDE_PLACE_HELD,
+        SIDE_PLACE_CHAT,
         isMoving && "overflow-hidden",
         opensFrom === "start" && isMoving && "justify-end",
       )}
       {...(isMoving ? { "data-guest-clip": "" } : {})}
+      {...(chatPlace === undefined ? {} : { "data-chat-place": chatPlace })}
       initial={from ?? false}
       onAnimationComplete={onEnd}
       style={{
+        ...(chatPlace === "chat"
+          ? {
+              "--chat-basis": `calc(${gap === undefined ? 0 : WINDOW_CARD_GAP}px + ${chatWidthCss(WINDOW_CARD_GAP)})`,
+            }
+          : {}),
         minWidth:
           isMoving || glides
             ? 0

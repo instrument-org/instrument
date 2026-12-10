@@ -6,7 +6,9 @@ name: Publish Directory
 # newest stable and beta releases read it without throwing or losing an
 # entry (scripts/check-directory-against-releases.ts), appends a commit to
 # `directory` whose tree is that one file, at the path the API reads. It
-# only ever appends.
+# only ever appends. A pull request that changes the directory runs the same
+# check, so its author sees an entry a released build cannot read before it
+# merges, and publishes nothing.
 
 on:
   push:
@@ -18,22 +20,61 @@ on:
       - packages/directory/scripts/assemble-directory.ts
       - scripts/check-directory-against-releases.probe.ts
       - scripts/check-directory-against-releases.ts
+  pull_request:
+    paths:
+      - .github/workflows/publish-directory.yml
+      - packages/directory/**
+      - scripts/check-directory-against-releases.probe.ts
+      - scripts/check-directory-against-releases.ts
   workflow_dispatch: ~
-
-# One run goes and one waits; a newer push replaces the one waiting, and a
-# run whose commit `directory` was already published from or past publishes
-# nothing.
-concurrency:
-  cancel-in-progress: false
-  group: publish-directory
 
 env:
   CI: "true"
   DO_NOT_TRACK: "1"
 
 jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    name: Check against released builds
+    # A newer push to the pull request replaces its run.
+    concurrency:
+      cancel-in-progress: true
+      group: check-directory-${{ github.ref }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Every tag, for the release checkouts.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "24"
+      - name: find-pnpm-store
+        run: echo "CACHE_PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+      - name: restore-pnpm-store
+        uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+          path: ${{ env.CACHE_PNPM_STORE }}
+          restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+      - name: Assemble the directory
+        run: node packages/directory/scripts/assemble-directory.ts
+      - name: Check the directory against released builds
+        run: node scripts/check-directory-against-releases.ts
+
   publish:
+    if: github.event_name != 'pull_request'
     name: Check and publish
+    # One run goes and one waits; a newer push replaces the one waiting, and
+    # a run whose commit `directory` was already published from or past
+    # publishes nothing.
+    concurrency:
+      cancel-in-progress: false
+      group: publish-directory
     permissions:
       contents: write
     runs-on: ubuntu-latest

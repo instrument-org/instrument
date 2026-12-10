@@ -7,10 +7,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { attachGuestInteractions } from "./guest-interactions";
 
-const { buildFromTemplate } = vi.hoisted(() => ({
-  buildFromTemplate: vi.fn((_template: MenuItemConstructorOptions[]) => ({
-    popup: vi.fn(),
-  })),
+// A menu reads as the items it was built from and those appended after.
+const { buildFromTemplate, MenuItem } = vi.hoisted(() => ({
+  buildFromTemplate: vi.fn((template: MenuItemConstructorOptions[]) => {
+    const items = [...template];
+    return {
+      append: (item: MenuItemConstructorOptions) => {
+        items.push(item);
+      },
+      items,
+      popup: vi.fn(),
+    };
+  }),
+  MenuItem: class {
+    constructor(options: MenuItemConstructorOptions) {
+      Object.assign(this, options);
+    }
+  },
 }));
 
 const { WINDOW } = vi.hoisted(() => ({ WINDOW: { id: "window" } }));
@@ -18,6 +31,15 @@ vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => WINDOW },
   clipboard: { writeText: vi.fn() },
   Menu: { buildFromTemplate },
+  MenuItem,
+}));
+const { extensionItems } = vi.hoisted(() => ({
+  extensionItems: { current: [] as MenuItemConstructorOptions[] },
+}));
+vi.mock("electron-chrome-extensions", () => ({
+  ElectronChromeExtensions: {
+    fromSession: () => ({ getContextMenuItems: () => extensionItems.current }),
+  },
 }));
 vi.mock("@/electron-main/lib/open-external", () => ({
   openExternal: vi.fn(),
@@ -112,7 +134,8 @@ function buildMenu(
     ...params,
   });
 
-  const items = buildFromTemplate.mock.lastCall?.[0] ?? [];
+  const items: MenuItemConstructorOptions[] =
+    buildFromTemplate.mock.results.at(-1)?.value.items ?? [];
   const find = (label: string) => items.find((item) => item.label === label);
   // The handlers ignore every argument Electron passes them.
   const click = (label: string) => {
@@ -329,6 +352,13 @@ describe("the guest context menu", () => {
         "View Page Source",
       ]
     `);
+  });
+
+  it("follows the page's own items with what extensions add", () => {
+    extensionItems.current = [{ label: "1Password" }];
+    const { lines } = buildMenu("");
+    extensionItems.current = [];
+    expect(lines.slice(-3)).toEqual(["View Page Source", "---", "1Password"]);
   });
 
   it("saves, prints and opens the page's source in a tab", () => {

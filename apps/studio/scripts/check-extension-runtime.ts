@@ -264,6 +264,26 @@ async function main() {
   extensions.removeTab(elsewhere.webContents);
   elsewhere.destroy();
 
+  // contextMenus: an item for pages reaches the page's right-click menu
+  // through the session's extensions (`guest-interactions.ts`).
+  await run(
+    `new Promise((resolve) => chrome.contextMenus.create({ contexts: ["page"], id: "fill", title: "Fill" }, resolve))`,
+  );
+  check(
+    "a contextMenus item for pages is in the page's menu",
+    ElectronChromeExtensions.fromSession(guestSession)
+      ?.getContextMenuItems(window.webContents, {
+        editFlags: {},
+        frameURL: "",
+        linkURL: "",
+        mediaType: "none",
+        pageURL: window.webContents.getURL(),
+        srcURL: "",
+      } as Electron.ContextMenuParams)
+      .map((item) => item.label),
+    ["Fill"],
+  );
+
   // permissions.request: PermissionsRequestFunction in extensions/browser/api/permissions.
   const asked = `chrome.permissions.request({ permissions: ["bookmarks"] }).then((granted) => "answered " + granted, (error) => error.message)`;
   check(

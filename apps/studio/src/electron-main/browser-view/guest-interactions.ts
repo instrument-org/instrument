@@ -15,9 +15,11 @@ import {
   clipboard,
   type ContextMenuParams,
   Menu,
+  MenuItem,
   type MenuItemConstructorOptions,
   type WebContents,
 } from "electron";
+import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import { noop } from "radashi";
 
 import { downloadFromPage, saveAsFromPage } from "./downloads";
@@ -57,7 +59,26 @@ export function attachGuestInteractions(
 ) {
   handThumbsToWindow(guest, places);
   guest.on("context-menu", (_event, params) => {
-    Menu.buildFromTemplate(contextMenuTemplate(guest, params, places)).popup();
+    const menu = Menu.buildFromTemplate(
+      contextMenuTemplate(guest, params, places),
+    );
+    // What extensions add (`chrome.contextMenus`) follows the page's own
+    // items and comes before Inspect, as in Chrome's menu.
+    const extensionItems =
+      ElectronChromeExtensions.fromSession(guest.session)?.getContextMenuItems(
+        guest,
+        params,
+      ) ?? [];
+    if (extensionItems.length > 0 && menu.items.length > 0) {
+      menu.append(new MenuItem({ type: "separator" }));
+    }
+    for (const item of [
+      ...extensionItems,
+      ...developerItems(guest, params).map((options) => new MenuItem(options)),
+    ]) {
+      menu.append(item);
+    }
+    menu.popup();
   });
 }
 
@@ -164,19 +185,26 @@ function contextMenuTemplate(
     );
   }
 
-  if (isDeveloperMode()) {
-    items.push(
-      { type: "separator" },
-      {
-        click: () => {
-          guest.inspectElement(params.x, params.y);
-        },
-        label: "Inspect Element",
-      },
-    );
-  }
-
   return items;
+}
+
+/** Inspect Element at the menu's foot, in developer mode. */
+function developerItems(
+  guest: WebContents,
+  params: ContextMenuParams,
+): MenuItemConstructorOptions[] {
+  if (!isDeveloperMode()) {
+    return [];
+  }
+  return [
+    { type: "separator" },
+    {
+      click: () => {
+        guest.inspectElement(params.x, params.y);
+      },
+      label: "Inspect Element",
+    },
+  ];
 }
 
 /**

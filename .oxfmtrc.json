@@ -14,6 +14,8 @@
     "apps/studio/resources/tailwind-browser.js",
     "apps/studio/licenses/",
     "dist/",
+    "packages/electron-chrome-extensions/",
+    "packages/electron-chrome-web-store/",
     "registry/",
     "**/out/",
     "_tmp_*",

@@ -2,11 +2,12 @@ import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { FileActionsMenuItems } from "@/client/components/file-actions-menu";
 import { ShownVersionContext } from "@/client/components/file-preview-fallback";
-import { OpenInAppButton } from "@/client/components/open-in-app";
 import { SystemPicture } from "@/client/components/system-picture";
 import {
   TOOLBAR_CONTROL_CLASSNAME,
+  TOOLBAR_FIELD_CLASSNAME,
   TOOLBAR_ICON_BUTTON_CLASSNAME,
+  TOOLBAR_OUTLINED_BUTTON_CLASSNAME,
 } from "@/client/components/toolbar-control";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
@@ -53,6 +54,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { FileMark } from "./file-mark";
 import { segmentsOf } from "./host-path";
+import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
 
 type History = NonNullable<
   Awaited<ReturnType<typeof rpcClient.workspace.chats.fileVersions.call>>
@@ -342,11 +344,11 @@ export function FileVersionRows({
 }
 
 /**
- * The version row, while a copy the chat kept of the file is up, on the
- * secondary ground: Done back to the file, the arrows to the next older and
- * newer version, the version by its number and line (its list a press away,
- * the app that opens the copy at its end), Restore, and the file's actions
- * aimed at the copy.
+ * The version row, while a copy the chat kept of the file is up, in the
+ * place and shape of the location row it stands in for: Done back to the
+ * file, the arrows to the next older and newer version, the version by its
+ * number and line (its list a press away), the file's actions aimed at the
+ * copy, Restore, and the pane's corner.
  */
 function FileVersionRow({
   chatId,
@@ -418,6 +420,7 @@ function VersionModeRow({
   waitsForCopy: boolean;
 }) {
   const [isListOpen, setListOpen] = useState(false);
+  const top = usePaneTop();
   useCloseOnWindowBlur(isListOpen, () => {
     setListOpen(false);
   });
@@ -437,13 +440,16 @@ function VersionModeRow({
   return (
     <div
       className={cn(
-        "@container/versionrow flex h-11 shrink-0 items-center gap-1.5 border-b border-border bg-secondary px-1.5",
+        "@container/versionrow flex h-10 shrink-0 items-center gap-1.5 border-b border-border bg-background pr-1.5",
+        top?.lead ? "pl-0" : "pl-1.5",
+        top && PANE_TOP_ROW,
         className,
       )}
       // Read by the location row before it, which steps aside for it.
       data-version-row=""
       data-waits-for-copy={waitsForCopy ? "" : undefined}
     >
+      {top?.lead}
       <button
         aria-label="Done"
         className={cn(
@@ -474,8 +480,9 @@ function VersionModeRow({
       </div>
       <div
         className={cn(
-          "flex h-7 min-w-0 flex-1 items-center gap-2 rounded-lg bg-card pr-2 pl-2 text-[13px] ring-1 [--field-fill:var(--card)] ring-inset",
-          isListOpen ? "ring-foreground/25" : "ring-foreground/10",
+          TOOLBAR_FIELD_CLASSNAME,
+          "flex min-w-0 flex-1 items-center px-2 text-[13px]",
+          isListOpen && "ring-foreground/25 [--field-fill:var(--card)]",
         )}
       >
         <Popover
@@ -508,27 +515,7 @@ function VersionModeRow({
             />
           </PopoverContent>
         </Popover>
-        <OpenInAppButton target={{ hostPath: copy }} />
       </div>
-      {viewing.copy !== undefined && !viewing.now && (
-        <Button
-          onClick={() => {
-            void restore({
-              copy,
-              file,
-              said: `Restored v${String(viewing.number)}`,
-            }).then((isDone) => {
-              if (isDone) {
-                onOpen(file);
-              }
-            });
-          }}
-          size="sm"
-          variant="brand"
-        >
-          Restore
-        </Button>
-      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -555,6 +542,26 @@ function VersionModeRow({
           </p>
         </DropdownMenuContent>
       </DropdownMenu>
+      {viewing.copy !== undefined && !viewing.now && (
+        <button
+          className={TOOLBAR_OUTLINED_BUTTON_CLASSNAME}
+          onClick={() => {
+            void restore({
+              copy,
+              file,
+              said: `Restored v${String(viewing.number)}`,
+            }).then((isDone) => {
+              if (isDone) {
+                onOpen(file);
+              }
+            });
+          }}
+          type="button"
+        >
+          Restore
+        </button>
+      )}
+      {top?.corner}
     </div>
   );
 }

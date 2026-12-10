@@ -39,6 +39,21 @@ thinking: a short note.
   expect(gap).toBeLessThan(16);
 });
 
+it("draws an HTML image at the height the file gives it", async () => {
+  // A 40×40 PNG.
+  const view =
+    await openMarkdownEditor(`- <img height="14" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAT0lEQVR4nO3NMQHAMBDEsI8BlGcZFH7XHAFnyImA1vO9cwJH1mkswsx2jTV4VWqswatSYw1elRpr8KrUWINXpcYavCo11uBVqbEGr5rL4x+sswE/HK0CnQAAAABJRU5ErkJggg=="> **Apps**
+`);
+  const img = view.dom.querySelector<HTMLImageElement>(".md-html-rendered img");
+  if (!img) {
+    throw new Error("no image drawn");
+  }
+  await expect.poll(() => img.complete).toBe(true);
+
+  expect(img.getBoundingClientRect().height).toBe(14);
+  expect(img.getBoundingClientRect().width).toBe(14);
+});
+
 it("keeps a code block's own background inside an open <details>", async () => {
   const view = await openMarkdownEditor(`\`\`\`sh
 ls

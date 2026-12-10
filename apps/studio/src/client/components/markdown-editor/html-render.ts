@@ -114,6 +114,13 @@ function sanitizedTree(
       ) {
         const written = n.properties.src;
         n.properties.src = resolveSrc(written);
+        // The stylesheet's `height: auto` outranks a height attribute, so a
+        // height the file writes (`<img height="14">`, an icon in a line)
+        // becomes a style, drawn at that size as GitHub draws it.
+        const { height } = n.properties;
+        if (typeof height === "number") {
+          n.properties.style = `height: ${height}px`;
+        }
         if (n.properties.src === "" && isWebImageSource(written)) {
           blockedImageInPlace(n, written);
         }

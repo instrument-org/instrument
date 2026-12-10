@@ -1276,6 +1276,10 @@ export function GroupRow({
   });
   const layout = useGroupLayout(entry.group);
   const sides = rowSidesOf(layout);
+  // A plain press on the row already up, so its click names the group, as
+  // the Finder renames a selected file clicked again; the click that puts
+  // a row up never does, and a press that becomes a drag has no click.
+  const isNamingPress = useRef(false);
   // Named as a group, by the title its row shows, so a row whose tab is a
   // page the sidebar also has a button for (Activity) is told apart from
   // that button.
@@ -1383,6 +1387,10 @@ export function GroupRow({
       }}
       onClick={() => {
         onShow?.(entry.group, { newWindow: false });
+        if (isNamingPress.current) {
+          isNamingPress.current = false;
+          naming.start();
+        }
       }}
       // A middle press would start the list's autoscroll.
       onMouseDown={(event) => {
@@ -1390,13 +1398,19 @@ export function GroupRow({
           event.preventDefault();
         }
       }}
-      onPointerDown={
-        onPress
-          ? (event) => {
-              onPress(entry.group, event);
-            }
-          : undefined
-      }
+      onPointerDown={(event) => {
+        isNamingPress.current =
+          isUp &&
+          sides !== undefined &&
+          menu !== undefined &&
+          event.button === 0 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey &&
+          !(event.target instanceof Element && event.target.closest("button"));
+        onPress?.(entry.group, event);
+      }}
       {...(isLifted ? {} : { "aria-label": label, role: "button" })}
     >
       {inner}

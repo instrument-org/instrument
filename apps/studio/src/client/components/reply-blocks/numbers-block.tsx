@@ -83,6 +83,17 @@ export function NumbersBlock({
                 <dd className="mt-[0.125em] text-[1.5em] leading-tight font-medium tracking-tight tabular-nums">
                   {markdown.inline(figure.value)}
                 </dd>
+                {figure.share !== undefined && (
+                  <dd
+                    aria-hidden
+                    className="mt-[0.5em] h-[0.3125em] max-w-48 overflow-hidden rounded-full bg-foreground/8"
+                  >
+                    <div
+                      className="h-full rounded-full bg-foreground/60"
+                      style={{ width: `${figure.share * 100}%` }}
+                    />
+                  </dd>
+                )}
                 {figure.note && (
                   <dd className={cn(AROUND, "mt-[0.25em]")}>
                     {markdown.inline(figure.note)}

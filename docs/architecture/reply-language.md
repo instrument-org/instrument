@@ -16,7 +16,7 @@ Taught in the reply span of the system prompt ([system-prompt.ts](../../packages
 | `files` | Every file the agent made or changed | One path per line |
 | `message` | Words the person will send or paste, and any text the agent edits | Front matter, then the body |
 
-A color written in a code span in any CSS notation (`#2563EB`, `oklch(0.62 0.19 259)`) gets a swatch, in chat messages and Markdown files alike, with no block around it.
+A color written in a code span in any CSS notation (`#2563EB`, `oklch(0.62 0.19 259)`) gets a swatch, in chat messages and Markdown files alike, with no block around it. A code span that is a shortcut and nothing else (`Cmd+Shift+4`, `⇧⌘T`, `Esc`) is drawn as keys with the app's own `ShortcutKeys`, in this system's spelling, a Mac's ⌘ reading as Ctrl elsewhere ([parse-shortcut.ts](../../apps/studio/src/client/components/reply-blocks/parse-shortcut.ts)). A numbers figure written as part of a whole in the same currency or unit (`$4,200 of $10,000`, `412 GB of 1 TB`) gets a bar under it.
 
 Everything else is Markdown: tables, lists, math as `$…$` and `$$…$$`, a `mermaid` fence for a flow, a GitHub alert (`> [!WARNING]`) for a caveat that must not be missed, and a quote whose last line links to where its words came from.
 

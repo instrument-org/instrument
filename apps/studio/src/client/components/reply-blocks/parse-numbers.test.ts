@@ -2,6 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import { isWordsValue, parseNumbers } from "./parse-numbers";
 
+describe("parseNumbers shares", () => {
+  it.each([
+    ["Saved: $4,200 of $10,000 (by June)", 0.42],
+    ["Saved: $4,200 (of $10,000)", 0.42],
+    ["Storage: 412 GB of 1 TB", 0.412],
+    ["Steps today: 7,850 of 10,000", 0.785],
+    ["Raised: $12k of $10k", 1],
+    ["Saved: $4,200 of €10,000", undefined],
+    ["Storage: 412 GB of 2 hrs", undefined],
+    ["Monthly payment: $2,377 (principal and interest)", undefined],
+  ])("reads %s", (line, share) => {
+    expect(parseNumbers(line).figures[0]?.share).toBe(share);
+  });
+});
+
 describe("parseNumbers signs", () => {
   it.each([
     ["a hyphen", "Deductible: -$1,240", "−$1,240"],

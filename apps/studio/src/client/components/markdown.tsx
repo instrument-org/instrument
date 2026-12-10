@@ -141,6 +141,8 @@ import { normalizeReplyBlocks } from "./reply-blocks/normalize-reply-blocks";
 import { ColorPopover, ColorSwatch } from "./reply-blocks/color-swatch";
 import { NumbersBlock } from "./reply-blocks/numbers-block";
 import { PaletteBlock } from "./reply-blocks/palette-block";
+import { shortcutAccelerator } from "./reply-blocks/parse-shortcut";
+import { ShortcutKeys } from "./shortcut-keys";
 import { OptionsBlock } from "./reply-blocks/options-block";
 import { rehypeTableShape } from "./reply-blocks/rehype-table-shape";
 import { rehypeUnbrokenInline } from "./reply-blocks/rehype-unbroken-inline";
@@ -1432,12 +1434,17 @@ const chatFilePathFromImageSrc = (src: string | undefined) => {
 };
 
 /**
- * A code span, with a swatch in front of words written as a color the browser
- * reads (`#2563EB`, `oklch(0.62 0.19 259)`), which opens the color's card. A
- * fence never comes here: `MarkdownPre` draws it whole.
+ * A code span. Words written as a shortcut (`Cmd+Shift+4`) are drawn as keys
+ * in this system's spelling, and words written as a color the browser reads
+ * (`#2563EB`, `oklch(0.62 0.19 259)`) get a swatch in front, which opens the
+ * color's card. A fence never comes here: `MarkdownPre` draws it whole.
  */
 const MarkdownCode: Components["code"] = ({ children, node, ...props }) => {
   const css = node ? nodeText(node).trim() : "";
+  const shortcut = shortcutAccelerator(css);
+  if (shortcut) {
+    return <ShortcutKeys accelerator={shortcut} />;
+  }
   const color = readColor(css);
   if (!color) {
     return <code {...props}>{children}</code>;

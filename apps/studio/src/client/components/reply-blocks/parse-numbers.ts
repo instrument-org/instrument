@@ -9,6 +9,11 @@ export interface Figure {
   label: string;
   /** What is said of the figure, under it: "a month ($3,100 to $5,600)". */
   note?: string;
+  /**
+   * How much of a whole the figure is, 0 to 1, when it is written as one
+   * amount of another (`$4,200 of $10,000`, `412 GB of 1 TB`).
+   */
+  share?: number;
   value: string;
 }
 
@@ -82,6 +87,73 @@ function figureOf(value: string): Pick<Figure, "isWords" | "value"> & {
   return keepsUnit ? { value: withUnit } : { value: figure, tail };
 }
 
+const SCALE: Partial<Record<string, number>> = {
+  B: 1e9,
+  bn: 1e9,
+  k: 1e3,
+  K: 1e3,
+  M: 1e6,
+};
+
+// Units that measure one thing at different sizes, in that thing's
+// smallest: 412 GB of 1 TB is 412 of 1,000.
+const UNIT_SIZE: Partial<Record<string, [kind: string, size: number]>> = {
+  cm: ["length", 0.01],
+  GB: ["data", 1e3],
+  h: ["time", 60],
+  hr: ["time", 60],
+  hrs: ["time", 60],
+  km: ["length", 1000],
+  m: ["length", 1],
+  MB: ["data", 1],
+  min: ["time", 1],
+  mm: ["length", 0.001],
+  TB: ["data", 1e6],
+};
+
+const AMOUNT_PARTS =
+  /^[~≈]?(?<currency>[$€£¥₹]?)(?<number>\d[\d,]*(?:\.\d+)?)(?<scale>k|K|M|B|bn)?(?:\s?(?<unit>[A-Za-z]+))?$/u;
+
+/** An amount's size in its unit's smallest, and what it measures. */
+function amountOf(text: string) {
+  const groups = AMOUNT_PARTS.exec(text.trim())?.groups;
+  if (!groups?.number) {
+    return undefined;
+  }
+  const unit = groups.unit ?? "";
+  const [kind, size] = UNIT_SIZE[unit] ?? [unit, 1];
+  const value =
+    Number(groups.number.replaceAll(",", "")) *
+    (SCALE[groups.scale ?? ""] ?? 1) *
+    size;
+  return { currency: groups.currency ?? "", kind, value };
+}
+
+// `of $10,000` at the start of the words after a figure, or of its note.
+const OF_WHOLE = new RegExp(
+  String.raw`^of\s+(?<whole>${AMOUNT})(?=$|[\s,.;)])`,
+  "u",
+);
+
+/**
+ * How much of a whole a figure is, when the words after it name the whole
+ * in the same currency and unit (`of $10,000`); undefined otherwise.
+ */
+function shareOf(value: string, after: string | undefined) {
+  const whole =
+    after === undefined ? undefined : OF_WHOLE.exec(after)?.groups?.whole;
+  const part = whole === undefined ? undefined : amountOf(value);
+  const of = whole === undefined ? undefined : amountOf(whole);
+  if (!part || !of || of.value <= 0) {
+    return undefined;
+  }
+  const currencies = new Set([part.currency, of.currency].filter(Boolean));
+  if (currencies.size > 1 || part.kind !== of.kind) {
+    return undefined;
+  }
+  return Math.min(1, part.value / of.value);
+}
+
 /**
  * Reads a numbers block: one figure per line. A line that is not one is kept
  * in order, to be drawn as Markdown under the figures.
@@ -112,10 +184,12 @@ export function parseNumbers(body: string): {
     // The words after the figure lead its note, with what was in brackets
     // still in them: "a month ($3,100 to $5,600)".
     const note = tail && said ? `${tail} (${said})` : (tail ?? said);
+    const share = figure.isWords ? undefined : shareOf(figure.value, note);
     figures.push({
       label: groups.label.trim(),
       ...figure,
       ...(note ? { note } : {}),
+      ...(share === undefined ? {} : { share }),
     });
   }
   return { figures, rest };

@@ -8,6 +8,8 @@
 
 /** One skill an offer names. */
 export type OfferedSkill = {
+  /** What it is for, where the place it is offered from says. */
+  description?: string;
   name: string;
   /** The address a chat adds it from: its folder, its file, or the repository holding it. */
   source: string;
@@ -318,15 +320,18 @@ export function skillsShownIn(
 
 /**
  * The words a new chat starts with to add an offer's skills: one by name
- * and address, or several by where they are, for the chat to ask which.
+ * and address, several by name from where they are, or, where their names
+ * are not known, the place, for the chat to ask which.
  */
-export function addSkillsAsk(
-  offer: SkillOffer,
-  skills: readonly OfferedSkill[] | undefined,
-): string {
-  const [only] = skills ?? [];
-  if (only !== undefined && skills?.length === 1) {
+export function addSkillsAsk(offer: SkillOffer): string {
+  const skills = offer.skills ?? [];
+  const [only] = skills;
+  if (only !== undefined && skills.length === 1) {
     return `Add the "${only.name}" skill from ${only.source} to my skills.`;
+  }
+  if (skills.length > 1) {
+    const names = skills.map((skill) => `"${skill.name}"`).join(", ");
+    return `Add these skills from ${offer.source} to my skills: ${names}.`;
   }
   return `Add skills from ${offer.source} to my skills. Ask me which ones first.`;
 }

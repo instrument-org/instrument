@@ -79,19 +79,32 @@ describe("SkillOffer", () => {
     expect(screen.queryByRole("button", { name: "Add skill" })).toBeNull();
   });
 
-  it("counts a repository's skills the workspace doesn't have, and asks a chat to add them", async () => {
+  it("counts a repository's skills the workspace doesn't have, and asks a chat to add those", async () => {
     mocks.offer.mockResolvedValue({
       from: "acme/tools",
       skills: [skill("pdf"), skill("docx"), skill("xlsx")],
       source: SOURCE,
     });
     show("https://github.com/acme/tools");
-    expect(await screen.findByText("2 skills in acme/tools")).toBeTruthy();
+    expect(
+      await screen.findByText("2 skills you don’t have in acme/tools"),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add skills" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add all" }));
     expect(mocks.ask).toHaveBeenCalledWith(
-      "Add skills from https://github.com/acme/tools to my skills. Ask me which ones first.",
+      'Add these skills from https://github.com/acme/tools to my skills: "pdf", "xlsx".',
       { from: "tab-1" },
     );
+  });
+
+  it("counts a repository's skills as they are when the workspace has none of them", async () => {
+    mocks.offer.mockResolvedValue({
+      from: "acme/tools",
+      skills: [skill("pdf"), skill("xlsx")],
+      source: SOURCE,
+    });
+    show("https://github.com/acme/tools");
+    expect(await screen.findByText("2 skills in acme/tools")).toBeTruthy();
   });
 
   it("offers a repository an install command names, without its skills", async () => {

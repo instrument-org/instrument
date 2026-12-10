@@ -126,6 +126,7 @@ describe("siteSkillsAt", () => {
       from: "docs.example",
       skills: [
         {
+          description: "Take payments.",
           name: "payments",
           source:
             "https://docs.example/.well-known/agent-skills/payments/SKILL.md",

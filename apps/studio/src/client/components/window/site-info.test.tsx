@@ -448,7 +448,11 @@ describe("a site that publishes skills", () => {
     mocks.siteSkills.mockResolvedValue({
       from: "docs.example",
       skills: [
-        { name: "payments", source: "https://docs.example/payments/SKILL.md" },
+        {
+          description: "Takes payments",
+          name: "payments",
+          source: "https://docs.example/payments/SKILL.md",
+        },
         { name: "refunds", source: "https://docs.example/refunds/SKILL.md" },
         { name: "docx", source: "https://docs.example/docx/SKILL.md" },
       ],
@@ -456,7 +460,7 @@ describe("a site that publishes skills", () => {
     });
   });
 
-  it("shows its count beside the address, and adds them from its card", async () => {
+  it("shows its count beside the address, and lists them in its card to add one", async () => {
     renderWithProviders(<SiteInfo url="https://docs.example/guide" />);
     // The skill the workspace already has is left out of the count.
     fireEvent.click(await screen.findByRole("button", { name: "2 skills" }));
@@ -464,8 +468,13 @@ describe("a site that publishes skills", () => {
     fireEvent.click(
       within(card).getByRole("button", { name: /2 skills from this site/ }),
     );
+    expect(within(card).getByText("Takes payments")).toBeTruthy();
+    expect(within(card).queryByText("docx")).toBeNull();
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Add “refunds”" }),
+    );
     expect(mocks.ask).toHaveBeenCalledWith(
-      "Add skills from https://docs.example/.well-known/agent-skills/index.json to my skills. Ask me which ones first.",
+      'Add the "refunds" skill from https://docs.example/refunds/SKILL.md to my skills.',
       { from: undefined },
     );
   });

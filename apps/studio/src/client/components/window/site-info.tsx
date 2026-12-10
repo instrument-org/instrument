@@ -64,7 +64,7 @@ import { addOfferLine, useAddOnSite } from "./connect-banner";
 import { SiteSettings, usePageCaptures } from "./page-capture-mark";
 import { useSiteSignIn } from "./site-sign-in";
 import { useAppTest } from "./use-app-test";
-import { useAddSkills, useOfferToShow } from "./skill-offer";
+import { SkillList, useAddSkills, useOfferToShow } from "./skill-offer";
 import { useOwnApps } from "./use-own-apps";
 import { signInsDueAtom } from "./use-connect-from-directory";
 import { useShowAppPage } from "./use-show-app-page";
@@ -72,7 +72,7 @@ import { Added, Connected, WebsiteAndPlan } from "./website-and-plan";
 
 type Service = NonNullable<RPCOutput["apps"]["serviceAt"]>;
 type OwnApp = ReturnType<typeof useOwnApps>[number];
-type Page = "certificate" | "connection" | "main";
+type Page = "certificate" | "connection" | "main" | "skills";
 
 /**
  * The control at the start of a page's address field and the card it opens
@@ -290,8 +290,7 @@ export function SiteInfo({
                       Icon={CubeIcon}
                       label={skillsLine(skillCount)}
                       onClick={() => {
-                        open(false);
-                        addSkills(siteSkills);
+                        go("skills");
                       }}
                     />
                   )}
@@ -322,6 +321,19 @@ export function SiteInfo({
                 />
               </div>
               <CaptureRows origin={parsed.origin} />
+            </>
+          ) : page === "skills" ? (
+            <>
+              <SubpageHead onBack={back} title={skillsLine(skillCount)} />
+              {siteSkills != null && addSkills !== undefined && (
+                <SkillList
+                  offer={siteSkills}
+                  onAdd={(chosen) => {
+                    open(false);
+                    addSkills(chosen);
+                  }}
+                />
+              )}
             </>
           ) : page === "connection" ? (
             <>

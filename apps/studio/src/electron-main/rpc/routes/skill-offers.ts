@@ -9,7 +9,13 @@ import { type SkillOffer } from "@/shared/skill-sources";
 const SkillOfferSchema = z.object({
   from: z.string(),
   skills: z
-    .array(z.object({ name: z.string(), source: z.string() }))
+    .array(
+      z.object({
+        description: z.string().optional(),
+        name: z.string(),
+        source: z.string(),
+      }),
+    )
     .optional(),
   source: z.string(),
 }) satisfies z.ZodType<SkillOffer>;

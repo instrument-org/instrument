@@ -101,17 +101,26 @@ describe("offerOnPage", () => {
 
 describe("addSkillsAsk", () => {
   const offer = { from: "a/b", source: "https://github.com/a/b" };
+  const skill = (name: string) => ({
+    name,
+    source: `https://github.com/a/b/tree/main/${name}`,
+  });
   it("asks for one skill by name and address", () => {
     expect(
-      addSkillsAsk(offer, [
-        { name: "pdf", source: "https://github.com/a/b/tree/main/pdf" },
-      ]),
+      addSkillsAsk({ ...offer, skills: [skill("pdf")] }),
     ).toMatchInlineSnapshot(
       `"Add the "pdf" skill from https://github.com/a/b/tree/main/pdf to my skills."`,
     );
   });
-  it("asks for several by where they are, for the chat to ask which", () => {
-    expect(addSkillsAsk(offer, undefined)).toMatchInlineSnapshot(
+  it("asks for several known skills by name", () => {
+    expect(
+      addSkillsAsk({ ...offer, skills: [skill("pdf"), skill("docx")] }),
+    ).toMatchInlineSnapshot(
+      `"Add these skills from https://github.com/a/b to my skills: "pdf", "docx"."`,
+    );
+  });
+  it("asks for skills by where they are when their names are not known, for the chat to ask which", () => {
+    expect(addSkillsAsk(offer)).toMatchInlineSnapshot(
       `"Add skills from https://github.com/a/b to my skills. Ask me which ones first."`,
     );
   });

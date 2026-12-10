@@ -176,7 +176,13 @@ async function anySkillOfferAt(
 
 const IndexSchema = z.object({
   skills: z
-    .array(z.object({ name: z.string().min(1), url: z.string().optional() }))
+    .array(
+      z.object({
+        description: z.string().optional(),
+        name: z.string().min(1),
+        url: z.string().optional(),
+      }),
+    )
     .min(1),
 });
 
@@ -223,7 +229,15 @@ export async function siteSkillsAt(
           );
           return source === null || source.protocol !== "https:"
             ? []
-            : [{ name: entry.name, source: source.href }];
+            : [
+                {
+                  ...(entry.description === undefined
+                    ? {}
+                    : { description: entry.description }),
+                  name: entry.name,
+                  source: source.href,
+                },
+              ];
         });
       if (skills.length > 0) {
         return {

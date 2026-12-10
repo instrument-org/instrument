@@ -43,7 +43,7 @@ Each entry is the plan's title and the opening of its status.
 - [Chats delete by a mark](chats-delete-by-a-mark.md): open
 - [The user chooses where Instrument keeps files](choose-where-instrument-keeps-files.md): The step is built, as setup's first step (`9246172a7`, with the Welcome page before it from `b92123c54`).
 - [Context compaction](context-compaction.md): Phases 0 through 2 built, plus the reactive trigger from phase 4.
-- [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Two passes landed;
+- [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Three passes landed;
 - [Dependency work behind the PR queue](dependency-work-behind-the-pr-queue.md): Items 1 and 2 done, 3 to 5 partly.
 - [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner landed (`studio-drive.mjs run` over `.agents/skills/studio-chrome-devtools/scripts/studio-app.mjs`), with saved recipes beside it (`sweep-...
 - [Files searches everything under the folder you're in](files-folder-search.md): Built: flat results, Folder column, name and kind matching in the main process, a spinner and a count, folders left out named when nothing is found.

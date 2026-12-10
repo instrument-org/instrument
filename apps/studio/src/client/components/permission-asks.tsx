@@ -1001,7 +1001,7 @@ function PageWaitCard({
       {/* Narrow, the reason runs under the icon rather than beside it, so
           the words get the card's whole width. */}
       <button
-        className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 text-left outline-none"
+        className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 rounded-lg text-left"
         data-page-wait={ask.target}
         onClick={showPage}
         type="button"
@@ -1445,7 +1445,7 @@ function AdminAnswerNote({
     <div className="min-w-0">
       <button
         aria-expanded={open}
-        className={cn(NOTE_ROW, "w-full text-left outline-none")}
+        className={cn(NOTE_ROW, "w-full rounded-md text-left")}
         data-admin-note={data.ask}
         onClick={() => {
           setOpen((was) => !was);

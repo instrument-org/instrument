@@ -288,7 +288,7 @@ function EarlierInTheChat({
     <>
       <MessageScrollerItem>
         <button
-          className="flex w-full items-center gap-3 text-xs text-muted-foreground outline-none hover:text-foreground"
+          className="flex w-full items-center gap-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
           onClick={() => {
             setIsOpen((open) => !open);
           }}

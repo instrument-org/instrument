@@ -129,7 +129,7 @@ export function FileSystemSearchField({
           )}
           <button
             aria-label={`Remove ${kind}`}
-            className="flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground"
+            className="flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
             onClick={() => onKindsChange(kinds.filter((each) => each !== kind))}
             // The field keeps the keyboard, so it stays open.
             onMouseDown={(event) => event.preventDefault()}

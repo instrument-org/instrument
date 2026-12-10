@@ -101,7 +101,7 @@ function TaskRow({
   return (
     <li className={ROW}>
       <button
-        className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left"
         onClick={() => {
           surface?.onOpenTask(item.id);
           onOpenTask();
@@ -146,7 +146,7 @@ function CommandRow({
       <div className={ROW}>
         <button
           aria-expanded={isOpen}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left"
           onClick={() => {
             setIsOpen((open) => !open);
           }}

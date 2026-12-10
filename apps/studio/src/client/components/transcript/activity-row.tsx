@@ -117,7 +117,7 @@ export function RowLine({
       <button
         aria-expanded={onClick ? (isOpen ?? false) : undefined}
         className={cn(
-          "group/row flex h-7 max-w-full min-w-0 items-center gap-2 rounded-lg text-left text-sm outline-none",
+          "group/row flex h-7 max-w-full min-w-0 items-center gap-2 rounded-lg text-left text-sm",
           onClick ? "cursor-default" : "pointer-events-none",
         )}
         onClick={onClick}

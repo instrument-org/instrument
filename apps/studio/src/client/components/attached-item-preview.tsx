@@ -86,7 +86,7 @@ export function AttachedItemPreview({
     <button
       {...dragProps}
       aria-pressed={onClick ? isSelected : undefined}
-      className="flex h-full min-w-0 cursor-default items-center gap-1.5 outline-none"
+      className="flex h-full min-w-0 cursor-default items-center gap-1.5 rounded-md"
       onClick={onClick}
       type="button"
     >

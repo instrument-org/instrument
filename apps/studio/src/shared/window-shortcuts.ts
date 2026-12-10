@@ -102,10 +102,10 @@ export const WINDOW_SHORTCUTS = {
     label: "Choose Model",
   },
   // Starts and stops dictation in the composer the keyboard is in, or the
-  // one last typed in on that side. Option and Space on a Mac; elsewhere
-  // Alt and Space opens the window's own menu, so Control and Shift join it.
+  // one last typed in on that side. Control, Shift and D on a Mac, as
+  // ChatGPT has it; elsewhere that is Bookmark All Tabs, so Ctrl+Shift+Space.
   dictate: {
-    accelerator: { darwin: "Alt+Space", default: "Ctrl+Shift+Space" },
+    accelerator: { darwin: "Control+Shift+D", default: "Ctrl+Shift+Space" },
     inPage: "page",
     label: "Dictate",
   },

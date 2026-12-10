@@ -145,7 +145,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 - Choose Model: ⇧⌘M / Ctrl+Shift+M
 - Close Window: ⌃⇧⌘W / Alt+F4
 - Command Menu: ⌘K / Ctrl+K
-- Dictate: ⌥Space / Ctrl+Shift+Space
+- Dictate: ⌃⇧D / Ctrl+Shift+Space
 - Find: ⌘F / Ctrl+F
 - Find Next: ⌘G / Ctrl+G
 - Find Previous: ⇧⌘G / Ctrl+Shift+G

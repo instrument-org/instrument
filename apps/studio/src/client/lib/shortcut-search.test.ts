@@ -43,7 +43,7 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
         "General: Choose Model  ⇧⌘M",
         "General: Close Window  ⌃⇧⌘W",
         "General: Command Menu  ⌘K",
-        "General: Dictate  ⌥Space",
+        "General: Dictate  ⌃⇧D",
         "General: Find  ⌘F",
         "General: Find Next  ⌘G",
         "General: Find Previous  ⇧⌘G",

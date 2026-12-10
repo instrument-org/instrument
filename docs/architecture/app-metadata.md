@@ -7,7 +7,7 @@ The strings the operating system shows about Instrument outside its own window: 
 | Field | Where it is set | Value |
 | --- | --- | --- |
 | `productName` | `APP_PRODUCT_NAME` in `packages/shared/src/constants.ts`, through `productName` and `extraMetadata.productName` in `apps/studio/electron-builder.ts` | `Instrument`, or `Instrument Preview (<name>)` for a preview build |
-| `description` | `apps/studio/package.json` | `Private AI workspace on your computer`. Follows the subhead on the website's home page |
+| `description` | `apps/studio/package.json` | `AI workspace for everyday work`. Follows the headline on the website's home page; the winget manifest's `ShortDescription` repeats it |
 | `author.name` | `apps/studio/package.json` | `Instrument`, the product name people know, rather than the legal entity, which can change without the app's metadata changing with it |
 | `author.email` | `apps/studio/package.json` | `oss@tryinstrument.com` |
 | `copyright` | not set; electron-builder writes `Copyright © <build year> <author.name>` | `Copyright © <year> Instrument` |

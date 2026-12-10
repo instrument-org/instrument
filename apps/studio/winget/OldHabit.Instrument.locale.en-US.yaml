@@ -12,10 +12,10 @@ PackageName: Instrument
 PackageUrl: https://instrument.work
 License: Apache-2.0
 LicenseUrl: https://github.com/instrument-org/instrument/blob/v$VERSION/LICENSE
-ShortDescription: Private AI workspace on your computer
+ShortDescription: AI workspace for everyday work
 # No other company's product names here: winget's validation flags them as
 # a targeted brand (Policy-Test-1.2), which a moderator then has to clear.
-Description: Instrument is an AI workspace that runs privately on your computer. It has a built-in browser, works with your local files, and runs its own tools to complete multi-step tasks.
+Description: Instrument is an AI workspace for everyday work. It works in hundreds of apps, has a built-in browser, and stores every chat and memory as plain text files on your computer.
 Moniker: instrument
 Tags:
   - ai

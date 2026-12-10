@@ -1,7 +1,7 @@
 {
   "name": "@instrument-org/studio",
   "version": "3.0.9",
-  "description": "Private AI workspace on your computer",
+  "description": "AI workspace for everyday work",
   "repository": {
     "type": "git",
     "url": "https://github.com/instrument-org/instrument"

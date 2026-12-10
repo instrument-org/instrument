@@ -555,6 +555,7 @@ async function watch(
     }
     await sleep(settle ? POLL_MS / 2 : POLL_MS);
   }
+  return undefined;
 }
 
 function readFlag(args: string[], flag: string) {

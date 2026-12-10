@@ -3,17 +3,11 @@ import {
   newChatHref,
 } from "@/client/components/window/window-href";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
-import { type WindowTab } from "@/client/atoms/window";
-import {
-  type Draft,
-  holdsSomething,
-  isLeftEmpty,
-  isOnItsWay,
-} from "@/shared/drafts";
-import { atom, type Getter } from "jotai";
+import { type Draft, isLeftEmpty, isOnItsWay } from "@/shared/drafts";
+import { atom } from "jotai";
 import { ulid } from "ulid";
 
-import { cancelWords, flushWords, hasWaitingWords } from "./settle-words";
+import { cancelWords, flushWords } from "./settle-words";
 import { applyDraftOpsAtom, draftsAtom } from "./store";
 
 /**
@@ -45,25 +39,6 @@ export const newChatBoxesAtom = atom<Partial<Record<string, NewChatBox>>>({});
 /** Where a tab's new chat keeps the words it has waiting to be written, among the composers'. */
 export function newChatWordsKey(tabId: string): string {
   return `new-chat:${tabId}`;
-}
-
-/**
- * Whether a tab is a new chat written in: words still settling in its box,
- * or a draft, named by its address or made by its box, that holds
- * something. A draft emptied while its tab is open is kept, and its address
- * still names it, so the address alone does not say.
- */
-export function isNewChatWritten(get: Getter, tab: WindowTab): boolean {
-  const screen = tab.kind === "screen" ? matchScreen(tab.href) : undefined;
-  if (screen?.kind !== "inbox") {
-    return false;
-  }
-  if (hasWaitingWords(newChatWordsKey(tab.id))) {
-    return true;
-  }
-  const id = screen.draft ?? get(newChatBoxesAtom)[tab.id]?.draftId;
-  const draft = get(draftsAtom).find((each) => each.id === id);
-  return draft !== undefined && holdsSomething(draft);
 }
 
 /**

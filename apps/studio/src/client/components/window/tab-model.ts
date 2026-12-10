@@ -825,6 +825,16 @@ export function isNewChatTab(tab: WindowTab): boolean {
   return tab.kind === "screen" && matchScreen(tab.href).kind === "inbox";
 }
 
+/**
+ * Whether a tab is a new chat written in: its address names a draft, which
+ * it does only while the draft holds something (`NewChatView`). Like a
+ * chat's tab, it stays where it is, and what is opened from it goes across
+ * from it, so what was written stays in view.
+ */
+export function isWrittenNewTab(tab: WindowTab): boolean {
+  return draftOfTab(tab) !== undefined;
+}
+
 /** The project whose page a tab is, by its address; none for a new tab, whatever project its box picked. */
 export function projectPageOf(tab: WindowTab): string | undefined {
   if (tab.kind !== "screen") {

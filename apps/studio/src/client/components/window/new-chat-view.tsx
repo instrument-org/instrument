@@ -111,7 +111,10 @@ import { glintingNewChatTabsAtom, useWindowTabs } from "./window-tabs";
  * attached. Its title and menu are the chat's tab's.
  *
  * Its draft is its tab's, kept however empty it gets while the tab is open;
- * closing the tab, or its group, throws away one emptied of everything.
+ * closing the tab, or its group, throws away one emptied of everything. The
+ * tab's address names the draft only while it holds something, so a tab
+ * emptied of what was written in it is a blank new tab to every rule that
+ * reads the address (`isHomeTab`).
  */
 export function NewChatView({
   draftId,
@@ -177,6 +180,8 @@ export function NewChatView({
     [store, tabId],
   );
 
+  /** The draft the address stopped naming as it was emptied, which the box goes on writing into. */
+  const unnamed = useRef<null | string>(null);
   // The address says which draft is written here: one arriving there (from
   // a window expanded, from Drafts, from back) is taken up, its words and
   // what was attached to it put in the box, and an address naming none
@@ -191,7 +196,8 @@ export function NewChatView({
       (entry) => entry.id === draftId && !isOnItsWay(entry),
     );
     const next = named?.id ?? null;
-    if (next === (store.get(newChatBoxesAtom)[tabId]?.draftId ?? null)) {
+    const bound = store.get(newChatBoxesAtom)[tabId]?.draftId ?? null;
+    if (next === bound || (next === null && bound === unnamed.current)) {
       return;
     }
     bindBox({ draftId: next, tabId });
@@ -206,6 +212,31 @@ export function NewChatView({
   useLayoutEffect(() => {
     followAddress();
   }, [draftId, draftsLoaded, tabId]);
+  // The address names the box's draft while it holds something and drops
+  // it once emptied, the box writing into it still (`unnamed`, which
+  // `followAddress` keeps), so what next goes in lands in the same draft
+  // and names it again. Read from the store, as `followAddress` may have
+  // just moved the box; a draft on its way is the send's to move.
+  const nameWhileHeld = useEffectEvent(() => {
+    const bound = store.get(newChatBoxesAtom)[tabId]?.draftId ?? null;
+    const held = store.get(draftsAtom).find((entry) => entry.id === bound);
+    if (held === undefined || isOnItsWay(held)) {
+      return;
+    }
+    const holds = holdsSomething(held);
+    const unnames = !holds && draftId === held.id;
+    const names = holds && draftId === undefined && unnamed.current === held.id;
+    if (!unnames && !names) {
+      return;
+    }
+    unnamed.current = unnames ? held.id : null;
+    getGroupTabRouter(tabId)?.history.replace(
+      newChatHref(unnames ? undefined : held.id, { project: projectPage }),
+    );
+  });
+  useEffect(() => {
+    nameWhileHeld();
+  }, [draft, draftId]);
   // What the box held besides its words (a picture's own preview among it)
   // is kept with the draft as the box lets go of it, so this screen shows it
   // again as it was. A draft sent from here keeps nothing of the box, which

@@ -1,13 +1,23 @@
 import { type FileGroup } from "@/shared/tab-groups-file";
 import { showProjectInFiles } from "@/client/lib/show-in-files";
-import { isNewChatWritten } from "@/client/drafts/new-chat-box";
+import {
+  newChatBoxesAtom,
+  newChatWordsKey,
+} from "@/client/drafts/new-chat-box";
+import { hasWaitingWords } from "@/client/drafts/settle-words";
+import { type Draft, holdsSomething } from "@/shared/drafts";
 import { type AppPlace } from "@/client/atoms/window";
 import { focusChatComposer } from "@/client/lib/keyboard-home";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { useStore } from "jotai";
 import { type ComponentProps } from "react";
 import { type useAppTabs, type placeOfHref } from "./app-tabs";
-import { chatOfTab, blankProjectPageGroup, isNewChatTab } from "./tab-model";
+import {
+  chatOfTab,
+  draftOfTab,
+  blankProjectPageGroup,
+  isNewChatTab,
+} from "./tab-model";
 import { type WindowShell as Shell } from "./shell-context";
 import { GroupSidebar } from "./group-sidebar";
 import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
@@ -29,6 +39,7 @@ export function useShellWays({
   askToCloseSide,
   askToCloseTab,
   discardDraft,
+  drafts,
   groups,
   place,
   reopenClosed,
@@ -47,6 +58,7 @@ export function useShellWays({
   askToCloseSide: Closes["askToCloseSide"];
   askToCloseTab: Closes["askToCloseTab"];
   discardDraft: Shell["discardDraft"];
+  drafts: Draft[];
   groups: ReturnType<typeof useTabGroupActions>;
   place: ReturnType<typeof placeOfHref>;
   reopenClosed: Reopens["reopenClosed"];
@@ -193,10 +205,18 @@ export function useShellWays({
     // page opens as a new group in the project's well. A project page among
     // a group's chats, as a new tab there opens, is that group's work.
     openProject: (projectId) => {
+      const boxes = store.get(newChatBoxesAtom);
       const open = blankProjectPageGroup(
         store.get(windowTabsAtom),
         projectId,
-        (tab) => isNewChatWritten(store.get, tab),
+        (tab) => {
+          if (hasWaitingWords(newChatWordsKey(tab.id))) {
+            return true;
+          }
+          const id = draftOfTab(tab) ?? boxes[tab.id]?.draftId;
+          const draft = drafts.find((each) => each.id === id);
+          return draft !== undefined && holdsSomething(draft);
+        },
       );
       if (open === undefined) {
         groups.openNew(projectId);

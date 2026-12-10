@@ -16,7 +16,6 @@ import { openSettings } from "@/client/atoms/settings-modal";
 import { SCREENS } from "@/shared/instrument-screens";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
 import { type WindowTab } from "@/client/atoms/window";
-import { isNewChatWritten } from "@/client/drafts/new-chat-box";
 import { openShortcutGuide } from "@/client/atoms/shortcut-guide-modal";
 import { APPS_HREF, CHATS_HREF } from "@/client/atoms/window";
 import { openAddressBy } from "@/client/bookmarks/open-address";
@@ -152,7 +151,7 @@ import { SunIcon } from "@phosphor-icons/react/Sun";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useAtom, useAtomValue, useStore } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -343,7 +342,6 @@ export function useCommandMenuRows({
   words: string;
 } {
   const words = useDeferredValue(typed);
-  const store = useStore();
   const shell = useShell();
   const { setTheme, theme } = useTheme();
   const developerMode = useDeveloperMode();
@@ -1430,12 +1428,7 @@ export function useCommandMenuRows({
         }
         openScreen(
           `${CHATS_HREF}/${chat.id}`,
-          place === "here" &&
-            chatPickMakesGroup(frontTab, (tab) =>
-              isNewChatWritten(store.get, tab),
-            )
-            ? "newGroup"
-            : place,
+          place === "here" && chatPickMakesGroup(frontTab) ? "newGroup" : place,
         );
       },
       type: "item",

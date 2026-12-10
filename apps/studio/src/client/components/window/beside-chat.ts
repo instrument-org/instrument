@@ -11,6 +11,7 @@ import {
   groupLayoutOf,
   isChatTab,
   isHomeTab,
+  isWrittenNewTab,
   openInGroup,
   raiseTab,
   replaceTab,
@@ -112,24 +113,25 @@ export function clickOpensOfTarget(target: OpenTarget): ClickOpens {
  * belongs to the tab up on the side with the keyboard, so a pick in it is a
  * plain click there. Undefined for a pick that opens in that tab's place,
  * and for a chat, whose row brings up where the chat is open instead,
- * unless the tab is a new chat written in (`isWritten`, `isNewChatWritten`).
+ * unless the tab is a new chat written in (`isWrittenNewTab`).
  */
 export function panelPickBeside(
   layout: GroupLayout,
   href: string | undefined,
-  isWritten: (tab: WindowTab) => boolean,
 ): string | undefined {
   const side = layout.sides[layout.focused];
   const tab = side?.tabs.find((entry) => entry.id === side.up);
   if (
     tab === undefined ||
-    (href !== undefined && matchScreen(href).kind === "chat" && !isWritten(tab))
+    (href !== undefined &&
+      matchScreen(href).kind === "chat" &&
+      !isWrittenNewTab(tab))
   ) {
     return undefined;
   }
   return isAcross(
     clickPlaceOf(
-      pageTypeOf(tab, isWritten),
+      pageTypeOf(tab),
       href === undefined ? "web" : clickOpensOf(href),
     ),
   )
@@ -140,15 +142,11 @@ export function panelPickBeside(
 /**
  * Whether a pick (`OpenFrom` `pick`) over a tab goes across from it rather
  * than in its place: over a chat's tab, anything but a chat, so the chat
- * stays on screen; over a new chat written in (`isWritten`), anything,
+ * stays on screen; over a new chat written in (`isWrittenNewTab`), anything,
  * so what was written stays in view.
  */
-export function pickGoesAcross(
-  tab: WindowTab,
-  opens: ClickOpens,
-  isWritten: (tab: WindowTab) => boolean,
-): boolean {
-  return isWritten(tab) || (isChatTab(tab) && opens !== "chat");
+export function pickGoesAcross(tab: WindowTab, opens: ClickOpens): boolean {
+  return isWrittenNewTab(tab) || (isChatTab(tab) && opens !== "chat");
 }
 
 /**
@@ -157,31 +155,25 @@ export function pickGoesAcross(
  * stays where it was: over anything but a new tab. A blank new tab gives
  * its place, and a new chat written in keeps it across (`pickGoesAcross`).
  */
-export function chatPickMakesGroup(
-  tab: undefined | WindowTab,
-  isWritten: (tab: WindowTab) => boolean,
-): boolean {
-  return (
-    tab !== undefined &&
-    !isHomeTab(tab) &&
-    !pickGoesAcross(tab, "chat", isWritten)
-  );
+export function chatPickMakesGroup(tab: undefined | WindowTab): boolean {
+  return tab !== undefined && !isHomeTab(tab) && !pickGoesAcross(tab, "chat");
 }
 
 /**
  * What a tab shows (`PageType`). A task's tab is read as a chat's: it stays
  * on its task, and what it opens goes across from it. So is a new chat
- * written in (`isWritten`), so what was written stays in view.
+ * written in (`isWrittenNewTab`), so what was written stays in view.
  */
-export function pageTypeOf(
-  tab: WindowTab,
-  isWritten: (tab: WindowTab) => boolean,
-): PageType {
+export function pageTypeOf(tab: WindowTab): PageType {
   if (tab.kind === "page") {
     return hostPathOfFileUrl(tab.url) === undefined ? "website" : "file";
   }
   const screen = matchScreen(tab.href);
-  if (screen.kind === "chat" || screen.kind === "task" || isWritten(tab)) {
+  if (
+    screen.kind === "chat" ||
+    screen.kind === "task" ||
+    isWrittenNewTab(tab)
+  ) {
     return "chat";
   }
   const computer = computerTabOf(tab.href);
@@ -328,8 +320,7 @@ function personPlacementOf(
   opening: WindowTab,
 ): BesidePlacement {
   const asking = layout.sides[1]?.tabs.find((tab) => tab.id === chatTab);
-  // Whether a new chat is written in decides only whether it reads as a chat.
-  if (asking !== undefined && pageTypeOf(asking, () => false) === "folder") {
+  if (asking !== undefined && pageTypeOf(asking) === "folder") {
     const same =
       gesture === "click"
         ? layout.sides[1]?.tabs.find((tab) => tabsShowSame(tab, opening))

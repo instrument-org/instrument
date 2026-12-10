@@ -59,6 +59,7 @@ import { memoryModelNote } from "../../model-text/notes/memory-model-text";
 import { setupNewsModelNote } from "../../model-text/notes/setup-news-model-text";
 import { adminAskOpenModelNote } from "../../model-text/notes/admin-command-model-text";
 import { messageGapModelNote } from "../../model-text/notes/message-gap-model-text";
+import { checklistTicksModelNote } from "../../model-text/notes/checklist-ticks-model-text";
 import { neutralizeTags } from "../../model-text/notes/system-note";
 import {
   modelAnsweredModelNote,
@@ -978,6 +979,7 @@ const USER_TURN_NOTES = [
   noted("setupNews", ({ data }) => setupNewsModelNote(data)),
   noted("modelChange", ({ data }) => modelChangeModelNote(data)),
   noted("modelAnswered", ({ data }) => modelAnsweredModelNote(data)),
+  noted("checklistTicks", ({ data }) => checklistTicksModelNote(data)),
   noted("branchedFrom", ({ data }, { shellPath }) =>
     branchedFromModelNote(data, shellPath),
   ),

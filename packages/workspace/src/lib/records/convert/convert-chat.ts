@@ -377,6 +377,7 @@ const RESTATES = {
   set: true,
   sites: true,
   stop: true,
+  tick: false,
 } satisfies Record<LogRecord["t"] | SettingRecord["t"], boolean>;
 
 /**

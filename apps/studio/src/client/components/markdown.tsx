@@ -133,6 +133,7 @@ import { MarkdownTable } from "./markdown-table";
 import { MiddleClickOpens } from "./middle-click-opens";
 import { PictureCard, PictureRows } from "./picture-card";
 import { MarkdownChatContext } from "./markdown-chat-context";
+import { ChecklistBox, ChecklistItem } from "./reply-blocks/checklist-item";
 import { MermaidDiagram } from "./mermaid-diagram";
 import { MessageFence } from "./message-card";
 import { ChartBlock } from "./reply-blocks/chart-block";
@@ -1879,6 +1880,8 @@ export const Markdown = memo(
             />
           );
         },
+        input: ChecklistBox,
+        li: ChecklistItem,
         ol: markdownOrderedList,
         p: documentUrl ? markdownParagraph : messageParagraph,
         pre: MarkdownPre,

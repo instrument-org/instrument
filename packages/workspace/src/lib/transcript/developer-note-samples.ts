@@ -92,6 +92,9 @@ export const DATA_PART_SAMPLES = {
   },
   messageGap: { minutes: 90 },
   modelAnswered: { modelId: "maker/model" },
+  checklistTicks: {
+    items: [{ checked: true, item: "Book the venue", part: "prt_sample" }],
+  },
   modelChange: { from: { modelId: "a" }, to: { modelId: "b" } },
   outputLimit: { continuations: 2 },
   pageTakeover: {

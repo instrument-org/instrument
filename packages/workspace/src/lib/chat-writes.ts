@@ -2,6 +2,7 @@ import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { type Stopper } from "../schemas/stop-notice";
 
 import { type ChatId } from "../schemas/chat-id";
+import { type ChecklistTick } from "../schemas/checklist-tick";
 import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -148,6 +149,17 @@ export namespace ChatWrites {
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
       wrote(writing.sites(chatId, sessionId, visited), undefined),
+    );
+  }
+
+  /** The person ticking or unticking an item of a task list in a reply. */
+  export function tick(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    ticked: ChecklistTick,
+  ): ResultAsync<void, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.tick(chatId, sessionId, ticked), undefined),
     );
   }
 

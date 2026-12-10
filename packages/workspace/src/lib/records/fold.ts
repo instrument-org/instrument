@@ -3,6 +3,7 @@ import { type Stopper } from "../../schemas/stop-notice";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type AskAnswer, type AskRecord } from "../../schemas/ask";
+import { type FoldedTick, tickKey } from "../../schemas/checklist-tick";
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -106,6 +107,8 @@ export interface FoldedSession {
   asks?: AskRecord[];
   /** Every `answer` record to an ask, from every device, in log order. */
   answers?: AskAnswer[];
+  /** Each task list item ticked or unticked in a reply, its newest `tick` standing. */
+  ticks?: FoldedTick[];
   /** The title the session was started with: a task's name, a chat's opening words. */
   startedAs?: string;
   /** When the session's newest record was written. */
@@ -154,6 +157,7 @@ interface SessionState {
   stopped?: Newest<NonNullable<FoldedSession["stopped"]>>;
   asks: Map<string, Newest<AskRecord>>;
   answers: Newest<AskAnswer>[];
+  ticks: Map<string, Newest<FoldedTick>>;
   updatedAt: number;
 }
 
@@ -440,6 +444,16 @@ export class ChatFold {
           },
         });
         break;
+      case "tick": {
+        const { at, checked, item, part, written } = record;
+        keepNewest(
+          session.ticks,
+          tickKey(record),
+          { at, checked, item, part, written },
+          place,
+        );
+        break;
+      }
     }
   }
 
@@ -506,6 +520,7 @@ export class ChatFold {
       retracted: new Set(),
       rollovers: new Map(),
       seqs: new Map(),
+      ticks: new Map(),
       updatedAt: 0,
     };
     this.#sessions.set(id, session);
@@ -696,6 +711,11 @@ function folded(
     }),
     ...(session.answers.length > 0 && {
       answers: session.answers
+        .toSorted((a, b) => compare(a.place, b.place))
+        .map(({ value }) => value),
+    }),
+    ...(session.ticks.size > 0 && {
+      ticks: [...session.ticks.values()]
         .toSorted((a, b) => compare(a.place, b.place))
         .map(({ value }) => value),
     }),

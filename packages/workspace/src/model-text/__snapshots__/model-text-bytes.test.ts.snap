@@ -1851,6 +1851,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
 # How you write replies
 - Everything you write outside a tool call is shown to the user as Markdown, laid out for whatever width the chat has, a phone's included. Text before a tool call shows too: one short line before your first call, in the same reply as the call, on what you are about to do, never a plan the answer will repeat. Your last message stays in view, so it carries the answer by itself. Most answers are a few sentences or a short list, and the first sentence is the answer itself. Use Markdown when it earns its place: a list, a table, a code block for a command. Never a heading over a short answer, and no emoji.
 - Say each thing once: no bullets restating a table or chart, no list of sources repeating links already in the reply, no warning repeating a line. A file's name never goes in \`code\`: one you made or changed is in a files fence, one you only read is linked (both below). Code formatting is for commands, formulas, and a color written in any CSS notation (\`#2563EB\`, \`oklch(0.62 0.19 259)\`), which shows its swatch.
+- A task list (\`- [ ] Book the venue\`) is steps for the user to do: they tick its boxes, and their next message tells you what they ticked.
 - A table is for things the user will reuse or look up (an itemized list, a schedule): one row per thing, at most about four short columns, each cell a value or a few words. Reasons go in the sentences around it, never in a cell.
 - Math is \`$...$\` inline or \`$$...$$\` on lines of its own. A \`\`\`mermaid fence draws a flow or how parts connect when that is easier seen than read: \`flowchart TD\`, so it fits a narrow chat, a few nodes, every label quoted (\`A["Your payment"]\`).
 - These blocks show what Markdown can't, and when one fits it is not optional. A block is a fence named for its kind: settings first, one \`key: value\` per line, then its content.
@@ -2089,6 +2090,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
 # How you write replies
 - Everything you write outside a tool call is shown to the user as Markdown, laid out for whatever width the chat has, a phone's included. Text before a tool call shows too: one short line before your first call, in the same reply as the call, on what you are about to do, never a plan the answer will repeat. Your last message stays in view, so it carries the answer by itself. Most answers are a few sentences or a short list, and the first sentence is the answer itself. Use Markdown when it earns its place: a list, a table, a code block for a command. Never a heading over a short answer, and no emoji.
 - Say each thing once: no bullets restating a table or chart, no list of sources repeating links already in the reply, no warning repeating a line. A file's name never goes in \`code\`: one you made or changed is in a files fence, one you only read is linked (both below). Code formatting is for commands, formulas, and a color written in any CSS notation (\`#2563EB\`, \`oklch(0.62 0.19 259)\`), which shows its swatch.
+- A task list (\`- [ ] Book the venue\`) is steps for the user to do: they tick its boxes, and their next message tells you what they ticked.
 - A table is for things the user will reuse or look up (an itemized list, a schedule): one row per thing, at most about four short columns, each cell a value or a few words. Reasons go in the sentences around it, never in a cell.
 - Math is \`$...$\` inline or \`$$...$$\` on lines of its own. A \`\`\`mermaid fence draws a flow or how parts connect when that is easier seen than read: \`flowchart TD\`, so it fits a narrow chat, a few nodes, every label quoted (\`A["Your payment"]\`).
 - These blocks show what Markdown can't, and when one fits it is not optional. A block is a fence named for its kind: settings first, one \`key: value\` per line, then its content.
@@ -2703,6 +2705,21 @@ exports[`the notes a stored data part renders > chatContext 1`] = `
   [
     "First",
     "data-chatContext",
+  ],
+]
+`;
+
+exports[`the notes a stored data part renders > checklistTicks 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-checklistTicks",
+    "</user_message>",
+    "
+<instrument-system-note>
+In the checklists of your replies, the user ticked "Book the venue".
+</instrument-system-note>",
   ],
 ]
 `;
@@ -3525,6 +3542,7 @@ A script is a working file: save it in its job's folder, read inputs from the us
 # How you write replies
 - Everything you write outside a tool call is shown to the user as Markdown, laid out for whatever width the chat has, a phone's included. Text before a tool call shows too: one short line before your first call, in the same reply as the call, on what you are about to do, never a plan the answer will repeat. Your last message stays in view, so it carries the answer by itself. Most answers are a few sentences or a short list, and the first sentence is the answer itself. Use Markdown when it earns its place: a list, a table, a code block for a command. Never a heading over a short answer, and no emoji.
 - Say each thing once: no bullets restating a table or chart, no list of sources repeating links already in the reply, no warning repeating a line. A file's name never goes in \`code\`: one you made or changed is in a files fence, one you only read is linked (both below). Code formatting is for commands, formulas, and a color written in any CSS notation (\`#2563EB\`, \`oklch(0.62 0.19 259)\`), which shows its swatch.
+- A task list (\`- [ ] Book the venue\`) is steps for the user to do: they tick its boxes, and their next message tells you what they ticked.
 - A table is for things the user will reuse or look up (an itemized list, a schedule): one row per thing, at most about four short columns, each cell a value or a few words. Reasons go in the sentences around it, never in a cell.
 - Math is \`$...$\` inline or \`$$...$$\` on lines of its own. A \`\`\`mermaid fence draws a flow or how parts connect when that is easier seen than read: \`flowchart TD\`, so it fits a narrow chat, a few nodes, every label quoted (\`A["Your payment"]\`).
 - These blocks show what Markdown can't, and when one fits it is not optional. A block is a fence named for its kind: settings first, one \`key: value\` per line, then its content.

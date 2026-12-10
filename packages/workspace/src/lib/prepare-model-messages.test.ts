@@ -2311,6 +2311,31 @@ describe("prepareModelMessages", () => {
       });
     });
 
+    it("tells the model of checklist ticks once, on the user's next message", async () => {
+      const reply = assistantMessageWithUsage("- [ ] Book the venue", 100);
+      await save(userMessage("Plan the party"));
+      await save(reply);
+      const [replyText] = reply.parts;
+      if (!replyText) {
+        throw new Error("The reply has no text part");
+      }
+      await ChatWrites.tick(chatId, sessionId, {
+        checked: true,
+        item: "Book the venue",
+        part: replyText.metadata.id,
+        written: false,
+      });
+      await save(userMessage("What next?"));
+
+      const told = (texts: string[]) =>
+        texts.filter((text) => text.includes("In the checklists"));
+      expect(told(modelTexts(await prepare(smallWindowModel)))).toHaveLength(1);
+      // Told once: the next message, with nothing ticked since, says nothing.
+      await save(assistantMessageWithUsage("Order the cake.", 100));
+      await save(userMessage("Done"));
+      expect(told(modelTexts(await prepare(smallWindowModel)))).toHaveLength(1);
+    });
+
     describe("a model switch", () => {
       // Roomy enough that the small model's whole usable window is noise in it,
       // so what these tests turn on is which window is being read rather than

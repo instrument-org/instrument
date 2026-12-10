@@ -800,6 +800,42 @@ describe("ChatRecords", () => {
     await Promise.all([shown, answered]);
   });
 
+  it("keeps the newest tick of each checklist item, from any device, and one still on its way", async () => {
+    await replyUnderWay();
+    const item = { item: "Book the venue", part: partId(2), written: false };
+    await records.service.tick(CHAT, chatSession, { ...item, checked: true });
+    const other = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_B,
+      dirOf: records.dirOf,
+      fsync: false,
+    });
+    await other.read(CHAT);
+    await other.tick(CHAT, chatSession, { ...item, checked: false });
+    await other.dispose();
+    await records.service.catchUp(CHAT);
+
+    const ticked = (await foldedFromDisk()).sessions[0]?.ticks;
+    expect(
+      ticked?.map(({ checked, item: words }) => ({ checked, item: words })),
+    ).toEqual([{ checked: false, item: "Book the venue" }]);
+
+    // A tick not yet in the file reads over the one that is.
+    const part = records.service.appendPart(
+      CHAT,
+      bashCall(4, "input-available"),
+    );
+    const queued = records.service.tick(CHAT, chatSession, {
+      ...item,
+      checked: true,
+    });
+    const read = await part.then(() => records.service.read(CHAT));
+    expect(read.chat.sessions[0]?.ticks?.map(({ checked }) => checked)).toEqual(
+      [true],
+    );
+    await queued;
+  });
+
   it("is the process's records, made from the workspace's config when none stands in", () => {
     expect(chatRecords()).toBe(records.service);
     installChatRecords(undefined);

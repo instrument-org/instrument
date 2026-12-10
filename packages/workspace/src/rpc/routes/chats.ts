@@ -59,6 +59,7 @@ import {
   undoReplyFiles,
 } from "../../lib/chat/file-version-history";
 import { StoreId } from "../../schemas/store-id";
+import { ChecklistTickSchema } from "../../schemas/checklist-tick";
 import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
 import { type ListedAt } from "../../lib/chat/chat-list-events";
 import { chatRoutes } from "./chat";
@@ -750,6 +751,62 @@ const liveAsksRoute = base
   });
 
 /**
+ * The task list items ticked or unticked in the chat's replies, from any
+ * device, read again whenever the chat's records move.
+ */
+const liveTicksRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(eventIterator(ChecklistTickSchema.array()))
+  .handler(async function* ({ input, signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [
+          recordChanges(signal, {
+            keep: (change) =>
+              change.id === input.id && change.kind === "session",
+            live: false,
+          }),
+        ],
+        read: async () => {
+          const sessionId = sessionOfChat(input.id);
+          if (!sessionId) {
+            return [];
+          }
+          const ticks = await ChatReads.ticks({ chatId: input.id, sessionId });
+          return ticks.isOk()
+            ? ticks.value.map(({ checked, item, part, written }) => ({
+                checked,
+                item,
+                part,
+                written,
+              }))
+            : [];
+        },
+      }),
+    );
+  });
+
+/**
+ * An item of a task list in one of the chat's replies ticked or unticked.
+ * Never wakes the chat: the next message the person sends tells the agent
+ * what changed (`checklist-ticks.ts`).
+ */
+const tickRoute = base
+  .input(ChecklistTickSchema.extend({ id: ChatIdSchema }))
+  .output(z.void())
+  .handler(async ({ errors, input }) => {
+    const { id, ...tick } = input;
+    const sessionId = sessionOfChat(id);
+    if (!sessionId) {
+      throw errors.NOT_FOUND({ message: "That chat is not there any more." });
+    }
+    const written = await ChatWrites.tick(id, sessionId, tick);
+    if (written.isErr()) {
+      throw toORPCError(written.error, errors);
+    }
+  });
+
+/**
  * The sign-in a `connect_app` call put up, read again as the chat's records
  * move: which computer asked it, where signing in happens, and its rows as
  * that computer last wrote them, still up or not. None for a call that
@@ -995,6 +1052,7 @@ export const chats = {
     rows: liveChatRowsRoute,
     tasks: liveChildTasksRoute,
     taskTitles: liveTaskTitlesRoute,
+    ticks: liveTicksRoute,
   },
   ofSession: chatOfSessionRoute,
   read: readChatRoute,
@@ -1006,6 +1064,7 @@ export const chats = {
   setProject: setChatProjectRoute,
   star: starChatRoute,
   tasks: childTasksRoute,
+  tick: tickRoute,
   putBack: putBackChatRoute,
   trash: trashChatRoute,
   unarchive: unarchiveChatRoute,

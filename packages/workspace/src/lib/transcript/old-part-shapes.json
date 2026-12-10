@@ -348,6 +348,16 @@
     "type": "data-messageGap"
   },
   {
+    "data": {
+      "items": [
+        { "checked": true, "item": "Book the venue", "part": "prt_sample" }
+      ]
+    },
+    "note": "as written on 2026-12-10",
+    "reads": "data-checklistTicks",
+    "type": "data-checklistTicks"
+  },
+  {
     "data": { "modelId": "maker/model" },
     "note": "as written on 2026-11-24",
     "reads": "data-modelAnswered",

@@ -139,6 +139,7 @@ const MARK_OF_PART: Record<
   "data-messageGap": "time",
   "data-messageSend": "note",
   "data-modelAnswered": "model",
+  "data-checklistTicks": "note",
   "data-modelChange": "model",
   "data-outputLimit": "limit",
   "data-pageTakeover": "tabs",
@@ -356,6 +357,16 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-messageGap": {
       return `Time away: ${awayFor(part.data.minutes)}`;
+    }
+    case "data-checklistTicks": {
+      return named(
+        "Checklist",
+        part.data.items
+          .map(
+            ({ checked, item }) => `${checked ? "ticked" : "unticked"} ${item}`,
+          )
+          .join(", "),
+      );
     }
     case "data-modelAnswered": {
       return named("Answered by", part.data.modelId);

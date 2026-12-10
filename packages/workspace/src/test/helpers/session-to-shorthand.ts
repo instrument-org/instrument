@@ -212,6 +212,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-messageGap": {
       return `<data-messageGap minutes="${part.data.minutes}" />`;
     }
+    case "data-checklistTicks": {
+      return `<data-checklistTicks>${part.data.items.map(({ checked, item }) => `${checked ? "x" : " "} ${item}`).join(",")}</data-checklistTicks>`;
+    }
     case "data-modelAnswered": {
       return `<data-modelAnswered model="${part.data.modelId}" />`;
     }

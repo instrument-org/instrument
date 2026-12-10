@@ -1066,6 +1066,18 @@ body {
     pointer-events: none;
   }
 
+  /* In a chat's reply the person ticks them, which the chat keeps. */
+  :is(.task-list-item, .task-list-item > p)
+    > input[type="checkbox"][data-tickable] {
+    pointer-events: auto;
+  }
+
+  :is(.task-list-item, .task-list-item > p)
+    > input[type="checkbox"][data-tickable]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+
   :is(.task-list-item, .task-list-item > p) > input[type="checkbox"]:checked {
     border-color: var(--brand-600);
     background-color: var(--brand-600);

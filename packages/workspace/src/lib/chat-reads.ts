@@ -1,6 +1,7 @@
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";
+import { type FoldedTick } from "../schemas/checklist-tick";
 import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
@@ -363,6 +364,22 @@ export namespace ChatReads {
       const found = chat.chat.sessions.find(({ id }) => id === sessionId);
       return found
         ? okAsync({ answers: found.answers ?? [], asks: found.asks ?? [] })
+        : errAsync(missingSession(chatId, sessionId));
+    });
+  }
+
+  /** Each task list item ticked or unticked in the session's replies, as it stands. */
+  export function ticks({
+    chatId,
+    sessionId,
+  }: {
+    chatId: ChatId;
+    sessionId: StoreId.Session;
+  }): ResultAsync<FoldedTick[], Failure> {
+    return read(chatId).andThen((chat) => {
+      const found = chat.chat.sessions.find(({ id }) => id === sessionId);
+      return found
+        ? okAsync(found.ticks ?? [])
         : errAsync(missingSession(chatId, sessionId));
     });
   }

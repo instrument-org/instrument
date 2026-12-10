@@ -43,6 +43,7 @@ export namespace SessionMessageDataPart {
     "bookmarkChanges",
     "browserStatus",
     "chatChanges",
+    "checklistTicks",
     "contextRollover",
     "dateChange",
     "diskSpace",
@@ -170,6 +171,9 @@ export namespace SessionMessageDataPart {
     bookmarkChanges: { author: "any", cadence: "event", shown: "always" },
     // What the turn's `chats` commands did to the person's chats, with Undo.
     chatChanges: { author: "any", cadence: "event", shown: "always" },
+    // The task list items the person ticked or unticked in the replies since
+    // the agent was last told; the ticks themselves are the person's copy.
+    checklistTicks: { author: "any", cadence: "diff", shown: "dev" },
     // What the agent is told about the chats around this one: the other
     // chats at the moment this one opened, and the project this one is filed
     // under. Context for the model; the head of the chat is the user's copy.
@@ -621,6 +625,21 @@ export namespace SessionMessageDataPart {
    * message after, and only when it differs from the last one recorded since
    * the model was switched.
    */
+  const ChecklistTicksDataPartSchema = z.object({
+    /** Each item whose state moved since the session was last told, as it stands now. */
+    items: z
+      .object({ checked: z.boolean(), item: z.string(), part: z.string() })
+      .array(),
+  });
+
+  /**
+   * The items of the task lists in the session's replies the person ticked or
+   * unticked since the agent was last told, recorded on the message after.
+   */
+  export type ChecklistTicksDataPart = z.output<
+    typeof ChecklistTicksDataPartSchema
+  >;
+
   const ModelAnsweredDataPartSchema = z.object({
     modelId: z.string(),
     providerName: z.string().optional(),
@@ -2472,6 +2491,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.messageGap]: MessageGapDataPartSchema,
     [NameSchema.enum.messageSend]: MessageSendDataPartSchema,
     [NameSchema.enum.modelAnswered]: ModelAnsweredDataPartSchema,
+    [NameSchema.enum.checklistTicks]: ChecklistTicksDataPartSchema,
     [NameSchema.enum.modelChange]: ModelChangeDataPartSchema,
     [NameSchema.enum.outputLimit]: OutputLimitDataPartSchema,
     [NameSchema.enum.bookmarkChanges]: BookmarkChangesDataPartSchema,

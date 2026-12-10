@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AnswerGivenSchema, AskRecordSchema } from "../../schemas/ask";
+import { ChecklistTickSchema } from "../../schemas/checklist-tick";
 import { Session } from "../../schemas/session";
 import { SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
@@ -188,6 +189,15 @@ const LogRecordSchema = z.discriminatedUnion("t", [
     /** The ask it answers, by id; the log's device is the one that answered. */
     ask: z.string(),
     given: AnswerGivenSchema,
+  }),
+  z.object({
+    t: z.literal("tick"),
+    ...envelope,
+    /**
+     * An item of a task list in one of the session's replies ticked or
+     * unticked, from any device; the newest of an item stands.
+     */
+    ...ChecklistTickSchema.shape,
   }),
 ]);
 

@@ -15,6 +15,11 @@ import {
   type AskAnswer,
   type AskRecord,
 } from "../../schemas/ask";
+import {
+  type ChecklistTick,
+  type FoldedTick,
+  tickKey,
+} from "../../schemas/checklist-tick";
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
@@ -211,6 +216,8 @@ interface PendingSession {
   asks: Map<string, Queued<AskRecord>>;
   /** By ticket, in the order they were queued. */
   answers: Map<number, AskAnswer>;
+  /** By item (`tickKey`), the newest standing. */
+  ticks: Map<string, Queued<FoldedTick>>;
 }
 
 /** One file this process appends to, and how far its writes reach. */
@@ -873,6 +880,31 @@ export class ChatRecords {
       throw new Error(`No answer was written to chat ${chatId}`);
     }
     return ref;
+  }
+
+  /** The person ticking or unticking an item of a task list in a reply. */
+  async tick(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    tick: ChecklistTick,
+  ): Promise<void> {
+    await this.#with(chatId, (chat) => {
+      const at = this.#now();
+      const key = tickKey(tick);
+      return this.#log(chat, sessionId, {
+        at,
+        changed: () => recordChanged(chat.id, "session"),
+        hold: (session, ticket) => {
+          session.ticks.set(key, { ticket, value: { ...tick, at } });
+          return (held) => {
+            if (held.ticks.get(key)?.ticket === ticket) {
+              held.ticks.delete(key);
+            }
+          };
+        },
+        record: () => ({ t: "tick", at, ...tick }),
+      });
+    });
   }
 
   /**
@@ -1670,6 +1702,7 @@ function pendingOf(chat: OpenChat, sessionId: StoreId.Session): PendingSession {
     messages: new Map(),
     parts: new Map(),
     retracted: new Map(),
+    ticks: new Map(),
   };
   chat.pending.set(sessionId, session);
   return session;
@@ -1707,6 +1740,7 @@ function isQueued(session: PendingSession): boolean {
     settings: session.settings.size > 0,
     sites: session.sites !== undefined,
     stopped: session.stopped !== undefined,
+    ticks: session.ticks.size > 0,
   } satisfies Record<Exclude<keyof PendingSession, "at">, boolean>;
   return Object.values(queued).some(Boolean);
 }
@@ -2118,6 +2152,7 @@ function overlaid(
     ...(queued.sites && { sites: queued.sites.value }),
     ...(queued.stopped && { stopped: queued.stopped.value }),
     ...asksOverlaid(session, queued),
+    ...ticksOverlaid(session, queued),
     updatedAt: new Date(Math.max(session.updatedAt.getTime(), queued.at)),
     writtenBy,
   };
@@ -2139,6 +2174,24 @@ function asksOverlaid(
     answers: [...(session.answers ?? []), ...queued.answers.values()],
     asks: [...asks.values()],
   };
+}
+
+/** A session's ticks with this device's queued ones over them. */
+function ticksOverlaid(
+  session: FoldedSession,
+  queued: PendingSession,
+): Pick<FoldedSession, "ticks"> {
+  if (queued.ticks.size === 0) {
+    return {};
+  }
+  const ticks = new Map(
+    (session.ticks ?? []).map((tick) => [tickKey(tick), tick]),
+  );
+  for (const [key, { value }] of queued.ticks) {
+    ticks.delete(key);
+    ticks.set(key, value);
+  }
+  return { ticks: [...ticks.values()] };
 }
 
 function withSetting(

@@ -50,6 +50,7 @@ import {
   withSwitchesOnUserTurns,
 } from "./model-change";
 import { modelWindow } from "./model-window";
+import { checklistTicksSinceTold } from "./checklist-ticks";
 import { limitModelImages } from "./limit-model-images";
 import { normalizeModelImages } from "./normalize-model-images";
 import { normalizeToolCallIds } from "./normalize-tool-call-ids";
@@ -560,7 +561,39 @@ export async function prepareModelMessages({
     await ChatWrites.savePart(modelAnsweredPart, chatId);
   }
 
-  const recorded = sift([modelChangePart, modelAnsweredPart]);
+  // What the person ticked in the replies' checklists since the session was
+  // last told, on the message they sent after.
+  const ticked =
+    newestMessage?.role === "user" &&
+    !newestMessage.parts.some((part) => part.type === "data-checklistTicks")
+      ? checklistTicksSinceTold({
+          messages: storedNonContextMessages,
+          ticks: await ChatReads.ticks({ chatId, sessionId }).unwrapOr([]),
+        })
+      : undefined;
+  let checklistTicksPart: SessionMessagePart.DataPart | undefined;
+  if (ticked && newestMessage) {
+    if (readOnly) {
+      return err(new Error("The request would record checklist ticks."));
+    }
+    checklistTicksPart = {
+      data: ticked,
+      metadata: {
+        createdAt: new Date(),
+        id: StoreId.newPartId(),
+        messageId: newestMessage.id,
+        sessionId,
+      },
+      type: "data-checklistTicks",
+    };
+    await ChatWrites.savePart(checklistTicksPart, chatId);
+  }
+
+  const recorded = sift([
+    modelChangePart,
+    modelAnsweredPart,
+    checklistTicksPart,
+  ]);
   const allNonContextMessages =
     recorded.length === 0
       ? storedNonContextMessages

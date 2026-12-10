@@ -323,14 +323,40 @@ export async function ciState({
 const AFTER_POLL_MS = 60_000;
 const AFTER_WAIT_MS = 60 * 60_000;
 
-/** Prints what CI on `sha` turned red once its run finishes, or that it never did. */
+/** Where CI on `sha` stands while it runs, as `CI on <sha>: 9 of 14 jobs done`. */
+async function progressOf(github: GitHub, branch: string, sha: string) {
+  const run = (await runsOf(github, branch)).find(
+    ({ head_sha }) => head_sha === sha,
+  );
+  if (!run) {
+    return `waiting for CI to start on ${sha.slice(0, 9)}`;
+  }
+  // `as`: GitHub's REST answers are untyped JSON; the types name the fields read.
+  const { jobs } = (await github(
+    `actions/runs/${run.id}/jobs?per_page=100`,
+  )) as { jobs: Job[] };
+  const done = jobs.filter(({ conclusion }) => conclusion !== null).length;
+  return `CI on ${sha.slice(0, 9)}: ${done} of ${plural(jobs.length, "job")} done, ${run.html_url}`;
+}
+
+/**
+ * Prints what CI on `sha` turned red once its run finishes, or that it never
+ * did, and a line each time its progress changes before then, so whoever
+ * reads the background task's output can see what it waits on.
+ */
 async function reportAfterPush(github: GitHub, branch: string, sha: string) {
   const deadline = Date.now() + AFTER_WAIT_MS;
   let lines: string[] | undefined;
+  let progress: string | undefined;
   while (!lines && Date.now() < deadline) {
     // A failed read is asked again at the next poll.
     lines = await addedFailures({ branch, github, sha }).catch(() => undefined);
     if (!lines) {
+      const now = await progressOf(github, branch, sha).catch(() => undefined);
+      if (now && now !== progress) {
+        console.log(`land: ${now}`);
+        progress = now;
+      }
       await new Promise((resolve) => setTimeout(resolve, AFTER_POLL_MS));
     }
   }

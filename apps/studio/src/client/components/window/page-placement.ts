@@ -11,7 +11,7 @@ import { type PageChromeSlots } from "./browser-tabs";
  * for the page panel it draws itself. Both are moved into the page element
  * of the side whose page they draw, or into the window's hidden holder,
  * where a guest left over them is parked. `placePages` says which side has
- * which, from what each side says of itself; `PagePlacement` moves them as
+ * which, from what each side says of itself; `PagePlacer` moves them as
  * sides say it, inside the commit that changes it, so the stage stands in a
  * side's next page element in the commit that mounts it, ahead of the
  * stage's panel measuring its slot.
@@ -100,7 +100,7 @@ interface SideEntry extends SideFacts {
  * differs, so it is the same however often it runs. What the window draws
  * from it (`view`) is read through `subscribe`, told at each change.
  */
-class PagePlacement {
+class PagePlacer {
   /** The element the window's page is drawn in for the window's life. */
   readonly stage: HTMLDivElement;
   private readonly entries = new Map<
@@ -282,4 +282,4 @@ function sameView(a: PlacementView, b: PlacementView) {
 }
 
 /** The window's page placement, made as the window first draws. */
-export const pagePlacementAtom = atom(() => new PagePlacement());
+export const pagePlacementAtom = atom(() => new PagePlacer());

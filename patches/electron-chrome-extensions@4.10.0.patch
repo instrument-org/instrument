@@ -562,7 +562,7 @@ index c20b7dc693640cd0e809aa7c8904e804ed8fcb97..85e0250d4dceee07998eecdac706ef89
  }
  
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df9071e62402 100644
+index a91ca8fd07194abb081e9bb35fad0060fefddf91..d2d7e581ff7991764646ab37f484bfc0f46ecaa3 100644
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
 @@ -135,12 +135,17 @@ var _PopupView = class _PopupView extends import_node_events.EventEmitter {
@@ -939,7 +939,45 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      return tab ? this.getTabDetails(tab) : void 0;
    }
    async create(event, details = {}) {
-@@ -1054,13 +1178,34 @@ var _TabsAPI = class _TabsAPI {
+@@ -990,6 +1114,22 @@ var _TabsAPI = class _TabsAPI {
+   }
+   query(event, info = {}) {
+     const isSet = (value) => typeof value !== "undefined";
++    // The caller's window, as Chrome's current window is
++    // (ChromeExtensionFunctionDetails::GetCurrentWindowController): the one a
++    // page is a tab of, or an action popup's, else the last focused.
++    let currentWindowId;
++    const getCurrentWindowId = () => {
++      if (currentWindowId !== void 0) return currentWindowId;
++      const sender = event?.type === "frame" ? event.sender : void 0;
++      let win = sender ? this.ctx.store.tabToWindow.get(sender) : void 0;
++      if (!win && sender && !sender.isDestroyed()) {
++        const parent = import_electron2.BrowserWindow.fromWebContents(sender)?.getParentWindow();
++        if (parent && this.ctx.store.windows.has(parent)) win = parent;
++      }
++      win ??= this.ctx.store.getCurrentWindow();
++      currentWindowId = win && !win.isDestroyed() ? win.id : -1;
++      return currentWindowId;
++    };
+     const filteredTabs = Array.from(this.ctx.store.tabs).map(this.getTabDetails.bind(this)).filter((tab) => {
+       if (!tab) return false;
+       if (isSet(info.active) && info.active !== tab.active) return false;
+@@ -1013,9 +1153,13 @@ var _TabsAPI = class _TabsAPI {
+           return false;
+         }
+       }
++      if (isSet(info.currentWindow) && tab.windowId === getCurrentWindowId() !== info.currentWindow)
++        return false;
++      if (isSet(info.lastFocusedWindow) && tab.windowId === this.ctx.store.lastFocusedWindowId !== info.lastFocusedWindow)
++        return false;
+       if (isSet(info.windowId)) {
+         if (info.windowId === _TabsAPI.WINDOW_ID_CURRENT) {
+-          if (this.ctx.store.lastFocusedWindowId !== tab.windowId) return false;
++          if (getCurrentWindowId() !== tab.windowId) return false;
+         } else if (info.windowId !== tab.windowId) {
+           return false;
+         }
+@@ -1054,13 +1198,34 @@ var _TabsAPI = class _TabsAPI {
      this.onUpdated(tabId);
      return this.createTabDetails(tab);
    }
@@ -979,7 +1017,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
    }
    goForward(event, arg1) {
      const tabId = typeof arg1 === "number" ? arg1 : void 0;
-@@ -1380,14 +1525,9 @@ var ExtensionStore = class extends import_node_events2.EventEmitter {
+@@ -1380,14 +1545,9 @@ var ExtensionStore = class extends import_node_events2.EventEmitter {
      this.addWindow(win);
      return win;
    }
@@ -996,7 +1034,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
    }
    getTabById(tabId) {
      return Array.from(this.tabs).find((tab) => !tab.isDestroyed() && tab.id === tabId);
-@@ -1397,10 +1537,6 @@ var ExtensionStore = class extends import_node_events2.EventEmitter {
+@@ -1397,10 +1557,6 @@ var ExtensionStore = class extends import_node_events2.EventEmitter {
      this.tabs.add(tab);
      this.tabToWindow.set(tab, window);
      this.addWindow(window);
@@ -1007,7 +1045,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      this.emit("tab-added", tab);
    }
    removeTab(tab) {
-@@ -1409,12 +1545,8 @@ var ExtensionStore = class extends import_node_events2.EventEmitter {
+@@ -1409,12 +1565,8 @@ var ExtensionStore = class extends import_node_events2.EventEmitter {
      const win = this.tabToWindow.get(tab);
      this.tabs.delete(tab);
      this.tabToWindow.delete(tab);
@@ -1022,7 +1060,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      }
      this.emit("tab-removed", tabId);
    }
-@@ -1798,7 +1930,28 @@ async function getConfigSearchPaths(application) {
+@@ -1798,7 +1950,28 @@ async function getConfigSearchPaths(application) {
            "Google/Chrome/NativeMessagingHosts",
            appJson
          ),
@@ -1052,7 +1090,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
        ];
        break;
      case "linux":
-@@ -1811,7 +1964,10 @@ async function getConfigSearchPaths(application) {
+@@ -1811,7 +1984,10 @@ async function getConfigSearchPaths(application) {
      case "win32": {
        searchPaths = (await Promise.allSettled([
          readRegistryKey("HKLM", `Software\\Google\\Chrome\\NativeMessagingHosts\\${application}`),
@@ -1064,7 +1102,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
        ])).map((result) => result.status === "fulfilled" ? result.value : void 0).filter(Boolean);
        break;
      }
-@@ -1828,6 +1984,10 @@ async function readNativeMessagingHostConfig(application) {
+@@ -1828,6 +2004,10 @@ async function readNativeMessagingHostConfig(application) {
        const data = await import_node_fs2.promises.readFile(filePath);
        const config = JSON.parse(data.toString());
        if (isValidConfig(config)) {
@@ -1075,7 +1113,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
          d7("read config in %s", filePath, config);
          return config;
        } else {
-@@ -1843,53 +2003,161 @@ async function readNativeMessagingHostConfig(application) {
+@@ -1843,53 +2023,161 @@ async function readNativeMessagingHostConfig(application) {
      }
    }
  }
@@ -1256,7 +1294,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
        return;
      }
      let isFile = false;
-@@ -1899,27 +2167,37 @@ var NativeMessagingHost = class {
+@@ -1899,27 +2187,37 @@ var NativeMessagingHost = class {
      } catch (error) {
        d7("launch: unable to find %s", config.path, error);
      }
@@ -1304,7 +1342,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      if (this.pending && this.pending.length > 0) {
        d7("sending %d pending messages", this.pending.length);
        this.pending.forEach((msg) => this.send(msg));
-@@ -1928,23 +2206,26 @@ var NativeMessagingHost = class {
+@@ -1928,23 +2226,26 @@ var NativeMessagingHost = class {
    }
    send(json) {
      d7("send", json);
@@ -1337,7 +1375,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
    }
  };
  
-@@ -1953,19 +2234,46 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+@@ -1953,19 +2254,46 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
    constructor(ctx) {
      super();
      this.ctx = ctx;
@@ -1390,7 +1428,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      };
      this.sendNativeMessage = async (event, application, message) => {
        const connectionId = (0, import_node_crypto.randomUUID)();
-@@ -1974,10 +2282,21 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+@@ -1974,10 +2302,21 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
          event.sender,
          connectionId,
          application,
@@ -1415,7 +1453,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      };
      this.openOptionsPage = async ({ extension }) => {
        const manifest = getExtensionManifest(extension);
-@@ -1993,6 +2312,7 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+@@ -1993,6 +2332,7 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
      handle("runtime.connectNative", this.connectNative, { permission: "nativeMessaging" });
      handle("runtime.disconnectNative", this.disconnectNative, { permission: "nativeMessaging" });
      handle("runtime.openOptionsPage", this.openOptionsPage);
@@ -1423,7 +1461,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      handle("runtime.sendNativeMessage", this.sendNativeMessage, { permission: "nativeMessaging" });
    }
  };
-@@ -2273,7 +2593,13 @@ var RoutingDelegate = class _RoutingDelegate {
+@@ -2273,7 +2613,13 @@ var RoutingDelegate = class _RoutingDelegate {
      this.onRouterMessage = async (event, extensionId, handlerName, ...args) => {
        d8(`received '${handlerName}'`, args);
        const observer = this.sessionMap.get(getSessionFromEvent(event));
@@ -1438,7 +1476,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      };
      this.onRemoteMessage = async (event, sessionPartition, handlerName, ...args) => {
        d8(`received remote '${handlerName}' for '${sessionPartition}'`, args);
-@@ -2404,6 +2730,11 @@ var ExtensionRouter = class {
+@@ -2404,6 +2750,11 @@ var ExtensionRouter = class {
      }
    }
    observeListenerHost(host) {
@@ -1450,7 +1488,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      const hostId = getHostId(host);
      d8(`observing listener [id:${hostId}, url:'${getHostUrl(host)}']`);
      host.once("destroyed", () => {
-@@ -2416,7 +2747,10 @@ var ExtensionRouter = class {
+@@ -2416,7 +2767,10 @@ var ExtensionRouter = class {
      const sessionExtensions = session2.extensions || session2;
      const extension = sessionExtensions.getExtension(extensionId);
      if (!extension) {
@@ -1462,7 +1500,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      }
      if (!listeners.has(eventName)) {
        listeners.set(eventName, []);
-@@ -2629,9 +2963,10 @@ var PermissionsAPI = class {
+@@ -2629,9 +2983,10 @@ var PermissionsAPI = class {
    }
    processExtension(extension) {
      const manifest = extension.manifest;
@@ -1475,7 +1513,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
      });
    }
  };
-@@ -2723,8 +3058,39 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
+@@ -2723,8 +3078,39 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
        windows: new WindowsAPI(this.ctx)
      };
      this.listenForExtensions();
@@ -1515,7 +1553,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
    listenForExtensions() {
      const sessionExtensions = this.ctx.session.extensions || this.ctx.session;
      sessionExtensions.addListener("extension-loaded", (_event, extension) => {
-@@ -2773,6 +3139,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
+@@ -2773,6 +3159,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
      this.checkWebContentsArgument(tab);
      this.ctx.store.removeTab(tab);
    }
@@ -1538,7 +1576,7 @@ index a91ca8fd07194abb081e9bb35fad0060fefddf91..433862269aa70314c1491ef29578df90
    /** Notify extension system that the active tab has changed. */
    selectTab(tab) {
      this.checkWebContentsArgument(tab);
-@@ -2797,6 +3179,10 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
+@@ -2797,6 +3199,10 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
     * Get collection of menu items managed by the `chrome.contextMenus` API.
     * @see https://developer.chrome.com/extensions/contextMenus
     */
@@ -1576,7 +1614,7 @@ index cc2e3ece8344bb82d23c4895462e1191a231d137..e01c95ee7bc1177b9db0ce7b851a8822
  }
  
 diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
-index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e90214355e 100644
+index 43929222572e4d6875cc192aca0750da79d8ff14..3c83fed1a35e2b9fba25091b147e3d04a783ee65 100644
 --- a/dist/esm/index.mjs
 +++ b/dist/esm/index.mjs
 @@ -10,7 +10,7 @@ import { Menu, MenuItem, protocol, nativeImage as nativeImage2, app } from "elec
@@ -1962,7 +2000,45 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      return tab ? this.getTabDetails(tab) : void 0;
    }
    async create(event, details = {}) {
-@@ -1017,13 +1141,34 @@ var _TabsAPI = class _TabsAPI {
+@@ -953,6 +1077,22 @@ var _TabsAPI = class _TabsAPI {
+   }
+   query(event, info = {}) {
+     const isSet = (value) => typeof value !== "undefined";
++    // The caller's window, as Chrome's current window is
++    // (ChromeExtensionFunctionDetails::GetCurrentWindowController): the one a
++    // page is a tab of, or an action popup's, else the last focused.
++    let currentWindowId;
++    const getCurrentWindowId = () => {
++      if (currentWindowId !== void 0) return currentWindowId;
++      const sender = event?.type === "frame" ? event.sender : void 0;
++      let win = sender ? this.ctx.store.tabToWindow.get(sender) : void 0;
++      if (!win && sender && !sender.isDestroyed()) {
++        const parent = BrowserWindow2.fromWebContents(sender)?.getParentWindow();
++        if (parent && this.ctx.store.windows.has(parent)) win = parent;
++      }
++      win ??= this.ctx.store.getCurrentWindow();
++      currentWindowId = win && !win.isDestroyed() ? win.id : -1;
++      return currentWindowId;
++    };
+     const filteredTabs = Array.from(this.ctx.store.tabs).map(this.getTabDetails.bind(this)).filter((tab) => {
+       if (!tab) return false;
+       if (isSet(info.active) && info.active !== tab.active) return false;
+@@ -976,9 +1116,13 @@ var _TabsAPI = class _TabsAPI {
+           return false;
+         }
+       }
++      if (isSet(info.currentWindow) && tab.windowId === getCurrentWindowId() !== info.currentWindow)
++        return false;
++      if (isSet(info.lastFocusedWindow) && tab.windowId === this.ctx.store.lastFocusedWindowId !== info.lastFocusedWindow)
++        return false;
+       if (isSet(info.windowId)) {
+         if (info.windowId === _TabsAPI.WINDOW_ID_CURRENT) {
+-          if (this.ctx.store.lastFocusedWindowId !== tab.windowId) return false;
++          if (getCurrentWindowId() !== tab.windowId) return false;
+         } else if (info.windowId !== tab.windowId) {
+           return false;
+         }
+@@ -1017,13 +1161,34 @@ var _TabsAPI = class _TabsAPI {
      this.onUpdated(tabId);
      return this.createTabDetails(tab);
    }
@@ -2002,7 +2078,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
    }
    goForward(event, arg1) {
      const tabId = typeof arg1 === "number" ? arg1 : void 0;
-@@ -1343,14 +1488,9 @@ var ExtensionStore = class extends EventEmitter2 {
+@@ -1343,14 +1508,9 @@ var ExtensionStore = class extends EventEmitter2 {
      this.addWindow(win);
      return win;
    }
@@ -2019,7 +2095,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
    }
    getTabById(tabId) {
      return Array.from(this.tabs).find((tab) => !tab.isDestroyed() && tab.id === tabId);
-@@ -1360,10 +1500,6 @@ var ExtensionStore = class extends EventEmitter2 {
+@@ -1360,10 +1520,6 @@ var ExtensionStore = class extends EventEmitter2 {
      this.tabs.add(tab);
      this.tabToWindow.set(tab, window);
      this.addWindow(window);
@@ -2030,7 +2106,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      this.emit("tab-added", tab);
    }
    removeTab(tab) {
-@@ -1372,12 +1508,8 @@ var ExtensionStore = class extends EventEmitter2 {
+@@ -1372,12 +1528,8 @@ var ExtensionStore = class extends EventEmitter2 {
      const win = this.tabToWindow.get(tab);
      this.tabs.delete(tab);
      this.tabToWindow.delete(tab);
@@ -2045,7 +2121,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      }
      this.emit("tab-removed", tabId);
    }
-@@ -1761,7 +1893,28 @@ async function getConfigSearchPaths(application) {
+@@ -1761,7 +1913,28 @@ async function getConfigSearchPaths(application) {
            "Google/Chrome/NativeMessagingHosts",
            appJson
          ),
@@ -2075,7 +2151,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
        ];
        break;
      case "linux":
-@@ -1774,7 +1927,10 @@ async function getConfigSearchPaths(application) {
+@@ -1774,7 +1947,10 @@ async function getConfigSearchPaths(application) {
      case "win32": {
        searchPaths = (await Promise.allSettled([
          readRegistryKey("HKLM", `Software\\Google\\Chrome\\NativeMessagingHosts\\${application}`),
@@ -2087,7 +2163,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
        ])).map((result) => result.status === "fulfilled" ? result.value : void 0).filter(Boolean);
        break;
      }
-@@ -1791,6 +1947,10 @@ async function readNativeMessagingHostConfig(application) {
+@@ -1791,6 +1967,10 @@ async function readNativeMessagingHostConfig(application) {
        const data = await fs2.readFile(filePath);
        const config = JSON.parse(data.toString());
        if (isValidConfig(config)) {
@@ -2098,7 +2174,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
          d7("read config in %s", filePath, config);
          return config;
        } else {
-@@ -1806,53 +1966,161 @@ async function readNativeMessagingHostConfig(application) {
+@@ -1806,53 +1986,161 @@ async function readNativeMessagingHostConfig(application) {
      }
    }
  }
@@ -2279,7 +2355,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
        return;
      }
      let isFile = false;
-@@ -1862,27 +2130,37 @@ var NativeMessagingHost = class {
+@@ -1862,27 +2150,37 @@ var NativeMessagingHost = class {
      } catch (error) {
        d7("launch: unable to find %s", config.path, error);
      }
@@ -2327,7 +2403,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      if (this.pending && this.pending.length > 0) {
        d7("sending %d pending messages", this.pending.length);
        this.pending.forEach((msg) => this.send(msg));
-@@ -1891,23 +2169,26 @@ var NativeMessagingHost = class {
+@@ -1891,23 +2189,26 @@ var NativeMessagingHost = class {
    }
    send(json) {
      d7("send", json);
@@ -2360,7 +2436,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
    }
  };
  
-@@ -1916,31 +2197,69 @@ var RuntimeAPI = class extends EventEmitter3 {
+@@ -1916,31 +2217,69 @@ var RuntimeAPI = class extends EventEmitter3 {
    constructor(ctx) {
      super();
      this.ctx = ctx;
@@ -2440,7 +2516,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      };
      this.openOptionsPage = async ({ extension }) => {
        const manifest = getExtensionManifest(extension);
-@@ -1956,6 +2275,7 @@ var RuntimeAPI = class extends EventEmitter3 {
+@@ -1956,6 +2295,7 @@ var RuntimeAPI = class extends EventEmitter3 {
      handle("runtime.connectNative", this.connectNative, { permission: "nativeMessaging" });
      handle("runtime.disconnectNative", this.disconnectNative, { permission: "nativeMessaging" });
      handle("runtime.openOptionsPage", this.openOptionsPage);
@@ -2448,7 +2524,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      handle("runtime.sendNativeMessage", this.sendNativeMessage, { permission: "nativeMessaging" });
    }
  };
-@@ -2236,7 +2556,13 @@ var RoutingDelegate = class _RoutingDelegate {
+@@ -2236,7 +2576,13 @@ var RoutingDelegate = class _RoutingDelegate {
      this.onRouterMessage = async (event, extensionId, handlerName, ...args) => {
        d8(`received '${handlerName}'`, args);
        const observer = this.sessionMap.get(getSessionFromEvent(event));
@@ -2463,7 +2539,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      };
      this.onRemoteMessage = async (event, sessionPartition, handlerName, ...args) => {
        d8(`received remote '${handlerName}' for '${sessionPartition}'`, args);
-@@ -2367,6 +2693,11 @@ var ExtensionRouter = class {
+@@ -2367,6 +2713,11 @@ var ExtensionRouter = class {
      }
    }
    observeListenerHost(host) {
@@ -2475,7 +2551,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      const hostId = getHostId(host);
      d8(`observing listener [id:${hostId}, url:'${getHostUrl(host)}']`);
      host.once("destroyed", () => {
-@@ -2379,7 +2710,10 @@ var ExtensionRouter = class {
+@@ -2379,7 +2730,10 @@ var ExtensionRouter = class {
      const sessionExtensions = session2.extensions || session2;
      const extension = sessionExtensions.getExtension(extensionId);
      if (!extension) {
@@ -2487,7 +2563,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      }
      if (!listeners.has(eventName)) {
        listeners.set(eventName, []);
-@@ -2592,9 +2926,10 @@ var PermissionsAPI = class {
+@@ -2592,9 +2946,10 @@ var PermissionsAPI = class {
    }
    processExtension(extension) {
      const manifest = extension.manifest;
@@ -2500,7 +2576,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
      });
    }
  };
-@@ -2686,8 +3021,39 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
+@@ -2686,8 +3041,39 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
        windows: new WindowsAPI(this.ctx)
      };
      this.listenForExtensions();
@@ -2540,7 +2616,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
    listenForExtensions() {
      const sessionExtensions = this.ctx.session.extensions || this.ctx.session;
      sessionExtensions.addListener("extension-loaded", (_event, extension) => {
-@@ -2736,6 +3102,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
+@@ -2736,6 +3122,22 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
      this.checkWebContentsArgument(tab);
      this.ctx.store.removeTab(tab);
    }
@@ -2563,7 +2639,7 @@ index 43929222572e4d6875cc192aca0750da79d8ff14..237e3305143576572ff5b9a8220376e9
    /** Notify extension system that the active tab has changed. */
    selectTab(tab) {
      this.checkWebContentsArgument(tab);
-@@ -2760,6 +3142,10 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
+@@ -2760,6 +3162,10 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
     * Get collection of menu items managed by the `chrome.contextMenus` API.
     * @see https://developer.chrome.com/extensions/contextMenus
     */

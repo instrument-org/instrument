@@ -244,6 +244,26 @@ async function main() {
     { asked: 1, closed: true, first: false, removed: [thirdId] },
   );
 
+  // tabs.query: TabsQueryFunction in the same file. Each window has an
+  // active tab; currentWindow is the caller's.
+  const elsewhere = new BrowserWindow({
+    show: false,
+    webPreferences: { session: guestSession },
+  });
+  await elsewhere.loadURL("data:text/html,elsewhere");
+  extensions.addTab(elsewhere.webContents, elsewhere);
+  extensions.selectTab(elsewhere.webContents);
+  extensions.selectTab(window.webContents);
+  check(
+    "tabs.query's currentWindow means the caller's window",
+    await run(
+      `chrome.tabs.query({ active: true, currentWindow: true }).then((tabs) => tabs.map((tab) => tab.id))`,
+    ),
+    [window.webContents.id],
+  );
+  extensions.removeTab(elsewhere.webContents);
+  elsewhere.destroy();
+
   // permissions.request: PermissionsRequestFunction in extensions/browser/api/permissions.
   const asked = `chrome.permissions.request({ permissions: ["bookmarks"] }).then((granted) => "answered " + granted, (error) => error.message)`;
   check(

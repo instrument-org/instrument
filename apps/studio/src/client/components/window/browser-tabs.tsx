@@ -652,7 +652,12 @@ export function BrowserTabs({
         ) {
           return undefined;
         }
-        const id = given ?? StoreId.newTabId();
+        // Under the window's spare guest where one is up, so the side
+        // slides in with no page process to start beside it.
+        const id =
+          given ??
+          (isLoaded ? undefined : takeSpareId({ loads: !!url })) ??
+          StoreId.newTabId();
         // A page already loaded is opened with no address, so it stays as
         // it is; the window browser keeps its lifetime from here. A tab
         // already showing the page has its guest, and main makes none.

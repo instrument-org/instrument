@@ -118,7 +118,7 @@ jobs:
       - name: Publish to directory
         env:
           SEED: packages/directory/catalog-seed.json
-          # Where the API reads it on `directory`.
+          # Where the API and the website's home page read it on `directory`.
           SERVED: packages/workspace/src/lib/apps/catalog-seed.json
         run: |
           parent=()

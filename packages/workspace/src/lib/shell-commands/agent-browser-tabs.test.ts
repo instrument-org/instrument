@@ -543,15 +543,12 @@ describe("a task's tab", () => {
   });
 });
 
-describe("tab new on a site the group has a reusable tab on", () => {
-  /** Runs `args` for the task, agent-browser holding the one reusable tab at https://example.com/: what it ran and printed. */
+describe("tab new on a site the group has a tab on", () => {
+  /** Runs `args` for the task, agent-browser holding the group's one tab, at https://example.com/: what it ran and printed. */
   async function tabNew(args: string[]) {
     const tabId = StoreId.newTabId();
     const page = browserTargetOf(tabId);
     live.add(page);
-    await setChatState(chatDir(CHAT_ID), {
-      openedTabs: [{ id: page, reusable: true }],
-    });
     await answerAgentBrowser((given) =>
       given.includes("list")
         ? {

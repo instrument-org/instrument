@@ -1383,7 +1383,7 @@ export function createAgentBrowserCommand({
         stdout: `${answer.stdout}${news ?? ""}`,
       };
     }
-    // `tab new <url>` goes to the group's reusable tab on the address's site
+    // `tab new <url>` goes to a tab of the group on the address's site
     // and account where one is free (`tab-reuse.ts`), as `tab <id>` and
     // then `open <url>` would; one that can't be switched to leaves it to
     // open a tab as asked.

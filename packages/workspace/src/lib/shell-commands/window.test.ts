@@ -133,11 +133,11 @@ vi.mock(import("../chat/window-tab"), async (importOriginal) => ({
 }));
 
 // The tab reuse picks for a page, by its address: none unless a test offers one.
-const reusable = new Map<string, string>();
+const reuses = new Map<string, string>();
 vi.mock(import("../chat/tab-reuse"), async (importOriginal) => ({
   ...(await importOriginal()),
   tabToReuse: ({ url }) => {
-    const id = reusable.get(url);
+    const id = reuses.get(url);
     return Promise.resolve(
       id === undefined
         ? undefined
@@ -610,7 +610,7 @@ beforeEach(() => {
   isSideWorkedOn = false;
   unshownTabs.clear();
   workedIn.clear();
-  reusable.clear();
+  reuses.clear();
   ownOutOfSight = undefined;
   holders.clear();
   pageUrls = [];
@@ -883,11 +883,11 @@ describe("window show, for something new", () => {
   });
 });
 
-describe("window show --behind of a site the group has a reusable tab on", () => {
+describe("window show --behind of a site the group has a tab on", () => {
   const OTHER_PAGE = "https://www.zendesk.com/plans/";
 
   it("goes there in that tab, saying what it showed and the flag for a tab of its own", async () => {
-    reusable.set(OTHER_PAGE, pageTab);
+    reuses.set(OTHER_PAGE, pageTab);
 
     const result = await run({}, "show", OTHER_PAGE, "--behind");
 
@@ -910,7 +910,7 @@ describe("window show --behind of a site the group has a reusable tab on", () =>
       case: "several shown side by side",
     },
   ])("opens a tab of its own for $case", async ({ args }) => {
-    reusable.set(OTHER_PAGE, pageTab);
+    reuses.set(OTHER_PAGE, pageTab);
 
     await run({}, "show", ...args);
 
@@ -918,7 +918,7 @@ describe("window show --behind of a site the group has a reusable tab on", () =>
   });
 
   it("opens a tab of its own where the window would not change that one", async () => {
-    reusable.set(OTHER_PAGE, pageTab);
+    reuses.set(OTHER_PAGE, pageTab);
     workedIn.set(pageTab, pageTab);
 
     const result = await run({}, "show", OTHER_PAGE, "--behind");

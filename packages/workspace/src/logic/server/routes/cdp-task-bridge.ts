@@ -312,7 +312,7 @@ export function handleTaskCdpClient(
     noteTabCommand({ tabId, targetId }, actor);
     noteBrowserAgentActivity(targetId);
     noteTabAskedFor(tabId, address);
-    await noteOpenedTab(chatId, targetId, sessionId, { reusable: true });
+    await noteOpenedTab(chatId, targetId, sessionId);
     // One more tab out of sight may put the chat past what it may keep.
     void closeTabsOverCap(chatId).catch(workspaceConfig.captureException);
     return { tabId, targetId, title: "", url: address };
@@ -388,7 +388,7 @@ export function handleTaskCdpClient(
     if (startTab?.tabId === tab.tabId) {
       startTab = undefined;
     }
-    await noteOpenedTab(chatId, tab.targetId, sessionId, { reusable: true });
+    await noteOpenedTab(chatId, tab.targetId, sessionId);
     // One more tab out of sight may put the chat past what it may keep.
     void closeTabsOverCap(chatId).catch(workspaceConfig.captureException);
   };

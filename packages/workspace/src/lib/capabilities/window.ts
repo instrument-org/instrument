@@ -57,7 +57,6 @@ import {
   chatPageTabs,
   noteOpenedTab,
   noteTabClosedByChat,
-  noteTabShown,
   pageTabNamed,
   tabHolders,
 } from "../chat/chat-tabs";
@@ -666,7 +665,7 @@ export const windowShow = defineCapability({
     return noteShownPages(outcomes, ctx);
   },
   summary:
-    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and in a group on screen opens nothing while the user is working on the side it would open on, or in a tab covering you, unless --behind (behind their tab; one address goes to the group's free --behind tab on its site and account instead, unless --new) or --front (over it); a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in, and brings nothing up over a tab the user is working in, unless --front; with --in, it leaves the tab the user is working in as it is, unless --anyway. With --group, what opens goes into that group and the window stays where it is.",
+    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and in a group on screen opens nothing while the user is working on the side it would open on, or in a tab covering you, unless --behind (behind their tab; one address goes to a free tab of the group on its site and account instead, unless --new) or --front (over it); a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in, and brings nothing up over a tab the user is working in, unless --front; with --in, it leaves the tab the user is working in as it is, unless --anyway. With --group, what opens goes into that group and the window stays where it is.",
   surfaces: {
     cli: {
       flagNames: { into: "in" },
@@ -768,11 +767,6 @@ async function showOne(
         target: arg,
       };
     }
-    if (error === undefined) {
-      await noteTabShown(ctx.chatId, shown).catch(
-        getWorkspaceConfig().captureException,
-      );
-    }
     return error === undefined
       ? {
           failed: false,
@@ -788,7 +782,7 @@ async function showOne(
   }
   const went =
     forWork && !fresh && target.kind === "page" && target.url !== undefined
-      ? await goToReusableTab(target.url, ctx)
+      ? await goToTabOnSite(target.url, ctx)
       : undefined;
   if (went !== undefined) {
     const note = await signedOutAppNoteFor({
@@ -880,7 +874,7 @@ async function keepTabForWork(
   const targetId = parseBrowserTargetId(page ?? "") ?? id;
   noteTabCommand({ tabId, targetId }, ctx);
   noteTabAskedFor(tabId, url);
-  await noteOpenedTab(ctx.chatId, id, ctx.sessionId, { reusable: true }).catch(
+  await noteOpenedTab(ctx.chatId, id, ctx.sessionId).catch(
     getWorkspaceConfig().captureException,
   );
   void closeTabsOverCap(ctx.chatId).catch(
@@ -889,12 +883,12 @@ async function keepTabForWork(
 }
 
 /**
- * Goes to `url` in the chat's group's reusable tab on its site and account
+ * Goes to `url` in a tab of the chat's group on its site and account
  * (`tabToReuse`) in place of opening one, saying so. Undefined where there
  * is none, or the window would not change it, which leaves `show` to open a
  * tab as asked.
  */
-async function goToReusableTab(
+async function goToTabOnSite(
   url: string,
   ctx: CapabilityContext,
 ): Promise<{ said: string; tab: string } | undefined> {

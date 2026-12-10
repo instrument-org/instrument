@@ -4,14 +4,11 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
-import { type OpenedTab } from "../../schemas/chat-state";
 import { StoreId } from "../../schemas/store-id";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import { type BrowserTargetId, browserTargetOf } from "../../types";
-import { getChatState, setChatState } from "../chat-record";
 import { chatDir } from "../record-folders";
 import { forgetTab, noteTabCommand } from "../tab-activity";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { learnGoogleAccount, siteAccountKey, tabToReuse } from "./tab-reuse";
 
 /** The chat's page tabs as the window lists them, and the one the person is working in. */
@@ -75,7 +72,6 @@ vi.mock(import("./activity"), async (importOriginal) => ({
     sessionId !== undefined && working.has(sessionId),
 }));
 
-const edited = new Set<string>();
 const me = StoreId.newSessionId();
 const other = StoreId.newSessionId();
 let chatId: ChatId;
@@ -85,20 +81,11 @@ beforeEach(async () => {
   window.pages = [];
   window.workedIn = undefined;
   working.clear();
-  edited.clear();
   root = await fs.mkdtemp(path.join(os.tmpdir(), "tab-reuse-"));
   chatId = createMockChatConfigForDir(
     path.join(root, "chats", ChatIdSchema.parse("tab-reuse-test")),
   );
   await fs.mkdir(chatDir(chatId), { recursive: true });
-  const config = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...config,
-    browser: {
-      ...config.browser,
-      isGuestEdited: (targetId: BrowserTargetId) => edited.has(targetId),
-    },
-  });
 });
 
 afterEach(async () => {
@@ -108,16 +95,10 @@ afterEach(async () => {
   await fs.rm(root, { force: true, recursive: true });
 });
 
-/** A tab in the chat's group at `url`, kept as the chat's agents opened it, for their own browsing unless `shown`. */
-async function tabAt(
-  url: string,
-  { shown = false }: { shown?: boolean } = {},
-): Promise<BrowserTargetId> {
+/** A tab in the chat's group at `url`. */
+function tabAt(url: string): BrowserTargetId {
   const id = browserTargetOf(StoreId.newTabId());
   window.pages.push({ id, title: `Page at ${url}`, url });
-  const entry: OpenedTab = shown ? { id } : { id, reusable: true };
-  const { openedTabs } = await getChatState(chatDir(chatId));
-  await setChatState(chatDir(chatId), { openedTabs: [...openedTabs, entry] });
   return id;
 }
 
@@ -176,10 +157,10 @@ describe("siteAccountKey", () => {
 });
 
 describe("tabToReuse", () => {
-  it("picks the reusable tab on the site and account an agent used last", async () => {
-    const older = await tabAt("https://mail.google.com/mail/u/1/#inbox");
-    const newer = await tabAt("https://mail.google.com/mail/u/1/#sent");
-    await tabAt("https://mail.google.com/mail/u/0/#inbox");
+  it("picks the tab on the site and account an agent used last", async () => {
+    const older = tabAt("https://mail.google.com/mail/u/1/#inbox");
+    const newer = tabAt("https://mail.google.com/mail/u/1/#sent");
+    tabAt("https://mail.google.com/mail/u/0/#inbox");
     noteTabCommand(
       { tabId: older, targetId: older },
       { chatId, sessionId: me },
@@ -195,23 +176,18 @@ describe("tabToReuse", () => {
     ).resolves.toBe(newer);
   });
 
-  it("leaves a tab the chat showed the person", async () => {
-    await tabAt("https://example.com/", { shown: true });
-    await expect(reuse("https://example.com/b")).resolves.toBeUndefined();
+  it("takes a tab no agent opened or worked in", async () => {
+    const tab = tabAt("https://example.com/");
+    await expect(reuse("https://example.com/b")).resolves.toBe(tab);
   });
 
   it("leaves the tab the person is working in", async () => {
-    window.workedIn = await tabAt("https://example.com/");
-    await expect(reuse("https://example.com/b")).resolves.toBeUndefined();
-  });
-
-  it("leaves a tab whose page has the person's unsent input", async () => {
-    edited.add(await tabAt("https://example.com/"));
+    window.workedIn = tabAt("https://example.com/");
     await expect(reuse("https://example.com/b")).resolves.toBeUndefined();
   });
 
   it("leaves a tab another session's running turn is working in, not one its own is", async () => {
-    const tab = await tabAt("https://example.com/");
+    const tab = tabAt("https://example.com/");
     noteTabCommand({ tabId: tab, targetId: tab }, { chatId, sessionId: other });
     working.add(other);
     await expect(reuse("https://example.com/b")).resolves.toBeUndefined();

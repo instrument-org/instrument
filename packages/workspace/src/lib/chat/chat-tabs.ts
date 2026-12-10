@@ -23,14 +23,12 @@ export {
 /**
  * Keeps a tab a session of the chat opened, by the id agents name it by,
  * which counts toward `CHAT_HIDDEN_TAB_CAP` and closes with the chat's
- * archiving (`tab-cap.ts`); `reusable` for one opened for an agent's own
- * browsing (`tab-reuse.ts`).
+ * archiving (`tab-cap.ts`).
  */
 export async function noteOpenedTab(
   chatId: ChatId,
   id: BrowserTargetId,
   openedIn: StoreId.Session,
-  { reusable = false }: { reusable?: boolean } = {},
 ): Promise<void> {
   await updateChatState(chatDir(chatId), ({ openedTabs }) => {
     const used =
@@ -43,31 +41,10 @@ export async function noteOpenedTab(
           id,
           openedIn,
           ...(used ? { usedByPerson: true as const } : {}),
-          ...(reusable ? { reusable: true as const } : {}),
         },
       ],
     };
   });
-}
-
-/**
- * Takes the reusable mark off a tab the chat put in front of the person
- * (`instrument window show <tab id>`), so reuse never takes it over.
- */
-export async function noteTabShown(chatId: ChatId, id: string): Promise<void> {
-  await updateChatState(chatDir(chatId), ({ openedTabs }) =>
-    openedTabs.some((tab) => tab.id === id && tab.reusable)
-      ? {
-          openedTabs: openedTabs.map((tab) => {
-            if (tab.id !== id) {
-              return tab;
-            }
-            const { reusable: _reusable, ...shown } = tab;
-            return shown;
-          }),
-        }
-      : undefined,
-  );
 }
 
 /** Forgets tabs that are gone or closing, so nothing counts or closes them again. */

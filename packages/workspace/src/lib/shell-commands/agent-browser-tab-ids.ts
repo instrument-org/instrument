@@ -228,7 +228,7 @@ export function listsTab(json: string, tabId: string): boolean {
   );
 }
 
-/** The flag on `tab new` that opens a tab of its own, never going to the group's reusable tab on the site. */
+/** The flag on `tab new` that opens a tab of its own, never going to a tab of the group already on the site. */
 const NEW_TAB_FLAG = "--new";
 
 /**

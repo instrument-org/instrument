@@ -136,6 +136,7 @@ import {
   type MessageKeysHandle,
 } from "../transcript/message-keys";
 import {
+  isSameMessage,
   messageCardEditsAtom,
   MessageCardSendsContext,
   messageCardKey,
@@ -981,10 +982,7 @@ export function ChatConversation({
     const editedMessages = [...store.get(messageCardEditsAtom).values()]
       .filter((edited) => {
         const sent = lastSends.get(messageCardKey(edited.card));
-        return (
-          edited.chatId === id &&
-          (sent?.body !== edited.body || sent.subject !== edited.subject)
-        );
+        return edited.chatId === id && !(sent && isSameMessage(sent, edited));
       })
       .map(({ chatId: _, ...edited }) => edited);
     if (question === undefined && editedMessages.length === 0) {

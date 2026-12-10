@@ -24,6 +24,16 @@ describe("parseMessage", () => {
     `);
   });
 
+  it("reads an email's copies, a list joined as written", () => {
+    const message = parseMessage(
+      "---\nmessage: email\nto: Dana <dana@whitfield.studio>\ncc: [priya@northwind.co, ops@northwind.co]\nbcc: Sam <sam@northwind.co>\nsubject: Friday\n---\nHi",
+    );
+    expect([message.cc, message.bcc]).toEqual([
+      "priya@northwind.co, ops@northwind.co",
+      "Sam <sam@northwind.co>",
+    ]);
+  });
+
   it.each([
     ["bare headers", "to: Sam\nvia: Messages\n\nRunning late", "other", "Sam"],
     ["a kind", "message: text\nto: Sam\n\nRunning late", "text", "Sam"],

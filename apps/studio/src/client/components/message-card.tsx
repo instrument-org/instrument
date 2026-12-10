@@ -1,15 +1,16 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyButton } from "@/client/components/copy-button";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { ButtonGroup } from "@/client/components/ui/button-group";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { Spinner } from "@/client/components/ui/spinner";
-import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import {
   Tooltip,
   TooltipContent,
@@ -41,7 +42,9 @@ import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
+import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ExportIcon } from "@phosphor-icons/react/Export";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,17 +53,21 @@ import { isSameDay } from "date-fns/isSameDay";
 import { isSameYear } from "date-fns/isSameYear";
 import { useAtom } from "jotai";
 import {
-  type KeyboardEvent,
   type ReactNode,
+  type Ref,
   useContext,
+  useEffect,
+  useRef,
   useState,
 } from "react";
 
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
+  isSameMessage,
   messageCardEditsAtom,
   messageCardKey,
   MessageCardSendsContext,
+  type MessageWords,
 } from "./message-card-sends";
 import { messageKindOf } from "./message-kind";
 import {
@@ -95,11 +102,14 @@ const GMAIL_HOME = "https://mail.google.com/";
  * press again.
  */
 function MessageActions({
+  editButton,
   fence,
   getMessage,
   kind,
   sender,
 }: {
+  /** Edit, where the card can be edited, set after any status line. */
+  editButton?: ReactNode;
   /** The card's place among its reply's message fences, where Send asks the agent. */
   fence: number | undefined;
   getMessage: () => MessageDraft;
@@ -248,6 +258,8 @@ function MessageActions({
       kind: message.kind,
       ...(message.subject ? { subject: message.subject } : {}),
       ...(message.to ? { to: message.to } : {}),
+      ...(message.cc ? { cc: message.cc } : {}),
+      ...(message.bcc ? { bcc: message.bcc } : {}),
       ...(message.via ? { via: message.via } : {}),
     });
   };
@@ -259,6 +271,7 @@ function MessageActions({
           Sending…
         </span>
       )}
+      {editButton}
       <CopyWholeButton getMessage={getMessage} />
       {waysOut ? (
         <ButtonGroup aria-label="Send">
@@ -331,15 +344,16 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * the user picks; in a chat's own reply, Send asks the chat's agent to send
  * it. One the agent sends itself only shows the words and copies.
  *
- * In a chat's own reply, until it is sent, the person edits the subject and
- * body in place, and every way out takes the card as edited. An edit is the
- * window's alone (`messageCardEditsAtom`); once Send is pressed, the card
- * shows what Send took, from the person's message that carries it.
+ * In a chat's own reply, until it is sent, Edit turns the card into a form
+ * (who it goes to, an email's copies and subject, the body), and Done keeps
+ * what was typed while Cancel drops it. Every way out takes the card as
+ * edited. An edit is the window's alone (`messageCardEditsAtom`); once Send is
+ * pressed, the card shows what Send took, from the person's message that
+ * carries it.
  *
- * A message that is a new version of earlier text (`edit`) switches between
- * the two, Revised first. Revised shows the new words tinted, while the card
- * is pointed at or always where nothing points, each saying what it replaced;
- * Original only copies.
+ * A message that is a new version of earlier text (`edit`) tints its new
+ * words while the card is pointed at, or always where nothing points, each
+ * saying what it replaced; its ⋯ keeps the tint on and copies the original.
  */
 export function MessageCard({
   edit,
@@ -353,12 +367,13 @@ export function MessageCard({
   isStreaming?: boolean;
   message: MessageDraft;
 }) {
-  const [isOriginal, setIsOriginal] = useState(false);
+  const [showsChanges, setShowsChanges] = useState(false);
+  // What the form shows while the card is being edited, or nothing.
+  const [draft, setDraft] = useState<MessageWords>();
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const { chatId } = useContext(MarkdownChatContext);
   const [edits, setEdits] = useAtom(messageCardEditsAtom);
-  const showsOriginal = edit !== undefined && isOriginal;
   // The card is named by the words the agent wrote, whatever it shows now.
   const fence =
     part && sends && isAgentSendable(revised)
@@ -371,57 +386,48 @@ export function MessageCard({
   const key = card && messageCardKey(card);
   // Once Send is pressed, the card shows what it sent.
   const lastSend = card && sends?.lastSend(card);
-  const base: MessageDraft = lastSend
-    ? { ...revised, body: lastSend.body, subject: lastSend.subject }
-    : revised;
+  const base = lastSend ? withWords(revised, lastSend) : revised;
   const edited = key === undefined ? undefined : edits.get(key);
-  const isEdited =
-    edited !== undefined &&
-    (edited.body !== base.body || edited.subject !== base.subject);
-  const current: MessageDraft = isEdited
-    ? { ...base, body: edited.body, subject: edited.subject }
-    : base;
-  const message: MessageDraft = showsOriginal
-    ? {
-        ...revised,
-        body: edit.original.body,
-        subject: edit.original.subject,
-      }
-    : current;
-  const showsRevised =
-    current.body === revised.body && current.subject === revised.subject;
-  const stretches =
-    showsOriginal || !showsRevised ? undefined : edit?.stretches;
+  const isEdited = edited !== undefined && !isSameMessage(edited, base);
+  const message = isEdited ? withWords(base, edited) : base;
+  const stretches = isSameMessage(message, revised)
+    ? edit?.stretches
+    : undefined;
   const kind = messageKindOf(message.kind);
   // From the agent's words, so a body the person empties keeps its actions.
   const settled = !isStreaming && revised.body !== "";
+  const isSending = card !== undefined && sends?.isSending(card) === true;
   const editable =
     settled &&
-    !showsOriginal &&
     card !== undefined &&
     chatId !== undefined &&
     isAgentSendable(revised) &&
     !messageSentAt(part?.metadata ?? {}, card.fence);
-  const setEdited = (next: { body: string; subject?: string }) => {
+  const isEditing = editable && draft !== undefined;
+  const setEdited = (next: MessageWords) => {
     if (key === undefined || !card || !chatId || !isAgentSendable(revised)) {
       return;
     }
     setEdits((all) => {
       const updated = new Map(all);
-      if (next.body === base.body && next.subject === base.subject) {
+      if (isSameMessage(next, base)) {
         updated.delete(key);
       } else {
         updated.set(key, {
-          body: next.body,
+          ...wordsOf(next),
           card,
           chatId,
           kind: revised.kind,
-          ...(next.subject !== undefined && { subject: next.subject }),
-          ...(revised.to !== undefined && { to: revised.to }),
         });
       }
       return updated;
     });
+  };
+  const finishEditing = () => {
+    if (draft) {
+      setEdited(trimmedRecipients(draft));
+    }
+    setDraft(undefined);
   };
 
   return (
@@ -429,7 +435,9 @@ export function MessageCard({
       className={cn(
         "not-prose my-2 w-full min-w-0 rounded-xl border border-border bg-card text-card-foreground shadow-xs first:mt-0 last:mb-0",
         stretches && "message-edits",
+        isEditing && "border-brand-500/50 ring-3 ring-brand-500/15",
       )}
+      data-changes={stretches && showsChanges ? "shown" : undefined}
     >
       <div className="flex min-w-0 items-start gap-2 border-b border-border px-3.5 py-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&>svg]:mt-px">
         {kind.icon}
@@ -448,137 +456,420 @@ export function MessageCard({
                   <Recipient to={message.to} />
                 </>
               )}
+              {message.cc && (
+                <>
+                  {", cc "}
+                  <Recipient to={message.cc} />
+                </>
+              )}
+              {message.bcc && (
+                <>
+                  {", bcc "}
+                  <Recipient to={message.bcc} />
+                </>
+              )}
             </>
           )}
         </span>
-        {file && (
-          <button
-            className="ml-auto flex min-w-0 items-center gap-1 rounded-sm px-1 hover:text-foreground"
-            onClick={file.open}
-            type="button"
-          >
-            <span className="truncate">{file.name}</span>
-            <ArrowUpRightIcon className="shrink-0" />
-          </button>
+        {(file || (edit && settled && !isEditing)) && (
+          <span className="-my-1 ml-auto flex shrink-0 items-center gap-0.5">
+            {file && (
+              <button
+                className="flex min-w-0 items-center gap-1 rounded-sm px-1 py-1 hover:text-foreground"
+                onClick={file.open}
+                type="button"
+              >
+                <span className="truncate">{file.name}</span>
+                <ArrowUpRightIcon className="shrink-0" />
+              </button>
+            )}
+            {edit && settled && !isEditing && (
+              <RevisionMenu
+                canShowChanges={stretches !== undefined}
+                getOriginal={() => ({
+                  ...revised,
+                  body: edit.original.body,
+                  subject: edit.original.subject,
+                })}
+                onShowChanges={setShowsChanges}
+                showsChanges={showsChanges}
+              />
+            )}
+          </span>
         )}
       </div>
-      {/* An emptied subject stays a field to type into while it can be edited. */}
-      {message.subject !== undefined &&
-        (message.subject !== "" || (editable && base.subject)) && (
-          <div className="border-b border-border px-1.5 py-1">
-            <CopyablePart label="Copy subject" value={message.subject}>
-              <p className="flex items-baseline text-sm">
-                <span className="mr-1 shrink-0 text-muted-foreground">
-                  Subject
-                </span>{" "}
-                <EditableText
-                  className="min-w-0 flex-1 font-semibold"
-                  editable={editable}
-                  label="Subject"
-                  onChange={(subject) => {
-                    setEdited({ body: current.body, subject });
-                  }}
-                  value={message.subject}
-                >
-                  {isStreaming ? (
-                    <ArrivingWords
-                      stretches={placeholderStretches}
-                      text={message.subject}
-                    />
-                  ) : (
-                    <WithPlaceholders text={message.subject} />
-                  )}
-                </EditableText>
+      {isEditing ? (
+        <MessageForm
+          draft={draft}
+          kind={message.kind}
+          onCancel={() => {
+            setDraft(undefined);
+          }}
+          onChange={setDraft}
+          onDone={finishEditing}
+        />
+      ) : (
+        <>
+          {message.subject !== undefined && message.subject !== "" && (
+            <div className="border-b border-border px-1.5 py-1">
+              <CopyablePart label="Copy subject" value={message.subject}>
+                <p className="flex items-baseline text-sm">
+                  <span className="mr-1 shrink-0 text-muted-foreground">
+                    Subject
+                  </span>{" "}
+                  <span className="min-w-0 flex-1 font-semibold">
+                    {isStreaming ? (
+                      <ArrivingWords
+                        stretches={placeholderStretches}
+                        text={message.subject}
+                      />
+                    ) : (
+                      <WithPlaceholders text={message.subject} />
+                    )}
+                  </span>
+                </p>
+              </CopyablePart>
+            </div>
+          )}
+          <div className="px-1.5 py-1.5">
+            <CopyablePart label="Copy body" value={message.body}>
+              <p className="text-sm/[1.55] whitespace-pre-wrap">
+                {stretches ? (
+                  <EditedBody stretches={stretches} />
+                ) : message.body && isStreaming ? (
+                  <ArrivingWords
+                    stretches={placeholderStretches}
+                    text={message.body}
+                  />
+                ) : message.body ? (
+                  <WithPlaceholders text={message.body} />
+                ) : (
+                  " "
+                )}
               </p>
             </CopyablePart>
           </div>
-        )}
-      <div className="px-1.5 py-1.5">
-        <CopyablePart label="Copy body" value={message.body}>
-          <EditableText
-            className="text-sm/[1.55] whitespace-pre-wrap"
-            editable={editable}
-            label="Body"
-            multiline
-            onChange={(body) => {
-              setEdited({
-                body,
-                ...(current.subject !== undefined && {
-                  subject: current.subject,
-                }),
-              });
-            }}
-            value={message.body}
-          >
-            {stretches ? (
-              <EditedBody stretches={stretches} />
-            ) : message.body && isStreaming ? (
-              <ArrivingWords
-                stretches={placeholderStretches}
-                text={message.body}
-              />
-            ) : message.body ? (
-              <WithPlaceholders text={message.body} />
-            ) : (
-              " "
-            )}
-          </EditableText>
-        </CopyablePart>
-      </div>
+        </>
+      )}
       {settled && (
         <div className="flex flex-wrap items-center justify-end gap-1.5 px-3.5 pb-3">
-          {edit && (
-            <Tabs
-              className="mr-auto"
-              onValueChange={(value) => {
-                setIsOriginal(value === "original");
-              }}
-              value={showsOriginal ? "original" : "revised"}
-            >
-              <TabsList className="h-7 rounded-lg p-0.5">
-                <TabsTrigger className="px-2 text-xs" value="original">
-                  Original
-                </TabsTrigger>
-                <TabsTrigger className="px-2 text-xs" value="revised">
-                  Revised
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          )}
-          {editable && isEdited && (
-            <span className="mr-auto flex items-center gap-1 text-xs text-muted-foreground">
-              Edited
+          {isEditing ? (
+            <>
               <Button
                 onClick={() => {
-                  setEdited({
-                    body: base.body,
-                    ...(base.subject !== undefined && {
-                      subject: base.subject,
-                    }),
-                  });
+                  setDraft(undefined);
                 }}
                 size="xs"
                 variant="ghost"
               >
-                Revert
+                Cancel
               </Button>
-            </span>
-          )}
-          {showsOriginal ? (
-            <CopyWholeButton getMessage={() => message} label="Copy original" />
-          ) : message.kind === "prompt" ? (
-            <PromptActions message={message} />
+              <Button onClick={finishEditing} size="xs" variant="brand">
+                Done
+                <ShortcutKeys accelerator="CmdOrCtrl+Enter" aria-hidden />
+              </Button>
+            </>
           ) : (
-            <MessageActions
-              fence={fence}
-              getMessage={() => message}
-              kind={message.kind}
-              sender={message.sender}
-            />
+            <>
+              {editable && isEdited && (
+                <span className="mr-auto flex items-center gap-1 text-xs text-muted-foreground">
+                  Edited
+                  <Button
+                    onClick={() => {
+                      setEdited(base);
+                    }}
+                    size="xs"
+                    variant="ghost"
+                  >
+                    Revert
+                  </Button>
+                </span>
+              )}
+              {message.kind === "prompt" ? (
+                <PromptActions message={message} />
+              ) : (
+                <MessageActions
+                  editButton={
+                    editable && (
+                      <Button
+                        disabled={isSending}
+                        onClick={() => {
+                          setDraft(wordsOf(message));
+                        }}
+                        size="xs"
+                        variant="outline"
+                      >
+                        <PencilSimpleIcon />
+                        Edit
+                      </Button>
+                    )
+                  }
+                  fence={fence}
+                  getMessage={() => message}
+                  kind={message.kind}
+                  sender={message.sender}
+                />
+              )}
+            </>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/** A message's words and who it goes to, leaving out what it does not have. */
+function wordsOf(message: MessageWords): MessageWords {
+  return {
+    body: message.body,
+    ...(message.subject !== undefined && { subject: message.subject }),
+    ...(message.to !== undefined && { to: message.to }),
+    ...(message.cc !== undefined && { cc: message.cc }),
+    ...(message.bcc !== undefined && { bcc: message.bcc }),
+  };
+}
+
+/** A message with other words and recipients, keeping what it is and where it goes. */
+function withWords(message: MessageDraft, words: MessageWords): MessageDraft {
+  const {
+    bcc: _bcc,
+    body: _body,
+    cc: _cc,
+    subject: _subject,
+    to: _to,
+    ...rest
+  } = message;
+  return { ...rest, ...wordsOf(words) };
+}
+
+/** Recipients as typed, trimmed, and gone where the field was left empty. */
+function trimmedRecipients(words: MessageWords): MessageWords {
+  const { bcc, cc, to, ...rest } = words;
+  const trimmed = (value: string | undefined) => value?.trim() || undefined;
+  return wordsOf({
+    ...rest,
+    bcc: trimmed(bcc),
+    cc: trimmed(cc),
+    to: trimmed(to),
+  });
+}
+
+/**
+ * A rewritten message's ⋯: Show Changes keeps its new words tinted, which
+ * only the agent's own version has, and Copy Original takes the earlier text.
+ */
+function RevisionMenu({
+  canShowChanges,
+  getOriginal,
+  onShowChanges,
+  showsChanges,
+}: {
+  canShowChanges: boolean;
+  getOriginal: () => MessageDraft;
+  onShowChanges: (shows: boolean) => void;
+  showsChanges: boolean;
+}) {
+  return (
+    // Not modal, for the same reason as the Send menu.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          aria-label="More"
+          className="grid size-6 place-items-center rounded-md hover:bg-foreground/6 hover:text-foreground [&_svg]:size-4"
+          type="button"
+        >
+          <DotsThreeIcon />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="bottom">
+        <DropdownMenuCheckboxItem
+          checked={showsChanges && canShowChanges}
+          disabled={!canShowChanges}
+          onCheckedChange={onShowChanges}
+        >
+          Show Changes
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuItem
+          onSelect={() => {
+            void navigator.clipboard.writeText(wholeOf(getOriginal()));
+          }}
+        >
+          <CopyIcon className="size-4" />
+          Copy Original
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The card being edited: who it goes to, an email's copies and subject, and
+ * the body, which takes the caret at its end. Escape cancels and ⌘Return is
+ * Done. Cc and Bcc show for an email once asked for or filled in.
+ */
+function MessageForm({
+  draft,
+  kind,
+  onCancel,
+  onChange,
+  onDone,
+}: {
+  draft: MessageWords;
+  kind: MessageKind;
+  onCancel: () => void;
+  onChange: (draft: MessageWords) => void;
+  onDone: () => void;
+}) {
+  const isEmail = kind === "email";
+  const [showsCc, setShowsCc] = useState(draft.cc !== undefined);
+  const [showsBcc, setShowsBcc] = useState(draft.bcc !== undefined);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const body = bodyRef.current;
+    body?.focus();
+    body?.setSelectionRange(body.value.length, body.value.length);
+  }, []);
+  const hasTo =
+    draft.to !== undefined ||
+    kind === "email" ||
+    kind === "text" ||
+    kind === "chat";
+  const set = (field: keyof MessageWords) => (value: string) => {
+    onChange({ ...draft, [field]: value });
+  };
+  return (
+    <div
+      className="space-y-2 px-3.5 py-3"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onCancel();
+        } else if (
+          event.key === "Enter" &&
+          (isMacOS() ? event.metaKey : event.ctrlKey)
+        ) {
+          event.preventDefault();
+          onDone();
+        }
+      }}
+    >
+      {hasTo && (
+        <FormField
+          end={
+            isEmail &&
+            (!showsCc || !showsBcc) && (
+              <span className="flex shrink-0 items-center">
+                {!showsCc && (
+                  <Button
+                    onClick={() => {
+                      setShowsCc(true);
+                    }}
+                    className="text-muted-foreground"
+                    size="xs"
+                    variant="ghost"
+                  >
+                    Cc
+                  </Button>
+                )}
+                {!showsBcc && (
+                  <Button
+                    onClick={() => {
+                      setShowsBcc(true);
+                    }}
+                    className="text-muted-foreground"
+                    size="xs"
+                    variant="ghost"
+                  >
+                    Bcc
+                  </Button>
+                )}
+              </span>
+            )
+          }
+          label="To"
+          onChange={set("to")}
+          value={draft.to ?? ""}
+        />
+      )}
+      {isEmail && showsCc && (
+        <FormField label="Cc" onChange={set("cc")} value={draft.cc ?? ""} />
+      )}
+      {isEmail && showsBcc && (
+        <FormField label="Bcc" onChange={set("bcc")} value={draft.bcc ?? ""} />
+      )}
+      {(isEmail || draft.subject !== undefined) && (
+        <FormField
+          className="font-semibold"
+          label="Subject"
+          onChange={set("subject")}
+          value={draft.subject ?? ""}
+        />
+      )}
+      <FormField
+        className="min-h-24"
+        label="Body"
+        multiline
+        onChange={set("body")}
+        ref={bodyRef}
+        value={draft.body}
+      />
+    </div>
+  );
+}
+
+/**
+ * One field of the form, its label beside it. A line wraps rather than
+ * scrolls, so a long list of recipients stays in view.
+ */
+function FormField({
+  className,
+  end,
+  label,
+  multiline = false,
+  onChange,
+  ref,
+  value,
+}: {
+  className?: string;
+  end?: ReactNode;
+  label: string;
+  multiline?: boolean;
+  onChange: (value: string) => void;
+  ref?: Ref<HTMLTextAreaElement>;
+  value: string;
+}) {
+  return (
+    <label className="flex items-start gap-2">
+      <span className="w-14 shrink-0 pt-1.5 text-right text-xs text-muted-foreground">
+        {label}
+      </span>
+      <span className="flex min-w-0 flex-1 items-start rounded-md border border-input bg-background focus-within:border-brand-500/60 focus-within:ring-2 focus-within:ring-brand-500/15">
+        <textarea
+          aria-label={label}
+          className={cn(
+            "field-sizing-content min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm/[1.55] outline-none",
+            className,
+          )}
+          onChange={(event) => {
+            onChange(
+              multiline
+                ? event.currentTarget.value
+                : event.currentTarget.value.replaceAll("\n", " "),
+            );
+          }}
+          onKeyDown={(event) => {
+            // A line has no line breaks; Return there does nothing.
+            if (!multiline && event.key === "Enter") {
+              event.preventDefault();
+            }
+          }}
+          ref={ref}
+          rows={1}
+          value={value}
+        />
+        {end && <span className="p-0.5">{end}</span>}
+      </span>
+    </label>
   );
 }
 
@@ -861,103 +1152,6 @@ function CopyableAddress({ address }: { address: string }) {
 }
 
 /**
- * Text of a card the person can edit in place: shown as written until
- * clicked, then a field with the caret where the click landed, back to text
- * when it loses focus or on Escape. Not editable, it is only the text.
- */
-function EditableText({
-  children,
-  className,
-  editable,
-  label,
-  multiline = false,
-  onChange,
-  value,
-}: {
-  children: ReactNode;
-  className: string;
-  editable: boolean;
-  label: string;
-  multiline?: boolean;
-  onChange: (value: string) => void;
-  value: string;
-}) {
-  // Where the caret goes as editing starts, or nothing while not editing.
-  const [caret, setCaret] = useState<number>();
-  // A line sits in a paragraph with its label, so it is phrasing content.
-  const Text = multiline ? "p" : "span";
-  if (!editable) {
-    return <Text className={className}>{children}</Text>;
-  }
-  if (caret !== undefined) {
-    const field = {
-      "aria-label": label,
-      className: cn(
-        className,
-        "block field-sizing-content w-full resize-none bg-transparent p-0 outline-none",
-      ),
-      onBlur: () => {
-        setCaret(undefined);
-      },
-      onChange: (event: { currentTarget: { value: string } }) => {
-        onChange(event.currentTarget.value);
-      },
-      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          event.currentTarget.blur();
-        }
-      },
-      ref: (element: HTMLInputElement | HTMLTextAreaElement | null) => {
-        if (element && document.activeElement !== element) {
-          element.focus();
-          element.setSelectionRange(caret, caret);
-        }
-      },
-      value,
-    };
-    return multiline ? <textarea {...field} /> : <input {...field} />;
-  }
-  const View = multiline ? "div" : "span";
-  return (
-    <View
-      aria-label={`Edit ${label.toLowerCase()}`}
-      className={cn(className, "cursor-text")}
-      onClick={(event) => {
-        // A drag that selects words is for copying them.
-        if (!window.getSelection()?.isCollapsed) {
-          return;
-        }
-        setCaret(caretAt(event.currentTarget, event.clientX, event.clientY));
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          setCaret(value.length);
-        }
-      }}
-      role="button"
-      tabIndex={0}
-    >
-      {children}
-    </View>
-  );
-}
-
-/** How far into an element's text a point is, or its end where the point misses it. */
-function caretAt(element: HTMLElement, x: number, y: number): number {
-  const end = element.textContent.length;
-  const at = document.caretPositionFromPoint(x, y);
-  if (!at || !element.contains(at.offsetNode)) {
-    return end;
-  }
-  const range = document.createRange();
-  range.setStart(element, 0);
-  range.setEnd(at.offsetNode, at.offset);
-  return Math.min(range.toString().length, end);
-}
-
-/**
  * A part of the message with its own copy control, floated in the part's top
  * corner while hovered so the text keeps the card's full width.
  */
@@ -985,13 +1179,16 @@ function CopyablePart({
 }
 
 function gmailOf(message: MessageDraft): string {
-  const to = (message.to?.match(ADDRESS) ?? []).join(",");
-  return `https://mail.google.com/mail/?${query({ body: message.body, fs: "1", su: message.subject, to, view: "cm" })}`;
+  return `https://mail.google.com/mail/?${query({ bcc: addressesIn(message.bcc), body: message.body, cc: addressesIn(message.cc), fs: "1", su: message.subject, to: addressesIn(message.to), view: "cm" })}`;
 }
 
 function mailtoOf(message: MessageDraft): string {
-  const to = (message.to?.match(ADDRESS) ?? []).join(",");
-  return `mailto:${to}?${query({ body: message.body, subject: message.subject })}`;
+  return `mailto:${addressesIn(message.to)}?${query({ bcc: addressesIn(message.bcc), body: message.body, cc: addressesIn(message.cc), subject: message.subject })}`;
+}
+
+/** The addresses in a list of recipients as written, as a mail link joins them. */
+function addressesIn(recipients: string | undefined): string {
+  return (recipients?.match(ADDRESS) ?? []).join(",");
 }
 
 /** The query a mail link carries, encoded the way mail apps read it. */

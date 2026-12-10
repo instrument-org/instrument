@@ -3681,8 +3681,8 @@ span[data-unbroken] > * {
 }
 
 /* A revised message's new words. Where a pointer hovers, the card rests on
-   the clean text and tints them only while it is pointed at; where none
-   does, they are always tinted. */
+   the clean text and tints them only while it is pointed at or while Show
+   Changes is on; where none does, they are always tinted. */
 .message-edit {
   border-radius: 0.25em;
   background-color: color-mix(in oklab, var(--brand-500) 12%, transparent);
@@ -3695,7 +3695,7 @@ span[data-unbroken] > * {
 }
 
 @media (hover: hover) {
-  .message-edits:not(:hover) .message-edit {
+  .message-edits:not(:hover, [data-changes="shown"]) .message-edit {
     background-color: transparent;
   }
 }

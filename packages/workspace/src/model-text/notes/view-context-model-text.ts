@@ -61,6 +61,8 @@ function editedMessagesNote(data: ViewContext) {
     .map((edited) => {
       const lines = [
         edited.to === undefined ? undefined : `To: ${edited.to}`,
+        edited.cc === undefined ? undefined : `Cc: ${edited.cc}`,
+        edited.bcc === undefined ? undefined : `Bcc: ${edited.bcc}`,
         edited.subject === undefined ? undefined : `Subject: ${edited.subject}`,
       ].filter((line) => line !== undefined);
       return systemNote`

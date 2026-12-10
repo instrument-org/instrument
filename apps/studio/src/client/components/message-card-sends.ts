@@ -1,5 +1,6 @@
 import {
   type ChatId,
+  type MessageDraft,
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
 import { atom } from "jotai";
@@ -50,3 +51,20 @@ type EditedMessage = NonNullable<
 export const messageCardEditsAtom = atom<
   ReadonlyMap<string, EditedMessage & { chatId: ChatId }>
 >(new Map());
+
+/** What of a message card the person can edit: its words and who it goes to. */
+export type MessageWords = Pick<
+  MessageDraft,
+  "bcc" | "body" | "cc" | "subject" | "to"
+>;
+
+/** Whether two versions of a card would send the same thing. */
+export function isSameMessage(a: MessageWords, b: MessageWords): boolean {
+  return (
+    a.body === b.body &&
+    a.subject === b.subject &&
+    a.to === b.to &&
+    a.cc === b.cc &&
+    a.bcc === b.bcc
+  );
+}

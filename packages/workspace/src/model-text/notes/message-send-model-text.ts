@@ -65,6 +65,8 @@ export function messageSendModelNote(
   const { from, link } = whereFrom(data);
   const head = [
     data.to === undefined ? undefined : `To: ${data.to}`,
+    data.cc === undefined ? undefined : `Cc: ${data.cc}`,
+    data.bcc === undefined ? undefined : `Bcc: ${data.bcc}`,
     data.via === undefined || data.kind === "email"
       ? undefined
       : `Via: ${data.via}`,

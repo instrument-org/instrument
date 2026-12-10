@@ -33,6 +33,10 @@ export interface MessageDraft {
   subject?: string;
   /** Who it goes to, as written: a name, an address, or both. */
   to?: string;
+  /** Who an email is copied to, written as `to` is. */
+  cc?: string;
+  /** Who an email is copied to without the others seeing, written as `to` is. */
+  bcc?: string;
   /** Where it goes, in the agent's words: "Slack", "LinkedIn", "Figma". */
   via?: string;
 }
@@ -49,7 +53,16 @@ export const MESSAGE_FENCE = new RegExp(
   "gmu",
 );
 
-const FIELDS = ["message", "kind", "sender", "to", "subject", "via"] as const;
+const FIELDS = [
+  "message",
+  "kind",
+  "sender",
+  "to",
+  "cc",
+  "bcc",
+  "subject",
+  "via",
+] as const;
 type Field = (typeof FIELDS)[number];
 
 // A header line written without front matter's rules: `to: Sam`.
@@ -85,6 +98,8 @@ export function parseMessage(source: string): MessageDraft {
     ...(sender ? { sender } : {}),
     ...(subject ? { subject } : {}),
     ...(fields.to ? { to: fields.to } : {}),
+    ...(fields.cc ? { cc: fields.cc } : {}),
+    ...(fields.bcc ? { bcc: fields.bcc } : {}),
     ...(fields.via ? { via: fields.via } : {}),
   };
 }

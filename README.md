@@ -1,16 +1,40 @@
 <div align="center">
   <a href="https://instrument.work">
-    <img src=".github/assets/app-icon-stylized.png" width="96" alt="Instrument" />
+    <img src=".github/assets/readme-banner.png" width="100%" alt="Instrument: AI for everyday work" />
   </a>
-  <h1><a href="https://instrument.work">Instrument</a></h1>
-  <p>A calm, powerful, private AI workspace, perfectly at home on your computer.</p>
-  <p><a href="https://instrument.work"><b>Download for Mac, Windows and Linux</b></a></p>
+  <br />
+  <br />
+  <p>
+    <a href="https://instrument.work/download"><img alt="Download for Mac, Windows and Linux" src="https://img.shields.io/badge/Download-Mac%20%C2%B7%20Windows%20%C2%B7%20Linux-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869" /></a>
+    <a href="https://instrument.work/discord"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869&logo=discord&logoColor=white" /></a>
+    <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/License-Apache%202.0-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869" /></a>
+    <a href="https://github.com/instrument-org/instrument/commits/main"><img alt="Commits" src="https://img.shields.io/github/commit-activity/t/instrument-org/instrument?style=for-the-badge&labelColor=0a4a42&color=0e7869&label=Commits" /></a>
+  </p>
+  <p>
+    <a href="https://instrument.work">Website</a> ·
+    <a href="https://instrument.work/download">Download</a> ·
+    <a href="https://instrument.work/whats-new">What's new</a> ·
+    <a href="https://instrument.work/discord">Discord</a> ·
+    <a href="https://github.com/instrument-org/instrument/discussions">Discussions</a>
+  </p>
 </div>
 
----
+## The best AI workspace for everyday work
 
-Most AI talks about your work. Instrument does it, with real tools: the files on your computer, a browser of its own, and the apps you already use. You can watch it work, step by step.
+Instrument puts your ChatGPT, Claude or Grok subscription to use in hundreds of apps, and stores every chat and memory as plain text files on your computer.
 
+<table>
+  <tr>
+    <td width="50%"><img src=".github/assets/readme-native-files.webp" alt="Instrument with a chat about a Fidelity 1099 beside the Downloads folder" /></td>
+    <td width="50%"><img src=".github/assets/readme-native-verizon.webp" alt="Instrument in the dark theme with a chat that got a Verizon late fee taken off" /></td>
+  </tr>
+  <tr>
+    <td><b>The Finder your Mac should have shipped with.</b><br />Chat with your files, and view them in the Files pane.</td>
+    <td><b>Open websites right beside your work.</b><br />Your Chrome extensions and passkeys work too.</td>
+  </tr>
+</table>
+
+- **Hundreds of apps.** If you can sign in to it, Instrument can work in it.
 - **Chats, websites and files open as tabs.** Group them by job, set two side by side, and move any of them to a window of its own.
 - **Its own browser** works through websites for you, with your Chrome extensions and passkeys.
 - **Projects** keep a job's chats, files and instructions in one place, so every chat inside starts out knowing the work.
@@ -53,4 +77,4 @@ Both get the checkout ready first (dependencies, the `registry/` submodule, the 
 
 ## License
 
-[Apache 2.0](LICENSE).
+Instrument is open source under the [Apache 2.0 license](LICENSE).

@@ -23,16 +23,18 @@ function boxDraft() {
     : (getDefaultStore().get(newChatBoxesAtom)[id]?.draftId ?? undefined);
 }
 
+/** What the draft the box of the tab up writes into holds. */
+function boxWords() {
+  const id = boxDraft();
+  return getDefaultStore()
+    .get(draftsAtom)
+    .find((draft) => draft.id === id)?.words;
+}
+
 /** Types into the box up and waits for the words to reach its draft. */
 async function typed(words: string) {
   await userEvent.keyboard(words);
-  await expect
-    .poll(() =>
-      getDefaultStore()
-        .get(draftsAtom)
-        .some((draft) => draft.words === words),
-    )
-    .toBe(true);
+  await expect.poll(boxWords).toBe(words);
 }
 
 it("names a new tab's draft in its address only while it holds something, writing into the one draft throughout", async () => {
@@ -46,15 +48,11 @@ it("names a new tab's draft in its address only while it holds something, writin
   expect(made).toBeDefined();
   await expect.poll(() => draftOfTab(tabUp()!)).toBe(made);
 
-  await userEvent.clear(box);
-  await expect
-    .poll(
-      () =>
-        getDefaultStore()
-          .get(draftsAtom)
-          .find((draft) => draft.id === made)?.words,
-    )
-    .toBe("");
+  // Backspaced as a person would. `userEvent.clear` selects the text from
+  // script and then presses Delete, and on CI that has left the words in the
+  // editor, selected.
+  await userEvent.keyboard("{Backspace}".repeat("Hotels".length));
+  await expect.poll(boxWords).toBe("");
   await expect.poll(() => isHomeTab(tabUp()!)).toBe(true);
   expect(boxDraft()).toBe(made);
 

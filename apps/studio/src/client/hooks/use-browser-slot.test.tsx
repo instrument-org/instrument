@@ -152,3 +152,21 @@ it("tells the pool only of moves", () => {
   document.dispatchEvent(new Event("scroll"));
   expect(showOverSlot).toHaveBeenCalledTimes(1);
 });
+
+it("lets presses through to the page only while its slot takes them", async () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(377, 0, 855, 752),
+  );
+  render(<Slot />);
+  const takesPointer = () => vi.mocked(showOverSlot).mock.lastCall?.[8];
+  expect(takesPointer()).toBe(true);
+  // What a modal menu does to everything beneath it while it is open.
+  document.body.style.pointerEvents = "none";
+  await vi.waitFor(() => {
+    expect(takesPointer()).toBe(false);
+  });
+  document.body.style.pointerEvents = "";
+  await vi.waitFor(() => {
+    expect(takesPointer()).toBe(true);
+  });
+});

@@ -131,6 +131,7 @@ export function useBrowserSlot({
     // Where the guest was last put, so a measure that finds the slot where
     // it was tells main nothing.
     let placed = "";
+    let takesPointer = true;
     const measure = () => {
       const rect = slot.getBoundingClientRect();
       // Looked up at each measure, since the panel around the slot is moved
@@ -149,13 +150,19 @@ export function useBrowserSlot({
                 width: emulatedDeviceWidth,
               }
             : null;
+        const style = getComputedStyle(slot);
         // A frame around the slot says how round its bottom corners are
         // through `--guest-bottom-radius`; unsaid, the pool's own default.
         const radius =
-          getComputedStyle(slot)
-            .getPropertyValue("--guest-bottom-radius")
-            .trim() || undefined;
-        const place = JSON.stringify([rect, seen, device, radius]);
+          style.getPropertyValue("--guest-bottom-radius").trim() || undefined;
+        takesPointer = style.pointerEvents !== "none";
+        const place = JSON.stringify([
+          rect,
+          seen,
+          device,
+          radius,
+          takesPointer,
+        ]);
         if (place === placed) {
           return;
         }
@@ -181,6 +188,7 @@ export function useBrowserSlot({
             ? { height: seen.height, width: seen.width, x: seen.x, y: seen.y }
             : undefined,
           layoutWidth,
+          takesPointer,
         );
         syncEmulation(device);
       } else {
@@ -240,8 +248,24 @@ export function useBrowserSlot({
       capture: true,
       passive: true,
     });
+    // A modal layer opening or closing turns presses off or on for what is
+    // beneath it through an inline style, on the body or on the layers
+    // under it, which the guest follows (see showOverSlot).
+    const styles = new MutationObserver((records) => {
+      if (
+        records.some(({ target }) => target.contains(slot)) &&
+        (getComputedStyle(slot).pointerEvents !== "none") !== takesPointer
+      ) {
+        measure();
+      }
+    });
+    styles.observe(document.body, {
+      attributeFilter: ["style"],
+      subtree: true,
+    });
     return () => {
       observer.disconnect();
+      styles.disconnect();
       stopFollowing();
       document.removeEventListener("scroll", onScroll, { capture: true });
       setPaintHost(targetId, slotOwner);

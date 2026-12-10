@@ -309,6 +309,8 @@ interface SlotClaim {
   /** The width a page an agent opened first lays out at, when this slot is narrower (see showOverSlot). */
   layoutWidth?: number;
   renderedSize: null | undefined | { height: number; width: number };
+  /** Whether a press over the slot would reach it (see showOverSlot). */
+  takesPointer: boolean;
   // Order the slot first asked in, which breaks a tie between two slots on one
   // layer in favor of the newer; re-measuring keeps a slot's place.
   since: number;
@@ -884,6 +886,12 @@ export function showOverSlot(
   // follows the slot's width as it changes. A slot without one shows a page at
   // its own width, unless the agent asked for a viewport.
   layoutWidth?: number,
+  // Whether a press over the slot would reach it, from the slot's own
+  // `pointer-events`. A modal layer (a menu, a dialog) turns them off on
+  // everything beneath it, and the guest stands on the body outside the
+  // slot's tree, so it follows the slot rather than taking presses meant
+  // for the layer drawn over it.
+  takesPointer = true,
 ) {
   if (isPopupTarget(targetId)) {
     claimPopupSlot(targetId, owner, {
@@ -906,6 +914,7 @@ export function showOverSlot(
     ...(layoutWidth === undefined ? {} : { layoutWidth }),
     renderedSize,
     since: claims.get(owner)?.since ?? nextClaimOrder++,
+    takesPointer,
   });
   // A slot of the window's own showing the page a tab's press put up takes
   // it from there (`showInPlaceOf`).
@@ -1708,7 +1717,15 @@ function placeGuest(targetId: BrowserTargetId) {
   }
   const [
     owner,
-    { bottomRadius, bounds, clip, layer, layoutWidth, renderedSize },
+    {
+      bottomRadius,
+      bounds,
+      clip,
+      layer,
+      layoutWidth,
+      renderedSize,
+      takesPointer,
+    },
   ] = winner;
   const [bottomLeft = bottomRadius, bottomRight = bottomLeft] = bottomRadius
     .trim()
@@ -1746,7 +1763,7 @@ function placeGuest(targetId: BrowserTargetId) {
     left: `${bounds.x}px`,
     opacity: pooled.blankStart ? PARKED_OPACITY : "1",
     overflow: "hidden",
-    pointerEvents: "auto",
+    pointerEvents: takesPointer ? "auto" : "none",
     position: "fixed",
     top: `${bounds.y}px`,
     transform: "",
@@ -2058,6 +2075,7 @@ export function showInPlaceOf(
     claim.bottomRadius,
     claim.clip,
     layoutWidth,
+    claim.takesPointer,
   );
   placeGuest(leaving);
   return true;

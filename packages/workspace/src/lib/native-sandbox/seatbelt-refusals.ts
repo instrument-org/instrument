@@ -1,6 +1,6 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -42,6 +42,13 @@ export interface SeatbeltRefusal {
   path: string;
 }
 
+/** A refusal with the process the kernel named in its report. */
+interface ProcessRefusal extends SeatbeltRefusal {
+  pid: number;
+  /** The process's name, as the kernel keeps it: its file's name, cut short. */
+  process: string;
+}
+
 /**
  * What one bash call's native programs were refused, as the sandbox reported
  * it: each program started under Seatbelt gets a tag of its own, and the
@@ -50,7 +57,30 @@ export interface SeatbeltRefusal {
 export class SeatbeltRefusals {
   /** Each tag's program, by its real path. */
   private readonly programs = new Map<string, string>();
-  readonly refused: SeatbeltRefusal[] = [];
+  private readonly reports: ProcessRefusal[] = [];
+
+  /**
+   * What the call's programs were refused, less what a process was refused
+   * of its own file and the folders it is in: Node started by pnpm from
+   * pnpm's own store looks at its binary there, is refused, and runs anyway.
+   */
+  get refused(): SeatbeltRefusal[] {
+    const ownFiles = this.reports.filter(isOwnFile);
+    return this.reports
+      .filter(
+        (report) =>
+          !ownFiles.some(
+            (own) =>
+              own.pid === report.pid &&
+              (own.path === report.path ||
+                own.path.startsWith(`${report.path}/`)),
+          ),
+      )
+      .map(({ operation, path: refusedPath }) => ({
+        operation,
+        path: refusedPath,
+      }));
+  }
 
   /** A new tag for `program`'s run, whose refusals this call keeps. */
   tagFor(program: string): string {
@@ -66,7 +96,7 @@ export class SeatbeltRefusals {
   }
 
   /** Takes one report carrying a tag of this call's. */
-  private take(tag: string, refusal: SeatbeltRefusal): void {
+  private take(tag: string, refusal: ProcessRefusal): void {
     const program = this.programs.get(tag);
     // A program looking at its own file or the folders it is in (Node does)
     // is refused there when it runs from a closed place, and starts anyway.
@@ -78,7 +108,7 @@ export class SeatbeltRefusals {
     ) {
       return;
     }
-    this.refused.push(refusal);
+    this.reports.push(refusal);
   }
 
   /**
@@ -147,17 +177,45 @@ export function runTagFor(program: string): string | undefined {
  * counts repeats (`3 duplicate reports for Sandbox: ...`) says nothing new.
  */
 const REPORT =
-  /^Sandbox: .+?\(\d+\) deny\(\d+\) (?<operation>file-[a-z-]+) (?<path>\/.*)\n(?<tag>instrument-run-[0-9a-f]{16})$/;
+  /^Sandbox: (?<process>.+?)\((?<pid>\d+)\) deny\(\d+\) (?<operation>file-[a-z-]+) (?<path>\/.*)\n(?<tag>instrument-run-[0-9a-f]{16})$/;
 
 /** One report from the log, if it is a tagged file refusal. */
 export function parseReport(
   eventMessage: string,
-): (SeatbeltRefusal & { tag: string }) | undefined {
+): (ProcessRefusal & { tag: string }) | undefined {
   const groups = REPORT.exec(eventMessage.trimEnd())?.groups;
-  if (!groups?.operation || !groups.path || !groups.tag) {
+  if (
+    !groups?.operation ||
+    !groups.path ||
+    !groups.pid ||
+    !groups.process ||
+    !groups.tag
+  ) {
     return undefined;
   }
-  return { operation: groups.operation, path: groups.path, tag: groups.tag };
+  return {
+    operation: groups.operation,
+    path: groups.path,
+    pid: Number(groups.pid),
+    process: groups.process,
+    tag: groups.tag,
+  };
+}
+
+/**
+ * Whether a refusal is its process looking at its own program file: an
+ * executable file with the process's name.
+ */
+function isOwnFile({ path: refusedPath, process }: ProcessRefusal): boolean {
+  if (path.basename(refusedPath) !== process) {
+    return false;
+  }
+  try {
+    const stats = statSync(refusedPath);
+    return stats.isFile() && (stats.mode & 0o111) !== 0;
+  } catch {
+    return false;
+  }
 }
 
 /** How long the log stays open after the last call that wanted it. */
@@ -170,7 +228,7 @@ const IDLE_MS = 120_000;
 interface RefusalStream {
   child: ChildProcess;
   /** What hears each tag's reports. */
-  listeners: Map<string, (refusal: SeatbeltRefusal) => void>;
+  listeners: Map<string, (refusal: ProcessRefusal) => void>;
   idle?: NodeJS.Timeout;
   /** Whether the log is streaming; until then a refusal could be missed. */
   ready: boolean;

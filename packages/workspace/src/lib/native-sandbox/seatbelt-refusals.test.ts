@@ -1,4 +1,5 @@
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -43,6 +44,8 @@ describe("parseReport", () => {
     ).toEqual({
       operation: "file-read-data",
       path: "/Users/sam/Library/Preferences/.wrangler/config/default.toml",
+      pid: 4242,
+      process: "node",
       tag: TAG,
     });
   });
@@ -215,6 +218,38 @@ describe.runIf(logStreams)("a refusal on this Mac", () => {
         },
       ]);
       expect(other.refused).toHaveLength(1);
+    },
+  );
+
+  // pnpm runs a project's pinned Node from its own store, a folder the
+  // person never opened: Node looks at its own binary there and runs anyway.
+  it(
+    "leaves out a program started by another looking at its own file",
+    { retry: 2 },
+    async () => {
+      const ownNode = path.join(closed, "node");
+      copyFileSync(process.execPath, ownNode);
+      const settings = path.join(closed, "settings.toml");
+      const refusals = new SeatbeltRefusals();
+      const spawned = withSeatbeltRefusals(refusals, () =>
+        wrapNativeCommand(
+          "/bin/sh",
+          [
+            "-c",
+            `"${ownNode}" -e 'require("node:fs").readFileSync(process.argv[1])' "${settings}"`,
+          ],
+          reachOver(home, closed),
+        ),
+      );
+      const { args, file } = launchNative(spawned, { env: {} });
+      const result = await execa(file, args, { reject: false });
+      await refusals.settle(settleCommand);
+      refusals.close();
+
+      expect(result.stderr).toContain("EPERM");
+      expect(refusals.refused).toEqual([
+        { operation: "file-read-data", path: settings },
+      ]);
     },
   );
 });

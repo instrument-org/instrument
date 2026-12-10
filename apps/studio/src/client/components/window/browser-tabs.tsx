@@ -44,7 +44,9 @@ import { noop } from "radashi";
 import { useAtomValue, useSetAtom } from "jotai";
 import {
   memo,
+  type ReactNode,
   type Ref,
+  useContext,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -57,6 +59,8 @@ import { safe } from "@orpc/client";
 import { z } from "zod";
 
 import { AskTray } from "./ask-tray";
+import { WindowContext } from "./context";
+import { askedFromTab } from "./open-ask";
 import { type BesideAsk } from "./beside-chat";
 import { PageEditMenuItem, PageEditSession } from "./page-edit";
 import { pageHostsAtom, type PageHost } from "./page-hosts";
@@ -893,38 +897,42 @@ export function BrowserTabs({
             ];
       })}
       {active ? (
-        <BrowserPanel
-          active={attached.has(targetOf(active))}
-          chrome={{
-            fieldInto,
-            into: chromeInto,
-            reloadInto,
-          }}
-          // Square and flat, like the pane it fills: a page not drawn yet
-          // shows the panel, and a card inset in the pane reads as a frame.
-          className="h-full rounded-none shadow-none"
-          key={active.id}
-          {...withAgentLayoutWidth(active)}
-          {...(editableId === undefined
-            ? {}
-            : {
-                editPage: <PageEditMenuItem tabId={editableId} />,
-              })}
-          {...(activeFilePath === undefined
-            ? {}
-            : {
-                // The tab itself turns to the file's text, the way it turns
-                // back to the page from there, once the page's editor has
-                // written what it holds.
-                onEditSource: () => {
-                  void flushFileWrites(activeFilePath).then(() => {
-                    navigateScreen(fileHref(activeFilePath, { source: true }));
-                  });
-                },
-              })}
-          restoreUrl={active.url}
-          tabId={StoreId.TabSchema.parse(active.id)}
-        />
+        <AskedFromTab tab={active.id}>
+          <BrowserPanel
+            active={attached.has(targetOf(active))}
+            chrome={{
+              fieldInto,
+              into: chromeInto,
+              reloadInto,
+            }}
+            // Square and flat, like the pane it fills: a page not drawn yet
+            // shows the panel, and a card inset in the pane reads as a frame.
+            className="h-full rounded-none shadow-none"
+            key={active.id}
+            {...withAgentLayoutWidth(active)}
+            {...(editableId === undefined
+              ? {}
+              : {
+                  editPage: <PageEditMenuItem tabId={editableId} />,
+                })}
+            {...(activeFilePath === undefined
+              ? {}
+              : {
+                  // The tab itself turns to the file's text, the way it turns
+                  // back to the page from there, once the page's editor has
+                  // written what it holds.
+                  onEditSource: () => {
+                    void flushFileWrites(activeFilePath).then(() => {
+                      navigateScreen(
+                        fileHref(activeFilePath, { source: true }),
+                      );
+                    });
+                  },
+                })}
+            restoreUrl={active.url}
+            tabId={StoreId.TabSchema.parse(active.id)}
+          />
+        </AskedFromTab>
       ) : null}
       {/* A page's file keeps its asks at its foot while viewed; in Edit the
           page's own dock holds them. */}
@@ -997,6 +1005,33 @@ export function TabIcon({
 }
 
 /**
+ * The window's opens as a page's own bar, menus and notices ask them: from
+ * the page's tab unless they name where they were asked from, as a screen's
+ * are (`group-item.tsx`). A page is drawn by the window rather than inside
+ * its tab, so without this a press on it would be placed from whichever tab
+ * has the keyboard.
+ */
+function AskedFromTab({ children, tab }: { children: ReactNode; tab: string }) {
+  const appWindow = useContext(WindowContext);
+  if (!appWindow) {
+    return children;
+  }
+  return (
+    <WindowContext
+      value={{
+        ...appWindow,
+        openPage: (url, ask) => appWindow.openPage(url, askedFromTab(ask, tab)),
+        openScreen: (href, ask) => {
+          appWindow.openScreen(href, askedFromTab(ask, tab));
+        },
+      }}
+    >
+      {children}
+    </WindowContext>
+  );
+}
+
+/**
  * A group's page drawn somewhere besides the window's own page: a side
  * without the keyboard (`page-placement.ts`), a file tab's viewer, or Quick
  * Look (`PageHost`). Under a
@@ -1023,23 +1058,25 @@ function ComposePagePanel({
   const place = host.place ?? `${group}:${rowWidth}`;
   return createPortal(
     <ActiveTabProvider isActive={host.isActive}>
-      <BrowserPanel
-        active={attached}
-        chrome={host.chrome}
-        // Over the whole element, a layer of its own, so the window's page
-        // standing in the same element for a moment never pushes it.
-        className="absolute inset-0 rounded-none shadow-none"
-        // The caret stays where the person is working; the bar is read, not
-        // typed into, when a site arrives here.
-        focusAddress={false}
-        insideOverlay={host.insideOverlay ?? false}
-        key={tab.id}
-        {...(host.layer === undefined ? {} : { layer: host.layer })}
-        {...(layoutWidth === undefined ? {} : { layoutWidth })}
-        relayoutKey={place}
-        restoreUrl={tab.url}
-        tabId={StoreId.TabSchema.parse(tab.id)}
-      />
+      <AskedFromTab tab={tab.id}>
+        <BrowserPanel
+          active={attached}
+          chrome={host.chrome}
+          // Over the whole element, a layer of its own, so the window's page
+          // standing in the same element for a moment never pushes it.
+          className="absolute inset-0 rounded-none shadow-none"
+          // The caret stays where the person is working; the bar is read, not
+          // typed into, when a site arrives here.
+          focusAddress={false}
+          insideOverlay={host.insideOverlay ?? false}
+          key={tab.id}
+          {...(host.layer === undefined ? {} : { layer: host.layer })}
+          {...(layoutWidth === undefined ? {} : { layoutWidth })}
+          relayoutKey={place}
+          restoreUrl={tab.url}
+          tabId={StoreId.TabSchema.parse(tab.id)}
+        />
+      </AskedFromTab>
     </ActiveTabProvider>,
     host.into,
   );

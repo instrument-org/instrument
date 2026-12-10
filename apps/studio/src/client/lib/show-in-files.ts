@@ -1,3 +1,4 @@
+import { WindowContext } from "@/client/components/window/context";
 import { folderOf, segmentsOf } from "@/client/components/window/host-path";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -5,6 +6,7 @@ import { fileHref, folderHref } from "@/shared/computer-href";
 import { type FileRowWords } from "@/shared/link-menu";
 import { safe } from "@orpc/client";
 import { toast } from "@/client/lib/toast";
+import { useContext } from "react";
 
 /**
  * Whether this window has a folder view of its own to show a thing in. The
@@ -50,13 +52,7 @@ export async function showInFolder(
   { kind }: { kind: "file" | "folder" },
 ) {
   if (hasFilesView()) {
-    openTabInWindow?.(
-      kind === "folder"
-        ? folderHref(hostPath)
-        : folderHref(folderOf(hostPath), {
-            select: segmentsOf(hostPath).at(-1),
-          }),
-    );
+    openTabInWindow?.(filesHrefOf(hostPath, kind));
     return;
   }
   if (kind === "folder") {
@@ -69,6 +65,32 @@ export async function showInFolder(
     return;
   }
   await revealInFileManager(hostPath);
+}
+
+/** Files at a folder, or at the folder a file is in with the file selected. */
+function filesHrefOf(hostPath: string, kind: "file" | "folder") {
+  return kind === "folder"
+    ? folderHref(hostPath)
+    : folderHref(folderOf(hostPath), { select: segmentsOf(hostPath).at(-1) });
+}
+
+/**
+ * Opens a file's folder, or a folder, from a control inside what a tab
+ * shows, as a plain click there is placed (`CLICK_PLACES`): a file's, a
+ * folder's or a page's tab goes to it, and a chat opens it across from
+ * itself. Show in Files (`showInFolder`) is the menu command, which keeps
+ * what is up in view beside it; outside the app window both go to the
+ * system's file manager.
+ */
+export function useOpenInFiles() {
+  const appWindow = useContext(WindowContext);
+  return (hostPath: string, { kind }: { kind: "file" | "folder" }) => {
+    if (appWindow && hasFilesView()) {
+      appWindow.openScreen(filesHrefOf(hostPath, kind));
+      return;
+    }
+    void showInFolder(hostPath, { kind });
+  };
 }
 
 /**

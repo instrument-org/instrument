@@ -72,7 +72,11 @@ import {
   webSearchUrl,
 } from "@/client/lib/resolve-url-or-search";
 import { leaveField } from "@/client/lib/keyboard-home";
-import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
+import {
+  showInFolder,
+  showInFolderLabel,
+  useOpenInFiles,
+} from "@/client/lib/show-in-files";
 import {
   type FailedLoad,
   failedLoadCopy,
@@ -84,7 +88,7 @@ import {
 import { segmentsOf } from "@/client/components/window/host-path";
 import { useTabsAtom } from "@/client/components/window/window-tabs";
 import { type TypedPath } from "@/client/lib/typed-path";
-import { fileHref, folderHref } from "@/shared/computer-href";
+import { fileHref } from "@/shared/computer-href";
 import { APP_NAME, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import { openReportDialog } from "@/client/atoms/report-dialog";
@@ -612,6 +616,7 @@ export function BrowserPanel({
    * would not let the app read in Files, and a path with nothing at it says
    * so here, over the page the person was on.
    */
+  const openInFiles = useOpenInFiles();
   const openTypedPath = async (typedPath: TypedPath) => {
     const located = await locateTypedPath(typedPath);
     if (located.kind === "file" && windowContext) {
@@ -619,7 +624,7 @@ export function BrowserPanel({
         from: { kind: "app" },
       });
     } else if (located.kind !== "failed" && located.kind !== "missing") {
-      await showInFolder(located.path, {
+      openInFiles(located.path, {
         kind: located.kind === "file" ? "file" : "folder",
       });
     } else {
@@ -1102,13 +1107,7 @@ export function BrowserPanel({
                   }
                 }}
                 onOpenNearest={(nearest) => {
-                  if (windowContext && group !== undefined) {
-                    windowContext.openScreen(folderHref(nearest), {
-                      from: { kind: "pick", tab: tabId },
-                    });
-                  } else {
-                    void showInFolder(nearest, { kind: "folder" });
-                  }
+                  openInFiles(nearest, { kind: "folder" });
                 }}
                 onSearch={(words) => {
                   navigateTo(webSearchUrl(words));

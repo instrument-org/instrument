@@ -4,7 +4,7 @@ import { useICloudApp } from "@/client/components/window/computer-volumes";
 import { locationCrumbs } from "@/client/components/window/tab-location";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
-import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
+import { showInFolderLabel, useOpenInFiles } from "@/client/lib/show-in-files";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
@@ -240,6 +240,7 @@ function BlankPage({
 
 /** The folder the file is in, which shows the file there when pressed. */
 function FolderChip({ hostPath }: { hostPath: string }) {
+  const openInFiles = useOpenInFiles();
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const iCloudApp = useICloudApp(folderOf(hostPath));
   const folder = locationCrumbs(
@@ -260,7 +261,7 @@ function FolderChip({ hostPath }: { hostPath: string }) {
           aria-label={`${showInFolderLabel()}: ${folder}`}
           className="mt-2 inline-flex max-w-full cursor-default items-center gap-1.5 rounded-md bg-foreground/6 px-2 py-0.5 text-sm text-muted-foreground outline-none hover:bg-foreground/9 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
           onClick={() => {
-            void showInFolder(hostPath, { kind: "file" });
+            openInFiles(hostPath, { kind: "file" });
           }}
           type="button"
         >

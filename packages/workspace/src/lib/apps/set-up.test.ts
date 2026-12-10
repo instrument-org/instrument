@@ -18,6 +18,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { createMemoryAppsConfig } from "./memory-config";
 import {
+  catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
   setUpAgainIfUnreachable,
@@ -374,6 +375,27 @@ describe("a key beside the sign-in", () => {
       false,
     );
     expect((await manifestOf("github")).type).toBe("mcp");
+  });
+});
+
+describe("catalogEntryLocalServer", () => {
+  it("says nothing for a way in whose setup cannot be built", () => {
+    const [entry] = getAppCatalog();
+    expect(
+      entry &&
+        catalogEntryLocalServer({
+          ...entry,
+          interfaces: [
+            {
+              auth: "query:token",
+              endpoint: "http://127.0.0.1:41184/mcp",
+              format: "mcp-app",
+              name: "Local MCP server",
+            },
+          ],
+          macBundleIds: ["com.example.notes"],
+        }),
+    ).toBeUndefined();
   });
 });
 

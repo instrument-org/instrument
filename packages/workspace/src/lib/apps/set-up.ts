@@ -215,14 +215,18 @@ export function catalogEntryLocalServer(
 ): { inApp: boolean; runs: string } | undefined {
   // The setup Connect writes, but for one of the Mac's own apps, which is
   // written only with the app this computer runs. Nothing is said for a
-  // setup this build cannot read, which Connect cannot write either.
-  const { data: manifest } = AppManifestSchema.safeParse(
-    manifestFor(
+  // setup this build cannot read or build, which Connect cannot write either.
+  let candidate: ReturnType<typeof manifestFor>;
+  try {
+    candidate = manifestFor(
       entry,
       catalogWayIn(entry),
       serviceManifestFields(entry, { anotherAccount: false, web: false }),
-    ),
-  );
+    );
+  } catch {
+    return undefined;
+  }
+  const { data: manifest } = AppManifestSchema.safeParse(candidate);
   return manifest?.type === "mcp-local"
     ? {
         inApp: manifest.runtime === "app",

@@ -129,7 +129,7 @@ describe("stateNotes", () => {
       [
         "
       <instrument-system-note>
-      Tab group pages (2):
+      Tab group pages (2), open until someone closes them:
       - a.example: a (untitled)
       - b.example: b (untitled)
       </instrument-system-note>",
@@ -208,7 +208,7 @@ describe("the pages, as stateNotes says them", () => {
       [
         "
       <instrument-system-note>
-      Tab group pages (2):
+      Tab group pages (2), open until someone closes them:
       - a.example: a "A"
       - b.example: b "B"
       </instrument-system-note>",

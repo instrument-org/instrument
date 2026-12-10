@@ -478,7 +478,7 @@ describe("SessionMessage.toModelMessages", () => {
             {
               "text": "
       <instrument-system-note>
-      Tab group pages (1):
+      Tab group pages (1), open until someone closes them:
       - example.com: t1 "Example" (opened by an agent)
       </instrument-system-note>",
               "type": "text",

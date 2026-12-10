@@ -41,7 +41,7 @@ export function browserStatusModelNote(data: Status, reader?: string) {
   }
   const lines = [
     ...screen,
-    `Tab group pages (${data.tabs.length}):`,
+    `Tab group pages (${data.tabs.length}), open until someone closes them:`,
     ...[...bySite].map(
       ([site, tabs]) =>
         `- ${site}: ${tabs.map((tab) => tabWords(tab, data, reader)).join("; ")}`,

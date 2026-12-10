@@ -44,7 +44,7 @@ describe("browserStatusModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Tab group pages (3):
+      Tab group pages (3), open until someone closes them:
       - mail.example.com: t1 "Inbox" (on screen)
       - music.example.com: t2 "Play these" (opened by an agent, asleep)
       - example.com: t3 (untitled) (opened by an agent)
@@ -123,7 +123,7 @@ describe("browserStatusModelNote", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Tab group pages (2):
+      Tab group pages (2), open until someone closes them:
       - mail.example.com: t1 (untitled) (on screen)
       - shop.example.com: t2 "Your Orders" (opened by an agent, page unloaded)
       </instrument-system-note>"
@@ -149,7 +149,7 @@ describe("a page laid out narrower than the desktop width", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Tab group pages (1):
+      Tab group pages (1), open until someone closes them:
       - example.com: t1 /account (on screen, laid out about 700 px wide at the person's 125% zoom)
       </instrument-system-note>"
     `);
@@ -164,7 +164,7 @@ describe("a page laid out narrower than the desktop width", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Tab group pages (1):
+      Tab group pages (1), open until someone closes them:
       - example.com: t1 /account (on screen, laid out about 450 px wide)
       </instrument-system-note>"
     `);
@@ -269,7 +269,7 @@ describe("the pages a task starts with, and what changes after", () => {
         "
         <instrument-system-note>
         On screen: the chat on the left, notion.so tab_01GG5YRW "Beta invite for Aaron Ortbals" on the right.
-        Tab group pages (5):
+        Tab group pages (5), open until someone closes them:
         - mail.google.com (u/0): tab_01XWEK8T "Reposting linkedin post - work@example.com - Gmail" (opened by the chat, worked in it last); tab_01PCTB7T "agent-reference - work@example.com - Gmail" (asleep); tab_016CGMFJ "Search results - work@example.com - Gmail" (opened by t6, worked in it, idle now)
         - mail.google.com (u/2): tab_014JBG5C "Your Instrument private beta invite - me@example.org - Gmail"
         - notion.so: tab_01GG5YRW "Beta invite for Aaron Ortbals" (showing on the right)

@@ -2666,7 +2666,7 @@ exports[`the notes a stored data part renders > browserStatus 1`] = `
     "</user_message>",
     "
 <instrument-system-note>
-Tab group pages (1):
+Tab group pages (1), open until someone closes them:
 - example.com: t1 (untitled) (opened by an agent)
 </instrument-system-note>",
   ],

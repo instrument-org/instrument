@@ -3,7 +3,8 @@ import {
   type SessionMessage,
   StoreId,
 } from "@instrument-org/workspace/client";
-import { describe, expect, it, vi } from "vitest";
+import interUrl from "@fontsource/inter/files/inter-latin-400-normal.woff2?url";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { renderInBrowser } from "../../tests/render-browser";
 import { AssistantMessagesFooter } from "./assistant-messages-footer";
@@ -92,16 +93,13 @@ describe("AssistantMessagesFooter at narrow widths", () => {
       );
       const copy = screen.getByRole("button", { name: "Copy" });
       await expect.element(copy).toBeVisible();
+      // The widths each row is chosen for are Inter's, which the first test
+      // in a run can render ahead of. The frame after is for the fit the
+      // font's arrival sets off.
+      await document.fonts.ready;
+      await new Promise(requestAnimationFrame);
       const row = copy.element().closest("div.relative.flex");
       const at = (element: Element) => element.getBoundingClientRect();
-      console.log(
-        "DBG",
-        JSON.stringify((row as HTMLElement).innerText),
-        row?.querySelectorAll("[data-dropped]").length,
-        [...(row?.children ?? [])]
-          .map((c) => `${c.className}:${at(c).left}-${at(c).right}`)
-          .join(" | "),
-      );
       // The end buttons' negative margins put their icons on the row's
       // edges, a button's padding past each.
       expect(row?.scrollWidth).toBeLessThanOrEqual(width + 4);
@@ -126,14 +124,6 @@ describe("AssistantMessagesFooter at narrow widths", () => {
         );
       }
       const text = (row as HTMLElement | null)?.innerText ?? "";
-      console.log(
-        "DBG",
-        JSON.stringify(text),
-        row?.querySelectorAll("[data-dropped]").length,
-        [...(row?.children ?? [])]
-          .map((c) => `${c.className}:${at(c).left}-${at(c).right}`)
-          .join(" | "),
-      );
       for (const each of ["12s", "Claude", "ago", "Undo changes"]) {
         expect({ [each]: text.includes(each) }).toEqual({
           [each]: (shown as readonly string[]).includes(each),
@@ -146,4 +136,37 @@ describe("AssistantMessagesFooter at narrow widths", () => {
       expect(dots.length).toBe(Math.max(0, details.length - 1));
     },
   );
+
+  it("brings back what fits once a narrower font loads", async () => {
+    const family = "Footer Late Face";
+    const face = new FontFace(family, `url(${interUrl})`, {
+      display: "swap",
+      weight: "100 900",
+    });
+    onTestFinished(() => {
+      document.fonts.delete(face);
+    });
+    const screen = await renderInBrowser(
+      <div style={{ fontFamily: `"${family}", monospace`, width: 400 }}>
+        <AssistantMessagesFooter
+          alwaysVisible
+          chatId={"chat" as never}
+          messages={[reply]}
+        />
+      </div>,
+    );
+    await expect
+      .element(screen.getByRole("button", { name: "Undo changes" }))
+      .toBeVisible();
+    const row = screen
+      .getByRole("button", { name: "Copy" })
+      .element()
+      .closest<HTMLElement>("div.relative.flex");
+    // Set in the wide fallback, the time taken doesn't fit.
+    expect(row?.innerText).not.toContain("12s");
+
+    document.fonts.add(face);
+    await face.load();
+    await expect.poll(() => row?.innerText).toContain("12s");
+  });
 });

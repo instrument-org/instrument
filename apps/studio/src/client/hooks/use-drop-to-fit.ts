@@ -93,9 +93,15 @@ export function useDropToFit({
       childList: true,
       subtree: true,
     });
+    // And a font that finishes loading, which sets the same text at a new
+    // width with no change to the DOM or the row: a first fit made in the
+    // fallback font would otherwise stand. jsdom has no font set.
+    const fonts = "fonts" in document ? document.fonts : undefined;
+    fonts?.addEventListener("loadingdone", fit);
     return () => {
       resizes.disconnect();
       mutations.disconnect();
+      fonts?.removeEventListener("loadingdone", fit);
     };
   });
 }

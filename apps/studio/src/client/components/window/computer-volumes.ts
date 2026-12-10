@@ -1,8 +1,13 @@
 import { isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { expandHomePath } from "@instrument-org/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useSyncExternalStore } from "react";
+import {
+  matchQuery,
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
 
 import { isInside, joinHostPath, segmentsOf } from "./host-path";
 import { type ICloudApp, type Volume } from "./tab-location";
@@ -75,26 +80,76 @@ function iCloudContainerOf(path: string): string | undefined {
  * path they show, so a container is named as soon as any of them is up.
  */
 export function useKnownICloudApps(): readonly ICloudApp[] {
-  const client = useQueryClient();
-  const last = useRef<readonly ICloudApp[]>([]);
-  const read = () => {
-    const apps = client
-      .getQueriesData<ICloudApp | null>({
-        queryKey: rpcClient.workspace.computer.iCloudApp.key(),
-      })
+  const known = knownICloudAppsOf(useQueryClient());
+  return useSyncExternalStore(known.subscribe, known.read);
+}
+
+type KnownICloudApps = {
+  read: () => readonly ICloudApp[];
+  subscribe: (changed: () => void) => () => void;
+};
+
+const knownICloudApps = new WeakMap<QueryClient, KnownICloudApps>();
+
+/**
+ * One list per query client, every row and title reading it: read again
+ * only when an iCloud app query changes, since a close or an open sends the
+ * cache many events, and every reader scanning the whole cache on each one
+ * was most of what a close cost.
+ */
+function knownICloudAppsOf(client: QueryClient): KnownICloudApps {
+  const had = knownICloudApps.get(client);
+  if (had) {
+    return had;
+  }
+  const queryKey = rpcClient.workspace.computer.iCloudApp.key();
+  const listeners = new Set<() => void>();
+  let apps: readonly ICloudApp[] = [];
+  let unsubscribe: (() => void) | undefined;
+  // Whether the list changed. The same list while nothing new is named, so
+  // a render that reads it again sees no change.
+  const readAgain = () => {
+    const next = client
+      .getQueriesData<ICloudApp | null>({ queryKey })
       .flatMap(([, app]) => (app ? [app] : []));
-    // The same list while nothing new is named, so a render that reads it
-    // again sees no change.
     if (
-      apps.length !== last.current.length ||
-      apps.some((app, at) => app.path !== last.current[at]?.path)
+      next.length === apps.length &&
+      next.every((app, at) => app.path === apps[at]?.path)
     ) {
-      last.current = apps;
+      return false;
     }
-    return last.current;
+    apps = next;
+    return true;
   };
-  return useSyncExternalStore(
-    (changed) => client.getQueryCache().subscribe(changed),
-    read,
-  );
+  const known: KnownICloudApps = {
+    read: () => {
+      // Unwatched, nothing keeps the list current.
+      if (!unsubscribe) {
+        readAgain();
+      }
+      return apps;
+    },
+    subscribe: (changed) => {
+      listeners.add(changed);
+      if (!unsubscribe) {
+        readAgain();
+        unsubscribe = client.getQueryCache().subscribe((event) => {
+          if (matchQuery({ queryKey }, event.query) && readAgain()) {
+            for (const listener of listeners) {
+              listener();
+            }
+          }
+        });
+      }
+      return () => {
+        listeners.delete(changed);
+        if (listeners.size === 0) {
+          unsubscribe?.();
+          unsubscribe = undefined;
+        }
+      };
+    },
+  };
+  knownICloudApps.set(client, known);
+  return known;
 }

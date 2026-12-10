@@ -118,6 +118,7 @@ describe("formatAcceleratorFor", () => {
         "closeGroup: ⇧ ⌘ W  /  Ctrl Shift W  /  Ctrl Shift W",
         "closeTab: ⌘ W  /  Ctrl W  /  Ctrl W",
         "fileInfo: ⌘ I  /  Alt Enter  /  Alt Enter",
+        "chooseModel: ⇧ ⌘ M  /  Ctrl Shift M  /  Ctrl Shift M",
         "commandMenu: ⌘ K  /  Ctrl K  /  Ctrl K",
         "editPage: ⌘ E  /  Ctrl E  /  Ctrl E",
         "findInPage: ⌘ F  /  Ctrl F  /  Ctrl F",

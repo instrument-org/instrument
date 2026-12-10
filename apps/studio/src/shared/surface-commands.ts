@@ -8,6 +8,7 @@ import { type WindowShortcutId } from "@/shared/window-shortcuts";
  */
 export const SURFACE_COMMANDS = [
   "bookmarkTab",
+  "chooseModel",
   "editPage",
   "fileInfo",
   "findAgain",
@@ -28,6 +29,7 @@ export const MENU_ITEM_NEEDS: Partial<
   Record<WindowShortcutId, SurfaceCommand>
 > = {
   bookmarkTab: "bookmarkTab",
+  chooseModel: "chooseModel",
   editPage: "editPage",
   fileInfo: "fileInfo",
   findInPage: "findInPage",

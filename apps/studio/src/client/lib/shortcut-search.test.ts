@@ -40,6 +40,7 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
     expect(lines).toMatchInlineSnapshot(`
       [
         "General: Bookmark Manager  ⌥⌘B",
+        "General: Choose Model  ⇧⌘M",
         "General: Close Window  ⌃⇧⌘W",
         "General: Command Menu  ⌘K",
         "General: Find  ⌘F",

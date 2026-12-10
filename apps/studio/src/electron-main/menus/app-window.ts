@@ -74,6 +74,7 @@ const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   closeGroup: "xmark.square.fill",
   closeSplit: "xmark.rectangle",
   closeTab: "xmark.square",
+  chooseModel: "cpu",
   commandMenu: "command",
   editPage: "pencil",
   fileInfo: "info.circle",
@@ -139,6 +140,9 @@ const FILE_CHORDS: WindowChord[] = [
     window.webContents.focus();
     commandWindow(window, "commandMenu");
   }),
+  // The renderer opens the picker of the composer on the side with the
+  // keyboard, and the menu grays it where none is.
+  chord("chooseModel"),
   chord("search", (window) => {
     // The chord reaches the menu when a page guest has the keyboard, since
     // its keys never reach the window's own renderer. The field is the

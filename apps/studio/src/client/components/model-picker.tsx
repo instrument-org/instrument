@@ -68,10 +68,13 @@ import {
   useState,
 } from "react";
 
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
+
 import { AIProviderIcon } from "./ai-provider-icon";
 import { FuzzyHighlight } from "./fuzzy-highlight";
 import { ModelChoiceMenu } from "./model-choice-menu";
 import { ModelMakerIcon } from "./model-maker-icon";
+import { ShortcutKeys } from "./shortcut-keys";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /**
@@ -111,6 +114,7 @@ export function ModelPicker({
   className = "",
   disabled = false,
   errors,
+  hasShortcut = false,
   isError = false,
   isLoading = false,
   models,
@@ -133,6 +137,8 @@ export function ModelPicker({
   className?: string;
   disabled?: boolean;
   errors?: ListError[];
+  /** Answers Choose Model's chord, so the tooltip shows its keys: the composer's picker, not Settings'. */
+  hasShortcut?: boolean;
   isError?: boolean;
   isLoading?: boolean;
   models?: AIGatewayModel.Type[];
@@ -238,8 +244,14 @@ export function ModelPicker({
                     </span>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>
+                    <p className="flex items-center gap-2">
                       {isProblem ? notice.text : selectedModel?.providerName}
+                      {hasShortcut && (
+                        <ShortcutKeys
+                          accelerator={WINDOW_SHORTCUTS.chooseModel.accelerator}
+                          aria-hidden
+                        />
+                      )}
                     </p>
                   </TooltipContent>
                 </Tooltip>
@@ -437,6 +449,9 @@ function PickerPanel({
   const chosenConnection =
     selectedModel?.params.providerConfigId ??
     (modelURI ? readModelURI(modelURI)?.providerConfigId : undefined);
+  const chosenName =
+    selectedModel?.name.trim() ??
+    (modelURI ? modelNameFromURI(modelURI) : undefined);
   const [openId, setOpenId] = useState(
     () =>
       rail.find((entry) => entry.id === chosenConnection)?.id ?? rail[0]?.id,
@@ -538,7 +553,7 @@ function PickerPanel({
                   !searching && entry.id === openId ? "true" : undefined
                 }
                 className={cn(
-                  "flex min-h-8 items-center gap-2.5 rounded-xl px-2 text-left text-sm hover:bg-black/[0.04] dark:hover:bg-white/[0.06]",
+                  "flex min-h-8 items-center gap-2.5 rounded-xl px-2 py-1 text-left text-sm hover:bg-black/[0.04] dark:hover:bg-white/[0.06]",
                   !searching &&
                     entry.id === openId &&
                     "bg-black/[0.06] font-medium dark:bg-white/10",
@@ -556,32 +571,40 @@ function PickerPanel({
                   colored
                   type={entry.provider}
                 />
-                <span className="min-w-0 flex-1 truncate">
-                  {entry.name}
-                  {/* Named for what pressing it shows, so the accessibility
-                      tree says where the rest of the models are while the
-                      list holds one connection's. */}
-                  <span className="sr-only"> models</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate">
+                    {entry.name}
+                    {/* Named for what pressing it shows, so the accessibility
+                        tree says where the rest of the models are while the
+                        list holds one connection's. */}
+                    <span className="sr-only"> models</span>
+                  </span>
+                  {/* Where the chosen model lives, named under its
+                      connection, so browsing another connection does not
+                      lose it and the connection's own name keeps its room. */}
+                  {!entry.failed &&
+                    !entry.missing &&
+                    entry.id === chosenConnection && (
+                      <>
+                        {chosenName && (
+                          <span
+                            aria-hidden
+                            className="truncate text-xs font-normal text-muted-foreground"
+                          >
+                            {chosenName}
+                          </span>
+                        )}
+                        <span className="sr-only">(has the chosen model)</span>
+                      </>
+                    )}
                 </span>
-                {(entry.failed ?? entry.missing) ? (
+                {(entry.failed ?? entry.missing) && (
                   <>
                     <WarningCircleIcon className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300" />
                     {entry.missing && (
                       <span className="sr-only">(has the chosen model)</span>
                     )}
                   </>
-                ) : (
-                  entry.id === chosenConnection && (
-                    // Where the chosen model lives, so browsing another
-                    // connection does not lose it.
-                    <>
-                      <CheckIcon
-                        aria-hidden
-                        className="size-3.5 shrink-0 text-muted-foreground"
-                      />
-                      <span className="sr-only">(has the chosen model)</span>
-                    </>
-                  )
                 )}
               </button>
             ))}

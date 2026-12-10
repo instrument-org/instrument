@@ -248,6 +248,7 @@ export type WindowCommand =
   | "bookmarkTab"
   | "clearBrowsingData"
   | "closeTab"
+  | "chooseModel"
   | "commandMenu"
   | "editPage"
   | "findInPage"

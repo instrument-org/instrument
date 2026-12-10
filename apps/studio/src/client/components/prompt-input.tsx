@@ -32,6 +32,7 @@ import {
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
 import { type ChatNote } from "@/client/components/billing/chat-note";
 import { readChoice } from "@/client/lib/model-choice";
+import { answerCommands } from "@/client/lib/keyboard-place";
 import { ReplyNote } from "@/client/components/reply-note";
 import { ModelNoticeRow } from "@/client/components/model-notice";
 import { ModelPicker } from "@/client/components/model-picker";
@@ -493,6 +494,27 @@ export const PromptInput = ({
     refetch: modelsRefetch,
   } = useQuery(rpcClient.gateway.models.live.list.experimental_liveOptions());
   const { errors: modelsErrors, models } = modelsData ?? {};
+  // Choose Model's chord opens this composer's picker as a press on it does.
+  const openPickerEvent = useEffectEvent(() => {
+    setPickerOpen(true);
+    setAfterNotePick(undefined);
+    if (modelsErrors && modelsErrors.length > 0) {
+      void modelsRefetch();
+    }
+  });
+  useEffect(() => {
+    if (!composerBounds || dictating) {
+      return;
+    }
+    return answerCommands({
+      answers: {
+        chooseModel: () => {
+          openPickerEvent();
+        },
+      },
+      element: () => composerBounds,
+    });
+  }, [composerBounds, dictating]);
   const { data: skills = [] } = useQuery(
     rpcClient.workspace.skill.list.queryOptions({
       // A chat's own folders have skills of their own.
@@ -1331,6 +1353,7 @@ export const PromptInput = ({
                     className="min-w-0 shrink"
                     disabled={isLoading}
                     errors={modelsErrors}
+                    hasShortcut
                     isError={modelsIsError}
                     isLoading={modelsIsLoading}
                     models={models}

@@ -346,6 +346,11 @@ export function useWindowCommands(
           latest.current.closeTab();
           break;
         }
+        case "chooseModel": {
+          // The model picker of the composer on the side with the keyboard.
+          commandTarget("chooseModel")?.chooseModel?.();
+          break;
+        }
         case "editPage": {
           // The HTML file up on the side with the keyboard; nothing
           // elsewhere.

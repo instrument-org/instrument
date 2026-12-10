@@ -94,6 +94,13 @@ export const WINDOW_SHORTCUTS = {
     inPage: "page",
     label: "Info",
   },
+  // The model picker of the composer the keyboard is in, or of the one last
+  // typed in on that side.
+  chooseModel: {
+    accelerator: "Shift+CmdOrCtrl+M",
+    inPage: "page",
+    label: "Choose Model",
+  },
   commandMenu: {
     accelerator: "CmdOrCtrl+K",
     inPage: "app-passes-on",

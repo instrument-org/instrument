@@ -51,6 +51,7 @@ const WINDOW_GROUPS: Record<
   closeSplit: "Tabs",
   closeTab: "Tabs",
   closeWindow: "General",
+  chooseModel: "General",
   commandMenu: "General",
   editPage: "Pages",
   fileInfo: "Files",

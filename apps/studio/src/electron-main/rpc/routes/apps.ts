@@ -533,22 +533,27 @@ const live = {
    * home and icon) and what the address field finds it by (its other names,
    * how much it is used and whether it is hidden), for the window's shell,
    * which names apps everywhere and reads none of the rest. A tenth of the
-   * whole directory's size.
+   * whole directory's size. Built from the entries and their icons alone,
+   * without the card details `catalog` works out.
    */
   catalogMarks: base.handler(async function* ({ signal }) {
     yield* liveRead({
       changes: [appCatalogChanges(signal)],
-      read: async () =>
-        (await readCatalog()).map(
-          ({ aliases, domain, home, icon, name, rank, slug, tier }) => ({
-            ...(aliases === undefined ? {} : { aliases }),
-            domain,
-            ...(home === undefined ? {} : { home }),
-            ...(icon === undefined ? {} : { icon }),
-            name,
-            ...(rank === undefined ? {} : { rank }),
-            slug,
-            tier,
+      read: () =>
+        Promise.all(
+          getAppCatalog().map(async (entry) => {
+            const { aliases, domain, home, name, rank, slug, tier } = entry;
+            const icon = await catalogIconFor(entry);
+            return {
+              ...(aliases === undefined ? {} : { aliases }),
+              domain,
+              ...(home === undefined ? {} : { home }),
+              ...(icon === undefined ? {} : { icon }),
+              name,
+              ...(rank === undefined ? {} : { rank }),
+              slug,
+              tier,
+            };
           }),
         ),
     });

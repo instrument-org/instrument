@@ -744,3 +744,15 @@ describe("live.catalog", () => {
     );
   });
 });
+
+describe("live.catalogMarks", () => {
+  it("names an entry whose card details throw", async () => {
+    mocks.cardThrows.add("github");
+    const read = await call(apps.live.catalogMarks, undefined, options);
+    const { value } = await read.next();
+    await read.return(undefined);
+    expect(value).toContainEqual(
+      expect.objectContaining({ name: "GitHub", slug: "github" }),
+    );
+  });
+});

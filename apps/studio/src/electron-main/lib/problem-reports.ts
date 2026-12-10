@@ -255,7 +255,7 @@ export function recordEndedSession(session: EndedSession) {
 /**
  * Sends what is waiting when the person chose to have error reports sent
  * automatically. Called once the app is ready, since sending needs the
- * network and the account.
+ * network and the account, and again when the person turns sending on.
  */
 export async function sendPendingAutomatically() {
   if (!getMachinePreferences().get("sendErrorReportsAutomatically")) {

@@ -12,6 +12,7 @@ import {
   readFeedbackImages,
   reportAccounts,
   reportTitleAsSent,
+  sendPendingAutomatically,
   sendReport,
 } from "@/electron-main/lib/problem-reports";
 import { MAX_FEEDBACK_IMAGES } from "@/shared/feedback-images";
@@ -142,6 +143,7 @@ const send = base
       }
       if (input.alwaysSend) {
         getMachinePreferences().set("sendErrorReportsAutomatically", true);
+        void sendPendingAutomatically();
       }
       return sent;
     } catch (error) {
@@ -240,6 +242,9 @@ const setSendAutomatically = base
   .input(z.object({ enabled: z.boolean() }))
   .handler(({ input }) => {
     getMachinePreferences().set("sendErrorReportsAutomatically", input.enabled);
+    if (input.enabled) {
+      void sendPendingAutomatically();
+    }
   });
 
 const setOfferFeedback = base

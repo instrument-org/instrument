@@ -271,7 +271,7 @@ function OpenerView({
   isWaiting: boolean;
   opener: TurnOpener;
 }) {
-  const { chips, files, folders, fromChat, notes, picked, seen, text } = opener;
+  const { chips, files, folders, fromChat, notes, picked, text } = opener;
   const editing = use(MessageEditingContext);
   const { onUndoSend } = use(TranscriptActionsContext);
   const { message } = opener;
@@ -307,15 +307,12 @@ function OpenerView({
     message.metadata.fromDraft !== undefined;
   return (
     <div className="flex flex-col gap-1">
-      {/* What went with the message, one row of the composer's own chips:
-          what was beside the chat, then what was attached. */}
-      {(seen !== undefined ||
-        chips.length + folders.length + files.length > 0) && (
+      {/* What went with the message, one row of the composer's own chips. */}
+      {chips.length + folders.length + files.length > 0 && (
         <div
           className="flex w-full flex-wrap justify-end gap-1.5 select-none"
           data-slot="sent-with-message"
         >
-          {seen && <SentChips chatId={chatId} chips={[seen]} isSeen />}
           <SentChips chatId={chatId} chips={chips} />
           <SentFolderChips folders={folders} />
           <SentFileChips chatId={chatId} files={files} />

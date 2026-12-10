@@ -92,13 +92,10 @@ export function heldChipOf(
 export function SentChips({
   chatId,
   chips: sent,
-  isSeen = false,
 }: {
   /** The chat the message is in, whose versions of a file a chip may name. */
   chatId?: ChatId;
   chips: SentChip[];
-  /** What was beside the chat rather than put on the message, whose tooltip says only what and where it is. */
-  isSeen?: boolean;
 }) {
   const chips = sent.map(atHostPaths);
   const appsBySlug = useAppsBySlug();
@@ -151,7 +148,7 @@ export function SentChips({
                     ? [chip.url]
                     : []
               }
-              said={isSeen ? nameOfChip(chip) : SENT_WITH_THIS_MESSAGE}
+              said={SENT_WITH_THIS_MESSAGE}
             />
           }
           mark={

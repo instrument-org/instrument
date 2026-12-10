@@ -9,7 +9,6 @@ import { dataPartVisibility } from "../data-part-visibility";
 import { isModelSwitch } from "../model-change";
 import { isSummarizing } from "../summarizing";
 import { type ErrorOutcome, errorOutcomeOf } from "./error-outcome";
-import { isSameChip, seenChipOf } from "./seen-with-message";
 import {
   isStepPart,
   type StepPart,
@@ -109,12 +108,6 @@ export interface TurnOpener {
    * person's own message.
    */
   picked?: SessionMessageDataPart.PickedFiles;
-  /**
-   * What was beside the chat as it was sent, when that is not what was there
-   * at the last message that had something: named over the first message
-   * sent beside it, and not again until it is something else.
-   */
-  seen?: SessionMessageDataPart.SentChip;
   text?: SessionMessagePart.TextPart;
 }
 
@@ -212,8 +205,6 @@ export type TurnsCache = Map<
     holdsLast: boolean;
     isLive: boolean;
     queued: boolean;
-    /** What was beside the chat before it, which its own is told apart from. */
-    seenBefore: SessionMessageDataPart.SentChip | undefined;
     slice: TranscriptMessage[];
     turn: Turn;
   }
@@ -240,14 +231,11 @@ export function turnsOf(
     ([first]) => first !== undefined && opensTurn(first),
   );
   const liveAt = isRunning ? liveTurnAt(slices) : -1;
-  let seen: SessionMessageDataPart.SentChip | undefined;
   return slices.flatMap((slice, index) => {
     const [first] = slice;
     if (!first) {
       return [];
     }
-    const seenBefore = seen;
-    seen = seenAt(first) ?? seen;
     const next = slices[index + 1]?.[0];
     const cutAcross = next !== undefined && joinedMidTurn(next);
     const isLive = index === liveAt;
@@ -260,7 +248,6 @@ export function turnsOf(
       kept.isLive === isLive &&
       kept.queued === queued &&
       kept.cutAcross === cutAcross &&
-      isSameSeen(kept.seenBefore, seenBefore) &&
       // Any message after it, a wake's included, tells an error it is not the
       // last message.
       (kept.endsSession === endsSession || !slice.some(hasError)) &&
@@ -277,7 +264,6 @@ export function turnsOf(
       isLive,
       lastMessage,
       queued,
-      seenBefore,
       sessionId,
       writtenPast: !holdsLast,
     });
@@ -287,7 +273,6 @@ export function turnsOf(
       holdsLast,
       isLive,
       queued,
-      seenBefore,
       slice,
       turn,
     });
@@ -521,7 +506,6 @@ interface BuildOptions {
   writtenPast: boolean;
   isLive: boolean;
   lastMessage: TranscriptMessage | undefined;
-  seenBefore: SessionMessageDataPart.SentChip | undefined;
   sessionId: StoreId.Session | undefined;
 }
 
@@ -531,9 +515,7 @@ function buildTurn(
   options: BuildOptions,
 ): Turn {
   const { cutAcross, isLive, sessionId } = options;
-  const opener = opensTurn(first)
-    ? openerOf(first, options.seenBefore)
-    : undefined;
+  const opener = opensTurn(first) ? openerOf(first) : undefined;
   const body = opener ? slice.slice(1) : slice;
   const plainRows = rowsOf(body, options, { tucksWords: false });
   const replies = body.filter(
@@ -593,25 +575,7 @@ function buildTurn(
   };
 }
 
-/** What was beside the chat when a message was sent; nothing when it went with nothing beside it. */
-function seenAt(
-  message: TranscriptMessage,
-): SessionMessageDataPart.SentChip | undefined {
-  const view = message.parts.find((part) => part.type === "data-viewContext");
-  return view && seenChipOf(view.data);
-}
-
-function isSameSeen(
-  a: SessionMessageDataPart.SentChip | undefined,
-  b: SessionMessageDataPart.SentChip | undefined,
-): boolean {
-  return a === b || (a !== undefined && b !== undefined && isSameChip(a, b));
-}
-
-function openerOf(
-  message: TranscriptMessage,
-  seenBefore: SessionMessageDataPart.SentChip | undefined,
-): TurnOpener {
+function openerOf(message: TranscriptMessage): TurnOpener {
   const opener: TurnOpener = {
     chips: [],
     files: [],
@@ -650,14 +614,6 @@ function openerOf(
         }
       }
     }
-  }
-  const seen = seenAt(message);
-  if (
-    seen &&
-    !isSameSeen(seen, seenBefore) &&
-    !opener.chips.some((chip) => isSameChip(chip, seen))
-  ) {
-    opener.seen = seen;
   }
   return opener;
 }

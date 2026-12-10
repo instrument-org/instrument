@@ -132,6 +132,33 @@ describe("a web app's connection at launch", () => {
   });
 });
 
+describe("a command's connection at launch", () => {
+  const obsidian = AppSlugSchema.parse("obsidian");
+
+  it("moves one pinned to the digest with its Mac app onto the digest without", async () => {
+    await seedApp(obsidian, {
+      name: "Obsidian",
+      setup: {
+        command: "obsidian",
+        macApp: "md.obsidian",
+        service: "obsidian",
+        type: "cli",
+      },
+    });
+    // What builds before 3.0.8 recorded for this setup.
+    await getWorkspaceConfig().apps.connections.set(obsidian, {
+      manifestHash: "ba82dff5bd725e6b3e120041e9257a21",
+      status: "connected",
+      updatedAt: 0,
+    });
+    await publishAppSignIns();
+
+    expect(
+      (await getWorkspaceConfig().apps.connections.get(obsidian))?.manifestHash,
+    ).toBe((await loadApp(obsidian))._unsafeUnwrap().manifestHash);
+  });
+});
+
 describe("listing the apps", () => {
   it("lists them by name, and one whose setup cannot be read apart, saying why", async () => {
     await seedApp("linear", {

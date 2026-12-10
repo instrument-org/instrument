@@ -584,9 +584,7 @@ export function manifestHash(manifest: Record<string, unknown>): string {
 
 /**
  * The digest of a manifest's whole setup, a web app's included, as
- * `manifestHash` takes it for every app but a web app: what a web app's
- * connection recorded before web apps were digested by their site, for
- * moving one onto its site's digest (`repinWebConnection`).
+ * `manifestHash` takes it for every app but a web app.
  */
 export function setupHash(manifest: Record<string, unknown>): string {
   return digest(
@@ -594,6 +592,23 @@ export function setupHash(manifest: Record<string, unknown>): string {
       ? omit(manifest, ["account", "env", "macApp", "service"])
       : omit(manifest, ["account", "macApp", "service", "webChosen"]),
   );
+}
+
+/**
+ * The digests earlier builds took of this manifest where they differ from
+ * `manifestHash`, for moving a connection one recorded onto it
+ * (`repinConnection`): a web app's whole setup, from before web apps were
+ * digested by their site, and a command's setup with its `macApp`, from
+ * before `macApp` was left out of every app's digest.
+ */
+export function earlierManifestHashes(manifest: AppManifest): string[] {
+  if (manifest.type === "web") {
+    return [setupHash(manifest)];
+  }
+  if (manifest.type === "cli" && manifest.macApp !== undefined) {
+    return [digest(omit(manifest, ["account", "service"]))];
+  }
+  return [];
 }
 
 function digest(reached: Record<string, unknown>): string {

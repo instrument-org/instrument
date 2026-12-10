@@ -90,7 +90,7 @@ The notes go in before the tag, not after the build: the tag's message is the re
 3. Write the notes to a file outside the repo, and preview what Slack will show:
 
 ```bash
-node apps/studio/scripts/release-summary.ts slack --notes <path>
+node apps/studio/scripts/release-summary.ts preview --tag v<version> --release-url <release page url> --notes <path> --commits <file of `git log --format='%h %s'` over the range>
 ```
 
 The range runs from the last **published** release, not the last tag. A tag whose build failed never published, so its changes belong in the next tag's notes: carry them over rather than writing only what is new since the failed tag.

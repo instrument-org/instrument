@@ -431,9 +431,10 @@ export function MessageCard({
         stretches && "message-edits",
       )}
     >
-      <div className="flex min-w-0 items-center gap-2 border-b border-border px-3.5 py-2 text-xs text-muted-foreground [&_svg]:size-3.5">
+      <div className="flex min-w-0 items-start gap-2 border-b border-border px-3.5 py-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&>svg]:mt-px">
         {kind.icon}
-        <span className="min-w-0 truncate">
+        {/* Wraps, so every recipient of a long list stays in view. */}
+        <span className="min-w-0 wrap-break-word">
           {message.kind === "prompt" ? (
             <PromptFor to={message.to} />
           ) : (

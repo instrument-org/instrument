@@ -261,6 +261,16 @@ describe("where a press writes its request", () => {
     ).toEqual({ chat: CHAT, isAgain: false, waitingElsewhere: [] });
   });
 
+  it("is the chat a step went to when it is pressed again", () => {
+    expect(
+      placeFor(progressFrom({ steps: { collect: { chat: CHAT } } }), [], {
+        digest: "d",
+        place: { step: "collect" },
+        quote: COMPARE,
+      }),
+    ).toEqual({ chat: CHAT, isAgain: false, waitingElsewhere: [] });
+  });
+
   it("is the same request again for a second press, however the person edited it", () => {
     const progress = asked([{ step: "collect" }, one]);
     const ask = { digest: "d", place: { step: "collect" }, quote: COMPARE };

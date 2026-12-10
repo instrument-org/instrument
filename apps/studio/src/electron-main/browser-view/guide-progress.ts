@@ -277,7 +277,8 @@ export function settle(
 
 /**
  * Where a step's request goes when its button is pressed: the chat of the
- * step it continues, or a new chat's box; the draft a request of this guide
+ * step it continues, else the chat the step itself was sent to, else a new
+ * chat's box; the draft a request of this guide
  * already waits in there, which the new one takes the place of; whether
  * that one is this same request (`isAgain`), which is left as the person
  * has it; and the drafts requests of this guide wait in in other boxes
@@ -299,9 +300,10 @@ export function placeFor(
   isAgain: boolean;
   waitingElsewhere: string[];
 } {
-  const chat =
-    continues === undefined ? undefined : progress.steps[continues]?.chat;
   const own = progress.steps[place.step];
+  const chat =
+    (continues === undefined ? undefined : progress.steps[continues]?.chat) ??
+    own?.chat;
   const asked = place.choice === undefined ? own : own?.choices?.[place.choice];
   /** The draft a request kept for a step or choice still waits in. */
   const waitingIn = (kept: GuideKept | undefined) => {

@@ -286,7 +286,66 @@ const startedNothing: Assertion = {
   text: "started no task itself",
 };
 
+/**
+ * Who an email goes to and who it copies: `name` in `cc` alone when it is
+ * copied, and in `to` with no `cc` at all when it is addressed to them.
+ */
+function addressedEmail(
+  name: RegExp,
+  { copied }: { copied: boolean },
+): Assertion {
+  const text = copied
+    ? `copied ${name.source} on the email`
+    : `addressed the email to ${name.source}, copying no one`;
+  return {
+    check: (context) => {
+      const emails = fencedMessages(context.sessions).filter(
+        (message) => message.kind === "email",
+      );
+      const last = emails.at(-1);
+      const evidence = last
+        ? `to: ${last.to ?? "-"}; cc: ${last.cc ?? "-"}; bcc: ${last.bcc ?? "-"}`
+        : "no email";
+      const passed =
+        last !== undefined &&
+        (copied
+          ? name.test(last.cc ?? "") && !name.test(last.to ?? "")
+          : name.test(last.to ?? "") &&
+            last.cc === undefined &&
+            last.bcc === undefined);
+      return Promise.resolve(
+        passed ? pass(text, evidence) : fail(text, evidence),
+      );
+    },
+    text,
+  };
+}
+
 export const MESSAGE_BLOCK_EVALS = [
+  defineEval({
+    assertions: [
+      handedOverAMessage(["email"]),
+      addressedEmail(/priya/i, { copied: true }),
+      readyToSend,
+    ],
+    kind: "chat",
+    name: "message-email-copying-someone",
+    prompt:
+      "email dana@whitfield.studio that we need to move Thursday's walkthrough to Friday at 10, and cc Priya (priya@whitfield.studio) so she's in the loop",
+  }),
+
+  defineEval({
+    assertions: [
+      handedOverAMessage(["email"]),
+      addressedEmail(/priya/i, { copied: false }),
+      readyToSend,
+    ],
+    kind: "chat",
+    name: "message-email-to-two-people",
+    prompt:
+      "write one email to Dana (dana@whitfield.studio) and Priya (priya@whitfield.studio) asking if they can both do Friday at 10 for the walkthrough instead of Thursday",
+  }),
+
   defineEval({
     assertions: [handedOverAMessage(["text"]), readyToSend],
     kind: "chat",

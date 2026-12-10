@@ -28,6 +28,7 @@ import { BROWSER_EXTENSIONS_SESSION } from "@/shared/browser-extensions";
 import { APP_NAME } from "@instrument-org/shared";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { GearIcon } from "@phosphor-icons/react/Gear";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { PushPinSlashIcon } from "@phosphor-icons/react/PushPinSlash";
 import { PowerIcon } from "@phosphor-icons/react/Power";
@@ -90,30 +91,33 @@ function markPinsDrawn(pinnedIds: string[]) {
  */
 const groups = new Set<{
   activate: (extension: BrowserExtension) => void;
+  activateId: (extensionId: string) => void;
   element: () => HTMLElement | null;
   openShield: () => void;
 }>();
 
 /**
- * Presses an extension's button, as a click on it does, for its shortcut:
- * the one in the row nearest the top right of the page that has the
- * keyboard (`document.activeElement`, the page's `<webview>`), where the
- * page's own row draws it.
+ * Presses an extension's button, as a click on it does, for its shortcut,
+ * pinned or not: in the group nearest the top right of the page that has
+ * the keyboard (`document.activeElement`, the page's `<webview>`), where the
+ * page's own row draws it, or any group when every row folded its away.
  */
 export function openExtensionPopup(extensionId: string): void {
   const page = document.activeElement?.getBoundingClientRect();
-  const lists = [...document.querySelectorAll("browser-action-list")].filter(
-    (list) => list.getClientRects().length > 0,
+  const all = [...groups];
+  const shown = all.filter(
+    (group) => (group.element()?.getClientRects().length ?? 0) > 0,
   );
+  const candidates = shown.length > 0 ? shown : all;
   const nearest = page
-    ? min(lists, (list) => {
-        const { bottom, right } = list.getBoundingClientRect();
-        return Math.abs(right - page.right) + Math.abs(bottom - page.top);
+    ? min(candidates, (group) => {
+        const box = group.element()?.getBoundingClientRect();
+        return box
+          ? Math.abs(box.right - page.right) + Math.abs(box.bottom - page.top)
+          : Infinity;
       })
-    : lists[0];
-  nearest?.shadowRoot
-    ?.querySelector<HTMLElement>(`#${CSS.escape(extensionId)}`)
-    ?.click();
+    : candidates[0];
+  nearest?.activateId(extensionId);
 }
 
 /**
@@ -169,7 +173,8 @@ export function BrowserExtensionButtons({
 
   // The list draws every extension's button in its own shadow root; a
   // sheet of ours there makes each the row's kind of control (a 28px glyph
-  // that fills only on hover), hides the unpinned ones and dots the refused.
+  // that fills only on hover or while its popup is open), hides the
+  // unpinned ones and dots the refused.
   const unpinned = extensions.filter((extension) => !extension.pinned);
   const refused = extensions.filter(isRefused);
   const pinnedIds = extensions
@@ -182,7 +187,9 @@ export function BrowserExtensionButtons({
   const sheet = [
     ":host{gap:2px}",
     ".action{width:28px;height:28px;border-radius:var(--radius-md);background-size:16px 16px}",
-    ".action:hover{background-color:color-mix(in srgb,var(--foreground) 8%,transparent)}",
+    // Filled on hover and while its popup is open, as the bar's own
+    // controls are while their menu is.
+    '.action:hover,.action[aria-expanded="true"]{background-color:color-mix(in srgb,var(--foreground) 8%,transparent)}',
     "@keyframes extension-enter{from{width:0;opacity:0;transform:scale(.6)}to{width:28px;opacity:1;transform:scale(1)}}",
     ...entering.map(
       (id) =>
@@ -232,10 +239,29 @@ export function BrowserExtensionButtons({
     }
   }, [connectedName]);
 
+  const puzzleRef = useRef<HTMLButtonElement>(null);
   const activate = (extension: BrowserExtension) => {
-    listRef.current?.shadowRoot
-      ?.querySelector<HTMLElement>(`#${extension.id}`)
-      ?.click();
+    const button = listRef.current?.shadowRoot?.querySelector<HTMLElement>(
+      `#${CSS.escape(extension.id)}`,
+    );
+    if (button && button.getClientRects().length > 0) {
+      button.click();
+      return;
+    }
+    // An unpinned extension has no button in sight, so its popup opens
+    // under the puzzle piece, where Chrome shows its button while it is open.
+    const anchor = puzzleRef.current?.getBoundingClientRect();
+    void window.browserAction?.activate(BROWSER_EXTENSIONS_SESSION, {
+      anchorRect: {
+        height: anchor?.height ?? 0,
+        width: anchor?.width ?? 0,
+        x: anchor?.left ?? 0,
+        y: anchor?.top ?? 0,
+      },
+      eventType: "click",
+      extensionId: extension.id,
+      tabId: tabId ?? -1,
+    });
   };
   const press = (extension: BrowserExtension) => {
     if (isRefused(extension)) {
@@ -246,10 +272,19 @@ export function BrowserExtensionButtons({
   };
   const groupRef = useRef<HTMLDivElement>(null);
   const pressFromMenu = useEffectEvent(press);
+  const pressId = useEffectEvent((extensionId: string) => {
+    const extension = extensions.find(({ id }) => id === extensionId);
+    if (extension) {
+      press(extension);
+    }
+  });
   useEffect(() => {
     const group = {
       activate: (extension: BrowserExtension) => {
         pressFromMenu(extension);
+      },
+      activateId: (extensionId: string) => {
+        pressId(extensionId);
       },
       element: () => groupRef.current,
       openShield: () => {
@@ -327,8 +362,7 @@ export function BrowserExtensionButtons({
               itself takes the pointer. */}
           <browser-action-list
             className={cn(
-              // A button's hover and open-popup fill, as the bar's own controls draw theirs.
-              "[--browser-action-hover-bg:color-mix(in_oklab,var(--color-foreground)_8%,transparent)] [-webkit-app-region:no-drag]",
+              "[-webkit-app-region:no-drag]",
               !hasPinned && "hidden",
               PINNED_EXTENSIONS_FOLD,
             )}
@@ -344,6 +378,7 @@ export function BrowserExtensionButtons({
             <ToolbarTooltip label="Extensions">
               <DropdownMenuTrigger asChild>
                 <button
+                  ref={puzzleRef}
                   aria-label="Extensions"
                   className={TOOLBAR_ICON_BUTTON_CLASSNAME}
                   type="button"
@@ -601,8 +636,9 @@ function ExtensionRow({
 
 /**
  * What a right-click on an extension's button offers, as Chrome's does: its
- * name to its store page, pin or unpin, turn off (or on, for one an app
- * page shows while it is off), Remove, and Manage Extensions.
+ * name to its store page, Options for one that has an options page, pin or
+ * unpin, turn off (or on, for one an app page shows while it is off),
+ * Remove, and Manage Extensions.
  */
 export function ButtonMenuItems({
   extension,
@@ -621,6 +657,16 @@ export function ButtonMenuItems({
         <span className="truncate">{extension.name}</span>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
+      {extension.optionsPage && (
+        <DropdownMenuItem
+          onSelect={() => {
+            actions.openOptions(extension);
+          }}
+        >
+          <GearIcon className="size-4" />
+          Options
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onSelect={() => {
           actions.setPinned(extension, !extension.pinned);

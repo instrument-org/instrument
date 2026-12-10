@@ -211,6 +211,21 @@ const ManifestWordsSchema = z.object({
   icons: z.record(z.string(), z.string()).catch({}),
 });
 
+/** Where a manifest names its options page: `options_ui.page`, or MV2's `options_page`. */
+const OptionsPageSchema = z.object({
+  options_page: z.string().optional().catch(undefined),
+  options_ui: z.object({ page: z.string() }).optional().catch(undefined),
+});
+
+/** A running extension's options page, which Chrome's Options item opens. */
+function optionsPageOf(extension: Extension): string | null {
+  const parsed = OptionsPageSchema.safeParse(extension.manifest);
+  const page = parsed.success
+    ? (parsed.data.options_ui?.page ?? parsed.data.options_page)
+    : undefined;
+  return page ? new URL(page, extension.url).href : null;
+}
+
 /**
  * Chrome extension support on the in-app browser's session, turned on once
  * before the window is up (`guest-session.ts`), so the window's buttons find
@@ -1023,6 +1038,7 @@ export async function listBrowserExtensions(): Promise<BrowserExtension[]> {
         enabled: extension !== undefined,
         id,
         notWorking: knownNotToWork(id),
+        optionsPage: extension ? optionsPageOf(extension) : null,
         pinned: !unpinned.includes(id),
         stepsCardUp: stepsCard?.id === id,
         unsupported: unsupportedFeatures(manifest),

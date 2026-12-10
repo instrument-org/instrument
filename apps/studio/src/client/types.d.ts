@@ -30,6 +30,20 @@ declare module "react" {
 
 declare global {
   interface Window {
+    // The extensions' buttons' bridge the preload exposes
+    // (`electron-chrome-extensions/browser-action`), for a press with no
+    // button in sight. Absent outside Electron.
+    browserAction?: {
+      activate: (
+        partition: string,
+        details: {
+          anchorRect: { height: number; width: number; x: number; y: number };
+          eventType: "click";
+          extensionId: string;
+          tabId: number;
+        },
+      ) => Promise<void>;
+    };
     api: {
       // Main's bookmarks (`client/bookmarks/store.ts`): every one as the
       // window loaded, ops sent back, and every change from anywhere. Absent

@@ -14,6 +14,7 @@ const extension = {
   id: STORE_ID,
   name: "1Password",
   notWorking: null,
+  optionsPage: null,
   pinned: true,
   stepsCardUp: false,
   unsupported: [],

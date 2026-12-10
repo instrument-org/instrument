@@ -120,6 +120,11 @@ export function useExtensionActions() {
     openDesktopApp: (extension: BrowserExtension) => {
       openDesktopApp({ id: extension.id });
     },
+    openOptions: (extension: BrowserExtension) => {
+      if (appWindow && extension.optionsPage) {
+        appWindow.openPage(extension.optionsPage, { gesture: "newTab" });
+      }
+    },
     openStore,
     openStorePage: (extension: BrowserExtension) => {
       openStore(chromeWebStorePageOf(extension.id));

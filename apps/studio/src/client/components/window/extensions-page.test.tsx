@@ -19,6 +19,7 @@ const PASSWORDS: BrowserExtension = {
   id: "passwords",
   name: "Passwords",
   notWorking: null,
+  optionsPage: null,
   pinned: false,
   stepsCardUp: false,
   unsupported: [],

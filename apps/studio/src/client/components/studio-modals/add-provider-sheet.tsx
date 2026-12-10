@@ -428,7 +428,11 @@ function useConnections() {
   const plans: Record<PlanProvider, string | undefined> = {
     chatgpt: accountsLine(chatgpt?.accounts ?? []),
     claude:
-      claude?.kind === "signed-in" ? `Connected as ${claude.email}` : undefined,
+      claude?.kind === "signed-in"
+        ? claude.email
+          ? `Connected as ${claude.email}`
+          : "Connected"
+        : undefined,
     grok: accountsLine(grok?.accounts ?? []),
   };
   const keyNames = (keys ?? []).map(

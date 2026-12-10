@@ -50,7 +50,7 @@ function PopoverContent({
   maxHeight?: string;
 }) {
   const container = usePortalContainer();
-  const chromeCollisionPadding = useChromeCollisionPadding();
+  const chromeCollisionPadding = useChromeCollisionPadding(collisionPadding);
 
   return (
     <PopoverPrimitive.Portal container={container}>
@@ -62,7 +62,7 @@ function PopoverContent({
           "z-50 w-72 overflow-hidden rounded-xl bg-popover p-4 text-popover-foreground shadow-float-sm outline-hidden",
           className,
         )}
-        collisionPadding={collisionPadding ?? chromeCollisionPadding}
+        collisionPadding={chromeCollisionPadding}
         data-slot="popover-content"
         onCloseAutoFocus={(event) => {
           returnFocus(event, onCloseAutoFocus);

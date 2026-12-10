@@ -111,6 +111,50 @@ describe("floating content and the window chrome", () => {
     expect(await topOf("menu")).toBeGreaterThanOrEqual(TOOLBAR_HEIGHT - 1);
   });
 
+  it("keeps a popover off the window's side edge", async () => {
+    await renderInBrowser(
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <Popover defaultOpen>
+          <PopoverTrigger>Open</PopoverTrigger>
+          <PopoverContent align="start">
+            Wider than the room left
+          </PopoverContent>
+        </Popover>
+      </div>,
+    );
+
+    await topOf("dialog");
+    const { right } = page
+      .getByRole("dialog")
+      .element()
+      .getBoundingClientRect();
+    expect(document.documentElement.clientWidth - right).toBeGreaterThanOrEqual(
+      7,
+    );
+  });
+
+  it("keeps the toolbar band when a caller pads its own content", async () => {
+    await renderInBrowser(
+      <ChromeInsetProvider top={TOOLBAR_HEIGHT}>
+        <LowInTheWindow>
+          <Popover defaultOpen>
+            <PopoverTrigger>Open</PopoverTrigger>
+            <PopoverContent
+              avoidCollisions={false}
+              className={GROWS_UPWARD}
+              collisionPadding={10}
+              side="top"
+            >
+              {OVERFLOWING_ROWS}
+            </PopoverContent>
+          </Popover>
+        </LowInTheWindow>
+      </ChromeInsetProvider>,
+    );
+
+    expect(await topOf("dialog")).toBeGreaterThanOrEqual(TOOLBAR_HEIGHT - 1);
+  });
+
   // The band belongs to the window that draws one. Nothing else reserves it,
   // not a component rendered on its own.
   it("takes the whole window where no chrome claims a band", async () => {

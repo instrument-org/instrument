@@ -47,7 +47,7 @@ function TooltipContent({
 }) {
   const container = usePortalContainer();
   const isHoverable = React.use(HoverableContext);
-  const chromeCollisionPadding = useChromeCollisionPadding();
+  const chromeCollisionPadding = useChromeCollisionPadding(collisionPadding);
 
   return (
     <TooltipPrimitive.Portal container={container}>
@@ -64,7 +64,7 @@ function TooltipContent({
           "z-50 w-fit rounded-md bg-popover px-3 py-1.5 text-xs text-pretty text-popover-foreground shadow-float-md",
           className,
         )}
-        collisionPadding={collisionPadding ?? chromeCollisionPadding}
+        collisionPadding={chromeCollisionPadding}
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         style={useAppZoomStyle({

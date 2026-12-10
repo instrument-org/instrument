@@ -108,7 +108,7 @@ function ContextMenuContent({
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
   const container = usePortalContainer();
-  const chromeCollisionPadding = useChromeCollisionPadding();
+  const chromeCollisionPadding = useChromeCollisionPadding(collisionPadding);
   const releaseGuard = useOpeningReleaseGuard({
     onPointerDownCapture,
     onPointerUpCapture,
@@ -125,7 +125,7 @@ function ContextMenuContent({
           "z-50 max-h-[calc(var(--radix-context-menu-content-available-height)/var(--content-zoom))] min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
           className,
         )}
-        collisionPadding={collisionPadding ?? chromeCollisionPadding}
+        collisionPadding={chromeCollisionPadding}
         data-slot="context-menu-content"
         {...releaseGuard}
         style={useAppZoomStyle(style)}
@@ -270,10 +270,12 @@ function ContextMenuSub({
 
 function ContextMenuSubContent({
   className,
+  collisionPadding,
   style,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
   const container = usePortalContainer();
+  const chromeCollisionPadding = useChromeCollisionPadding(collisionPadding);
 
   return (
     // Portalled outside the parent content so it isn't a DOM
@@ -285,6 +287,7 @@ function ContextMenuSubContent({
           "z-50 min-w-[8rem] overflow-hidden rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm",
           className,
         )}
+        collisionPadding={chromeCollisionPadding}
         data-slot="context-menu-sub-content"
         style={useAppZoomStyle(style)}
         {...props}

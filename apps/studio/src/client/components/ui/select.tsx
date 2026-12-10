@@ -31,7 +31,7 @@ function SelectContent({
   // Read by `position="popper"` alone: item-aligned placement is Radix's own
   // arithmetic against the window rather than the collision middleware, and
   // takes the whole window height the way a native menu does.
-  const chromeCollisionPadding = useChromeCollisionPadding();
+  const chromeCollisionPadding = useChromeCollisionPadding(collisionPadding);
 
   return (
     <SelectPrimitive.Portal container={container}>
@@ -47,7 +47,7 @@ function SelectContent({
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
           className,
         )}
-        collisionPadding={collisionPadding ?? chromeCollisionPadding}
+        collisionPadding={chromeCollisionPadding}
         data-slot="select-content"
         onCloseAutoFocus={(event) => {
           returnFocus(event, onCloseAutoFocus);

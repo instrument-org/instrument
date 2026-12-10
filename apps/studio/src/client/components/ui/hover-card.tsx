@@ -1,4 +1,5 @@
 import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
+import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
 import * as HoverCardPrimitive from "@radix-ui/react-hover-card";
@@ -13,11 +14,13 @@ function HoverCard({
 function HoverCardContent({
   align = "center",
   className,
+  collisionPadding,
   sideOffset = 4,
   style,
   ...props
 }: React.ComponentProps<typeof HoverCardPrimitive.Content>) {
   const container = usePortalContainer();
+  const chromeCollisionPadding = useChromeCollisionPadding(collisionPadding);
 
   return (
     <HoverCardPrimitive.Portal
@@ -30,6 +33,7 @@ function HoverCardContent({
           "z-50 w-64 rounded-xl bg-popover p-4 text-popover-foreground shadow-float-md outline-hidden",
           className,
         )}
+        collisionPadding={chromeCollisionPadding}
         data-slot="hover-card-content"
         sideOffset={sideOffset}
         style={useAppZoomStyle(style)}

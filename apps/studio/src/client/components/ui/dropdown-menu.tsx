@@ -55,7 +55,7 @@ function DropdownMenuContent({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   const container = usePortalContainer();
-  const chromeCollisionPadding = useChromeCollisionPadding();
+  const chromeCollisionPadding = useChromeCollisionPadding(collisionPadding);
 
   return (
     <DropdownMenuPrimitive.Portal container={container}>
@@ -70,7 +70,7 @@ function DropdownMenuContent({
           "z-50 max-h-[calc(var(--radix-dropdown-menu-content-available-height)/var(--content-zoom))] min-w-32 overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
           className,
         )}
-        collisionPadding={collisionPadding ?? chromeCollisionPadding}
+        collisionPadding={chromeCollisionPadding}
         data-slot="dropdown-menu-content"
         onCloseAutoFocus={(event) => {
           returnFocus(event, onCloseAutoFocus);
@@ -219,10 +219,12 @@ function DropdownMenuSub({
 
 function DropdownMenuSubContent({
   className,
+  collisionPadding,
   style,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   const container = usePortalContainer();
+  const chromeCollisionPadding = useChromeCollisionPadding(collisionPadding);
 
   return (
     // Portalled outside the parent content so it isn't a DOM
@@ -234,6 +236,7 @@ function DropdownMenuSubContent({
           "z-50 min-w-32 overflow-hidden rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm",
           className,
         )}
+        collisionPadding={chromeCollisionPadding}
         data-slot="dropdown-menu-sub-content"
         style={useAppZoomStyle(style)}
         {...props}

@@ -51,4 +51,28 @@ describe("fetchForMcp", () => {
     expect((await refresh("rt-retry")).status).toBe(503);
     expect((await refresh("rt-retry")).status).toBe(200);
   });
+
+  it("logs the host, status and error code of a refresh refused with a 200, never a token", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ error: "invalid_refresh_token", ok: false }),
+      ),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await refresh("rt-slack");
+    await vi.waitFor(() => {
+      expect(warn).toHaveBeenCalled();
+    });
+
+    expect(warn.mock.calls).toMatchInlineSnapshot(`
+      [
+        [
+          "MCP token refresh refused: auth.example HTTP 200 (invalid_refresh_token)",
+        ],
+      ]
+    `);
+    warn.mockRestore();
+  });
 });

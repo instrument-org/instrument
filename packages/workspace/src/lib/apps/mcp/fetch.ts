@@ -37,7 +37,8 @@ export const fetchForMcp: typeof fetch = async (input, init) => {
     refreshes.set(refresh, shared);
     const settled = shared;
     settled.then(
-      ({ init: answered }) => {
+      ({ body, init: answered }) => {
+        logFailedRefresh(refresh, answered.status, body);
         // A refused or failed refresh is not kept: a later attempt may be
         // answered differently.
         if (answered.status < 200 || answered.status >= 300) {
@@ -50,7 +51,10 @@ export const fetchForMcp: typeof fetch = async (input, init) => {
           }
         }, REFRESH_REUSE_MS).unref();
       },
-      () => {
+      (error: unknown) => {
+        console.warn(
+          `MCP token refresh failed: ${refreshHost(refresh)} (${error instanceof Error ? error.message : "unknown error"})`,
+        );
         refreshes.delete(refresh);
       },
     );
@@ -83,6 +87,54 @@ async function globalResponse(
   }
   const foreign = response as Response;
   return new Response(foreign.body, foreign);
+}
+
+/**
+ * Logs a refresh answered without an access token: the token endpoint's host,
+ * the status and the error code, never the body or a token, since the log
+ * travels with feedback reports. Slack's endpoint refuses with a 200 and
+ * `{"ok":false,"error":...}`, which the SDK cannot read as an OAuth error, so
+ * the status alone would not show the refusal.
+ */
+function logFailedRefresh(
+  refresh: string,
+  status: number,
+  body: ArrayBuffer,
+): void {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    parsed = undefined;
+  }
+  const answer =
+    typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, unknown>) // A JSON object, read field by field below.
+      : {};
+  if (
+    status >= 200 &&
+    status < 300 &&
+    typeof answer.access_token === "string"
+  ) {
+    return;
+  }
+  const code =
+    typeof answer.error === "string"
+      ? answer.error.replaceAll(/[^\w.:-]/g, "").slice(0, 80)
+      : parsed === undefined
+        ? "unreadable answer"
+        : "no access token";
+  console.warn(
+    `MCP token refresh refused: ${refreshHost(refresh)} HTTP ${status} (${code})`,
+  );
+}
+
+function refreshHost(refresh: string): string {
+  try {
+    return new URL(refresh.split("\n")[0] ?? "").host;
+  } catch {
+    return "unknown host";
+  }
 }
 
 /** The token endpoint and refresh token of a refresh grant; nothing for any other request. */

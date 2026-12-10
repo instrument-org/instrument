@@ -62,9 +62,8 @@ function InstrumentProviderGlyph({ className }: { className?: string }) {
 }
 
 /**
- * Claude's own mark, one color, for a Claude account, and for Anthropic
- * everywhere but the moment a provider is chosen by its API key, where the
- * company's mark is the one on the key's page.
+ * Claude's own mark, one color, for a Claude account. Anthropic uses the
+ * company's mark, so the two are easy to tell apart.
  */
 function ClaudeMark({ className }: { className?: string }) {
   return <VendorMark className={className} svg={claude} />;
@@ -77,10 +76,9 @@ function GrokMark({ className }: { className?: string }) {
 
 /**
  * The providers whose mark has a version in its own colors. The rest are
- * drawn in one color either way, which for OpenAI and xAI is their mark.
+ * drawn in one color either way, which for Anthropic, OpenAI and xAI is their mark.
  */
 const PROVIDER_COLOR_SVG: Partial<Record<AIProviderType, string>> = {
-  anthropic: claudeColor,
   cerebras: cerebrasColor,
   "claude-account": claudeColor,
   deepinfra: deepinfraColor,
@@ -100,7 +98,7 @@ const PROVIDER_ICON_MAP: Record<
   AIProviderType,
   ComponentType<{ className?: string }> | null
 > = {
-  anthropic: ClaudeMark,
+  anthropic: SiAnthropic,
   cerebras: Cerebras,
   "chatgpt-account": SiOpenai,
   "claude-account": ClaudeMark,
@@ -133,7 +131,6 @@ const PROVIDER_ICON_MAP: Record<
 export function AIProviderIcon({
   className = "size-5",
   colored = false,
-  company = false,
   displayName,
   showTooltip = false,
   type,
@@ -141,8 +138,6 @@ export function AIProviderIcon({
   className?: string;
   /** The mark in its brand's colors where it has them, and Instrument's in green. */
   colored?: boolean;
-  /** The company's mark rather than its product's (Anthropic rather than Claude), for choosing a provider by its API key. */
-  company?: boolean;
   displayName?: string;
   showTooltip?: boolean;
   type: AIProviderType;
@@ -154,9 +149,7 @@ export function AIProviderIcon({
       ? cn("text-brand-600 dark:text-brand-400", className)
       : className;
   const icon =
-    company && type === "anthropic" ? (
-      <SiAnthropic className={markClass} />
-    ) : colorSvg === undefined ? (
+    colorSvg === undefined ? (
       <Icon className={markClass} />
     ) : (
       <VendorMark className={markClass} svg={colorSvg} />

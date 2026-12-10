@@ -114,7 +114,7 @@ export function AIProviderEditDialog({
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <AIProviderIcon company type={config.type} />
+            <AIProviderIcon type={config.type} />
             {config.displayName ?? providerMetadata.name}
           </DialogTitle>
           <DialogDescription>{providerMetadata.description}</DialogDescription>

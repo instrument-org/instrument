@@ -914,6 +914,34 @@ describe("useDictation with a live stream", () => {
     expect(result.current.live).toBeUndefined();
   });
 
+  // The stream's `complete` says it heard the take's length, not that its
+  // last words settled: words still showing as heard at Stop must land.
+  it("uploads the whole take when it ends on words that never settled", async () => {
+    const { onText, result, stream } = await startLive();
+    act(() => {
+      stream.send({ final: false, text: "into a pattern", type: "text" });
+    });
+    await waitFor(() => {
+      expect(result.current.live?.interim).toBe("into a pattern");
+    });
+
+    act(() => {
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(mocks.finish).toHaveBeenCalled();
+    });
+    act(() => {
+      stream.send({ complete: true, reason: "stopped", type: "end" });
+      stream.close();
+    });
+
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalledWith("Hello there.");
+    });
+    expect(mocks.transcribe).toHaveBeenCalledTimes(1);
+  });
+
   it("uploads the whole take when the stream missed some of it", async () => {
     const { onText, result, stream } = await startLive();
 
@@ -959,13 +987,16 @@ describe("useDictation with a live stream", () => {
     Object.assign(mocks, NEEDS_PLAN);
     const { onText, result, stream } = await startLive(["Book a table."]);
 
+    // Words still being heard at the limit land as heard, since an upload
+    // would be refused too.
     act(() => {
+      stream.send({ final: false, text: "for four", type: "text" });
       stream.send({ complete: true, reason: "limit", type: "end" });
       stream.close();
     });
 
     await waitFor(() => {
-      expect(onText).toHaveBeenCalledWith("Book a table.");
+      expect(onText).toHaveBeenCalledWith("Book a table. for four");
     });
     expect(result.current.phase.kind).toBe("idle");
     expect(mocks.transcribe).not.toHaveBeenCalled();

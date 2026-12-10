@@ -550,8 +550,16 @@ export function useDictation({
           return;
         }
         const end = stream && streaming ? await finishLive(stream) : undefined;
-        if (stream && end?.complete) {
-          const text = stream.finals.join(" ");
+        // A stream that heard the whole take can still end on words that
+        // never settled, which only the whole recording has; at billing's
+        // limit, which would refuse that upload too, they land as heard.
+        const unsettled = stream?.interim ?? "";
+        if (
+          stream &&
+          end?.complete &&
+          (unsettled === "" || end.reason === "limit")
+        ) {
+          const text = [...stream.finals, unsettled].filter(Boolean).join(" ");
           clearLive();
           setPhase({ kind: "idle" });
           kept.current = undefined;

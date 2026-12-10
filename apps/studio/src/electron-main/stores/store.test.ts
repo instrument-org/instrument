@@ -1,9 +1,22 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import Store, { rememberStoreReads } from "./store";
+import Store, {
+  flushStoreWrites,
+  rememberStoreReads,
+  STORE_WRITE_DELAY_MS,
+} from "./store";
 
 type Shape = { list: string[]; name: string };
 
@@ -15,6 +28,8 @@ beforeEach(() => {
   reads = 0;
 });
 afterEach(() => {
+  flushStoreWrites();
+  vi.useRealTimers();
   fs.rmSync(dir, { force: true, recursive: true });
 });
 
@@ -58,6 +73,7 @@ describe("remembering reads", () => {
   it("reads what it wrote once, through its deserialize", () => {
     const store = open();
     store.set("name", "second");
+    flushStoreWrites();
     reads = 0;
 
     expect(store.get("name")).toBe("second");
@@ -107,5 +123,141 @@ describe("remembering reads", () => {
       [["a"], []],
       [["a", "b"], ["a"]],
     ]);
+  });
+
+  describe("writing later", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    const onDisk = (store: Store<Shape>): unknown =>
+      JSON.parse(fs.readFileSync(store.path, "utf8"));
+
+    /** Lets the waiting writes start, then waits for the store's file to hold `value`. */
+    const landed = async (store: Store<Shape>, value: Partial<Shape>) => {
+      vi.advanceTimersByTime(STORE_WRITE_DELAY_MS);
+      await vi.waitFor(() => {
+        expect(onDisk(store)).toMatchObject(value);
+      });
+    };
+
+    it("answers a set at once and writes it a beat later", async () => {
+      const store = open();
+
+      store.set("name", "second");
+
+      expect(store.get("name")).toBe("second");
+      expect(onDisk(store)).toMatchObject({ name: "first" });
+      await landed(store, { name: "second" });
+    });
+
+    it("writes the sets of one beat once", async () => {
+      let writes = 0;
+      const store = new Store<Shape>({
+        cwd: dir,
+        defaults: { list: [], name: "first" },
+        name: "test",
+        serialize: (value) => {
+          writes += 1;
+          return JSON.stringify(value);
+        },
+      });
+      writes = 0;
+
+      store.set("name", "second");
+      store.set("list", ["a"]);
+      store.set("name", "third");
+      await landed(store, { name: "third" });
+
+      expect(writes).toBe(1);
+      expect(onDisk(store)).toEqual({ list: ["a"], name: "third" });
+    });
+
+    it("writes what is waiting at once on a flush, over a write on its way", async () => {
+      const store = open();
+      store.set("name", "second");
+      vi.advanceTimersByTime(STORE_WRITE_DELAY_MS);
+
+      store.set("name", "third");
+      flushStoreWrites();
+      expect(onDisk(store)).toMatchObject({ name: "third" });
+
+      // The write of "second" that was on its way finishes without landing:
+      // it ends by removing its temporary file.
+      const removed = vi.spyOn(fs.promises, "rm");
+      await vi.waitFor(() => {
+        expect(removed).toHaveBeenCalled();
+      });
+      await removed.mock.results[0]?.value;
+      removed.mockRestore();
+      expect(onDisk(store)).toMatchObject({ name: "third" });
+    });
+
+    it("writes the bytes electron-store's own write does", async () => {
+      const later = open();
+      later.set("list", ["a", "b"]);
+      await landed(later, { list: ["a", "b"] });
+      const text = fs.readFileSync(later.path, "utf8");
+
+      fs.rmSync(later.path);
+      const now = open();
+      now.set("list", ["a", "b"]);
+      flushStoreWrites();
+
+      expect(fs.readFileSync(now.path, "utf8")).toBe(text);
+    });
+
+    it("writes over a write from elsewhere that lands while its own waits", async () => {
+      const store = open();
+      store.set("name", "ours");
+
+      fs.writeFileSync(
+        store.path,
+        JSON.stringify({ list: [], name: "from elsewhere" }),
+      );
+
+      expect(store.get("name")).toBe("ours");
+      await landed(store, { name: "ours" });
+    });
+
+    it("reads back an encrypted store's file", async () => {
+      const key = crypto.randomBytes(32);
+      const openEncrypted = () =>
+        new Store<Shape>({
+          cwd: dir,
+          defaults: { list: [], name: "first" },
+          deserialize: (text) => {
+            const [iv = "", data = ""] = text.split(":");
+            const decipher = crypto.createDecipheriv(
+              "aes-256-cbc",
+              key,
+              Buffer.from(iv, "base64"),
+            );
+            return JSON.parse(
+              decipher.update(data, "base64", "utf8") + decipher.final("utf8"),
+            ) as Shape;
+          },
+          name: "secret",
+          serialize: (value) => {
+            const iv = crypto.randomBytes(16);
+            const cipher = crypto.createCipheriv("aes-256-cbc", key, iv);
+            const data =
+              cipher.update(JSON.stringify(value), "utf8", "base64") +
+              cipher.final("base64");
+            return `${iv.toString("base64")}:${data}`;
+          },
+        });
+      const store = openEncrypted();
+      const before = fs.readFileSync(store.path, "utf8");
+
+      store.set("name", "hidden");
+      vi.advanceTimersByTime(STORE_WRITE_DELAY_MS);
+      await vi.waitFor(() => {
+        expect(fs.readFileSync(store.path, "utf8")).not.toBe(before);
+      });
+
+      expect(fs.readFileSync(store.path, "utf8")).not.toContain("hidden");
+      expect(openEncrypted().get("name")).toBe("hidden");
+    });
   });
 });

@@ -4,6 +4,7 @@ import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import path from "node:path";
 
+import { flushStoreWrites } from "../stores/store";
 import { pathKey, pathWithin, samePath } from "./path-identity";
 import {
   CURRENT_SETTINGS_VERSION,
@@ -317,6 +318,8 @@ function isDirectory(dir: string) {
 
 /** Copy the sign-ins in a keys folder into a new workspace's machine folder. */
 function copySignIns(fromDir: string, machineDir: string) {
+  // A sign-in a moment ago may still be waiting to reach its file.
+  flushStoreWrites();
   const keysDir = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.keys);
   for (const file of SIGN_IN_FILES) {
     if (fs.existsSync(path.join(fromDir, file))) {

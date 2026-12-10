@@ -510,8 +510,19 @@ describe("SessionMessage.toModelMessages", () => {
       type: "data-viewContext" as const,
     });
     const first = baseMetadata();
-    const second = baseMetadata();
-    const third = baseMetadata();
+    // Messages of one session, as a chat's own are: a session that has not
+    // heard the screen yet hears it whole.
+    const inFirstSession = (metadata: ReturnType<typeof baseMetadata>) => ({
+      ...metadata,
+      messageMetadata: {
+        ...metadata.messageMetadata,
+        sessionId: first.sessionId,
+      },
+      partMetadata: { ...metadata.partMetadata, sessionId: first.sessionId },
+      sessionId: first.sessionId,
+    });
+    const second = inFirstSession(baseMetadata());
+    const third = inFirstSession(baseMetadata());
 
     const result = await SessionMessage.toModelMessages(
       [

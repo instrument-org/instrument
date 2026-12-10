@@ -1,7 +1,7 @@
 {
   "package": "just-bash",
-  "version": "3.6.1",
-  "tag": "just-bash@3.6.1",
+  "version": "3.6.4",
+  "tag": "just-bash@3.6.4",
   "repository": "https://github.com/vercel-labs/just-bash.git",
   "skip": ["dist/bundle/browser.js", "dist/bundle/index.cjs"],
   "parts": [
@@ -72,7 +72,7 @@
     },
     {
       "name": "ls -l",
-      "diff": "ls-long-format-3.6.0.diff"
+      "diff": "ls-long-format-3.6.4.diff"
     },
     {
       "name": "cp follows links",
@@ -84,9 +84,8 @@
     },
     {
       "name": "glob after quotes",
-      "pulls": [
-        { "number": 588, "commit": "2bd0de5091e0e189d745b275bfee3094782d3d15" }
-      ]
+      "diff": "glob-after-quotes-3.6.4.diff",
+      "ports": [588]
     },
     {
       "name": "redirect directories",
@@ -134,11 +133,15 @@
     },
     {
       "name": "file ids",
-      "diff": "file-ids-3.6.1.diff"
+      "diff": "file-ids-3.6.4.diff"
     },
     {
       "name": "stderr joins stdout",
       "diff": "stderr-joins-stdout-3.6.1.diff"
+    },
+    {
+      "name": "missing mount root",
+      "diff": "missing-mount-root-3.6.4.diff"
     }
   ]
 }

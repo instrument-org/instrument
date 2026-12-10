@@ -78,6 +78,8 @@ minimumReleaseAgeExclude:
   - "@anthropic-ai/claude-agent-sdk@0.3.332"
   # Taken ahead of the age cutoff for 45.6's WebContentsView fixes and 45.6.2's code-cache fix.
   - "electron@45.7.0"
+  # Taken ahead of the age cutoff for 3.6.2 to 3.6.4's regex limits and ReadWriteFs locking.
+  - "just-bash@3.6.4"
 
 overrides:
   # The node-abi electron-builder resolves can predate the Electron Studio builds
@@ -99,9 +101,6 @@ overrides:
   # follows symlinks inside the target, keeps setuid bits, and has no
   # decompression-size cap.
   adm-zip: ^0.6.1
-  # just-bash 3.6.1's guarded-fetch, the agent's `curl`, resolves undici 7.29.0,
-  # which has a TLS certificate validation bypass. just-bash 3.6.2 moves it.
-  "guarded-fetch>undici": ^7.30.3
   # One KaTeX for everything: Crepe's editor stylesheet comes from its own
   # KaTeX, and 0.18 renamed the layout classes (`.base` to `.katex-base`), so
   # markup from another version renders against rules it does not match.
@@ -124,7 +123,7 @@ patchedDependencies:
   electron-chrome-web-store@0.13.0: patches/electron-chrome-web-store@0.13.0.patch
   # Generated, never hand-edited: `pnpm scripts:rebuild-just-bash-patch` builds it
   # from patches/just-bash-sources/ (docs/architecture/just-bash-upstream.md).
-  just-bash@3.6.1: patches/just-bash@3.6.1.patch
+  just-bash@3.6.4: patches/just-bash@3.6.4.patch
   sonner@2.0.7: patches/sonner@2.0.7.patch
 
 # pnpm 11 defaults this to "install", so every `pnpm run`/`pnpm exec` verifies

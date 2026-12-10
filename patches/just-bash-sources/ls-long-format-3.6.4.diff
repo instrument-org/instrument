@@ -196,18 +196,18 @@ index 5ad0acc..08cbf30 100644
    dev?: number | bigint;
    ino?: number | bigint;
 diff --git a/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts b/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts
-index 7619608..58ac492 100644
+index 7d56bca..552770d 100644
 --- a/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts
 +++ b/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts
-@@ -45,6 +45,7 @@ import {
-   isPathWithinRoot,
+@@ -46,6 +46,7 @@ import {
    isSameOrDescendantPath,
+   nativeRealpathSync,
    normalizePath,
 +  ownerNames,
    resolveCanonicalPath,
    resolveCanonicalPathNoSymlinks,
    sanitizeFsError,
-@@ -709,6 +710,7 @@ export class OverlayFs implements IFileSystem {
+@@ -712,6 +713,7 @@ export class OverlayFs implements IFileSystem {
          mtime: lstatResult.mtime,
          dev: lstatResult.dev,
          ino: lstatResult.ino,
@@ -215,7 +215,7 @@ index 7619608..58ac492 100644
        };
      } catch (e) {
        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
-@@ -781,6 +783,7 @@ export class OverlayFs implements IFileSystem {
+@@ -784,6 +786,7 @@ export class OverlayFs implements IFileSystem {
          mtime: stat.mtime,
          dev: stat.dev,
          ino: stat.ino,
@@ -224,18 +224,18 @@ index 7619608..58ac492 100644
      } catch (e) {
        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
 diff --git a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts b/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
-index f1b5501..cf24b98 100644
+index 4c942ab..21e18b1 100644
 --- a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
 +++ b/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
-@@ -36,6 +36,7 @@ import { resolvePath as resolveVPath } from "../path-utils.js";
- import {
+@@ -37,6 +37,7 @@ import {
    isPathWithinRoot,
+   nativeRealpathSync,
    normalizePath,
 +  ownerNames,
    resolveCanonicalPath,
    resolveCanonicalPathNoSymlinks,
-   sanitizeFsError,
-@@ -604,6 +605,7 @@ export class ReadWriteFs implements IFileSystem {
+   resolvePathComponentsWithinRoot,
+@@ -701,6 +702,7 @@ export class ReadWriteFs implements IFileSystem {
          dev: stat.dev,
          ino: stat.ino,
          identity: `real:${stat.dev}:${stat.ino}`,
@@ -243,7 +243,7 @@ index f1b5501..cf24b98 100644
        };
      } catch (e) {
        const err = e as NodeJS.ErrnoException;
-@@ -634,6 +636,7 @@ export class ReadWriteFs implements IFileSystem {
+@@ -735,6 +737,7 @@ export class ReadWriteFs implements IFileSystem {
          dev: stat.dev,
          ino: stat.ino,
          identity: `real:${stat.dev}:${stat.ino}`,
@@ -252,7 +252,7 @@ index f1b5501..cf24b98 100644
      } catch (e) {
        const err = e as NodeJS.ErrnoException;
 diff --git a/packages/just-bash/src/fs/real-fs-utils.ts b/packages/just-bash/src/fs/real-fs-utils.ts
-index 961e18c..ddb40c0 100644
+index 664cf93..811c486 100644
 --- a/packages/just-bash/src/fs/real-fs-utils.ts
 +++ b/packages/just-bash/src/fs/real-fs-utils.ts
 @@ -11,6 +11,7 @@
@@ -263,7 +263,7 @@ index 961e18c..ddb40c0 100644
  import * as nodePath from "node:path";
  
  // Re-export path utilities used by callers that import from real-fs-utils.
-@@ -264,3 +265,55 @@ export function sanitizeFsError(
+@@ -421,3 +422,55 @@ export function sanitizeFsError(
    const code = err.code || "EIO";
    throw new Error(`${code}: ${operation} '${virtualPath}'`);
  }

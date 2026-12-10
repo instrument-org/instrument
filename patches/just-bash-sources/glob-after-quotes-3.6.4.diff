@@ -1,0 +1,452 @@
+diff --git a/packages/just-bash/src/comparison-tests/fixtures/glob-quoted-prefix.comparison.fixtures.json b/packages/just-bash/src/comparison-tests/fixtures/glob-quoted-prefix.comparison.fixtures.json
+new file mode 100644
+index 0000000..1ff352b
+--- /dev/null
++++ b/packages/just-bash/src/comparison-tests/fixtures/glob-quoted-prefix.comparison.fixtures.json
+@@ -0,0 +1,134 @@
++{
++  "008642820ecf37af": {
++    "command": "printf '[%s]\\n' \"s*t\"/*",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[s*t/k]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "19ddd6d957e07da6": {
++    "command": "printf '[%s]\\n' App\\ Support\\ \\(x\\)\\ \\[y\\]/*",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[App Support (x) [y]/a.txt]\n[App Support (x) [y]/b.md]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "27c7764066885f73": {
++    "command": "set -f; printf '[%s]\\n' \"App Support (x) [y]\"/* e\\ m/*",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[App Support (x) [y]/*]\n[e m/*]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "47d6f782c855ba3e": {
++    "command": "d=\"App Support (x) [y]\"; for f in \"$d\"/*.txt; do echo \"[$f]\"; done",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[App Support (x) [y]/a.txt]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "5ee5330af12bb07b": {
++    "command": "printf '[%s]\\n' \"./App Support (x) [y]/\"*.md",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[./App Support (x) [y]/b.md]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "663b6b5fee8bd779": {
++    "command": "printf '[%s]\\n' 'App Support (x) [y]'/[ab].*",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[App Support (x) [y]/a.txt]\n[App Support (x) [y]/b.md]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "6b701fe850733edf": {
++    "command": "printf '[%s]\\n' \"e m\"/*",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[e m/*]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "7ca8e1ac666138b5": {
++    "command": "printf '[%s]\\n' 'a\\b'*",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[a\\b*]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "bdbfdda4e4bb1a18": {
++    "command": "printf '[%s]\\n' \"no such (dir)\"/*.txt \"App Support (x) [y]\"/*.csv",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[no such (dir)/*.txt]\n[App Support (x) [y]/*.csv]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "d6c9683ae8fff959": {
++    "command": "printf '[%s]\\n' \"App Support (x) [y]\"/*",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[App Support (x) [y]/a.txt]\n[App Support (x) [y]/b.md]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "ffc31419ac299cf5": {
++    "command": "shopt -s nullglob; printf '[%s]\\n' \"e m\"/* \"App Support (x) [y]\"/*.md end",
++    "files": {
++      "App Support (x) [y]/a.txt": "a",
++      "App Support (x) [y]/b.md": "b",
++      "e m/.keep": "",
++      "s*t/k": "k"
++    },
++    "stdout": "[App Support (x) [y]/b.md]\n[end]\n",
++    "stderr": "",
++    "exitCode": 0
++  }
++}
+diff --git a/packages/just-bash/src/comparison-tests/glob-quoted-prefix.comparison.test.ts b/packages/just-bash/src/comparison-tests/glob-quoted-prefix.comparison.test.ts
+new file mode 100644
+index 0000000..fd39736
+--- /dev/null
++++ b/packages/just-bash/src/comparison-tests/glob-quoted-prefix.comparison.test.ts
+@@ -0,0 +1,43 @@
++import { afterEach, beforeEach, describe, it } from "vitest";
++import {
++  cleanupTestDir,
++  compareOutputs,
++  createTestDir,
++  setupFiles,
++} from "./fixture-runner.js";
++
++const FILES = {
++  "App Support (x) [y]/a.txt": "a",
++  "App Support (x) [y]/b.md": "b",
++  "e m/.keep": "",
++  "s*t/k": "k",
++};
++
++describe("glob after a quoted directory - Real Bash Comparison", () => {
++  let testDir: string;
++
++  beforeEach(async () => {
++    testDir = await createTestDir();
++  });
++
++  afterEach(async () => {
++    await cleanupTestDir(testDir);
++  });
++
++  it.each([
++    `printf '[%s]\\n' "App Support (x) [y]"/*`,
++    `d="App Support (x) [y]"; for f in "$d"/*.txt; do echo "[$f]"; done`,
++    `printf '[%s]\\n' "./App Support (x) [y]/"*.md`,
++    `printf '[%s]\\n' 'App Support (x) [y]'/[ab].*`,
++    `printf '[%s]\\n' App\\ Support\\ \\(x\\)\\ \\[y\\]/*`,
++    `printf '[%s]\\n' "s*t"/*`,
++    `printf '[%s]\\n' "e m"/*`,
++    `printf '[%s]\\n' "no such (dir)"/*.txt "App Support (x) [y]"/*.csv`,
++    `printf '[%s]\\n' 'a\\b'*`,
++    `set -f; printf '[%s]\\n' "App Support (x) [y]"/* e\\ m/*`,
++    `shopt -s nullglob; printf '[%s]\\n' "e m"/* "App Support (x) [y]"/*.md end`,
++  ])("%s", async (command) => {
++    const env = await setupFiles(testDir, FILES);
++    await compareOutputs(env, testDir, command);
++  });
++});
+diff --git a/packages/just-bash/src/interpreter/expansion.ts b/packages/just-bash/src/interpreter/expansion.ts
+index 10e945a..2ff37cd 100644
+--- a/packages/just-bash/src/interpreter/expansion.ts
++++ b/packages/just-bash/src/interpreter/expansion.ts
+@@ -695,6 +695,12 @@ export async function expandRedirectTarget(
+ 
+   const matches = await globExpander.expand(globPattern);
+ 
++  // The pattern itself back means every glob character in it was escaped,
++  // so the word is not a pattern and names itself
++  if (matches.length === 1 && matches[0] === globPattern) {
++    return { target: value };
++  }
++
+   if (matches.length === 0) {
+     // No matches
+     if (globExpander.hasFailglob()) {
+diff --git a/packages/just-bash/src/interpreter/expansion/word-glob-expansion.ts b/packages/just-bash/src/interpreter/expansion/word-glob-expansion.ts
+index 311f2f3..a49b6b1 100644
+--- a/packages/just-bash/src/interpreter/expansion/word-glob-expansion.ts
++++ b/packages/just-bash/src/interpreter/expansion/word-glob-expansion.ts
+@@ -67,6 +67,7 @@ import {
+   handleUnquotedVarNamePrefix,
+ } from "./unquoted-expansion.js";
+ import { getArrayElements } from "./variable.js";
++import { isPartSplittable } from "./word-split.js";
+ 
+ /**
+  * Dependencies injected to avoid circular imports
+@@ -890,6 +891,21 @@ async function expandGlobPattern(
+   return [pattern];
+ }
+ 
++/**
++ * Whether a glob word left unmatched is field-split. Only an unquoted
++ * expansion's result is, and a bracket pattern spanning unquoted whitespace,
++ * which lexes as one word (`a[1 + 2]=`) where bash reads three. Quoted and
++ * escaped text and literals stay whole: `"$dir"/*` with a space in `$dir`
++ * is one word whether or not it matches.
++ */
++function splitsWhenUnmatched(wordParts: WordPart[]): boolean {
++  return wordParts.some(
++    (part) =>
++      isPartSplittable(part) ||
++      (part.type === "Glob" && /[ \t\n]/.test(part.pattern)),
++  );
++}
++
+ /**
+  * Handle final glob expansion after word expansion
+  */
+@@ -919,17 +935,18 @@ async function handleFinalGlobExpansion(
+       }
+     }
+ 
+-    const unescapedValue = unescapeGlobPattern(value);
+-    if (!isIfsEmpty(ctx.state.env)) {
++    // Unmatched, the word stands as written minus its quoting
++    const unmatched = unescapeGlobPattern(globPattern);
++    if (splitsWhenUnmatched(wordParts) && !isIfsEmpty(ctx.state.env)) {
+       const ifsChars = getIfs(ctx.state.env);
+       const splitValues = splitByIfsForExpansion(
+-        unescapedValue,
++        unmatched,
+         ifsChars,
+         ctx.limits.maxArrayElements,
+       );
+       return { values: splitValues, quoted: false };
+     }
+-    return { values: [unescapedValue], quoted: false };
++    return { values: [unmatched], quoted: false };
+   }
+ 
+   if (
+@@ -953,7 +970,7 @@ async function handleFinalGlobExpansion(
+ 
+   if (hasGlobParts && !hasQuoted) {
+     const unescapedValue = unescapeGlobPattern(value);
+-    if (!isIfsEmpty(ctx.state.env)) {
++    if (splitsWhenUnmatched(wordParts) && !isIfsEmpty(ctx.state.env)) {
+       const ifsChars = getIfs(ctx.state.env);
+       const splitValues = splitByIfsForExpansion(
+         unescapedValue,
+diff --git a/packages/just-bash/src/interpreter/expansion/word-split.ts b/packages/just-bash/src/interpreter/expansion/word-split.ts
+index b2896be..e6f9057 100644
+--- a/packages/just-bash/src/interpreter/expansion/word-split.ts
++++ b/packages/just-bash/src/interpreter/expansion/word-split.ts
+@@ -149,7 +149,7 @@ async function hasMixedQuotedDefaultValue(
+  * Unquoted parameter expansions, command substitutions, and arithmetic expansions
+  * are splittable. Quoted parts (DoubleQuoted, SingleQuoted) are NOT splittable.
+  */
+-function isPartSplittable(part: WordPart): boolean {
++export function isPartSplittable(part: WordPart): boolean {
+   // Quoted parts are never splittable
+   if (part.type === "DoubleQuoted" || part.type === "SingleQuoted") {
+     return false;
+diff --git a/packages/just-bash/src/interpreter/glob-quoted-prefix.test.ts b/packages/just-bash/src/interpreter/glob-quoted-prefix.test.ts
+new file mode 100644
+index 0000000..c507593
+--- /dev/null
++++ b/packages/just-bash/src/interpreter/glob-quoted-prefix.test.ts
+@@ -0,0 +1,79 @@
++import { describe, expect, it } from "vitest";
++import { Bash } from "../Bash.js";
++import { InMemoryFs } from "../fs/in-memory-fs/index.js";
++import type { DirentEntry } from "../fs/interface.js";
++
++const DIR = "/locked/App Support (x) [y]";
++
++/**
++ * Refuses to list `/locked`, as a sandbox refuses a folder above the one it
++ * reaches, and records every path it is asked to list.
++ */
++class LockedParentFs extends InMemoryFs {
++  listed: string[] = [];
++
++  override async readdir(path: string): Promise<string[]> {
++    this.refuse(path);
++    return super.readdir(path);
++  }
++
++  override async readdirWithFileTypes(path: string): Promise<DirentEntry[]> {
++    this.refuse(path);
++    return super.readdirWithFileTypes(path);
++  }
++
++  private refuse(path: string): void {
++    this.listed.push(path);
++    if (path === "/locked") {
++      throw new Error(`EACCES: permission denied, scandir '${path}'`);
++    }
++  }
++}
++
++async function run(script: string) {
++  const fs = new LockedParentFs({
++    [`${DIR}/a.txt`]: "a",
++    [`${DIR}/b.txt`]: "b",
++  });
++  const bash = new Bash({ fs, cwd: "/" });
++  const result = await bash.exec(script);
++  return { ...result, listed: fs.listed };
++}
++
++describe("a glob after a quoted directory", () => {
++  it("reads the quoted part as a literal path and lists only that directory", async () => {
++    const result = await run(`d="${DIR}"; printf '[%s]\\n' "$d"/*.txt`);
++    expect(result.stdout).toBe(`[${DIR}/a.txt]\n[${DIR}/b.txt]\n`);
++    expect(result.listed).toEqual([DIR]);
++  });
++
++  it("passes no escaped path to the filesystem", async () => {
++    const result = await run(
++      `for f in "${DIR}"/*; do echo "[$f]"; done; ls "${DIR}"/*.md`,
++    );
++    expect(result.stdout).toBe(`[${DIR}/a.txt]\n[${DIR}/b.txt]\n`);
++    expect(result.stderr).toBe(`ls: ${DIR}/*.md: No such file or directory\n`);
++    expect(result.listed.filter((path) => path.includes("\\"))).toEqual([]);
++  });
++
++  it("reads the quoted part literally before a globstar", async () => {
++    const result = await run(
++      `shopt -s globstar; printf '[%s]\\n' "${DIR}"/**/*.txt`,
++    );
++    expect(result.stdout).toBe(`[${DIR}/a.txt]\n[${DIR}/b.txt]\n`);
++    expect(result.listed).toEqual([DIR]);
++  });
++
++  it("keeps an unmatched word whole", async () => {
++    const result = await run(`printf '[%s]\\n' "/no such (dir)"/*`);
++    expect(result.stdout).toBe("[/no such (dir)/*]\n");
++  });
++
++  it("does not glob a word whose glob characters are all quoted", async () => {
++    const result = await run(
++      `shopt -s failglob; printf '[%s]\\n' a\\*b "s p"\\*; echo x > c\\?d; cat 'c?d'`,
++    );
++    expect(result.stdout).toBe("[a*b]\n[s p*]\nx\n");
++    expect(result.exitCode).toBe(0);
++  });
++});
+diff --git a/packages/just-bash/src/shell/glob.ts b/packages/just-bash/src/shell/glob.ts
+index 95e11e9..19affe1 100644
+--- a/packages/just-bash/src/shell/glob.ts
++++ b/packages/just-bash/src/shell/glob.ts
+@@ -10,6 +10,7 @@
+ 
+ import type { IFileSystem } from "../fs/interface.js";
+ import { ExecutionLimitError } from "../interpreter/errors.js";
++import { unescapeGlobPattern } from "../interpreter/expansion/glob-escape.js";
+ import {
+   createUserRegex,
+   DEFAULT_MAX_REGEX_PATTERN_LENGTH,
+@@ -284,15 +285,27 @@ export class GlobExpander {
+   }
+ 
+   /**
+-   * Check if a path segment contains glob characters
++   * Check if a path segment contains an unescaped glob character. A
++   * backslash-escaped one came from a quoted part of the word, so it is
++   * literal, as in bash: `"[x]"/*` lists `[x]`, not its parent.
+    */
+   private hasGlobChars(str: string): boolean {
+-    if (str.includes("*") || str.includes("?") || /\[.*\]/.test(str)) {
+-      return true;
+-    }
+-    // Check for extglob patterns: @(...), *(...), +(...), ?(...), !(...)
+-    if (this.extglob && /[@*+?!]\(/.test(str)) {
+-      return true;
++    for (let i = 0; i < str.length; i++) {
++      const c = str[i];
++      if (c === "\\") {
++        i++;
++      } else if (c === "*" || c === "?") {
++        return true;
++      } else if (c === "[" && str.indexOf("]", i + 1) !== -1) {
++        return true;
++      } else if (
++        // Extglob patterns: @(...), +(...), !(...); *(...) and ?(...) above
++        this.extglob &&
++        (c === "@" || c === "+" || c === "!") &&
++        str[i + 1] === "("
++      ) {
++        return true;
++      }
+     }
+     return false;
+   }
+@@ -315,7 +328,8 @@ export class GlobExpander {
+       }
+     }
+ 
+-    // No glob characters - return pattern as-is (shouldn't happen but be safe)
++    // No unescaped glob characters: the word is not a pattern, so it is
++    // returned as it came for the caller to treat as unmatched
+     if (firstGlobIndex === -1) {
+       return [pattern];
+     }
+@@ -334,7 +348,11 @@ export class GlobExpander {
+         resultPrefix = ""; // Results should be relative, no prefix
+       }
+     } else {
+-      const baseSegments = segments.slice(0, firstGlobIndex);
++      // The segments before the first glob name directories literally, so
++      // the escapes that kept their quoted characters literal come off
++      const baseSegments = segments
++        .slice(0, firstGlobIndex)
++        .map(unescapeGlobPattern);
+       if (isAbsolute) {
+         fsBasePath = `/${baseSegments.join("/")}`;
+         resultPrefix = `/${baseSegments.join("/")}`;
+@@ -564,8 +582,10 @@ export class GlobExpander {
+ 
+     // Split pattern at first **
+     const doubleStarIndex = pattern.indexOf("**");
++    const prefix = pattern.slice(0, doubleStarIndex).replace(/\/$/, "");
++    // A prefix with no glob of its own names a directory literally
+     const beforeDoubleStar =
+-      pattern.slice(0, doubleStarIndex).replace(/\/$/, "") || ".";
++      (this.hasGlobChars(prefix) ? prefix : unescapeGlobPattern(prefix)) || ".";
+     const afterDoubleStar = pattern.slice(doubleStarIndex + 2);
+ 
+     // Get the file pattern after **

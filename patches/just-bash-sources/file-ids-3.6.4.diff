@@ -1,16 +1,17 @@
 diff --git a/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts b/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts
+index 552770d..f81cf3c 100644
 --- a/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts
 +++ b/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts
-@@ -45,7 +45,7 @@
-   isPathWithinRoot,
+@@ -46,7 +46,7 @@ import {
    isSameOrDescendantPath,
+   nativeRealpathSync,
    normalizePath,
 -  ownerNames,
 +  realStat,
    resolveCanonicalPath,
    resolveCanonicalPathNoSymlinks,
    sanitizeFsError,
-@@ -691,7 +691,9 @@
+@@ -694,7 +694,9 @@ export class OverlayFs implements IFileSystem {
        // Use lstat to avoid following OS-level symlinks directly.
        // If it's a symlink, resolve through the virtual layer to prevent
        // leaking metadata about files outside the sandbox.
@@ -21,7 +22,7 @@ diff --git a/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts b/packages/just-
        if (lstatResult.isSymbolicLink()) {
          if (!this.allowSymlinks) {
            throw new Error(`ENOENT: no such file or directory, stat '${path}'`);
-@@ -701,17 +703,7 @@
+@@ -704,17 +706,7 @@ export class OverlayFs implements IFileSystem {
          const resolvedTarget = this.resolveSymlink(normalized, virtualTarget);
          return this.stat(resolvedTarget, seen);
        }
@@ -40,7 +41,7 @@ diff --git a/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts b/packages/just-
      } catch (e) {
        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
          throw new Error(`ENOENT: no such file or directory, stat '${path}'`);
-@@ -773,18 +765,8 @@
+@@ -776,18 +768,8 @@ export class OverlayFs implements IFileSystem {
      }
  
      try {
@@ -62,18 +63,19 @@ diff --git a/packages/just-bash/src/fs/overlay-fs/overlay-fs.ts b/packages/just-
        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
          throw new Error(`ENOENT: no such file or directory, lstat '${path}'`);
 diff --git a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts b/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
+index 0236e83..36d208b 100644
 --- a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
 +++ b/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
-@@ -36,7 +36,7 @@
- import {
+@@ -37,7 +37,7 @@ import {
    isPathWithinRoot,
+   nativeRealpathSync,
    normalizePath,
 -  ownerNames,
 +  realStat,
    resolveCanonicalPath,
    resolveCanonicalPathNoSymlinks,
-   sanitizeFsError,
-@@ -591,21 +591,13 @@
+   resolvePathComponentsWithinRoot,
+@@ -688,21 +688,13 @@ export class ReadWriteFs implements IFileSystem {
        // `canonical` is replaced with a symlink between resolveAndValidate()
        // and this call, lstat detects it (returns isSymbolicLink() = true)
        // instead of following it.
@@ -97,7 +99,7 @@ diff --git a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts b/packages
        };
      } catch (e) {
        const err = e as NodeJS.ErrnoException;
-@@ -625,18 +617,10 @@
+@@ -726,18 +718,10 @@ export class ReadWriteFs implements IFileSystem {
          : this.validateParent(realPath, path);
  
      try {
@@ -119,6 +121,7 @@ diff --git a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts b/packages
      } catch (e) {
        const err = e as NodeJS.ErrnoException;
 diff --git a/packages/just-bash/src/fs/real-fs-utils.ts b/packages/just-bash/src/fs/real-fs-utils.ts
+index 811c486..c30dea7 100644
 --- a/packages/just-bash/src/fs/real-fs-utils.ts
 +++ b/packages/just-bash/src/fs/real-fs-utils.ts
 @@ -13,6 +13,7 @@
@@ -129,7 +132,7 @@ diff --git a/packages/just-bash/src/fs/real-fs-utils.ts b/packages/just-bash/src
  
  // Re-export path utilities used by callers that import from real-fs-utils.
  export {
-@@ -317,3 +318,23 @@
+@@ -474,3 +475,23 @@ export function ownerNames(stat: { uid: number; gid: number }): {
    const group = namesIn("/etc/group").get(stat.gid) ?? String(stat.gid);
    return { group, owner };
  }

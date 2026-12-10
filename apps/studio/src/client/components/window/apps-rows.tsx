@@ -202,7 +202,7 @@ export function AppRow({
     <div className="group/row -mx-2 flex h-15 items-center rounded-lg px-2 hover:bg-foreground/4 [&:hover_[data-row-edge]]:border-transparent">
       <button
         aria-label={label}
-        className="flex h-full min-w-0 flex-1 items-center gap-3 text-left outline-none"
+        className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-lg text-left"
         {...(href === undefined
           ? { onClick: onPress }
           : opens.opening(onPress))}

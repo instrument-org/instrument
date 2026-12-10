@@ -122,16 +122,27 @@ function faultFromEnv(): Fault | undefined {
 
 /**
  * The Windows build with its update revision (`10.0.26200.9711`), since a
- * fix like #1464's lands in a cumulative update, and the launcher's size
- * and time, so a new MXC asks again.
+ * fix like #1464's lands in a cumulative update, and which launcher it is,
+ * so a new MXC asks again: its `.version` (release, architecture and the
+ * download's hash), or its size and time where there is none. Not the
+ * time alone: every app update installs the same launcher anew, and the
+ * canary run then is the newly installed launcher's first start, which on
+ * Windows waits on its scan.
  */
 function verdictKey(exec: string): string {
   let launcher = "missing";
   try {
-    const stats = statSync(exec);
-    launcher = `${stats.size}-${Math.round(stats.mtimeMs)}`;
+    launcher = readFileSync(
+      path.join(path.dirname(exec), ".version"),
+      "utf8",
+    ).trim();
   } catch {
-    // Left as missing; the canary then says why.
+    try {
+      const stats = statSync(exec);
+      launcher = `${stats.size}-${Math.round(stats.mtimeMs)}`;
+    } catch {
+      // Left as missing; the canary then says why.
+    }
   }
   return `${os.release()}.${updateRevision() ?? "?"} ${launcher}`;
 }

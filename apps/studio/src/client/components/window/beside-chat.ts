@@ -508,6 +508,23 @@ export function sideAcrossFromChat(
 }
 
 /**
+ * The side a tab the person brings up goes to first (`sideAcrossFromChat`),
+ * when a chat's tab is up on its own side: a tab behind a chat comes up
+ * across from it, never over it. Undefined for any other tab.
+ */
+export function sideAcrossFromChatUp(
+  layout: GroupLayout,
+  tabId: string,
+): 0 | 1 | undefined {
+  const at = sideIndexOf(layout, tabId);
+  const side = at === undefined ? undefined : layout.sides[at];
+  const up = side?.tabs.find((tab) => tab.id === side.up);
+  return up === undefined || !isChatTab(up)
+    ? undefined
+    : sideAcrossFromChat(layout, up.id, tabId);
+}
+
+/**
  * Whether a tab an agent brings up by its id would come up over the tab the
  * person is working in: it is not up already, and the side it comes up on
  * has the keyboard, with another tab up there. That side is its own, or the

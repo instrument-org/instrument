@@ -16,9 +16,16 @@ import {
 } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
+import { WindowContext } from "@/client/components/window/context";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { cn, currentOs, osConventions } from "@/client/lib/utils";
@@ -988,8 +995,12 @@ function PageWaitCard({
     `Waiting for you on ${hostOf(ask.page?.url) || "this page"}`;
   // The ask names the tab by the id agents name it by.
   const tab = agentNamedTab(windowTabs.allTabs, ask.target);
+  const appWindow = useContext(WindowContext);
   const showPage = () => {
-    windowTabs.select(tab?.id ?? ask.target);
+    const id = tab?.id ?? ask.target;
+    if (appWindow?.showTab?.(id) !== true) {
+      windowTabs.select(id);
+    }
   };
   // Whether the page is on screen now: its group is, and its side has it up.
   const isShowing =

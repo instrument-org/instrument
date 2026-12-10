@@ -5,6 +5,7 @@ import {
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { useStore } from "jotai";
 import { type useAppTabs } from "./app-tabs";
+import { sideAcrossFromChatUp } from "./beside-chat";
 import { type WindowContextValue as Screens } from "./context";
 import { composerBeside, useStagedAskActions } from "./staged-asks";
 import { type useDrafts } from "./use-drafts";
@@ -105,6 +106,13 @@ export function useScreenWays({
       }
       if (tab.group !== undefined) {
         groups.show(tab.group);
+        const side = sideAcrossFromChatUp(
+          windowTabs.layoutOf(tab.group),
+          tab.id,
+        );
+        if (side !== undefined) {
+          groups.moveTabs([tab.id], tab.group, { side });
+        }
       }
       windowTabs.select(tab.id);
       return true;

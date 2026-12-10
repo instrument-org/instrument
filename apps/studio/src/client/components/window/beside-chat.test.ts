@@ -17,6 +17,7 @@ import {
   pickGoesAcross,
   previousOpenedIn,
   sideAcrossFromChat,
+  sideAcrossFromChatUp,
 } from "./beside-chat";
 import { groupLayoutOf, type WindowTabs } from "./tab-model";
 import { chatHref, newChatHref } from "./window-href";
@@ -466,6 +467,27 @@ describe("the side a tab comes up on beside its chat", () => {
     ],
   ])("%s", (_label, state, tab, expected) => {
     expect(sideAcrossFromChat(groupLayoutOf(state, G), "chat", tab)).toBe(
+      expected,
+    );
+  });
+});
+
+// A sign-in card's Show page brings up the tab the agent opened behind the
+// chat to look, which must not cover the chat.
+describe("the side a tab the person brings up goes to", () => {
+  it.each<[string, WindowTabs, 0 | 1 | undefined]>([
+    [
+      "behind a chat alone: a side made for it",
+      windowOf([chatTab, page("mine", undefined, CHAT)], "chat"),
+      1,
+    ],
+    [
+      "behind another page: where it is",
+      windowOf([page("a"), chatTab, page("mine")], "a"),
+      undefined,
+    ],
+  ])("%s", (_label, state, expected) => {
+    expect(sideAcrossFromChatUp(groupLayoutOf(state, G), "mine")).toBe(
       expected,
     );
   });

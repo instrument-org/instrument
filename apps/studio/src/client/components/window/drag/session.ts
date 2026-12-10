@@ -244,6 +244,9 @@ function publish(drag: Drag | undefined) {
   store.set(dragAtom, drag);
 }
 
+/** How long a drag whose pointer moved with no button down waits for the release before it ends with nothing landing. */
+const RELEASE_WAIT_MS = 100;
+
 /** Letting go in a window of its own. */
 const WINDOW_LANDING: Landing = { kind: "window" };
 
@@ -634,6 +637,8 @@ function startPointerDrag(
   dragPoint.x = event.clientX;
   dragPoint.y = event.clientY;
   let frame = 0;
+  /** The wait for the release after a move that read as no button down. */
+  let releaseWait: number | undefined;
   const onMove = (move: PointerEvent) => {
     if (!move.isPrimary || session !== current) {
       return;
@@ -642,11 +647,19 @@ function startPointerDrag(
     // app, or under the system's own menu): the drag is over, and nothing
     // it held lands. Left going, it would follow the bare pointer and land
     // on the next release anywhere, and pages would stay out of the
-    // pointer's way (`data-tab-held`) until then.
+    // pointer's way (`data-tab-held`) until then. On a Mac, Chromium reads
+    // a move's buttons when it handles the move, not when the move was
+    // made, so a move made just before the button came up reads as no
+    // button too, with the release right behind it: the drag waits a moment
+    // (`RELEASE_WAIT_MS`) for that release, which lands as any other.
     if ((move.buttons & 1) === 0) {
-      cancel(current);
+      releaseWait ??= window.setTimeout(() => {
+        cancel(current);
+      }, RELEASE_WAIT_MS);
       return;
     }
+    window.clearTimeout(releaseWait);
+    releaseWait = undefined;
     dragPoint.x = move.clientX;
     dragPoint.y = move.clientY;
     evaluate(current);
@@ -734,6 +747,7 @@ function startPointerDrag(
     steadyAsked: new Set(),
     stop: () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(releaseWait);
       window.removeEventListener("pointermove", onMove, { capture: true });
       window.removeEventListener("pointerup", onUp, { capture: true });
       window.removeEventListener("pointercancel", onCancel, { capture: true });

@@ -198,8 +198,12 @@ it("ends a drag whose release the window never heard, landing nothing, and gives
   expect(currentDrag()?.held.kind).toBe("tab");
   expect(getComputedStyle(page).pointerEvents).toBe("none");
 
-  // The pointer comes back over the window with no button down.
+  // The pointer comes back over the window with no button down, and no
+  // release follows.
+  vi.useFakeTimers();
   pointer("pointermove", AT.x + 60, 0);
+  vi.runAllTimers();
+  vi.useRealTimers();
   expect(currentDrag()).toBeUndefined();
   expect(getComputedStyle(page).pointerEvents).not.toBe("none");
 
@@ -207,6 +211,20 @@ it("ends a drag whose release the window never heard, landing nothing, and gives
   pointer("pointermove", AT.x + 80, 1);
   pointer("pointerup", AT.x + 80);
   expect(lands).not.toHaveBeenCalled();
+  setLander(undefined);
+});
+
+it("lands a drag whose last move reads as no button when its release follows", () => {
+  const lands = vi.fn();
+  setLander(lands);
+  pressTab();
+  drag();
+  // Chromium on a Mac reads a move's buttons when it handles it, so the
+  // move made as the button came up reads as no button.
+  pointer("pointermove", AT.x + 60, 0);
+  pointer("pointerup", AT.x + 60);
+
+  expect(lands).toHaveBeenCalledTimes(1);
   setLander(undefined);
 });
 

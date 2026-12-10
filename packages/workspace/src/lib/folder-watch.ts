@@ -1,5 +1,5 @@
 import ms from "ms";
-import { type FSWatcher, readdirSync, watch } from "node:fs";
+import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
 import path from "node:path";
 
 import { afterFolderAppears, isFolder } from "./folder-appears";
@@ -120,19 +120,32 @@ function startWatching(
   changed: () => void,
 ): () => void {
   let stopped = false;
-  let watchers: FSWatcher[] = [];
+  // Each folder's watcher, with the folder's identity when it was set, so a
+  // folder removed and made again under the same name is watched afresh.
+  let watchers = new Map<string, { identity: string; watcher: FSWatcher }>();
   let stopWaiting: (() => void) | undefined;
   let settle: NodeJS.Timeout | undefined;
   // What the folder held when last read; undefined until the first read.
   let last: string | undefined;
   let reading: Promise<void> | undefined;
   let readAgain = false;
+  // A watcher was dropped, so the next read sets it up again even when
+  // nothing it reads has changed.
+  let rearm = false;
 
   const unwatch = () => {
-    for (const watcher of watchers) {
+    for (const { watcher } of watchers.values()) {
       watcher.close();
     }
-    watchers = [];
+    watchers = new Map();
+  };
+
+  /** Closes one folder's watcher, so the next `arm` sets it up again. */
+  const drop = (folder: string, watcher: FSWatcher) => {
+    if (watchers.get(folder)?.watcher === watcher) {
+      watchers.delete(folder);
+    }
+    watcher.close();
   };
 
   const soon = () => {
@@ -145,23 +158,46 @@ function startWatching(
     }, SETTLE_MS);
   };
 
-  /** Watches the folder and the folders in it, to `depth`, afresh. */
+  /**
+   * Watches the folder and the folders in it, to `depth`, leaving a watcher
+   * that still has its folder as it is. Closing one holds the thread: on
+   * macOS it waits on the system's file events service, seconds at a time
+   * when that is busy, and this runs after every change read.
+   */
   const arm = () => {
-    unwatch();
-    const folders = [dir, ...foldersIn(dir, depth)];
-    for (const folder of folders) {
+    const wanted = new Map<string, string>();
+    for (const folder of [dir, ...foldersIn(dir, depth)]) {
+      const identity = identityOf(folder);
+      if (identity !== undefined) {
+        wanted.set(folder, identity);
+      }
+    }
+    for (const [folder, { identity, watcher }] of watchers) {
+      if (wanted.get(folder) !== identity) {
+        drop(folder, watcher);
+      }
+    }
+    for (const [folder, identity] of wanted) {
+      if (watchers.has(folder)) {
+        continue;
+      }
       try {
         const watcher = watch(folder, (_event, filename) => {
           // Left open, it would push the read back without end.
           if (watchedFolderGone(folder, filename)) {
-            watcher.close();
+            drop(folder, watcher);
+            rearm = true;
           }
           soon();
         });
         // A watcher that fails (its folder removed, a handle the system took
         // back) is read past and set up again, never left dead.
-        watcher.on("error", soon);
-        watchers.push(watcher);
+        watcher.on("error", () => {
+          drop(folder, watcher);
+          rearm = true;
+          soon();
+        });
+        watchers.set(folder, { identity, watcher });
       } catch {
         // Gone between the listing and the watch: the read after this
         // finds out which.
@@ -188,6 +224,10 @@ function startWatching(
         }
         const first = last === undefined;
         if (now === last) {
+          if (rearm && now !== GONE) {
+            rearm = false;
+            arm();
+          }
           continue;
         }
         last = now;
@@ -199,6 +239,7 @@ function startWatching(
           stopWaiting?.();
           stopWaiting = undefined;
           // What it holds changed, and with it maybe the folders to watch.
+          rearm = false;
           arm();
         }
         if (!first) {
@@ -233,6 +274,16 @@ function startWatching(
     stopWaiting?.();
     unwatch();
   };
+}
+
+/** Which folder is at `folder` now, or nothing where none is. */
+function identityOf(folder: string): string | undefined {
+  try {
+    const stat = statSync(folder, { bigint: true });
+    return stat.isDirectory() ? `${stat.dev}:${stat.ino}` : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The folders under `dir` a watcher is set on, to `depth`. */

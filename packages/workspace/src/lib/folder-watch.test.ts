@@ -175,6 +175,34 @@ describe("watchFolder", () => {
     await expect(remade).resolves.toBeUndefined();
   });
 
+  it("keeps its watchers through a change, closing only a removed folder's", async () => {
+    await write("tidy/SKILL.md", "one\n");
+    await write("brief/SKILL.md", "brief\n");
+    const watch = listen({ recheckMs: 300 });
+    await settled();
+    const ours = () => opened.filter(({ folder }) => folder.startsWith(dir));
+    const before = ours().length;
+
+    const saved = watch.next();
+    await write("tidy/SKILL.md", "two\n");
+    await saved;
+    const added = watch.next();
+    await write("web/SKILL.md", "web\n");
+    await added;
+    expect(ours().filter(({ closed }) => closed)).toEqual([]);
+    expect(ours()).toHaveLength(before + 1);
+
+    const removed = watch.next();
+    await fs.rm(path.join(dir, "brief"), { force: true, recursive: true });
+    await removed;
+    await settled();
+    expect(
+      ours()
+        .filter(({ closed }) => closed)
+        .map(({ folder }) => path.basename(folder)),
+    ).toEqual(["brief"]);
+  });
+
   it("skips what an install leaves", async () => {
     await write("web/SKILL.md", "web\n");
     const watch = listen({ recheckMs: 300 });

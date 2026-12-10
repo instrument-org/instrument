@@ -125,8 +125,8 @@ export interface ReuseCandidate {
   isBusy: boolean;
   /**
    * The person has it: it is the tab up on the side with the keyboard of
-   * the chat's group on screen, they used it since an agent last did, or
-   * they entered something its page would lose (`isGuestEdited`).
+   * the chat's group on screen, or they entered something its page would
+   * lose (`isGuestEdited`).
    */
   isPersons: boolean;
   /** When an agent last worked in it, or 0 for not since launch. */
@@ -207,11 +207,6 @@ export async function tabToReuse({
       learnGoogleAccount(asked, at);
     }
     const lastAct = actsIn(id)[0]?.at;
-    const input = browser.personInputAt(listed.targetId);
-    const personUsedSince =
-      input === undefined
-        ? entry.usedByPerson === true && lastAct === undefined
-        : input > (lastAct ?? 0);
     return [
       {
         candidate: {
@@ -220,9 +215,7 @@ export async function tabToReuse({
             workingIn(id).some((act) => act.sessionId !== sessionId) ||
             browser.isGuestBusy(listed.targetId),
           isPersons:
-            window.workedIn === id ||
-            personUsedSince ||
-            browser.isGuestEdited(listed.targetId),
+            window.workedIn === id || browser.isGuestEdited(listed.targetId),
           lastUsedAt: Math.max(
             lastAct ?? 0,
             lastBrowserAgentActivity(listed.targetId) ?? 0,

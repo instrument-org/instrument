@@ -32,7 +32,8 @@ import {
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
 import { type ChatNote } from "@/client/components/billing/chat-note";
 import { readChoice } from "@/client/lib/model-choice";
-import { answerCommands } from "@/client/lib/keyboard-place";
+import { answerCommands, keyboardPlace } from "@/client/lib/keyboard-place";
+import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { ReplyNote } from "@/client/components/reply-note";
 import { ModelNoticeRow } from "@/client/components/model-notice";
 import { ModelPicker } from "@/client/components/model-picker";
@@ -544,7 +545,8 @@ export const PromptInput = ({
     });
   }, [composerBounds, dictating]);
   // Escape throws a take away while there is audio to lose, when the keyboard
-  // is in this box or on nothing. Taken on the way down, ahead of the chat's
+  // is in this box, or anywhere else in its side of the tab group but a
+  // field. Taken on the way down, ahead of the chat's
   // Escape, which would stop the chat instead.
   const cancelable =
     dictation.phase.kind === "recording" || dictation.phase.kind === "starting";
@@ -558,8 +560,16 @@ export const PromptInput = ({
       event.metaKey ||
       event.shiftKey ||
       !(target instanceof Node) ||
-      (target !== document.body && !composerBounds?.contains(target))
+      !composerBounds
     ) {
+      return;
+    }
+    const place = keyboardPlace();
+    const side = composerBounds.closest("[data-group-side]");
+    const inThisBox = composerBounds.contains(target);
+    const inThisSide =
+      place !== null && (side ?? composerBounds).contains(place);
+    if (!inThisBox && !(inThisSide && !isTypingTarget(target))) {
       return;
     }
     event.preventDefault();

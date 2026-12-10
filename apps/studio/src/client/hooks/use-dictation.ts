@@ -28,7 +28,14 @@ import {
 import { APP_NAME } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 /** A recording stops itself here. */
 const DICTATION_MAX_MS = 10 * 60 * 1000;
@@ -164,6 +171,9 @@ export function sendDuringDictation(
     }
   }
 }
+
+/** Every take opening its microphone or recording, one per box at most. */
+const takesUnderway = new Set<{ end: () => void }>();
 
 /** Whether a dictation is in progress, from the press until its words land. */
 export function isDictating(phase: DictationPhase): boolean {
@@ -598,6 +608,30 @@ export function useDictation({
     setPhase({ kind: "idle" });
   };
 
+  // A take opening its microphone or recording, by how it ends, so a take
+  // started in another box ends this one: its words still land.
+  const endTake = useEffectEvent(() => {
+    if (phase.kind === "starting") {
+      cancel();
+    } else {
+      stop();
+    }
+  });
+  useEffect(() => {
+    if (phase.kind !== "recording" && phase.kind !== "starting") {
+      return;
+    }
+    const take = {
+      end: () => {
+        endTake();
+      },
+    };
+    takesUnderway.add(take);
+    return () => {
+      takesUnderway.delete(take);
+    };
+  }, [phase.kind]);
+
   /**
    * Opens the take's live stream and keeps what it hears. A stream that
    * can't open leaves the recording going, for an upload at Stop, unless
@@ -695,6 +729,9 @@ export function useDictation({
   const start = async () => {
     if (phase.kind !== "idle" || session.current) {
       return;
+    }
+    for (const take of takesUnderway) {
+      take.end();
     }
     const {
       hasToken: signedIn,

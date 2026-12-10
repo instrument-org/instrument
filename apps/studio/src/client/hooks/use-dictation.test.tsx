@@ -842,6 +842,20 @@ describe("useDictation", () => {
     );
     expect(new Set(ids).size).toBe(2);
   });
+
+  it("ends a take in one box when another box starts one, and lands its words", async () => {
+    mocks.open.mockImplementation(() => Promise.resolve(fakeCapture()));
+    const first = setup();
+    const second = setup();
+    await startRecording(first.result);
+    await startRecording(second.result);
+
+    expect(first.result.current.phase.kind).not.toBe("recording");
+    await waitFor(() => {
+      expect(first.onText).toHaveBeenCalledWith("Hello there.");
+    });
+    expect(second.result.current.phase.kind).toBe("recording");
+  });
 });
 
 describe("useDictation with a live stream", () => {

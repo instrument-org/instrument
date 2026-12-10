@@ -271,6 +271,12 @@ export function StudioSidebarRail({
     opacity.set(1);
   }
 
+  // Whether it lies over the content matters to the slide only while open.
+  // A look's slide shut ends by no longer lying over it, and sliding shut
+  // again from there would start a spring at the panel's target carrying the
+  // last one's speed, which moves the panel back in for a moment.
+  const isOverWhileOpen = isOpen && isOver;
+
   // Slide the panel in/out when the open state flips. Width changes while open
   // are driven directly by their handlers, so this only reacts to open/close. A
   // drag drives the width by hand and a mid-drag collapse animates itself, so
@@ -310,7 +316,7 @@ export function StudioSidebarRail({
     }
     const controls: AnimationPlaybackControls[] = [];
     // The room it reserves once the slide lands.
-    const room = isOpen && !isOver ? currentStoredWidth() : 0;
+    const room = isOpen && !isOverWhileOpen ? currentStoredWidth() : 0;
     const releasePages = holdPagesThroughSlide({
       container: containerRef.current,
       layoutWidth,
@@ -323,11 +329,15 @@ export function StudioSidebarRail({
       // can't leave the panel translated out or dimmed. Only when genuinely
       // closed (no reserved layout width) pre-size the panel so it slides in at
       // full width instead of growing from 0.
-      if (layoutWidth.get() === 0 || isOver) {
+      if (layoutWidth.get() === 0 || isOverWhileOpen) {
         panelWidth.set(width);
       }
       controls.push(
-        animate(layoutWidth, isOver ? 0 : width, RAIL_SLIDE_TRANSITION),
+        animate(
+          layoutWidth,
+          isOverWhileOpen ? 0 : width,
+          RAIL_SLIDE_TRANSITION,
+        ),
         animate(panelWidth, width, RAIL_SLIDE_TRANSITION),
         animate(panelX, 0, RAIL_SLIDE_TRANSITION),
         animate(opacity, 1, RAIL_FADE_TRANSITION),
@@ -362,7 +372,7 @@ export function StudioSidebarRail({
     away,
     contentKey,
     isOpen,
-    isOver,
+    isOverWhileOpen,
     isOverlay,
     layoutWidth,
     opacity,

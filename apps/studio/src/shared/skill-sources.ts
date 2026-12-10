@@ -7,7 +7,7 @@
  */
 
 /** One skill an offer names. */
-export type OfferedSkill = {
+type OfferedSkill = {
   /** What it is for, where the place it is offered from says. */
   description?: string;
   name: string;

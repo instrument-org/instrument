@@ -17,9 +17,6 @@ import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
 
-// The toasts' corner, 12px in from the window's own lower left, over the
-// sidebar when it is open.
-const WINDOW_CORNER = { bottom: 12, left: 12 };
 // A notice toast's width.
 const NOTICE_TOAST_WIDTH = 380;
 /** The sidebar's foot, `h-11` in `group-sidebar.tsx`, which the ? sits in. */
@@ -64,13 +61,11 @@ export function WindowFrame({
   const isSetupUp = useIsSetupUp();
   const isStripShown = useDeveloperStripShown();
   const cardTop = windowCardTop(isMacOS());
-  // Toasts are placed from the viewport's foot, which the developer band sits on.
+  // Toasts and notices alike stand just over the sidebar's foot, in line
+  // with its rows, so the account, History and Help stay in reach under
+  // them. They are placed from the viewport's foot, which the developer band
+  // sits on.
   const toastCorner = {
-    ...WINDOW_CORNER,
-    bottom: WINDOW_CORNER.bottom + (isStripShown ? DEVELOPER_STRIP_HEIGHT : 0),
-  };
-  // Just over the sidebar's foot, where the ? is, in line with its rows.
-  const noticeCorner = {
     bottom:
       (isStripShown ? DEVELOPER_STRIP_HEIGHT : 0) + SIDEBAR_FOOT_HEIGHT + 4,
     left: 8,
@@ -151,15 +146,16 @@ export function WindowFrame({
             </PageOpenContext>
             {/* The menu a right click on a link, a path or a file row raises. */}
             <RightClickMenu />
-            {/* In the window's lower left corner: clear of the drafts and
-              the floating chat, which dock at the bottom right. */}
+            {/* In the window's lower left, over the sidebar's foot: clear
+              of the drafts and the floating chat, which dock at the bottom
+              right. */}
             <Toaster mobileOffset={toastCorner} offset={toastCorner} />
             {/* A notice toast draws its own card, so the toaster only
               gives it the popover's surface and width. */}
             <Toaster
               id={NOTICE_TOASTER}
-              mobileOffset={noticeCorner}
-              offset={noticeCorner}
+              mobileOffset={toastCorner}
+              offset={toastCorner}
               position="bottom-left"
               // React's style type has no custom properties; Sonner sizes
               // its stack and every toast in it from this one.

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   connectionsOf,
   type PickerRow,
+  railGroups,
   rowsForConnection,
   rowsForSearch,
 } from "./model-picker-rows";
@@ -155,7 +156,7 @@ const describeRows = (rows: PickerRow[]) =>
         return "[Auto]";
       }
       case "header": {
-        return `# ${row.label}`;
+        return `# ${row.label}${row.account ? ` · ${row.account}` : ""}`;
       }
       case "model": {
         return `(${row.model.author}) ${row.model.name}${row.sub ? ` — ${row.sub}` : ""}`;
@@ -417,6 +418,65 @@ describe("rowsForSearch", () => {
           "(anthropic) Claude Sonnet 5.5",
         ],
       }
+    `);
+  });
+
+  it("names the plan beside each account's email where one plan has two", () => {
+    expect(
+      describeRows(
+        rowsForSearch({
+          models: [
+            ...anthropicList,
+            chatgptWork({ canonicalId: "gpt-5.5", name: "GPT-5.5" }),
+            chatgptHome({ canonicalId: "gpt-5.5", name: "GPT-5.5" }),
+          ],
+          query: "gpt",
+        }),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "# ChatGPT account · me@example.com",
+        "(openai) GPT-5.5",
+        "# ChatGPT account · me@example.com (2)",
+        "(openai) GPT-5.5",
+      ]
+    `);
+  });
+});
+
+describe("railGroups", () => {
+  it("puts a plan's accounts in one entry named for the plan, and leaves the rest alone", () => {
+    const models = [
+      ...autoOnly,
+      ...anthropicList,
+      chatgptWork({ canonicalId: "gpt-5.5", name: "GPT-5.5" }),
+      chatgptHome({ canonicalId: "gpt-5.5", name: "GPT-5.5" }),
+    ];
+    expect(
+      railGroups(connectionsOf(models)).map(
+        (group) =>
+          `${group.name}: ${group.members.map((entry) => entry.name).join(", ")}`,
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "Instrument: Instrument",
+        "Anthropic: Anthropic",
+        "ChatGPT account: me@example.com, me@example.com (2)",
+      ]
+    `);
+  });
+
+  it("keeps a lone account's own name", () => {
+    expect(
+      railGroups(
+        connectionsOf([
+          chatgptWork({ canonicalId: "gpt-5.5", name: "GPT-5.5" }),
+        ]),
+      ).map((group) => group.name),
+    ).toMatchInlineSnapshot(`
+      [
+        "me@example.com",
+      ]
     `);
   });
 });

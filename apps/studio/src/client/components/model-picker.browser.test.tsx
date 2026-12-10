@@ -26,6 +26,30 @@ vi.mock("@/client/hooks/use-billing-status", () => ({
   useBillingStatus: () => ({ data: account.status, isSignedIn: true }),
 }));
 
+/** What a Claude account's usage read returns, for every account. */
+const claudeUsage = vi.hoisted(() => ({
+  windows: [] as { label: string; resetsAt?: string; used: number }[],
+}));
+vi.mock("@/client/rpc/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/client/rpc/client")>();
+  const usage = {
+    queryOptions: ({ input }: { input: { accountId: string } }) => ({
+      queryFn: () => Promise.resolve({ windows: claudeUsage.windows }),
+      queryKey: ["claude-usage", input.accountId],
+    }),
+  };
+  return {
+    ...actual,
+    // Only the usage read is answered here; the picker reads nothing else.
+    rpcClient: new Proxy(actual.rpcClient, {
+      get: (target, key, receiver): unknown =>
+        key === "claudeAccount"
+          ? { usage }
+          : Reflect.get(target, key, receiver),
+    }),
+  };
+});
+
 const onBasic: Status = {
   account: { state: "active", tier: "paid" },
   canSubscribe: false,
@@ -240,6 +264,56 @@ describe("ModelPicker in a browser", () => {
       );
     },
   );
+
+  it("lists a plan's accounts as one entry, switched over the list, with usage under it", async () => {
+    claudeUsage.windows = [
+      { label: "5-hour", used: 38 },
+      { label: "Weekly", used: 92 },
+      { label: "Opus weekly", used: 10 },
+    ];
+    const home = connection("claude-home", "claude-account", "sam@example.com");
+    const work = connection(
+      "claude-work",
+      "claude-account",
+      "sam@work.example",
+    );
+    const homeSonnet = home({
+      canonicalId: "claude-sonnet-5.5",
+      name: "Claude Sonnet 5.5",
+    });
+    const workHaiku = work({
+      canonicalId: "claude-haiku-4.5",
+      name: "Claude Haiku 4.5",
+    });
+    await openPicker(workHaiku, { models: [autoModel, homeSonnet, workHaiku] });
+
+    const rail = page.getByRole("navigation", { name: "AI providers" });
+    await expect
+      .element(rail.getByRole("button", { name: /^Claude account models/ }))
+      .toHaveAttribute("aria-current", "true");
+    expect(rail.getByRole("button").elements()).toHaveLength(3);
+    await expect
+      .element(page.getByRole("option", { name: /Claude Haiku 4\.5/ }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("meter", { name: "This week usage" }))
+      .toHaveAttribute("aria-valuenow", "92");
+    await expect.element(page.getByText("92% used")).toBeVisible();
+    await expect.element(page.getByText("10% used")).not.toBeInTheDocument();
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Account: sam@work.example" }),
+    );
+    await userEvent.click(
+      page.getByRole("menuitemcheckbox", { name: "sam@example.com" }),
+    );
+    await expect
+      .element(page.getByRole("option", { name: /Claude Sonnet 5\.5/ }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Account: sam@example.com" }))
+      .toBeVisible();
+  });
 
   it("opens on Instrument with Auto chosen, the rail naming where the rest are", async () => {
     const tree = await openPicker(autoModel);

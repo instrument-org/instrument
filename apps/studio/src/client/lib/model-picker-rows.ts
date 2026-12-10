@@ -1,5 +1,11 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway/client";
-import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
+import {
+  type AIProviderType,
+  CHATGPT_ACCOUNT_PROVIDER_CONFIG,
+  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+  GROK_ACCOUNT_PROVIDER_CONFIG,
+  OUR_MODELS,
+} from "@instrument-org/shared";
 import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
 
 import { joinFuzzyFields } from "./join-fuzzy-fields";
@@ -21,8 +27,11 @@ export interface Connection {
 
 export type PickerRow =
   | { model: AIGatewayModel.Type; type: "auto" }
-  /** A group's heading; under a search, the connection's, with its icon. */
-  | { label: string; provider?: AIProviderType; type: "header" }
+  /**
+   * A group's heading; under a search, the connection's, with the account
+   * after it where one plan has several signed in.
+   */
+  | { account?: string; label: string; type: "header" }
   | {
       /** Under a search, where the name came from, for the highlight. */
       nameRanges?: null | number[];
@@ -35,6 +44,57 @@ export type PickerRow =
   | { type: "show-all" }
   /** The foot of a list showing everything, when it can be folded back. */
   | { type: "show-fewer" };
+
+/**
+ * The plans signed in by account, by what one of them is called alone. Two
+ * accounts of one plan are named by their emails, so the picker names the
+ * plan beside them.
+ */
+const ACCOUNT_PLANS: Partial<Record<AIProviderType, string>> = {
+  [CHATGPT_ACCOUNT_PROVIDER_CONFIG.type]:
+    CHATGPT_ACCOUNT_PROVIDER_CONFIG.displayName,
+  [CLAUDE_ACCOUNT_PROVIDER_CONFIG.type]:
+    CLAUDE_ACCOUNT_PROVIDER_CONFIG.displayName,
+  [GROK_ACCOUNT_PROVIDER_CONFIG.type]: GROK_ACCOUNT_PROVIDER_CONFIG.displayName,
+};
+
+/** One entry of the picker's rail: a connection, or a plan's accounts together. */
+export interface RailGroup<Entry> {
+  /** The connection's id, or the plan's for its accounts together. */
+  id: string;
+  members: Entry[];
+  /** The connection's name, or the plan's once it has several accounts. */
+  name: string;
+  provider: AIProviderType;
+}
+
+/**
+ * The rail's entries in order: each connection alone, except a plan's
+ * accounts, which share the entry of the first of them.
+ */
+export function railGroups<
+  Entry extends { id: string; name: string; provider: AIProviderType },
+>(entries: Entry[]): RailGroup<Entry>[] {
+  const groups: RailGroup<Entry>[] = [];
+  for (const entry of entries) {
+    const plan = ACCOUNT_PLANS[entry.provider];
+    const same = plan
+      ? groups.find((group) => group.provider === entry.provider)
+      : undefined;
+    if (same) {
+      same.members.push(entry);
+      same.name = plan ?? same.name;
+    } else {
+      groups.push({
+        id: plan ? `plan:${entry.provider}` : entry.id,
+        members: [entry],
+        name: entry.name,
+        provider: entry.provider,
+      });
+    }
+  }
+  return groups;
+}
 
 const isOurs = (model: AIGatewayModel.Type) =>
   model.params.provider === OUR_MODELS.providerType;
@@ -212,7 +272,8 @@ function searchConnections({
   withConnection: boolean;
 }): PickerRow[] {
   const rows: PickerRow[] = [];
-  for (const connection of connectionsOf(models)) {
+  const connections = connectionsOf(models);
+  for (const connection of connections) {
     const own = sortByName(
       models.filter((model) => model.params.providerConfigId === connection.id),
     );
@@ -228,11 +289,15 @@ function searchConnections({
     }
     const info = fuzzy.info(indexes, haystack, query);
     const order = fuzzy.sort(info, haystack, query);
-    rows.push({
-      label: connection.name,
-      provider: connection.provider,
-      type: "header",
-    });
+    const plan = ACCOUNT_PLANS[connection.provider];
+    const accounts = connections.filter(
+      (other) => other.provider === connection.provider,
+    ).length;
+    rows.push(
+      plan && accounts > 1
+        ? { account: connection.name, label: plan, type: "header" }
+        : { label: connection.name, type: "header" },
+    );
     for (const at of order) {
       const index = info.idx[at] ?? -1;
       const model = own[index];

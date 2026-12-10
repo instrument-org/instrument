@@ -19,6 +19,7 @@ import {
   isFoldedAway,
   isOurOwnModel,
   type PickerRow,
+  railGroups,
   rowsForConnection,
   rowsForSearch,
 } from "@/client/lib/model-picker-rows";
@@ -26,6 +27,7 @@ import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import {
   autoIncludedLine,
+  describeWhen,
   modelsHeldBack,
   type NextStep,
   type NoticeAction,
@@ -39,7 +41,8 @@ import { feedbackReport } from "@/client/lib/problem-reports";
 import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
 import { readChoice } from "@/client/lib/model-choice";
 import { cn } from "@/client/lib/utils";
-import { type RPCOutput } from "@/client/rpc/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
 import {
   type AIGatewayModel,
   type AIGatewayModelURI,
@@ -47,8 +50,16 @@ import {
   modelNameFromURI,
   readModelURI,
 } from "@instrument-org/ai-gateway/client";
-import { APP_NAME, APP_URL, OUR_MODELS } from "@instrument-org/shared";
+import {
+  APP_NAME,
+  APP_URL,
+  CHATGPT_ACCOUNT_PROVIDER_CONFIG,
+  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+  OUR_MODELS,
+} from "@instrument-org/shared";
+import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { CaretUpDownIcon } from "@phosphor-icons/react/CaretUpDown";
 import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
 import { LightningIcon } from "@phosphor-icons/react/Lightning";
 import { LockSimpleIcon } from "@phosphor-icons/react/LockSimple";
@@ -58,11 +69,13 @@ import { InfoIcon } from "@phosphor-icons/react/Info";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
+import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  type SyntheticEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -75,6 +88,14 @@ import { FuzzyHighlight } from "./fuzzy-highlight";
 import { ModelChoiceMenu } from "./model-choice-menu";
 import { ModelMakerIcon } from "./model-maker-icon";
 import { ShortcutKeys } from "./shortcut-keys";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /**
@@ -487,6 +508,10 @@ function PickerPanel({
   const { data: billingStatus } = useBillingStatus();
   const heldBack = modelsHeldBack(billingStatus, new Date());
   const opened = rail.find((entry) => entry.id === openId);
+  const groups = railGroups(rail);
+  const openedGroup = groups.find((group) =>
+    group.members.some((entry) => entry.id === openId),
+  );
   const searching = query.trim().length > 0;
   const rows: PickerRow[] = searching
     ? rowsForSearch({
@@ -547,44 +572,47 @@ function PickerPanel({
             aria-label="AI providers"
             className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto scroll-fade-y p-2"
           >
-            {rail.map((entry) => (
-              <button
-                aria-current={
-                  !searching && entry.id === openId ? "true" : undefined
-                }
-                className={cn(
-                  "flex min-h-8 items-center gap-2.5 rounded-xl px-2 py-1 text-left text-sm hover:bg-black/[0.04] dark:hover:bg-white/[0.06]",
-                  !searching &&
-                    entry.id === openId &&
-                    "bg-black/[0.06] font-medium dark:bg-white/10",
-                )}
-                key={entry.id}
-                onClick={() => {
-                  setOpenId(entry.id);
-                  setQuery("");
-                  setShowAll(false);
-                }}
-                type="button"
-              >
-                <AIProviderIcon
-                  className="size-4 shrink-0"
-                  colored
-                  type={entry.provider}
-                />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">
-                    {entry.name}
-                    {/* Named for what pressing it shows, so the accessibility
-                        tree says where the rest of the models are while the
-                        list holds one connection's. */}
-                    <span className="sr-only"> models</span>
-                  </span>
-                  {/* Where the chosen model lives, named under its
-                      connection, so browsing another connection does not
-                      lose it and the connection's own name keeps its room. */}
-                  {!entry.failed &&
-                    !entry.missing &&
-                    entry.id === chosenConnection && (
+            {groups.map((group) => {
+              const isOpen = !searching && group === openedGroup;
+              const held = group.members.find(
+                (entry) => entry.id === chosenConnection,
+              );
+              const troubled = group.members.find(
+                (entry) => entry.failed ?? entry.missing,
+              );
+              return (
+                <button
+                  aria-current={isOpen ? "true" : undefined}
+                  className={cn(
+                    "flex min-h-8 items-center gap-2.5 rounded-xl px-2 py-1 text-left text-sm hover:bg-black/[0.04] dark:hover:bg-white/[0.06]",
+                    isOpen && "bg-black/[0.06] font-medium dark:bg-white/10",
+                  )}
+                  key={group.id}
+                  onClick={() => {
+                    // A plan's accounts open on the one with the chosen model.
+                    setOpenId((held ?? group.members[0])?.id);
+                    setQuery("");
+                    setShowAll(false);
+                  }}
+                  type="button"
+                >
+                  <AIProviderIcon
+                    className="size-4 shrink-0"
+                    colored
+                    type={group.provider}
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate">
+                      {group.name}
+                      {/* Named for what pressing it shows, so the accessibility
+                          tree says where the rest of the models are while the
+                          list holds one connection's. */}
+                      <span className="sr-only"> models</span>
+                    </span>
+                    {/* Where the chosen model lives, named under its
+                        connection, so browsing another connection does not
+                        lose it and the connection's own name keeps its room. */}
+                    {held && !held.failed && !held.missing && (
                       <>
                         {chosenName && (
                           <span
@@ -597,17 +625,18 @@ function PickerPanel({
                         <span className="sr-only">(has the chosen model)</span>
                       </>
                     )}
-                </span>
-                {(entry.failed ?? entry.missing) && (
-                  <>
-                    <WarningCircleIcon className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300" />
-                    {entry.missing && (
-                      <span className="sr-only">(has the chosen model)</span>
-                    )}
-                  </>
-                )}
-              </button>
-            ))}
+                  </span>
+                  {troubled && (
+                    <>
+                      <WarningCircleIcon className="size-4 shrink-0 text-yellow-700 dark:text-yellow-300" />
+                      {troubled.missing && (
+                        <span className="sr-only">(has the chosen model)</span>
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })}
             <span className="flex-1" />
             <button
               className="flex min-h-8 items-center gap-2.5 rounded-xl px-2 text-left text-sm text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06]"
@@ -620,6 +649,17 @@ function PickerPanel({
           </nav>
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {!searching && openedGroup && openedGroup.members.length > 1 && (
+            <AccountMenu
+              accounts={openedGroup.members}
+              onChoose={(id) => {
+                setOpenId(id);
+                setShowAll(false);
+              }}
+              onOpenLink={onOpenLink}
+              openId={openId}
+            />
+          )}
           <div
             className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scroll-fade-y"
             data-slot="model-picker-scroll"
@@ -693,9 +733,204 @@ function PickerPanel({
             </CommandList>
           </div>
           {listsOurModels && <OurModelsPrivacy onOpenLink={onOpenLink} />}
+          {!searching &&
+            opened &&
+            !opened.failed &&
+            !opened.missing &&
+            rows.length > 0 &&
+            (opened.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type ? (
+              <ClaudeUsage accountId={opened.id} />
+            ) : opened.provider === CHATGPT_ACCOUNT_PROVIDER_CONFIG.type ? (
+              <ChatGPTUsage onOpenLink={onOpenLink} />
+            ) : null)}
         </div>
       </div>
     </Command>
+  );
+}
+
+/** A limit this full is drawn amber, as Settings draws it. */
+const RUNNING_LOW_PERCENT = 80;
+
+/** How long a read of Claude usage stands: each read starts a Claude Code session. */
+const CLAUDE_USAGE_STALE_MS = 5 * 60_000;
+
+/**
+ * The Claude windows the picker shows, by the label `fetch-usage.ts` gives
+ * them, under the names Claude's own usage page uses. A per-model weekly
+ * limit stays in Settings.
+ */
+const CLAUDE_LIMITS = [
+  { label: "5-hour", name: "This session" },
+  { label: "Weekly", name: "This week" },
+];
+
+/**
+ * Which of a plan's accounts the list shows, when the plan has several: their
+ * one rail entry opens on one of them, and this changes it.
+ */
+function AccountMenu({
+  accounts,
+  onChoose,
+  onOpenLink,
+  openId,
+}: {
+  accounts: RailEntry[];
+  onChoose: (id: string) => void;
+  onOpenLink: () => void;
+  openId: string | undefined;
+}) {
+  const openSettings = useOpenSettings();
+  const opened = accounts.find((account) => account.id === openId);
+  return (
+    <div className="flex shrink-0 justify-end px-3 pt-2">
+      {/* The list's keys stay with the list: the menu's events end here. */}
+      <span
+        className="contents"
+        onClick={stopEvent}
+        onKeyDown={stopEvent}
+        onPointerDown={stopEvent}
+        onPointerMove={stopEvent}
+        role="presentation"
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              aria-label={`Account: ${opened?.name ?? ""}`}
+              className="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground/80 hover:bg-black/[0.04] data-[state=open]:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+              type="button"
+            >
+              <span className="truncate">{opened?.name}</span>
+              <CaretUpDownIcon className="size-3 shrink-0 text-muted-foreground" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-52">
+            {accounts.map((account) => (
+              <DropdownMenuCheckboxItem
+                checked={account.id === openId}
+                key={account.id}
+                onSelect={() => {
+                  onChoose(account.id);
+                }}
+              >
+                {account.name}
+              </DropdownMenuCheckboxItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => {
+                onOpenLink();
+                openSettings({ tab: "Providers" });
+              }}
+            >
+              <PlusIcon />
+              Add Another Account…
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </span>
+    </div>
+  );
+}
+
+function stopEvent(event: SyntheticEvent) {
+  event.stopPropagation();
+}
+
+/**
+ * A Claude account's session and weekly limits under its models, side by
+ * side, each with how much is used and when it resets. Holds its height
+ * while the first read is out, and shows nothing when the read fails.
+ */
+function ClaudeUsage({ accountId }: { accountId: string }) {
+  const usage = useQuery({
+    ...rpcClient.claudeAccount.usage.queryOptions({ input: { accountId } }),
+    staleTime: CLAUDE_USAGE_STALE_MS,
+  });
+  if (usage.isError) {
+    return null;
+  }
+  const now = new Date();
+  const limits = CLAUDE_LIMITS.flatMap(({ label, name }) => {
+    const window = usage.data?.windows.find((entry) => entry.label === label);
+    return usage.isPending || window ? [{ name, window }] : [];
+  });
+  if (limits.length === 0) {
+    return null;
+  }
+  return (
+    <div className="mx-3 mb-2 flex shrink-0 gap-5 border-t px-1.5 pt-2.5 pb-1">
+      {limits.map(({ name, window }) => {
+        const used = window && Math.min(100, Math.round(window.used));
+        return (
+          <div className="flex min-w-0 flex-1 flex-col gap-1" key={name}>
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="text-muted-foreground">{name}</span>
+              {used !== undefined && (
+                <span
+                  className={cn(
+                    "font-medium",
+                    used >= 100
+                      ? "text-destructive"
+                      : used >= RUNNING_LOW_PERCENT &&
+                          "text-warning-700 dark:text-warning-300",
+                  )}
+                >
+                  {used}% used
+                </span>
+              )}
+            </div>
+            <div
+              aria-label={`${name} usage`}
+              aria-valuemax={100}
+              aria-valuemin={0}
+              aria-valuenow={used}
+              className="h-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
+              role="meter"
+            >
+              {used !== undefined && (
+                <div
+                  className={cn(
+                    "h-full rounded-full bg-foreground/50",
+                    used >= 100
+                      ? "bg-destructive"
+                      : used >= RUNNING_LOW_PERCENT && "bg-warning-500",
+                  )}
+                  style={{ width: `${String(used)}%` }}
+                />
+              )}
+            </div>
+            <span className="h-4 text-[11px] leading-4 text-muted-foreground">
+              {window?.resetsAt &&
+                `Resets ${describeWhen(new Date(window.resetsAt), now)}`}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** ChatGPT reports no usage to other apps, so its list ends on ChatGPT’s own page for it. */
+function ChatGPTUsage({ onOpenLink }: { onOpenLink: () => void }) {
+  const openUsage = useOpenChatGPTUsage();
+  return (
+    <div className="mx-3 mb-2 flex shrink-0 items-center gap-3 border-t px-1.5 pt-2 pb-0.5">
+      <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+        ChatGPT shows your usage on its site.
+      </p>
+      <Button
+        onClick={() => {
+          onOpenLink();
+          openUsage();
+        }}
+        size="sm"
+        variant="ghost"
+      >
+        Manage usage
+        <ArrowUpRightIcon />
+      </Button>
+    </div>
   );
 }
 
@@ -841,11 +1076,13 @@ function VirtualRows({
             }}
           >
             {row.type === "header" ? (
-              <div className="flex items-center gap-2 px-2.5 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
-                {row.provider && (
-                  <AIProviderIcon className="size-3.5" type={row.provider} />
+              <div className="flex min-w-0 items-baseline gap-1.5 px-2.5 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
+                <span className="shrink-0">{row.label}</span>
+                {row.account && (
+                  <span className="min-w-0 truncate font-normal opacity-80">
+                    {row.account}
+                  </span>
                 )}
-                {row.label}
               </div>
             ) : row.type === "auto" ? (
               <AutoRow

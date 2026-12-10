@@ -100,6 +100,7 @@ import {
   downloadStorePackage,
   fetchStorePackages,
 } from "./extension-store-updates";
+import { setExtensionMenuItems } from "./guest-interactions";
 import { guests } from "./guest-registry";
 import { log } from "./log";
 
@@ -352,6 +353,11 @@ export function enableBrowserExtensions(
     );
   });
   answerSidePanelCalls(extensions, guestSession, () => currentTab);
+  setExtensionMenuItems((guest, params) =>
+    guest.session === guestSession && !guest.isDestroyed()
+      ? (extensions?.getContextMenuItems(guest, params) ?? [])
+      : [],
+  );
   installChromeWebStore({
     autoUpdate: false,
     beforeInstall: confirmInstall,

@@ -5,7 +5,10 @@ import {
 } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { attachGuestInteractions } from "./guest-interactions";
+import {
+  attachGuestInteractions,
+  setExtensionMenuItems,
+} from "./guest-interactions";
 
 // A menu reads as the items it was built from and those appended after.
 const { buildFromTemplate, MenuItem } = vi.hoisted(() => ({
@@ -33,14 +36,7 @@ vi.mock("electron", () => ({
   Menu: { buildFromTemplate },
   MenuItem,
 }));
-const { extensionItems } = vi.hoisted(() => ({
-  extensionItems: { current: [] as MenuItemConstructorOptions[] },
-}));
-vi.mock("electron-chrome-extensions", () => ({
-  ElectronChromeExtensions: {
-    fromSession: () => ({ getContextMenuItems: () => extensionItems.current }),
-  },
-}));
+
 vi.mock("@/electron-main/lib/open-external", () => ({
   openExternal: vi.fn(),
 }));
@@ -355,9 +351,12 @@ describe("the guest context menu", () => {
   });
 
   it("follows the page's own items with what extensions add", () => {
-    extensionItems.current = [{ label: "1Password" }];
+    setExtensionMenuItems(() => [
+      // A label is all the menu double reads of an item.
+      { label: "1Password" } as unknown as Electron.MenuItem,
+    ]);
     const { lines } = buildMenu("");
-    extensionItems.current = [];
+    setExtensionMenuItems(() => []);
     expect(lines.slice(-3)).toEqual(["View Page Source", "---", "1Password"]);
   });
 

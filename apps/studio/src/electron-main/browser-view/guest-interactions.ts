@@ -19,7 +19,6 @@ import {
   type MenuItemConstructorOptions,
   type WebContents,
 } from "electron";
-import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import { noop } from "radashi";
 
 import { downloadFromPage, saveAsFromPage } from "./downloads";
@@ -51,6 +50,17 @@ export interface GuestLinkPlaces {
   step: (direction: "back" | "forward") => void;
 }
 
+/** What extensions add to a page's menu (`chrome.contextMenus`), read through the extensions once they run (`setExtensionMenuItems`). */
+let extensionMenuItems: (
+  guest: WebContents,
+  params: ContextMenuParams,
+) => MenuItem[] = () => [];
+
+/** Sets where a page's menu reads what extensions add to it, when extensions start. */
+export function setExtensionMenuItems(read: typeof extensionMenuItems): void {
+  extensionMenuItems = read;
+}
+
 /** Wire user input the agent-browser guest needs to be usable directly: the
  * mouse's thumb buttons and a right-click context menu. */
 export function attachGuestInteractions(
@@ -64,11 +74,7 @@ export function attachGuestInteractions(
     );
     // What extensions add (`chrome.contextMenus`) follows the page's own
     // items and comes before Inspect, as in Chrome's menu.
-    const extensionItems =
-      ElectronChromeExtensions.fromSession(guest.session)?.getContextMenuItems(
-        guest,
-        params,
-      ) ?? [];
+    const extensionItems = extensionMenuItems(guest, params);
     if (extensionItems.length > 0 && menu.items.length > 0) {
       menu.append(new MenuItem({ type: "separator" }));
     }

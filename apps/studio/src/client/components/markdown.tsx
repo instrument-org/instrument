@@ -32,6 +32,7 @@ import {
   AGENT_FILES_LANGUAGE,
   AGENT_MESSAGE_LANGUAGE,
   AGENT_NUMBERS_LANGUAGE,
+  AGENT_PALETTE_LANGUAGE,
   AGENT_OPTIONS_LANGUAGE,
   AGENT_TIMELINE_LANGUAGE,
   isAddressableChatFilePath,
@@ -137,7 +138,9 @@ import { MessageFence } from "./message-card";
 import { ChartBlock } from "./reply-blocks/chart-block";
 import { normalizeMathDelimiters } from "./reply-blocks/normalize-math-delimiters";
 import { normalizeReplyBlocks } from "./reply-blocks/normalize-reply-blocks";
+import { ColorPopover, ColorSwatch } from "./reply-blocks/color-swatch";
 import { NumbersBlock } from "./reply-blocks/numbers-block";
+import { PaletteBlock } from "./reply-blocks/palette-block";
 import { OptionsBlock } from "./reply-blocks/options-block";
 import { rehypeTableShape } from "./reply-blocks/rehype-table-shape";
 import { rehypeUnbrokenInline } from "./reply-blocks/rehype-unbroken-inline";
@@ -152,6 +155,7 @@ import {
 } from "./ui/context-menu";
 import { contextMenuComponents } from "./ui/menu-components";
 import { displayPath } from "@/client/lib/path-utils";
+import { readColor } from "@/client/lib/read-color";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { WindowContext } from "./window/context";
 import { type OpenAsk } from "./window/open-ask";
@@ -499,6 +503,10 @@ const MarkdownPre: Components["pre"] = ({ children, node }) => {
 
   if (fence.language === AGENT_NUMBERS_LANGUAGE) {
     return <NumbersBlock code={fence.code} isArriving={isArriving} />;
+  }
+
+  if (fence.language === AGENT_PALETTE_LANGUAGE) {
+    return <PaletteBlock code={fence.code} isArriving={isArriving} />;
   }
 
   if (fence.language && isMermaidLanguage(fence.language)) {
@@ -1423,6 +1431,31 @@ const chatFilePathFromImageSrc = (src: string | undefined) => {
   return isAddressableChatFilePath(filePath) ? filePath : undefined;
 };
 
+/**
+ * A code span, with a swatch in front of words written as a color the browser
+ * reads (`#2563EB`, `oklch(0.62 0.19 259)`), which opens the color's card. A
+ * fence never comes here: `MarkdownPre` draws it whole.
+ */
+const MarkdownCode: Components["code"] = ({ children, node, ...props }) => {
+  const css = node ? nodeText(node).trim() : "";
+  const color = readColor(css);
+  if (!color) {
+    return <code {...props}>{children}</code>;
+  }
+  return (
+    <code {...props}>
+      <ColorPopover
+        className="mr-[0.35em] inline-flex align-[-0.0625em]"
+        color={color}
+        css={css}
+      >
+        <ColorSwatch className="size-[0.8125em]" css={css} />
+      </ColorPopover>
+      {children}
+    </code>
+  );
+};
+
 /** A cell's or a label's words, without the paragraph Markdown wraps them in. */
 const inlineParagraph: Components["p"] = ({ children }) => <>{children}</>;
 
@@ -1791,6 +1824,7 @@ export const Markdown = memo(
       () => ({
         a: (props) => <MarkdownLink {...props} documentUrl={documentUrl} />,
         blockquote: ReplyBlockquote,
+        code: MarkdownCode,
         details: markdownDetails,
         img: ({ alt, className, node: _node, ref: _ref, src, ...props }) => {
           const image = resolveImageSource(src, { documentUrl });

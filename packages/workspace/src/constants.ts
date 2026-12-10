@@ -195,6 +195,13 @@ export const AGENT_CHART_LANGUAGE = "chart";
 export const AGENT_NUMBERS_LANGUAGE = "numbers";
 
 /**
+ * Info string of the fenced block an agent writes for a set of colors: one
+ * `Name: color` per line, or `Name: text color on background` for a pair
+ * whose contrast the app works out.
+ */
+export const AGENT_PALETTE_LANGUAGE = "palette";
+
+/**
  * Info string of the fenced block a task started by the chat ends its turn
  * with when it cannot go on without something from the user or the chat: one
  * need per line, `<kind>: <what, and what for>`. A contract between the task's

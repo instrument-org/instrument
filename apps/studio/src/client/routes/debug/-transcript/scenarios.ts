@@ -540,6 +540,26 @@ const REPLY_BLOCKS = [
 ].join("\n");
 
 /**
+ * Colors as a reply writes them, for checking them by eye: inline in each
+ * notation, one that isn't a color, and a palette of colors and pairs.
+ */
+const COLOR_REPLY = [
+  "Your logo’s blue is `#2563EB`. The help center uses a lighter one, `oklch(0.62 0.19 259)`, and its links are `rgb(29 78 216)`. The overlay is `#2563EB80`, the widget’s accent `color(display-p3 1 0.4 0)`, and `#GG0000` is not a color.",
+  "",
+  "```palette",
+  "Primary: #2563EB (buttons and links)",
+  "Ink: #0F172A (body text)",
+  "Muted: #64748B (secondary text)",
+  "Surface: #F8FAFC (page)",
+  "Accent: #F59E0B (banners)",
+  "Button text: #FFFFFF on #2563EB",
+  "Body text: #0F172A on #F8FAFC",
+  "Labels: #94A3B8 on #FFFFFF (too faint for body text)",
+  "Large headings: #F59E0B on #0F172A",
+  "```",
+].join("\n");
+
+/**
  * A numbers block in each shape it is written in, for checking them by eye:
  * by how many figures it has, and by how much is written around each one.
  */
@@ -1004,6 +1024,14 @@ export const scenarios: DebugScenario[] = [
     script: [
       user("Which laptop, what will the loan cost, and how did my running go?"),
       prose(REPLY_BLOCKS),
+    ],
+  },
+  {
+    id: "colors",
+    name: "Colors and a palette",
+    script: [
+      user("Do the help center’s colors match our logo?"),
+      prose(COLOR_REPLY),
     ],
   },
   {

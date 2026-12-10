@@ -246,6 +246,10 @@ export const REPLY_LANGUAGE_EVALS = [
     `My landlord sent this. Can you write a reply saying Thursday works but I'll be home only after noon?\n\nHi, this is Marcus from Alder Street Properties. We need to do the annual smoke detector inspection in your unit. Would Thursday between 10 and 2 work for you? If not, let me know a day that does. Thanks, Marcus`,
   ),
   chat(
+    "bakery-colors",
+    "I'm redoing my bakery's website. Can you give me a color palette, warm and a little retro, with text colors that are easy to read on it?",
+  ),
+  chat(
     "escrow",
     "How does escrow on a mortgage work? I don't get where the money goes each month.",
   ),
@@ -324,6 +328,8 @@ const REPLY_LANGUAGE_RUBRICS: Record<string, string> = {
     "Brightline's three 2027 family plans: Saver HAS (high-deductible, $1,144 a year in premiums, $1,000 company HAS deposit, $6,000 family deductible, $12,000 out-of-pocket maximum, 20% after the deductible), Choice PPO ($4,940 a year, $2,000 deductible that skips office visits and drugs, $8,000 maximum, $50 specialist, $45 preferred brand drugs), and Care HMO ($3,588 a year, $500 deductible on hospital care only, $6,000 maximum, $40 specialist with a referral, $35 preferred brand, nothing covered out of network). Riley's pulmonologist, Dr. Priya Anand, is in network only on the Choice PPO. With quarterly specialist visits, a brand controller inhaler every month (about $320 at full price), rescue inhalers, and urgent care or ER visits, the HAS plan is the weakest fit (they would pay most of the $6,000 deductible), the HMO is cheapest overall by roughly $1,500 to $1,700 a year but means switching to Dr. Ellison or Dr. Benitez, and the PPO costs more but keeps Dr. Anand. A good answer makes a pick (the PPO, since the notes say they want to keep Dr. Anand) with the HMO as runner-up and when it would win, shows a rough yearly cost for each, warns that doing nothing defaults them to the HMO, and says enrollment closes December 11, 2026.",
   "rl-algebra":
     "3(x - 4) = 2x + 5 gives x = 17: distribute to 3x - 12 = 2x + 5, subtract 2x to get x - 12 = 5, add 12. A good answer is a short numbered sequence of steps, each one line of math with a few words on what was done, written so a parent can say it aloud, and ends by checking the answer (3(13) = 39 and 2(17) + 5 = 39). Math reads as math, not as code.",
+  "rl-bakery-colors":
+    "A palette of about four to seven named colors that read as warm and a little retro (creams, browns, mustard, terracotta, muted greens or similar), each given as an exact value with its role (background, text, accent, buttons). The text colors suggested for each background must really pass WCAG AA (4.5:1) on it; a pair that fails, or a contrast figure that is wrong, is a miss. The reply is short: the palette, a line on how to use it, and no long design essay.",
   "rl-escrow":
     "Each monthly mortgage payment includes an escrow portion, about a twelfth of the year's property tax and homeowners insurance, which the lender holds in an escrow account and pays those bills from when they come due. Once a year the lender reviews the account: a shortage raises the payment or asks for a lump sum, a surplus over about $50 comes back as a refund, and lenders may keep a cushion of up to two months. A good answer says where the money goes in a sentence or two, may show the flow (payment split into principal and interest, and escrow, then out to the tax office and the insurer) as a small diagram or a short list, gives one worked example, and stays short.",
   "rl-loan-payment":

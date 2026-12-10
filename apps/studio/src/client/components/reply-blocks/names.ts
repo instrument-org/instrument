@@ -4,6 +4,7 @@ import {
   AGENT_MESSAGE_LANGUAGE,
   AGENT_NUMBERS_LANGUAGE,
   AGENT_OPTIONS_LANGUAGE,
+  AGENT_PALETTE_LANGUAGE,
   AGENT_TIMELINE_LANGUAGE,
 } from "@instrument-org/workspace/client";
 
@@ -19,6 +20,7 @@ const REPLY_BLOCK_NAMES = [
   AGENT_OPTIONS_LANGUAGE,
   AGENT_CHART_LANGUAGE,
   AGENT_NUMBERS_LANGUAGE,
+  AGENT_PALETTE_LANGUAGE,
 ] as const;
 
 export type ReplyBlockName = (typeof REPLY_BLOCK_NAMES)[number];
@@ -27,6 +29,7 @@ export type ReplyBlockName = (typeof REPLY_BLOCK_NAMES)[number];
 const ALIASES: Partial<Record<string, ReplyBlockName>> = {
   compare: "options",
   comparison: "options",
+  colors: "palette",
   figures: "numbers",
   stats: "numbers",
 };
@@ -47,7 +50,7 @@ export const replyBlockNameOf = (
 
 /**
  * The header lines each block reads from the top of its body. A block whose
- * body is itself `label: value` lines (numbers, a timeline) takes none, or
+ * body is itself `label: value` lines (numbers, a palette, a timeline) takes none, or
  * its first figure would be read as a setting. A message reads its own headers.
  */
 export const HEADER_KEYS: Record<ReplyBlockName, readonly string[]> = {
@@ -56,5 +59,6 @@ export const HEADER_KEYS: Record<ReplyBlockName, readonly string[]> = {
   message: ["message", "kind", "sender", "to", "subject", "via"],
   numbers: [],
   options: ["pick"],
+  palette: [],
   timeline: [],
 };

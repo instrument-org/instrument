@@ -5,11 +5,11 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { execa } from "execa";
 import { z } from "zod";
 
 import { type AbsolutePath } from "../schemas/paths";
 import { filterShellOutput } from "./filter-shell-output";
+import { runProgram } from "./program-runner";
 import { readJsonRecordSync, updateJsonRecord } from "./json-record-file";
 import { inheritedEnv } from "./native-env";
 import {
@@ -426,9 +426,8 @@ function runAppUv(
   options: { input?: string; now: number; timeoutMs: number },
 ) {
   const spawned = withInstallerClosed(getUvBinPath(), args);
-  return execa(spawned.file, spawned.args, {
-    all: true,
-    cancelSignal: AbortSignal.timeout(options.timeoutMs),
+  return runProgram({
+    args: spawned.args,
     env: {
       ...inheritedEnv(),
       // `UV_EXCLUDE_NEWER` among them: the week-old release gate a chat's
@@ -437,11 +436,9 @@ function runAppUv(
       UV_CACHE_DIR: path.join(baseRoot(), CACHE_DIR_NAME),
       UV_PYTHON_DOWNLOADS: "never",
     },
-    extendEnv: false,
-    reject: false,
-    ...(options.input === undefined
-      ? { stdin: "ignore" as const }
-      : { input: options.input }),
+    file: spawned.file,
+    ...(options.input !== undefined && { input: options.input }),
+    timeoutMs: options.timeoutMs,
   });
 }
 
@@ -566,13 +563,11 @@ async function importEverything(
       TMPDIR: temp,
     };
     const launch = launchNative(spawned, { env });
-    const result = await execa(launch.file, launch.args, {
-      all: true,
-      cancelSignal: AbortSignal.timeout(SMOKE_TIMEOUT_MS),
+    const result = await runProgram({
+      args: launch.args,
       env,
-      extendEnv: false,
-      reject: false,
-      stdin: "ignore",
+      file: launch.file,
+      timeoutMs: SMOKE_TIMEOUT_MS,
     });
     return result.exitCode === 0 ? undefined : failureOf(result);
   } finally {

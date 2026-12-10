@@ -29,7 +29,7 @@ import { workVenvDir } from "./uv";
 import { runtimeLayout } from "./runtime-dir";
 import { getWorkspaceConfig } from "./workspace-config";
 
-vi.mock("execa");
+vi.mock(import("./program-runner"), () => ({ runProgram: vi.fn() }));
 vi.mock(import("./run-uv"), () => ({
   ensureManagedPython: vi.fn(() => Promise.resolve(undefined)),
   foundManagedPython: vi.fn(() => undefined),
@@ -67,7 +67,11 @@ const fake = {
   smoke: 0,
 };
 
-type Call = { args: string[]; input?: string; env?: Record<string, string> };
+type Call = {
+  args: string[];
+  input?: string;
+  env?: Record<string, string | undefined>;
+};
 const calls: Call[] = [];
 const kinds = () =>
   calls.map(({ args }) =>
@@ -81,7 +85,7 @@ const kinds = () =>
   );
 
 beforeEach(async () => {
-  const { execa } = await import("execa");
+  const { runProgram } = await import("./program-runner");
   calls.length = 0;
   Object.assign(fake, {
     install: 0,
@@ -89,16 +93,8 @@ beforeEach(async () => {
     resolve: 0,
     smoke: 0,
   });
-  vi.mocked(execa).mockImplementation(((
-    file: string,
-    args: readonly string[],
-    options: { env?: Record<string, string>; input?: string },
-  ) => {
-    const call = {
-      args: [file, ...args],
-      env: options.env,
-      input: options.input,
-    };
+  vi.mocked(runProgram).mockImplementation(({ args, env, file, input }) => {
+    const call = { args: [file, ...args], env, input };
     calls.push(call);
     const reply = (exitCode: number, stdout = "") =>
       Promise.resolve({ all: exitCode ? "it failed" : "", exitCode, stdout });
@@ -116,7 +112,7 @@ beforeEach(async () => {
       return reply(0, "/managed/python3.12\n");
     }
     return reply(fake.smoke);
-  }) as never);
+  });
   rmSync(root(), { force: true, recursive: true });
 });
 

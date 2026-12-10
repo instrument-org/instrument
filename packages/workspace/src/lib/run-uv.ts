@@ -19,6 +19,7 @@ import {
   wrapNativeCommand,
 } from "./native-sandbox";
 import { pathIsWithin } from "./path-is-within";
+import { runProgram } from "./program-runner";
 import { runtimeLayout } from "./runtime-dir";
 import { uvBuildEnvFor } from "./tool-isolation-env";
 import {
@@ -229,17 +230,15 @@ export async function managedPythonInterpreter(): Promise<
   // From the Pythons' own folder, with no virtualenv in the environment, so
   // uv answers with the managed interpreter rather than one a project or a
   // `.venv` beside it would pick.
-  const result = await execa(spawned.file, spawned.args, {
-    all: true,
+  const result = await runProgram({
+    args: spawned.args,
     cwd: runtimeLayout(runtimeDir).python,
     env: {
       ...inheritedEnv(),
       ...uvBuildEnvFor(runtimeDir),
       UV_PYTHON_DOWNLOADS: "never",
     },
-    extendEnv: false,
-    reject: false,
-    stdin: "ignore",
+    file: spawned.file,
   });
   if (result.exitCode !== 0) {
     return {
@@ -291,15 +290,13 @@ async function runPythonInstall(flags: string[]) {
     "--no-registry",
     MANAGED_PYTHON_VERSION,
   ]);
-  const result = await execa(spawned.file, spawned.args, {
-    all: true,
+  const result = await runProgram({
+    args: spawned.args,
     env: {
       ...inheritedEnv(),
       ...uvBuildEnvFor(getWorkspaceConfig().runtimeDir),
     },
-    extendEnv: false,
-    reject: false,
-    stdin: "ignore",
+    file: spawned.file,
   });
   return {
     combined: filterShellOutput(

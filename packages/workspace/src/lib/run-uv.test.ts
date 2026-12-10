@@ -15,6 +15,7 @@ import { workDir } from "./work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 vi.mock("execa");
+vi.mock(import("./program-runner"), () => ({ runProgram: vi.fn() }));
 vi.mock(import("./native-sandbox"), async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual, wrapNativeCommand: vi.fn(actual.wrapNativeCommand) };
@@ -78,19 +79,20 @@ describe("runUvCommand", () => {
 
 describe("ensureManagedPython", () => {
   it("installs the managed Python as the app, reinstalls one that fails, again after a failure, then not again", async () => {
-    const { execa } = await import("execa");
-    vi.mocked(execa).mockClear();
+    const { runProgram } = await import("./program-runner");
+    vi.mocked(runProgram).mockClear();
     vi.mocked(wrapNativeCommand).mockClear();
-    vi.mocked(execa)
+    vi.mocked(runProgram)
       // Offline: the install and the reinstall both fail.
-      .mockResolvedValueOnce({ all: "offline", exitCode: 2 } as never)
-      .mockResolvedValueOnce({ all: "offline", exitCode: 2 } as never)
+      .mockResolvedValueOnce({ all: "offline", exitCode: 2, stdout: "" })
+      .mockResolvedValueOnce({ all: "offline", exitCode: 2, stdout: "" })
       // An install with files missing, which only a reinstall repairs.
       .mockResolvedValueOnce({
         all: "Python installation is missing a `_sysconfigdata_` file",
         exitCode: 2,
-      } as never)
-      .mockResolvedValueOnce({ all: "", exitCode: 0 } as never);
+        stdout: "",
+      })
+      .mockResolvedValueOnce({ all: "", exitCode: 0, stdout: "" });
 
     await expect(ensureManagedPython()).resolves.toEqual({
       exitCode: 2,
@@ -99,17 +101,14 @@ describe("ensureManagedPython", () => {
     await expect(ensureManagedPython()).resolves.toBeUndefined();
     await expect(ensureManagedPython()).resolves.toBeUndefined();
 
-    expect(execa).toHaveBeenCalledTimes(4);
-    // execa's overloads type the mock's calls as its no-argument form, so the
-    // call is read as the (file, args, options) form uv is run with.
-    const [file, args, options] = (vi.mocked(execa).mock.lastCall ??
-      []) as unknown as [string?, string[]?, { env?: Record<string, string> }?];
-    expect([file, ...(args ?? [])].join(" ")).toMatch(
+    expect(runProgram).toHaveBeenCalledTimes(4);
+    const [run] = vi.mocked(runProgram).mock.lastCall ?? [];
+    expect([run?.file, ...(run?.args ?? [])].join(" ")).toMatch(
       /python install --reinstall --no-bin --no-registry 3\.12$/,
     );
     // Outside any chat's reach, with downloads on for this one install.
     expect(wrapNativeCommand).not.toHaveBeenCalled();
-    expect(options?.env).toMatchObject({
+    expect(run?.env).toMatchObject({
       UV_PYTHON_DOWNLOADS: "automatic",
       UV_PYTHON_INSTALL_DIR: path.join(
         getWorkspaceConfig().runtimeDir,
@@ -141,16 +140,14 @@ describe("foundManagedPython", () => {
     createMockChatConfig(ChatIdSchema.parse("kept-python"));
     rmSync(keptFile(), { force: true });
     const python = installed();
-    const { execa } = await import("execa");
-    vi.mocked(execa).mockImplementation(((
-      _file: string,
-      args: readonly string[],
-    ) =>
+    const { runProgram } = await import("./program-runner");
+    vi.mocked(runProgram).mockImplementation(({ args }) =>
       Promise.resolve({
         all: "",
         exitCode: 0,
-        stdout: args.includes("find") ? `${python}\n` : "",
-      })) as never);
+        stdout: args.includes("find") ? python : "",
+      }),
+    );
 
     expect((await onAnotherThread()).foundManagedPython()).toBeUndefined();
     await expect(managedPythonInterpreter()).resolves.toEqual({ path: python });

@@ -340,6 +340,32 @@ export function ChatConversation({
     setSelectedModelURI(initialSelectedModelURI);
   }
 
+  // A pick is the chat's model from that moment, so a turn the chat starts
+  // itself, such as a task's event waking it, runs on what is on screen. One
+  // scope keeps the picks in order, since a switch resets the choice first.
+  const { mutate: saveModel } = useMutation(
+    rpcClient.workspace.chats.setModel.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change the model", { cause: error });
+      },
+      scope: { id: `chat-model:${chatId}` },
+    }),
+  );
+  const pickModel = (modelURI: AIGatewayModelURI.Type) => {
+    setSelectedModelURI(modelURI);
+    saveModel({ id: chatId, modelURI });
+  };
+  const pickModelChoice = (choice: ModelChoice | undefined) => {
+    setModelChoice(choice);
+    if (selectedModelURI) {
+      saveModel({
+        id: chatId,
+        modelChoice: choice ?? null,
+        modelURI: selectedModelURI,
+      });
+    }
+  };
+
   const isDeveloperMode = useTabDeveloperMode();
   const messagesQuery = useTranscriptFeed({
     id,
@@ -566,8 +592,8 @@ export function ChatConversation({
             promptEditor?.focus();
           },
           onEdit: setEditingMessage,
-          onModelChange: setSelectedModelURI,
-          onModelChoiceChange: setModelChoice,
+          onModelChange: pickModel,
+          onModelChoiceChange: pickModelChoice,
           onSend: (
             message,
             { files, folders, modelChoice: chosen, modelURI, prompt },
@@ -1393,8 +1419,8 @@ export function ChatConversation({
       onDictatingChange={setComposerDictating}
       onItemRemoved={draftKey.scope === "chat" ? staging.removeItem : undefined}
       onItemsChange={draftKey.scope === "chat" ? staging.keepItems : undefined}
-      onModelChange={setSelectedModelURI}
-      onModelChoiceChange={setModelChoice}
+      onModelChange={pickModel}
+      onModelChoiceChange={pickModelChoice}
       onShowQuote={(words) => {
         void quoteSelectionRef.current?.show(words);
       }}

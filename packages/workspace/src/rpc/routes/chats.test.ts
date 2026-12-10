@@ -1,9 +1,11 @@
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { chatModelChoice, chatModelURI } from "../../lib/chat-settings";
 import { renameChat } from "../../lib/chat/chats";
 import { grantFolder } from "../../lib/chat/grants";
 import { recordAsk } from "../../lib/chat/asks";
@@ -222,6 +224,46 @@ describe("chats.live.info", () => {
     expect(title(await live.next())).toBe("Lisbon trip");
     controller.abort();
     await live.return?.(undefined).catch(() => undefined);
+  });
+});
+
+describe("chats.setModel", () => {
+  it("picks the chat's model and keeps its choice until one is sent", async () => {
+    const context: WorkspaceRPCContext = {
+      workspaceConfig: getWorkspaceConfig(),
+      workspaceRef: undefined as never,
+    };
+    const chat = await chatFor(StoreId.newSessionId());
+    const sonnet = AIGatewayModelURI.Schema.parse(
+      "anthropic/claude-sonnet-5.5?provider=claude-account&providerConfigId=mock-provider-config-id",
+    );
+    const sol = AIGatewayModelURI.Schema.parse(
+      "openai/gpt-6.2-sol?provider=chatgpt-account&providerConfigId=mock-provider-config-id",
+    );
+    const high = {
+      effort: "high",
+      model: "claude-sonnet-5.5",
+      provider: "claude-account",
+    };
+
+    await call(
+      chats.setModel,
+      { id: chat, modelChoice: high, modelURI: sonnet },
+      { context },
+    );
+    expect(await chatModelURI(chat)).toBe(sonnet);
+    expect(await chatModelChoice(chat)).toEqual(high);
+
+    await call(chats.setModel, { id: chat, modelURI: sol }, { context });
+    expect(await chatModelURI(chat)).toBe(sol);
+    expect(await chatModelChoice(chat)).toEqual(high);
+
+    await call(
+      chats.setModel,
+      { id: chat, modelChoice: null, modelURI: sol },
+      { context },
+    );
+    expect(await chatModelChoice(chat)).toBeUndefined();
   });
 });
 

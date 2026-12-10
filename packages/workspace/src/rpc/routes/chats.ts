@@ -1,3 +1,7 @@
+import {
+  AIGatewayModelURI,
+  ModelChoiceSchema,
+} from "@instrument-org/ai-gateway";
 import { call, eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 
@@ -7,7 +11,12 @@ import { latestStepIn } from "../../lib/chat/step-label";
 import { taskSlices } from "../../lib/chat/task-slices";
 import { branchChat } from "../../lib/chat/branch-chat";
 import { ensureChat } from "../../lib/chat/chat-records";
-import { chatModelChoice, chatModelURI } from "../../lib/chat-settings";
+import {
+  chatModelChoice,
+  chatModelURI,
+  setChatModel,
+  setChatModelChoice,
+} from "../../lib/chat-settings";
 import { ChatReads } from "../../lib/chat-reads";
 import { createWriteQueue } from "../../lib/create-write-queue";
 import {
@@ -434,6 +443,34 @@ const setChatProjectRoute = base
     return await whenChat(input.id, (chatId) =>
       setChatProject(chatId, input.project),
     );
+  });
+
+/**
+ * Picks the model the chat runs on, and what is asked of it, from its next
+ * turn on: the one it starts itself, such as a task's event waking it, as
+ * well as the one a send starts.
+ */
+const setChatModelRoute = base
+  .input(
+    z.object({
+      id: ChatIdSchema,
+      /** What was chosen for the model, `null` for its defaults; left out, the chat's stands. */
+      modelChoice: ModelChoiceSchema.nullable().optional(),
+      modelURI: AIGatewayModelURI.Schema,
+    }),
+  )
+  .output(z.void())
+  .handler(async ({ errors, input }) => {
+    const modelSet = await setChatModel(input.id, input.modelURI);
+    if (modelSet.isErr()) {
+      throw toORPCError(modelSet.error, errors);
+    }
+    if (input.modelChoice !== undefined) {
+      const chosen = await setChatModelChoice(input.id, input.modelChoice);
+      if (chosen.isErr()) {
+        throw toORPCError(chosen.error, errors);
+      }
+    }
   });
 
 /**
@@ -1061,6 +1098,7 @@ export const chats = {
   restoreFileVersion: restoreFileVersionRoute,
   retitle: retitleChatRoute,
   session: chatSessionRoute,
+  setModel: setChatModelRoute,
   setProject: setChatProjectRoute,
   star: starChatRoute,
   tasks: childTasksRoute,

@@ -623,11 +623,11 @@ describe("a service added as a Chrome extension", () => {
       [
         "1password aeblfdkhhhdcdjpifhhbdiojplfjncoa desktop",
         "bitwarden nngceckbapebfimnlniiiahkandclblb desktop",
-        "lastpass hdokiejnpimakedhajhdlcegeplioahd",
         "dashlane fdjamakpfbbddfjaooikfcpapjohcfmg",
+        "enpass kmcfomidfpdkfieipokbalgegidffkal desktop",
+        "lastpass hdokiejnpimakedhajhdlcegeplioahd",
         "nordpass eiaeiblijfjekdanodkjadfinkhbfgcd",
         "proton-pass ghmbeldphafepmbegfdlkpapadhbakde desktop",
-        "enpass kmcfomidfpdkfieipokbalgegidffkal desktop",
       ]
     `);
   });

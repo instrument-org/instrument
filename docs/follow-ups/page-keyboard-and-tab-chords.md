@@ -1,6 +1,6 @@
 # Whether a page off screen still takes the keyboard
 
-**Status:** closed 2026-12-10 · **Check after:** 2026-12-04 · **Last checked:** 2026-12-10
+**Status:** open · **Check after:** 2026-12-24, on every computer running a beta: this Mac, the MacBook and the Windows PC · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -29,4 +29,6 @@ The pool's two hand-backs are a backstop, not the cause: the look again after `S
 
 ## Result
 
-2026-12-10, the primary Mac's main logs from 2026-11-28: 3,268 `page keyboard taken` and 206 `tab chord from page` lines, 41 of them `shown=false` and none `asleep=true`. 33 came within two seconds of that page parking, closing or quitting, the keyboard catching up with a page that had just left. The four chords were the person flipping between Tab 1 and Tab 2 within 300 ms of each park, and each chord still ran, which is the backstop doing its job. Five takes on 2026-11-28 and 2026-11-29 came from pages never shown, and none since. Nothing showed the keyboard staying in a page off screen. Closed: the hand-back covers it, and the backstops in "What comes out once the cause is found" stay until the cause is closed where it starts.
+2026-12-10, the Mac Studio's main logs from 2026-11-28: 3,268 `page keyboard taken` and 206 `tab chord from page` lines, 41 of them `shown=false` and none `asleep=true`. 33 came within two seconds of that page parking, closing or quitting, the keyboard catching up with a page that had just left. The four chords were the person flipping between Tab 1 and Tab 2 within 300 ms of each park, and each chord still ran, which is the backstop doing its job. Five takes on 2026-11-28 and 2026-11-29 came from pages never shown, and none since. Nothing showed the keyboard staying in a page off screen. On this Mac, nothing showed the keyboard staying in a page off screen.
+
+The MacBook's main logs (2026-11-24 to 2026-12-08, 1,134 takes and 52 chords, nine `shown=false`) show it still there. Six came as a page parked or closed. The other three are one case on 2026-11-29: a task was driving a parked music.youtube.com tab with `agent press` (`tab=parked`), and the person's `rawKeyDown` input reached that page off screen for about 45 seconds, with three `tab chord from page ... shown=false` from it. So an agent's press on a parked page can leave the keyboard in it: read `agent press` and focus in `page-keyboard.ts` first. The Windows PC's logs (2026-10-24 to 2026-12-09) have seven takes and none off screen, too little use to say anything. Kept open: check all three computers again, and treat any `shown=false` line that follows an `agent press` on a parked tab as this case.

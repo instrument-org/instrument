@@ -24,4 +24,4 @@ The main-process logs and the browser folder's `page-thumbnails` of beta machine
 
 ## Result
 
-2026-12-10, the primary Mac's main logs since the fix shipped: no `page picture not taken` line at all over the month since, with tasks driving pages throughout. Closed as fixed; a bare card seen again reopens it with the signals above.
+2026-12-10, the main logs of the Mac Studio, the MacBook and the Windows PC since the fix shipped: no `page picture not taken` line at all over the month since, with tasks driving pages throughout. Closed as fixed; a bare card seen again reopens it with the signals above.

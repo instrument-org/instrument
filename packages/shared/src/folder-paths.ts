@@ -56,9 +56,54 @@ export function expandHomePath(
   );
 }
 
-/** What the user calls a folder: its own name, never any name we assigned it. */
+/**
+ * What the user calls a folder: its own name, never any name we assigned it.
+ * An app's folder in iCloud (`Mobile Documents/iCloud~com~example~Notes`)
+ * goes by its app's name, as the Finder shows it.
+ */
 export function folderNameFromPath(folderPath: string): string {
-  return namesAlong(folderPath).at(-1) ?? folderPath;
+  const names = namesAlong(folderPath);
+  const own = names.at(-1);
+  if (own === undefined) {
+    return folderPath;
+  }
+  const container = ICLOUD_CONTAINER.exec(own);
+  return container?.[1] !== undefined && names.at(-2) === "Mobile Documents"
+    ? appNameFromId(container[1].replaceAll("~", "."))
+    : own;
+}
+
+/** An app's iCloud folder's name, the app's id after `iCloud` or its developer's team, `~` for each dot. */
+const ICLOUD_CONTAINER = /^(?:iCloud|[A-Z0-9]{10})~(.+)$/;
+
+/** Words an id ends on that name a platform rather than the app: `app.example.ios`. */
+const PLATFORM_WORDS = new Set([
+  "app",
+  "ios",
+  "ipad",
+  "iphone",
+  "mac",
+  "macos",
+  "mobile",
+]);
+
+/**
+ * An app's id's last word that is not a platform's, as a name:
+ * `just-press-record` reads Just Press Record, and a word with capitals stays
+ * as it is.
+ */
+export function appNameFromId(id: string): string {
+  const words = id.split(".");
+  const last =
+    words.findLast((word) => !PLATFORM_WORDS.has(word.toLowerCase())) ??
+    words.at(-1) ??
+    id;
+  return last === last.toLowerCase()
+    ? last
+        .split(/[-_]/)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ")
+    : last;
 }
 
 /** Whether a path is the home directory itself, spelled either way. */

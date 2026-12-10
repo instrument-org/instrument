@@ -35,6 +35,16 @@ describe("folderNameFromPath", () => {
       label: "a network share",
       path: String.raw`\\server\share\Reports`,
     },
+    {
+      expected: "Pixquare",
+      label: "an app's folder in iCloud by its app",
+      path: "/Users/mac-user/Library/Mobile Documents/iCloud~com~sseo~Pixquare",
+    },
+    {
+      expected: "iCloud~com~sseo~Pixquare",
+      label: "a folder named like one elsewhere as it is",
+      path: "/Users/mac-user/Downloads/iCloud~com~sseo~Pixquare",
+    },
   ])("names $label", ({ expected, path }) => {
     expect(folderNameFromPath(path)).toBe(expected);
   });

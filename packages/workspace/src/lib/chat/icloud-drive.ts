@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { appNameFromId } from "@instrument-org/shared";
 import { z } from "zod";
 
 import { pathIsWithin } from "../path-is-within";
@@ -182,35 +183,5 @@ async function appNameOf(container: string): Promise<string> {
   } catch {
     // Without Spotlight the id says what it can.
   }
-  return nameFromId(id);
-}
-
-/** Words an id ends on that name a platform rather than the app: `app.example.ios`. */
-const PLATFORM_WORDS = new Set([
-  "app",
-  "ios",
-  "ipad",
-  "iphone",
-  "mac",
-  "macos",
-  "mobile",
-]);
-
-/**
- * An app's id's last word that is not a platform's, as a name:
- * `just-press-record` reads Just Press Record, and a word with capitals stays
- * as it is.
- */
-function nameFromId(id: string): string {
-  const words = id.split(".");
-  const last =
-    words.findLast((word) => !PLATFORM_WORDS.has(word.toLowerCase())) ??
-    words.at(-1) ??
-    id;
-  return last === last.toLowerCase()
-    ? last
-        .split(/[-_]/)
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ")
-    : last;
+  return appNameFromId(id);
 }

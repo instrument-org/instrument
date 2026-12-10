@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-10T15:16:46.000Z",
-  "entriesHash": "39f160e839fffff1",
+  "revision": "2026-12-10T15:36:56.000Z",
+  "entriesHash": "fc1fc32a7a84ccd1",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -16952,15 +16952,33 @@
       "name": "Paper",
       "tagline": "The design canvas that is open right now, read and edited in place.",
       "benefit": "read your open design and edit its layers",
-      "description": "Paper's MCP server runs inside Paper Desktop rather than in the cloud, so it reaches the file open on this machine instead of an account somewhere. An agent reads the selection, the node tree, and the computed styles, writes HTML into an artboard, moves and restyles nodes, and exports PNG, SVG, or MP4. There is nothing to sign in to and nothing to install, and the free plan includes 100 MCP tool calls a week. Paper Desktop has to be running with a file open before connecting, since connecting tests the server at once and nothing answers when it is not; the user opens it and connecting is tried again.",
+      "description": "Paper's MCP server runs inside Paper Desktop rather than in the cloud, so it reaches the file open on this machine instead of an account somewhere. An agent reads the selection, the node tree, and the computed styles, writes HTML into an artboard, moves and restyles nodes, and exports PNG, SVG, or MP4. There is nothing to sign in to, and the free plan includes 100 MCP tool calls a week. Paper Desktop has to be running with a file open, which the app’s step checks before connecting.",
       "domain": "paper.design",
-      "authMethods": [],
+      "authMethods": [
+        {
+          "type": "app",
+          "label": "Paper Desktop on this computer",
+          "note": "No sign-in: Paper Desktop has the open file, and its own server works in it."
+        }
+      ],
       "interfaces": [
         {
-          "format": "mcp",
+          "format": "mcp-app",
           "name": "Paper Desktop MCP server",
           "endpoint": "http://127.0.0.1:29979/mcp",
-          "auth": "none"
+          "auth": "none",
+          "steps": [
+            {
+              "text": "Install Paper Desktop, open it, and open a file in it.",
+              "check": {
+                "answers": "http://127.0.0.1:29979/mcp"
+              },
+              "action": {
+                "open": "https://paper.design/downloads"
+              },
+              "label": "Get Paper"
+            }
+          ]
         }
       ],
       "docsUrl": "https://paper.design/docs/mcp",
@@ -19202,7 +19220,8 @@
         {
           "format": "mcp",
           "name": "Resend MCP",
-          "auth": "api_key"
+          "endpoint": "https://mcp.resend.com/mcp",
+          "auth": "oauth"
         },
         {
           "format": "openapi",

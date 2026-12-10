@@ -719,6 +719,13 @@ function GroupSides({
       row,
     );
   }, [move]);
+  /** Whether the side with the keyboard is still opening, drawn as an empty card. */
+  const focusedSideIsOpening = drawnSides.some(
+    (each) =>
+      !each.leaving &&
+      each.at === layout.focused &&
+      motionSides.entering.has(each.key),
+  );
   const keepShare = (next: number | undefined) => {
     windowTabs.setGroupOwn(group, { share: next });
   };
@@ -745,6 +752,11 @@ function GroupSides({
       >
         {drawnSides.map((each, index) => {
           const width = widthAt(each.at);
+          // The group's side panel is drawn by the side with the keyboard,
+          // or by the side that stays while that one is still opening as an
+          // empty card, so the panel never stands empty through the slide.
+          const drawsSidePanel =
+            isUp && (layout.focused === each.at) !== focusedSideIsOpening;
           const { basis, gap, isEntering, isMovingSide, isNeighborMoving, to } =
             placeOf(index);
           const moving = (
@@ -781,6 +793,7 @@ function GroupSides({
               ) : (
                 <SideCard
                   group={group}
+                  drawsSidePanel={drawsSidePanel}
                   hasKeyboard={isUp && layout.focused === each.at}
                   isFirst={each.at === 0}
                   isUp={isUp}
@@ -1047,6 +1060,7 @@ const FOCUSED_SIDE = "outline-2 outline-ring/75";
  * Compiler keeps nothing of, on every frame the row changes width.
  */
 const SideCard = memo(function SideCard({
+  drawsSidePanel,
   group,
   hasKeyboard,
   isFirst,
@@ -1058,6 +1072,8 @@ const SideCard = memo(function SideCard({
   sideIndex,
   style,
 }: {
+  /** Whether its tab up draws the group's side panel (`GroupItem`). */
+  drawsSidePanel: boolean;
   group: string;
   hasKeyboard: boolean;
   isFirst: boolean;
@@ -1633,6 +1649,7 @@ const SideCard = memo(function SideCard({
                     {...(layout.sides.length === 1
                       ? { onChatBeside: split.onNewChatInSplit }
                       : {})}
+                    drawsSidePanel={drawsSidePanel && isTabUp}
                     hasKeyboard={hasKeyboard && isTabUp}
                     isShown={isTabUp}
                     onPageChrome={isTabUp ? setPageChrome : noop}

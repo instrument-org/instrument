@@ -187,3 +187,53 @@ it("slides a web page opened beside a chat in as a drawing of its toolbar, and p
     standInAfter: null,
   });
 });
+
+it("keeps the side panel drawn while the side with the keyboard opens beside it", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/chats/a-chat");
+  await settled();
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  const store = getDefaultStore();
+  const chatTab = store
+    .get(windowTabsAtom)
+    .tabs.find((tab) => tab.kind === "screen" && tab.href.includes("a-chat"));
+  const panel = () => document.querySelector("aside[aria-label='Side Panel']");
+  if (!chatTab || !panel()?.hasChildNodes()) {
+    throw new TypeError("no chat tab or panel");
+  }
+  MotionGlobalConfig.skipAnimations = false;
+  const moving = () =>
+    document.querySelector(
+      "[data-group-up] [data-group-sides] > [data-guest-clip]",
+    );
+  /** Whether the panel stood empty at any point while the side moved. */
+  let wasEmpty = false;
+  const mutations = new MutationObserver(() => {
+    const aside = panel();
+    if (moving() && aside && !aside.hasChildNodes()) {
+      wasEmpty = true;
+    }
+  });
+  mutations.observe(document.body, {
+    attributes: true,
+    childList: true,
+    subtree: true,
+  });
+
+  store.set(tabsChangeAtom, {
+    args: [
+      {
+        ask: { chatTab: chatTab.id, gesture: "click" },
+        id: StoreId.newTabId(),
+        openedAt: Date.now(),
+        url: "https://example.com/a",
+      },
+    ],
+    op: "openPageBesideChat",
+  });
+  await expect.poll(moving).not.toBe(null);
+  await expect.poll(moving, { timeout: 2000 }).toBe(null);
+  mutations.disconnect();
+  expect(wasEmpty).toBe(false);
+});

@@ -93,6 +93,7 @@ import { useWindowTabs } from "./window-tabs";
  */
 export function GroupItem({
   closeTab,
+  drawsSidePanel,
   group,
   hasKeyboard = true,
   isShown = true,
@@ -102,6 +103,8 @@ export function GroupItem({
   up,
 }: {
   closeTab: (id: string, options?: { up?: string }) => void;
+  /** Whether it draws the group's side panel; the tab with the keyboard does, unless the window says otherwise. */
+  drawsSidePanel?: boolean;
   group: string;
   /** Whether its side of the group has the keyboard: a chat or a new chat on the other side leaves the caret alone. */
   hasKeyboard?: boolean;
@@ -475,9 +478,10 @@ export function GroupItem({
   );
 
   // The group's side panel, drawn by the tab up on the side with the
-  // keyboard, so a pick in it goes to this tab as a bookmark's does.
+  // keyboard, so a pick in it goes to this tab as a bookmark's does; by the
+  // side that stays while that side is still opening (`drawsSidePanel`).
   const sidePanel =
-    isShown && hasKeyboard ? (
+    isShown && (drawsSidePanel ?? hasKeyboard) ? (
       <SidePanelHere
         group={group}
         onOpen={openHere}

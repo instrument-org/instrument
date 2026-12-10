@@ -1842,7 +1842,8 @@ code[data-stream-frame=""] {
 
 /* A side a link brought its one tab up in, which has no strip to light; see
  * `flashTabOnceDrawn`. The tab flash's tint and timing as a ring around the
- * card, since a web page fills the card and would hide anything inside it. */
+ * card, since a web page fills the card and would hide anything inside it,
+ * at the width the row keeps room for past the cards. */
 [data-side-flash] {
   animation: side-flash 1.2s ease-out both;
 }
@@ -1850,10 +1851,10 @@ code[data-stream-frame=""] {
 @keyframes side-flash {
   0%,
   33% {
-    outline: 3px solid --alpha(var(--primary) / 35%);
+    outline: 2px solid --alpha(var(--primary) / 35%);
   }
   100% {
-    outline: 3px solid transparent;
+    outline: 2px solid transparent;
   }
 }
 

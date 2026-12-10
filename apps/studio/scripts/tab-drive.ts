@@ -34,6 +34,8 @@ export const APP_RULES = {
   groupAndBack:
     "Next Tab Group then Previous Tab Group leaves the group as it was",
   noErrors: "The page throws nothing",
+  nothingUnderPage:
+    "Every open menu, list and dialog stands over the window's pages, none of which paints over it",
   pagesPlaced:
     "The window's page stands only in the side with the keyboard, and each side with a page up shows a page there in place",
   panesShowUp: "Each side's pane shows the tab that is up there",

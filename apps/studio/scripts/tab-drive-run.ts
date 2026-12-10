@@ -31,7 +31,9 @@ type Args = {
 type Broken = { detail: string; rule: string }[];
 
 const LookSchema = z.object({
+  covered: z.array(z.string()),
   errors: z.array(z.string()),
+  floats: z.number(),
   focused: z.number(),
   g: z.string().optional(),
   groups: z.number(),
@@ -184,7 +186,36 @@ async function drive(
             placement.push("side " + side.getAttribute("data-group-side") + "'s page pushed down");
           }
         }
+        // Each open menu, list and dialog, hit-tested at a few points inside
+        // it with every shown page taking the pointer for the moment, so a
+        // page painted over it is found even where a modal surface has
+        // turned the page's presses off. A parked page (next to no opacity)
+        // stands over everything and is left out.
+        const guests = [...document.body.children].filter((c) => c.querySelector(":scope > webview") && getComputedStyle(c).visibility !== "hidden" && Number(getComputedStyle(c).opacity) > 0.01);
+        const kept = guests.map((c) => [c, c.style.pointerEvents, c.querySelector(":scope > webview").style.pointerEvents]);
+        for (const [c] of kept) { c.style.pointerEvents = "auto"; c.querySelector(":scope > webview").style.pointerEvents = "auto"; }
+        const covered = [];
+        const surfaces = [...document.querySelectorAll("[role=listbox], [role=menu], [role=dialog], [data-radix-popper-content-wrapper]")].filter(visible);
+        try {
+          for (const e of surfaces) {
+            const r = e.getBoundingClientRect();
+            for (const [fx, fy] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]]) {
+              const x = r.left + r.width * fx;
+              const y = r.top + r.height * fy;
+              const hit = document.elementFromPoint(x, y);
+              if (!hit || e.contains(hit)) continue;
+              if (guests.some((c) => c.contains(hit))) {
+                covered.push((e.getAttribute("role") || "popper") + (e.id ? "#" + e.id : "") + " under a page at " + Math.round(x) + "," + Math.round(y));
+                break;
+              }
+            }
+          }
+        } finally {
+          for (const [c, outer, inner] of kept) { c.style.pointerEvents = outer; c.querySelector(":scope > webview").style.pointerEvents = inner; }
+        }
         return JSON.stringify({
+          covered,
+          floats: surfaces.length,
           g,
           groups: new Set(s.tabs.map((t) => t.group).filter((x) => x && !x.startsWith("page:"))).size,
           focused: layout.focused,
@@ -383,6 +414,24 @@ async function drive(
       const l = await settle();
       return J(seen(l)) === J(seen(b)) ? [] : broke("focusSide", was(b, l));
     },
+    // Words typed in the address field over the page up, whose rows open
+    // over that page; checked while they show, then put away.
+    typeOverPage: async (b) => {
+      const up = b.sides[b.focused]?.up ?? "";
+      if (!up.startsWith("p") || (await menu("Open Location…")) !== "ok")
+        return undefined;
+      await sleep(60);
+      await app.type("Pag");
+      let l = await look();
+      const end = Date.now() + 3000;
+      while (l.floats === 0 && Date.now() < end) {
+        await sleep(40);
+        l = await look();
+      }
+      await app.press("Escape");
+      if (l.floats === 0) return undefined;
+      return l.covered.length ? broke("nothingUnderPage", J(l.covered)) : [];
+    },
     groupAndBack: async (b) => {
       if (b.groups < 2 || (await menu("Next Tab Group")) !== "ok")
         return undefined;
@@ -409,6 +458,8 @@ async function drive(
       });
     if (l.placement.length)
       bad.push({ detail: J(l.placement), rule: "pagesPlaced" });
+    if (l.covered.length)
+      bad.push({ detail: J(l.covered), rule: "nothingUnderPage" });
     if (J(l.panes.toSorted()) !== J(l.want.panes.filter(Boolean).toSorted())) {
       bad.push({
         detail: `${J(l.panes)} want ${J(l.want.panes)}`,

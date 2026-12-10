@@ -767,6 +767,8 @@ describe("the Mac app an entry is drawn as", () => {
   it.each([
     // The Mac's own app.
     ["apple-notes", "com.apple.Notes"],
+    // The Mac's own app, reached through the server inside it.
+    ["apple-keynote", "com.apple.Keynote"],
     // Reached only through the server inside its app.
     ["proxyman", "com.proxyman.NSProxy"],
     // Reached only through its command, which names no app of its own.

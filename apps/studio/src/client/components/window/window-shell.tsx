@@ -30,13 +30,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useAtom, useAtomValue, useStore } from "jotai";
 import { AnimatePresence } from "motion/react";
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { appTabsAtom, groupOfHref, placeOfHref, useAppTabs } from "./app-tabs";
 import { addressOfTab } from "@/client/bookmarks/address";
@@ -225,14 +219,17 @@ export function WindowShell({
   const surfaces = useAtomValue(tabSurfaceAtom);
   const pageSlot = surfaces[appTabs.model.selectedId ?? ""]?.slot ?? null;
   const stage = useAtomValue(pageStageAtom);
-  const holderRef = useRef<HTMLDivElement>(null);
+  // In state, so the stage goes in as the holder is first drawn: the window
+  // draws none while it opens, and a side drawn by then finds the stage in
+  // no element.
+  const [holder, setHolder] = useState<HTMLDivElement | null>(null);
   const pageHost = pageSlot?.host ?? null;
   useLayoutEffect(() => {
-    const host = pageHost ?? holderRef.current;
+    const host = pageHost ?? holder;
     if (host && stage.parentElement !== host) {
       host.append(stage);
     }
-  }, [pageHost, stage]);
+  }, [holder, pageHost, stage]);
 
   const names = useTabNames(chatTitles);
   useEffect(() => {
@@ -642,7 +639,7 @@ export function WindowShell({
             />
             {/* Where the window's page waits while the tab up has none to
               show; hidden, so a guest left over it is parked. */}
-            <div hidden ref={holderRef} />
+            <div hidden ref={setHolder} />
             {createPortal(
               <ActiveTabProvider isActive={pageSlot?.isShown ?? false}>
                 <BrowserTabs

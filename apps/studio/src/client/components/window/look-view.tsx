@@ -43,7 +43,9 @@ export function useLookedAtPage(
   const { setSlot, tabId } = useHostedPage({ group, host, url });
   return {
     page:
-      url === undefined ? undefined : <div className="h-full" ref={setSlot} />,
+      url === undefined ? undefined : (
+        <div className="relative h-full" ref={setSlot} />
+      ),
     pageTarget: tabId === undefined ? undefined : browserTargetOf(tabId),
   };
 }

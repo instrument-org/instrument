@@ -80,7 +80,11 @@ export const tabSurfaceAtom = atom<Readonly<Record<string, TabSurface>>>({});
 /**
  * The element the window's page is drawn in for the window's whole life,
  * moved from one tab's host to the next's, so a page and its edit session
- * never remount as tabs are switched.
+ * never remount as tabs are switched. The window puts it where the tab up's
+ * slot says, or in its hidden holder when no slot is said; the one other
+ * move is a side with the keyboard carrying it from its last page element
+ * to the next as its tab up changes (`SideCard`). So it never stands in a
+ * side without the keyboard, where the side's own page is drawn.
  */
 export const pageStageAtom = atom(() => {
   const element = document.createElement("div");

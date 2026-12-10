@@ -527,7 +527,11 @@ export function GroupItem({
         }
       >
         <div className="relative h-full">
-          <div className="h-full" data-keyboard-home ref={onPageHost} />
+          <div
+            className="relative h-full"
+            data-keyboard-home
+            ref={onPageHost}
+          />
           <PageAgentOverlay
             askingChat={chatId}
             hasKeyboard={hasKeyboard}

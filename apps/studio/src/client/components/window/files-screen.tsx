@@ -686,7 +686,7 @@ export function FilesScreen({
               }),
           page: (
             <div
-              className="h-full"
+              className="relative h-full"
               data-keyboard-home="2"
               // The page a side's chords mean (`pageOfSide`).
               {...(hostedTabId === undefined

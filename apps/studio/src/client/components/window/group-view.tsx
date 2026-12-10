@@ -1134,12 +1134,16 @@ const SideCard = memo(function SideCard({
   // The window's page goes from one tab's element to the next's as the
   // next's is attached, in the commit that swaps the tabs: the window moves
   // it only once this side has said the new element, three commits on, and
-  // the pane would show no page until then.
+  // the pane would show no page until then. Only from an element of this
+  // side's that the window put it in, and only while the side has the
+  // keyboard; every other move is the window's (`pageStageAtom`).
   const stage = useAtomValue(pageStageAtom);
   const lastPageHost = useRef<HTMLDivElement>(null);
   const takePageHost = (element: HTMLDivElement | null) => {
     if (element) {
       if (
+        hasKeyboard &&
+        lastPageHost.current !== null &&
         lastPageHost.current !== element &&
         stage.parentElement === lastPageHost.current
       ) {

@@ -969,12 +969,11 @@ export function TabIcon({
 }
 
 /**
- * A draft window's page, drawn into its band with the browser's own bar,
- * since the band has no row above it to carry the address. Under a provider
- * of its own, since the pane around the strip is inactive while a draft
- * window is up. The page comes back after a launch the way the pane's does:
- * the panel opens the guest, and this reopens it at the page the tab
- * remembers.
+ * A group's page drawn somewhere besides the window's own page (`PageHost`):
+ * a side without the keyboard, a file tab's viewer, or Quick Look. Under a
+ * provider of its own, so it is active while its surface is. The page comes
+ * back after a launch the way the window's does: the panel opens the guest,
+ * and this reopens it at the page the tab remembers.
  */
 function ComposePagePanel({
   attached,
@@ -998,9 +997,12 @@ function ComposePagePanel({
       <BrowserPanel
         active={attached}
         chrome={host.chrome}
-        className="h-full rounded-none shadow-none"
-        // The draft's words keep the caret; the bar is read, not typed into,
-        // when a site arrives from the band.
+        // Over the whole element, a layer of its own: the window's page
+        // arriving in a side's element as the side takes the keyboard never
+        // pushes it.
+        className="absolute inset-0 rounded-none shadow-none"
+        // The caret stays where the person is working; the bar is read, not
+        // typed into, when a site arrives here.
         focusAddress={false}
         insideOverlay={host.insideOverlay ?? false}
         key={tab.id}

@@ -5,11 +5,11 @@ import { useEffect } from "react";
 import { type PageChromeSlots } from "./browser-tabs";
 
 /**
- * A second place a group's page is drawn, besides the tab up in the window:
- * a draft window's band, which shows the draft's group's tabs itself; a
- * floating chat grown to show its tab, or peeking at one; a file tab drawing
- * a page's file in its viewer; or Quick Look. The panel for that group's
- * page is portaled into `into`, and shown while `isActive`.
+ * A second place a group's page is drawn, besides the window's own page: a
+ * side without the keyboard, which draws the page it has up itself
+ * (`SideCard`); a file tab drawing a page's file in its viewer; or Quick
+ * Look. The panel for that group's page is portaled into `into`, a
+ * positioned element it covers whole, and shown while `isActive`.
  */
 export interface PageHost {
   /**

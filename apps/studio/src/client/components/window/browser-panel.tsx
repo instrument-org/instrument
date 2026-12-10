@@ -84,7 +84,7 @@ import {
 import { segmentsOf } from "@/client/components/window/host-path";
 import { useTabsAtom } from "@/client/components/window/window-tabs";
 import { type TypedPath } from "@/client/lib/typed-path";
-import { fileHref } from "@/shared/computer-href";
+import { fileHref, folderHref } from "@/shared/computer-href";
 import { APP_NAME, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import { openReportDialog } from "@/client/atoms/report-dialog";
@@ -1101,6 +1101,15 @@ export function BrowserPanel({
                     navigateTo(loadError.url);
                   }
                 }}
+                onOpenNearest={(nearest) => {
+                  if (windowContext && group !== undefined) {
+                    windowContext.openScreen(folderHref(nearest), {
+                      from: { kind: "pick", tab: tabId },
+                    });
+                  } else {
+                    void showInFolder(nearest, { kind: "folder" });
+                  }
+                }}
                 onSearch={(words) => {
                   navigateTo(webSearchUrl(words));
                 }}
@@ -1186,6 +1195,7 @@ function CrashedPageNotice({ onReload }: { onReload: () => void }) {
  */
 function LoadErrorNotice({
   failure,
+  onOpenNearest,
   onRetry,
   onSearch,
 }: {
@@ -1195,6 +1205,8 @@ function LoadErrorNotice({
     typed?: TypedPath;
     url: string;
   };
+  /** Opens the nearest folder above a missing path that is still there. */
+  onOpenNearest: (nearest: string) => void;
   onRetry: () => void;
   onSearch: (words: string) => void;
 }) {
@@ -1243,7 +1255,7 @@ function LoadErrorNotice({
         {nearest !== undefined && (
           <Button
             onClick={() => {
-              void showInFolder(nearest, { kind: "folder" });
+              onOpenNearest(nearest);
             }}
             size="sm"
             variant="outline"

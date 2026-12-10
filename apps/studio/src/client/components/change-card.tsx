@@ -138,6 +138,7 @@ export function ChangeRow({
   lead,
   lines,
   name,
+  onOpen,
   opens,
   quiet = false,
   struck = false,
@@ -145,6 +146,8 @@ export function ChangeRow({
   lead: ReactNode;
   lines: readonly { key: string; words: ReactNode }[];
   name: ReactNode;
+  /** What a click on the name opens, where that has no address of its own (a dialog); `opens` for a page. */
+  onOpen?: () => void;
   /** The page the name links to, and what a plain click on it does. */
   opens?: { href: string; open: () => void; title: string };
   quiet?: boolean;
@@ -172,6 +175,14 @@ export function ChangeRow({
           >
             {name}
           </ScreenLinkButton>
+        ) : onOpen ? (
+          <button
+            className={cn(nameClassName, "text-left hover:underline")}
+            onClick={onOpen}
+            type="button"
+          >
+            {name}
+          </button>
         ) : (
           <span className={nameClassName}>{name}</span>
         )}

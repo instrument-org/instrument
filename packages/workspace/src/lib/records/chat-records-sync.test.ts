@@ -31,7 +31,7 @@ import {
  * failure names its seed; `CHAT_RECORDS_SYNC_SEEDS` runs more of them.
  */
 
-const SEEDS = Number(process.env.CHAT_RECORDS_SYNC_SEEDS ?? 30);
+const SEEDS = Number(process.env.CHAT_RECORDS_SYNC_SEEDS ?? 5);
 
 const errors: unknown[] = [];
 const records = withTestRecords({

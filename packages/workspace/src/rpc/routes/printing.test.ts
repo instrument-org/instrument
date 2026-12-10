@@ -10,6 +10,7 @@ import { changeAsk, recordPrint, thisDevice } from "../../lib/chat/asks";
 import { driveAsks } from "../../lib/chat/drive-asks";
 import { openAsks } from "../../lib/chat/open-asks";
 import { sessionOfChat } from "../../lib/record-folders";
+import { workDir } from "../../lib/work-dir";
 import {
   getWorkspaceConfig,
   setWorkspaceConfig,
@@ -100,19 +101,21 @@ describe("the print card", () => {
     if (!own) {
       throw new Error("expected the chat's session");
     }
+    // In the chat's work folder, which its rules let it read on every OS.
+    const file = path.join(workDir(chatId), "labels.pdf");
     const askId = await recordPrint(
       { chatId, sessionId: own },
       {
-        file: "/work/labels.pdf",
+        file,
         pageCount: 3,
         settings: { copies: 1, pages: "1-2", printer: "Office_Laser" },
       },
     );
-    return { askId, chatId };
+    return { askId, chatId, file };
   }
 
   it("prints with what the person changed and tells the agent so", async () => {
-    const { askId, chatId } = await chatWithCard();
+    const { askId, chatId, file } = await chatWithCard();
     const before = sent.length;
 
     await call(
@@ -140,7 +143,7 @@ describe("the print card", () => {
     expect(printAnswersSince(before)[0]).toEqual({
       ask: askId,
       changed: ["pages 1-3", "two-sided"],
-      file: "/work/labels.pdf",
+      file,
       job: "Office_Laser-12",
       result: "printed",
       settings:

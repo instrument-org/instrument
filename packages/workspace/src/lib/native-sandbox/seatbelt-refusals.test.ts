@@ -88,7 +88,8 @@ describe.skipIf(process.platform === "win32")("a profile's refusals", () => {
   });
 });
 
-describe("seatbeltRefusalNotes", () => {
+// Seatbelt runs only on macOS, so the paths it refuses are POSIX ones.
+describe.skipIf(process.platform === "win32")("seatbeltRefusalNotes", () => {
   const rules: Rules = {
     asker: {
       chatId: ChatIdSchema.parse("01m9c2ybgcx3bmsyhq7qb8nxg9"),
@@ -131,7 +132,7 @@ describe("seatbeltRefusalNotes", () => {
   });
 });
 
-describe("pathsNamedIn", () => {
+describe.skipIf(process.platform === "win32")("pathsNamedIn", () => {
   const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "named-")));
   const file = path.join(dir, "default.toml");
   writeFileSync(file, "");

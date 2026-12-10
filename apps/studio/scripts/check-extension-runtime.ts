@@ -62,8 +62,22 @@ const echoHosts = () => {
 async function main() {
   const guestSession = session.fromPartition("persist:extension-runtime");
   const calls = { removeTab: 0, removeWindow: 0, requestPermissions: 0 };
+  /** The tabs the library asked the app to show, newest last. */
+  const shownTabs: number[] = [];
   const extensions = new ElectronChromeExtensions({
     createTab: () => Promise.reject(new Error("not used")),
+    // A window the app never shows, as an extension's own are in the app.
+    createWindow: async (details) => {
+      const created = new BrowserWindow({
+        show: false,
+        webPreferences: { session: guestSession },
+      });
+      const url = Array.isArray(details.url) ? details.url[0] : details.url;
+      await created.loadURL(url ?? "about:blank");
+      extensions.addTab(created.webContents, created);
+      extensions.selectTab(created.webContents);
+      return created;
+    },
     removeTab: (tab) => {
       calls.removeTab++;
       setTimeout(() => {
@@ -73,6 +87,9 @@ async function main() {
     removeWindow: (window) => {
       calls.removeWindow++;
       window.close();
+    },
+    selectTab: (tab) => {
+      shownTabs.push(tab.id);
     },
     requestPermissions: () => {
       calls.requestPermissions++;
@@ -283,6 +300,28 @@ async function main() {
       .map((item) => item.label),
     ["Fill"],
   );
+
+  // windows.create and windows.update: WindowsCreateFunction reports a
+  // popup window as one; WindowsUpdateFunction's focused activates it.
+  const made = (await run(
+    `chrome.windows.create({ type: "popup", url: "page.html" }).then((made) => ({ id: made.id, type: made.type }))`,
+  )) as { id: number; type: string };
+  check("windows.create reports a popup window's type", made.type, "popup");
+  shownTabs.length = 0;
+  await run(
+    `chrome.windows.update(${made.id}, { focused: true }).then(() => true)`,
+  );
+  const madeWindow = BrowserWindow.fromId(made.id);
+  check(
+    "windows.update with focused shows a window the app never shows",
+    shownTabs,
+    [madeWindow?.webContents.id],
+  );
+  if (madeWindow) {
+    extensions.removeTab(madeWindow.webContents);
+    madeWindow.destroy();
+  }
+  extensions.selectTab(window.webContents);
 
   // permissions.request: PermissionsRequestFunction in extensions/browser/api/permissions.
   const asked = `chrome.permissions.request({ permissions: ["bookmarks"] }).then((granted) => "answered " + granted, (error) => error.message)`;

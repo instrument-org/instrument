@@ -18,7 +18,8 @@ import { ChatReads } from "../../lib/chat-reads";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
-import { setChatModelChoice } from "../../lib/chat-settings";
+import { setChatModel, setChatModelChoice } from "../../lib/chat-settings";
+import { sessionRole } from "../../lib/chat/children";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
 
@@ -60,6 +61,16 @@ const run = base
 
     if (!modelResult.ok) {
       throw toORPCError(modelResult.error, errors);
+    }
+
+    // Running the chat's own session picks its model, as a send does, so a
+    // model chosen to continue a stopped turn is the one its next turns and
+    // its tasks run on.
+    if (sessionRole(id, sessionId) === "chat") {
+      const modelSet = await setChatModel(id, modelURI);
+      if (modelSet.isErr()) {
+        throw toORPCError(modelSet.error, errors);
+      }
     }
 
     if (modelChoice !== undefined) {

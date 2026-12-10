@@ -12,7 +12,7 @@ import {
   promoteBackgroundProcess,
   startBackgroundRun,
 } from "../../lib/background-processes";
-import { setChatModel } from "../../lib/chat-settings";
+import { chatModelURI, setChatModel } from "../../lib/chat-settings";
 import { isWorking } from "../../lib/chat/activity";
 import { chatById } from "../../lib/chat/chats";
 import { childTask } from "../../lib/chat/children";
@@ -578,6 +578,26 @@ describe("session.run", () => {
   it("runs a session whose last word is the person's", async () => {
     const { chatId, own } = await chatWithTask();
     expect(await runs(chatId, own)).toBe(true);
+  });
+
+  it("picks the model the chat's next turns and tasks run on", async () => {
+    const { chatId, own, task } = await chatWithTask();
+    const picked = AIGatewayModelURI.Schema.parse(
+      "openai/gpt-6.2-sol?provider=openrouter&providerConfigId=mock-provider-config-id",
+    );
+    await call(
+      session.run,
+      { id: chatId, modelURI: picked, sessionId: task },
+      { context: context() },
+    );
+    expect(await chatModelURI(chatId)).toBe(modelURI);
+
+    await call(
+      session.run,
+      { id: chatId, modelURI: picked, sessionId: own },
+      { context: context() },
+    );
+    expect(await chatModelURI(chatId)).toBe(picked);
   });
 
   it("does nothing for a session that ends on a finished reply", async () => {

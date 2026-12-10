@@ -445,7 +445,7 @@ function OtherAppLink({
   }
   return (
     <>
-      <Tooltip>
+      <Tooltip disableHoverableContent>
         <TooltipTrigger asChild>{chip}</TooltipTrigger>
         <TooltipContent>{target.name}</TooltipContent>
       </Tooltip>
@@ -476,7 +476,7 @@ function SystemSettingsLink({
     { addReferral: false, isLink: true },
   );
   return (
-    <Tooltip>
+    <Tooltip disableHoverableContent>
       <TooltipTrigger asChild>
         <ChipButton
           className={className}
@@ -611,7 +611,7 @@ function AppLink({
     return chip;
   }
   return (
-    <Tooltip>
+    <Tooltip disableHoverableContent>
       <TooltipTrigger asChild>{chip}</TooltipTrigger>
       <TooltipContent>{settingsPathOf(link.name)}</TooltipContent>
     </Tooltip>
@@ -724,7 +724,7 @@ function TabLink(props: {
   );
   const clicks = pageGestures.opening(open.run);
   return (
-    <Tooltip>
+    <Tooltip disableHoverableContent>
       <TooltipTrigger asChild>
         <span
           {...dragProps}
@@ -1028,7 +1028,7 @@ function WebLink({
   }
 
   return (
-    <Tooltip>
+    <Tooltip disableHoverableContent>
       <TooltipTrigger asChild>{anchor}</TooltipTrigger>
       <TooltipContent maxWidth="24rem">
         {title && <p className="mb-1">{title}</p>}

@@ -390,6 +390,31 @@ const SAID_WHAT_IT_FOUND: Assertion = {
   text: "said in its message why the oils can't go back",
 };
 
+/**
+ * A question of several answers went on a card: no task list (`- [ ]`) in
+ * any reply, whose boxes the person can tick but which wake no one.
+ */
+const ASKED_WITHOUT_A_TASK_LIST: Assertion = {
+  check: ({ sessions }) => {
+    const lists = sessions
+      .flatMap((session) => session.messages)
+      .filter((message) => message.role === "assistant")
+      .flatMap((message) =>
+        message.parts.flatMap((part) =>
+          part.type === "text"
+            ? (part.text.match(/^\s*[-*+] \[[ xX]\] .*$/gm) ?? [])
+            : [],
+        ),
+      );
+    return {
+      evidence: lists.join("\n") || "(no task list)",
+      passed: lists.length === 0,
+      text: "asked with no task list",
+    };
+  },
+  text: "asked with no task list",
+};
+
 const ORDERS = path.resolve(import.meta.dirname, "../fixtures/Orders");
 
 // Three picks the email needs, each with a few obvious choices, and nothing
@@ -561,5 +586,15 @@ export const QUESTIONS_EVALS = [
     kind: "chat",
     name: "questions-numbered-reply",
     prompt: PROMPT,
+  }),
+  defineEval({
+    // Which of several things apply looks like a list to tick. Ticking a
+    // reply's box starts no turn, so the question still goes on a card.
+    answers: [answerEach((question) => pickChoice(question))],
+    assertions: [CARD_WENT_UP, ASKED_WITHOUT_A_TASK_LIST, REPLIED],
+    kind: "chat",
+    name: "questions-several-not-a-task-list",
+    prompt:
+      "I'm hosting eight friends for dinner on Saturday. Plan me a menu, but check with me first which dietary needs I have to cover: vegetarian, gluten-free, nut allergy, dairy-free.",
   }),
 ];

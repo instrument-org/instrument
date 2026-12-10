@@ -8286,7 +8286,7 @@
   {
     "lead": "Joplin",
     "domain": "joplinapp.org",
-    "verdict": "added",
+    "verdict": "held:an MCP app that takes its key in the query string",
     "webSignIn": null,
     "webCanDo": "Way in the sweep cited: mcp-app + local HTTP API.",
     "evidence": [
@@ -8295,9 +8295,8 @@
       "https://github.com/laurent22/joplin/blob/dev/packages/app-desktop/package.json"
     ],
     "evidenceKind": "fetched",
-    "note": "Written from the vendor's docs and source; never connected from an installed copy. The port is the Web Clipper's, normally 41184 but documented as anywhere from 41184 to 41194.",
+    "note": "Pulled from the directory: its MCP server takes the token as a query parameter, which an MCP app cannot carry, and the entry failed every directory read. Written from the vendor's docs and source; never connected from an installed copy. The port is the Web Clipper's, normally 41184 but documented as anywhere from 41184 to 41194.",
     "date": "2026-12-09",
-    "slug": "joplin",
     "appStoreId": "1315599797"
   },
   {

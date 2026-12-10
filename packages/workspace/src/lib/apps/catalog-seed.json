@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-09T20:46:40.913Z",
-  "entriesHash": "e7d0398a474ff4f7",
+  "revision": "2026-12-10T13:09:44.744Z",
+  "entriesHash": "fe354c9012a4940b",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -7932,86 +7932,6 @@
         "What did I order last time?",
         "How many rewards points do I have?"
       ]
-    },
-    {
-      "slug": "joplin",
-      "name": "Joplin",
-      "tagline": "Notes and notebooks in Joplin.",
-      "benefit": "search your notes and add to them",
-      "examples": [
-        "Find my notes about the garden plan",
-        "What’s in my Recipes notebook?",
-        "Add today’s meeting notes to my Work notebook"
-      ],
-      "description": "Joplin on this Mac, worked through the server the app runs for agents: the notes, notebooks and tags in Joplin.",
-      "domain": "joplinapp.org",
-      "authMethods": [
-        {
-          "type": "app_key",
-          "label": "Joplin on this computer",
-          "note": "No sign-in: the Joplin app has the notes, and its own server works in them with the authorization token Joplin shows in Configuration › Web Clipper."
-        }
-      ],
-      "interfaces": [
-        {
-          "format": "mcp-app",
-          "name": "Joplin MCP server",
-          "endpoint": "http://127.0.0.1:41184/mcp",
-          "auth": "query:token",
-          "keyName": "authorization token",
-          "limits": "Needs Joplin 3.7.16 or later open with its Web Clipper service started and Enable MCP server ticked in Configuration › AI. Each tool is off until turned on in Configuration › Tools. It searches and reads notes, lists notebooks and tags, and creates, edits and trashes notes. A changed Web Clipper port breaks this address.",
-          "steps": [
-            {
-              "text": "Install Joplin.",
-              "check": {
-                "app": "net.cozic.joplin-desktop"
-              },
-              "action": {
-                "open": "https://joplinapp.org/download/"
-              },
-              "label": "Get Joplin"
-            },
-            {
-              "text": "Start the Web Clipper service, tick Enable MCP server in Joplin’s Configuration › AI, and turn on the tools to allow.",
-              "inApp": [
-                {
-                  "text": "Open Configuration"
-                },
-                {
-                  "text": "Choose Web Clipper",
-                  "detail": "Start the service and copy the authorization token."
-                },
-                {
-                  "text": "Choose AI"
-                },
-                {
-                  "text": "Tick Enable MCP server"
-                },
-                {
-                  "text": "Choose Tools",
-                  "detail": "Turn on each tool to allow."
-                }
-              ],
-              "check": {
-                "answers": "http://127.0.0.1:41184/ping"
-              },
-              "action": {
-                "openApp": "net.cozic.joplin-desktop"
-              }
-            },
-            {
-              "text": "Paste Joplin’s authorization token.",
-              "action": {
-                "key": true
-              }
-            }
-          ]
-        }
-      ],
-      "macBundleIds": ["net.cozic.joplin-desktop"],
-      "docsUrl": "https://joplinapp.org/help/apps/ai_mcp/",
-      "category": "notes",
-      "tier": "listed"
     },
     {
       "slug": "kashkick",

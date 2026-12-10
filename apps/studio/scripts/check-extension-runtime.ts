@@ -1,9 +1,9 @@
-// Checks the patched electron-chrome-extensions against what Chrome does,
+// Checks electron-chrome-extensions (packages/) against what Chrome does,
 // in Electron itself, without the app: listeners, tabs.remove,
 // windows.remove, permissions.request's user gesture, when an action's popup
 // closes, an extension unloading with its page open, and native messaging. Each expectation is
 // Chromium's (docs/findings/password-manager-extensions.md says where to
-// read it). Run after changing patches/electron-chrome-extensions@*.patch:
+// read it). Run after changing the library:
 //
 //   pnpm --filter @instrument-org/studio check:extension-runtime
 //

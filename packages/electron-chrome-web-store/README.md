@@ -1,3 +1,13 @@
+# electron-chrome-web-store (Instrument's copy)
+
+This is upstream's [electron-chrome-web-store](https://github.com/samuelmaddock/electron-browser-shell/tree/3817c4236f8511156086eb4541f364679b277b40/packages/electron-chrome-web-store) 0.13.0, from samuelmaddock/electron-browser-shell at commit `3817c4236f8511156086eb4541f364679b277b40`, with Instrument's changes made in `src/`. It keeps upstream's package name and `dist/` layout, so the app imports it as it imported the npm release. Upstream's license is in `LICENSE`.
+
+`pnpm install` builds `dist/`; after editing `src/`, run `pnpm --filter electron-chrome-web-store build`. `docs/plans/fork-electron-chrome-extensions.md` says how to take a newer upstream release.
+
+The rest of this file is upstream's README.
+
+---
+
 # electron-chrome-web-store
 
 Install and update Chrome extensions from the Chrome Web Store for Electron.

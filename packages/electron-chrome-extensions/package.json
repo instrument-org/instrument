@@ -1,6 +1,7 @@
 {
   "name": "electron-chrome-extensions",
   "version": "4.10.0",
+  "private": true,
   "description": "Chrome extension support for Electron",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.mjs",
@@ -23,18 +24,16 @@
     },
     "./preload": "./dist/chrome-extension-api.preload.js"
   },
-  "scripts": {
-    "build": "yarn clean && tsc && node esbuild.config.js",
-    "clean": "node ../../scripts/clean.js",
-    "prepublishOnly": "NODE_ENV=production yarn build",
-    "pretest": "esbuild spec/fixtures/crx-test-preload.ts --bundle --external:electron --outfile=spec/fixtures/crx-test-preload.js --platform=node",
-    "test": "node ./script/spec-runner.js"
-  },
-  "keywords": [
-    "electron",
-    "chrome",
-    "extensions"
+  "files": [
+    "dist"
   ],
+  "scripts": {
+    "build": "tsc && node esbuild.config.js",
+    "check:lint": "oxlint --type-aware",
+    "check:types": "tsc --noEmit",
+    "fix:lint": "oxlint --type-aware --fix",
+    "postinstall": "tsc && node esbuild.config.js"
+  },
   "repository": "https://github.com/samuelmaddock/electron-browser-shell",
   "author": "Samuel Maddock <sam@samuelmaddock.com>",
   "license": "MIT",
@@ -42,20 +41,10 @@
     "debug": "^4.3.1"
   },
   "devDependencies": {
-    "@types/chai": "^4.2.14",
-    "@types/chai-as-promised": "^7.1.3",
     "@types/chrome": "^0.0.300",
-    "@types/mocha": "^8.0.4",
-    "chai": "^4.2.0",
-    "chai-as-promised": "^7.1.1",
-    "colors": "^1.4.0",
-    "electron": "^44.1.0",
-    "esbuild": "^0.24.2",
-    "minimist": "^1.2.7",
-    "mocha": "^8.2.1",
-    "ts-node": "^10.9.1",
-    "typescript": "^4.9.4",
-    "walkdir": "^0.4.1"
-  },
-  "peerDependencies": {}
+    "@types/node": "catalog:",
+    "electron": "^45.7.0",
+    "esbuild": "^0.28.1",
+    "typescript": "catalog:"
+  }
 }

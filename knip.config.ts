@@ -18,6 +18,11 @@ const config: KnipConfig = {
     ".agents/skills/**/*",
     ".agents/wireframe-kit/**/*.js",
   ],
+  // electron-chrome-extensions and its web store stay as upstream wrote them,
+  // exports it never uses included, so its releases apply to them.
+  ignoreIssues: {
+    "packages/electron-chrome-*/src/**": ["exports", "types", "enumMembers"],
+  },
   // Namespace members are exported for organization (see AGENTS.md), not always
   // consumed cross-file. knip 5 did not check them; keep that scope under knip 6.
   rules: {
@@ -90,6 +95,13 @@ const config: KnipConfig = {
     },
     "packages/ai-gateway": {
       project: [projectFiles, "!src/test/**!"],
+    },
+    "packages/electron-chrome-extensions": {
+      // Upstream's mocha suite and its runner, kept for reference and run by nothing here.
+      ignore: ["spec/**", "script/**"],
+      ignoreBinaries: [
+        "reg", // Windows' registry tool, which finds a native messaging host's manifest (src/browser/api/lib/winreg.ts)
+      ],
     },
     "packages/directory": {
       entry: ["scripts/*.ts!"],

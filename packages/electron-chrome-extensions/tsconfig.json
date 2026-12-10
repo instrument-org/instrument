@@ -1,12 +1,20 @@
 {
-  "extends": "../../tsconfig.base.json",
-
   "compilerOptions": {
+    "lib": ["DOM", "es2019", "es2020.promise", "es2020.bigint", "es2020.string"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "target": "es2019",
+    "useDefineForClassFields": false,
+    "types": ["node", "chrome"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "rootDir": "src",
     "outDir": "dist/types",
     "declaration": true,
     "emitDeclarationOnly": true
   },
-
   "include": ["src/**/*"],
   "exclude": ["node_modules"]
 }

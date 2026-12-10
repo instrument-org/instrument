@@ -10,7 +10,7 @@
       "source": "npm:electron-chrome-extensions@4.10.0",
       "ref": "3817c4236f8511156086eb4541f364679b277b40",
       "directory": "packages/electron-chrome-extensions",
-      "description": "The Chrome extension runtime the in-app browser runs on, unpatched, at its 4.10.0 release commit. src/ is what patches/electron-chrome-extensions@4.10.0.patch edits in built form (dist/), spec/ the maintainers' tests. Chromium is the ground truth for what each API should do; docs/findings/password-manager-extensions.md says how to read it."
+      "description": "Upstream of the Chrome extension runtime the in-app browser runs on, unchanged, at the 4.10.0 release commit packages/electron-chrome-extensions and packages/electron-chrome-web-store were copied from; the repository's history is what a newer release is diffed against (docs/plans/fork-electron-chrome-extensions.md). The source the app runs is the in-repo copy. Chromium is the ground truth for what each API should do; docs/findings/password-manager-extensions.md says how to read it."
     },
     "radashi": {
       "source": "npm:radashi@12.6.0",

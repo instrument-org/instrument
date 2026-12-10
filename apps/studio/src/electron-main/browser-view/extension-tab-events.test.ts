@@ -2,8 +2,8 @@ import { EventEmitter } from "node:events";
 import Module, { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
-// What the extensions are told of the tabs, read off the library itself as
-// patched (`patches/electron-chrome-extensions@4.10.0.patch`): it runs in main
+// What the extensions are told of the tabs, read off the library's build
+// (`packages/electron-chrome-extensions`): it runs in main
 // with Electron, so it is loaded here by Node with a stand-in for the few
 // Electron objects these paths touch.
 

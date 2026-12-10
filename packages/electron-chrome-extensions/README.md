@@ -1,3 +1,13 @@
+# electron-chrome-extensions (Instrument's copy)
+
+This is upstream's [electron-chrome-extensions](https://github.com/samuelmaddock/electron-browser-shell/tree/3817c4236f8511156086eb4541f364679b277b40/packages/electron-chrome-extensions) 4.10.0, from samuelmaddock/electron-browser-shell at commit `3817c4236f8511156086eb4541f364679b277b40`, with Instrument's changes made in `src/`. It keeps upstream's package name and `dist/` layout, so the app imports it as it imported the npm release. Upstream's license is in `LICENSE.md`.
+
+`pnpm install` builds `dist/`; after editing `src/`, run `pnpm --filter electron-chrome-extensions build`. `pnpm --filter @instrument-org/studio check:extension-runtime` checks it against what Chrome does, in Electron, with no app. `spec/` is upstream's mocha suite, kept for reference and not run here. `docs/plans/fork-electron-chrome-extensions.md` says how to take a newer upstream release.
+
+The rest of this file is upstream's README.
+
+---
+
 # electron-chrome-extensions
 
 > Chrome extension API support for Electron.

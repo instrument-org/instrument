@@ -259,6 +259,8 @@ const config: Configuration = {
     "!**/node_modules/just-bash/dist/bin/**",
     "!**/node_modules/just-bash/dist/bundle/browser.js",
     "!**/node_modules/run/**",
+    // The extension runtime's workspace packages load only their built dist/.
+    "!**/node_modules/electron-chrome-{extensions,web-store}/{src,spec,script}/**",
     // These two are last among the node_modules rules because a later pattern
     // wins: they have to apply to whatever the package-specific rules above
     // re-included, not be undone by them.

@@ -119,8 +119,6 @@ patchedDependencies:
   "@extend-ai/react-docx@0.15.0": patches/@extend-ai__react-docx@0.15.0.patch
   "@milkdown/plugin-block@7.22.3": patches/@milkdown__plugin-block@7.22.3.patch
   conf@14.0.0: patches/conf@14.0.0.patch
-  electron-chrome-extensions@4.10.0: patches/electron-chrome-extensions@4.10.0.patch
-  electron-chrome-web-store@0.13.0: patches/electron-chrome-web-store@0.13.0.patch
   # Generated, never hand-edited: `pnpm scripts:rebuild-just-bash-patch` builds it
   # from patches/just-bash-sources/ (docs/architecture/just-bash-upstream.md).
   just-bash@3.6.4: patches/just-bash@3.6.4.patch

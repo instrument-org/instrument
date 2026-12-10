@@ -114,6 +114,8 @@ extend-exclude = [
   "packages/workspace/src/model-text/guides/agent-browser-core-guide.generated.ts",
   "packages/workspace/src/lib/shell-commands/agent-browser-cli-output.generated.ts",
   "patches/",
+  # Upstream's specs, kept as upstream wrote them.
+  "packages/electron-chrome-extensions/spec/",
   "apps/studio/resources/tailwind-browser.js",
   # Minified bundles, whose two-letter names read as misspellings; a write
   # would break them.

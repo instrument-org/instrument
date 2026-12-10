@@ -36,13 +36,51 @@
     // Studio's page, so type-aware rules read their values as `any`.
     ".agents/skills/studio-walkthrough/player",
     ".agents/skills/studio-walkthrough/vendor",
-    ".agents/skills/studio-walkthrough/scripts/in-page.js"
+    ".agents/skills/studio-walkthrough/scripts/in-page.js",
+    // Upstream's mocha specs and their runner, kept for reference and run by
+    // nothing here, and the build scripts beside them.
+    "packages/electron-chrome-extensions/spec",
+    "packages/electron-chrome-extensions/script",
+    "packages/electron-chrome-*/esbuild.config.js"
   ],
   "options": {
     "reportUnusedDisableDirectives": "error",
     "typeAware": true
   },
   "overrides": [
+    {
+      // electron-chrome-extensions and its web store, kept in upstream's shape
+      // so its releases apply to them. Its style is loose `any` throughout, so
+      // these flag hundreds of lines a fix would rewrite; the correctness
+      // category and the rest stay on.
+      "files": ["packages/electron-chrome-*/src/**"],
+      "rules": {
+        "eslint/no-shadow": "off",
+        "eslint/no-unused-expressions": "off",
+        "eslint/no-unused-vars": "off",
+        "typescript/no-duplicate-type-constituents": "off",
+        "typescript/no-empty-object-type": "off",
+        "typescript/no-explicit-any": "off",
+        "typescript/no-floating-promises": "off",
+        "typescript/no-misused-promises": "off",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-require-imports": "off",
+        "typescript/no-unnecessary-condition": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-function-type": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/prefer-promise-reject-errors": "off",
+        "typescript/restrict-plus-operands": "off",
+        "typescript/restrict-template-expressions": "off",
+        "typescript/switch-exhaustiveness-check": "off",
+        "typescript/unbound-method": "off",
+        "typescript/use-unknown-in-catch-callback-variable": "off",
+        "unicorn/no-useless-spread": "off"
+      }
+    },
     {
       // A test fails loudly the moment a null or `any` value is wrong, so these
       // ask for ceremony there rather than catch a mistake. `JSON.parse`,

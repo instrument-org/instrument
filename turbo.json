@@ -156,7 +156,7 @@
     },
     "//#check:format": {},
     "check:lint": {
-      "dependsOn": ["transit"],
+      "dependsOn": ["transit", "^build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.oxlintrc.json",
@@ -170,7 +170,7 @@
     },
     "//#fix:lint": { "cache": false },
     "check:types": {
-      "dependsOn": ["transit"]
+      "dependsOn": ["transit", "^build"]
     },
     "//#check:types": {},
     "check:build": {
@@ -181,7 +181,7 @@
       "env": ["MAIN_VITE_APP_API_BASE_URL"]
     },
     "//#check:build": {},
-    "test:ci": { "dependsOn": ["transit"] },
+    "test:ci": { "dependsOn": ["transit", "^build"] },
     "//#test:ci": {},
     "dev": {
       "cache": false,

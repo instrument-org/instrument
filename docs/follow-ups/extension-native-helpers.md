@@ -4,7 +4,7 @@
 
 ## What we're waiting to learn
 
-An extension that talks to an app on this computer (1Password, KeePassXC, Bitwarden's desktop unlock) does it through a helper process the library starts for `runtime.connectNative`. Before the patch in `patches/electron-chrome-extensions@4.10.0.patch` tied each helper to its worker, page and extension, a 1Password worker that Electron stopped when idle left its helper running, and a new one started each time the worker woke: 1,060 helpers in a day on one Mac, with 1Password's popup stuck on "Open 1Password". The patch keeps a worker running while its port is open, as Chrome does, ends a helper with whatever opened it, and caps one extension at 8 open helpers. What's left to learn is whether a real day of use shows one helper per connection, and whether the cap ever fires.
+An extension that talks to an app on this computer (1Password, KeePassXC, Bitwarden's desktop unlock) does it through a helper process the library starts for `runtime.connectNative`. Before the library's fix (`native-messaging-host.ts` in [`packages/electron-chrome-extensions`](../../packages/electron-chrome-extensions)) tied each helper to its worker, page and extension, a 1Password worker that Electron stopped when idle left its helper running, and a new one started each time the worker woke: 1,060 helpers in a day on one Mac, with 1Password's popup stuck on "Open 1Password". The fix keeps a worker running while its port is open, as Chrome does, ends a helper with whatever opened it, and caps one extension at 8 open helpers. What's left to learn is whether a real day of use shows one helper per connection, and whether the cap ever fires.
 
 ## The signal
 

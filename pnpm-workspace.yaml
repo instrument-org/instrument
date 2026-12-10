@@ -28,7 +28,7 @@ catalog:
   "@vitejs/plugin-react": ^6.1.2
   ai: ^7.0.179
   better-auth: ^1.7.7
-  hono: ^4.13.13
+  hono: ^4.13.23
   react: ^19.3.0
   react-dom: ^19.3.0
   typescript: 7.0.2
@@ -89,6 +89,13 @@ overrides:
   # better-auth merges options with defu; 6.1.4 lets a __proto__ key in the
   # defaults pollute the prototype.
   defu: ^6.1.7
+  # electron-chrome-web-store unpacks extension archives with adm-zip; 0.5.x
+  # follows symlinks inside the target, keeps setuid bits, and has no
+  # decompression-size cap.
+  adm-zip: ^0.6.1
+  # just-bash 3.6.1's guarded-fetch, the agent's `curl`, resolves undici 7.29.0,
+  # which has a TLS certificate validation bypass. just-bash 3.6.2 moves it.
+  "guarded-fetch>undici": ^7.30.3
   # One KaTeX for everything: Crepe's editor stylesheet comes from its own
   # KaTeX, and 0.18 renamed the layout classes (`.base` to `.katex-base`), so
   # markup from another version renders against rules it does not match.

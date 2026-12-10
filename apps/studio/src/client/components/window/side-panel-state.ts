@@ -160,7 +160,7 @@ export function takePanelPickAcross(group: string): boolean {
  * A group's side panel, shown or not, and the way to open or close it there.
  * Beside the group while the window has room for it; opened without room, it
  * floats over the group's far edge instead (`isFloating`) until a pick, a
- * close or the room changes. An extension's panel open in the tab up on the
+ * close or the room changes. An extension's panel beside the tab up on the
  * side with the keyboard shows in it whatever the group left it at, as
  * Chrome shows one, and closing the panel closes that too.
  */
@@ -177,9 +177,8 @@ export function useSidePanel(group: string | undefined) {
   const sidesFit = useAtomValue(sidesFitAtomOf(sides));
   const side = layout?.sides[layout.focused];
   const up = side?.tabs.find((tab) => tab.id === side.up);
-  const extensionPanel = useExtensionSidePanelOf(
-    up?.kind === "page" ? browserTargetOf(up.id) : undefined,
-  );
+  const upTarget = up?.kind === "page" ? browserTargetOf(up.id) : undefined;
+  const extensionPanel = useExtensionSidePanelOf(upTarget);
   const isRoomy = hasRoom && sidesFit;
   const isGroupOpen =
     group !== undefined && isSidePanelOpen(windowTabs.groupOwn[group]);
@@ -189,8 +188,8 @@ export function useSidePanel(group: string | undefined) {
   const isFloating = !isOpen && isGroupOpen && !isRoomy && isShownWithoutRoom;
   // Put away, the panel opens next on its sections.
   const setOpen = (open: boolean) => {
-    if (!open && extensionPanel) {
-      closeExtensionSidePanel(extensionPanel.targetId);
+    if (!open && extensionPanel && upTarget) {
+      closeExtensionSidePanel(upTarget);
     }
     if (group !== undefined) {
       setShownWithoutRoom(open && !isRoomy);

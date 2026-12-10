@@ -456,7 +456,7 @@ export function SidePanelHere({
   group: string;
   onOpen: (url: string) => void;
   onVisit: (href: string) => void;
-  /** The page this tab shows, whose extension side panel, when it has one open, shows in place of the panel's own contents. */
+  /** The page this tab shows, whose extension side panel, when one shows beside it, shows in place of the panel's own contents. */
   targetId: BrowserTargetId | undefined;
 }) {
   const slot = useAtomValue(sidePanelSlotAtom);
@@ -465,8 +465,12 @@ export function SidePanelHere({
     return null;
   }
   return createPortal(
-    extensionPanel ? (
-      <ExtensionSidePanelView key={targetId} panel={extensionPanel} />
+    extensionPanel && targetId ? (
+      <ExtensionSidePanelView
+        besideTab={targetId}
+        key={extensionPanel.key}
+        panel={extensionPanel}
+      />
     ) : (
       <SidePanel group={group} onOpen={onOpen} onVisit={onVisit} />
     ),

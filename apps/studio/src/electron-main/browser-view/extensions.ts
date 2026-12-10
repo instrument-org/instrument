@@ -358,7 +358,7 @@ export function enableBrowserExtensions(
         : null) ?? BrowserWindow.getFocusedWindow()
     );
   });
-  answerSidePanelCalls(extensions, guestSession, () => currentTab);
+  answerSidePanelCalls(extensions, guestSession);
   setExtensionMenuItems((guest, params) =>
     guest.session === guestSession && !guest.isDestroyed()
       ? (extensions?.getContextMenuItems(guest, params) ?? [])

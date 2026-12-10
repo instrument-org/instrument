@@ -6,6 +6,7 @@ import {
 import { type ExtensionSidePanel } from "@/shared/browser-extensions";
 import { type BrowserTargetId } from "@instrument-org/workspace/electron";
 import {
+  BrowserWindow,
   type Extension,
   type Session,
   type WebContents,
@@ -45,15 +46,25 @@ interface Options {
   path?: string;
 }
 
-/** An extension's panel open in a tab, at a path of the extension's own. */
+/** An extension's panel open at a path of the extension's own. */
 interface OpenPanel {
   extensionId: string;
   path: string;
-  tab: WebContents;
 }
 
-/** The panels open in tabs, one per tab, by the tab's target. */
-const open = new Map<BrowserTargetId, OpenPanel>();
+/**
+ * The panels open for one tab, one per tab by the tab's target: an
+ * extension's panel opened in a tab it set its own options for, as Chrome
+ * keeps a contextual entry with its tab.
+ */
+const tabPanels = new Map<BrowserTargetId, OpenPanel & { tab: WebContents }>();
+
+/**
+ * The panels open for a whole window, one per window by its id: shown
+ * beside every tab there that has no panel of its own, and kept across
+ * tab switches, as Chrome keeps a global entry with its window.
+ */
+const windowPanels = new Map<number, OpenPanel>();
 
 /** What each extension set of its panel for one tab, by the tab's guest. */
 const tabOptions = new WeakMap<WebContents, Map<string, Options>>();
@@ -63,6 +74,9 @@ const globalOptions = new Map<string, Options>();
 
 /** The tabs whose going closes their panel. */
 const watchedTabs = new WeakSet<WebContents>();
+
+/** The windows whose closing closes their panel. */
+const watchedWindows = new Set<number>();
 
 /** The extensions and their session, once the calls are answered. */
 let running: null | {
@@ -115,14 +129,70 @@ function publishChange() {
   publisher.publish("browser.extension-side-panels-changed", null);
 }
 
+/** The window a tab is in, as the extensions see it. */
+function windowIdOf(tab: WebContents): number | undefined {
+  return running?.extensions.getTabDetails(tab)?.windowId;
+}
+
+/** The guest of a tab's target, while it has one. */
+function guestOf(targetId: BrowserTargetId): WebContents | undefined {
+  for (const record of guests.records()) {
+    if (record.entry?.targetId === targetId && !record.contents.isDestroyed()) {
+      return record.contents;
+    }
+  }
+  return undefined;
+}
+
 /**
- * The extension side panels open in tabs, for the windows: each window
- * keeps a page for every one of its tabs that has one, and shows the one
- * of the tab with the keyboard in its group's side panel.
+ * Whether a window's panel shows beside `tab`: not where the extension
+ * turned its panel off for the tab, or gave the tab a page of its own.
  */
-export function listExtensionSidePanels(): ExtensionSidePanel[] {
+function showsBeside(panel: OpenPanel, tab: WebContents): boolean {
+  const extension = running?.session.extensions.getExtension(panel.extensionId);
+  if (!extension) {
+    return false;
+  }
+  const { enabled, path } = optionsIn(extension, tab);
+  return enabled === true && path === panel.path;
+}
+
+type PanelPlace = { targetId: BrowserTargetId } | { windowId: number };
+
+/**
+ * The panel shown beside a tab: its own, else its window's where that
+ * shows beside it, with where it is open.
+ */
+function shownAt(
+  targetId: BrowserTargetId,
+): { panel: OpenPanel; place: PanelPlace } | undefined {
+  const own = tabPanels.get(targetId);
+  if (own) {
+    return { panel: own, place: { targetId } };
+  }
+  const tab = guestOf(targetId);
+  const windowId = tab === undefined ? undefined : windowIdOf(tab);
+  const panel = windowId === undefined ? undefined : windowPanels.get(windowId);
+  return tab && windowId !== undefined && panel && showsBeside(panel, tab)
+    ? { panel, place: { windowId } }
+    : undefined;
+}
+
+/**
+ * The extension side panels for the window with id `windowId`: every
+ * tab's own (each window shows those of its tabs), and the window's, with
+ * the tabs it does not show beside. Each window keeps a page for each one
+ * and shows, in its group's side panel, the one beside the tab with the
+ * keyboard.
+ */
+export function listExtensionSidePanels(
+  windowId: number | undefined,
+): ExtensionSidePanel[] {
   const listed: ExtensionSidePanel[] = [];
-  for (const [targetId, panel] of open) {
+  const add = (
+    panel: OpenPanel,
+    place: Pick<ExtensionSidePanel, "hiddenIn" | "key" | "targetId">,
+  ) => {
     const extension = running?.session.extensions.getExtension(
       panel.extensionId,
     );
@@ -131,65 +201,175 @@ export function listExtensionSidePanels(): ExtensionSidePanel[] {
       listed.push({
         extensionId: extension.id,
         name: extension.name,
-        targetId,
         url,
+        ...place,
       });
     }
+  };
+  for (const [targetId, panel] of tabPanels) {
+    add(panel, { hiddenIn: [], key: targetId, targetId });
+  }
+  const panel = windowId === undefined ? undefined : windowPanels.get(windowId);
+  if (panel) {
+    const hiddenIn: BrowserTargetId[] = [];
+    for (const record of guests.records()) {
+      const targetId = record.entry?.targetId;
+      if (
+        targetId !== undefined &&
+        !record.contents.isDestroyed() &&
+        windowIdOf(record.contents) === windowId &&
+        !showsBeside(panel, record.contents)
+      ) {
+        hiddenIn.push(targetId);
+      }
+    }
+    add(panel, { hiddenIn, key: `window:${String(windowId)}`, targetId: null });
   }
   return listed;
 }
 
-/** Whether a `<webview>` mounting for `targetId`'s side panel asks for the page open there. */
+/** Whether a `<webview>` mounting beside `targetId`'s tab asks for the panel page shown there. */
 export function isExtensionSidePanelAt(
   targetId: BrowserTargetId,
   src: string | undefined,
 ): boolean {
-  const panel = open.get(targetId);
+  const shown = shownAt(targetId);
   return (
-    panel !== undefined &&
+    shown !== undefined &&
     src !== undefined &&
-    src === urlOf(panel.extensionId, panel.path)
+    src === urlOf(shown.panel.extensionId, shown.panel.path)
   );
 }
 
 /** Where an extension's panel event says it was, as `sidePanel.onOpened` and `onClosed` carry it. */
 function eventInfo(
-  extensions: ElectronChromeExtensions,
   panel: OpenPanel,
-): { path: string; tabId: number; windowId: number } {
-  return {
-    path: panel.path,
-    tabId: panel.tab.id,
-    windowId: extensions.getTabDetails(panel.tab)?.windowId ?? -1,
-  };
+  place: { tab: WebContents } | { windowId: number },
+): { path: string; tabId?: number; windowId: number } {
+  return "tab" in place
+    ? {
+        path: panel.path,
+        tabId: place.tab.id,
+        windowId: windowIdOf(place.tab) ?? -1,
+      }
+    : { path: panel.path, windowId: place.windowId };
 }
 
-/** Closes the panel open in a tab, telling its extension. */
-function closeIn(
+/** Tells an extension its panel closed. */
+function tellClosed(
+  extensions: ElectronChromeExtensions,
+  panel: OpenPanel,
+  place: { tab: WebContents } | { windowId: number },
+) {
+  if ("tab" in place && place.tab.isDestroyed()) {
+    return;
+  }
+  extensions.sendExtensionEvent(
+    panel.extensionId,
+    "sidePanel.onClosed",
+    eventInfo(panel, place),
+  );
+}
+
+/** Closes the panel open for a tab alone, telling its extension. */
+function closeInTab(
   extensions: ElectronChromeExtensions,
   targetId: BrowserTargetId,
 ) {
-  const panel = open.get(targetId);
+  const panel = tabPanels.get(targetId);
   if (!panel) {
     return;
   }
-  open.delete(targetId);
+  tabPanels.delete(targetId);
   log.info(
     `extension ${panel.extensionId} side panel closed target=${targetId}`,
   );
   publishChange();
-  if (!panel.tab.isDestroyed()) {
-    extensions.sendExtensionEvent(
-      panel.extensionId,
-      "sidePanel.onClosed",
-      eventInfo(extensions, panel),
-    );
+  tellClosed(extensions, panel, { tab: panel.tab });
+}
+
+/** Closes the panel open for a window, telling its extension. */
+function closeInWindow(extensions: ElectronChromeExtensions, windowId: number) {
+  const panel = windowPanels.get(windowId);
+  if (!panel) {
+    return;
   }
+  windowPanels.delete(windowId);
+  log.info(
+    `extension ${panel.extensionId} side panel closed window=${windowId}`,
+  );
+  publishChange();
+  tellClosed(extensions, panel, { windowId });
+}
+
+function watchTab(tab: WebContents) {
+  if (watchedTabs.has(tab)) {
+    return;
+  }
+  watchedTabs.add(tab);
+  tab.once("destroyed", () => {
+    for (const [id, each] of tabPanels) {
+      if (each.tab === tab) {
+        tabPanels.delete(id);
+        publishChange();
+      }
+    }
+  });
+}
+
+function watchWindow(windowId: number) {
+  const window = BrowserWindow.fromId(windowId);
+  if (!window || watchedWindows.has(windowId)) {
+    return;
+  }
+  watchedWindows.add(windowId);
+  window.once("closed", () => {
+    watchedWindows.delete(windowId);
+    if (windowPanels.delete(windowId)) {
+      publishChange();
+    }
+  });
 }
 
 /**
- * Opens an extension's panel in a tab, in place of another extension's
- * there. Throws, as Chrome does, for a tab the extension has no panel in.
+ * Opens an extension's panel for a window, in place of another
+ * extension's there. Throws, as Chrome does, when the extension has no
+ * panel for every tab.
+ */
+function openInWindow(
+  extensions: ElectronChromeExtensions,
+  extension: Extension,
+  windowId: number,
+): void {
+  const { enabled, path } = defaultOptionsOf(extension);
+  if (!enabled || path === undefined) {
+    throw new Error(`No active side panel for windowId: ${windowId}`);
+  }
+  const was = windowPanels.get(windowId);
+  if (was?.extensionId === extension.id) {
+    return;
+  }
+  if (was) {
+    closeInWindow(extensions, windowId);
+  }
+  const panel = { extensionId: extension.id, path };
+  windowPanels.set(windowId, panel);
+  watchWindow(windowId);
+  log.info(`extension ${extension.id} side panel opened window=${windowId}`);
+  publishChange();
+  extensions.sendExtensionEvent(
+    extension.id,
+    "sidePanel.onOpened",
+    eventInfo(panel, { windowId }),
+  );
+}
+
+/**
+ * Opens an extension's panel beside a tab: for the tab alone when the
+ * extension set the tab options of its own, else for the tab's window, as
+ * Chrome picks between a contextual and a global entry. A panel of another
+ * extension open for the tab alone closes so this one shows. Throws, as
+ * Chrome does, for a tab the extension has no panel in.
  */
 function openIn(
   extensions: ElectronChromeExtensions,
@@ -201,78 +381,98 @@ function openIn(
   if (!targetId || !enabled || path === undefined) {
     throw new Error(`No active side panel for tabId: ${tab.id}`);
   }
-  const was = open.get(targetId);
-  if (was?.extensionId === extension.id && was.tab === tab) {
+  const was = tabPanels.get(targetId);
+  if (!tabOptions.get(tab)?.has(extension.id)) {
+    const windowId = windowIdOf(tab);
+    if (windowId === undefined) {
+      throw new Error(`No active side panel for tabId: ${tab.id}`);
+    }
+    if (was) {
+      closeInTab(extensions, targetId);
+    }
+    openInWindow(extensions, extension, windowId);
+    return;
+  }
+  if (was?.extensionId === extension.id) {
     return;
   }
   if (was) {
-    closeIn(extensions, targetId);
+    closeInTab(extensions, targetId);
   }
   const panel = { extensionId: extension.id, path, tab };
-  open.set(targetId, panel);
-  if (!watchedTabs.has(tab)) {
-    watchedTabs.add(tab);
-    tab.once("destroyed", () => {
-      for (const [id, each] of open) {
-        if (each.tab === tab) {
-          open.delete(id);
-          publishChange();
-        }
-      }
-    });
-  }
+  tabPanels.set(targetId, panel);
+  watchTab(tab);
   log.info(`extension ${extension.id} side panel opened target=${targetId}`);
   publishChange();
   extensions.sendExtensionEvent(
     extension.id,
     "sidePanel.onOpened",
-    eventInfo(extensions, panel),
+    eventInfo(panel, { tab }),
   );
 }
 
 /**
  * Brings each open panel of an extension in line with what it set: one
  * turned off, or left with no page, closes; one given another page goes
- * there.
+ * there. The windows hear of it either way, since which tabs a window's
+ * panel shows beside may have changed.
  */
 function followOptions(
   extensions: ElectronChromeExtensions,
   extension: Extension,
 ) {
-  for (const [targetId, panel] of open) {
+  for (const [targetId, panel] of tabPanels) {
     if (panel.extensionId !== extension.id) {
       continue;
     }
     const { enabled, path } = optionsIn(extension, panel.tab);
     if (!enabled || path === undefined) {
-      closeIn(extensions, targetId);
+      closeInTab(extensions, targetId);
     } else if (path !== panel.path) {
       panel.path = path;
-      publishChange();
     }
   }
+  const { enabled, path } = defaultOptionsOf(extension);
+  for (const [windowId, panel] of windowPanels) {
+    if (panel.extensionId !== extension.id) {
+      continue;
+    }
+    if (!enabled || path === undefined) {
+      closeInWindow(extensions, windowId);
+    } else if (path !== panel.path) {
+      panel.path = path;
+    }
+  }
+  publishChange();
 }
 
-/** Closes the panel open in a tab, for the button beside the extensions in its row. */
+/** Closes the panel shown beside a tab, its own or its window's, for the button beside the extensions in its row. */
 export function closeExtensionSidePanel(targetId: BrowserTargetId): void {
-  if (running) {
-    closeIn(running.extensions, targetId);
+  const shown = shownAt(targetId);
+  if (!running || !shown) {
+    return;
+  }
+  if ("targetId" in shown.place) {
+    closeInTab(running.extensions, shown.place.targetId);
+  } else {
+    closeInWindow(running.extensions, shown.place.windowId);
   }
 }
 
 /**
- * `chrome.sidePanel`, as Chrome draws it: each tab has at most one
- * extension's panel open, kept with the tab and shown in its group's side
- * panel while the tab has the keyboard. What an extension sets for one tab
- * stays with that tab's guest, and what it sets for every tab lasts while it
- * runs; whether its button opens its panel is kept with its record across
- * launches, as Chrome keeps both. `open`
- * asks for no click from the person, which Chrome does.
+ * `chrome.sidePanel`, as Chrome draws it: an extension's panel opens for
+ * the window and stays beside each of its tabs as the person switches
+ * between them, unless the extension gave a tab options of its own, where
+ * the panel opens for that tab alone; the one beside the tab with the
+ * keyboard shows in its group's side panel. What an extension sets for one
+ * tab stays with that tab's guest, and what it sets for every tab lasts
+ * while it runs; whether its button opens its panel is kept with its record
+ * across launches, as Chrome keeps both. `open` asks for no click from the
+ * person, which Chrome does.
  */
 export function answerSidePanelCalls(
   extensions: ElectronChromeExtensions,
   session: Session,
-  currentTab: () => WebContents | null,
 ): void {
   running = { extensions, session };
   const tabOf = (tabId: number): WebContents => {
@@ -282,20 +482,18 @@ export function answerSidePanelCalls(
     }
     return tab;
   };
-  const placeOf = (place: z.output<typeof PlaceSchema>): WebContents => {
+  const placeOf = (
+    place: z.output<typeof PlaceSchema>,
+  ): { tab: WebContents } | { windowId: number } => {
     if (place?.tabId !== undefined) {
-      return tabOf(place.tabId);
+      return { tab: tabOf(place.tabId) };
     }
     if (place?.windowId === undefined) {
       throw new Error(
         "At least one of `tabId` and `windowId` must be provided",
       );
     }
-    const tab = currentTab();
-    if (!tab || tab.isDestroyed()) {
-      throw new Error(`No active side panel for windowId: ${place.windowId}`);
-    }
-    return tab;
+    return { windowId: place.windowId };
   };
   const options = { permission: "sidePanel" } as const;
 
@@ -363,25 +561,38 @@ export function answerSidePanelCalls(
   extensions.handleApiCall(
     "sidePanel.open",
     ({ extension }, place) => {
-      openIn(extensions, extension, placeOf(PlaceSchema.parse(place)));
+      const at = placeOf(PlaceSchema.parse(place));
+      if ("tab" in at) {
+        openIn(extensions, extension, at.tab);
+      } else {
+        openInWindow(extensions, extension, at.windowId);
+      }
     },
     options,
   );
   extensions.handleApiCall(
     "sidePanel.close",
     ({ extension }, place) => {
-      const tab = placeOf(PlaceSchema.parse(place));
-      const targetId = guests.entryOf(tab.id)?.targetId;
-      if (!targetId || open.get(targetId)?.extensionId !== extension.id) {
-        throw new Error(`No active side panel for tabId: ${tab.id}`);
+      const at = placeOf(PlaceSchema.parse(place));
+      if ("windowId" in at) {
+        if (windowPanels.get(at.windowId)?.extensionId !== extension.id) {
+          throw new Error(`No active side panel for windowId: ${at.windowId}`);
+        }
+        closeInWindow(extensions, at.windowId);
+        return;
       }
-      closeIn(extensions, targetId);
+      const targetId = guests.entryOf(at.tab.id)?.targetId;
+      const shown = targetId === undefined ? undefined : shownAt(targetId);
+      if (!targetId || shown?.panel.extensionId !== extension.id) {
+        throw new Error(`No active side panel for tabId: ${at.tab.id}`);
+      }
+      closeExtensionSidePanel(targetId);
     },
     options,
   );
 
   // With `openPanelOnActionClick`, the extension's button opens its panel
-  // in the tab, or closes it there, ahead of its popup and `onClicked`.
+  // beside the tab, or closes it there, ahead of its popup and `onClicked`.
   extensions.setActionClickHandler((extensionId, tab) => {
     const extension = session.extensions.getExtension(extensionId);
     if (
@@ -391,8 +602,8 @@ export function answerSidePanelCalls(
       return false;
     }
     const targetId = guests.entryOf(tab.id)?.targetId;
-    if (targetId && open.get(targetId)?.extensionId === extensionId) {
-      closeIn(extensions, targetId);
+    if (targetId && shownAt(targetId)?.panel.extensionId === extensionId) {
+      closeExtensionSidePanel(targetId);
       return true;
     }
     try {
@@ -405,9 +616,15 @@ export function answerSidePanelCalls(
 
   session.extensions.on("extension-unloaded", (_event, extension) => {
     globalOptions.delete(extension.id);
-    for (const [targetId, panel] of open) {
+    for (const [targetId, panel] of tabPanels) {
       if (panel.extensionId === extension.id) {
-        open.delete(targetId);
+        tabPanels.delete(targetId);
+        publishChange();
+      }
+    }
+    for (const [windowId, panel] of windowPanels) {
+      if (panel.extensionId === extension.id) {
+        windowPanels.delete(windowId);
         publishChange();
       }
     }

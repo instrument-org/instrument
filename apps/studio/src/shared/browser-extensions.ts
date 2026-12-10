@@ -53,15 +53,20 @@ export type ExtensionMenuItem = z.output<typeof ExtensionMenuItemSchema>;
 /** An extension's page open in a tab's side panel (`chrome.sidePanel`), as main lists them for the windows. */
 export const ExtensionSidePanelSchema = z.object({
   extensionId: z.string(),
+  /** The tabs a window's panel does not show beside, where the extension turned it off or gave the tab a page of its own. */
+  hiddenIn: z.array(BrowserTargetIdSchema),
+  /** The panel's own name, which its page is kept by: its tab's target for a tab's panel, its window for a window's. */
+  key: z.string(),
   name: z.string(),
-  targetId: BrowserTargetIdSchema,
+  /** The tab a tab's panel is open for, or null for a window's panel, shown beside every tab of the window but those in `hiddenIn`. */
+  targetId: BrowserTargetIdSchema.nullable(),
   url: z.string(),
 });
 export type ExtensionSidePanel = z.output<typeof ExtensionSidePanelSchema>;
 
 /**
- * The `<webview>` partition a tab's extension side panel mounts with,
- * naming the tab it belongs to: `will-attach-webview` reads it to give the
+ * The `<webview>` partition an extension side panel mounts with, naming
+ * the tab it first shows beside: `will-attach-webview` reads it to give the
  * panel the browser's session, as `browserPartition` does for a tab.
  */
 const SIDE_PANEL_PARTITION_PREFIX = "persist:extension-side-panel:";

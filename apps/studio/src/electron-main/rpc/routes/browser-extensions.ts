@@ -54,17 +54,20 @@ const live = {
         read: listBrowserExtensions,
       });
     }),
-  /** The extension side panels open in tabs, each with the page it shows. */
+  /** The extension side panels for the calling window, each with the page it shows. */
   sidePanels: base
     .output(eventIterator(z.array(ExtensionSidePanelSchema)))
-    .handler(async function* ({ signal }) {
+    .handler(async function* ({ context, signal }) {
+      const windowId = webContents.fromId(context.webContentsId)
+        ? getCallingWindow(context.webContentsId)?.id
+        : undefined;
       yield* liveRead({
         changes: [
           publisher.subscribe("browser.extension-side-panels-changed", {
             signal,
           }),
         ],
-        read: listExtensionSidePanels,
+        read: () => listExtensionSidePanels(windowId),
       });
     }),
 };
@@ -94,7 +97,7 @@ const answerInstall = base
     answerExtensionInstall(input.askId, input.allow);
   });
 
-/** Closes the extension side panel open in a tab, for its Close Side Panel button. */
+/** Closes the extension side panel shown beside a tab, for its Close Side Panel button. */
 const closeSidePanel = base
   .input(z.object({ targetId: BrowserTargetIdSchema }))
   .handler(({ input }) => {

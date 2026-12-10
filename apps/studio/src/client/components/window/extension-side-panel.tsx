@@ -10,20 +10,17 @@ import {
 } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtomValue, useSetAtom } from "jotai";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import { useWindowTabs } from "./window-tabs";
 
 /**
- * Each tab's extension side panel in this window, by the tab's target: a
- * `<webview>` kept in `document.body` for as long as the panel is open, so
- * its page lives on while another tab's panel shows, and laid over the
- * side panel's column while its own shows.
+ * Each extension side panel in this window, by its key: a `<webview>` kept
+ * in `document.body` for as long as the panel is open, so its page lives on
+ * while another panel shows, and through tab switches for a window's panel,
+ * and laid over the side panel's column while it shows.
  */
-const mounted = new Map<
-  BrowserTargetId,
-  { url: string; webview: HTMLElement }
->();
+const mounted = new Map<string, { url: string; webview: HTMLElement }>();
 
 /** The tab whose extension side panel the window shows now. */
 const shownPanelAtom = atom<BrowserTargetId | null>(null);
@@ -31,7 +28,7 @@ const shownPanelAtom = atom<BrowserTargetId | null>(null);
 /** How many still frames a shown panel waits before it stops following its column. */
 const STILL_FRAMES = 30;
 
-/** The extension side panels open in tabs, kept current. */
+/** The extension side panels of this window and its tabs, kept current. */
 function useExtensionSidePanels(): ExtensionSidePanel[] {
   const { data } = useQuery(
     rpcClient.browserExtensions.live.sidePanels.experimental_liveOptions(),
@@ -39,14 +36,25 @@ function useExtensionSidePanels(): ExtensionSidePanel[] {
   return data ?? [];
 }
 
-/** The extension side panel open in a tab, when one is. */
+/** The panel shown beside a tab: its own, else the window's where that shows beside it. */
+function panelBeside(
+  panels: ExtensionSidePanel[],
+  targetId: BrowserTargetId,
+): ExtensionSidePanel | undefined {
+  return (
+    panels.find((panel) => panel.targetId === targetId) ??
+    panels.find(
+      (panel) => panel.targetId === null && !panel.hiddenIn.includes(targetId),
+    )
+  );
+}
+
+/** The extension side panel shown beside a tab, when one is. */
 export function useExtensionSidePanelOf(
   targetId: BrowserTargetId | undefined,
 ): ExtensionSidePanel | undefined {
   const panels = useExtensionSidePanels();
-  return targetId === undefined
-    ? undefined
-    : panels.find((panel) => panel.targetId === targetId);
+  return targetId === undefined ? undefined : panelBeside(panels, targetId);
 }
 
 /** Whether the window shows the extension side panel of the tab on `targetId`. */
@@ -57,7 +65,7 @@ export function useIsExtensionSidePanelShown(
   return targetId !== undefined && shown === targetId;
 }
 
-/** Closes the extension side panel open in a tab. */
+/** Closes the extension side panel shown beside a tab, its own or the window's. */
 export function closeExtensionSidePanel(targetId: BrowserTargetId): void {
   void rpcClient.browserExtensions.closeSidePanel
     .call({ targetId })
@@ -73,9 +81,15 @@ function hide(webview: HTMLElement) {
   } satisfies Partial<CSSStyleDeclaration>);
 }
 
-/** The panel's `<webview>`, mounted now when it has none, or sent to the page it shows now. */
-function mount(panel: ExtensionSidePanel): HTMLElement {
-  const kept = mounted.get(panel.targetId);
+/**
+ * The panel's `<webview>`, mounted now beside `besideTab` when it has none,
+ * or sent to the page it shows now.
+ */
+function mount(
+  panel: Pick<ExtensionSidePanel, "key" | "url">,
+  besideTab: BrowserTargetId,
+): HTMLElement {
+  const kept = mounted.get(panel.key);
   if (kept) {
     if (kept.url !== panel.url) {
       kept.url = panel.url;
@@ -85,9 +99,10 @@ function mount(panel: ExtensionSidePanel): HTMLElement {
   }
   // oxlint-disable-next-line studio/no-raw-webview -- an extension's page, not a tab's guest: nothing drives it, and the pool never sees it
   const webview = document.createElement("webview");
-  // The partition names the tab, and main gives the panel the tab's session
-  // in `will-attach-webview` once it finds this page open there.
-  webview.setAttribute("partition", sidePanelPartition(panel.targetId));
+  // The partition names a tab the panel shows beside, and main gives the
+  // panel the tab's session in `will-attach-webview` once it finds this page
+  // shown there.
+  webview.setAttribute("partition", sidePanelPartition(besideTab));
   webview.setAttribute("src", panel.url);
   Object.assign(webview.style, {
     border: "0",
@@ -102,57 +117,71 @@ function mount(panel: ExtensionSidePanel): HTMLElement {
   webview.style.setProperty("-webkit-app-region", "no-drag");
   hide(webview);
   document.body.append(webview);
-  mounted.set(panel.targetId, { url: panel.url, webview });
+  mounted.set(panel.key, { url: panel.url, webview });
   return webview;
 }
 
 /**
- * Keeps a page for each extension side panel open in this window's tabs,
+ * Keeps a page for each extension side panel of this window and its tabs,
  * and lets go of the rest: closed, or their tab gone from the window.
  */
 export function useExtensionSidePanelPages() {
   const panels = useExtensionSidePanels();
   const windowTabs = useWindowTabs();
-  const here = new Set(
-    windowTabs.allTabs
-      .filter((tab) => tab.kind === "page")
-      .map((tab) => browserTargetOf(tab.id)),
-  );
-  const wanted = panels.filter((panel) => here.has(panel.targetId));
+  const here = windowTabs.allTabs
+    .filter((tab) => tab.kind === "page")
+    .map((tab) => browserTargetOf(tab.id));
+  const wanted = panels.flatMap((panel) => {
+    const beside = here.find((targetId) =>
+      panel.targetId === null
+        ? !panel.hiddenIn.includes(targetId)
+        : panel.targetId === targetId,
+    );
+    return beside === undefined ? [] : [{ beside, panel }];
+  });
   useEffect(() => {
-    const kept = new Set(wanted.map((panel) => panel.targetId));
-    for (const [targetId, entry] of mounted) {
-      if (!kept.has(targetId)) {
+    const kept = new Set(wanted.map(({ panel }) => panel.key));
+    for (const [key, entry] of mounted) {
+      if (!kept.has(key)) {
         entry.webview.remove();
-        mounted.delete(targetId);
+        mounted.delete(key);
       }
     }
-    for (const panel of wanted) {
-      mount(panel);
+    for (const { beside, panel } of wanted) {
+      mount(panel, beside);
     }
   });
 }
 
 /**
- * A tab's extension side panel in the side panel's column, in place of the
- * column's own contents: the panel's page laid over this element, following
- * it as the column slides, resizes or the window does.
+ * The extension side panel beside a tab in the side panel's column, in
+ * place of the column's own contents: the panel's page laid over this
+ * element, following it as the column slides, resizes or the window does.
+ * A window's panel stays put as the tab beside it changes.
  */
 export function ExtensionSidePanelView({
+  besideTab,
   panel,
 }: {
+  besideTab: BrowserTargetId;
   panel: ExtensionSidePanel;
 }) {
   const slotRef = useRef<HTMLDivElement>(null);
   const setShown = useSetAtom(shownPanelAtom);
-  const { extensionId, name, targetId, url } = panel;
+  const { key, name, url } = panel;
+  const mountHere = useEffectEvent(() => mount({ key, url }, besideTab));
+  useEffect(() => {
+    setShown(besideTab);
+    return () => {
+      setShown((shown) => (shown === besideTab ? null : shown));
+    };
+  }, [besideTab, setShown]);
   useEffect(() => {
     const slot = slotRef.current;
     if (!slot) {
       return;
     }
-    const webview = mount({ extensionId, name, targetId, url });
-    setShown(targetId);
+    const webview = mountHere();
     let frame = 0;
     let still = 0;
     let last = "";
@@ -190,9 +219,8 @@ export function ExtensionSidePanelView({
       cancelAnimationFrame(frame);
       observer.disconnect();
       hide(webview);
-      setShown((shown) => (shown === targetId ? null : shown));
     };
-  }, [extensionId, name, setShown, targetId, url]);
+  }, [key, url]);
   return (
     <div
       aria-label={name}

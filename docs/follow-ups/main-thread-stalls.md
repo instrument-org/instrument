@@ -1,6 +1,6 @@
 # How often and how long the main thread stalls in real use
 
-**Status:** open · **Check after:** 2026-12-10, after a week on a beta that leaves held time out of stalls and says what each was doing · **Last checked:** 2026-11-28
+**Status:** open · **Check after:** 2026-12-24, or the first update installed on the Windows test host after that, whichever is later · **Last checked:** 2026-12-09
 
 ## What we're waiting to learn
 
@@ -95,8 +95,18 @@ The primary Mac's retained main logs, October 26 to November 28: 304 stalls, 277
 
 Not checked: a packaged build. The packaged app turns off Electron's `--inspect` fuse; a bare Electron of the same version with that fuse off still answered the worker's question from its main process, and the installed release's binary did in its Node mode, but the app itself has not run packaged with the sampler, nor on Windows or Linux.
 
+## Result, 2026-12-09
+
+The Windows test host's main log since November 20, six launches on 3.0.x: 37 stalls, with stacks. By cause:
+
+- **A newly installed binary's first start.** On Windows, starting a program blocks the starting thread while Defender scans a binary it has not seen, and every update installs the bundled ones anew. Measured there: a cold `uv.exe` start blocked its caller 1.1 to 1.3 s, later starts 2.5 ms. The MXC canary ran again after every update (4 stalls, `execFileSync`), since its kept verdict was keyed on the launcher's modified time, and Python setup's uv runs (2 stalls, `spawn` and execa's `readShebang`, up to 2.1 s). The canary's verdict is now keyed on the launcher's `.version`, and the app's own setup runs start their programs from a worker thread (`program-runner.ts`), which left the main thread lagging 11 ms over the same cold start.
+- **Settings writes.** 5 stalls in electron-store's synchronous write and `closeSync`, up to 2.6 s, all within about two minutes after the December 1 update. Measured outside that window, the same write takes 0.3 to 4 ms. Not changed: likely the disk was busy with the same post-update scans.
+- **Launch after an update with no stack** (13), one activity insert (1), one filter-engine load already fixed in 3.0.8 (1), and one 130 s stall that was the computer asleep.
+
 ## Next check
 
 On the laptop, after a week on a beta carrying the held-time commit: expect a handful of stalls a week, none of minutes. Many long stalls clustered on dark wakes would mean holds the watchdog does not see (under 2 s each, or a watchdog that failed to start: look for `Could not start the freeze watchdog`).
 
 On the primary Mac, after a week on the first beta whose stall lines carry `cpu=`: first that the lines end in a stack and no `Could not take the main thread's stack` warning is in the log, on Windows and Linux too. Then sort the stalls by cause as above and take the counts, with the longest of each, to the plan's step 2. Close this once the causes are counted, unless stalls of a second or more keep turning up that the line cannot explain.
+
+On the Windows test host, in the first minutes after an update to a build with the 2026-12-09 changes: no `execFileSync` from the canary and no `spawn` from Python setup. If electron-store's write or `closeSync` still stalls there, write the store behind (keep the pending value, write it shortly after on a timer, flush on exit); if those stalls are gone with the scans, leave it.

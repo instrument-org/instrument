@@ -395,7 +395,7 @@ beforeEach(() => {
 describe("Settings > Account", () => {
   it.each([
     {
-      expected: ["Dana Ortiz", "Log out", "Basic", "Manage plan", "30% used"],
+      expected: ["Dana Ortiz", "Log out", "Basic", "Manage plan", "30%"],
       name: "on a plan",
       status: onBasic(),
     },
@@ -418,7 +418,7 @@ describe("Settings > Account", () => {
       expected: [
         "Free trial",
         "Choose a plan",
-        "45% used",
+        "45%",
         "Ends sooner if it’s used up",
       ],
       name: "on the trial",
@@ -489,7 +489,7 @@ describe("Settings > Account", () => {
     ).toBeDefined();
     expect(screen.queryByText(/free web search/)).toBeNull();
     // The free window is not a plan's limit, so it gets no meter.
-    expect(screen.queryByText(/% used/)).toBeNull();
+    expect(screen.queryByRole("meter")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
     expect(openWebsite).toHaveBeenCalledWith({ page: "plans" });
   });

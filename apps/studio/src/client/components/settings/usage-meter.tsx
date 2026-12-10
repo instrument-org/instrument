@@ -1,0 +1,69 @@
+import { cn } from "@/client/lib/utils";
+
+/** A limit this full is drawn as running low. */
+const RUNNING_LOW_PERCENT = 80;
+
+/**
+ * One usage limit as a settings row: its name and when it resets on the
+ * left, a short meter and the percentage used on the right. The meter keeps
+ * its width at any window size, amber from 80% and red when full.
+ */
+export function UsageMeter({
+  className,
+  detail,
+  label,
+  percent,
+}: {
+  className?: string;
+  detail?: string;
+  label: string;
+  percent: number;
+}) {
+  const shown = Math.min(100, Math.max(0, Math.round(percent)));
+  const isFull = shown >= 100;
+  const isHigh = shown >= RUNNING_LOW_PERCENT;
+  return (
+    <div
+      className={cn("flex items-center gap-4 py-3", className)}
+      data-usage-meter={label}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium">{label}</div>
+        {detail && (
+          <div className="mt-0.5 text-xs text-muted-foreground">{detail}</div>
+        )}
+      </div>
+      <div
+        aria-label={label}
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={shown}
+        className="h-2.5 w-40 shrink-0 overflow-hidden rounded-full bg-foreground/8"
+        role="meter"
+      >
+        <div
+          className={cn(
+            "h-full rounded-full transition-[width]",
+            isFull
+              ? "bg-destructive"
+              : isHigh
+                ? "bg-warning-500"
+                : "bg-primary",
+          )}
+          // A sliver stays visible at 0%, so the track reads as a meter.
+          style={{ width: `${Math.max(shown, 3)}%` }}
+        />
+      </div>
+      <span
+        className={cn(
+          "w-11 shrink-0 text-right text-sm tabular-nums",
+          isFull
+            ? "font-medium text-destructive"
+            : isHigh && "font-medium text-warning-700 dark:text-warning-300",
+        )}
+      >
+        {shown}%
+      </span>
+    </div>
+  );
+}

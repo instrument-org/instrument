@@ -3,9 +3,9 @@ import { AccountInfo } from "@/client/components/account-info";
 import { SettingsSection } from "@/client/components/settings/general-section";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { StateArrival } from "@/client/components/state-arrival";
+import { UsageMeter } from "@/client/components/settings/usage-meter";
 import { Button } from "@/client/components/ui/button";
 import { Card } from "@/client/components/ui/card";
-import { Progress } from "@/client/components/ui/progress";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { displayLocale } from "@/client/lib/display-locale";
@@ -22,7 +22,6 @@ import {
 } from "@/client/lib/billing";
 import { openAccount, openPlans } from "@/client/lib/billing-website";
 import { feedbackReport } from "@/client/lib/problem-reports";
-import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
@@ -320,42 +319,41 @@ function UsageMeters({
       ? new Date(status.trial.endsAt)
       : undefined;
     return (
-      <div className="px-4 py-2">
-        <Meter
-          detail={
-            endShown
-              ? "Ends sooner if it’s used up"
-              : endsAt
-                ? `Ends ${describeDay(endsAt)}, or when it’s used up`
-                : "Ends when it’s used up"
-          }
-          label="Free trial"
-          percent={status.trial.percentUsed ?? 0}
-        />
-      </div>
+      <UsageMeter
+        className={METER_ROW}
+        detail={
+          endShown
+            ? "Ends sooner if it’s used up"
+            : endsAt
+              ? `Ends ${describeDay(endsAt)}, or when it’s used up`
+              : "Ends when it’s used up"
+        }
+        label="Free trial"
+        percent={status.trial.percentUsed ?? 0}
+      />
     );
   }
   // The free allowance's window is said in Plan, only once it is spent.
   if (status.windows.length === 0 || status.account.tier === "free") {
     return null;
   }
-  return (
-    <div className="px-4 py-2">
-      {status.windows.map((window) => (
-        <Meter
-          detail={
-            window.resetsAt
-              ? `Resets ${describeWhen(new Date(window.resetsAt), now)}`
-              : "Starts with your next message"
-          }
-          key={window.key}
-          label={window.label}
-          percent={window.percentUsed}
-        />
-      ))}
-    </div>
-  );
+  return status.windows.map((window) => (
+    <UsageMeter
+      className={METER_ROW}
+      detail={
+        window.resetsAt
+          ? `Resets ${describeWhen(new Date(window.resetsAt), now)}`
+          : "Starts with your next message"
+      }
+      key={window.key}
+      label={window.label}
+      percent={window.percentUsed}
+    />
+  ));
 }
+
+/** A meter as a row of the plan's card, ruled like `Row`. */
+const METER_ROW = "border-b border-border px-4 last:border-b-0";
 
 function Row({
   children,
@@ -381,37 +379,6 @@ function Row({
         )}
       </div>
       {children}
-    </div>
-  );
-}
-
-function Meter({
-  detail,
-  label,
-  percent,
-}: {
-  detail: string;
-  label: string;
-  percent: number;
-}) {
-  const shown = Math.min(100, Math.max(0, Math.round(percent)));
-  const isHigh = shown >= 80;
-  return (
-    <div className="py-2" data-billing-meter={label}>
-      <div className="flex items-baseline text-xs">
-        <span className="flex-1 font-medium">{label}</span>
-        <span
-          className={cn(
-            isHigh
-              ? "font-medium text-warning-700 dark:text-warning-300"
-              : "text-muted-foreground",
-          )}
-        >
-          {shown}% used
-        </span>
-      </div>
-      <Progress className="mt-1.5 h-1.5" value={shown} />
-      <div className="mt-1 text-[11px] text-muted-foreground">{detail}</div>
     </div>
   );
 }

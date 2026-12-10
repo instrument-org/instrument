@@ -2,8 +2,9 @@ import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { openLogin } from "@/client/atoms/login-modal";
 import { ClaudeSignInCode } from "@/client/components/claude-sign-in-code";
 import { Button } from "@/client/components/ui/button";
-import { Progress } from "@/client/components/ui/progress";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import { UsageMeter } from "@/client/components/settings/usage-meter";
+import { describeWhen } from "@/client/lib/billing";
 import {
   NEW_ACCOUNT,
   PlanAccountsCard,
@@ -185,24 +186,22 @@ function PlanUsage({ accountId }: { accountId: string }) {
       {usage.isPending && (
         <p className="text-sm text-muted-foreground">Reading your usage…</p>
       )}
-      {windows.map((window) => (
-        <div className="flex flex-col gap-1.5" key={window.label}>
-          <div className="flex items-baseline justify-between gap-4 text-sm">
-            <span className="font-medium text-foreground">
-              {window.label} usage
-            </span>
-            <span className="text-muted-foreground tabular-nums">
-              {Math.round(window.used)}% used
-            </span>
-          </div>
-          <Progress value={window.used} />
-          {window.resetsAt && (
-            <p className="text-xs text-muted-foreground">
-              Resets {format(new Date(window.resetsAt), "MMM d 'at' h:mm a")}
-            </p>
-          )}
+      {windows.length > 0 && (
+        <div className="divide-y divide-border">
+          {windows.map((window) => (
+            <UsageMeter
+              detail={
+                window.resetsAt
+                  ? `Resets ${describeWhen(new Date(window.resetsAt), new Date())}`
+                  : undefined
+              }
+              key={window.label}
+              label={`${window.label} usage`}
+              percent={window.used}
+            />
+          ))}
         </div>
-      ))}
+      )}
       {runningLow && hasToken === false && (
         <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/50 px-3 py-2">
           <p className="text-sm text-muted-foreground">

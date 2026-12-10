@@ -149,7 +149,7 @@ export function SkillList({
   const skills = offer.skills ?? [];
   return (
     <div className="flex min-h-0 flex-col">
-      <ul className="max-h-96 min-h-0 scroll-fade-y overflow-y-auto px-1.5 pb-1.5">
+      <ul className="max-h-96 min-h-0 overflow-y-auto scroll-fade-y px-1.5 pb-1.5">
         {skills.map((skill) => (
           <li
             className="flex items-center gap-3 rounded-md px-2.5 py-1.5"

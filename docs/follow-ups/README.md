@@ -68,6 +68,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Why the stopped-reply test fails on Linux CI](stopped-reply-words-on-disk.md): closed 2026-10-26 · Check after: 2026-11-08, or the next CI failure of the test · Last checked: 2026-10-26
 - [Pages that keep playing after their tab steps away](stray-sound.md): closed 2026-12-10 · Check after: 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · Last checked: 2026-12-10
 - [Why an agent-browser command sometimes never comes back](stuck-agent-browser-commands.md): open · Check after: 2026-12-10, or the next time the Linux or Windows test host is up, whichever is later · Last checked: 2026-11-26
+- [Whether Studio's own lint rules still pay for themselves](studio-lint-rule-health.md): open · Check after: 2026-12-24 · Last checked: never
 - [Which processes stay busy in real use, and whether tab sleep ended the hidden-tab cost](sustained-cpu-and-tab-sleep.md): closed as answered: no sustained-CPU episode in about two weeks of daily use, and tab sleep holds (see Result) · Last checked: 2026-11-08
 - [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
 - [Whether chats use instrument window look, and whether its pictures help](window-look-use.md): open · Check after: 2027-01-06 · Last checked: never

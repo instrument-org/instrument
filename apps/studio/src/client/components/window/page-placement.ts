@@ -66,7 +66,7 @@ export function sideKey(windowTab: string, group: string, side: 0 | 1) {
 }
 
 /** A page panel a side draws itself, as `BrowserTabs` portals it. */
-export interface OwnPage {
+interface OwnPage {
   /** The row slots of the side's tab its reload and controls go into. */
   chrome: PageChromeSlots | undefined;
   /** The element the panel is portaled into, the side's own for its life. */
@@ -80,13 +80,13 @@ export interface OwnPage {
 }
 
 /** What the window draws from the placement: the stage's row slots and whether it is in a side, and each page a side draws itself. */
-export interface PlacementView {
+interface PlacementView {
   ownPages: readonly OwnPage[];
   stage: { chrome: PageChromeSlots | undefined; isShown: boolean };
 }
 
 /** All a side registers: its facts, and what its own page panel needs. */
-export interface SideEntry extends SideFacts {
+interface SideEntry extends SideFacts {
   chrome: PageChromeSlots | undefined;
   group: string;
   place: string;
@@ -100,7 +100,7 @@ export interface SideEntry extends SideFacts {
  * differs, so it is the same however often it runs. What the window draws
  * from it (`view`) is read through `subscribe`, told at each change.
  */
-export class PagePlacement {
+class PagePlacement {
   /** The element the window's page is drawn in for the window's life. */
   readonly stage: HTMLDivElement;
   private readonly entries = new Map<

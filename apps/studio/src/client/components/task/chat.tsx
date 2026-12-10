@@ -971,18 +971,25 @@ export function ChatConversation({
   /**
    * What goes with a message as on screen, with the question up on the card
    * over the box, which the message may answer by a choice's number, and the
-   * chat's message cards the person edited and has not sent. With nothing
-   * else said, the conversation is what was in view.
+   * chat's message cards the person edited and has not sent, leaving out
+   * the one this message's Send takes. With nothing else said, the
+   * conversation is what was in view.
    */
   const withCardsOnScreen = (
     viewing: SessionMessageDataPart.ViewContextDataPart | undefined,
+    sending?: SessionMessageDataPart.MessageSendDataPart,
   ) => {
     const question = questionDock.questionOnScreen();
     // An edit Send already took is in the message that sent it.
     const editedMessages = [...store.get(messageCardEditsAtom).values()]
       .filter((edited) => {
         const sent = lastSends.get(messageCardKey(edited.card));
-        return edited.chatId === id && !(sent && isSameMessage(sent, edited));
+        return (
+          edited.chatId === id &&
+          !(sent && isSameMessage(sent, edited)) &&
+          messageCardKey(edited.card) !==
+            (sending && messageCardKey(sending.card))
+        );
       })
       .map(({ chatId: _, ...edited }) => edited);
     if (question === undefined && editedMessages.length === 0) {
@@ -1051,7 +1058,7 @@ export function ChatConversation({
             prompt,
             sessionId: selectedSessionId,
             ...(suggestions && { suggestions }),
-            viewing: withCardsOnScreen(viewing),
+            viewing: withCardsOnScreen(viewing, messageSend),
           },
           { onError: failed },
         );

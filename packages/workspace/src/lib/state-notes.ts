@@ -62,7 +62,8 @@ const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
  * included once the session has had something in it (`goesUnsaid`); this is
  * the one place that decides what of it is said: nothing when it reads as the
  * last note said, nothing for an empty picture before anything was said, and
- * for a picture told by its changes (the pages), only what changed since,
+ * for a picture told by its changes (the pages, an edited card), only what
+ * changed since,
  * except a session's first note of it, which is whole even where the last
  * note said the same.
  * A message without the part says nothing, so a picture that could not be
@@ -102,7 +103,10 @@ export function stateNotes(
     if (last === undefined || isNewReader || state.since === undefined) {
       return text;
     }
-    const since = state.since(last.part);
+    const since = state.since(last.part, {
+      ...options,
+      reader: part.metadata.sessionId,
+    });
     return since === "" ? undefined : since;
   };
 }
@@ -136,7 +140,10 @@ function stateOf(part: SessionMessagePart.Type):
       name: StateName;
       note: (options: StateNoteOptions) => string;
       /** For a picture told by its changes, what changed since `before`, the part last said: empty where nothing is news. */
-      since?: (before: SessionMessagePart.DataPart) => string;
+      since?: (
+        before: SessionMessagePart.DataPart,
+        options: StateNoteOptions,
+      ) => string;
     }
   | undefined {
   const entry = <K extends StateName>(name: K, data: DataParts[K]) => ({
@@ -166,7 +173,24 @@ function stateOf(part: SessionMessagePart.Type):
       return entry("project", part.data);
     }
     case "data-viewContext": {
-      return entry("viewContext", part.data);
+      // What was on screen is told whole each time it changes, but an edited
+      // card only once, and again only once it reads differently.
+      return {
+        ...entry("viewContext", part.data),
+        since: (before, { shellPath }) => {
+          const told =
+            before.type === "data-viewContext"
+              ? (before.data.editedMessages ?? [])
+              : [];
+          const editedMessages = (part.data.editedMessages ?? []).filter(
+            (edited) => !told.some((earlier) => isSameEdit(earlier, edited)),
+          );
+          return viewContextModelNote(
+            { ...part.data, editedMessages },
+            shellPath,
+          );
+        },
+      };
     }
     case "data-workspaceInstructions": {
       return entry("workspaceInstructions", part.data);
@@ -179,4 +203,22 @@ function stateOf(part: SessionMessagePart.Type):
       return undefined;
     }
   }
+}
+
+type EditedMessage = NonNullable<
+  SessionMessageDataPart.ViewContextDataPart["editedMessages"]
+>[number];
+
+/** Whether two edited cards are the same card reading the same. */
+function isSameEdit(a: EditedMessage, b: EditedMessage): boolean {
+  return (
+    a.card.partId === b.card.partId &&
+    a.card.fence === b.card.fence &&
+    a.kind === b.kind &&
+    a.body === b.body &&
+    a.subject === b.subject &&
+    a.to === b.to &&
+    a.cc === b.cc &&
+    a.bcc === b.bcc
+  );
 }

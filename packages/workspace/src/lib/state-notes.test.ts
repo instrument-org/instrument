@@ -30,6 +30,27 @@ function instructions(text?: string): SessionMessagePart.DataPart {
 }
 
 describe("stateNotes", () => {
+  it("tells an edited card once, and again only once it reads differently", () => {
+    const said = stateNotes();
+    const card = { fence: 0, partId: StoreId.newPartId() };
+    const viewing = (
+      screen: "browser" | "conversation",
+      body: string,
+    ): SessionMessagePart.DataPart => ({
+      data: { editedMessages: [{ body, card, kind: "email" }], screen },
+      metadata,
+      type: "data-viewContext",
+    });
+    expect(
+      [
+        viewing("conversation", "Hi Dana"),
+        viewing("browser", "Hi Dana"),
+        viewing("conversation", "Hi Dana"),
+        viewing("conversation", "Hello Dana"),
+      ].map((part) => said(part)?.includes("edited your email card") ?? false),
+    ).toEqual([true, false, false, true]);
+  });
+
   it("says a picture once, says an empty one only after something was said, and says it once", () => {
     const said = stateNotes();
     expect(

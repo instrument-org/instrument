@@ -702,8 +702,10 @@ it("shows where a group held would be pinned while none is, and pins one let go 
   await carry(
     row,
     () => {
-      const { left, top } = itemOf(":pinned-slot").getBoundingClientRect();
-      return { x: left + 20, y: top + 10 };
+      // At the slot's far end: it opens just over the press, and a drag let
+      // go that close is the click it slipped from (`isSlip`).
+      const { right, top } = itemOf(":pinned-slot").getBoundingClientRect();
+      return { x: right - 20, y: top + 10 };
     },
     () => {
       expect(itemOf(":pinned").textContent).toBe("Pinned");

@@ -171,7 +171,7 @@ const addressField = (t, { url, chip, app, crumbs, fold = 0, inFiles, focus = fa
  */
 const searchMark = `<i class="ph ph-magnifying-glass text-[15px] text-muted-foreground"></i>`;
 const omniMenu = (rows, { left, top, w = 620, on = -1 } = {}) => `
-  <div class="absolute z-30 overflow-hidden rounded-xl border border-border bg-popover p-1 shadow-lg" style="left:${left}px;top:${top}px;width:${w}px">
+  <div class="absolute z-30 overflow-hidden rounded-xl bg-popover p-1 ${FLOAT_MD}" style="left:${left}px;top:${top}px;width:${w}px">
     ${rows
       .map(
         ([m, words, hint = ""], i) =>

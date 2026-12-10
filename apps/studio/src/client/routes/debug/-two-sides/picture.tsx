@@ -601,17 +601,6 @@ function Side({
   );
 }
 
-/** The screens whose toolbar has a reload, as `GroupItem` gives them one. */
-const RELOADED = new Set([
-  "activity",
-  "apps",
-  "chat",
-  "chats",
-  "memories",
-  "settings",
-  "skills",
-]);
-
 /** A side's tab up as `GroupItem` draws it: the toolbar, the bookmarks bar, and its page. */
 function SidePage({
   body,
@@ -638,7 +627,10 @@ function SidePage({
     />
   );
   let head: ReactNode;
-  if (up.kind === "page") {
+  if (kind === "chat" || kind === "task") {
+    // A chat or a task draws a chat's head of its own, with no row over it.
+    head = null;
+  } else if (up.kind === "page") {
     head = (
       <TabLocationRow
         address={addressOfTab(up)}
@@ -666,7 +658,7 @@ function SidePage({
         onBack={noop}
         onForward={noop}
         {...rowProps}
-        {...(RELOADED.has(kind) || kind === "inbox"
+        {...(kind === "inbox"
           ? {
               reload: (
                 <>
@@ -860,6 +852,11 @@ function ChatStandIn({ chat }: { chat: CastChat | undefined }) {
   return (
     <div className="absolute inset-0 flex flex-col">
       <StandInBadge>Stand-in for a chat</StandInBadge>
+      <div className="flex h-10 shrink-0 items-center gap-2 px-4 text-sm">
+        <span className="text-muted-foreground">Chats</span>
+        <span className="text-foreground/30">/</span>
+        <span className="truncate font-medium">{chat?.title}</span>
+      </div>
       <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-1 flex-col gap-4 overflow-hidden px-6 pt-8">
         <div className="ml-auto max-w-[80%] rounded-2xl bg-foreground/[0.06] px-4 py-2 text-sm">
           {chat?.asked}

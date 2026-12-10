@@ -1,6 +1,6 @@
 # Pages that keep playing after their tab steps away
 
-**Status:** open · **Check after:** 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · **Last checked:** never
+**Status:** closed 2026-12-10 · **Check after:** 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -28,4 +28,4 @@ The installed app's main log on the primary Mac and on the test hosts, and probl
 
 ## Result
 
-Not checked yet.
+2026-12-10, the main logs of the Mac Studio (from 2026-09-29), the MacBook (2026-11-24 to 2026-12-08) and the Windows PC (2026-10-24 to 2026-12-09), all on builds since 2.0.4, which carries the rule: no `Closed a page a tab stepped away from` line and no `Stray sound` line. The rule never had to act, and none of the 135 feedback reports' titles mention sound, audio or music. Closed as quiet; a report of stray sound reopens it with the paths above.

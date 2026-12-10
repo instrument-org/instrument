@@ -1,6 +1,6 @@
 # How often the main thread freezes in real use, and whether the watchdog tells the truth
 
-**Status:** open · **Check after:** 2026-12-05 · **Last checked:** never
+**Status:** closed 2026-12-10 · **Check after:** 2026-12-05 · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -30,4 +30,10 @@ The reports viewer and `reports show` for the two hang fingerprints. The install
 
 ## Result
 
-Not checked yet.
+2026-12-10, the main logs of the Mac Studio, the MacBook and the Windows PC since 2.1.0-beta.0, and the reports service. The watchdog started everywhere (no `Could not start` or `stopped` line). Four freezes, all at 0% CPU, none since 2026-12-01, and none on the Mac Studio:
+
+- MacBook, 2026-11-29 15:51, 2.1.0-beta.12, ended frozen after 120 s: a whole-Mac WindowServer hang and GPU reset, not the app (finding on `hang:237d5666f5510ec5`).
+- MacBook, 2026-11-29 22:18, recovered after 21 s: 12 minutes after a wake, with no input for half an hour before; likely the laptop sleeping again, which the held-process rule did not catch. Its power log no longer reaches that day, so unconfirmed.
+- Windows PC, 2026-12-01 21:25 and 21:26, 2.1.0-beta.17: two launches in a row froze just after `restoreAppWindows`, the first ended at 15 s (report `xiwloqpbglgu`) and the next recovered after 129 s. A blocked call at launch, its stack out of reach; the four launches since, on 3.0.3 and 3.0.8, were clean.
+
+The generic `hang:92532c8f931bd763` has nine reports since 2026-11-01, each already read or from the Windows test host. So freezes are rare and the watchdog tells the truth about them. Closed; a launch freeze on Windows again goes to `main-thread-stalls.md` with that report.

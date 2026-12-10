@@ -39,7 +39,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): open · Check after: 2026-12-10, after a week on a beta that times reads without the time the computer slept · Last checked: 2026-11-26
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-12-21 · Last checked: 2026-12-07
-- [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): open · Check after: a week of real chats on a Claude account · Last checked: 2026-11-08 (no Claude account requests in the inspected activity)
+- [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): open · Check after: 2026-12-24, or a week of real chats on a Claude account · Last checked: 2026-12-10 (30 requests in 3 chats, not yet a week of use)
 - [Why reply streams drop partway](dropped-reply-streams.md): open · Check after: 2026-11-22, or when production exception reports are accessible · Last checked: 2026-11-08
 - [Whether Electron fixes a cold `<webview>` stalling another window](electron-cold-webview-stall.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-08
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2026-12-18, or at the next Electron upgrade · Last checked: 2026-11-27
@@ -48,7 +48,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2026-12-14, after two weeks of many sessions landing at once · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): open · Check after: 2026-12-10, after a week or more on a beta that carries the day warning · Last checked: 2026-11-26
 - [How late the main thread runs under a quarter second](main-thread-delay.md): open · Check after: 2026-12-19, after a week on a beta that logs the line · Last checked: never
-- [How often the main thread freezes in real use, and whether the watchdog tells the truth](main-thread-freezes.md): open · Check after: 2026-12-05 · Last checked: never
+- [How often the main thread freezes in real use, and whether the watchdog tells the truth](main-thread-freezes.md): closed 2026-12-10 · Check after: 2026-12-05 · Last checked: 2026-12-10
 - [How often and how long the main thread stalls in real use](main-thread-stalls.md): open · Check after: 2026-12-24, or the first update installed on the Windows test host after that, whichever is later · Last checked: 2026-12-09
 - [What a second computer shows of a chat whose task waits on a card](multi-computer-sync-audit.md): open (cards resolved, see Result) · Check after: when using one workspace from more than one computer is taken on · Last checked: 2026-10-30
 - [Whether a first send can leave its tab on New Tab](new-tab-stays-after-first-send.md): open · Check after: 2026-12-19 · Last checked: 2026-11-28
@@ -58,7 +58,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): open · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for a week · Last checked: never
 - [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2027-01-15, or at once after an update that left the app spinning with no window · Last checked: 2026-12-10
 - [Whether staying on Radix still holds](radix-and-base-ui-watch.md): open · Check after: 2027-01-28 · Last checked: 2026-11-30
-- [Where app windows freeze, from the stacks their hangs record](renderer-hangs.md): open · Check after: 2026-12-07, or once a build carrying the `unresponsive` events has run two weeks of daily use on macOS and Windows · Last checked: never
+- [Where app windows freeze, from the stacks their hangs record](renderer-hangs.md): closed 2026-12-10 · Check after: 2026-12-07, or once a build carrying the `unresponsive` events has run two weeks of daily use on macOS and Windows · Last ch...
 - [Why Responses streams end without a terminal event](responses-streams-ending-early.md): open · Check after: 2026-11-22, or when production exception reports are accessible · Last checked: 2026-11-08
 - [Which RPC procedures send a window megabytes](rpc-payload-sizes.md): open · Check after: 2026-12-10, once the stream limits are checked against real stream counts · Last checked: 2026-11-26
 - [Whether a site guide shown whole keeps agents out of Amazon's search box](site-guide-shown-whole.md): open · Check after: 2026-12-23, or after five real Amazon chats on a build that shows the guide whole · Last checked: never
@@ -66,7 +66,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: 2026-12-17, or the next time Slack asks to be connected again on a build with the refresh log · Last checked: never
 - [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Why the stopped-reply test fails on Linux CI](stopped-reply-words-on-disk.md): closed 2026-10-26 · Check after: 2026-11-08, or the next CI failure of the test · Last checked: 2026-10-26
-- [Pages that keep playing after their tab steps away](stray-sound.md): open · Check after: 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · Last checked: never
+- [Pages that keep playing after their tab steps away](stray-sound.md): closed 2026-12-10 · Check after: 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · Last checked: 2026-12-10
 - [Why an agent-browser command sometimes never comes back](stuck-agent-browser-commands.md): open · Check after: 2026-12-10, or the next time the Linux or Windows test host is up, whichever is later · Last checked: 2026-11-26
 - [Which processes stay busy in real use, and whether tab sleep ended the hidden-tab cost](sustained-cpu-and-tab-sleep.md): closed as answered: no sustained-CPU episode in about two weeks of daily use, and tab sleep holds (see Result) · Last checked: 2026-11-08
 - [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
@@ -74,6 +74,6 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open · Check after: 2026-12-22, after two weeks on a beta whose load line carries `windowRenderersMB` · Last checked: never
 - [Why some Windows differential updates fail](windows-differential-update-failures.md): closed 2026-10-24: the failures are a stale base, every one recovered with a full download, and nothing needs changing · Last checked: 2026-10-24
 - [Whether tests still go red only on Windows after they land](windows-only-test-failures.md): open · Check after: 2026-11-24 · Last checked: 2026-11-10
-- [Whether the Worked row's line earns its model call](work-summary-line.md): open · Check after: 2026-11-26 · Last checked: never
+- [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
 
 <!-- index:end -->

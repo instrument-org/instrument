@@ -1,6 +1,6 @@
 # Whether the Worked row's line earns its model call
 
-**Status:** open · **Check after:** 2026-11-26 · **Last checked:** never
+**Status:** closed 2026-12-10 · **Check after:** 2026-11-26 · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -26,4 +26,4 @@ The Activity view and the `activity/` logs under `.instrument/devices/` in a wor
 
 ## Result
 
-Not checked yet.
+2026-12-10, the activity logs of the Mac Studio and the MacBook from 2026-11-06, and the chat records: 419 `work-summary` calls, one failed. Their tokens are 0.22% of the same chats' own (236,344 against 107.8 million), nearly all on the ChatGPT account (383), with Grok 21, Instrument 11 and the Claude account 4. The line landed a median 2.0 s after the turn finished, 3.9 s at the 90th percentile, and later than the four-second fold in 37 of 397 turns (9%). On Grok it is usually late (median 5.2 s over 21 calls), too few to change the wait for. Kept as it is, as the answers above say; Grok's lag is worth a look if it becomes a common chat model.

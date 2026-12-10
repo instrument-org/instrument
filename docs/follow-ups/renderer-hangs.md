@@ -1,6 +1,6 @@
 # Where app windows freeze, from the stacks their hangs record
 
-**Status:** open · **Check after:** 2026-12-07, or once a build carrying the `unresponsive` events has run two weeks of daily use on macOS and Windows · **Last checked:** never
+**Status:** closed 2026-12-10 · **Check after:** 2026-12-07, or once a build carrying the `unresponsive` events has run two weeks of daily use on macOS and Windows · **Last checked:** 2026-12-10
 
 ## What we're waiting to learn
 
@@ -31,4 +31,4 @@ The exception events in problem reports and the reports service, by the `unrespo
 
 ## Result
 
-Not yet checked.
+2026-12-10: no `RendererUnresponsive` event or `unresponsive` log line in the main logs of the Mac Studio, the MacBook or the Windows PC since 2.0.10, which carries the event, and no such error in the reports service. Closed as not recurring; the event stays, and a report carrying it reopens this. A covered window's hang is never reported, so this says nothing about those.

@@ -1,6 +1,6 @@
 # Why Claude account sessions cold-start, counted over real use
 
-**Status:** open · **Check after:** a week of real chats on a Claude account · **Last checked:** 2026-11-08 (no Claude account requests in the inspected activity)
+**Status:** open · **Check after:** 2026-12-24, or a week of real chats on a Claude account · **Last checked:** 2026-12-10 (30 requests in 3 chats, not yet a week of use)
 
 ## What we're waiting to learn
 
@@ -27,6 +27,8 @@ The installed app's main log on a machine where chats ran on a Claude account, f
 Checked 2026-11-08 on the primary Mac, the laptop and the Windows test host. No Claude-account cold-start warning appeared in their retained main logs. The inspected activity contains no requests through a Claude account: 476 rows on the primary Mac since October 24, 296 rows in the laptop's daily-use workspace since October 29, and 295 rows on Windows from November 4 through 7. The laptop's separate test workspace also has no Claude-account requests in its October 24–25 sample.
 
 This supplies no denominator for account resumption, so zero cold starts does not establish that resumption works. Leave this open until the connection has a week of real use; a calendar-only reminder would repeat the same empty check. Requests to Claude models through Instrument do not exercise the Claude-account session path.
+
+2026-12-10: the Claude account carried 30 chat requests in 3 chats, all on 2026-12-08 and 2026-12-09, on the Mac Studio, and no cold-start line since 2026-10-20. Still short of a week of use, so it stays open.
 
 ## Next check
 

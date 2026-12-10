@@ -90,6 +90,7 @@ vi.mock("@/client/rpc/client", () => ({
       live: {
         list: live("keys", [
           {
+            displayName: "OpenRouter",
             id: "k1",
             maskedApiKey: "sk-o····4f2a",
             type: "openrouter",
@@ -109,16 +110,18 @@ const sheet = (
 );
 
 describe("AddProviderSheet", () => {
-  it("lists what is connected and offers only the rest", async () => {
+  it("marks what is connected in its own row, with Manage", async () => {
     plans.chatgpt = true;
     phases.chatgpt = "idle";
     renderWithProviders(sheet);
-    expect(await screen.findByText("sam@example.com")).toBeTruthy();
-    expect(screen.getByText("Key ending in 4f2a")).toBeTruthy();
-    expect(document.querySelector('[data-connect-row="chatgpt"]')).toBeNull();
+    const chatgpt = await screen.findByText("Connected as sam@example.com");
+    expect(chatgpt.closest('[data-connect-row="chatgpt"]')).not.toBeNull();
+    expect(screen.getByText("OpenRouter added")).toBeTruthy();
+    // ChatGPT's row and the key row; Claude's still offers Continue.
+    expect(screen.getAllByRole("button", { name: "Manage" })).toHaveLength(2);
     expect(
-      document.querySelector('[data-connect-row="claude"]'),
-    ).not.toBeNull();
+      document.querySelector('[data-connect-row="claude"] button')?.textContent,
+    ).toBe("Continue");
     plans.chatgpt = false;
   });
 

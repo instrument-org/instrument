@@ -8,7 +8,6 @@ import {
   grokWaitingLine,
 } from "@/client/components/connect-button";
 import { type LastConnection } from "@/client/components/setup/last-connection";
-import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { Button } from "@/client/components/ui/button";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
@@ -97,6 +96,7 @@ export function AddProviderSheet({
     instrument: useInstrumentConnect(),
   };
   const connected = useConnectedPlans();
+  const connections = useConnections();
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions(),
   );
@@ -162,7 +162,11 @@ export function AddProviderSheet({
 
   const rowFor = (provider: ConnectProvider, title?: string) => (
     <ConnectRow
-      connected={provider !== "instrument" && (connected?.[provider] ?? false)}
+      connectedAs={
+        provider !== "instrument" && connected?.[provider]
+          ? (connections.plans[provider] ?? "Connected")
+          : undefined
+      }
       flow={flows[provider]}
       offerCopy={offerCopy}
       key={provider}
@@ -272,7 +276,7 @@ export function AddProviderSheet({
               rowFor(provider, `Use ${CONNECT_NAMES[provider]} instead`),
           )}
           {view.provider !== "instrument" && trialRow}
-          <KeyRow onAdd={openKey} />
+          <KeyRow keyNames={connections.keyNames} onAdd={openKey} />
         </div>
       </SheetFrame>
     );
@@ -301,13 +305,10 @@ export function AddProviderSheet({
       </p>
       {rowsReady && (
         <>
-          <ConnectedList />
           <div className="mt-6 space-y-2">
             {trialRow}
-            {PLAN_PROVIDERS.filter((provider) => !connected[provider]).map(
-              (provider) => rowFor(provider),
-            )}
-            <KeyRow onAdd={openKey} />
+            {PLAN_PROVIDERS.map((provider) => rowFor(provider))}
+            <KeyRow keyNames={connections.keyNames} onAdd={openKey} />
           </div>
         </>
       )}
@@ -393,21 +394,12 @@ function ReturningView({
   );
 }
 
-/** One plan account or key that is connected, as the sheet lists it. */
-type Connection = {
-  detail?: string;
-  icon: ReactNode;
-  id: string;
-  name: string;
-};
-
 /**
- * What is connected already, plan accounts and keys alike, one line each
- * with the account's email or the key's last four characters, so a plan
- * that is connected reads as connected before anyone signs in to it again.
- * Changing any of them is Settings' job, which Manage opens.
+ * What is connected already, for the rows to say: each plan's account (its
+ * email, or how many when there are several) and the names of the keys.
+ * Changing any of them is Settings' job, which each row's Manage opens.
  */
-function ConnectedList() {
+function useConnections() {
   const { data: chatgpt } = useQuery(
     rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
   );
@@ -421,86 +413,31 @@ function ConnectedList() {
     rpcClient.providerConfig.live.list.experimental_liveOptions(),
   );
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
-
-  const planIcon = (provider: PlanProvider) => (
-    <ConnectIcon className="size-4" provider={provider} />
+  const accountsLine = (
+    accounts: { email?: string | null; label: string; state: string }[],
+  ) => {
+    const signedIn = accounts.filter(
+      (account) => account.state === "signed-in",
+    );
+    if (signedIn.length > 1) {
+      return `${signedIn.length} accounts connected`;
+    }
+    const only = signedIn[0];
+    return only && `Connected as ${only.email ?? only.label}`;
+  };
+  const plans: Record<PlanProvider, string | undefined> = {
+    chatgpt: accountsLine(chatgpt?.accounts ?? []),
+    claude:
+      claude?.kind === "signed-in" ? `Connected as ${claude.email}` : undefined,
+    grok: accountsLine(grok?.accounts ?? []),
+  };
+  const keyNames = (keys ?? []).map(
+    (config) =>
+      config.displayName ||
+      providerMetadataMap.get(config.type)?.name ||
+      config.type,
   );
-  const connections: Connection[] = [
-    ...(chatgpt?.accounts ?? [])
-      .filter((account) => account.state === "signed-in")
-      .map((account) => ({
-        detail: account.email ?? account.label,
-        icon: planIcon("chatgpt"),
-        id: `chatgpt:${account.id}`,
-        name: CONNECT_NAMES.chatgpt,
-      })),
-    ...(claude?.kind === "signed-in"
-      ? [
-          {
-            detail: claude.email,
-            icon: planIcon("claude"),
-            id: "claude",
-            name: CONNECT_NAMES.claude,
-          },
-        ]
-      : []),
-    ...(grok?.accounts ?? [])
-      .filter((account) => account.state === "signed-in")
-      .map((account) => ({
-        detail: account.email ?? account.label,
-        icon: planIcon("grok"),
-        id: `grok:${account.id}`,
-        name: CONNECT_NAMES.grok,
-      })),
-    ...(keys ?? []).map((config) => ({
-      detail: config.maskedApiKey
-        ? `Key ending in ${config.maskedApiKey.slice(-4)}`
-        : undefined,
-      icon: <AIProviderIcon className="size-4" type={config.type} />,
-      id: config.id,
-      name:
-        config.displayName ||
-        providerMetadataMap.get(config.type)?.name ||
-        config.type,
-    })),
-  ];
-  if (connections.length === 0) {
-    return null;
-  }
-  return (
-    <div className="mt-5 rounded-xl bg-muted px-4 py-2">
-      <div className="flex items-center justify-between py-1">
-        <p className="text-[13px] font-medium text-muted-foreground">
-          Connected
-        </p>
-        <Button
-          className="h-7 px-2 text-[13px]"
-          onClick={() => {
-            openSettings({ tab: "Providers" });
-          }}
-          variant="ghost"
-        >
-          Manage
-        </Button>
-      </div>
-      <ul className="max-h-36 overflow-y-auto scroll-fade-y">
-        {connections.map((connection) => (
-          <li
-            className="flex items-center gap-2.5 py-1.5 text-[13px]"
-            key={connection.id}
-          >
-            {connection.icon}
-            <span className="shrink-0 font-medium text-foreground">
-              {connection.name}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">
-              {connection.detail}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return { keyNames, plans };
 }
 
 function SheetFrame({
@@ -520,10 +457,10 @@ function SheetFrame({
   );
 }
 
-/** One provider: its mark and plans, and Continue, Connected, or the wait. */
+/** One provider: its mark and plans, and Continue, Manage, or the wait. */
 function ConnectRow({
   below,
-  connected,
+  connectedAs,
   flow,
   offerCopy,
   onCancel,
@@ -533,7 +470,8 @@ function ConnectRow({
   waitingLine,
 }: {
   below?: ReactNode;
-  connected: boolean;
+  /** The connected account, in place of the plans, as "Connected as …". */
+  connectedAs?: string;
   flow: ConnectFlow<void>;
   /** What Instrument's own row says. */
   offerCopy: OfferCopy;
@@ -563,19 +501,26 @@ function ConnectRow({
             {title ??
               (isInstrument ? offerCopy.title : CONNECT_NAMES[provider])}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {flow.waiting
-              ? waitingLine
-              : isInstrument
-                ? offerCopy.line
-                : CONNECT_PLANS[provider]}
-          </p>
+          {connectedAs ? (
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <CheckCircleIcon
+                className="size-3.5 shrink-0 text-brand-600 dark:text-brand-400"
+                weight="fill"
+              />
+              <span className="truncate">{connectedAs}</span>
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {flow.waiting
+                ? waitingLine
+                : isInstrument
+                  ? offerCopy.line
+                  : CONNECT_PLANS[provider]}
+            </p>
+          )}
         </div>
-        {connected ? (
-          <span className="flex shrink-0 items-center gap-1 text-[13px] text-muted-foreground">
-            <CheckCircleIcon className="size-4 text-brand-600 dark:text-brand-400" />
-            Connected
-          </span>
+        {connectedAs ? (
+          <ManageButton />
         ) : (
           <BrowserHandoffButton
             className="shrink-0"
@@ -594,7 +539,35 @@ function ConnectRow({
   );
 }
 
-function KeyRow({ onAdd }: { onAdd: () => void }) {
+/** Settings › Providers, where what is connected is changed. */
+function ManageButton() {
+  return (
+    <Button
+      className="shrink-0"
+      onClick={() => {
+        openSettings({ tab: "Providers" });
+      }}
+      size="sm"
+      variant="ghost"
+    >
+      Manage
+    </Button>
+  );
+}
+
+const keyList = new Intl.ListFormat("en", {
+  style: "long",
+  type: "conjunction",
+});
+
+function KeyRow({
+  keyNames,
+  onAdd,
+}: {
+  /** The keys added already, by provider name. */
+  keyNames: string[];
+  onAdd: () => void;
+}) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
       <div className="flex size-8 shrink-0 items-center justify-center">
@@ -602,10 +575,23 @@ function KeyRow({ onAdd }: { onAdd: () => void }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-foreground">An API key</p>
-        <p className="text-xs text-muted-foreground">
-          Anthropic, OpenAI, OpenRouter and more
-        </p>
+        {keyNames.length > 0 ? (
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+            <CheckCircleIcon
+              className="size-3.5 shrink-0 text-brand-600 dark:text-brand-400"
+              weight="fill"
+            />
+            <span className="truncate">
+              {`${keyList.format([...new Set(keyNames)])} added`}
+            </span>
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Anthropic, OpenAI, OpenRouter and more
+          </p>
+        )}
       </div>
+      {keyNames.length > 0 && <ManageButton />}
       <Button className="shrink-0" onClick={onAdd} size="sm" variant="outline">
         Add key
       </Button>

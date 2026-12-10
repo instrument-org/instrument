@@ -89,19 +89,8 @@ export async function setUpFromDirectory({
   }
   const byKey = wayId === "token";
   const onSite = wayId === "site";
-  const directWay = catalogWayIn(entry);
   const keyWay = catalogKeyWayIn(entry)?.way;
-  const way =
-    byKey && keyWay !== undefined
-      ? keyWay
-      : wayId === "app"
-        ? (appWayIn(entry) ?? directWay)
-        : onSite && catalogSignInKind(directWay) === "sign-in"
-          ? {
-              kind: "web" as const,
-              url: entry.home ?? `https://${entry.domain}`,
-            }
-          : directWay;
+  const way = setUpWayIn(entry, wayId);
   const macApp =
     (way.kind === "mac-app" && entry.family === "apple") ||
     way.kind === "app-scripts"
@@ -201,6 +190,28 @@ export async function setUpFromDirectory({
   }
   await appChanged(slug);
   return { kind: "set-up", slug };
+}
+
+/**
+ * The way in `setUpFromDirectory` sets a service up on for one of its ways
+ * (`catalogWays`), named by its id, or for its first where none is named:
+ * the key the directory lists beside a sign-in for `token`, the app on this
+ * computer for `app`, the site for `site` where the first way in is a
+ * sign-in, and otherwise the first way in.
+ */
+export function setUpWayIn(
+  entry: AppCatalogEntry,
+  wayId?: string,
+): CatalogWayIn {
+  const directWay = catalogWayIn(entry);
+  const keyWay = catalogKeyWayIn(entry)?.way;
+  return wayId === "token" && keyWay !== undefined
+    ? keyWay
+    : wayId === "app"
+      ? (appWayIn(entry) ?? directWay)
+      : wayId === "site" && catalogSignInKind(directWay) === "sign-in"
+        ? { kind: "web", url: entry.home ?? `https://${entry.domain}` }
+        : directWay;
 }
 
 /**
@@ -405,7 +416,7 @@ function appWayIn(entry: AppCatalogEntry): CatalogWayIn | undefined {
  * directory cannot set up alone (a Mac app this computer does not run, an
  * API whose way in names no test).
  */
-function manifestFor(
+export function manifestFor(
   entry: AppCatalogEntry,
   way: CatalogWayIn,
   fields: ReturnType<typeof serviceManifestFields>,

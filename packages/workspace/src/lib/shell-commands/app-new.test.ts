@@ -484,11 +484,13 @@ describe("app test and the guide skeleton", () => {
       "Paper's MCP server runs inside Paper Desktop",
     );
 
-    // Paper Desktop answering on this machine passes the whole test, which
-    // reports on stdout rather than stderr.
+    // Paper Desktop is not open here: the test waits on its step, and the
+    // guide is no part of what it reports.
     const result = await app("test", "paper");
+    const said = `${result.stdout}${result.stderr}`;
 
-    expect(`${result.stdout}${result.stderr}`).toContain("PASS guide:");
+    expect(said).toContain("FAIL canary: Not done yet");
+    expect(said).not.toContain("guide");
   });
 
   it("does not gate an MCP app the directory does not know on its guide", async () => {

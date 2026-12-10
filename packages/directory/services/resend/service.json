@@ -16,7 +16,8 @@
     {
       "format": "mcp",
       "name": "Resend MCP",
-      "auth": "api_key"
+      "endpoint": "https://mcp.resend.com/mcp",
+      "auth": "oauth"
     },
     {
       "format": "openapi",

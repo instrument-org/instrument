@@ -13,6 +13,7 @@ describe("markdownTitle", () => {
       "The first heading",
     ],
     ["Some words\n\n# Later heading", "Later heading"],
+    ["# Notes on [the plan](plan.md)", "Notes on the plan"],
     ["#hashtag is not a heading", null],
   ])("%j reads as %j", (markdown, title) => {
     expect(markdownTitle(markdown)).toBe(title);

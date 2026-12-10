@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { z } from "zod";
 
 import { StopperSchema } from "../../schemas/stop-notice";
@@ -153,7 +154,7 @@ function taskOf(chatId: ChatId, session: Session.Type): ChatTask {
     handle: session.handle ?? session.id,
     id: session.id,
     ...(session.stoppedBy ? { stoppedBy: session.stoppedBy } : {}),
-    title: session.title,
+    title: stripMarkdown(session.title).trim() || session.title,
     updatedAt: session.updatedAt ?? session.createdAt,
   };
 }

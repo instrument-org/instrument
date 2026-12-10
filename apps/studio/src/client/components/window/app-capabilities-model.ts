@@ -1,3 +1,5 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
+
 import { labelOf, listsFirst, type Tool } from "./app-inspector-model";
 
 /** One thing an app lets Instrument do, as a person reads it. */
@@ -26,14 +28,13 @@ const DETAIL_LIMIT = 140;
 export function firstSentence(text: string): string | undefined {
   const line = text
     .split("\n")
-    .map((candidate) => candidate.replace(/^[#>*\-\s]+/, "").trim())
+    .map((candidate) => stripMarkdown(candidate).trim())
     .find((candidate) => candidate.length > 0);
   if (!line) {
     return undefined;
   }
-  const plain = line.replace(/[*_`]+/g, "");
-  const end = /[.!?](?=\s|$)/.exec(plain);
-  const sentence = end ? plain.slice(0, end.index + 1) : plain;
+  const end = /[.!?](?=\s|$)/.exec(line);
+  const sentence = end ? line.slice(0, end.index + 1) : line;
   return sentence.length > DETAIL_LIMIT
     ? `${sentence.slice(0, DETAIL_LIMIT - 1).trimEnd()}…`
     : sentence;

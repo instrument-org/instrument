@@ -10,6 +10,7 @@ describe("firstSentence", () => {
     ],
     ["## Search\n\nFind **pages** by `title`", "Search"],
     ["Get v1.2 of a doc. Then more.", "Get v1.2 of a doc."],
+    ["Read a [page](https://example.com) by its id.", "Read a page by its id."],
     ["", undefined],
     [`${"word ".repeat(40)}end.`, `${"word ".repeat(28).trimEnd()}…`],
   ])("%j", (text, expected) => {

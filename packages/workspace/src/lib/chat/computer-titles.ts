@@ -2,6 +2,7 @@ import {
   MARKDOWN_EXTENSIONS as MARKDOWN,
   splitFrontMatter,
 } from "@instrument-org/shared";
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -121,6 +122,8 @@ export function markdownTitle(markdown: string): null | string {
   const body = front.body;
   const heading = /^#{1,6}[ \t]+(.+?)[ \t#]*$/m.exec(body)?.[1];
   return (
-    plainText(declared) ?? plainText(heading?.replace(/[*_`]/g, "")) ?? null
+    plainText(declared) ??
+    plainText(heading === undefined ? undefined : stripMarkdown(heading)) ??
+    null
   );
 }

@@ -51,6 +51,16 @@ describe("listChildTasks", () => {
     expect(await ids(WINDOW_ID)).toEqual([]);
   });
 
+  it("lists a task by its name without Markdown marks", async () => {
+    const chat = await chatFor();
+    await chatTaskFor(chat, {
+      title: "Check **the** [docs](https://example.com)",
+    });
+
+    const [task] = await listChildTasks(chat);
+    expect(task?.title).toBe("Check the docs");
+  });
+
   it("knows nothing of a tasks folder an earlier version left in a chat, and makes nothing in it", async () => {
     const chat = await chatFor();
     const kept = await chatTaskFor(chat);

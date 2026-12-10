@@ -1,4 +1,5 @@
 import { placeholderTitle } from "@instrument-org/shared";
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 
 import { type SessionMessage } from "../../schemas/session/message";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
@@ -10,7 +11,8 @@ const ROOT_EXCERPT_MAX = 160;
 /**
  * The title a chat is shown by. Until the agent names it, the opening ask's
  * own first words stand for it rather than the placeholder a session is born
- * with, so the chat list and the chat's folder read the same.
+ * with, so the chat list and the chat's folder read the same. Plain words
+ * either way: a name the agent or the person gave can carry Markdown marks.
  */
 export function shownTitle(
   title: string,
@@ -27,7 +29,7 @@ export function shownTitle(
 /** `shownTitle`, given the opening ask's words rather than its message. */
 export function shownTitleFrom(title: string, said: string): string {
   if (!isUntitledChatSessionTitle(title)) {
-    return title;
+    return stripMarkdown(title).trim() || title;
   }
   return openingTitle(said) || title;
 }

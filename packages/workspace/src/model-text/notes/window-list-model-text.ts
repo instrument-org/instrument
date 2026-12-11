@@ -192,6 +192,28 @@ export function groupLines(
   ];
 }
 
+/**
+ * The chat's pages with no tab, each on a line as a tab is, by the id
+ * `agent-browser tab` takes, and the task at work in it.
+ */
+export function tablessLines({
+  tabless,
+  tasks,
+}: {
+  tabless: readonly { id: string; title: string; url: string }[];
+  tasks: TabTasks;
+}): string[] {
+  return tabless.map(({ id, title, url }) => {
+    const task = tasks[id];
+    const working = task
+      ? task.you
+        ? "  you are working in it"
+        : `  task ${task.id} is working in it`
+      : "";
+    return `  ${id}  no tab   ${title === "" ? url : `${title} · ${url}`}${working}`;
+  });
+}
+
 /** Names, quoted, the first few and an ellipsis past them. */
 function someNames(groups: readonly ListedGroup[]): string {
   const named = groups

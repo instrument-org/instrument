@@ -41,6 +41,7 @@ import {
   groupNamed,
   type ListFacts,
   otherGroupsLine,
+  tablessLines,
   type WindowGroups,
 } from "../../model-text/notes/window-list-model-text";
 import { parseBrowserTargetId } from "../../types";
@@ -64,7 +65,8 @@ import {
 import { closeTabsOverCap } from "../chat/tab-cap";
 import { chatTabs } from "../chat/chat-page-tabs";
 import { openTablessPage } from "../chat/open-tabless-page";
-import { tablessPageNamed } from "../chat/tabless-pages";
+import { tablessPageNamed, tablessPagesOf } from "../chat/tabless-pages";
+import { liveTabTitles } from "../chat/tab-page";
 import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
 import { noteTabCommand } from "../tab-activity";
 import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
@@ -354,6 +356,10 @@ const ListedSchema = z.object({
   projects: z.record(z.string(), z.string()),
   /** The step of the task whose page a tab shows, by the tab's id, while it works. */
   steps: z.record(z.string(), z.string()),
+  /** The chat's pages with no tab (`tabless-pages.ts`), oldest first. */
+  tabless: z.array(
+    z.object({ id: z.string(), title: z.string(), url: z.string() }),
+  ),
   /** The task at work in a tab, by the tab's id, and whether that is the session asking. */
   tasks: z.record(
     z.string(),
@@ -366,6 +372,23 @@ const ListedSchema = z.object({
     }),
   ),
 });
+
+/** The chat's pages with no tab, as `window list` names them. */
+async function tablessListed(
+  ctx: CapabilityContext,
+): Promise<{ id: string; title: string; url: string }[]> {
+  const pages = tablessPagesOf(ctx.chatId);
+  if (pages.length === 0) {
+    return [];
+  }
+  const { browser } = getWorkspaceConfig();
+  const titles = await liveTabTitles(browser);
+  return pages.map((page) => ({
+    id: page.tabId,
+    title: titles.get(page.targetId) ?? "",
+    url: browser.getTargetAddress(page.targetId) ?? "about:blank",
+  }));
+}
 
 /** The task a tab's address names, by its session. */
 const TASK_ADDRESS = /^instrument:\/\/task\/([^/?#]+)/;
@@ -436,7 +459,11 @@ export const windowList = defineCapability({
         },
       ]),
     );
-    const facts = { tasks, ...(await factsOf(windows)) };
+    const facts = {
+      tabless: await tablessListed(ctx),
+      tasks,
+      ...(await factsOf(windows)),
+    };
     if (all) {
       return { all, ...facts, windows };
     }
@@ -465,7 +492,7 @@ export const windowList = defineCapability({
     };
   },
   summary:
-    "A tab group's sides and tabs, one line each, by default the group the chat works in: the group's title, the name it was given where it has one, its address, whether it is pinned, its project, whether it is on screen and when it was last brought up (absent when not known), each tab's id (which every other subcommand and `agent-browser tab` take), where it stands, what it has open and the address a reply links it by outside your own group, which task is at work in it, whether an agent opened it, words in a new tab not sent yet, whether a page uses the microphone or camera or can't connect, the step of a task's page or that its task stopped, and whether its chat is working, waiting on the user or unread, its latest line and when it was last active; then what the user sees, and the other groups there are. A group is named by its id, its name or its title; --all lists every window's groups, the pinned first.",
+    "A tab group's sides and tabs, one line each, by default the group the chat works in: the group's title, the name it was given where it has one, its address, whether it is pinned, its project, whether it is on screen and when it was last brought up (absent when not known), each tab's id (which every other subcommand and `agent-browser tab` take), where it stands, what it has open and the address a reply links it by outside your own group, which task is at work in it, whether an agent opened it, words in a new tab not sent yet, whether a page uses the microphone or camera or can't connect, the step of a task's page or that its task stopped, and whether its chat is working, waiting on the user or unread, its latest line and when it was last active; then the chat's pages with no tab, out of the user's sight; then what the user sees, and the other groups there are. A group is named by its id, its name or its title; --all lists every window's groups, the pinned first.",
   surfaces: {
     cli: { help: "", positional: ["group"], words: ["window", "list"] },
     script: { positional: ["group"] },
@@ -475,6 +502,7 @@ export const windowList = defineCapability({
       ? allWindowsLines(windows, facts).join("\n")
       : [
           ...groupLines(layout, { facts }),
+          ...tablessLines(facts),
           showingLine(layout),
           otherGroupsLine(windows, layout.group.id),
         ].join("\n"),

@@ -1418,6 +1418,60 @@ describe("window list", () => {
     `);
   });
 
+  it("names the chat's pages with no tab after its group's tabs", async () => {
+    const reading = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1H");
+    const blank = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1J");
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      browser: {
+        ...config.browser,
+        getTargetAddress: (targetId) =>
+          targetId === browserTargetOf(reading)
+            ? "https://example.com/menu"
+            : "about:blank",
+        listTargets: () =>
+          Promise.resolve([
+            {
+              id: browserTargetOf(reading),
+              title: "Menu",
+              type: "page",
+              url: "https://example.com/menu",
+            },
+          ]),
+      },
+    });
+    for (const tabId of [reading, blank]) {
+      keepTablessPage({ chatId, tabId, targetId: browserTargetOf(tabId) });
+    }
+    holders.set(reading, {
+      id: "t1",
+      session: StoreId.newSessionId(),
+      title: "Read the menu",
+    });
+
+    const result = await run({}, "list");
+    for (const tabId of [reading, blank]) {
+      forgetTablessPage(tabId);
+    }
+    setWorkspaceConfig(config);
+
+    expect(result.exitCode).toBe(0);
+    expect(pinnedList(result.stdout)).toMatchInlineSnapshot(`
+      "Tab group "Prices" instrument://group/group_a, split, on screen:
+        left:
+          tab_known  left     [chat] Prices (you)  instrument://chat/this
+        right (keyboard):
+          <page>  right    Suite plans · https://www.zendesk.com/pricing/
+          tab_01M8FKN7EM04DCR24XDM65DP1C  hidden   /work/chats/window-command-chat/report.html
+        tab_01M8FKN7EM04DCR24XDM65DP1H  no tab   Menu · https://example.com/menu  task t1 is working in it
+        tab_01M8FKN7EM04DCR24XDM65DP1J  no tab   about:blank
+      Showing: you on the left; zendesk.com/pricing on the right, beside you.
+      2 other tab groups in this window: "Launch plan" (pinned), "Meeting notes". 1 other window has 1 tab group. \`instrument window list --all\` lists their tabs.
+      "
+    `);
+  });
+
   it("tells a task the tab it is working in is its own", async () => {
     const session = StoreId.newSessionId();
     holders.set(pageTab, { id: "t2", session, title: "Checkout details" });

@@ -59,29 +59,19 @@ describe("Getting started's demos", () => {
   });
 
   it("leaves a copy that is already there alone the first time", async () => {
-    await write("instrument-tour.html", "the person's edit");
     await write("Browser gym/notes.md", "the person's notes");
     await place(false);
-    expect(await read("instrument-tour.html")).toBe("the person's edit");
     expect(await gymTop()).toEqual(["notes.md"]);
-    await expect(read(".instrument-tour/INSTRUCTIONS.md")).resolves.not.toBe(
-      "",
-    );
   });
 
   it("copies the shipped files over their copies on Make again, keeping what was made there", async () => {
     await place(false);
-    await write("instrument-tour.html", "the person's edit");
     await write("Browser gym/index.html", "a chat's edit");
     await write("Browser gym/results.html", "the page a chat made");
     await place(true);
-    expect(await read("instrument-tour.html")).toBe(
-      await fs.readFile(
-        path.join(PAGES_DIR, "instrument-tour/index.html"),
-        "utf8",
-      ),
+    expect(await read("Browser gym/index.html")).toBe(
+      await fs.readFile(path.join(PAGES_DIR, "browser-gym/index.html"), "utf8"),
     );
-    expect(await read("Browser gym/index.html")).not.toBe("a chat's edit");
     expect(await read("Browser gym/results.html")).toBe("the page a chat made");
   });
 

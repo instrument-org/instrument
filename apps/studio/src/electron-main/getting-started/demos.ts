@@ -13,16 +13,6 @@ export const GETTING_STARTED_DEMOS = {
     copies: [{ from: "browser-gym", to: "Browser gym" }],
     steps: "Browser gym/INSTRUCTIONS.md",
   },
-  "instrument-tour": {
-    copies: [
-      { from: "instrument-tour/index.html", to: "instrument-tour.html" },
-      {
-        from: "instrument-tour/INSTRUCTIONS.md",
-        to: ".instrument-tour/INSTRUCTIONS.md",
-      },
-    ],
-    steps: ".instrument-tour/INSTRUCTIONS.md",
-  },
 } as const satisfies Record<
   string,
   { copies: readonly { from: string; to: string }[]; steps: string }

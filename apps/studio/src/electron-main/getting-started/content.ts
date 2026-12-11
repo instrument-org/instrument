@@ -35,19 +35,15 @@ export const GETTING_STARTED = {
         "Set up my apps, then show me one thing you can do with each that I’d never think to ask.",
     },
     {
-      demo: "instrument-tour",
-      name: "A tour of Instrument",
-      words: "Show me around Instrument.",
-    },
-    {
       demo: "browser-gym",
-      name: "Take the browser for a spin",
-      words: "Take the browser for a spin while I watch.",
+      name: "Watch a browser demo",
+      words:
+        "Show me what you can do in a browser, using the practice page that came with Instrument.",
     },
     {
-      name: "Make a page",
+      name: "Plan a weekend away",
       words:
-        "Make me a page for a perfect weekend somewhere interesting, with photos, a map and a plan for each day.",
+        "Plan me a weekend away somewhere within a few hours of here, with photos, a map and what to do each day.",
     },
     {
       name: "Tidy my Downloads",

@@ -150,6 +150,7 @@ import { noteFrameSession } from "./keyboard-without-focus";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
 import { log } from "./log";
+import { checkWheel } from "./wheel-check";
 import {
   askBeforeClosingPage,
   closePageAfterAsking,
@@ -1295,6 +1296,16 @@ function createBrowserViewManager(): BrowserViewManager {
         const wheeled = entries.get(targetId);
         if (wheeled) {
           noteWheelAfterWake(wheeled);
+          if (
+            "x" in input &&
+            "y" in input &&
+            typeof input.x === "number" &&
+            typeof input.y === "number" &&
+            "deltaY" in input &&
+            input.deltaY !== 0
+          ) {
+            checkWheel(wheeled, guest, { x: input.x, y: input.y });
+          }
         }
       }
       const byPerson = !focusGuard.isGuarded(targetId);

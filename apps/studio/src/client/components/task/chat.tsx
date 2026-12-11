@@ -938,7 +938,7 @@ export function ChatConversation({
     drawnFor.current = draftKey.chatId;
     const items = itemsOf(replyDraft);
     if (items.length > 0) {
-      promptInputRef.current?.restoreItems(items);
+      promptInputRef.current.restoreItems(items);
     }
     // Every render until the box is there to draw into, and once per chat.
   });

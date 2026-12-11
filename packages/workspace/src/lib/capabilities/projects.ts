@@ -146,8 +146,11 @@ async function folderHere(project: ListedProject): Promise<boolean> {
   );
 }
 
+/** The word that puts a chat or a tab group under no project. */
+export const NO_PROJECT = "none";
+
 /** The project a word names, by its name whatever its case, or by its id. */
-function projectNamed<T extends { id: string; name: string }>(
+export function projectNamed<T extends { id: string; name: string }>(
   projects: readonly T[],
   word: string,
 ): T | undefined {

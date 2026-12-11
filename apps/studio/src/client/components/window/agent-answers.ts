@@ -100,9 +100,7 @@ export const WINDOW_CHANGE_ANSWERS = {
   "group.lead": FOLLOWING,
   "group.name": "nameGroup",
   "group.pinned": "pinGroup",
-  "group.project": {
-    not: "which project’s list in the sidebar the group is in, set by where the person makes or drops it; it files no chat, and a person moves a chat to a project (chats.project), never a group",
-  },
+  "group.project": "setGroupProject",
   "group.share": {
     not: "how wide each side of a split is, which is the person’s to drag",
   },

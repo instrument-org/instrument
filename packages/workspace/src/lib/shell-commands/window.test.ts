@@ -521,6 +521,7 @@ function answeringWindow() {
                 action.kind === "joinSides" ||
                 action.kind === "pinGroup" ||
                 action.kind === "nameGroup" ||
+                action.kind === "setGroupProject" ||
                 action.kind === "placeGroup"
               ? groups.has(action.group)
                 ? action.kind === "closeGroup"
@@ -1979,6 +1980,43 @@ describe("window group, move, history and restore", () => {
           "Took the name off the tab group "Launch plan" instrument://group/group:docs.
         ",
           "instrument window: name takes a name or --clear: instrument window name <group> '<name>', or instrument window name <group> --clear.
+        ",
+        ]
+      `);
+  });
+
+  it("puts a group under a project by its name, and takes it out", async () => {
+    const results = [
+      await run({}, "project", "launch", "Meeting notes"),
+      await run({}, "project", "project_launch", "group:docs"),
+      await run({}, "project", "none", "launch plan"),
+      await run({}, "project", "Nope", "group:docs"),
+      await run({}, "project", "Launch"),
+    ];
+    expect(
+      asked
+        .map(({ action }) => action)
+        .filter((action) => action.kind === "setGroupProject"),
+    ).toEqual([
+      {
+        group: "group:notes",
+        kind: "setGroupProject",
+        project: "project_launch",
+      },
+      { group: "group:docs", kind: "setGroupProject" },
+    ]);
+    expect(results.map(({ stderr, stdout }) => stdout + stderr))
+      .toMatchInlineSnapshot(`
+        [
+          "Put the tab group "Meeting notes" instrument://group/group:notes under Launch in the sidebar.
+        ",
+          "The tab group "Launch plan" instrument://group/group:docs is already under Launch.
+        ",
+          "Took the tab group "Launch plan" instrument://group/group:docs out of its project in the sidebar.
+        ",
+          "instrument window: no project named "Nope", so no group moved. \`instrument projects list\` names them.
+        ",
+          "instrument window: project needs a tab group (instrument window project <project> <group>...).
         ",
         ]
       `);

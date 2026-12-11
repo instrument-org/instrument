@@ -2268,6 +2268,7 @@ const ANSWERED_IN_MAIN = [
   "joinSides",
   "nameGroup",
   "pinGroup",
+  "setGroupProject",
 ] as const;
 
 function isAnsweredInMain(

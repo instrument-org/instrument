@@ -558,6 +558,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
       action.kind === "joinSides" ||
       action.kind === "pinGroup" ||
       action.kind === "nameGroup" ||
+      action.kind === "setGroupProject" ||
       action.kind === "placeGroup"
     ) {
       return { error: `no tab group ${action.group} is open.` };

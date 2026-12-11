@@ -45,15 +45,12 @@ import { getWorkspaceActorRef } from "../workspace-actor-ref";
 import { getWorkspaceConfig } from "../workspace-config";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { defineCapability } from "./define";
-import { projectsInUse } from "./projects";
+import { NO_PROJECT, projectsInUse } from "./projects";
 
 const NAME = CHATS_COMMAND.name;
 
 /** Organizing the person's chats is the chat's, from what a task reports. */
 const CHATS = { roleRefusal: CHATS_ARE_THE_CHATS, roles: ["chat"] } as const;
-
-/** The word that files a chat under no project. */
-const NO_PROJECT = "none";
 
 const ListedChat = ChatStateSchema.extend({
   /** The day it began, YYYY-MM-DD. */

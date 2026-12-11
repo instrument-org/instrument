@@ -141,6 +141,16 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
     kind: z.literal("nameGroup"),
     name: z.string().optional(),
   }),
+  /**
+   * Lists a tab group in a project's well in the sidebar, by the project's
+   * id, pinning the well where it is not, or at the root where none is
+   * given, as dropping its row there does. It files no chat.
+   */
+  z.object({
+    group: z.string(),
+    kind: z.literal("setGroupProject"),
+    project: z.string().optional(),
+  }),
   /** Moves a tab group to just before or after another in the sidebar, both of the window's own and in the same part of it. */
   z.object({
     anchor: z.string(),

@@ -27,6 +27,7 @@ import {
   agentTabClose,
 } from "@/electron-main/stores/workspace/agent-tab-closes";
 import {
+  changeProjectWells,
   hostedPageOwner,
   isGroupInClosedWindow,
   isGroupWaitingForWindow,
@@ -125,13 +126,17 @@ async function answerInMain(
   if (
     action.kind === "joinSides" ||
     action.kind === "pinGroup" ||
-    action.kind === "nameGroup"
+    action.kind === "nameGroup" ||
+    action.kind === "setGroupProject"
   ) {
     const change = agentGroupChange(keptGroups(), action);
     if ("error" in change) {
       return change;
     }
     askTabsInMain(change.command);
+    if (change.wells !== undefined) {
+      changeProjectWells(change.wells);
+    }
     return {};
   }
   if (action.kind === "addBookmark" || action.kind === "changeBookmarks") {

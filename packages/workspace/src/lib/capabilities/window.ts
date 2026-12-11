@@ -81,13 +81,14 @@ import {
   WINDOW_COMMAND,
   WINDOW_IS_THE_CHATS,
 } from "../../model-text/commands/window-command";
+import { PROJECTS_COMMAND } from "../../model-text/commands/projects-command";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   type CapabilityContext,
   CapabilityFailure,
   defineCapability,
 } from "./define";
-import { projectsInUse } from "./projects";
+import { NO_PROJECT, projectNamed, projectsInUse } from "./projects";
 import {
   ABOVE_REPLY_BOX,
   MOVE_TO_NEW_TAB_GROUP,
@@ -1947,6 +1948,84 @@ export const windowName = defineCapability({
     },
   },
   text: (said) => said,
+  where: CHATS,
+});
+
+const PROJECT_FORM = `${NAME} project <project> <group>...`;
+
+export const windowProject = defineCapability({
+  input: z.object({
+    project: z.string({
+      error: `project needs a project, or "${NO_PROJECT}" (${PROJECT_FORM}).`,
+    }),
+    groups: z
+      .array(z.string(), {
+        error: `project needs a tab group (${PROJECT_FORM}).`,
+      })
+      .min(1, `project needs a tab group (${PROJECT_FORM}).`),
+  }),
+  name: "window.project",
+  output: Outcomes,
+  render: renderOutcomes,
+  async run({ groups, project }, ctx) {
+    const found =
+      project === NO_PROJECT
+        ? undefined
+        : projectNamed(await projectsInUse(), project);
+    if (project !== NO_PROJECT && found === undefined) {
+      throw new Error(
+        `no project named "${project}", so no group moved. \`${PROJECTS_COMMAND.name} list\` names them.`,
+      );
+    }
+    const outcomes: Outcome[] = [];
+    for (const arg of groups) {
+      const named = groupNamed(await windowsOf(ctx), idOf(arg));
+      if ("error" in named) {
+        outcomes.push({ failed: true, said: named.error, target: arg });
+        continue;
+      }
+      const words = groupWords(named.group);
+      const where = found ? `under ${found.name}` : "under no project";
+      if (named.group.project === found?.id) {
+        outcomes.push({
+          failed: false,
+          said: `The tab group ${words} is already ${where}.`,
+          target: arg,
+        });
+        continue;
+      }
+      const answer = await ask(
+        {
+          group: named.group.group.id,
+          kind: "setGroupProject",
+          ...(found === undefined ? {} : { project: found.id }),
+        },
+        ctx,
+      );
+      const error = answer ? answer.error : NO_WINDOW;
+      outcomes.push(
+        error === undefined
+          ? {
+              failed: false,
+              said: found
+                ? `Put the tab group ${words} under ${found.name} in the sidebar.`
+                : `Took the tab group ${words} out of its project in the sidebar.`,
+              target: arg,
+            }
+          : { failed: true, said: error, target: arg },
+      );
+    }
+    return outcomes;
+  },
+  summary: `Put tab groups, by id or name, under a project in the sidebar, pinning the project there, or under "${NO_PROJECT}"; it files no chat.`,
+  surfaces: {
+    cli: {
+      help: "",
+      positional: ["project", "groups"],
+      words: ["window", "project"],
+    },
+  },
+  text: (outcomes) => outcomes.map((each) => each.said).join("\n"),
   where: CHATS,
 });
 

@@ -3054,9 +3054,15 @@ code[data-stream-frame=""] {
  * so the two never show at once. Only transform and opacity move, so the
  * compositor runs it whatever the main thread is doing, and the body has its
  * own layer only while it moves. With reduced motion the pages only fade,
- * in the same order. */
+ * in the same order. The body is a `scroll-fade-y` scroller, whose fade
+ * runs on its scroll timeline once it overflows; the slide names the
+ * document's timeline, else a page taller than the window would slide only
+ * as far as it is scrolled, which is not at all, and the leaving page would
+ * stay on screen under the one coming. */
 [data-page-motion] {
   will-change: transform, opacity;
+  animation-timeline: auto;
+  animation-range: normal;
   animation-delay: 120ms;
   animation-duration: 160ms;
   animation-fill-mode: both;

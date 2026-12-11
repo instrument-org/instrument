@@ -32,6 +32,22 @@ const AnthropicModelsResponseSchema = z.object({
   last_id: z.string().optional(),
 });
 
+/**
+ * Anthropic's published prices for a model whose rate rises with the prompt,
+ * which its model list does not carry: Claude Haiku 5.5 bills every token of
+ * a request at five times the rate once the prompt passes 100,000 tokens,
+ * cache reads included. The step is what lets a chat on an Anthropic key clear
+ * old tool results and roll over before it, as one on our gateway does.
+ * https://platform.claude.com/docs/en/about-claude/pricing#long-context-pricing
+ */
+const PRICING_WITH_A_STEP: Partial<Record<string, AIGatewayModel.Pricing>> = {
+  "claude-haiku-5.5": {
+    higherPriceFromPromptTokens: 100_000,
+    input: 0.1,
+    output: 0.5,
+  },
+};
+
 type MinimalProviderConfig = Pick<
   AIGatewayProviderConfig.Type,
   "apiKey" | "baseURL" | "type"
@@ -105,6 +121,7 @@ export function fetchAndParseAnthropicModels(
           features,
           name: model.display_name ?? generateModelName(canonicalModelId),
           params,
+          pricing: PRICING_WITH_A_STEP[canonicalModelId],
           providerId,
           providerName: config.displayName ?? metadata.name,
           releasedAt: modelReleaseDate(model.created_at),

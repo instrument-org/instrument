@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { showOverSlot } from "@/client/lib/browser-pool";
+import { setPaintHost, showOverSlot } from "@/client/lib/browser-pool";
 
 import { useBrowserSlot } from "./use-browser-slot";
 
@@ -18,11 +18,12 @@ vi.mock("@/client/rpc/client", () => ({
 
 const targetId = browserTargetOf(StoreId.newTabId());
 
-function Slot() {
+function Slot({ relayoutKey }: { relayoutKey?: string }) {
   const ref = useBrowserSlot({
     active: true,
     hasLoadError: false,
     isVisible: true,
+    relayoutKey,
     targetId,
   });
   return <div data-testid="slot" ref={ref} />;
@@ -169,4 +170,19 @@ it("lets presses through to the page only while its slot takes them", async () =
   await vi.waitFor(() => {
     expect(takesPointer()).toBe(true);
   });
+});
+
+it("keeps showing the page while its slot is placed again on every frame of a slide", () => {
+  let x = 377;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(x, 0, 855, 752),
+  );
+  const { rerender } = render(<Slot relayoutKey="group:1200" />);
+  // The row's width, as the sidebar sliding shut changes it each frame.
+  for (const width of [1210, 1230, 1260]) {
+    x += 10;
+    rerender(<Slot relayoutKey={`group:${width}`} />);
+  }
+  expect(setPaintHost).not.toHaveBeenCalled();
+  expect(lastShownX()).toBe(407);
 });

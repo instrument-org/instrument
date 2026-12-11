@@ -92,6 +92,8 @@ export function useBrowserSlot({
   // Identity for this panel's claim on the guest's visibility, so the pool can
   // reject a park from a different panel showing the same target (see pool).
   const [slotOwner] = useState(() => Symbol("browser-panel-slot"));
+  // Measures the slot again and follows it afresh, while it shows its page.
+  const placeAgainRef = useRef<() => void>(undefined);
 
   // Show the guest over the slot only while the task page is on screen; park it
   // in paint-host otherwise. A backgrounded task page stays mounted (hidden via
@@ -263,7 +265,12 @@ export function useBrowserSlot({
       attributeFilter: ["style"],
       subtree: true,
     });
+    placeAgainRef.current = () => {
+      placed = "";
+      follow();
+    };
     return () => {
+      placeAgainRef.current = undefined;
       observer.disconnect();
       styles.disconnect();
       stopFollowing();
@@ -277,12 +284,23 @@ export function useBrowserSlot({
     hasLoadError,
     layer,
     layoutWidth,
-    relayoutKey,
     slotOwner,
     targetId,
     emulatedDeviceWidth,
     emulatedDeviceHeight,
   ]);
+
+  // A move the observers cannot see places the page again over its slot
+  // and keeps the slot's claim on it: a key that changes every frame of a
+  // slide (the row's width) would otherwise park and show the page each frame.
+  const placedFor = useRef(relayoutKey);
+  useLayoutEffect(() => {
+    if (placedFor.current === relayoutKey) {
+      return;
+    }
+    placedFor.current = relayoutKey;
+    placeAgainRef.current?.();
+  }, [relayoutKey]);
 
   return slotRef;
 }

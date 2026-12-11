@@ -13,6 +13,7 @@ import { roleLayout } from "../session-layout";
 import { appCommandRefusalHere } from "../apps/command-gate";
 import { ensureVenv } from "../venv";
 import { keepOriginal } from "../chat/turn-originals";
+import { type KeptAnswer } from "../original-keeping-fs";
 import { ensurePythonEnvironmentHere } from "../skill-environments";
 import { refreshPythonBaseIfDue } from "../python-base";
 import {
@@ -397,12 +398,12 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "keep-original": {
-      let more = false;
+      let answer: KeptAnswer = { more: false };
       try {
-        more = await keepOriginal(message.original);
+        answer = await keepOriginal(message.original);
       } finally {
         instance.post({
-          more,
+          answer,
           requestId: message.requestId,
           type: "keep-original-done",
         });

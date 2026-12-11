@@ -13,6 +13,7 @@ import {
   beginTurnFileVersions,
   keepOriginal,
 } from "../lib/chat/turn-originals";
+import { keptReader } from "../lib/chat/version-records";
 import { chatFor } from "../test/helpers/chat-record";
 import { type HandOff } from "../lib/shell-commands/task-hand-off";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
@@ -513,14 +514,17 @@ describe("instrumentAgent.onFinish", () => {
     await fs.mkdir(path.dirname(plan), { recursive: true });
     await fs.writeFile(plan, "the plan");
     beginTurnFileVersions(sessionId, () =>
-      Promise.resolve({ kept: [], taken: new Set() }),
+      Promise.resolve({ kept: [], made: false, taken: new Set() }),
     );
     await keepOriginal({
       bytes: new TextEncoder().encode("the plan"),
       chatId,
       hostPath: plan,
+      isNew: false,
       sessionId,
     });
+    const made = path.join(MOCK_WORKSPACE_DIRS.root, "Documents", "made.md");
+    await keepOriginal({ chatId, hostPath: made, isNew: true, sessionId });
 
     // A stop goes from the step straight to the turn's end, past
     // `shouldContinue`.
@@ -541,7 +545,19 @@ describe("instrumentAgent.onFinish", () => {
         part.type === "data-fileVersions" ? [part.data] : [],
       );
     expect(recorded).toMatchObject([
-      { files: [{ hostPath: plan, path: "plan.md" }], kind: "original" },
+      {
+        files: [{ hostPath: plan, path: "plan.md" }],
+        kind: "original",
+        made: [made],
+      },
     ]);
+    // A later turn knows the file it made for the chat's own.
+    const read = keptReader(chatId);
+    await expect(read(made, "versions")).resolves.toMatchObject({
+      made: true,
+    });
+    await expect(read(plan, "versions")).resolves.toMatchObject({
+      made: false,
+    });
   });
 });

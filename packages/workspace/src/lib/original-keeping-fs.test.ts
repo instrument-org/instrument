@@ -23,7 +23,7 @@ async function mount() {
         hostPath,
       });
       await Promise.resolve();
-      return true;
+      return { more: true };
     },
   });
   return { delegate, fs, kept };
@@ -70,7 +70,7 @@ describe("originalKeepingFs", () => {
       hostRoot: "/home/me",
       keep: ({ hostPath }) => {
         kept.push(hostPath);
-        return Promise.resolve(false);
+        return Promise.resolve({ more: false });
       },
     });
     await fs.writeFile("/a.md", "1");

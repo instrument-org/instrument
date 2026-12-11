@@ -312,7 +312,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       remoteBash(bashOptions).exec(`echo after > ${shellPath(file)}`),
     );
 
-    const [original] = takeOriginals(bashOptions.sessionId);
+    const [original] = takeOriginals(bashOptions.sessionId).files;
     await expect(fs.readFile(original?.copy ?? "", "utf8")).resolves.toBe(
       "before\n",
     );

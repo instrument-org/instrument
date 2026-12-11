@@ -57,6 +57,7 @@ import { HANDOFF_EVALS } from "./handoff";
 import { IMAGE_BUDGET_EVALS } from "./image-budget";
 import { IMAGE_OPTIONS_EVALS } from "./image-options";
 import { FILE_VERSIONS_EVALS } from "./file-versions";
+import { OVERWRITE_NOTICE_EVALS } from "./overwrite-notice";
 import { IMAGE_REGION_EVALS } from "./image-region";
 import { IMAGE_TOOL_CHOICE_EVALS } from "./image-tool-choice";
 import { INTERRUPTION_EVALS } from "./interruptions";
@@ -177,6 +178,7 @@ export const EVALS = [
   ...IMAGE_BUDGET_EVALS,
   ...IMAGE_OPTIONS_EVALS,
   ...FILE_VERSIONS_EVALS,
+  ...OVERWRITE_NOTICE_EVALS,
   ...IMAGE_REGION_EVALS,
   ...IMAGE_TOOL_CHOICE_EVALS,
   ...INTERRUPTION_EVALS,

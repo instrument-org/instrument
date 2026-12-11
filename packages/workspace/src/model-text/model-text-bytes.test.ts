@@ -20,6 +20,7 @@ import * as contextBudgetNotice from "./request/context-budget-notice";
 import * as dateChange from "./notes/date-change-model-text";
 import * as diskSpace from "./notes/disk-space-model-text";
 import * as unshownRefusals from "./notes/unshown-refusals-model-text";
+import * as changedFile from "./notes/changed-file-model-text";
 import * as environmentModelText from "./context/environment-model-text";
 import * as folderChanges from "./notes/folder-changes-model-text";
 import * as fromChat from "./notes/from-chat-model-text";
@@ -716,6 +717,10 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         ],
         undone: { at: "2026-11-10T10:00:00Z", skipped: 1 },
       }),
+      changedFile: changedFile.changedFileNote(
+        "/Users/mac-user/Documents/Trips/checklist.md",
+        "/Users/mac-user/.instrument/work/home/chat/Versions/checklist.md/v1.md",
+      ),
       workspaceInstructionsEmpty:
         workspaceInstructions.workspaceInstructionsModelNote({
           file: "/Users/mac-user/Instrument/AGENTS.md",

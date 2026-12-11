@@ -21,6 +21,7 @@ import { type CommandRun } from "../shell-commands/command-runs";
 import { type ProxyRoute } from "../system-proxy";
 import { type VenvError } from "../venv";
 import { type Original } from "../chat/turn-originals";
+import { type KeptAnswer } from "../original-keeping-fs";
 import { SubprocessTreeTerminationError } from "../subprocess-tree";
 
 /**
@@ -178,8 +179,8 @@ export type ToWorker =
       result: { error: VenvError } | { venv: AbsolutePath };
       type: "python-environment-result";
     }
-  /** Whether the turn takes more originals. */
-  | { more: boolean; requestId: number; type: "keep-original-done" }
+  /** Whether the turn takes more originals, and the note for the agent the write earned. */
+  | { answer: KeptAnswer; requestId: number; type: "keep-original-done" }
   | { seq: number; type: "chunk-ack" };
 
 /**

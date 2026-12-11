@@ -5,15 +5,22 @@ import { type IFileSystem } from "just-bash";
 import { MOST_COPIED_BYTES } from "./file-versions";
 
 /**
+ * What keeping an original came to: whether to hand over more, so a turn
+ * that takes no more stops the reads, and the note for the agent when the
+ * write changed a file the chat had not written before.
+ */
+export type KeptAnswer = { more: boolean; note?: string };
+
+/**
  * What a file holds before a write first replaces it: its bytes, absent for
- * a path that is not a file yet, a link, or a file too big to copy.
- * Resolves to whether to hand over more, so a turn that takes no more stops
- * the reads.
+ * a path that is not a file yet, a link, or a file too big to copy, and
+ * whether nothing was at the path (`isNew`).
  */
 export type KeepOriginal = (before: {
   bytes?: Uint8Array;
   hostPath: string;
-}) => Promise<boolean>;
+  isNew: boolean;
+}) => Promise<KeptAnswer>;
 
 /**
  * A writable mount's filesystem that hands `keep` what a file holds before
@@ -51,7 +58,12 @@ export function originalKeepingFs({
         stat?.isFile === true && stat.size <= MOST_COPIED_BYTES
           ? await delegate.readFileBuffer(mountPath)
           : undefined;
-      wanted = await keep({ ...(bytes && { bytes }), hostPath });
+      const answer = await keep({
+        ...(bytes && { bytes }),
+        hostPath,
+        isNew: stat === undefined,
+      });
+      wanted = answer.more;
     } catch {
       // The write goes ahead without a copy.
     }

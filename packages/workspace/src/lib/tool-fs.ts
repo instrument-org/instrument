@@ -67,6 +67,11 @@ export interface ToolFs {
    */
   hostPath: (resolved: string) => Promise<string>;
   /**
+   * The notes the writes so far earned, one for each file they changed that
+   * the chat had not written before (`keepOriginal`).
+   */
+  changedNotes: () => readonly string[];
+  /**
    * The tool's error for an operation that failed: the rules' note where
    * they refused the path, once the card they ask with is up, or else what
    * the error means.
@@ -104,8 +109,17 @@ export async function toolFs(
     projectFolders?: ReadonlyMap<string, string>;
   } = {},
 ): Promise<ToolFs> {
+  const changedNotes: string[] = [];
   const { fs, listings, refusals } = await shellFs(layout, {
-    ...(keep && { keep }),
+    ...(keep && {
+      keep: async (before: Parameters<KeepOriginal>[0]) => {
+        const answer = await keep(before);
+        if (answer.note !== undefined) {
+          changedNotes.push(answer.note);
+        }
+        return answer;
+      },
+    }),
     ...(projectFolders && { projectFolders }),
   });
   const cwd = layout.chat.shellRoot;
@@ -119,6 +133,7 @@ export async function toolFs(
   };
 
   return {
+    changedNotes: () => changedNotes,
     existing: async (resolved) => {
       if (await fs.exists(resolved)) {
         return resolved;

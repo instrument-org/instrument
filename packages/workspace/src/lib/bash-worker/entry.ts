@@ -19,6 +19,7 @@ import { createLocalBashEnv } from "../create-bash-env";
 import { setAppCommandGate } from "../apps/command-gate";
 import { setVenvCreator, type VenvError } from "../venv";
 import { setOriginalForwarder } from "../chat/turn-originals";
+import { type KeptAnswer } from "../original-keeping-fs";
 import { setPythonEnvironmentBuilder } from "../skill-environments";
 import { setPythonBaseRefresher } from "../python-base";
 import { handChat } from "../record-folders";
@@ -90,7 +91,7 @@ const appCommandRequests = new Map<
 >();
 let nextAppCommandRequestId = 0;
 /** Writes waiting on main to keep what they replace, by request. */
-const keepRequests = new Map<number, (more: boolean) => void>();
+const keepRequests = new Map<number, (answer: KeptAnswer) => void>();
 let nextKeepRequestId = 0;
 
 /** The exec the calling code belongs to, for reports that name one. */
@@ -227,7 +228,7 @@ port.on("message", (message: ToWorker) => {
       return;
     }
     case "keep-original-done": {
-      keepRequests.get(message.requestId)?.(message.more);
+      keepRequests.get(message.requestId)?.(message.answer);
       keepRequests.delete(message.requestId);
       return;
     }

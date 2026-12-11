@@ -1171,6 +1171,12 @@ export namespace SessionMessageDataPart {
      */
     kind: z.enum(["before-restore", "original", "restored"]).optional(),
     /**
+     * On an `original` record, the files outside the work folder a write
+     * of the turn made where nothing was, so a later write to one is known
+     * for a change to the chat's own file (`keepOriginal`).
+     */
+    made: z.array(AbsolutePathSchema).optional(),
+    /**
      * The message the person last wrote in the chat's own session when the
      * turn kept these, which every turn it led to shares, a task's and a
      * wake's included: a reply's version of a file is one per round, a

@@ -1486,6 +1486,7 @@ Its work folder: /shell/home/.instrument/work/Instrument/2026-11-08-help-desk-pr
 Its records: /shell/work/.instrument/chats/2026-11-08-help-desk-pricing-7k3q/
 
 Read from them when you need a file it made. Put new work in this chat's own folders.",
+  "changedFile": "Note: this changed /Users/mac-user/Documents/Trips/checklist.md, which this chat had not written before. Its earlier contents are kept at /Users/mac-user/.instrument/work/home/chat/Versions/checklist.md/v1.md.",
   "contextBudgetExhausted": "<context-budget>
 This task has used all 100,000 tokens of context available to it.
 

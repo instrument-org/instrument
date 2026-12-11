@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
-import { AbsolutePathSchema } from "../../schemas/paths";
+import { type AbsolutePath, AbsolutePathSchema } from "../../schemas/paths";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
@@ -50,7 +50,7 @@ export async function keepTurnFileVersions({
   const start = messages.findLastIndex((message) => message.role === "user");
   const turn = messages.slice(start + 1);
   const reply = turn.findLast((message) => message.role === "assistant");
-  const originals = takeOriginals(sessionId);
+  const { files: originals, made } = takeOriginals(sessionId);
   if (
     reply === undefined ||
     reply.parts.some(
@@ -69,13 +69,14 @@ export async function keepTurnFileVersions({
       chatId,
       files,
       kind,
+      made: kind === "original" ? made : [],
       messageId: reply.id,
       round,
       sessionId,
     });
   // What the turn's tools kept before first changing a file goes first, so
   // the reply's own record of the file stays its newest.
-  if (originals.length > 0) {
+  if (originals.length > 0 || made.length > 0) {
     await record(originals, "original");
   }
   const files = await keepNamedFiles({ chatId, messages, round, sessionId });
@@ -99,11 +100,13 @@ export async function keepTurnFileVersions({
  */
 export async function recordTurnOriginals({
   chatId,
+  made,
   messageId,
   originals,
   sessionId,
 }: {
   chatId: ChatId;
+  made: AbsolutePath[];
   messageId: StoreId.Message;
   originals: Entry[];
   sessionId: StoreId.Session;
@@ -112,6 +115,7 @@ export async function recordTurnOriginals({
     chatId,
     files: originals,
     kind: "original",
+    made,
     messageId,
     round: await roundOf(chatId),
     sessionId,
@@ -144,6 +148,7 @@ async function recordFileVersions({
   chatId,
   files,
   kind,
+  made,
   messageId,
   round,
   sessionId,
@@ -151,6 +156,7 @@ async function recordFileVersions({
   chatId: ChatId;
   files: Entry[];
   kind: SessionMessageDataPart.FileVersionsDataPart["kind"];
+  made: AbsolutePath[];
   messageId: StoreId.Message;
   round: StoreId.Message | undefined;
   sessionId: StoreId.Session;
@@ -161,6 +167,7 @@ async function recordFileVersions({
         device: thisDevice(),
         files,
         ...(kind && { kind }),
+        ...(made.length > 0 && { made }),
         ...(round && { round }),
       },
       metadata: {

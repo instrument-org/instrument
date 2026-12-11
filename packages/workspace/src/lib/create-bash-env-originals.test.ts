@@ -12,6 +12,7 @@ import {
 } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
+import { changedFileNote } from "../model-text/notes/changed-file-model-text";
 import { beginTurnFileVersions, takeOriginals } from "./chat/turn-originals";
 import { keptReader } from "./chat/version-records";
 import { createBashEnv } from "./create-bash-env";
@@ -44,16 +45,15 @@ async function run(command: string) {
     },
     sessionId,
   });
-  const result = await withTurnContext(turn, () =>
+  return withTurnContext(turn, () =>
     bash.exec(command, { signal: AbortSignal.timeout(30_000) }),
   );
-  expect(result.stderr).toBe("");
 }
 
 /** Each original the turn kept, by its file's name, with what its copy holds. */
 async function kept() {
   return Promise.all(
-    takeOriginals(sessionId).map(async ({ copy, path: name }) => [
+    takeOriginals(sessionId).files.map(async ({ copy, path: name }) => [
       name,
       await fs.readFile(copy ?? "", "utf8"),
     ]),
@@ -86,13 +86,29 @@ afterAll(async () => {
 });
 
 describe("originals the shell's commands keep", () => {
-  it("keeps what sed -i and >> replace, once per file", async () => {
+  it("keeps what sed -i and >> replace, once per file, and says so once", async () => {
     beginTurnFileVersions(sessionId, keptReader(chatId));
-    await run(`sed -i 's/first/second/' ${notes} && echo third >> ${notes}`);
-    await expect(kept()).resolves.toEqual([["notes.md", "first\n"]]);
+    const { stderr } = await run(
+      `sed -i 's/first/second/' ${notes} && echo third >> ${notes}`,
+    );
+    const { files } = takeOriginals(sessionId);
+    expect(files.map((file) => file.path)).toEqual(["notes.md"]);
+    const copy = files[0]?.copy ?? "";
+    await expect(fs.readFile(copy, "utf8")).resolves.toBe("first\n");
+    expect(stderr).toBe(`${changedFileNote(notes, shellPath(copy))}\n`);
     await expect(
       fs.readFile(path.join(docs, "notes.md"), "utf8"),
     ).resolves.toBe("second\nthird\n");
+  });
+
+  it("says nothing of a file the chat recorded making", async () => {
+    beginTurnFileVersions(sessionId, async (file, folder) => ({
+      ...(await keptReader(chatId)(file, folder)),
+      made: true,
+    }));
+    const { stderr } = await run(`echo over > ${notes}`);
+    expect(takeOriginals(sessionId).files).toHaveLength(1);
+    expect(stderr).toBe("");
   });
 
   it("keeps nothing for a file the turn made, or one in the work folder", async () => {
@@ -100,10 +116,14 @@ describe("originals the shell's commands keep", () => {
     await fs.mkdir(workDir(chatId), { recursive: true });
     await fs.writeFile(path.join(workDir(chatId), "draft.md"), "draft\n");
     const fresh = shellPath(path.join(docs, "new.md"));
-    await run(`echo new > ${fresh} && echo over > draft.md`);
+    const made = await run(`echo new > ${fresh} && echo over > draft.md`);
     // A later command of the same turn, so its shell has never seen the file.
-    await run(`echo more >> ${fresh}`);
-    await expect(kept()).resolves.toEqual([]);
+    const added = await run(`echo more >> ${fresh}`);
+    expect([made.stderr, added.stderr]).toEqual(["", ""]);
+    expect(takeOriginals(sessionId)).toEqual({
+      files: [],
+      made: [path.join(docs, "new.md")],
+    });
   });
 
   it("stops at a turn's most originals", async () => {
@@ -119,7 +139,7 @@ describe("originals the shell's commands keep", () => {
     );
     beginTurnFileVersions(sessionId, keptReader(chatId));
     await run(`for f in ${shellPath(many)}/*.md; do echo over > "$f"; done`);
-    expect(takeOriginals(sessionId)).toHaveLength(100);
+    expect(takeOriginals(sessionId).files).toHaveLength(100);
   });
 
   it("keeps nothing outside a turn", async () => {

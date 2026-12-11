@@ -10,6 +10,7 @@ import { type KeptVersion } from "../file-versions";
 import { sessionOfChat } from "../record-folders";
 import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
 import { thisDevice } from "./asks";
+import { type ReadKept } from "./turn-originals";
 
 type Entry = SessionMessageDataPart.FileVersionsDataPart["files"][number];
 
@@ -72,6 +73,16 @@ function numberInOrder<
  * The versions of messages an edit took out count too: they were the file's.
  */
 export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
+  return (await fileRecords(chatId)).versions;
+}
+
+/**
+ * The chat's version records (`versionRecords`), and the files its turns
+ * recorded making where nothing was (`made`), each where it is now.
+ */
+async function fileRecords(
+  chatId: ChatId,
+): Promise<{ made: ReadonlySet<string>; versions: VersionRecord[] }> {
   const sessions = await chatSessions(chatId);
   const own = sessionOfChat(chatId);
   const ids =
@@ -82,6 +93,7 @@ export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
         : [own];
   const seen = new Set<string>();
   const records: Omit<VersionRecord, "file" | "label" | "number">[] = [];
+  const made: string[] = [];
   const numbers: (number | undefined)[] = [];
   const labels = new Map<StoreId.Message, string>();
   for (const sessionId of ids) {
@@ -104,6 +116,7 @@ export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
           continue;
         }
         seen.add(part.metadata.id);
+        made.push(...(part.data.made ?? []));
         // What an earlier build wrote is labeled by the ask its own
         // session's turn opened with.
         if (part.data.round === undefined && opener !== undefined) {
@@ -127,9 +140,11 @@ export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
   }
   const now = await resolveWorkspaceFilePaths({
     chatId,
-    filePaths: [...new Set(records.map((record) => record.hostPath))],
+    filePaths: [
+      ...new Set([...records.map((record) => record.hostPath), ...made]),
+    ],
   });
-  return numberInOrder(
+  const versions = numberInOrder(
     records
       .map((record, index) => ({
         ...record,
@@ -139,6 +154,10 @@ export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
       }))
       .toSorted((a, b) => a.at.getTime() - b.at.getTime()),
   );
+  return {
+    made: new Set(made.map((file) => now.get(file) ?? file)),
+    versions,
+  };
 }
 
 /**
@@ -177,13 +196,16 @@ export function keptOf(
 }
 
 /**
- * `keptOf` over the chat's records, read once on first use: what a turn
- * reads to keep originals, all from the records as the turn began.
+ * `keptOf` over the chat's records, read once on first use, with whether
+ * the chat recorded making the file: what a turn reads to keep originals,
+ * all from the records as the turn began.
  */
-export function keptReader(chatId: ChatId) {
-  let records: Promise<VersionRecord[]> | undefined;
-  return async (file: string, folder: string) =>
-    keptOf(await (records ??= versionRecords(chatId)), file, folder);
+export function keptReader(chatId: ChatId): ReadKept {
+  let records: ReturnType<typeof fileRecords> | undefined;
+  return async (file, folder) => {
+    const { made, versions } = await (records ??= fileRecords(chatId));
+    return { ...keptOf(versions, file, folder), made: made.has(file) };
+  };
 }
 
 /**

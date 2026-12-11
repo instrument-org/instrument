@@ -989,12 +989,20 @@ export async function createLocalBashEnv({
   // What the shell mounts, held to the chat's rules. rg, du, agent-browser
   // and the output a promoted command streams all take it from here.
   const layout = roleLayout({ chatId, folders, role, rules });
+  // What one exec changed of a file the chat had not written before is told
+  // to the agent after its output, as the refusals it heard are.
+  const changedNotes = new Set<string>();
   // Refusals heard during one exec are told to the agent after its output.
   const { fs, homeWalkBudget, listings, refusals } = await shellFs(layout, {
     // A session's writes keep what they replace for its turn's Undo; on the
     // shell's own thread, `keepOriginal` hands them to the main one.
-    keep: (before: Parameters<KeepOriginal>[0]) =>
-      keepOriginal({ ...before, chatId, sessionId }),
+    keep: async (before: Parameters<KeepOriginal>[0]) => {
+      const answer = await keepOriginal({ ...before, chatId, sessionId });
+      if (answer.note !== undefined) {
+        changedNotes.add(answer.note);
+      }
+      return answer;
+    },
     projectFolders: projects.folders,
   });
 
@@ -1214,6 +1222,7 @@ export async function createLocalBashEnv({
   const exec = bash.exec.bind(bash);
   bash.exec = async (...execArgs) => {
     refusals.clear();
+    changedNotes.clear();
     // What the person's skills, apps, projects and memories are before the
     // call, so what a program it runs changes there is seen: a program writes
     // to the disk directly, where the shell's own commands are recorded as
@@ -1286,10 +1295,10 @@ export async function createLocalBashEnv({
         refusals.add(await reportBlocks(blocks, layout.rules.asker, shellPath));
       }
     }
-    if (refusals.size === 0) {
+    if (refusals.size === 0 && changedNotes.size === 0) {
       return result;
     }
-    const notes = [...refusals].join("\n");
+    const notes = [...refusals, ...changedNotes].join("\n");
     const stderr =
       result.stderr === "" || result.stderr.endsWith("\n")
         ? result.stderr

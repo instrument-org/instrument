@@ -23,6 +23,7 @@ import {
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
 import { runTool } from "../test/helpers/run-tool";
+import { changedFileNote } from "../model-text/notes/changed-file-model-text";
 import { WriteFile } from "./write-file";
 
 const model = createMockAIGatewayModel();
@@ -128,10 +129,40 @@ describe("WriteFile", () => {
       sessionId,
     });
 
-    const [original] = takeOriginals(sessionId);
+    const [original] = takeOriginals(sessionId).files;
     await expect(fs.readFile(original?.copy ?? "", "utf8")).resolves.toBe(
       "first",
     );
+  });
+
+  it("says where it kept a file the chat had not written before", async () => {
+    mockFs({
+      "/ext/Docs": { "notes.md": "first" },
+      [MOCK_WORKSPACE_DIRS.chats]: { [chatId]: {} },
+      [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} },
+    });
+    await grantFolder({ chatId, path: "/ext/Docs", source: "attached" });
+    const sessionId = StoreId.newSessionId();
+    beginTurnFileVersions(sessionId, keptReader(chatId));
+
+    const written = async () =>
+      (
+        await runTool(WriteFile, {
+          ...makeExecuteArgs({
+            content: "second",
+            filePath: "/ext/Docs/notes.md",
+          }),
+          sessionId,
+        })
+      )._unsafeUnwrap();
+    const first = await written();
+    const again = await written();
+
+    const [original] = takeOriginals(sessionId).files;
+    expect(first.changedNote).toBe(
+      changedFileNote("/ext/Docs/notes.md", original?.copy ?? ""),
+    );
+    expect(again.changedNote).toBeUndefined();
   });
 
   it("attributes a workspace skill write to the executing session", async () => {

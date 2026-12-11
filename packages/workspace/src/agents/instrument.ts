@@ -153,13 +153,14 @@ export const instrumentAgent = setupAgent({
     const changes = await consumeSetupChanges({ id: chatId, sessionId });
     // What a stopped, failed or step-limited turn kept before changing a
     // file, which it never reached `shouldContinue` to record.
-    const originals = takeOriginals(sessionId);
+    const { files: originals, made } = takeOriginals(sessionId);
     if (
       changes.length === 0 &&
       chatChanges.length === 0 &&
       settingChanges.length === 0 &&
       bookmarkChanges.length === 0 &&
-      originals.length === 0
+      originals.length === 0 &&
+      made.length === 0
     ) {
       return;
     }
@@ -180,9 +181,10 @@ export const instrumentAgent = setupAgent({
         return err(new TypedError.NotFound("No assistant message found"));
       }
 
-      if (originals.length > 0) {
+      if (originals.length > 0 || made.length > 0) {
         await recordTurnOriginals({
           chatId,
+          made,
           messageId: lastAssistantMessage.id,
           originals,
           sessionId,

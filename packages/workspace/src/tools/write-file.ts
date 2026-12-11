@@ -51,7 +51,9 @@ const writeFileCapability = defineCapability({
           await files.fs.writeFile(target, input.content);
           const stats = await files.fs.stat(target);
 
+          const [changedNote] = files.changedNotes();
           return ok({
+            ...(changedNote !== undefined && { changedNote }),
             content: input.content,
             filePath: files.shown(target),
             isNewFile,
@@ -70,11 +72,16 @@ const writeFileCapability = defineCapability({
 
         return {
           type: "text",
-          value: `${baseContent} ${output.filePath}`,
+          value:
+            output.changedNote === undefined
+              ? `${baseContent} ${output.filePath}`
+              : `${baseContent} ${output.filePath}\n${output.changedNote}`,
         };
       },
       name: "write_file",
       output: z.object({
+        /** The note for a file the chat had not written before (`keepOriginal`). */
+        changedNote: z.string().optional(),
         content: z.string(),
         // Relative to the chat's folder, or the absolute path in a writable folder.
         filePath: z.string(),

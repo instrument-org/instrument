@@ -160,11 +160,77 @@ export interface ReusedTab {
   url: string;
 }
 
+/** A tab of the chat's group as reuse weighs it, with the page it draws. */
+interface GroupTab {
+  candidate: ReuseCandidate;
+  targetId: BrowserTargetId;
+}
+
+/**
+ * The chat's group's page tabs as reuse weighs them, read from the window
+ * and what agents did in each, the person's own tabs included. Undefined
+ * with no window to ask.
+ */
+async function groupTabs(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<GroupTab[] | undefined> {
+  const window = await chatTabs(chatId);
+  if (window === undefined) {
+    return undefined;
+  }
+  const { browser } = getWorkspaceConfig();
+  const titles = await liveTabTitles(browser);
+  return window.pages.map((listed) => {
+    const { id } = listed;
+    const page = tabPage(browser, listed.targetId, { listed, titles });
+    const at = page.url ?? listed.url;
+    const asked = askedFor.get(id);
+    if (asked !== undefined) {
+      learnGoogleAccount(asked, at);
+    }
+    const lastAct = actsIn(id)[0]?.at;
+    return {
+      candidate: {
+        id,
+        isBusy:
+          workingIn(id).some((act) => act.sessionId !== sessionId) ||
+          browser.isGuestBusy(listed.targetId),
+        isWorkedIn: window.workedIn === id,
+        lastUsedAt: Math.max(
+          lastAct ?? 0,
+          lastBrowserAgentActivity(listed.targetId) ?? 0,
+        ),
+        title: page.title ?? listed.title,
+        url: at,
+      } satisfies ReuseCandidate,
+      targetId: listed.targetId,
+    };
+  });
+}
+
+/** The tab `pickTabToReuse` takes among `tabs` for `url`, as a `ReusedTab`. */
+function reusedAmong(url: string, tabs: GroupTab[]): ReusedTab | undefined {
+  const picked = pickTabToReuse(
+    url,
+    tabs.map(({ candidate }) => candidate),
+  );
+  const targetId = tabs.find(({ candidate }) => candidate === picked)?.targetId;
+  return picked === undefined || targetId === undefined
+    ? undefined
+    : {
+        id: picked.id,
+        site: siteWords(url),
+        targetId,
+        title: picked.title,
+        url: picked.url,
+      };
+}
+
 /**
  * The tab of the chat's group a session going to `url` should go to it in,
- * in place of opening one (`pickTabToReuse`), read from the window and what
- * agents did in each of the group's tabs, the person's own included. Undefined
- * with no window to ask.
+ * in place of opening one (`pickTabToReuse`). Undefined with no window to
+ * ask.
  */
 export async function tabToReuse({
   chatId,
@@ -178,56 +244,60 @@ export async function tabToReuse({
   if (siteAccountKey(url) === undefined) {
     return undefined;
   }
-  const window = await chatTabs(chatId);
-  if (window === undefined) {
+  const tabs = await groupTabs(chatId, sessionId);
+  return tabs === undefined ? undefined : reusedAmong(url, tabs);
+}
+
+/**
+ * Where an `open <url>` in the group's tab `from` goes when the address is
+ * on another site or account than the tab is, so each tab stays on its own:
+ * the group's tab on that site and account where one is free
+ * (`pickTabToReuse`), else a tab of its own where only the account differs.
+ * `from` is the site and account the tab stays on, in words. Undefined
+ * where the open stays in `from`: the same site and account, another site
+ * with no tab on it, a tab not in the chat's group, an address that is not
+ * a web page's, or no window to ask.
+ */
+export async function placeForOpen({
+  chatId,
+  from,
+  sessionId,
+  url,
+}: {
+  chatId: ChatId;
+  /** The tab the session's commands act on, by the id agents name it by. */
+  from: string;
+  sessionId: StoreId.Session;
+  url: string;
+}): Promise<
+  | { from: string; reuse: ReusedTab }
+  | { from: string; newTab: true; site: string }
+  | undefined
+> {
+  const key = siteAccountKey(url);
+  if (key === undefined) {
     return undefined;
   }
-  const { browser } = getWorkspaceConfig();
-  const titles = await liveTabTitles(browser);
-  const candidates = window.pages.flatMap((listed) => {
-    const { id } = listed;
-    const page = tabPage(browser, listed.targetId, { listed, titles });
-    const at = page.url ?? listed.url;
-    const asked = askedFor.get(id);
-    if (asked !== undefined) {
-      learnGoogleAccount(asked, at);
-    }
-    const lastAct = actsIn(id)[0]?.at;
-    return [
-      {
-        candidate: {
-          id,
-          isBusy:
-            workingIn(id).some((act) => act.sessionId !== sessionId) ||
-            browser.isGuestBusy(listed.targetId),
-          isWorkedIn: window.workedIn === id,
-          lastUsedAt: Math.max(
-            lastAct ?? 0,
-            lastBrowserAgentActivity(listed.targetId) ?? 0,
-          ),
-          title: page.title ?? listed.title,
-          url: at,
-        } satisfies ReuseCandidate,
-        targetId: listed.targetId,
-      },
-    ];
-  });
-  const picked = pickTabToReuse(
+  const tabs = await groupTabs(chatId, sessionId);
+  const current = tabs?.find(({ candidate }) => candidate.id === from);
+  if (tabs === undefined || current === undefined) {
+    return undefined;
+  }
+  const currentKey = siteAccountKey(current.candidate.url);
+  if (currentKey === undefined || currentKey === key) {
+    return undefined;
+  }
+  const stays = siteWords(current.candidate.url);
+  const reuse = reusedAmong(
     url,
-    candidates.map(({ candidate }) => candidate),
+    tabs.filter(({ candidate }) => candidate.id !== from),
   );
-  const targetId = candidates.find(
-    ({ candidate }) => candidate === picked,
-  )?.targetId;
-  return picked === undefined || targetId === undefined
-    ? undefined
-    : {
-        id: picked.id,
-        site: siteWords(url),
-        targetId,
-        title: picked.title,
-        url: picked.url,
-      };
+  if (reuse !== undefined) {
+    return { from: stays, reuse };
+  }
+  return parseWebUrl(current.candidate.url)?.origin === parseWebUrl(url)?.origin
+    ? { from: stays, newTab: true, site: siteWords(url) }
+    : undefined;
 }
 
 /** What the tab showed before reuse took it, for the line that says so: its title, else its address. */

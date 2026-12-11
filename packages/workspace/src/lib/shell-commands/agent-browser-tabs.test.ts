@@ -45,6 +45,8 @@ let rootDir: string;
 let live: Set<BrowserTargetId>;
 /** The tab each page draws, by the page's id, where the tab's own id is another: a tab on an HTML file. */
 let drawnFor: Map<BrowserTargetId, string>;
+/** The address each page is at, by the page's id, where it is not https://example.com/. */
+let urlOf: Map<BrowserTargetId, string>;
 let asks: { group?: ChatId; show: boolean }[];
 let stopAnswering: () => void;
 
@@ -67,7 +69,7 @@ function answeringWindow() {
           id: drawnFor.get(id) ?? id,
           targetId: id,
           title: "Example",
-          url: "https://example.com/",
+          url: urlOf.get(id) ?? "https://example.com/",
         })),
       });
       return;
@@ -141,6 +143,7 @@ beforeEach(async () => {
   TASK_SESSION = await chatTaskFor(CHAT_ID, { title: "Read the page" });
   live = new Set();
   drawnFor = new Map();
+  urlOf = new Map();
   asks = [];
   browserOfLiveTargets();
   stopAnswering = answeringWindow();
@@ -600,6 +603,96 @@ describe("tab new on a site the group has a tab on", () => {
     ]);
 
     expect(ran[0]).toBe("tab new https://example.com/b");
+  });
+});
+
+describe("open in a tab on another Google account than the address", () => {
+  const WORK = "https://mail.google.com/mail/u/0/#inbox";
+  const PERSONAL = "https://mail.google.com/mail/u/2/#inbox";
+
+  /** Runs `args` for the task, agent-browser on the group's work Gmail tab with a personal one beside it: what it ran and printed. */
+  async function openIn(args: string[]) {
+    const tabs = [WORK, PERSONAL].map((url) => {
+      const tabId = StoreId.newTabId();
+      const page = browserTargetOf(tabId);
+      live.add(page);
+      urlOf.set(page, url);
+      return tabId;
+    });
+    const [work = "", personal = ""] = tabs;
+    // The bridge notes the tab of each command, which `open` is asked in.
+    noteTabCommand(
+      { tabId: work, targetId: browserTargetOf(work) },
+      { chatId: CHAT_ID, sessionId: TASK_SESSION },
+    );
+    await answerAgentBrowser((given) =>
+      given.includes("list")
+        ? {
+            exitCode: 0,
+            stderr: "",
+            stdout: JSON.stringify({
+              data: {
+                tabs: tabs.map((targetId, index) => ({
+                  active: index === 0,
+                  tabId: `t${index + 1}`,
+                  targetId,
+                })),
+              },
+              success: true,
+            }),
+          }
+        : { exitCode: 0, stderr: "", stdout: "✓ Gmail\n" },
+    );
+    const result = await createAgentBrowserCommand({
+      chatId: CHAT_ID,
+      layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
+      sessionId: TASK_SESSION,
+    }).execute(args, ctx);
+    const ran = (await agentBrowserRuns()).map(({ args: given }) =>
+      given.slice(given.indexOf(TASK_SESSION) + 1).join(" "),
+    );
+    return {
+      ran,
+      stdout: result.stdout
+        .replaceAll(work, "<work>")
+        .replaceAll(personal, "<personal>"),
+    };
+  }
+
+  it("goes to the group's tab on the address's account, and says so", async () => {
+    const search = "https://mail.google.com/mail/u/2/#search/ana";
+    const { ran, stdout } = await openIn(["open", search]);
+
+    expect(ran.filter((line) => !line.startsWith("tab list"))).toEqual([
+      "tab t2",
+      `open ${search}`,
+    ]);
+    expect(stdout).toMatchInlineSnapshot(`
+      "✓ Gmail
+      Went to https://mail.google.com/mail/u/2/#search/ana in tab <personal>, the group's mail.google.com, account 2 tab, so tab <work> stays on mail.google.com, account 0. Commands act on tab <personal> from here; \`open --here <url>\` opens an address in the tab commands act on, without moving.
+      "
+    `);
+  });
+
+  it("opens a tab of its own for an account the group has no tab on", async () => {
+    const { ran } = await openIn([
+      "open",
+      "https://mail.google.com/mail/u/1/#inbox",
+    ]);
+
+    expect(ran).toContain("tab new https://mail.google.com/mail/u/1/#inbox");
+  });
+
+  it.each([
+    { args: ["open", "https://mail.google.com/mail/u/0/#search/ana"] },
+    { args: ["open", "https://example.com/"] },
+    { args: ["open", "--here", "https://mail.google.com/mail/u/2/#inbox"] },
+  ])("stays in its tab for $args", async ({ args }) => {
+    const { ran } = await openIn(args);
+
+    expect(ran.filter((line) => !line.startsWith("tab list"))).toEqual([
+      `open ${args.at(-1)}`,
+    ]);
   });
 });
 

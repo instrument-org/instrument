@@ -123,6 +123,8 @@ import {
   jsonWithTabIds,
   newTabLine,
   onlyTabToClose,
+  movedOpenLine,
+  openOf,
   reusedTabLine,
   tabNewOf,
   opensNewTab,
@@ -139,7 +141,12 @@ import { recordProgramStart } from "./command-runs";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 import { openOwnWorkFileToWrite, readOwnWorkFile, workDir } from "../work-dir";
 import { pageDownloadsNote } from "../chat/page-downloads";
-import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
+import {
+  noteTabAskedFor,
+  placeForOpen,
+  shownBefore,
+  tabToReuse,
+} from "../chat/tab-reuse";
 import { pageRefusedPickersNote } from "../chat/page-pickers";
 import { shellPath } from "../shell-path";
 
@@ -1154,7 +1161,9 @@ export function createAgentBrowserCommand({
   return defineCommand(AGENT_BROWSER_COMMAND.name, async (givenArgs, ctx) => {
     // `tab new --new` is the wrapper's, which agent-browser does not know.
     const tabNew = tabNewOf(givenArgs);
-    const args = tabNew?.args ?? givenArgs;
+    // So is `open --here`.
+    const openAt = openOf(givenArgs);
+    const args = tabNew?.args ?? openAt?.args ?? givenArgs;
     const workspaceConfig = getWorkspaceConfig();
     const serverPort = getWorkspaceServerPort();
 
@@ -1401,35 +1410,40 @@ export function createAgentBrowserCommand({
             },
           );
     let wentTo: string | undefined;
-    if (reused !== undefined && reuseUrl !== undefined) {
-      const listTabs = () =>
-        runAgentBrowser({
-          ...spawnOptions,
-          args: [...connectionArgs, "tab", "list", "--json"],
-          cancelSignal: ctx.signal,
-          input: undefined,
-        });
+    const listTabs = () =>
+      runAgentBrowser({
+        ...spawnOptions,
+        args: [...connectionArgs, "tab", "list", "--json"],
+        cancelSignal: ctx.signal,
+        input: undefined,
+      });
+    // Makes the group's tab `tabId` the one commands act on, announcing it
+    // first where this session's agent-browser has not seen it yet.
+    const switchTo = async (tabId: string): Promise<boolean> => {
       let listed = await listTabs();
       if (
         listed.exitCode === 0 &&
-        !listsTab(listed.stdout, reused.id) &&
-        (await announceChatTab({ chatId, sessionId }, reused.id))
+        !listsTab(listed.stdout, tabId) &&
+        (await announceChatTab({ chatId, sessionId }, tabId))
       ) {
         listed = await listTabs();
       }
-      const switched =
-        listed.exitCode === 0 && listsTab(listed.stdout, reused.id)
-          ? await runAgentBrowser({
-              ...spawnOptions,
-              args: [
-                ...connectionArgs,
-                ...withTabLabel(["tab", reused.id], 1, listed.stdout),
-              ],
-              cancelSignal: ctx.signal,
-              input: undefined,
-            })
-          : undefined;
-      if (switched?.exitCode === 0) {
+      if (listed.exitCode !== 0 || !listsTab(listed.stdout, tabId)) {
+        return false;
+      }
+      const switched = await runAgentBrowser({
+        ...spawnOptions,
+        args: [
+          ...connectionArgs,
+          ...withTabLabel(["tab", tabId], 1, listed.stdout),
+        ],
+        cancelSignal: ctx.signal,
+        input: undefined,
+      });
+      return switched.exitCode === 0;
+    };
+    if (reused !== undefined && reuseUrl !== undefined) {
+      if (await switchTo(reused.id)) {
         const openArgs = ["open", reuseUrl];
         commandArgs.splice(
           connectionArgs.length,
@@ -1446,6 +1460,57 @@ export function createAgentBrowserCommand({
         });
       }
     }
+    // `open <url>` in a tab of the group on another site or account goes to
+    // the group's tab on that one, or a tab of its own where only the
+    // account differs (`placeForOpen`), so each tab stays on its own: a
+    // switch between Google accounts in one tab loads the app again, where
+    // a search in a tab already on the account changes only its `#`.
+    const openUrl =
+      drivesChatTabs && openAt !== undefined && !openAt.here
+        ? openOf(resolvedArgs)?.url
+        : undefined;
+    if (openUrl !== undefined) {
+      // The tab this session last sent a command, which commands act on
+      // until one switches, read without a run of agent-browser's own.
+      const from = tabsActedInBy(sessionId)[0];
+      const place =
+        from === undefined
+          ? undefined
+          : await placeForOpen({ chatId, from, sessionId, url: openUrl }).catch(
+              (error: unknown) => {
+                workspaceConfig.captureException(error);
+                return undefined;
+              },
+            );
+      if (place !== undefined && from !== undefined) {
+        if ("reuse" in place) {
+          if (await switchTo(place.reuse.id)) {
+            noteTabAskedFor(place.reuse.id, openUrl);
+            wentTo = movedOpenLine({
+              from,
+              id: place.reuse.id,
+              site: place.reuse.site,
+              stays: place.from,
+              url: openUrl,
+            });
+          }
+        } else {
+          const openArgs = ["tab", "new", openUrl];
+          commandArgs.splice(
+            connectionArgs.length,
+            resolvedArgs.length,
+            ...openArgs,
+          );
+          resolvedArgs = openArgs;
+          wentTo = movedOpenLine({
+            from,
+            site: place.site,
+            stays: place.from,
+            url: openUrl,
+          });
+        }
+      }
+    }
     // A tab named by the window's id, which `tab <id>` and `tab close <id>`
     // take only as agent-browser's own label for it.
     const tabIdIndex =
@@ -1456,13 +1521,6 @@ export function createAgentBrowserCommand({
     // The window's id of the tab `tab close` closes, for its result to name.
     let closing: string | undefined;
     if (tabIdIndex !== undefined || closesTab) {
-      const listTabs = () =>
-        runAgentBrowser({
-          ...spawnOptions,
-          args: [...connectionArgs, "tab", "list", "--json"],
-          cancelSignal: ctx.signal,
-          input: undefined,
-        });
       let listed = await listTabs();
       // A tab of the chat's opened since this session's agent-browser
       // connected is announced only now that the agent names it, since

@@ -281,3 +281,68 @@ export function reusedTabLine({
 }): string {
   return `Went to ${url} in tab ${id}, the group's ${site} tab (it showed ${before}). \`tab new ${NEW_TAB_FLAG} <url>\` opens a tab of its own.\n`;
 }
+
+/** The flag on `open` that goes to the address in the tab commands act on, never moving to the group's tab on its site and account. */
+const OPEN_HERE_FLAG = "--here";
+
+/**
+ * An `open` invocation (or `goto`, `navigate`) as the wrapper reads it: its
+ * args with `--here` taken out, which agent-browser does not know, whether
+ * it was there, and the address it opens where the invocation is that alone
+ * (`open <url>`, no other flag), which may go to another tab of the group
+ * instead (`placeForOpen`). Undefined for any other command.
+ */
+export function openOf(
+  args: readonly string[],
+): { args: string[]; here: boolean; url?: string } | undefined {
+  const { endOfOptions, subArgs, subcommand } = parseAgentBrowserArgs([
+    ...args,
+  ]);
+  if (
+    subcommand === undefined ||
+    !["goto", "navigate", "open"].includes(subcommand)
+  ) {
+    return undefined;
+  }
+  const flags = new Set(
+    subArgs
+      .filter((arg) => arg.index < endOfOptions && arg.value === OPEN_HERE_FLAG)
+      .map((arg) => arg.index),
+  );
+  const kept = args.filter((_, index) => !flags.has(index));
+  const words = parseAgentBrowserArgs(kept);
+  const url = words.subArgs[1]?.value;
+  const alone =
+    words.globalFlags.length === 0 &&
+    words.subArgs.length === 2 &&
+    url !== undefined &&
+    !url.startsWith("-");
+  return { args: kept, here: flags.size > 0, ...(alone ? { url } : {}) };
+}
+
+/**
+ * The line an `open <url>` that went to another tab ends with: which tab and
+ * the site and account it is on, or that a tab was opened for it, which site
+ * and account the tab it was asked in stays on, and how to open it there.
+ */
+export function movedOpenLine({
+  from,
+  id,
+  site,
+  stays,
+  url,
+}: {
+  /** The tab the open was asked in. */
+  from: string;
+  /** The tab it went to, where it went to one already open. */
+  id?: string;
+  site: string;
+  stays: string;
+  url: string;
+}): string {
+  const went =
+    id === undefined
+      ? `Opened ${url} in a tab of its own for ${site}`
+      : `Went to ${url} in tab ${id}, the group's ${site} tab`;
+  return `${went}, so tab ${from} stays on ${stays}. Commands act on ${id === undefined ? "the new tab" : `tab ${id}`} from here; \`open ${OPEN_HERE_FLAG} <url>\` opens an address in the tab commands act on, without moving.\n`;
+}

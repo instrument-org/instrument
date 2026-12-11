@@ -166,10 +166,23 @@ describe("AppsStep", () => {
   it("shows a category's apps by its chip, keeping picks made under another", async () => {
     step();
     fireEvent.click(await tile("Gmail"));
-    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tasks & projects" }));
     expect(tiles()).toEqual(["Linear"]);
     fireEvent.click(screen.getByRole("button", { name: "Popular" }));
     expect((await tile("Gmail")).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("counts the directory's apps in the search, grouped by thousands", async () => {
+    served.catalog = Array.from({ length: 1061 }, (_, index) =>
+      entry(`app-${index}`, `App ${index}`, "notes", index),
+    );
+    step();
+    await tile("App 0");
+    expect(
+      screen
+        .getByRole<HTMLInputElement>("textbox", { name: "Search apps" })
+        .getAttribute("placeholder"),
+    ).toBe("Search 1,061 apps");
   });
 
   it("adds rows with More apps until every app shows", async () => {

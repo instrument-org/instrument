@@ -12,8 +12,8 @@ import { noResultsFor } from "@/client/lib/no-results";
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
 import {
+  APP_CATEGORIES,
   type AppCategory,
   searchDirectory,
 } from "@instrument-org/shared/app-directory";
@@ -80,17 +80,18 @@ const MORE_APPS = [
   "evernote",
 ];
 /**
- * The chips over the grid, each by a short name so the row fits on one line:
- * Popular, then the categories most people reach for.
+ * The chips over the grid: Popular, then the categories most people reach
+ * for, each by the name the Apps page gives it.
  */
-const CHIPS = [
+const CHIPS: [Chip, string][] = [
   ["popular", "Popular"],
-  ["mail", "Mail"],
-  ["calendar", "Calendar"],
-  ["notes", "Notes"],
-  ["tasks", "Tasks"],
-  ["files", "Files"],
-] satisfies [Chip, string][];
+  ...(["mail", "calendar", "notes", "tasks", "files"] as const).map(
+    (id): [Chip, string] => [
+      id,
+      APP_CATEGORIES.find((category) => category.id === id)?.label ?? id,
+    ],
+  ),
+];
 
 /** A chip: Popular, or one category of the directory. */
 type Chip = "popular" | AppCategory;
@@ -258,7 +259,7 @@ export function AppsStep({
         />
       }
       scrolls="content"
-      subtitle={`Pick the ones you want ${APP_NAME} to work with.`}
+      subtitle="Pick the apps you use most, so you can work with them in your chats."
       title="Which apps do you use?"
     >
       <div className="mt-5 flex min-h-0 w-185 max-w-full flex-1 flex-col">
@@ -280,7 +281,7 @@ export function AppsStep({
             }}
             placeholder={
               offered.length > 0
-                ? `Search ${offered.length} apps`
+                ? `Search ${offered.length.toLocaleString()} apps`
                 : "Search apps"
             }
             ref={searchRef}

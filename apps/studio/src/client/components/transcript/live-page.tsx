@@ -340,10 +340,11 @@ function LiveFrame({
 
   return (
     <iframe
-      // A frame whose page declares another scheme than its element's is
-      // painted on an opaque ground; `normal` matches a page that declares
-      // none, so that page stays see-through in either theme.
-      className="pointer-events-none absolute top-0 left-0 origin-top-left border-0 scheme-normal"
+      // The page on the ground a browser tab gives it. The frame takes the
+      // window's scheme, so a page that follows the theme is drawn in it on
+      // that scheme's canvas; a page whose scheme differs, one that declares
+      // none in a dark window included, Chromium paints on its own canvas.
+      className="pointer-events-none absolute top-0 left-0 origin-top-left border-0 bg-[Canvas]"
       // Once its document has loaded, the frame's script gets one end of a
       // channel, and everything after goes over it. The frame loads again
       // each time a page written into it finishes, and keeps the port it has.

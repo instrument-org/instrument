@@ -928,7 +928,14 @@ export class ChatRecords {
       const ticket = this.#nextTicket();
       const record: Unsequenced<SettingRecord> = {
         ...change,
-        at: this.#now(),
+        // Newer than the value it replaces, even when that one came from a
+        // computer whose clock runs ahead, or the fold keeps the old one.
+        at: new Date(
+          Math.max(
+            this.#now().getTime(),
+            current ? current.at.getTime() + 1 : 0,
+          ),
+        ),
         device: this.device,
         session: sessionId,
         t: "set",

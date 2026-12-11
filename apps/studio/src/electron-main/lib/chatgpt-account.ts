@@ -61,6 +61,9 @@ import {
 const log = logger.scope("chatgpt-account");
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
+// Long enough for a slow network; short enough that a hung request can't hold
+// a sign-out waiting behind it.
+const TOKEN_REQUEST_TIMEOUT_MS = 15 * 1000;
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
 const TokenResponseSchema = z.object({
@@ -572,6 +575,7 @@ async function postToken(tokenUrl: string, form: Record<string, string>) {
     body: new URLSearchParams(form),
     headers: { "content-type": "application/x-www-form-urlencoded" },
     method: "POST",
+    signal: AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS),
   });
   const body: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {

@@ -442,6 +442,10 @@ export interface BrowserViewManager {
   // Close every tab's page for an approved quit, running its unload as a
   // tab's close does. Settles once every page is gone.
   closePagesForQuit: () => Promise<void>;
+  // Close the pages a window mounts as the window closes, running their
+  // unload as a tab's close does, the window mounting none again. Settles
+  // once they are gone, or after PAGE_CLOSE_MS.
+  closePagesOfWindow: (hostId: number) => Promise<void>;
   teardown: () => void;
 }
 
@@ -537,6 +541,9 @@ function createBrowserViewManager(): BrowserViewManager {
   // (`page-host.ts`): the front host only while no other is live, and any
   // window showing one of its pages takes it without asking.
   const hiddenHosts = new Set<number>();
+  // Windows whose pages are closing as the window does (`closePagesOfWindow`),
+  // which mount no page again before they go.
+  const closingHosts = new Set<number>();
   // Called when a page has no window to go to (`whenNoHost`).
   let openHost: (() => void) | undefined;
   // Called as a page on a window out of sight changes (`whenHiddenPageChanges`).
@@ -1571,6 +1578,7 @@ function createBrowserViewManager(): BrowserViewManager {
     host.once("destroyed", () => {
       forgetWindowInput(host.id);
       liveHosts.delete(host);
+      closingHosts.delete(host.id);
       spareChecks.delete(host.id);
       hiddenHosts.delete(host.id);
       forgetRasterBudget(host.id);
@@ -1641,6 +1649,15 @@ function createBrowserViewManager(): BrowserViewManager {
         // No page state recorded for this id: reject the attachment.
         log.warn(
           `rejected browser webview attach (no entry) targetId=${targetId}`,
+        );
+        event.preventDefault();
+        return;
+      }
+      if (closingHosts.has(host.id)) {
+        // The window is closing, its pages already gone the way a closed
+        // tab's go; one mounted now would go with the window unasked.
+        log.info(
+          `rejected browser webview attach (window closing) targetId=${targetId}`,
         );
         event.preventDefault();
         return;
@@ -2791,14 +2808,36 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     setHostFocus,
     closePagesForQuit: async () => {
-      await Promise.all(
-        [...entries.values()].flatMap((entry) => {
+      // A popup left in a window of its own has no entry, and closes too.
+      const popupWindows = [...guests.records()].flatMap((record) =>
+        record.role === "popup" &&
+        record.entry === null &&
+        hasLivePage(record.contents)
+          ? [record.contents]
+          : [],
+      );
+      await Promise.all([
+        ...[...entries.values()].flatMap((entry) => {
           const guest = entry.webContents;
           return entry.spare || !guest || !hasLivePage(guest)
             ? []
             : [closePageAfterAsking(guest)];
         }),
-      );
+        ...popupWindows.map((contents) => closePageAfterAsking(contents)),
+      ]);
+    },
+    closePagesOfWindow: async (hostId) => {
+      closingHosts.add(hostId);
+      const closing = [...entries.values()].flatMap((entry) => {
+        const guest = entry.webContents;
+        return entry.hostId !== hostId ||
+          entry.spare ||
+          !guest ||
+          !hasLivePage(guest)
+          ? []
+          : [closePageAfterAsking(guest)];
+      });
+      await Promise.race([Promise.all(closing), sleep(PAGE_CLOSE_MS)]);
     },
     teardown: () => {
       // A copy: a tab destroyed and made again under its id while the loop

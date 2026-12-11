@@ -632,6 +632,41 @@ describe("getBrowserViewManager", () => {
       expect(gone).toHaveBeenCalledOnce();
     });
 
+    it("closes a closing window's pages, and mounts none there again", async () => {
+      const closing = hostWith(651);
+      const staying = hostWith(652);
+      const manager = getBrowserViewManager();
+      const [inClosing, inStaying, mountedLate] = [0, 1, 2].map(() =>
+        browserTargetOf(StoreId.newTabId()),
+      );
+      for (const [targetId, webContentsId] of [
+        [inClosing, 651],
+        [inStaying, 652],
+        [mountedLate, 651],
+      ] as const) {
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId })
+          .catch(() => undefined);
+      }
+      const closed = attachGuest(closing, inClosing, 6501, { live: true });
+      const kept = attachGuest(staying, inStaying, 6502, { live: true });
+
+      const done = manager.closePagesOfWindow(651);
+      closed.guest.emit("destroyed");
+      await done;
+      expect(closed.close).toHaveBeenCalledWith({ waitForBeforeUnload: true });
+      expect(kept.close).not.toHaveBeenCalled();
+
+      const preventDefault = vi.fn();
+      closing.emit(
+        "will-attach-webview",
+        { preventDefault },
+        {},
+        { partition: browserPartition(mountedLate), src: "about:blank" },
+      );
+      expect(preventDefault).toHaveBeenCalled();
+    });
+
     it("drops a discarded tab's page without its leave handlers", async () => {
       const host = hostWith(641);
       const manager = getBrowserViewManager();

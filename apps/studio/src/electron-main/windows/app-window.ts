@@ -1379,9 +1379,15 @@ function createAppWindow(
       return;
     }
     askingToClose.add(window);
-    void askBeforeClosing(window.webContents).then((isClosing) => {
+    void askBeforeClosing(window.webContents).then(async (isClosing) => {
       askingToClose.delete(window);
-      if (isClosing && !window.isDestroyed()) {
+      if (!isClosing || window.isDestroyed()) {
+        return;
+      }
+      // Its pages close as its tabs' would, running their unload, before
+      // the window takes them with it.
+      await getBrowserViewManager().closePagesOfWindow(webContentsId);
+      if (!window.isDestroyed()) {
         agreedToClose.add(window);
         window.close();
       }

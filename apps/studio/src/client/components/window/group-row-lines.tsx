@@ -72,6 +72,8 @@ interface MarkRun {
  * the sidebar means a project; it stands in place of the lead tab's folders,
  * site, or a chat's line, and a lead chat at work then wears the pulse. While
  * the person names the group, the field for it (`nameField`) stands there.
+ * A named group whose one tab is a new chat with words typed in it leads
+ * with its name instead, those words on the second line.
  * A row that can be pinned (`pin`) shows Pin just before the X under the
  * pointer, the X keeping the line's end; a pinned row has no X and wears a
  * filled pin at the line's end, at rest and under the pointer alike, and
@@ -135,16 +137,24 @@ export function GroupRowLines({
   const setPagesMuted = useSetPagesMuted();
   const leadLines = useRowLines(lead, chatTitles, well);
   const pinMotion = usePinMotion(pin?.isPinned ?? false);
+  // A named group that is one new chat with words in it leads with its
+  // name, the words under it.
+  const isNamedDraft =
+    name !== undefined &&
+    leadLines.isDraft === true &&
+    sides.flatMap((side) => side.tabs).length === 1;
   const lines: RowLines =
     name === undefined
       ? leadLines
-      : {
-          isDraft: leadLines.isDraft,
-          line: name,
-          strong: leadLines.strong,
-          title: leadLines.title,
-          tone: "quiet",
-        };
+      : isNamedDraft
+        ? { line: leadLines.title, strong: false, title: name, tone: "quiet" }
+        : {
+            isDraft: leadLines.isDraft,
+            line: name,
+            strong: leadLines.strong,
+            title: leadLines.title,
+            tone: "quiet",
+          };
   const keyOf = (tab: WindowTab): string => {
     if (tab.kind === "page") {
       const path = hostPathOfFileUrl(tab.url);
@@ -335,7 +345,7 @@ export function GroupRowLines({
       {(lines.line !== "" || otherMarks || nameField) && (
         <div className="flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5">
           {nameField ??
-            (name === undefined ? (
+            (name === undefined || isNamedDraft ? (
               <SecondLine lines={lines} />
             ) : (
               <span className="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">

@@ -70,7 +70,8 @@ export function dropRetriedFailedMessages(
       attempts = [];
     } else if (
       message.metadata.error &&
-      message.metadata.error.kind !== "aborted"
+      (message.metadata.error.kind !== "aborted" ||
+        message.metadata.error.reason === "timeout")
     ) {
       attempts.push(message);
     } else if (!message.metadata.error && message.metadata.finishedAt) {

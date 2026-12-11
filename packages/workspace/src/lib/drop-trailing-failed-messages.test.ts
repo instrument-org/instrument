@@ -195,6 +195,22 @@ describe("dropRetriedFailedMessages", () => {
     expect(dropRetriedFailedMessages(messages)).toBe(messages);
   });
 
+  it("drops an attempt that timed out once its retry finished", () => {
+    const messages = [
+      createUserMessage("Build the page"),
+      createAssistantMessage({
+        error: { kind: "aborted", message: "Timed out", reason: "timeout" },
+        text: "Half a sen",
+      }),
+      createAssistantMessage({ text: "Done" }),
+    ];
+
+    expect(describeMessages(dropRetriedFailedMessages(messages))).toEqual([
+      "user",
+      "assistant",
+    ]);
+  });
+
   it("keeps a reply the user stopped", () => {
     const messages = [
       createUserMessage("Build the page"),

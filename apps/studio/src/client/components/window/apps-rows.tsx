@@ -48,8 +48,12 @@ export const SHELF_SHOWN = 9;
 /** How many columns of rows the Apps page draws. */
 export type RowColumnCount = 1 | 2 | 3;
 
-/** The narrowest the Apps page's column is drawn three across at, in layout pixels. */
-const THREE_ACROSS_WIDTH = 900;
+/**
+ * The narrowest the Apps page's column is drawn three across at, in layout
+ * pixels: its widest (`max-w-5xl`), since any narrower cuts a row's line to a
+ * word or two.
+ */
+const THREE_ACROSS_WIDTH = 1024;
 
 /** The narrowest the Apps page's column is drawn two across at, in layout pixels. */
 const TWO_ACROSS_WIDTH = 600;

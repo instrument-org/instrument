@@ -636,9 +636,9 @@ describe("getBrowserViewManager", () => {
       const closing = hostWith(651);
       const staying = hostWith(652);
       const manager = getBrowserViewManager();
-      const [inClosing, inStaying, mountedLate] = [0, 1, 2].map(() =>
-        browserTargetOf(StoreId.newTabId()),
-      );
+      const inClosing = browserTargetOf(StoreId.newTabId());
+      const inStaying = browserTargetOf(StoreId.newTabId());
+      const mountedLate = browserTargetOf(StoreId.newTabId());
       for (const [targetId, webContentsId] of [
         [inClosing, 651],
         [inStaying, 652],

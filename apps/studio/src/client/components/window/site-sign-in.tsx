@@ -120,14 +120,19 @@ export function useSiteSignIn({
    * Notes the tab the app's site opened in, from which the bar and the
    * row's Done follow, and for a web app has main read the browser's
    * cookies as the sign-in starts. `loadsSignIn` when the tab is loading the
-   * sign-in page.
+   * sign-in page; `adopted` for a tab already on the site that no press
+   * opened, which gets the bar but leaves the row as it was.
    */
-  const opened = (tab: string | undefined, loadsSignIn = false) => {
+  const opened = (
+    tab: string | undefined,
+    { adopted = false, loadsSignIn = false } = {},
+  ) => {
     if (tab === undefined) {
       return;
     }
     const from = app?.connection?.updatedAt;
     windowTabs.markSignIn(tab, {
+      ...(adopted && { adopted }),
       ...(askedIn === undefined ? {} : { chatId: askedIn }),
       ...(from === undefined ? {} : { from }),
       slug,
@@ -145,10 +150,17 @@ export function useSiteSignIn({
       });
     },
     isDonePending: mark.isPending,
+    /** Whether a tab is marked as the site's sign-in page, opened from here or adopted. */
+    hasPage: started !== undefined,
     /** Whether the site was opened from here and the app has not connected since. */
-    isWaiting: started !== undefined,
+    isWaiting: started !== undefined && started.adopted !== true,
     open: () => {
       if (started !== undefined && appWindow?.showTab?.(started.tab)) {
+        if (started.adopted === true) {
+          // Pressed now, so the row waits on it from here on.
+          opened(started.tab);
+          return;
+        }
         // The tab's mark outlives a relaunch and main's cookies read as the
         // sign-in started do not: main reads them now if it has none.
         if (readsCookies) {
@@ -164,7 +176,7 @@ export function useSiteSignIn({
           appWindow?.openPage(signInPage, {
             from: { kind: "besideTab", tab: beside },
           }),
-          true,
+          { loadsSignIn: true },
         );
         return;
       }
@@ -172,7 +184,7 @@ export function useSiteSignIn({
         opened(onSite.id);
         return;
       }
-      opened(appWindow?.openPage(signInPage), true);
+      opened(appWindow?.openPage(signInPage), { loadsSignIn: true });
     },
     opened,
     /** The tab of the group on screen already on the site, newest first (`tabOnSite`). */

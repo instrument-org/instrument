@@ -149,7 +149,7 @@ const pressedAt = (box: DOMRect) =>
 describe.each([720, 380])("a web app's row in a %spx chat", (width) => {
   it("shows the page from where Sign in was pressed, and has Done on the bar", async () => {
     const store = await showCard(width, ["notes", "mail"]);
-    // Notes' row is up; Mail's has its own Sign in on hover, where there is room.
+    // Notes' row is lit; Mail's shows its own Sign in beside it.
     const notesSignIn = button("Sign in").first();
     await expect.element(notesSignIn).toBeVisible();
     const signIn = notesSignIn.element().getBoundingClientRect();

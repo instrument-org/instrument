@@ -269,7 +269,7 @@ beforeEach(() => {
 
 describe("the card for a local server that reads a key", () => {
   it.each([
-    { asks: "[Allow and connect]", status: "needs-approval" },
+    { asks: "[Allow]", status: "needs-approval" },
     { asks: "[Save]", status: "needs-key" },
   ])("asks $asks when the app $status", async ({ asks, status }) => {
     mocks.apps.mockResolvedValue({
@@ -632,7 +632,7 @@ describe("a web app's row while the chat waits on it", () => {
     partId: PART_ID,
   });
 
-  it("takes the tab the agent opened on the site as the sign-in page, with Done", async () => {
+  it("takes the tab the agent opened on the site as the sign-in page, its row plain until Sign in shows that tab", async () => {
     agentTabUrl = "https://outlook.office.com/mail/";
     mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }, "web"));
     mocks.signIn.mockResolvedValue(outlookAsk(true));
@@ -643,14 +643,27 @@ describe("a web app's row while the chat waits on it", () => {
       state: "asked",
     });
 
-    await screen.findByRole("button", { name: "Done signing in" });
-    expect(
-      store
-        .get(windowTabsAtom)
-        .tabs.filter((tab) => tab.signIn !== undefined)
-        .map((tab) => [tab.id, tab.signIn?.slug]),
-    ).toEqual([["tab-agent", "outlook"]]);
+    await waitFor(() => {
+      expect(
+        store
+          .get(windowTabsAtom)
+          .tabs.filter((tab) => tab.signIn !== undefined)
+          .map((tab) => [tab.id, tab.signIn?.slug]),
+      ).toEqual([["tab-agent", "outlook"]]);
+    });
+    expect(reads()).toEqual([
+      "Connect Outlook",
+      "So I can read your mail.",
+      "Outlook",
+      "[Not now]",
+      "[Sign in]",
+    ]);
     expect(showTab).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("button", { name: "Done signing in" });
+    expect(showTab).toHaveBeenCalledWith("tab-agent");
+    expect(openPage).not.toHaveBeenCalled();
   });
 
   it("leaves the tab alone once the chat no longer waits on the card", async () => {
@@ -823,7 +836,10 @@ function google(statuses: Record<string, string>) {
   };
 }
 
-function renderGroupCard() {
+function renderGroupCard(
+  /** Results for apps the call named that got no row. */
+  more: { message: string; slug: string; state: "failure" }[] = [],
+) {
   const window = {
     ask: vi.fn(),
     browser: {} as BrowserTabsHandle,
@@ -849,12 +865,15 @@ function renderGroupCard() {
             sessionId: StoreId.newSessionId(),
           },
           output: {
-            apps: GOOGLE.map(([slug, name]) => ({
-              kind: "sign-in" as const,
-              name,
-              slug,
-              state: "asked" as const,
-            })),
+            apps: [
+              ...GOOGLE.map(([slug, name]) => ({
+                kind: "sign-in" as const,
+                name,
+                slug,
+                state: "asked" as const,
+              })),
+              ...more,
+            ],
           },
           state: "output-available",
           toolCallId: "call-2",
@@ -870,73 +889,92 @@ describe("the card asking for several apps", () => {
     mocks.apps.mockResolvedValue(google({ drive: "connected" }));
     renderGroupCard();
 
-    await screen.findByText("Connected as you@example.com");
+    await screen.findByText("Signed in as you@example.com");
     expect(reads()).toMatchInlineSnapshot(`
       [
         "Connect 3 apps",
         "So I can read your files and email.",
         "Google Drive",
-        "Connected as you@example.com",
+        "Signed in as you@example.com",
         "Google Docs",
         "Gmail",
         "[Skip the rest]",
+        "[Open]",
+        "[Skip]",
         "[Sign in]",
         "[]",
-        "[GGmail]",
-        "[Sign in]",
-        "[]",
-      ]
-    `);
-  });
-
-  it("brings a waiting row up when it is pressed, and puts the first one back to waiting", async () => {
-    mocks.apps.mockResolvedValue(google({}));
-    renderGroupCard();
-
-    fireEvent.click(await screen.findByRole("button", { name: "Gmail" }));
-    expect(reads()).toMatchInlineSnapshot(`
-      [
-        "Connect 3 apps",
-        "So I can read your files and email.",
-        "Google Drive",
-        "Google Docs",
-        "Gmail",
-        "[Not now]",
-        "[GGoogle Drive]",
-        "[Sign in]",
-        "[]",
-        "[GGoogle Docs]",
-        "[Sign in]",
-        "[]",
+        "[Skip]",
         "[Sign in]",
         "[]",
       ]
     `);
   });
 
-  it("offers Not now until something is answered", async () => {
+  it("shows every row's sign-in and Skip from the start, with no row to press", async () => {
     mocks.apps.mockResolvedValue(google({}));
     renderGroupCard();
 
     await screen.findByRole("button", { name: "Not now" });
-    expect(reads()).toMatchInlineSnapshot(`
-      [
-        "Connect 3 apps",
-        "So I can read your files and email.",
-        "Google Drive",
-        "Google Docs",
-        "Gmail",
-        "[Not now]",
-        "[Sign in]",
-        "[]",
-        "[GGoogle Docs]",
-        "[Sign in]",
-        "[]",
-        "[GGmail]",
-        "[Sign in]",
-        "[]",
-      ]
-    `);
+    expect(screen.queryByRole("button", { name: "Gmail" })).toBeNull();
+    expect(
+      screen
+        .getAllByRole("button", { name: "Sign in" })
+        .map((button) => button.getAttribute("data-variant")),
+    ).toEqual(["brand", "outline", "outline"]);
+    expect(screen.getAllByRole("button", { name: "Skip" })).toHaveLength(3);
+  });
+
+  it("opens a key's field from its row's Add key, which stays where it was, off", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [...outlook({ status: "needs-key" }).apps, ...google({}).apps],
+    });
+    renderCard(undefined, {
+      apps: [
+        { kind: "key", name: "Outlook", slug: "outlook", state: "asked" },
+        { kind: "sign-in", name: "Gmail", slug: "gmail", state: "asked" },
+      ],
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
+    expect(
+      await screen.findByPlaceholderText("Paste the Outlook key"),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add key" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("skips one app with its row's Skip", async () => {
+    mocks.apps.mockResolvedValue(google({}));
+    mocks.dismiss.mockResolvedValue(undefined);
+    renderGroupCard();
+
+    const [, docs] = await screen.findAllByRole("button", { name: "Skip" });
+    fireEvent.click(docs as HTMLElement);
+    await waitFor(
+      () => {
+        expect(mocks.dismiss).toHaveBeenCalledTimes(1);
+      },
+      { interval: 1 },
+    );
+    expect(mocks.dismiss.mock.calls[0]?.[0]).toEqual({ slug: "docs" });
+  });
+
+  it("leaves out the reason when an app it may name is not on the card", async () => {
+    mocks.apps.mockResolvedValue(google({}));
+    renderGroupCard([
+      {
+        message: "This chat hasn't opened figma.com yet.",
+        slug: "figma",
+        state: "failure",
+      },
+    ]);
+
+    await screen.findByRole("button", { name: "Not now" });
+    expect(
+      screen.queryByText("So I can read your files and email."),
+    ).toBeNull();
   });
 
   it("skips every app still open with Skip the rest", async () => {
@@ -944,7 +982,7 @@ describe("the card asking for several apps", () => {
     mocks.dismiss.mockResolvedValue(undefined);
     renderGroupCard();
 
-    await screen.findByText("Connected as you@example.com");
+    await screen.findByText("Signed in as you@example.com");
     fireEvent.click(screen.getByRole("button", { name: "Skip the rest" }));
     await waitFor(
       () => {
@@ -958,7 +996,7 @@ describe("the card asking for several apps", () => {
     ]);
   });
 
-  it("folds to one line once every app is answered, keeping a way to sign in to the skipped one", async () => {
+  it("says what connected once every app is answered, each row where it was, the skipped one still offering its sign-in", async () => {
     mocks.apps.mockResolvedValue(
       google({ docs: "declined", drive: "connected", gmail: "connected" }),
     );
@@ -968,16 +1006,16 @@ describe("the card asking for several apps", () => {
     expect(reads()).toMatchInlineSnapshot(`
       [
         "2 apps connected",
-        "You skipped Google Docs.",
         "Google Drive",
         "Signed in as you@example.com",
+        "Google Docs",
+        "Skipped",
         "Gmail",
         "Signed in as you@example.com",
-        "Google Docs",
-        "[GGoogle DriveSigned in as you@example.comOpen]",
-        "[GGmailSigned in as you@example.comOpen]",
+        "[Open]",
         "[Sign in]",
         "[]",
+        "[Open]",
       ]
     `);
   });
@@ -1235,7 +1273,7 @@ describe("X's row asking for the Grok plan", () => {
     mocks.signIn.mockResolvedValue(asked("declined"));
     show("2026-11-27-x");
 
-    expect(await screen.findByText("You skipped the Grok plan.")).toBeTruthy();
+    expect(await screen.findByText("Skipped")).toBeTruthy();
   });
 
   it("names the Grok plan on another computer's card", async () => {

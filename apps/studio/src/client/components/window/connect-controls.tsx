@@ -106,7 +106,7 @@ export function ConnectControls({
   name: string;
   /** Shows the ways to connect besides the sign-in, from its menu. */
   onOtherWays?: (() => void) | undefined;
-  /** Whether a sign-in's button is lit as the one to press next. */
+  /** Whether a sign-in's or a server's button is lit as the one to press next. */
   primary?: boolean;
   /** Called once `startsIn` has been acted on. */
   onStarted?: () => void;
@@ -264,6 +264,10 @@ export function ConnectControls({
               allow.mutate({ ...inChat, slug });
             }}
             size="sm"
+            {...(!primary && {
+              className: "text-foreground",
+              variant: "outline",
+            })}
           >
             {allow.isPending
               ? "Setting it up…"

@@ -47,6 +47,12 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
   if (part.state !== "output-available" || !part.input) {
     return null;
   }
+  const results = connectAppResults(part.output);
+  const rows = askedOnCard(part.output);
+  // The model wrote the reason for every app it named, so it is shown only
+  // when each of them has a row: one the call could not ask for, or found
+  // connected, is not on the card for the line to speak of.
+  const reason = rows.length === results.length ? part.input.reason : undefined;
   if (chatId !== undefined) {
     // Which computer asked is not known yet: neither card, rather than
     // controls that might be the wrong computer's.
@@ -58,14 +64,13 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
         <RemoteSignInCard
           ask={signIn.data}
           chatId={chatId}
-          rows={askedOnCard(part.output)}
-          reason={part.input.reason}
+          rows={rows}
+          reason={reason}
         />
       );
     }
   }
-  const results = connectAppResults(part.output);
-  const rows = askedOnCard(part.output);
+
   // One card for every app that needs the user, however many. An app that
   // wanted no sign-in has no row beside others, but on its own it says so.
   const asked = results.find((result) => result.state === "asked");
@@ -75,7 +80,7 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
         {...(signIn.data && { asked: signIn.data.apps })}
         isLive={signIn.data?.live === true}
         isMovedPast={signIn.data ? !signIn.data.live : false}
-        reason={part.input.reason}
+        reason={reason ?? (rows.length === 0 ? part.input.reason : undefined)}
         rows={rows.length > 0 || asked === undefined ? rows : [asked]}
       />
     );
@@ -108,7 +113,7 @@ function RemoteSignInCard({
 }: {
   ask: SignInAsk & { live: boolean };
   chatId: ChatId;
-  reason: string;
+  reason: string | undefined;
   /** The call's rows, which say what it asked of each app, for the title the asking computer shows. */
   rows: CardRow[];
 }) {
@@ -138,7 +143,9 @@ function RemoteSignInCard({
               ? connectTitle(kind, only?.name ?? "the app", ask.computer)
               : "Connect your Grok plan"}
         </p>
-        <p className="text-xs leading-5 text-muted-foreground">{reason}</p>
+        {reason === undefined ? null : (
+          <p className="text-xs leading-5 text-muted-foreground">{reason}</p>
+        )}
       </div>
       {ask.apps.map((app) => (
         <div

@@ -1994,15 +1994,15 @@ export function FileSystem({
           {currentUnreadable !== null ? (
             currentUnreadable
           ) : isLoadingCurrentFolder ? (
-            // Blank while the folder is read, and a ring only once that is
-            // slow; a search's ring comes at once, as the Finder's does.
+            // Blank while the folder is read or a search walks it, and a ring
+            // only once that is slow.
             <div
               className="flex size-full items-center justify-center"
               role="status"
             >
               <Spinner
                 className="size-5 text-muted-foreground"
-                delay={isSearching ? 0 : 1000}
+                {...(isSearching ? {} : { delay: 1000 })}
               />
             </div>
           ) : currentEntries.length === 0 && emptyState && !isSearching ? (

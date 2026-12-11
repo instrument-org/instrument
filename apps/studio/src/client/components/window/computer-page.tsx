@@ -1062,7 +1062,6 @@ export function ComputerPage({
                         isSearching &&
                         !isFolderless &&
                         (folderSearch.isPending ||
-                          folderSearch.isPlaceholderData ||
                           (spotlightAsked && spotlight.isFetching))
                       }
                       onSearchKindsChange={setSearchKinds}

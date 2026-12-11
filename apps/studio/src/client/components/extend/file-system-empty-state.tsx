@@ -37,7 +37,7 @@ export function NothingFoundWithAsks({
   const refused = asks.filter((ask) => ask.refused);
   return (
     <div className="flex size-full flex-col items-center justify-center gap-4 px-6 text-center text-sm text-muted-foreground">
-      <p className="max-w-80 break-words">{label}</p>
+      <p className="max-w-80 wrap-anywhere">{label}</p>
       {open.length > 0 ? (
         <div className="flex flex-col items-center gap-2">
           <p className="max-w-80">
@@ -99,7 +99,7 @@ export function FileSystemEmptyState({
 }) {
   return (
     <div className="flex size-full flex-col items-center justify-center gap-3 px-6 text-center text-sm text-muted-foreground">
-      <p className="max-w-80 break-words">{label}</p>
+      <p className="max-w-80 wrap-anywhere">{label}</p>
       {action ? (
         <Button onClick={action.onPress} size="sm" variant="outline">
           {action.label}

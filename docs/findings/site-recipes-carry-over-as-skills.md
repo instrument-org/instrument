@@ -62,3 +62,7 @@ The note now names three places: what took finding out about a connected app goe
 The refunds prompt reads as a one-time errand, and twice the agent treated it as a lookup; the bank prompt says the exports come monthly. That trade is deliberate. Neither threshold separates the cases: the bank job finishes in 4 calls and reaches the note only through its failed parse, and the shop took 7 or 8 calls against the app lookup's 6 or 7. No case yet has the agent's own slips (a typo, a bad flag) in an app job, which is what the real Slack chat had.
 
 Hermes Agent gets the same result with a review that runs after the turn in a session of its own, out of the user's sight. That is not done here, since its spend and its writes would be invisible.
+
+## Removed
+
+By 2026-12-11 the note had stopped working on Haiku 5.5. With it on every turn that qualified, `skill-save-bank-export` and `site-recipe-unprompted` saved 1 of 6 times; with it off, 0 of 6, three runs each. What it still did was make the agent tell the user it had nothing to save. `SKILL_NOTE` is gone. What a chat should keep is left to a pass that runs on a cadence over a project's or the whole app's chats ([memory](../plans/memory.md#next)), not to a nudge mid-turn or a call after each turn.

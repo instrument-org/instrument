@@ -1,6 +1,6 @@
 # How many skills the agent saves on its own, and how many get used
 
-**Status:** open · **Check after:** 2026-12-12 · **Last checked:** never
+**Status:** closed 2026-12-11, the note removed ([finding](../findings/site-recipes-carry-over-as-skills.md#removed)) · **Check after:** 2026-12-12 · **Last checked:** 2026-12-11
 
 ## What we're waiting to learn
 
@@ -23,3 +23,7 @@ In the team's own workspaces after two weeks of use, for each skill folder in `S
 - **Most saved skills are loaded again:** keep it, and look at whether the saves' cards want a quieter look.
 - **Many saved, few loaded:** raise the threshold, or limit the note to the browser and to files the user attached, and say what was left out in the note's comment.
 - **Hardly any saved:** the eval jobs were easier than real ones in some way; read the turns that carried the note and saved nothing.
+
+## Result
+
+Checked a day early, in one team member's workspace over the two weeks the note ran: seven workspace skills were loaded by a chat, three of them in two or three later chats on different days. The same week the note stopped producing saves on Haiku 5.5 (1 of 6 on the eval jobs that should save), so it was removed rather than tuned.

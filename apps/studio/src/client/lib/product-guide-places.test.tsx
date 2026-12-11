@@ -1559,6 +1559,11 @@ describe("the product guide skill's places", () => {
     // jsdom has no layout, and so no scrolling.
     HTMLElement.prototype.scrollTo = none;
     HTMLElement.prototype.scrollIntoView = none;
+    // Styles injected on import (toasts'), which no place here reads: jsdom
+    // matches each rule on every focus and computed style, which slows every place.
+    for (const sheet of document.head.querySelectorAll("style")) {
+      sheet.remove();
+    }
     // The window's own browser, which a row of the page's menu is there for.
     vi.stubGlobal("chrome", {});
     // The app window, which every place here is in.
@@ -1571,13 +1576,13 @@ describe("the product guide skill's places", () => {
     };
   });
 
-  it("are what the app's menus and bars have", async () => {
-    const lines = [
-      HEAD.replace("SECTIONS", SECTIONS.map(({ title }) => title).join(", ")),
-    ];
-    for (const { places, title } of SECTIONS) {
-      lines.push(`## ${title}`, "");
-      for (const [reach, read] of places) {
+  /** Each place's line, by its section's title and its index there. */
+  const placeLines = new Map<string, string[]>();
+
+  describe.each(SECTIONS)("$title", ({ places, title }) => {
+    it.each(places.map((place, index) => [...place, index] as const))(
+      "%s",
+      async (reach, read, index) => {
         const readings = new Map<System, Offer[][]>();
         for (const { name, platform } of SYSTEMS) {
           Object.defineProperty(window, "electron", {
@@ -1587,10 +1592,32 @@ describe("the product guide skill's places", () => {
           readings.set(name, await read());
           cleanup();
         }
-        lines.push(`- ${reach}: ${merged(readings).join("; ")}`);
+        const offers = merged(readings);
+        // A place that reads as nothing came up empty, or never came up.
+        expect(offers.join("")).not.toBe("");
+        const lines = placeLines.get(title) ?? [];
+        lines[index] = `- ${reach}: ${offers.join("; ")}`;
+        placeLines.set(title, lines);
+      },
+    );
+  });
+
+  it("are what the app's menus and bars have", async () => {
+    const lines = [
+      HEAD.replace("SECTIONS", SECTIONS.map(({ title }) => title).join(", ")),
+    ];
+    for (const { places, title } of SECTIONS) {
+      lines.push(`## ${title}`, "");
+      for (const [index, [reach]] of places.entries()) {
+        const line = placeLines.get(title)?.[index];
+        // A place left unread would leave its line out of places.md under -u.
+        if (line === undefined) {
+          throw new Error(`${title} › ${reach} was not read`);
+        }
+        lines.push(line);
       }
       lines.push("");
     }
     await expect(lines.join("\n")).toMatchFileSnapshot(OUT);
-  }, 20_000);
+  });
 });

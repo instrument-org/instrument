@@ -1737,6 +1737,13 @@ const addToSetUp = base
     await addServicesToSetUp(input.services);
   });
 
+/** Takes a service off the To set up list, as closing its row picked in setup does. */
+const dropToSetUp = base
+  .input(z.object({ service: z.string().min(1) }))
+  .handler(async ({ input }) => {
+    await dropServiceToSetUp(input.service);
+  });
+
 /**
  * The services whose row under Ready to set up the person closed on this
  * computer, which the Apps page leaves out of what it found here.
@@ -1949,6 +1956,7 @@ export const apps = {
   serviceAt,
   disconnect,
   dismiss,
+  dropToSetUp,
   closeReadyToSetUp,
   closeStepsCard,
   fromBrowser,

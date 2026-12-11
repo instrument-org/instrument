@@ -1,5 +1,8 @@
-/** Where a service ready to set up was found. */
-export type ReadyFrom = "browser" | "computer";
+/**
+ * Where a service ready to set up came from: picked in setup (the To set up
+ * list), installed on this computer, or used in this browser.
+ */
+export type ReadyFrom = "browser" | "computer" | "setup";
 
 /** A service ready to set up, with where it was found. */
 export interface ReadyService<T> {
@@ -11,17 +14,20 @@ export interface ReadyService<T> {
 
 /**
  * The services ready to set up, each once, under the first place it was
- * found: installed on this computer, then used in this browser. One whose
- * row the person closed is left out.
+ * found: picked in setup, then installed on this computer, then used in
+ * this browser. One whose row the person closed is left out, unless they
+ * picked it, which they did after.
  */
 export function readyToSetUp<T extends { slug: string }>({
   closed,
   fromBrowser,
   onThisComputer,
+  picked = [],
 }: {
   closed: readonly string[];
   fromBrowser: readonly T[];
   onThisComputer: readonly { entry: T; icon?: string | undefined }[];
+  picked?: readonly T[];
 }): ReadyService<T>[] {
   const listed = new Set<string>();
   const ready: ReadyService<T>[] = [];
@@ -32,6 +38,9 @@ export function readyToSetUp<T extends { slug: string }>({
     }
   };
   const isOpen = ({ slug }: T) => !closed.includes(slug);
+  for (const entry of picked) {
+    add({ entry, from: "setup" });
+  }
   for (const { entry, icon } of onThisComputer) {
     if (isOpen(entry)) {
       add({ entry, from: "computer", ...(icon === undefined ? {} : { icon }) });
@@ -44,8 +53,9 @@ export function readyToSetUp<T extends { slug: string }>({
 }
 
 /**
- * The few the first page shows: one from this computer ahead of the sites,
- * so each kind found is seen before a second of any.
+ * The few the first page shows: every one picked in setup, then one from
+ * this computer ahead of the sites, so each kind found is seen before a
+ * second of any.
  */
 export function readyShownFirst<T>(
   ready: readonly ReadyService<T>[],
@@ -55,8 +65,36 @@ export function readyShownFirst<T>(
     ready.filter((service) => service.from === where);
   const [first, ...others] = from("computer");
   return [
+    ...from("setup"),
     ...(first === undefined ? [] : [first]),
     ...from("browser"),
     ...others,
   ].slice(0, count);
+}
+
+/**
+ * The services on the To set up list (`toSetUp`, picked in setup) that
+ * the workspace has no app for yet, in the list's order. One with an app,
+ * connected or still waiting on something, is the person's own and shows
+ * there; a service the directory doesn't list is left out.
+ */
+export function pickedToSetUp<T extends { slug: string }>({
+  apps,
+  listed,
+  toSetUp,
+}: {
+  apps: readonly {
+    neverConnected?: boolean | undefined;
+    service?: string | undefined;
+  }[];
+  listed: readonly T[];
+  toSetUp: readonly string[];
+}): T[] {
+  return toSetUp.flatMap((slug) => {
+    const entry = listed.find((candidate) => candidate.slug === slug);
+    const isOwn = apps.some(
+      (app) => app.service === slug && app.neverConnected !== true,
+    );
+    return entry === undefined || isOwn ? [] : [entry];
+  });
 }

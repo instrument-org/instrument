@@ -32,6 +32,7 @@ import {
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import {
+  pickedToSetUp,
   type ReadyFrom,
   type ReadyService,
   readyShownFirst,
@@ -122,7 +123,7 @@ const CARD_NAMES = 3;
 const RELATED_SKELETONS = 3;
 
 /** Where services ready to set up were found, in the order their lists come. */
-const READY_FROM: ReadyFrom[] = ["computer", "browser"];
+const READY_FROM: ReadyFrom[] = ["setup", "computer", "browser"];
 
 /** Whether the Ready to set up card is open on the first page. */
 const readyOpenAtom = keptAtom("view", "apps-ready-open.v1", true);
@@ -141,6 +142,9 @@ function readyFromLabel(from: ReadyFrom): string {
     case "computer": {
       return `On this ${osConventions().computerKind}`;
     }
+    case "setup": {
+      return "Picked in setup";
+    }
   }
 }
 
@@ -153,22 +157,26 @@ function readyFromHeading(from: ReadyFrom): string {
     case "computer": {
       return `On your ${osConventions().computerKind}`;
     }
+    case "setup": {
+      return "Picked in setup";
+    }
   }
 }
 
 /** The line under Ready to set up, naming what was found. */
 function readyLine(ready: ReadyService<unknown>[]): string {
-  const onComputer = ready.some((service) => service.from === "computer");
-  const inBrowser = ready.some((service) => service.from === "browser");
-  const apps = `apps on your ${osConventions().computerKind}`;
-  const sites = `sites you’ve visited in ${APP_NAME}`;
-  const found =
-    onComputer && inBrowser
-      ? `${apps} and ${sites}`
-      : onComputer
-        ? apps
-        : sites;
-  return `These are ${found}. Set them up to use them in your chats.`;
+  const has = (from: ReadyFrom) =>
+    ready.some((service) => service.from === from);
+  const found = [
+    has("setup") && "apps you picked in setup",
+    has("computer") && `apps on your ${osConventions().computerKind}`,
+    has("browser") && `sites you’ve visited in ${APP_NAME}`,
+  ].filter((part) => part !== false);
+  const named =
+    found.length > 1
+      ? `${found.slice(0, -1).join(", ")} and ${found.at(-1)}`
+      : found.join("");
+  return `These are ${named}. Set them up to use them in your chats.`;
 }
 
 /**
@@ -259,9 +267,11 @@ export function AppsHome({
     onOpenApp(entry.slug);
   };
   const { close, ready } = useReadyToSetUp({
+    apps: listData?.apps,
     isRead: listData !== undefined && catalogData !== undefined,
     listed,
     mineOf,
+    toSetUp: listData?.toSetUp,
   });
   const [readyCount, setReadyCount] = useAtom(readyCountAtom);
   useEffect(() => {
@@ -904,20 +914,26 @@ export function useOnThisMac(
 }
 
 /**
- * The services ready to set up (`readyToSetUp`): installed on this
- * computer or used in this browser, less the ones whose
- * row the person closed here. Closing one takes it
- * off at once and tells main, which keeps it away for good on this computer.
+ * The services ready to set up (`readyToSetUp`): picked in setup, installed
+ * on this computer or used in this browser, less the ones whose row the
+ * person closed here. Closing one found here takes it off at once and tells
+ * main, which keeps it away for good on this computer; closing one picked
+ * in setup only takes it off the To set up list.
  */
 function useReadyToSetUp({
+  apps,
   isRead,
   listed,
   mineOf,
+  toSetUp,
 }: {
+  apps: App[] | undefined;
   /** The workspace's apps and the directory are both read. */
   isRead: boolean;
   listed: CatalogEntry[];
   mineOf: (entry: CatalogEntry) => App[];
+  /** The To set up list, the services picked in setup. */
+  toSetUp: string[] | undefined;
 }) {
   // Both are asked as the page opens, and the slower one (Launch Services
   // and each app's icon) sets when the list shows.
@@ -929,8 +945,18 @@ function useReadyToSetUp({
   const closeRow = useMutation(
     rpcClient.apps.closeReadyToSetUp.mutationOptions(),
   );
+  const dropPick = useMutation(rpcClient.apps.dropToSetUp.mutationOptions());
+  const picked = pickedToSetUp({
+    apps: apps ?? [],
+    listed,
+    toSetUp: toSetUp ?? [],
+  });
   return {
     close: (service: string) => {
+      if (picked.some((entry) => entry.slug === service)) {
+        dropPick.mutate({ service });
+        return;
+      }
       queryClient.setQueryData(closedOptions.queryKey, (was) => [
         ...(was ?? []),
         service,
@@ -946,7 +972,7 @@ function useReadyToSetUp({
       fromBrowser === undefined ||
       onThisComputer === undefined
         ? undefined
-        : readyToSetUp({ closed, fromBrowser, onThisComputer }),
+        : readyToSetUp({ closed, fromBrowser, onThisComputer, picked }),
   };
 }
 
@@ -1489,7 +1515,7 @@ export function waitingLine(
       return "Couldn’t connect";
     }
     case "needs-approval": {
-      return "Needs your go-ahead";
+      return "Needs permission";
     }
     case "needs-key": {
       return "Needs a key";
@@ -1503,7 +1529,7 @@ export function waitingLine(
     default: {
       switch (firstConnectNeed(app)) {
         case "go-ahead": {
-          return "Needs your go-ahead";
+          return "Needs permission";
         }
         case "key": {
           return "Needs a key";

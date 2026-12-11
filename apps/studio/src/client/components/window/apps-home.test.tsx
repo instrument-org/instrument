@@ -15,6 +15,7 @@ const served = vi.hoisted(() => ({
   apps: [] as unknown[],
   catalog: [] as unknown[],
   closeReady: vi.fn(),
+  dropPick: vi.fn(),
   closed: [] as string[],
   connect: vi.fn(),
   fromBrowser: [] as { host: string; slug: string }[],
@@ -43,6 +44,9 @@ vi.mock("@/client/rpc/client", () => {
         },
         closeReadyToSetUp: {
           mutationOptions: () => ({ mutationFn: served.closeReady }),
+        },
+        dropToSetUp: {
+          mutationOptions: () => ({ mutationFn: served.dropPick }),
         },
         fromBrowser: {
           queryOptions: () => ({
@@ -193,6 +197,7 @@ beforeEach(() => {
   served.ask.mockClear();
   served.catalog = [figma];
   served.closeReady.mockClear();
+  served.dropPick.mockClear();
   served.closed = [];
   served.connect.mockClear();
   served.fromBrowser = [];
@@ -639,6 +644,28 @@ describe("AppsHome ready to set up", () => {
       expect(served.closeReady).toHaveBeenCalled();
     });
     expect(served.closeReady.mock.calls[0]?.[0]).toEqual({ service: "slack" });
+  });
+
+  it("lists the apps picked in setup first, and closing one only drops the pick", async () => {
+    served.toSetUp = ["notion", "slack", "costco", "unlisted"];
+    served.closed = ["notion"];
+    served.apps = [connected(costco)];
+    page();
+    await waitFor(async () => {
+      expect(await rows()).toEqual([
+        "Notion: Picked in setup",
+        "Slack: Picked in setup",
+        "Figma: In this browser",
+      ]);
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove Notion from list" }),
+    );
+    await waitFor(() => {
+      expect(served.dropPick).toHaveBeenCalled();
+    });
+    expect(served.dropPick.mock.calls[0]?.[0]).toEqual({ service: "notion" });
+    expect(served.closeReady).not.toHaveBeenCalled();
   });
 
   it("leaves out what was closed on this computer", async () => {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { readyShownFirst, readyToSetUp } from "./ready-to-set-up";
+import {
+  pickedToSetUp,
+  readyShownFirst,
+  readyToSetUp,
+} from "./ready-to-set-up";
 
 const entry = (slug: string) => ({ slug });
 const named = (ready: { entry: { slug: string }; from: string }[]) =>
@@ -64,5 +68,21 @@ describe("readyShownFirst", () => {
       "amazon (browser)",
       "youtube (browser)",
     ]);
+  });
+});
+
+describe("pickedToSetUp", () => {
+  it("keeps the list's order, less a service with an app here or none in the directory", () => {
+    expect(
+      pickedToSetUp({
+        apps: [
+          { service: "slack" },
+          // Waiting since a chat set it up and never connected: still picked.
+          { neverConnected: true, service: "notion" },
+        ],
+        listed: [entry("gmail"), entry("notion"), entry("slack")],
+        toSetUp: ["notion", "slack", "gone", "gmail"],
+      }).map(({ slug }) => slug),
+    ).toEqual(["notion", "gmail"]);
   });
 });

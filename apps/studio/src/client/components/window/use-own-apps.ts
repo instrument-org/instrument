@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type SiteApp } from "./app-visits";
 import { websiteOfApp, websiteOfService } from "./app-website";
 import { useAppsBySlug } from "./apps-by-slug";
+import { pickedToSetUp } from "./ready-to-set-up";
 
 /**
  * The apps a person set up, as rows and chips name them: what the workspace
@@ -56,4 +57,21 @@ export function useOwnApps() {
       record: undefined,
     })),
   ];
+}
+
+/**
+ * The services picked in setup that the workspace has no app for yet
+ * (`pickedToSetUp`), named and drawn as the directory has them. The same
+ * rule the Apps page's Ready to set up follows, so the two agree.
+ */
+export function usePickedToSetUp() {
+  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const catalog = useQuery(
+    rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
+  );
+  return pickedToSetUp({
+    apps: apps.data?.apps ?? [],
+    listed: catalog.data ?? [],
+    toSetUp: apps.data?.toSetUp ?? [],
+  });
 }

@@ -1,4 +1,5 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
+import { Button } from "@/client/components/ui/button";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/client/bookmarks/address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
@@ -162,7 +163,8 @@ import { usePlaceInto } from "./place-into";
 import { PlaceItems } from "./place-items";
 import { PlaceMenu } from "./place-menu";
 import { TabRowControl } from "./tab-location-row";
-import { useOwnApps } from "./use-own-apps";
+import { useOwnApps, usePickedToSetUp } from "./use-own-apps";
+import { useConnectOnPage } from "./use-connect-from-directory";
 import {
   notePanelPickAcross,
   sidePanelChatFiltersAtom,
@@ -786,7 +788,8 @@ function AppsSection({
   openScreen: OpenAddress;
 }) {
   const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
-  if (apps.length === 0) {
+  const picked = usePickedToSetUp();
+  if (apps.length === 0 && picked.length === 0) {
     return (
       <>
         <Heading opens={{ onClick: onAll }}>Apps</Heading>
@@ -833,7 +836,55 @@ function AppsSection({
           </Tooltip>
         ))}
       </div>
+      {picked.map((entry) => (
+        <PickedRow entry={entry} key={entry.slug} openScreen={openScreen} />
+      ))}
     </>
+  );
+}
+
+/**
+ * A service picked in setup and not set up yet: its icon and name, which
+ * open its page in Instrument, and Set up, which opens the page and
+ * connects there, as the Apps page's Set up does.
+ */
+function PickedRow({
+  entry,
+  openScreen,
+}: {
+  entry: ReturnType<typeof usePickedToSetUp>[number];
+  openScreen: OpenAddress;
+}) {
+  const connectOnPage = useConnectOnPage();
+  const page = `/apps/${entry.slug}`;
+  return (
+    <div className={cn(ROW, "pr-1")}>
+      <button
+        className="flex min-w-0 flex-1 cursor-default items-center gap-2 text-left"
+        {...bookmarkClicks(page, openScreen)}
+        type="button"
+      >
+        <AppIcon
+          className="size-4 shrink-0"
+          icon={entry.icon}
+          name={entry.name}
+          site={`https://${entry.domain}`}
+          size="sm"
+        />
+        <span className="min-w-0 truncate">{entry.name}</span>
+      </button>
+      <Button
+        className="h-5.5 shrink-0 rounded-md px-2 text-xs"
+        onClick={() => {
+          connectOnPage(entry);
+          openScreen(page);
+        }}
+        size="xs"
+        variant="outline"
+      >
+        Set up
+      </Button>
+    </div>
   );
 }
 

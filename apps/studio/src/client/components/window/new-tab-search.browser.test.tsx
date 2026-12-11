@@ -7,7 +7,11 @@ import { rpcClient } from "@/client/rpc/client";
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { applyDraftOpsAtom } from "@/client/drafts/store";
+import { getDefaultStore } from "jotai";
+
 import { runWindowCommand } from "./use-window-commands";
+import { newChatHref } from "./window-href";
 
 /** A new tab up in a group, with its box holding the words typed. */
 async function newTabWith(words: string, { directory = false } = {}) {
@@ -81,6 +85,40 @@ it("shows a sentence once, with the search key under the box, and opens nothing 
   expect(addresses().every((address) => address.startsWith("/chats"))).toBe(
     true,
   );
+});
+
+it("shows no list under words a draft brought until the person changes them", async () => {
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  getDefaultStore().set(applyDraftOpsAtom, [
+    {
+      draft: {
+        createdAt: 0,
+        id: "draft-brought",
+        updatedAt: 0,
+        words: "compare zendesk and freshdesk pricing",
+      },
+      type: "create",
+    },
+  ]);
+  window.__studioDrive?.goto(newChatHref("draft-brought"));
+  await settled();
+  const box = page.getByRole("textbox");
+  await expect
+    .element(box)
+    .toHaveTextContent("compare zendesk and freshdesk pricing");
+  expect(underBox()).toEqual([]);
+
+  await userEvent.click(box);
+  await userEvent.keyboard("{End} now");
+  await settled();
+  expect(underBox()).toMatchInlineSnapshot(`
+    [
+      "Start a chat↩ (lit)",
+      "Search Google⌘↩",
+    ]
+  `);
 });
 
 it("searches the words with the engine Settings chose on the command key with Return", async () => {

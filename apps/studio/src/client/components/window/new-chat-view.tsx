@@ -478,10 +478,26 @@ export function NewChatView({
   if (isListPutAway && words === "") {
     setListPutAway(false);
   }
+  // Whether the person has typed or changed the words since the box was put
+  // here: words that came with a draft or a link are not a choice to make,
+  // so they show no list until then.
+  const [isEditedHere, setEditedHere] = useState(false);
+  const noteEdits = (composer: HTMLDivElement | null) => {
+    if (composer === null) {
+      return undefined;
+    }
+    const edited = () => {
+      setEditedHere(true);
+    };
+    composer.addEventListener("beforeinput", edited);
+    return () => {
+      composer.removeEventListener("beforeinput", edited);
+    };
+  };
   // A slash or @ menu up in the box has the keys, and the list stays out of
   // the way under it.
   const [isBoxMenuOpen, setBoxMenuOpen] = useState(false);
-  const isListHidden = isListPutAway || isBoxMenuOpen;
+  const isListHidden = isListPutAway || isBoxMenuOpen || !isEditedHere;
   const pageRows =
     groupTab === null || isListHidden
       ? []
@@ -498,7 +514,8 @@ export function NewChatView({
       ? undefined
       : boxSearchWords(words);
   // The line that says so, at the list's foot or under the box alone.
-  const isSearchShown = searchWords !== undefined && !isListPutAway;
+  const isSearchShown =
+    searchWords !== undefined && !isListPutAway && isEditedHere;
   const [isCommandHeld, setCommandHeld] = useState(false);
   // Lit while the command key is down, so the line shows where Return with
   // it goes before it is pressed.
@@ -798,6 +815,7 @@ export function NewChatView({
           "relative isolate z-10 mx-auto w-full shrink-0 px-3",
           isCentered ? "max-w-2xl" : "max-w-3xl pb-3",
         )}
+        ref={noteEdits}
         onKeyDownCapture={(event) => {
           // React carries keys up from a portal too, so a key typed into the
           // Project list's field would reach the box's list here first.

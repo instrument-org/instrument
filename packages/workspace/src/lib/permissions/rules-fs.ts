@@ -1,6 +1,6 @@
 import { APP_NAME } from "@instrument-org/shared";
 import { DefenseInDepthBox, type IFileSystem } from "just-bash";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import nodePath from "node:path";
 
@@ -324,6 +324,17 @@ export interface Listings {
   count: number;
 }
 
+/** The hidden entries directly in a folder, as host paths; none when it can't be read. */
+function hiddenEntriesIn(folder: string): string[] {
+  try {
+    return readdirSync(folder)
+      .filter((name) => name.startsWith("."))
+      .map((name) => nodePath.join(folder, name));
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Wrap a folder mount so the rules decide what in it the agent may read and
  * change. File contents are reads and listings are lists, which a listed
@@ -388,6 +399,44 @@ export function rulesFs({
           new Error(`EACCES: permission denied, ${syscall} '${shown}'`),
           { code: "EACCES" },
         );
+      }
+    }
+  };
+  /**
+   * Refuses taking a folder away, by a delete or a move, when something in
+   * it is kept from the agent (the workspace's `.instrument/`, a folder
+   * closed in Settings): the delegate deletes or moves the whole tree on
+   * disk without asking the rules about anything inside it.
+   */
+  const checkNothingKeptWithin = (syscall: string, mountPath: string) => {
+    const shown = spell(given(mountPath));
+    for (const hostPath of hostsOf(mountPath)) {
+      for (const rule of rules.rules) {
+        const inside = hostPathWithin(hostPath, rule.path);
+        if (inside === null || (inside === "/" && !rule.dotEntries)) {
+          continue;
+        }
+        const held = rule.dotEntries
+          ? hiddenEntriesIn(rule.path)
+          : existsSync(rule.path)
+            ? [rule.path]
+            : [];
+        for (const heldPath of held) {
+          const refusal = ruleRefusal({
+            asks: false,
+            hostPath: heldPath,
+            op: "write",
+            rules,
+            spell,
+          });
+          if (refusal) {
+            onRefusal?.(refusal);
+            throw Object.assign(
+              new Error(`EACCES: permission denied, ${syscall} '${shown}'`),
+              { code: "EACCES" },
+            );
+          }
+        }
       }
     }
   };
@@ -495,6 +544,9 @@ export function rulesFs({
       if (reads.has(key) || writes.has(key)) {
         return async (...args: unknown[]) => {
           check(reads.has(key) ? "read" : "write", key, String(args[0]));
+          if (key === "rm") {
+            checkNothingKeptWithin(key, String(args[0]));
+          }
           return macosRefused(String(args[0]), () => call(...args), {
             isRead: reads.has(key),
           });
@@ -512,6 +564,9 @@ export function rulesFs({
               key,
               first ?? "",
             );
+          }
+          if (key === "mv") {
+            checkNothingKeptWithin(key, first ?? "");
           }
           check("write", key, second ?? "");
           return call(...args);

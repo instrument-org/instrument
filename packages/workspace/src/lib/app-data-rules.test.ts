@@ -763,6 +763,30 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
         }
       },
     );
+
+    // Only a picked folder's top level is the person's to change; the
+    // app's own data closes a workspace kept there at its top.
+    it.skipIf(process.platform === "win32" || shape.workspace === undefined)(
+      "keeps the workspace's own data through a delete or move of the folder around it",
+      async () => {
+        const record = `${paths.workspace}/.instrument/workspace.json`;
+        const scratch = `${paths.workspace}/old-drafts`;
+        mkdirSync(scratch, { recursive: true });
+        const bash = new Bash({
+          cwd: layout.chat.shellRoot,
+          fs: await buildBashFs(layout, { maxFileReadSize: 1024 * 1024 }),
+        });
+        await bash.exec(
+          [
+            `rm -rf '${scratch}'`,
+            `mv '${paths.workspace}' ./moved`,
+            `rm -rf '${paths.workspace}'`,
+          ].join("; "),
+        );
+        expect(existsSync(scratch)).toBe(false);
+        expect(existsSync(record)).toBe(true);
+      },
+    );
   });
 
   describe("a card for something beside the app's own data", () => {

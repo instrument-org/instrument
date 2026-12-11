@@ -164,47 +164,53 @@ export async function* streamOpenRouterImage({
   let sawError = false;
   const quality = response.headers.get(IMAGE_QUALITY_HEADER) ?? undefined;
 
-  while (true) {
-    const { done, value } = await events.read();
-    if (done) {
-      break;
-    }
-    if (!value.success) {
-      continue;
-    }
-    const event = value.value;
-    switch (event.type) {
-      case "error": {
-        sawError = true;
-        yield {
-          message: event.error?.message ?? "Image generation failed",
-          responseBody: errorDetail(event.error),
-          type: "error",
-        };
+  // A caller that stops reading early (an error or refusal it returns on)
+  // would otherwise leave the response unread, and its limiter slot held.
+  try {
+    while (true) {
+      const { done, value } = await events.read();
+      if (done) {
         break;
       }
-      case "image_generation.completed": {
-        sawFrame = true;
-        yield {
-          base64: event.b64_json,
-          mediaType: event.media_type ?? "image/png",
-          ...(event.model ? { modelId: event.model } : {}),
-          ...(quality && { quality }),
-          type: "completed",
-          usage: toUsage(event.usage),
-        };
-        break;
+      if (!value.success) {
+        continue;
       }
-      case "image_generation.partial_image": {
-        sawFrame = true;
-        yield {
-          base64: event.b64_json,
-          index: event.partial_image_index ?? 0,
-          type: "partial",
-        };
-        break;
+      const event = value.value;
+      switch (event.type) {
+        case "error": {
+          sawError = true;
+          yield {
+            message: event.error?.message ?? "Image generation failed",
+            responseBody: errorDetail(event.error),
+            type: "error",
+          };
+          break;
+        }
+        case "image_generation.completed": {
+          sawFrame = true;
+          yield {
+            base64: event.b64_json,
+            mediaType: event.media_type ?? "image/png",
+            ...(event.model ? { modelId: event.model } : {}),
+            ...(quality && { quality }),
+            type: "completed",
+            usage: toUsage(event.usage),
+          };
+          break;
+        }
+        case "image_generation.partial_image": {
+          sawFrame = true;
+          yield {
+            base64: event.b64_json,
+            index: event.partial_image_index ?? 0,
+            type: "partial",
+          };
+          break;
+        }
       }
     }
+  } finally {
+    await events.cancel().catch(() => {});
   }
 
   if (!sawFrame && !sawError) {

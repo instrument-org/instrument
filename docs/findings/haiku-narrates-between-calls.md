@@ -20,4 +20,6 @@ Every run passed its other assertions, and every typed turn but one still opened
 
 **Why it matters less now.** A finished turn whose work holds only finished steps, answered cards and words folds behind its Worked row, the narration with it (`foldedRows` in `turns-of.ts`), so what Haiku writes between calls is read only by someone who opens the fold.
 
+**Where the labels come in.** Every tool call's `activity` and `explanation` are optional to parse but listed as required in the schema the model is sent (`forceLabelsRequired`, `tools/base.ts`). Sent as optional instead (2026-12-11, Haiku 5.5, six runs each on the cost-study cases): on `headphones-comparison` the model wrote a label on about a quarter of its calls, narrated 13.5 lines between calls against 8, and spent 2.6M tokens against 1.5M at the median; `trip-plan` and `hacker-news-digest` rose by about half. A label required on each call is where Haiku puts what it would otherwise say between calls.
+
 **What might resolve the rest.** Haiku still narrates in some runs without the note (the 7 above). If that stays visible, what the product does with the words: keeping text written beside a tool call in the fold while the turn is still running, so only the outcome stands in the transcript, whatever the model writes.

@@ -261,7 +261,7 @@ export function replayFrames(
               name: `${toolPrefix}${part.toolName}`,
               type: "tool_use",
             });
-            unanswered.push(part.toolCallId);
+            unanswered.push(claudeToolId(part.toolCallId));
           } else if (part.type === "tool-call") {
             // A call the provider ran, such as a search Claude Code ran
             // itself, is told as a call and its result when the message

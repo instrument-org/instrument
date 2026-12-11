@@ -115,6 +115,9 @@ export function joinTabGroups(members: Map<string, unknown>): WindowTabs {
       ...(member.share === undefined || isEarlier
         ? {}
         : { share: member.share }),
+      ...(member.sideWidth === undefined || isEarlier
+        ? {}
+        : { sideWidth: member.sideWidth }),
       ...(member.shownAt === undefined ? {} : { shownAt: member.shownAt }),
       ...(member.showsOnly === undefined
         ? {}

@@ -201,6 +201,10 @@ export const TabGroupMemberSchema = z.object({
   pinned: z.boolean().optional(),
   project: z.string().optional(),
   share: z.number().optional(),
+  sideWidth: z
+    .object({ at: z.union([z.literal(0), z.literal(1)]), width: z.number() })
+    .optional()
+    .catch(undefined),
   shownAt: z.number().optional(),
   showsOnly: z.literal("projects").optional().catch(undefined),
   sidePanel: z.boolean().optional().catch(undefined),

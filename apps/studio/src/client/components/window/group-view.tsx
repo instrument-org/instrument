@@ -108,8 +108,10 @@ import {
   scrollToShow,
   shareAt,
   chatWidthCss,
+  keptSplitAt,
   SIDE_WIDTH_MIN,
   sideShare,
+  sideWidthCss,
 } from "./side-widths";
 import { WINDOW_CARD, WINDOW_CARD_GAP } from "./window-frame";
 import {
@@ -315,6 +317,8 @@ function GroupSides({
   // The share a drag last reached, read as it ends: the handle keeps the
   // callbacks of the render the press began in, so `dragged` there is stale.
   const draggedNow = useRef<number>(undefined);
+  /** The room `draggedNow` is a share of, once the rails the drag holds shut have gone. */
+  const draggedRoom = useRef(0);
   const rowRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const isTwo = layout.sides.length === 2;
@@ -408,10 +412,13 @@ function GroupSides({
   const roomNow = () =>
     (rowRef.current?.offsetWidth ?? rowWidth) - WINDOW_CARD_GAP;
   const own = windowTabs.groupOwn[group];
+  // A drag under way stands at its share, over the width a drag kept.
+  const sideWidth = dragged === undefined ? own?.sideWidth : undefined;
   const shareOfTwo = sideShare({
     chatSide: own?.chatSide,
     room,
     share: dragged ?? own?.share,
+    sideWidth,
   });
   // A side closing shrinks from where it stood, which the group forgets as
   // it goes back to one side.
@@ -480,6 +487,7 @@ function GroupSides({
       chatSide: own?.chatSide,
       room: Math.max(row.offsetWidth - WINDOW_CARD_GAP, 0),
       share: dragged ?? own?.share,
+      sideWidth,
     }),
   );
   const startSplitSlide = useEffectEvent(() => {
@@ -712,8 +720,14 @@ function GroupSides({
       row,
     );
   }, [move]);
-  const keepShare = (next: number | undefined) => {
-    windowTabs.setGroupOwn(group, { share: next });
+  /** Keeps a drag's share of `dragRoom`, with the narrower side's width (`keptSplitAt`), or forgets it. */
+  const keepShare = (next: number | undefined, dragRoom: number) => {
+    windowTabs.setGroupOwn(
+      group,
+      next === undefined
+        ? { share: undefined, sideWidth: undefined }
+        : keptSplitAt(next, dragRoom),
+    );
   };
 
   return (
@@ -742,23 +756,32 @@ function GroupSides({
           const drawsSidePanel = isUp && layout.focused === each.at;
           const { basis, gap, isMovingSide, isNeighborMoving, to } =
             placeOf(index);
-          // A chat beside a page nobody sized keeps its width in px, which
-          // the row lays out from its own width as the window resizes
-          // (`chatWidthCss`), where a share worked out in a render would
-          // lag the row a frame and the two sides would rock.
-          const chatPlace =
-            isTwo &&
-            !each.leaving &&
-            dragged === undefined &&
-            own?.share === undefined &&
-            own?.chatSide !== undefined
-              ? own.chatSide === each.at
-                ? "chat"
+          // The narrower side a drag kept, or a chat beside a page nobody
+          // sized, keeps its width in px, which the row lays out from its
+          // own width as the window resizes, the other side taking the
+          // change: a share worked out in a render would lag the row a frame
+          // and the two sides would rock, and a share kept would resize both.
+          const fixedSide =
+            sideWidth?.at ??
+            (dragged === undefined && own?.share === undefined
+              ? own?.chatSide
+              : undefined);
+          const gapPx = gap === undefined ? 0 : WINDOW_CARD_GAP;
+          const fixedPlace =
+            isTwo && !each.leaving && fixedSide !== undefined
+              ? fixedSide === each.at
+                ? {
+                    basis: `calc(${gapPx}px + ${
+                      sideWidth === undefined
+                        ? chatWidthCss(WINDOW_CARD_GAP)
+                        : sideWidthCss(sideWidth.width, WINDOW_CARD_GAP)
+                    })`,
+                  }
                 : "rest"
               : undefined;
           const moving = (
             <SideMotion
-              chatPlace={chatPlace}
+              fixedPlace={fixedPlace}
               from={
                 each.leaving
                   ? { flexBasis: basis, flexGrow: growOf(each.at) }
@@ -830,7 +853,7 @@ function GroupSides({
             min={SIDE_WIDTH_MIN}
             onReset={() => {
               setDragged(undefined);
-              keepShare(undefined);
+              keepShare(undefined, 0);
             }}
             onResize={(width, clientX) => {
               const pushing = push.current;
@@ -839,7 +862,8 @@ function GroupSides({
                 clientX === undefined ||
                 (!pushing.at.left && !pushing.at.right)
               ) {
-                draggedNow.current = shareAt(width, roomNow());
+                draggedRoom.current = roomNow();
+                draggedNow.current = shareAt(width, draggedRoom.current);
                 setDragged(draggedNow.current);
                 return;
               }
@@ -852,12 +876,13 @@ function GroupSides({
               }
               pushing.pushed = pushed;
               const settled = gutterSettledAt(pushing.at, clientX, pushed);
+              draggedRoom.current = settled.room;
               draggedNow.current = shareAt(settled.width, settled.room);
               setDragged(draggedNow.current);
             }}
             onResizeEnd={() => {
               if (draggedNow.current !== undefined) {
-                keepShare(draggedNow.current);
+                keepShare(draggedNow.current, draggedRoom.current);
               }
               draggedNow.current = undefined;
               setDragged(undefined);
@@ -929,13 +954,14 @@ const SIDE_PLACE_HELD =
   "data-[slide-held=fixed]:grow-0! data-[slide-held=fixed]:basis-(--slide-basis)! data-[slide-held=rest]:grow!";
 
 /**
- * A chat's place beside a page nobody sized (`data-chat-place`): the chat at
- * its width in px against the row's own (`--chat-basis`), the page taking
- * the rest. Over the share motion writes on the element, as a rail's slide
- * holds the places (`SIDE_PLACE_HELD`), which goes first while it does.
+ * A side's place at a width in px against the row's own (`data-fixed-place`,
+ * `--fixed-basis`), the other side taking the rest: the narrower side a drag
+ * kept, or a chat beside a page nobody sized. Over the share motion writes
+ * on the element, as a rail's slide holds the places (`SIDE_PLACE_HELD`),
+ * which goes first while it does.
  */
-const SIDE_PLACE_CHAT =
-  "not-data-slide-held:data-[chat-place=chat]:grow-0! not-data-slide-held:data-[chat-place=chat]:basis-(--chat-basis)! not-data-slide-held:data-[chat-place=rest]:grow!";
+const SIDE_PLACE_FIXED =
+  "not-data-slide-held:data-[fixed-place=fixed]:grow-0! not-data-slide-held:data-[fixed-place=fixed]:basis-(--fixed-basis)! not-data-slide-held:data-[fixed-place=rest]:grow!";
 
 /** A side's place in the row: its share of the room, and the gap it carries. */
 // A type rather than an interface, which motion's targets need indexable.
@@ -948,7 +974,7 @@ type SidePlace = { flexBasis: string; flexGrow: number };
  * (`data-guest-clip`). The gap beside it, when it has one, is part of it.
  */
 function SideMotion({
-  chatPlace,
+  fixedPlace,
   children,
   from,
   gap,
@@ -958,8 +984,8 @@ function SideMotion({
   opensFrom,
   to,
 }: {
-  /** Whether it is the place of a chat beside a page nobody sized, or the page's beside it (`SIDE_PLACE_CHAT`). */
-  chatPlace: "chat" | "rest" | undefined;
+  /** Its place at a width in px, as CSS, or the place beside one taking the rest (`SIDE_PLACE_FIXED`). */
+  fixedPlace: { basis: string } | "rest" | undefined;
   children: ReactNode;
   /** Where its place starts, for a side closing. */
   from: SidePlace | undefined;
@@ -992,20 +1018,20 @@ function SideMotion({
       className={cn(
         "flex h-full shrink",
         SIDE_PLACE_HELD,
-        SIDE_PLACE_CHAT,
+        SIDE_PLACE_FIXED,
         isMoving && "overflow-hidden",
         opensFrom === "start" && isMoving && "justify-end",
       )}
       {...(isMoving ? { "data-guest-clip": "" } : {})}
-      {...(chatPlace === undefined ? {} : { "data-chat-place": chatPlace })}
+      {...(fixedPlace === undefined
+        ? {}
+        : { "data-fixed-place": fixedPlace === "rest" ? "rest" : "fixed" })}
       initial={from ?? false}
       onAnimationComplete={onEnd}
       style={{
-        ...(chatPlace === "chat"
-          ? {
-              "--chat-basis": `calc(${gap === undefined ? 0 : WINDOW_CARD_GAP}px + ${chatWidthCss(WINDOW_CARD_GAP)})`,
-            }
-          : {}),
+        ...(fixedPlace === undefined || fixedPlace === "rest"
+          ? {}
+          : { "--fixed-basis": fixedPlace.basis }),
         minWidth:
           isMoving || glides
             ? 0

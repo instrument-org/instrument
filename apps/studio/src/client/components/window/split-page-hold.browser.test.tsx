@@ -288,3 +288,59 @@ it("keeps a chat beside a page at its width in the frame the window resizes", as
   scroller.style.width = "2000px";
   expect([before, chat.getBoundingClientRect().width]).toEqual([500, 500]);
 });
+
+it("keeps the narrower side a drag kept at its width as the window resizes", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/chats/a-chat");
+  await settled();
+  const store = getDefaultStore();
+  const chatTab = store
+    .get(windowTabsAtom)
+    .tabs.find((tab) => tab.kind === "screen" && tab.href.includes("a-chat"));
+  if (!chatTab?.group) {
+    throw new TypeError("no chat tab");
+  }
+  store.set(tabsChangeAtom, {
+    args: [
+      {
+        ask: { chatTab: chatTab.id, gesture: "click" },
+        id: StoreId.newTabId(),
+        openedAt: Date.now(),
+        url: "https://example.com/a",
+      },
+    ],
+    op: "openPageBesideChat",
+  });
+  await expect
+    .poll(
+      () =>
+        document.querySelectorAll("[data-group-up] [data-group-side]").length,
+    )
+    .toBe(2);
+  store.set(tabsChangeAtom, {
+    args: [chatTab.group, { share: 0.75, sideWidth: { at: 1, width: 400 } }],
+    op: "withGroupOwn",
+  });
+  await settled();
+  const row = document.querySelector("[data-group-up] [data-group-sides]");
+  const scroller = row?.parentElement;
+  const [chat, page] = [...(row?.children ?? [])];
+  if (
+    !(scroller instanceof HTMLElement) ||
+    !(chat instanceof HTMLElement) ||
+    !(page instanceof HTMLElement)
+  ) {
+    throw new TypeError("no row");
+  }
+  scroller.style.flex = "none";
+  scroller.style.width = "1400px";
+  await settled();
+  await nextFrame();
+  const before = page.getBoundingClientRect().width;
+  const chatBefore = chat.getBoundingClientRect().width;
+
+  // Read in the same task as the resize, before any render can follow it.
+  scroller.style.width = "2000px";
+  expect(page.getBoundingClientRect().width).toBe(before);
+  expect(chat.getBoundingClientRect().width).toBe(chatBefore + 600);
+});

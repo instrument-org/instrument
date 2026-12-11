@@ -9,6 +9,8 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { omit } from "radashi";
 import { ownerOfHostGroup } from "@/shared/kept-state";
 
+import { type SideWidth } from "./side-widths";
+
 import {
   closedGroupTabOf,
   closedSideOf,
@@ -81,6 +83,8 @@ export interface GroupOwn {
   project?: string;
   /** The left side's share of the row past the gutter, as the person dragged it. */
   share?: number;
+  /** The narrower side at the width the person dragged it to, which the split keeps as the window resizes (`keptSplitAt`). */
+  sideWidth?: SideWidth;
   /** The side panel open (true), as the person or the group's start left it; closed otherwise (`isSidePanelOpen`). */
   sidePanel?: boolean;
   /** When a window last came to stand on it, in ms, which the agent's list says. */
@@ -106,6 +110,7 @@ export function withGroupOwn(
     ...(merged.pinned ? { pinned: true } : {}),
     ...(merged.project === undefined ? {} : { project: merged.project }),
     ...(merged.share === undefined ? {} : { share: merged.share }),
+    ...(merged.sideWidth === undefined ? {} : { sideWidth: merged.sideWidth }),
     ...(merged.shownAt === undefined ? {} : { shownAt: merged.shownAt }),
     ...(merged.showsOnly === undefined ? {} : { showsOnly: merged.showsOnly }),
     ...(merged.sidePanel === undefined ? {} : { sidePanel: merged.sidePanel }),

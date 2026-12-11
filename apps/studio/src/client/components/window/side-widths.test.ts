@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   gutterPushesAt,
+  keptSplitAt,
   gutterSettledAt,
   leftWidthAt,
   pushedRails,
@@ -44,11 +45,29 @@ describe("sideShare", () => {
     expect(sideShare({ chatSide: 0, room: 2000, share: 0.5 })).toBe(0.5);
   });
 
+  it("keeps a dragged side's width as the room changes, over the share", () => {
+    const sideWidth = { at: 1 as const, width: 400 };
+    for (const room of [1000, 1600]) {
+      const left = sideShare({ chatSide: 0, room, share: 0.6, sideWidth });
+      expect(room - leftWidthAt(left, room)).toBeCloseTo(400);
+    }
+  });
+
   it("splits evenly with no chat's side, or before the row is measured", () => {
     expect(
       sideShare({ chatSide: undefined, room: 2000, share: undefined }),
     ).toBe(0.5);
     expect(sideShare({ chatSide: 0, room: 0, share: undefined })).toBe(0.5);
+  });
+});
+
+describe("keptSplitAt", () => {
+  it.each([
+    { share: 0.3, sideWidth: { at: 0, width: 600 } },
+    { share: 0.75, sideWidth: { at: 1, width: 500 } },
+    { share: 0.5, sideWidth: undefined },
+  ])("keeps the narrower side of $share", ({ share, sideWidth }) => {
+    expect(keptSplitAt(share, 2000)).toEqual({ share, sideWidth });
   });
 });
 

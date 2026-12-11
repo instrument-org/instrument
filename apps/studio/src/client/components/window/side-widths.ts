@@ -25,23 +25,33 @@ const CHAT_WIDTH_TIGHT = 360;
 /** The width a chat gives up room to keep the page beside it at, where many sites lay out past a phone's. */
 const PAGE_WIDTH = 768;
 
+/** The narrower of two sides as the person dragged the gutter, at its width in layout px, which it keeps as the row changes width. */
+export type SideWidth = { at: 0 | 1; width: number };
+
 /**
  * The left side's share of the room two sides split, where the gutter
- * stands: the share the person dragged it to, else by which side is sized
- * as a chat (`chatSideOf`), else the middle. A chat takes the width it needs
- * and the page the rest. Where the page would be under its own width the
- * chat gives up room, down to its tightest, and never takes more than half
- * to keep that.
+ * stands: the narrower side at the width the person dragged it to, else the
+ * share they dragged it to, else by which side is sized as a chat
+ * (`chatSideOf`), else the middle. A chat takes the width it needs and the
+ * page the rest. Where the page would be under its own width the chat gives
+ * up room, down to its tightest, and never takes more than half to keep
+ * that.
  */
 export function sideShare({
   chatSide,
   room,
   share,
+  sideWidth,
 }: {
   chatSide: 0 | 1 | undefined;
   room: number;
   share: number | undefined;
+  sideWidth?: SideWidth | undefined;
 }) {
+  if (sideWidth !== undefined && room > 0) {
+    const width = sideWidth.width / room;
+    return sideWidth.at === 0 ? width : 1 - width;
+  }
   if (share !== undefined) {
     return share;
   }
@@ -65,6 +75,35 @@ export function sideShare({
 export function chatWidthCss(gap: number) {
   const room = `(100% - ${gap}px)`;
   return `min(max(${room} - ${PAGE_WIDTH}px, ${CHAT_WIDTH_TIGHT}px), ${CHAT_WIDTH}px, ${room} / 2)`;
+}
+
+/**
+ * A side's width at `width` as `leftWidthAt` clamps it, as CSS against the
+ * row the two sides share (`100%`), with `gap` of the row between them: so
+ * the row lays it out in the frame the row changes width.
+ */
+export function sideWidthCss(width: number, gap: number) {
+  return `min(max(${width}px, ${SIDE_WIDTH_MIN}px), 100% - ${gap + SIDE_WIDTH_MIN}px)`;
+}
+
+/**
+ * What a gutter dragged to a share of `room` keeps: the share, and the
+ * narrower side at its width, which holds still as the window resizes while
+ * the wider side takes the change. A gutter on the middle keeps the sides
+ * even, with no width.
+ */
+export function keptSplitAt(share: number, room: number) {
+  if (share === SIDE_SHARE_DEFAULT || room <= 0) {
+    return { share, sideWidth: undefined };
+  }
+  const left = leftWidthAt(share, room);
+  return {
+    share,
+    sideWidth:
+      left <= room / 2
+        ? { at: 0 as const, width: left }
+        : { at: 1 as const, width: room - left },
+  };
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   registrableDomainOf,
   siteDataOf,
 } from "@/electron-main/browser-view/browsing-data";
+import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import {
   catalogEntryForApp,
   listApps,
@@ -35,6 +36,8 @@ const clear = base
   .handler(async ({ input }) => {
     await clearBrowsingData(input);
     if (input.siteData) {
+      // The tabs' sessionStorage kept for their next pages would bring it back.
+      getBrowserViewManager().forgetSessionStorage();
       await signOutWebAppsOn(undefined);
     }
   });

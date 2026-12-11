@@ -10,7 +10,7 @@ import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerExtensionTab } from "./extensions";
-import { getBrowserViewManager } from "./manager";
+import { getBrowserViewManager, SESSION_STORAGE_READ_MS } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 import { SPARE_DELAY_MS } from "./spare-guests";
 
@@ -41,8 +41,22 @@ vi.mock("./guide-window", () => ({ guideWindow: {} }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));
+// Quiet: the logger's file needs the app, which runs these tests without one.
+vi.mock("./log", () => ({
+  log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+}));
 vi.mock("./guest-session", () => ({ configureGuestSession: vi.fn() }));
 vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));
+vi.mock(import("../lib/load-note"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  noteLoad: vi.fn(),
+}));
+vi.mock("../lib/key-file", () => ({
+  KEY_FILE_EXTENSION: "json",
+  canSaveKeys: () => true,
+  decodeKeyFile: (value: string) => value,
+  encodeKeyFile: (json: string) => json,
+}));
 vi.mock("./extensions", () => ({
   registerExtensionTab: vi.fn(() => () => {}),
   registerPopupTab: () => () => {},
@@ -142,15 +156,39 @@ describe("getBrowserViewManager", () => {
         entries = [],
         index = 0,
         live = false,
+        sessionStorage = [],
       }: {
         entries?: { title: string; url: string }[];
         index?: number;
         // A page running, which a close asks to leave rather than drops.
         live?: boolean;
+        // What the page's own origin has in `sessionStorage`.
+        sessionStorage?: [string, string][];
       } = {},
     ) => {
       const close = vi.fn();
       const restore = vi.fn(() => Promise.resolve());
+      // Each command the guest's debugger is sent, and each restore, in turn.
+      const calls: string[] = [];
+      restore.mockImplementation(() => {
+        calls.push("restore");
+        return Promise.resolve();
+      });
+      const sendCommand = vi.fn((method: string, params?: object) => {
+        calls.push(method);
+        return Promise.resolve(
+          method === "Page.addScriptToEvaluateOnNewDocument"
+            ? { identifier: "1", source: params }
+            : answersAnything(),
+        );
+      });
+      const origin = URL.parse(entries[index]?.url ?? "")?.origin ?? "null";
+      const mainFrame = {
+        executeJavaScript: () =>
+          Promise.resolve({ items: sessionStorage, origin }),
+        framesInSubtree: [],
+        origin,
+      };
       const params = {
         partition: browserPartition(targetId),
         src: "about:blank",
@@ -161,6 +199,8 @@ describe("getBrowserViewManager", () => {
           id: guestId,
           isDestroyed: () => false,
           ...(live ? { close, isCrashed: () => false } : {}),
+          debugger: { isAttached: () => true, sendCommand },
+          mainFrame,
           navigationHistory: {
             canGoBack: () => index > 0,
             canGoForward: () => index < entries.length - 1,
@@ -178,7 +218,7 @@ describe("getBrowserViewManager", () => {
         },
       );
       host.emit("did-attach-webview", {}, guest);
-      return { close, guest, params, restore };
+      return { calls, close, guest, params, restore, sendCommand };
     };
 
     it("mounts a guest only in the window that asked for it", () => {
@@ -346,6 +386,96 @@ describe("getBrowserViewManager", () => {
         });
       },
     );
+
+    describe("a tab's sessionStorage", () => {
+      const TOKENS: [string, string][] = [["msal.token", "secret"]];
+      // What the script the new guest's debugger was given puts in a page at `origin` with nothing in its storage yet.
+      const putBackIn = (
+        sendCommand: ReturnType<typeof attachGuest>["sendCommand"],
+        origin: string,
+      ) => {
+        const added = sendCommand.mock.calls.find(
+          ([method]) => method === "Page.addScriptToEvaluateOnNewDocument",
+        );
+        if (!added) {
+          return null;
+        }
+        const { source } = added[1] as { source: string };
+        const stored = new Map<string, string>();
+        // oxlint-disable-next-line typescript/no-implied-eval -- the page's script, run against a page of the test's
+        new Function("window", "location", source)(
+          {
+            sessionStorage: {
+              get length() {
+                return stored.size;
+              },
+              setItem: (key: string, value: string) => stored.set(key, value),
+            },
+          },
+          { origin },
+        );
+        return [...stored];
+      };
+      const atB = { ...visited };
+
+      it("comes back to a discarded tab's page before its scripts run", async () => {
+        const host = hostWith(331);
+        const { browser } = getBrowserViewManager();
+        const targetId = browserTargetOf(StoreId.newTabId());
+        const open = (url?: string) =>
+          void browser
+            .createTarget(targetId, partition, { webContentsId: 331 }, url)
+            .catch(() => undefined);
+        open();
+        attachGuest(host, targetId, 3310, { ...atB, sessionStorage: TOKENS });
+        await browser.discardTarget(targetId);
+        open(A_AND_B[1]);
+        const { calls, sendCommand } = attachGuest(host, targetId, 3311);
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(calls).toEqual([
+          "Page.enable",
+          "Page.addScriptToEvaluateOnNewDocument",
+          "restore",
+          "Page.removeScriptToEvaluateOnNewDocument",
+        ]);
+        expect(putBackIn(sendCommand, "https://b.example")).toEqual(TOKENS);
+        expect(putBackIn(sendCommand, "https://c.example")).toEqual([]);
+      });
+
+      it("comes back with a tab on the next launch", async () => {
+        const launch = async (hostId: number) => {
+          vi.resetModules();
+          const { getBrowserViewManager: managerOf } =
+            await import("./manager");
+          const host = Object.assign(new EventEmitter(), { id: hostId });
+          managerOf().bindHost(host as unknown as WebContents);
+          return { host, manager: managerOf() };
+        };
+        const before = await launch(711);
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void before.manager.browser
+          .createTarget(targetId, partition, { webContentsId: 711 })
+          .catch(() => undefined);
+        attachGuest(before.host, targetId, 7110, {
+          ...atB,
+          sessionStorage: TOKENS,
+        });
+        await vi.advanceTimersByTimeAsync(SESSION_STORAGE_READ_MS);
+        before.manager.saveHistoriesForQuit();
+
+        const after = await launch(712);
+        void after.manager.browser
+          .createTarget(targetId, partition, { webContentsId: 712 }, A_AND_B[1])
+          .catch(() => undefined);
+        const { calls, sendCommand } = attachGuest(after.host, targetId, 7120);
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(calls.indexOf("Page.addScriptToEvaluateOnNewDocument")).toBe(1);
+        expect(calls.indexOf("restore")).toBe(2);
+        expect(putBackIn(sendCommand, "https://b.example")).toEqual(TOKENS);
+      });
+    });
 
     it("gives a page a tab steps back to the history it left with, whole", async () => {
       const host = hostWith(321);

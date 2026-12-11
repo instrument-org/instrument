@@ -1,0 +1,182 @@
+import {
+  type BrowserTargetId,
+  browserTargetOf,
+  StoreId,
+} from "@instrument-org/workspace/electron";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, expect, it, vi } from "vitest";
+
+import {
+  createKeptSessionStorage,
+  putBackScript,
+  readSavedSessionStorage,
+  restoreWithSessionStorage,
+  SAVED_SESSION_STORAGE_MOST,
+  savedSessionStorageText,
+  sessionStorageToKeep,
+  TAB_SESSION_STORAGE_MOST,
+  type TabSessionStorage,
+} from "./tab-session-storage";
+
+vi.mock("../lib/key-file", () => ({
+  KEY_FILE_EXTENSION: "json",
+  canSaveKeys: () => true,
+  decodeKeyFile: (value: string) => value,
+  encodeKeyFile: (json: string) => json,
+}));
+vi.mock("./log", () => ({ log: { warn: vi.fn() } }));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const A = "https://a.example";
+const B = "https://b.example";
+
+it("keeps each web origin once, the first ones that fit, whole", () => {
+  const big = "x".repeat(TAB_SESSION_STORAGE_MOST - 10);
+  expect(
+    sessionStorageToKeep([
+      { items: [["k", big]], origin: A },
+      { items: [["other", "x".repeat(20)]], origin: B },
+      { items: [["late", "1"]], origin: A },
+      { items: [["file", "1"]], origin: "null" },
+      { items: [], origin: "https://empty.example" },
+      { items: [["small", "1"]], origin: "https://c.example" },
+    ])?.map(({ items, origin }) => [origin, items.map(([key]) => key)]),
+  ).toEqual([
+    [A, ["k"]],
+    ["https://c.example", ["small"]],
+  ]);
+  expect(sessionStorageToKeep([{ items: [], origin: A }])).toBeNull();
+});
+
+/** What `source` puts in a new document at `origin` whose storage has `present`. */
+function runInPage(
+  source: string,
+  origin: string,
+  present: [string, string][] = [],
+) {
+  const stored = new Map(present);
+  // oxlint-disable-next-line typescript/no-implied-eval -- the page's script, run against a page of the test's
+  new Function("window", "location", source)(
+    {
+      sessionStorage: {
+        get length() {
+          return stored.size;
+        },
+        setItem: (key: string, value: string) => stored.set(key, value),
+      },
+    },
+    { origin },
+  );
+  return [...stored];
+}
+
+it("puts an origin's items back only in its own documents, and only into an empty storage", () => {
+  const source = putBackScript([
+    { items: [["token", "a"]], origin: A },
+    { items: [["step", "2"]], origin: B },
+  ]);
+  expect(runInPage(source, A)).toEqual([["token", "a"]]);
+  expect(runInPage(source, B)).toEqual([["step", "2"]]);
+  expect(runInPage(source, "https://c.example")).toEqual([]);
+  expect(runInPage(source, A, [["own", "1"]])).toEqual([["own", "1"]]);
+});
+
+const STORAGE: TabSessionStorage = [{ items: [["token", "a"]], origin: A }];
+
+it("gives the page its script before its history, and takes it out once the page has loaded", async () => {
+  const calls: string[] = [];
+  await restoreWithSessionStorage({
+    restore: () => {
+      calls.push("restore");
+      return Promise.resolve();
+    },
+    send: (method) => {
+      calls.push(method);
+      return Promise.resolve({ identifier: "7" });
+    },
+    storage: STORAGE,
+  });
+  expect(calls).toEqual([
+    "Page.enable",
+    "Page.addScriptToEvaluateOnNewDocument",
+    "restore",
+    "Page.removeScriptToEvaluateOnNewDocument",
+  ]);
+});
+
+it("brings the page back without its storage when the debugger does not answer, and takes out a script added late", async () => {
+  vi.useFakeTimers();
+  let answer: (value: unknown) => void = () => {};
+  const sent: string[] = [];
+  const restore = vi.fn(() => Promise.resolve());
+  const done = restoreWithSessionStorage({
+    restore,
+    send: (method) => {
+      sent.push(method);
+      return method === "Page.enable"
+        ? Promise.resolve({})
+        : method === "Page.addScriptToEvaluateOnNewDocument"
+          ? new Promise((resolve) => {
+              answer = resolve;
+            })
+          : Promise.resolve({});
+    },
+    storage: STORAGE,
+  });
+  await vi.advanceTimersByTimeAsync(1000);
+  await done;
+  expect(restore).toHaveBeenCalledOnce();
+  expect(sent).not.toContain("Page.removeScriptToEvaluateOnNewDocument");
+
+  answer({ identifier: "9" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sent).toContain("Page.removeScriptToEvaluateOnNewDocument");
+});
+
+it("saves the tabs that fit, in order, and reads back each that reads", () => {
+  const near = (size: number): TabSessionStorage => [
+    { items: [["k", "x".repeat(size - 1)]], origin: A },
+  ];
+  const fullTabs = Math.floor(
+    SAVED_SESSION_STORAGE_MOST / (TAB_SESSION_STORAGE_MOST - 10),
+  );
+  const tabs = Array.from(
+    { length: fullTabs + 2 },
+    (_, at): [BrowserTargetId, TabSessionStorage] => [
+      browserTargetOf(StoreId.newTabId()),
+      near(at === fullTabs + 1 ? 5 : TAB_SESSION_STORAGE_MOST - 10),
+    ],
+  );
+  const value = JSON.parse(savedSessionStorageText(tabs)) as {
+    "tabs.v1": unknown[];
+  };
+  value["tabs.v1"].push({ origins: "not a list", targetId: tabs[0]?.[0] });
+  const ids = tabs.map(([id]) => id);
+  expect(
+    readSavedSessionStorage(JSON.stringify(value)).map(([id]) => id),
+  ).toEqual([...ids.slice(0, fullTabs), ids[fullTabs + 1]]);
+});
+
+it("writes for the next launch what is kept of the tabs given, and removes the file once there are none", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tab-session-storage-"));
+  const file = path.join(dir, "browser", "tab-session-storage.json");
+  const [kept, closed] = [1, 2].map(() =>
+    browserTargetOf(StoreId.newTabId()),
+  ) as [BrowserTargetId, BrowserTargetId];
+  const before = createKeptSessionStorage(() => file);
+  before.keep(kept, STORAGE);
+  before.keep(closed, STORAGE);
+  before.writeNow([kept]);
+
+  const after = createKeptSessionStorage(() => file);
+  after.readSaved();
+  expect([after.get(kept), after.get(closed)]).toEqual([STORAGE, null]);
+
+  after.writeNow([]);
+  expect(fs.existsSync(file)).toBe(false);
+});

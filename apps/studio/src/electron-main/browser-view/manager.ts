@@ -141,6 +141,12 @@ import {
   SAVED_HISTORIES_FILE,
   type SavedHistory,
 } from "./saved-histories";
+import {
+  createKeptSessionStorage,
+  readSessionStorage,
+  restoreWithSessionStorage,
+  TAB_SESSION_STORAGE_FILE,
+} from "./tab-session-storage";
 import { noteFrameSession } from "./keyboard-without-focus";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
@@ -255,6 +261,9 @@ const RESTORE_WAIT_MS = 5000;
 // left: Chromium hears where that page was scrolled as it unloads, a moment
 // after the new one commits.
 const LEFT_PAGE_STATE_MS = 150;
+
+/** How often the live pages' `sessionStorage` is read for the next launch. */
+export const SESSION_STORAGE_READ_MS = 10_000;
 // How long a page just parked may keep the keyboard before a key reaching it
 // counts as taken: the pool waits 500 ms for a page moving between slots
 // (`SLOT_MOVE_SETTLE_MS` in `page-keyboard.ts`), and its report of the park
@@ -439,6 +448,9 @@ export interface BrowserViewManager {
   // Write every tab's history for the next launch at once, while the guests
   // are still up, and nothing after: a quit's first step.
   saveHistoriesForQuit: () => void;
+  // Forget every tab's `sessionStorage` kept for its next guest, for clearing
+  // the browser's site data.
+  forgetSessionStorage: () => void;
   // Close every tab's page for an approved quit, running its unload as a
   // tab's close does. Settles once every page is gone.
   closePagesForQuit: () => Promise<void>;
@@ -579,11 +591,17 @@ function createBrowserViewManager(): BrowserViewManager {
   const savedHistories = createSavedHistories(() =>
     path.join(workspaceBrowserDir(), SAVED_HISTORIES_FILE),
   );
+  // Each tab's `sessionStorage`, for the guest that next comes up on its
+  // history: read from its live page, and kept beside the histories above.
+  const keptSessionStorage = createKeptSessionStorage(() =>
+    path.join(workspaceBrowserDir(), TAB_SESSION_STORAGE_FILE),
+  );
   let isSavedRead = false;
   const readSavedHistories = () => {
     if (!isSavedRead) {
       isSavedRead = true;
       keptHistories.keepEarlier(savedHistories.read());
+      keptSessionStorage.readSaved();
     }
   };
   const historiesToSave = (): [BrowserTargetId, SavedHistory][] => {
@@ -621,6 +639,42 @@ function createBrowserViewManager(): BrowserViewManager {
       savedHistories.writeLater(historiesToSave);
     }
   };
+  // The tabs whose `sessionStorage` is kept for the next launch: those whose
+  // histories are.
+  const sessionStorageToSave = () =>
+    historiesToSave().map(([targetId]) => targetId);
+  /** Reads a live page's `sessionStorage` into what its tab keeps, unless its guest has gone meanwhile. */
+  const readSessionStorageOf = async (targetId: BrowserTargetId) => {
+    const guest = liveGuestOf(targetId);
+    if (!guest) {
+      return;
+    }
+    const storage = await readSessionStorage(guest);
+    if (liveGuestOf(targetId) === guest) {
+      keptSessionStorage.keep(targetId, storage);
+    }
+  };
+  // Every page awake is read now and then, so a relaunch brings back what it
+  // had a moment before the quit; a page asleep has had no reason to change it.
+  setInterval(() => {
+    if (isQuitting) {
+      return;
+    }
+    const reading = [...entries.values()].flatMap((entry) =>
+      entry.spare || entry.asleep || entry.closing
+        ? []
+        : [readSessionStorageOf(entry.targetId)],
+    );
+    void Promise.all(reading).then(() => {
+      if (!isQuitting) {
+        keptSessionStorage.keepOnly([
+          ...entries.keys(),
+          ...keptHistories.all().map(([targetId]) => targetId),
+        ]);
+        keptSessionStorage.writeLater(sessionStorageToSave);
+      }
+    });
+  }, SESSION_STORAGE_READ_MS).unref();
   const closeIfPlaying = createPutAwaySound({
     close: (targetId) => {
       void browser.discardTarget(targetId);
@@ -1446,9 +1500,19 @@ function createBrowserViewManager(): BrowserViewManager {
     } else if (returnTo) {
       entry.returnTo = null;
       const { entries: pages, index } = returnTo;
-      void guest.navigationHistory
-        .restore({ entries: pages, index })
-        .catch(noop);
+      const restore = () =>
+        guest.navigationHistory.restore({ entries: pages, index });
+      const storage = keptSessionStorage.get(targetId);
+      if (storage) {
+        ensureDebuggerAttached(entry);
+        void restoreWithSessionStorage({
+          restore,
+          send: (method, params) => guest.debugger.sendCommand(method, params),
+          storage,
+        }).catch(noop);
+      } else {
+        void restore().catch(noop);
+      }
       settleLate();
     } else {
       void guest.loadURL("about:blank");
@@ -1933,7 +1997,10 @@ function createBrowserViewManager(): BrowserViewManager {
       movePopup(existing, webContentsId);
       return;
     }
-    const scroll = await pageScrollOf(existing.webContents);
+    const [scroll] = await Promise.all([
+      pageScrollOf(existing.webContents),
+      readSessionStorageOf(targetId),
+    ]);
     // Handed on again, or closed, while the page answered.
     if (entries.get(targetId) !== existing) {
       return;
@@ -2042,6 +2109,10 @@ function createBrowserViewManager(): BrowserViewManager {
 
     readSavedHistories();
     const returnTo = keptHistories.take(targetId, restoreUrl);
+    // A tab that opens afresh starts with nothing in `sessionStorage`.
+    if (!returnTo) {
+      keptSessionStorage.forget(targetId);
+    }
     const returnUrl = returnTo?.entries[returnTo.index]?.url;
     if (returnUrl !== undefined) {
       noteRestored(targetId, returnUrl);
@@ -2232,12 +2303,21 @@ function createBrowserViewManager(): BrowserViewManager {
 
   const browser: BrowserConfig = {
     hasNoWindow: false,
-    closeTarget: (targetId) => endTarget(targetId, { unload: true }),
+    closeTarget: (targetId) => {
+      keptSessionStorage.forget(targetId);
+      return endTarget(targetId, { unload: true });
+    },
     createTarget,
     discardTarget: async (targetId) => {
       // A popup unloaded could never be loaded again with its link to the
       // page that opened it, so it stays as it is.
       if (entries.get(targetId)?.popupView) {
+        return;
+      }
+      const entry = entries.get(targetId);
+      await readSessionStorageOf(targetId);
+      // Closed, or discarded already, while the page answered.
+      if (entries.get(targetId) !== entry) {
         return;
       }
       const history = historyOfGuest(targetId);
@@ -2801,12 +2881,17 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       try {
         savedHistories.writeNow(historiesToSave());
+        keptSessionStorage.writeNow(sessionStorageToSave());
       } catch (error) {
         log.warn(`quit: could not save the tabs' histories: ${String(error)}`);
       }
       isQuitting = true;
     },
     setHostFocus,
+    forgetSessionStorage: () => {
+      keptSessionStorage.clear();
+      keptSessionStorage.writeNow([]);
+    },
     closePagesForQuit: async () => {
       // A popup left in a window of its own has no entry, and closes too.
       const popupWindows = [...guests.records()].flatMap((record) =>

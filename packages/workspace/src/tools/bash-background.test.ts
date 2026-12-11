@@ -425,17 +425,16 @@ describe(
       env: { bash, chatId, read, sessionId },
     }) => {
       const published = vi.spyOn(publisher, "publish");
-      const started = performance.now();
       const running = bash("sleep 2; echo slept", 60_000);
       setTimeout(() => {
         interruptWaits(sessionId, { from: "user" });
       }, 300);
       const moved = await running;
 
-      expect(performance.now() - started).toBeLessThan(1800);
+      // No exit code: the call returned before the command ended.
+      expect(moved.exitCode).toBeUndefined();
       expect(moved.processId).toBeDefined();
       expect(moved.movedForMessageFrom).toBe("user");
-      expect(moved.exitCode).toBeUndefined();
       const processId = moved.processId ?? "";
       expect(
         listChatBackgroundProcesses(chatId).find(

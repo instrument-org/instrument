@@ -45,32 +45,9 @@ export const GETTING_STARTED = {
       words: "Take the browser for a spin while I watch.",
     },
     {
-      demo: "several-at-once",
-      name: "Three dogs, side by side",
-      words:
-        "I’m not getting a dog. But if I were, which three breeds would be happiest in a small apartment? Look into all three at once and lay them out side by side.",
-    },
-    {
-      demo: "shoebox",
-      name: "The shoebox",
-      words:
-        "My Shoebox folder is a month of receipts I swore I’d deal with. Sort it out and show me where the money went. Be gentle.",
-    },
-    {
-      name: "Make a page",
-      words:
-        "Make me a page for a perfect weekend somewhere I’ve never been, with photos, a map and a plan for each day.",
-    },
-    {
       name: "Tidy my Downloads",
       words:
         "Tidy my Downloads folder, and tell me about the oldest thing in there I forgot about.",
-    },
-    {
-      demo: "set-me-up",
-      name: "Set me up",
-      words:
-        "Interview me and set Instrument up for my actual life. Keep it quick, I have things to do.",
     },
   ],
   /** A Phosphor icon from the projects' set (`project-marks.ts`). */
@@ -82,8 +59,6 @@ export const GETTING_STARTED = {
    */
   instructions: (groups: readonly GettingStartedGroup[]) =>
     `This project is for trying Instrument. \`$INSTRUMENT_PROJECT\` is this project's folder.
-
-Pages made here use images, color and a real layout, never a plain text page.
 
 Some tab groups here are demos with their own steps. When a chat asks for one, or works on its files, your first call is \`cat\` on its steps in bash, before you say anything; then follow them:
 ${groups.flatMap(({ demo, name }) => (demo === undefined ? [] : [`- “${name}”: \`"$INSTRUMENT_PROJECT/${GETTING_STARTED_DEMOS[demo].steps}"\``])).join("\n")}

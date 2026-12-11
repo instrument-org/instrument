@@ -49,8 +49,6 @@ const config: KnipConfig = {
         "scripts/*.{ts,tsx,js}!",
         // Loaded as an extension and run as its native host by scripts/check-extension-runtime.ts.
         "scripts/extension-runtime-fixture/*.{js,mjs}!",
-        // Copied into the Getting started project and run by its chats' agent.
-        "src/electron-main/getting-started/pages/*/*.mjs!",
         "electron-builder/win-cloud-hsm-sign.js!",
         "electron-builder/win-sign-file.js!",
         "src/client/components/ui/*.tsx!",
@@ -58,8 +56,6 @@ const config: KnipConfig = {
         "src/client/main.tsx!",
         "src/electron-main/boot.ts!",
         "src/electron-preload/index.ts!",
-        // Copied into a person's folder with the Getting started project and run there by the agent.
-        "src/electron-main/getting-started/pages/*/kit/build.mjs!",
         // Page editor guest: built by a nested Vite build in electron.vite.config.ts.
         "src/browser-guest/preload.ts!",
         "src/browser-guest/editor/index.ts!",

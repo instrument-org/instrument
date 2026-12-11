@@ -32,8 +32,8 @@ const write = async (at: string, text: string) => {
   await fs.mkdir(path.dirname(path.join(projectDir, at)), { recursive: true });
   await fs.writeFile(path.join(projectDir, at), text);
 };
-const shoeboxTop = async () =>
-  (await fs.readdir(path.join(projectDir, "Shoebox"))).toSorted();
+const gymTop = async () =>
+  (await fs.readdir(path.join(projectDir, "Browser gym"))).toSorted();
 
 describe("Getting started's demos", () => {
   it("places every demo's steps in the project's folder", async () => {
@@ -60,18 +60,20 @@ describe("Getting started's demos", () => {
 
   it("leaves a copy that is already there alone the first time", async () => {
     await write("instrument-tour.html", "the person's edit");
-    await write("Shoebox/Receipts/2026-11-02 Greenleaf Market 66.25.jpg", "");
+    await write("Browser gym/notes.md", "the person's notes");
     await place(false);
     expect(await read("instrument-tour.html")).toBe("the person's edit");
-    expect(await shoeboxTop()).toEqual(["Receipts"]);
-    await expect(read("Browser gym/INSTRUCTIONS.md")).resolves.not.toBe("");
+    expect(await gymTop()).toEqual(["notes.md"]);
+    await expect(read(".instrument-tour/INSTRUCTIONS.md")).resolves.not.toBe(
+      "",
+    );
   });
 
   it("copies the shipped files over their copies on Make again, keeping what was made there", async () => {
     await place(false);
     await write("instrument-tour.html", "the person's edit");
-    await write("Shoebox/Spending.html", "the page a chat made");
-    await write("several-at-once/page.json", "{}");
+    await write("Browser gym/index.html", "a chat's edit");
+    await write("Browser gym/results.html", "the page a chat made");
     await place(true);
     expect(await read("instrument-tour.html")).toBe(
       await fs.readFile(
@@ -79,8 +81,8 @@ describe("Getting started's demos", () => {
         "utf8",
       ),
     );
-    expect(await read("Shoebox/Spending.html")).toBe("the page a chat made");
-    expect(await read("several-at-once/page.json")).toBe("{}");
+    expect(await read("Browser gym/index.html")).not.toBe("a chat's edit");
+    expect(await read("Browser gym/results.html")).toBe("the page a chat made");
   });
 
   it("reads the demos under resources once packaged", () => {

@@ -38,8 +38,6 @@ sprin = "sprin"
 exclud = "exclud"
 # A preview build name cut at its length cap in a test.
 wel = "wel"
-# ReportLab's own method name, called by the shoebox demo's file maker.
-drawCentredString = "drawCentredString"
 # The `b a` branch in a sed one-liner, written `$!ba`.
 ba = "ba"
 # tasklist's output-format switch, `/FO CSV`.

@@ -23,21 +23,6 @@ export const GETTING_STARTED_DEMOS = {
     ],
     steps: ".instrument-tour/INSTRUCTIONS.md",
   },
-  "set-me-up": {
-    copies: [{ from: "set-me-up", to: "set-me-up" }],
-    steps: "set-me-up/INSTRUCTIONS.md",
-  },
-  "several-at-once": {
-    copies: [{ from: "several-at-once", to: "several-at-once" }],
-    steps: "several-at-once/INSTRUCTIONS.md",
-  },
-  shoebox: {
-    copies: [
-      { from: "shoebox/files", to: "Shoebox" },
-      { from: "shoebox/kit", to: "Shoebox/.shoebox" },
-    ],
-    steps: "Shoebox/.shoebox/INSTRUCTIONS.md",
-  },
 } as const satisfies Record<
   string,
   { copies: readonly { from: string; to: string }[]; steps: string }

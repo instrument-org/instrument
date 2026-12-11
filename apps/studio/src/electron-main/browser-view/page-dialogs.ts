@@ -548,6 +548,24 @@ export function askBeforeClosingPage(
 }
 
 /**
+ * Closes a page for a quit already approved, its leave question asked then,
+ * so it goes without asking again. The close runs the page's `beforeunload`,
+ * `pagehide` and `unload`, as Chromium's close of a tab does and `app.exit`
+ * does not, so what a site writes as it leaves (Discord, its sign-in, kept
+ * only in memory while a page is open) is stored for the next launch.
+ * Settles once the page is gone.
+ */
+export function closePageForQuit(guest: WebContents): Promise<void> {
+  return new Promise((resolve) => {
+    leaveOnce.add(guest.id);
+    guest.once("destroyed", () => {
+      resolve();
+    });
+    guest.close({ waitForBeforeUnload: true });
+  });
+}
+
+/**
  * Answers Leave Page to every page asking whether to leave for the quit, as
  * Cmd+Q pressed again does. How many it answered.
  */

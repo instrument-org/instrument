@@ -126,7 +126,11 @@ import { appDataOutputFolder, workspaceDbFileOf } from "./workspaces";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { ensureOutputFolderIcon } from "./output-folder-icon";
 import { isRefusedFile } from "./refused-files";
-import { BROWSER_SESSIONS_CLOSE_MS, quitMachine } from "./quit-machine";
+import {
+  BROWSER_SESSIONS_CLOSE_MS,
+  PAGES_CLOSE_MS,
+  quitMachine,
+} from "./quit-machine";
 import { quitPrompt, runningJobNames } from "./quit-prompt";
 import { getRegistryDir } from "./registry-dir";
 import { armQuitWatchdog } from "./quit-watchdog";
@@ -158,6 +162,7 @@ const QUIT_FLUSH_MS = ms("1 second");
 const QUIT_TEARDOWN_MS =
   FINISH_BEFORE_LEAVING_MS +
   BROWSER_SESSIONS_CLOSE_MS +
+  PAGES_CLOSE_MS +
   BACKGROUND_PROCESS_TEARDOWN_MS +
   QUIT_TEARDOWN_SLACK_MS +
   QUIT_FLUSH_MS;
@@ -526,6 +531,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
             });
         }),
         closeBrowserSessions: fromPromise(() => closeAllAgentBrowserSessions()),
+        closePages: fromPromise(() => browserViewManager.closePagesForQuit()),
         finishWindows: fromPromise(() => {
           browserViewManager.saveHistoriesForQuit();
           return finishBeforeLeaving(

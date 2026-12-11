@@ -141,6 +141,7 @@ import { alarms } from "@instrument-org/shared/alarms";
 import { log } from "./log";
 import {
   askBeforeClosingPage,
+  closePageForQuit,
   guardPageLeaving,
   isDebuggerDialogEvent,
   pageDialogs,
@@ -432,6 +433,9 @@ export interface BrowserViewManager {
   // Write every tab's history for the next launch at once, while the guests
   // are still up, and nothing after: a quit's first step.
   saveHistoriesForQuit: () => void;
+  // Close every tab's page for an approved quit, running its unload as a
+  // tab's close does. Settles once every page is gone.
+  closePagesForQuit: () => Promise<void>;
   teardown: () => void;
 }
 
@@ -2735,6 +2739,16 @@ function createBrowserViewManager(): BrowserViewManager {
       isQuitting = true;
     },
     setHostFocus,
+    closePagesForQuit: async () => {
+      await Promise.all(
+        [...entries.values()].flatMap((entry) => {
+          const guest = entry.webContents;
+          return entry.spare || !guest || guest.isDestroyed()
+            ? []
+            : [closePageForQuit(guest)];
+        }),
+      );
+    },
     teardown: () => {
       // A copy: a tab destroyed and made again under its id while the loop
       // runs would otherwise come round again, and again. Each line names the

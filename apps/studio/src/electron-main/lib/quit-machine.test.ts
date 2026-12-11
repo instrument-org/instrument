@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor, fromPromise } from "xstate";
 
-import { BROWSER_SESSIONS_CLOSE_MS, quitMachine } from "./quit-machine";
+import {
+  BROWSER_SESSIONS_CLOSE_MS,
+  PAGES_CLOSE_MS,
+  quitMachine,
+} from "./quit-machine";
 
 const TEARDOWN_MS = 10_000;
 
@@ -18,11 +22,13 @@ function deferred<T = void>() {
 function createHarness({
   approve = () => Promise.resolve(true),
   closeBrowserSessions = () => Promise.resolve(),
+  closePages = () => Promise.resolve(),
   finishWindows = () => Promise.resolve(),
   stopServices = () => Promise.resolve(),
 }: {
   approve?: () => Promise<boolean>;
   closeBrowserSessions?: () => Promise<void>;
+  closePages?: () => Promise<void>;
   finishWindows?: () => Promise<void>;
   stopServices?: () => Promise<void>;
 } = {}) {
@@ -41,6 +47,7 @@ function createHarness({
       actors: {
         approve: fromPromise(approveSpy),
         closeBrowserSessions: fromPromise(closeBrowserSessions),
+        closePages: fromPromise(closePages),
         finishWindows: fromPromise(finishWindows),
         stopServices: fromPromise(stopServicesSpy),
       },
@@ -249,6 +256,39 @@ describe("quit machine", () => {
       "teardown browser views",
       "exit",
     ]);
+  });
+
+  it("closes the pages after the browser sessions and before the views go", async () => {
+    const calls: string[] = [];
+    const closing = deferred();
+    const h = createHarness({
+      closeBrowserSessions: () => {
+        calls.push("close browser sessions");
+        return Promise.resolve();
+      },
+      closePages: () => {
+        calls.push("close pages");
+        return closing.promise;
+      },
+    });
+    h.send("quitRequested");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual(["close browser sessions", "close pages"]);
+    expect(h.calls).toEqual([]);
+
+    closing.resolve();
+    await vi.runAllTimersAsync();
+    expect(h.calls).toEqual(["teardown browser views", "exit"]);
+  });
+
+  it("moves on when a page never finishes closing", async () => {
+    const h = createHarness({ closePages: () => new Promise(() => {}) });
+    h.send("quitRequested");
+    await vi.advanceTimersByTimeAsync(PAGES_CLOSE_MS - 1);
+    expect(h.calls).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.calls).toEqual(["teardown browser views", "exit"]);
   });
 
   it("still exits on the deadline when the services hang", async () => {

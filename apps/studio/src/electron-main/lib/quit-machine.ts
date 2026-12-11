@@ -7,6 +7,12 @@ import { assign, fromPromise, setup } from "xstate";
 export const BROWSER_SESSIONS_CLOSE_MS = 3000;
 
 /**
+ * How long the tabs' pages get to run their unload before teardown moves on
+ * and `app.exit` ends them where they are.
+ */
+export const PAGES_CLOSE_MS = 1000;
+
+/**
  * A quit, from the first ask to `app.exit`.
  *
  * One user-initiated quit reaches the app more than once: outside macOS the
@@ -23,8 +29,10 @@ export const BROWSER_SESSIONS_CLOSE_MS = 3000;
  * Teardown first has every window finish what it put off (a deletion still
  * offering Undo, typing not yet in its draft), since `app.exit` unloads no
  * page, then closes the agent browser sessions (each bounded on its own),
- * then tears down the browser views and stops the services. One deadline over everything
- * means a step that hangs still ends in an exit.
+ * then closes the tabs' pages so each runs its unload, as a site that keeps
+ * what it writes as it leaves (a sign-in) expects, then tears down the
+ * browser views and stops the services. One deadline over everything means a
+ * step that hangs still ends in an exit.
  */
 export const quitMachine = setup({
   actions: {
@@ -41,12 +49,14 @@ export const quitMachine = setup({
     /** The running-agents prompt. True to go ahead; a throw also goes ahead. */
     approve: fromPromise<boolean>(() => Promise.resolve(true)),
     closeBrowserSessions: fromPromise<void>(() => Promise.resolve()),
+    closePages: fromPromise<void>(() => Promise.resolve()),
     /** Every window's put-off writes landed in main; bounded by its own deadline. */
     finishWindows: fromPromise<void>(() => Promise.resolve()),
     stopServices: fromPromise<void>(() => Promise.resolve()),
   },
   delays: {
     browserSessionsClose: BROWSER_SESSIONS_CLOSE_MS,
+    pagesClose: PAGES_CLOSE_MS,
     /** Set per app from what the slowest service allows itself. */
     teardown: 10_000,
   },
@@ -149,13 +159,21 @@ export const quitMachine = setup({
           after: {
             browserSessionsClose: {
               actions: "reportBrowserSessionsTimeout",
-              target: "stoppingServices",
+              target: "closingPages",
             },
           },
           invoke: {
+            onDone: "closingPages",
+            onError: "closingPages",
+            src: "closeBrowserSessions",
+          },
+        },
+        closingPages: {
+          after: { pagesClose: "stoppingServices" },
+          invoke: {
             onDone: "stoppingServices",
             onError: "stoppingServices",
-            src: "closeBrowserSessions",
+            src: "closePages",
           },
         },
         stoppingServices: {

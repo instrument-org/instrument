@@ -59,6 +59,40 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("a paste that lands after the box moved on", () => {
+  it("leaves the draft it was pasted into alone, rather than writing the next draft's items over it", async () => {
+    let land = (_written: { path: string; size: number }) => {};
+    stage.mockReturnValue(
+      new Promise((resolve) => {
+        land = resolve;
+      }),
+    );
+    let draft = "d1";
+    const written: { attached: unknown; draftId: string }[] = [];
+    const { result } = renderHook(() =>
+      useDraftStaging({
+        draftFor: () => draft,
+        onChange: (draftId, update) => {
+          written.push({ attached: update({} as Draft).attached, draftId });
+        },
+      }),
+    );
+
+    act(() => {
+      result.current.keepItems([pasted("i1", "image.png")]);
+    });
+    draft = "d2";
+    act(() => {
+      result.current.keepItems([]);
+    });
+    written.length = 0;
+    land({ path: "/ws/Drafts/d1/image.png", size: 2 });
+    await settle();
+
+    expect(written.filter((write) => write.draftId === "d1")).toEqual([]);
+  });
+});
+
 describe("a draft's pasted files at send", () => {
   it("sends the name the file was written under, not the one pasted twice", async () => {
     stage.mockResolvedValue({

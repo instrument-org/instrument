@@ -54,6 +54,8 @@ export function useDraftStaging({
 }) {
   const staged = useRef(new Map<string, DraftAttachment | null>());
   const latestItems = useRef<AttachedItem[]>([]);
+  /** The draft `latestItems` came from, which the box may have left since. */
+  const latestDraft = useRef<string | undefined>(undefined);
   /** Pastes taken out of the box before their write landed, by item id, with the draft they were for. */
   const takenOut = useRef(new Map<string, string>());
 
@@ -65,6 +67,7 @@ export function useDraftStaging({
 
   const keepAttached = (draftId: string, items: AttachedItem[]) => {
     latestItems.current = items;
+    latestDraft.current = draftId;
     const kept = items.flatMap((item) => {
       if (item.type === "file" && "content" in item) {
         const written = staged.current.get(item.id);
@@ -134,6 +137,7 @@ export function useDraftStaging({
       const draftId = draftFor(items.length > 0);
       if (draftId === undefined) {
         latestItems.current = items;
+        latestDraft.current = undefined;
         return;
       }
       for (const item of items) {
@@ -166,7 +170,11 @@ export function useDraftStaging({
               path,
               size,
             });
-            keepAttached(draftId, latestItems.current);
+            // The box may hold another draft by now, or none after a send,
+            // whose items would be written over this draft's.
+            if (latestDraft.current === draftId) {
+              keepAttached(draftId, latestItems.current);
+            }
           })
           .catch(() => {
             staged.current.delete(item.id);
@@ -258,6 +266,8 @@ export function useFolderItems({
     if (was === undefined || was.id !== id) {
       const box = input.current;
       if (box === null) {
+        // Not seen yet: the next look, with the box there, starts over.
+        seen.current = was;
         return;
       }
       // What a restore just handed the box is not in its snapshot until it

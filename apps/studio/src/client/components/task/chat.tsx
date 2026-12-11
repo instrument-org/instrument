@@ -928,7 +928,11 @@ export function ChatConversation({
   // with nothing on screen saying so.
   const drawnFor = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
-    if (draftKey.scope !== "chat" || drawnFor.current === draftKey.chatId) {
+    if (
+      draftKey.scope !== "chat" ||
+      drawnFor.current === draftKey.chatId ||
+      promptInputRef.current === null
+    ) {
       return;
     }
     drawnFor.current = draftKey.chatId;

@@ -842,8 +842,8 @@ function AppsSection({
 }
 
 /**
- * The services picked in setup and not set up yet, as one row: a few of
- * their icons side by side and how many there are. It opens the Apps page's
+ * The services picked in setup and not set up yet, as one row: how many
+ * there are, then a few of their icons at its end. It opens the Apps page's
  * Ready to set up, where they come first.
  */
 function ToSetUpRow({
@@ -861,10 +861,14 @@ function ToSetUpRow({
       {...bookmarkClicks(`${APPS_HREF}?show=ready`, openAppsPage)}
       type="button"
     >
-      <span className="flex shrink-0 gap-1">
+      <span className="grid size-4 shrink-0 place-items-center">
+        <PlusIcon className="size-4" />
+      </span>
+      <span className="min-w-0 truncate">{label}</span>
+      <span className="ml-auto flex shrink-0 gap-1">
         {picked.slice(0, 3).map((entry) => (
           <AppIcon
-            className="size-5"
+            className="size-4"
             icon={entry.icon}
             key={entry.slug}
             name={entry.name}
@@ -874,7 +878,6 @@ function ToSetUpRow({
           />
         ))}
       </span>
-      <span className="min-w-0 truncate">{label}</span>
     </button>
   );
 }

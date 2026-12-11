@@ -342,21 +342,32 @@ async function folderGate(
   }
   const { rules } = await chatReach(ctx.chatId);
   const shown = (each: string) => JSON.stringify(shellPath(each));
-  const decided = folderAsk({ hostPath, rules, shown });
-  if ("refusal" in decided) {
-    return { kind: "refused", message: decided.refusal };
+  // A link is asked of where it leads too, since the sandbox opens the
+  // project's folder there: a link to a closed folder, made in one the chat
+  // reaches, would otherwise open it with no card.
+  const real = canonicalizeThroughMissing(hostPath);
+  const asked =
+    real === null || withoutDataVolume(real) === hostPath
+      ? [hostPath]
+      : [hostPath, withoutDataVolume(real)];
+  for (const each of asked) {
+    const decided = folderAsk({ hostPath: each, rules, shown });
+    if ("refusal" in decided) {
+      return { kind: "refused", message: decided.refusal };
+    }
+    if (decided.allowed) {
+      continue;
+    }
+    // The card asks for the folder the project takes, which the person
+    // named, never a broader one above it as a card for a path in it would.
+    const askId = await recordAsk({ ...ctx.asker, reason }, "folder", each);
+    return {
+      askId,
+      kind: "card",
+      message: `${shown(each)} is not a folder this chat reaches, so nothing was changed. The user now sees a card ${ABOVE_REPLY_BOX} asking for ${shown(each)}; your turn ends here, and once they allow it, run this command again.`,
+    };
   }
-  if (decided.allowed) {
-    return { kind: "allowed" };
-  }
-  // The card asks for the folder the project takes, which the person named,
-  // never a broader one above it as a card for a path in it would.
-  const askId = await recordAsk({ ...ctx.asker, reason }, "folder", hostPath);
-  return {
-    askId,
-    kind: "card",
-    message: `${shown(hostPath)} is not a folder this chat reaches, so nothing was changed. The user now sees a card ${ABOVE_REPLY_BOX} asking for ${shown(hostPath)}; your turn ends here, and once they allow it, run this command again.`,
-  };
+  return { kind: "allowed" };
 }
 
 /** A project as listed now, after a change to it. */

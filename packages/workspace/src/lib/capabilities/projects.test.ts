@@ -362,6 +362,29 @@ EOF`;
     });
   });
 
+  it.skipIf(process.platform === "win32")(
+    "asks for the folder a link in the Instrument folder leads to",
+    async () => {
+      const link = path.join(getWorkspaceConfig().rootDir, "Site");
+      fs.symlinkSync(outside, link);
+
+      const { results } =
+        await turn(`instrument projects create Site --folder ${shellPath(link)} <<'EOF'
+Run the tests before every commit.
+EOF`);
+
+      expect(results[0]?.exitCode).not.toBe(0);
+      expect(await project("Site")).toBeUndefined();
+      expect(fs.readdirSync(outside)).toEqual([]);
+      expect(await cards()).toEqual([
+        {
+          reason: "To make this folder the project “Site”.",
+          target: fs.realpathSync(outside),
+        },
+      ]);
+    },
+  );
+
   it("refuses a folder that is not there, raising no card", async () => {
     const missing = path.join(outside, "nothing-here");
     const { results } = await turn(

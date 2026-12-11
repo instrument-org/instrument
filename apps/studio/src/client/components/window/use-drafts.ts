@@ -340,8 +340,9 @@ export function useDrafts({
       };
       let listed: ListedAt | null | undefined;
       try {
-        ({ id: chatId, listed } =
-          await rpcClient.workspace.chats.ensure.call(ensuring));
+        const ensured = await rpcClient.workspace.chats.ensure.call(ensuring);
+        chatId = ensured.id;
+        listed = ensured.listed;
         // Known at once to the chat's screen, which asks for its session.
         queryClient.setQueryData(
           rpcClient.workspace.chats.session.queryKey({

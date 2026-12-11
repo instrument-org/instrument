@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { AIGatewayModel } from "../schemas/model";
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
+import { withClaudeAutoCompactLimit } from "./claude-auto-compact-limit";
 import { demoteSupersededModels } from "./demote-superseded-models";
 import { markReplacedModels } from "./mark-replaced-models";
 import { demoteVariantsOfListedModels } from "./demote-variants-of-listed-models";
@@ -101,7 +102,7 @@ export function fetchModelsForProvider(
             representableModels(rawModels, config, captureException),
           ),
         ),
-      );
+      ).map(withClaudeAutoCompactLimit);
 
       // Don't cache an empty list: a transient empty (or filtered-to-nothing)
       // response would otherwise clobber the last-known-good models and defeat

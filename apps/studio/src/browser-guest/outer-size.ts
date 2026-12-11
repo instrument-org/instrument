@@ -102,6 +102,7 @@ export function sizeWindowAsPageInPage(
   for (const [name, index] of Object.entries(outer)) {
     const own = Object.getOwnPropertyDescriptor(window, name);
     const enumerable = own?.enumerable ?? true;
+    // oxlint-disable-next-line typescript/unbound-method -- kept to call on the window with `Reflect.apply`, past the replacement
     const native = own?.get;
     Object.defineProperty(window, name, {
       configurable: true,

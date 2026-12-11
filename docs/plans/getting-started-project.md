@@ -6,11 +6,11 @@ Every person gets, once per workspace, a project called Getting started holding 
 
 ## What is made
 
-- **The project**: "Getting started", over `Projects/Getting started` in the Instrument folder, marked with the projects' `compass` icon on `deep-teal`, pinned as a well on this computer. The person owns it and can delete it. Its `AGENTS.md` says the project is for trying Instrument and that a chat here, when it finishes, suggests another of its groups by name (the names made are listed).
-- **The groups**, top to bottom: "Set up my apps" while this computer's To set up list has anything on it; "Make a page"; one group for an app, the first whose services meet a pick on this computer's To set up list or one of the workspace's connected apps (Gmail or Slack, a calendar, Linear, Notes or Notion); at most four groups; "Tidy my Downloads". Each is a tab group named for it, listed in the project's well, holding one new chat on its own draft, filed under the project (`project:` in the draft), so the chat sent from it reads the project's instructions.
+- **The project**: "Getting started", over `Projects/Getting started` in the Instrument folder, marked with the projects' `compass` icon on `deep-teal`, pinned as a well on this computer. The person owns it and can delete it. Its `AGENTS.md` says the project is for trying Instrument and that a chat here, when it finishes, suggests another of its groups by name (the names made are listed), and that a page made here uses images, color and a real layout.
+- **The groups**, top to bottom: "Set up my apps" while this computer's To set up list has anything on it; one group for an app, the first whose services meet a pick on this computer's To set up list or one of the workspace's connected apps (Gmail or Slack, a calendar, Linear, Notes or Notion); "Make a page", a page that needs no apps; at most four groups; "Tidy my Downloads". Each is a tab group named for it, listed in the project's well, holding one new chat on its own draft, filed under the project (`project:` in the draft), so the chat sent from it reads the project's instructions.
 - **Every word** is in one file, [`content.ts`](../../apps/studio/src/electron-main/getting-started/content.ts): the name, mark, instructions and groups with the services that choose them. [`groups-for-picks.ts`](../../apps/studio/src/electron-main/getting-started/groups-for-picks.ts) reads it.
 
-A named tab group whose one tab is a new chat on a draft leads its sidebar row with its name, the draft's words under it (`leadsWithName` in `group-row-lines.tsx`).
+A named tab group whose one tab is a new chat on a draft is one sidebar row, its name alone (`leadsWithName` in `group-row-lines.tsx`).
 
 ## When
 

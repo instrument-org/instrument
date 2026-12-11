@@ -31,36 +31,42 @@ export const GETTING_STARTED = {
     {
       name: "Set up my apps",
       when: "toSetUp",
-      words: "Set up my apps and show me what you can do.",
-    },
-    {
-      name: "Make a page",
       words:
-        "Make me a page that shows what you could do for me with the apps I use.",
+        "Set up my apps, then show me one thing you can do with each that I’d never think to ask.",
     },
     {
       name: "What needs a reply today",
       services: ["gmail", "slack"],
-      words: "What needs a reply from me today?",
+      words:
+        "Who am I keeping waiting? Find the messages I owe a reply and draft a one-line answer to each, oldest first.",
     },
     {
       name: "Plan my week",
       services: ["google-calendar", "apple-calendar", "fantastical"],
-      words: "Plan my week from my calendar.",
+      words:
+        "Find the most crowded day on my calendar this week and tell me what I could move to make it lighter.",
     },
     {
       name: "What’s assigned to me",
       services: ["linear"],
-      words: "What’s assigned to me in Linear?",
+      words:
+        "What’s assigned to me in Linear, and which one should I do first?",
     },
     {
       name: "Find my to-dos in my notes",
       services: ["apple-notes", "notion"],
-      words: "Find the to-dos in my notes and list them for me.",
+      words:
+        "Dig up the to-dos I wrote in my notes and never finished, stalest first.",
+    },
+    {
+      name: "Make a page",
+      words:
+        "Make me a page for a perfect weekend somewhere I’ve never been, with photos, a map and a plan for each day.",
     },
     {
       name: "Tidy my Downloads",
-      words: "Tidy my Downloads folder.",
+      words:
+        "Tidy my Downloads folder, and tell me about the oldest thing in there I forgot about.",
     },
   ],
   /** A Phosphor icon from the projects' set (`project-marks.ts`). */
@@ -71,6 +77,8 @@ export const GETTING_STARTED = {
    */
   instructions: (groups: readonly string[]) =>
     `This project is for trying Instrument.
+
+Pages made here use images, color and a real layout, never a plain text page.
 
 When a chat here finishes, suggest one of the other tab groups in this project by name: ${groups.map((name) => `"${name}"`).join(", ")}.
 `,

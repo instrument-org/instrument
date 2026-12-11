@@ -13,8 +13,8 @@ describe("Getting started's groups for the picks", () => {
   it("adds Set up my apps and the first group a pick meets, in the content's order", () => {
     expect(namesFor(["linear", "slack", "notion"])).toEqual([
       "Set up my apps",
-      "Make a page",
       "What needs a reply today",
+      "Make a page",
       "Tidy my Downloads",
     ]);
   });
@@ -29,8 +29,8 @@ describe("Getting started's groups for the picks", () => {
 
   it("gives someone with apps connected and nothing picked the group of the first that has one", () => {
     expect(namesFor([], ["notion", "google-calendar"])).toEqual([
-      "Make a page",
       "Plan my week",
+      "Make a page",
       "Tidy my Downloads",
     ]);
   });

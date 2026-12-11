@@ -1,13 +1,14 @@
 {
-  "source": "app-store",
-  "id": 570060128,
+  "source": "site",
+  "url": "https://d35aaqx5ub95lt.cloudfront.net/images/duolingo-touch-icon2.png",
   "license": "trademark",
+  "override": "the App Store icon is an event character rather than Duo the owl",
   "look": {
-    "digest": "4d2aba07367fe953e5000083b949e2f8239231476edf1a02b7db9f6b9d04c572",
+    "digest": "9cde6b94e9e0bc2c8f8578305799e037b690fab221369cab555ce1f945636b96",
     "ink": {
       "height": 1,
-      "light": 0.743,
-      "solidity": 1,
+      "light": 0.953,
+      "solidity": 0.962,
       "width": 1,
       "x": 0,
       "y": 0

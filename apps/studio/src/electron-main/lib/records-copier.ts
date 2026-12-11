@@ -6,6 +6,7 @@ import {
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";
+import ms from "ms";
 import path from "node:path";
 
 import { logger } from "./electron-logger";
@@ -59,6 +60,52 @@ export function startRecordsCopier({
     },
   });
   installRecordsCopier(client);
+  logSyncMilestones(client);
   client.start();
   return client;
+}
+
+/**
+ * Logs what the copier otherwise says nothing of while it works: its first
+ * look through the workspace folder, each run of chats arriving and how
+ * long it took, and the folder holding up and answering again.
+ */
+function logSyncMilestones(client: CopierClient): void {
+  let last:
+    | {
+        arriving: number;
+        arrivingTotal: number;
+        heldUp: boolean;
+        lookedOnce: boolean;
+      }
+    | undefined;
+  let arrivingSince = 0;
+  client.onStatus((status) => {
+    if (status.lookedOnce && !last?.lookedOnce) {
+      logger.info(
+        `Records copier: looked through the workspace folder; ${status.arriving.length} chats arriving, ${status.downloads} files downloading, ${status.toSend} to send`,
+      );
+    }
+    if (status.arriving.length > 0 && !last?.arriving) {
+      arrivingSince = Date.now();
+    }
+    if (status.arriving.length === 0 && last?.arriving) {
+      logger.info(
+        `Records copier: ${last.arrivingTotal} chats arrived in ${ms(Date.now() - arrivingSince)}`,
+      );
+    }
+    if (status.heldUp !== (last?.heldUp ?? false)) {
+      logger.info(
+        status.heldUp
+          ? "Records copier: the workspace folder is held up"
+          : "Records copier: the workspace folder answers again",
+      );
+    }
+    last = {
+      arriving: status.arriving.length,
+      arrivingTotal: status.arrivingTotal,
+      heldUp: status.heldUp,
+      lookedOnce: status.lookedOnce,
+    };
+  });
 }

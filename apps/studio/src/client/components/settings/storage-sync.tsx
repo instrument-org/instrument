@@ -1,112 +1,199 @@
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import { Button } from "@/client/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/client/components/ui/popover";
+import { useRelativeTime } from "@/client/hooks/use-relative-time";
 import { rpcClient } from "@/client/rpc/client";
+import {
+  CLOUD_SERVICE_NAMES,
+  type CloudService,
+} from "@instrument-org/workspace/client";
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
+import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
+import { PauseCircleIcon } from "@phosphor-icons/react/PauseCircle";
+import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
-/** How many chats still on their way are named; the rest are counted. */
-const ARRIVING_SHOWN = 20;
+const recordsSync = () =>
+  rpcClient.workspace.storage.live.recordsSync.experimental_liveOptions();
+
+type Sync = NonNullable<
+  Awaited<ReturnType<NonNullable<ReturnType<typeof recordsSync>["queryFn"]>>>
+>;
 
 /**
  * How this computer's copy of the workspace's chats and settings stands
- * against the workspace folder: what is still downloading or waiting to be
- * copied, and which chats are not here yet or could not be copied.
+ * against the Instrument folder, as one line at the foot of the folder's
+ * card, the same height in every state, with the counts behind Details.
+ * Shown only for a folder a cloud service syncs, since only then is there
+ * another computer to sync with.
  */
-export function StorageSync() {
-  const { data: sync } = useQuery(
-    rpcClient.workspace.storage.live.recordsSync.experimental_liveOptions(),
-  );
+export function FolderSync({ service }: { service: CloudService }) {
+  const { data: sync } = useQuery(recordsSync());
   if (!sync) {
     return null;
   }
-  const arrivingMore = sync.arriving.length - ARRIVING_SHOWN;
+  const name = service === "other" ? undefined : CLOUD_SERVICE_NAMES[service];
   return (
-    <section className="space-y-2" {...settingAnchor("sync")}>
-      <h4 className="text-sm font-medium text-muted-foreground">Sync</h4>
-      <p className="text-sm text-muted-foreground">{syncSentence(sync)}</p>
-      {(sync.downloads > 0 || sync.toSend > 0) && (
-        <ul className="text-sm text-muted-foreground">
-          {sync.downloads > 0 && (
-            <li>{countOf(sync.downloads, "file")} downloading</li>
-          )}
-          {sync.toSend > 0 && (
-            <li>{countOf(sync.toSend, "file")} waiting to sync</li>
-          )}
-        </ul>
-      )}
-      {sync.arriving.length > 0 && (
-        <ChatList
-          heading="Not downloaded yet"
-          rows={[
-            ...sync.arriving.slice(0, ARRIVING_SHOWN).map((chat) => ({
-              chat,
-              name: chat,
-            })),
-            ...(arrivingMore > 0
-              ? [
-                  {
-                    chat: "",
-                    name: `and ${countOf(arrivingMore, "more chat")}`,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      )}
-      {sync.failed.length > 0 && (
-        <ChatList
-          heading="Couldn’t sync"
-          rows={sync.failed.map((each) => ({
-            chat: each.chat,
-            name: each.title ?? each.chat,
-            note: each.error,
-          }))}
-        />
-      )}
-    </section>
+    <div
+      className="flex h-10 items-center gap-2 border-t bg-muted/30 pr-1.5 pl-3 text-sm"
+      {...settingAnchor("sync")}
+    >
+      <SyncLine name={name} sync={sync} />
+      <span className="flex-1" />
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button size="sm" variant="ghost">
+            Details
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-85 p-0">
+          <SyncDetails name={name} sync={sync} />
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }
 
-function syncSentence(sync: {
-  arriving: string[];
-  downloads: number;
-  heldUp: boolean;
-  lookedOnce: boolean;
-  toSend: number;
-}): string {
+function SyncLine({ name, sync }: { name?: string; sync: Sync }) {
   if (sync.heldUp) {
-    return "The workspace folder isn’t responding, so syncing is paused. Chats work as usual on this computer.";
+    return (
+      <Status
+        icon={<PauseCircleIcon className="size-4 text-amber-600" />}
+        title="Paused"
+      >
+        {name ? `${name} isn’t responding` : "The folder isn’t responding"}
+      </Status>
+    );
   }
   if (!sync.lookedOnce) {
-    return "Checking the workspace folder…";
+    return <Status icon={<SyncingIcon />} title="Checking for changes…" />;
   }
   if (sync.arriving.length > 0) {
-    return `Downloading ${countOf(sync.arriving.length, "chat")}. Each one appears in your chats once it’s downloaded.`;
+    const total = Math.max(sync.arrivingTotal, sync.arriving.length);
+    const done = total - sync.arriving.length;
+    return (
+      <>
+        <Status
+          icon={<SyncingIcon />}
+          title={`Syncing chats · ${done} of ${total}`}
+        />
+        <span className="h-1.5 w-40 shrink overflow-hidden rounded-full bg-muted">
+          <span
+            className="block h-full rounded-full bg-primary transition-[width]"
+            style={{ width: `${(done / total) * 100}%` }}
+          />
+        </span>
+      </>
+    );
+  }
+  if (sync.failed.length > 0) {
+    return (
+      <Status
+        icon={<WarningCircleIcon className="size-4 text-destructive" />}
+        title={`${countOf(sync.failed.length, "chat")} couldn’t sync`}
+      >
+        {sync.syncedAt !== undefined && <LastSynced at={sync.syncedAt} />}
+      </Status>
+    );
   }
   if (sync.downloads > 0 || sync.toSend > 0) {
-    return "Syncing with the workspace folder…";
+    return <Status icon={<SyncingIcon />} title="Syncing…" />;
   }
-  return "Chats and settings on this computer are up to date with the workspace folder.";
+  return (
+    <Status
+      icon={<CheckCircleIcon className="size-4 text-emerald-600" />}
+      title="Up to date"
+    >
+      {sync.syncedAt !== undefined && <LastSynced at={sync.syncedAt} />}
+    </Status>
+  );
 }
 
-function ChatList({
-  heading,
-  rows,
+function Status({
+  children,
+  icon,
+  title,
 }: {
-  heading: string;
-  rows: { chat: string; name: string; note?: string }[];
+  children?: ReactNode;
+  icon: ReactNode;
+  title: string;
 }) {
   return (
-    <div className="space-y-1">
-      <h5 className="text-sm font-medium">{heading}</h5>
-      <ul className="divide-y overflow-hidden rounded-lg border text-sm">
-        {rows.map((row) => (
-          <li className="px-3 py-2" key={`${row.chat}:${row.name}`}>
-            <div className="truncate">{row.name}</div>
-            {row.note && (
-              <div className="truncate text-muted-foreground">{row.note}</div>
-            )}
-          </li>
-        ))}
-      </ul>
+    <>
+      <span className="shrink-0">{icon}</span>
+      <span className="shrink-0">{title}</span>
+      {children && (
+        <span className="min-w-0 truncate text-muted-foreground">
+          · {children}
+        </span>
+      )}
+    </>
+  );
+}
+
+function SyncingIcon() {
+  return <ArrowsClockwiseIcon className="size-4 text-primary" />;
+}
+
+function LastSynced({ at }: { at: number }) {
+  return <>Last synced {useRelativeTime(new Date(at))}</>;
+}
+
+function SyncDetails({ name, sync }: { name?: string; sync: Sync }) {
+  const total = Math.max(sync.arrivingTotal, sync.arriving.length);
+  return (
+    <div className="text-sm">
+      {sync.failed.length > 0 && (
+        <ul className="divide-y border-b">
+          {sync.failed.map((each) => (
+            <li className="px-3 py-2" key={each.chat}>
+              <div className="truncate">{each.title ?? each.chat}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                {each.error}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <dl>
+        <DetailRow
+          label="Chats"
+          value={
+            sync.arriving.length > 0
+              ? `${total - sync.arriving.length} of ${total} synced`
+              : "All synced"
+          }
+        />
+        <DetailRow
+          label={name ? `Files in ${name}` : "Files in the cloud"}
+          value={
+            sync.downloads > 0 ? `${sync.downloads} downloading` : "All here"
+          }
+        />
+        <DetailRow
+          label="Changes from this computer"
+          value={sync.toSend > 0 ? `${sync.toSend} waiting` : "All sent"}
+        />
+      </dl>
+      {name && (
+        <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+          Synced with {name}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex h-9 items-center justify-between gap-4 px-3">
+      <dt>{label}</dt>
+      <dd className="text-muted-foreground tabular-nums">{value}</dd>
     </div>
   );
 }

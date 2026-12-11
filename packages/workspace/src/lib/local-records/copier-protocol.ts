@@ -54,6 +54,11 @@ export type ToCopier = z.output<typeof ToCopierSchema>;
 const CopyStatusSchema = z.object({
   /** Chats whose logs and settings are still coming in, on a first launch above all. */
   arriving: z.array(z.string()),
+  /**
+   * How many chats have been in `arriving` since it was last empty, those
+   * here since included, so a count of them never goes backward.
+   */
+  arrivingTotal: z.number(),
   /** Files kept by name only that are downloading or waiting to. */
   downloads: z.number(),
   /** Chats a file of which could not be copied, with why. */
@@ -62,6 +67,12 @@ const CopyStatusSchema = z.object({
   lookedOnce: z.boolean(),
   /** Whether two operations on the workspace folder are past their time, so the copier waits on it. */
   heldUp: z.boolean(),
+  /**
+   * When this computer and the workspace folder last matched: nothing
+   * arriving, downloading or waiting to be sent, with the folder answering.
+   * Stamped when they come to match and at each look while they do.
+   */
+  syncedAt: z.number().optional(),
   /** This device's files waiting to be sent. */
   toSend: z.number(),
 });

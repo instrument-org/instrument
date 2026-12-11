@@ -322,6 +322,49 @@ describe("the copier, through main's client", () => {
     ).toEqual(["blobs", path.basename(log)]);
   });
 
+  it("counts the chats that came while others are still on their way, and says when it last matched the folder", async () => {
+    const other = "2026-12-02-garden-notes-4m8x";
+    const logOf = (chat: string) =>
+      dataDir("chats", chat, `${sessionId(1)}.${DEVICE_B}.jsonl`);
+    for (const chat of [CHAT, other]) {
+      write(logOf(chat), logLine(0).replace(DEVICE_A, DEVICE_B));
+    }
+    // Downloads that come only once let through.
+    const letThrough = new Map<string, () => void>();
+    const { client, copier, evicted } = copierAndClient({
+      download: (file) =>
+        new Promise((resolve) => {
+          letThrough.set(file, () => {
+            evicted.delete(file);
+            resolve();
+          });
+        }),
+    });
+    evicted.add(logOf(CHAT));
+    evicted.add(logOf(other));
+    await client.lookedOnce();
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    expect(await copier()?.status()).toMatchObject({
+      arriving: [CHAT, other],
+      arrivingTotal: 2,
+    });
+    expect((await copier()?.status())?.syncedAt).toBeUndefined();
+
+    letThrough.get(logOf(CHAT))?.();
+    await copier()?.chats.takeInGroup(CHAT);
+    expect(await copier()?.status()).toMatchObject({
+      arriving: [other],
+      arrivingTotal: 2,
+    });
+
+    letThrough.get(logOf(other))?.();
+    await copier()?.chats.takeInGroup(other);
+    await copier()?.chats.fetched();
+    const settled = await copier()?.status();
+    expect(settled).toMatchObject({ arriving: [], arrivingTotal: 0 });
+    expect(settled?.syncedAt).toBeTypeOf("number");
+  });
+
   it("lists a chat new to this computer once its log is here, while a picture of it never downloads", async () => {
     const log = dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`);
     write(log, logLine(0).replace(DEVICE_A, DEVICE_B));

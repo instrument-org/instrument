@@ -11,20 +11,23 @@ const TOAST_ID = "chats-downloading";
 
 /**
  * A toast in the corner while chats in the workspace folder are still on
- * their way to this computer, on a first launch above all, with how many
- * and a way to Settings › Storage, then that they are here.
+ * their way to this computer, on a first launch above all, counting them
+ * as they come with a way to Settings › Storage, then how many came.
  */
 export function ChatsDownloadingToast() {
   const { data: sync } = useQuery(
     rpcClient.workspace.storage.live.recordsSync.experimental_liveOptions(),
   );
   const arriving = sync?.arriving.length ?? 0;
+  const total = Math.max(sync?.arrivingTotal ?? 0, arriving);
+  // The total is 0 once none are arriving, so the toast that says they came reads the last one seen.
+  const lastTotal = useRef(0);
   const shown = useRef(false);
   const anyArriving = arriving > 0;
 
   const show = useEffectEvent(() => {
     shown.current = true;
-    toast.loading(`Downloading ${arriving} chat${arriving === 1 ? "" : "s"}…`, {
+    toast.loading(`Syncing chats · ${total - arriving} of ${total}`, {
       action: {
         label: "Details",
         onClick: () => {
@@ -36,12 +39,21 @@ export function ChatsDownloadingToast() {
     });
   });
 
+  useEffect(() => {
+    if (total > 0) {
+      lastTotal.current = total;
+    }
+  }, [total]);
+
   // Counted from when chats began arriving, however the count moves since.
   useEffect(() => {
     if (!anyArriving) {
       if (shown.current) {
         shown.current = false;
-        toast.success("Chats downloaded", { action: undefined, id: TOAST_ID });
+        toast.success(
+          `${lastTotal.current} chat${lastTotal.current === 1 ? "" : "s"} synced`,
+          { action: undefined, id: TOAST_ID },
+        );
       }
       return undefined;
     }
@@ -58,7 +70,7 @@ export function ChatsDownloadingToast() {
     if (shown.current && arriving > 0) {
       show();
     }
-  }, [arriving]);
+  }, [arriving, total]);
 
   return null;
 }

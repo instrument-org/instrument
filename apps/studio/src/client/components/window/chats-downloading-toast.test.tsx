@@ -45,7 +45,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("says chats are downloading 5 seconds after they begin, while their count goes down, then that they are here", () => {
+it("counts chats syncing 5 seconds after they begin, as they come, then says how many came", () => {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
@@ -56,6 +56,7 @@ it("says chats are downloading 5 seconds after they begin, while their count goe
     act(() => {
       client.setQueryData(["recordsSync"], {
         arriving: Array.from({ length: count }, (_, n) => `chat-${n}`),
+        arrivingTotal: count === 0 ? 0 : 84,
       });
     });
   };
@@ -67,13 +68,13 @@ it("says chats are downloading 5 seconds after they begin, while their count goe
     });
   }
   expect(mocks.toast.loading).toHaveBeenLastCalledWith(
-    "Downloading 52 chats…",
+    "Syncing chats · 32 of 84",
     expect.anything(),
   );
 
   arriving(0);
   expect(mocks.toast.success).toHaveBeenCalledWith(
-    "Chats downloaded",
+    "84 chats synced",
     expect.anything(),
   );
 });

@@ -23,6 +23,8 @@ import {
   rereadSetupRecord,
 } from "@/electron-main/lib/setup-state";
 import { startWorkspace } from "@/electron-main/lib/start-workspace";
+import { workspaceCloudService } from "@/electron-main/lib/workspace-cloud";
+import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import {
   getResolvedWorkspace,
   getWorkspaceRun,
@@ -373,11 +375,13 @@ const offered = base
 
 /**
  * Where the person's Instrument folder is: still in the app's own data, or a
- * folder they picked; and the folder the picker suggests for it.
+ * folder they picked; the cloud service that syncs it, if one does; and the
+ * folder the picker suggests for it.
  */
 const folder = base
   .output(
     z.object({
+      cloudService: CloudServiceSchema.optional(),
       inAppData: z.boolean(),
       path: z.string(),
       /** Set by `INSTRUMENT_WORKSPACE`, which keeps it where it is. */
@@ -387,7 +391,9 @@ const folder = base
   )
   .handler(() => {
     const workspace = getResolvedWorkspace();
+    const cloudService = workspaceCloudService();
     return {
+      ...(cloudService && { cloudService }),
       inAppData: workspaceInAppData(),
       path: workspace.path,
       pinned: workspace.pinned,

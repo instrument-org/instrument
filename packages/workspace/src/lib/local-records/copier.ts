@@ -214,6 +214,8 @@ export function runCopier(
   let started: Promise<void> = Promise.resolve();
   let lookedOnce = false;
   let lastLook = 0;
+  /** Whether a look finished since `syncedAt` was last stamped. */
+  let lookedSinceSynced = false;
   const lookAtAll = async () => {
     lastLook = Date.now();
     await removeTrashed();
@@ -222,6 +224,7 @@ export function runCopier(
       devices.takeIn(DEVICES_KINDS),
       chats.takeIn(chatKinds(device)),
     ]);
+    lookedSinceSynced = true;
   };
 
   /** Times in a row each trashed chat's removal from the folder failed. */
@@ -456,25 +459,51 @@ export function runCopier(
   }, options.passEveryMs ?? PASS_EVERY_MS);
   passing.unref();
 
+  /** Every chat in `arriving` since it was last empty. */
+  const arrivingSeen = new Set<string>();
+  let syncedAt: number | undefined;
+  let matched = false;
   const statusNow = async (): Promise<CopyStatus> => {
     const devicesWaiting = devices.waiting;
     const chatsWaiting = chats.waiting;
+    // Chats with some file taken in, and those new here with every file
+    // still downloading.
+    const arriving = [
+      ...new Set([
+        ...(await fs.promises.readdir(local.arrivingDir).catch(() => [])),
+        ...[...chats.downloadingGroups].filter(
+          (chat) => !fs.existsSync(path.join(local.chatsDir, chat)),
+        ),
+      ]),
+    ].toSorted();
+    if (arriving.length === 0) {
+      arrivingSeen.clear();
+    }
+    for (const chat of arriving) {
+      arrivingSeen.add(chat);
+    }
+    const downloads = devicesWaiting.downloads + chatsWaiting.downloads;
+    const toSend = devicesWaiting.toSend + chatsWaiting.toSend;
+    const matchesNow =
+      lookedOnce &&
+      !gate.isShut &&
+      arriving.length === 0 &&
+      downloads === 0 &&
+      toSend === 0;
+    if (matchesNow && (!matched || lookedSinceSynced)) {
+      syncedAt = Date.now();
+      lookedSinceSynced = false;
+    }
+    matched = matchesNow;
     return {
-      // Chats with some file taken in, and those new here with every file
-      // still downloading.
-      arriving: [
-        ...new Set([
-          ...(await fs.promises.readdir(local.arrivingDir).catch(() => [])),
-          ...[...chats.downloadingGroups].filter(
-            (chat) => !fs.existsSync(path.join(local.chatsDir, chat)),
-          ),
-        ]),
-      ].toSorted(),
-      downloads: devicesWaiting.downloads + chatsWaiting.downloads,
+      arriving,
+      arrivingTotal: arrivingSeen.size,
+      downloads,
       failed: [...failed].map(([chat, error]) => ({ chat, error })),
       heldUp: gate.isShut,
       lookedOnce,
-      toSend: devicesWaiting.toSend + chatsWaiting.toSend,
+      ...(syncedAt !== undefined && { syncedAt }),
+      toSend,
     };
   };
   let said = "";

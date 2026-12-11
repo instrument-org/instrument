@@ -283,7 +283,7 @@ export const SETTINGS_INDEX = [
   },
   {
     detail:
-      "Whether chats and settings on this computer are up to date with your Instrument folder, chats not downloaded yet, and chats that couldn’t sync",
+      "Whether chats and settings on this computer are up to date with your Instrument folder, when they last synced, and chats that couldn’t sync",
     id: "sync",
     tab: "Storage",
     title: "Sync",

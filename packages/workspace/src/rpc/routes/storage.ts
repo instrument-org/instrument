@@ -80,6 +80,8 @@ const RecordsSyncSchema = z
   .object({
     /** Chats in the workspace folder whose records are still coming to this computer. */
     arriving: z.array(z.string()),
+    /** How many chats have been arriving since none were, those here since included. */
+    arrivingTotal: z.number(),
     /** Files the sync service keeps in the cloud that are downloading or waiting to. */
     downloads: z.number(),
     /** Chats a file of which could not be copied, with the chat's title where it has one. */
@@ -94,6 +96,8 @@ const RecordsSyncSchema = z
     heldUp: z.boolean(),
     /** Whether the whole workspace folder has been looked through since the app started. */
     lookedOnce: z.boolean(),
+    /** When this computer and the workspace folder last matched, in epoch milliseconds. */
+    syncedAt: z.number().optional(),
     /** This computer's files waiting to be copied to the workspace folder. */
     toSend: z.number(),
   })
@@ -136,6 +140,7 @@ async function recordsSync(
 ): Promise<z.output<typeof RecordsSyncSchema>> {
   const status = copier.status ?? {
     arriving: [],
+    arrivingTotal: 0,
     downloads: 0,
     failed: [],
     heldUp: false,

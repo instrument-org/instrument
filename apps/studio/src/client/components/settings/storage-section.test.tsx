@@ -164,3 +164,29 @@ describe("InstrumentFolder", () => {
     ).toBe(true);
   });
 });
+
+describe("FolderSync", () => {
+  const SYNC = {
+    arriving: ["chat-a", "chat-b"],
+    arrivingTotal: 5,
+    downloads: 4,
+    failed: [],
+    heldUp: false,
+    lookedOnce: true,
+    toSend: 0,
+  };
+
+  it("counts chats syncing on the folder's card, with what is downloading behind Details", async () => {
+    data.set("workspaces.folder", {
+      ...(data.get("workspaces.folder") as object),
+      cloudService: "icloud-drive",
+    });
+    data.set("workspace.storage.live.recordsSync", SYNC);
+    renderWithProviders(<StorageSection />);
+
+    expect(await screen.findByText("Syncing chats · 3 of 5")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(await screen.findByText("Files in iCloud Drive")).toBeDefined();
+    expect(screen.getByText("4 downloading")).toBeDefined();
+  });
+});

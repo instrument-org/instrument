@@ -124,13 +124,7 @@ export function ProjectMarkPicker({
         side="bottom"
         sideOffset={6}
       >
-        <Tabs className="gap-0" defaultValue={emoji ? "emoji" : "icon"}>
-          <div className="px-2 pt-2">
-            <TabsList className="w-full">
-              <TabsTrigger value="icon">Icon</TabsTrigger>
-              <TabsTrigger value="emoji">Emoji</TabsTrigger>
-            </TabsList>
-          </div>
+        <MarkTabs initial={emoji ? "emoji" : "icon"}>
           <TabsContent value="icon">
             <IconGrid
               color={color}
@@ -150,9 +144,57 @@ export function ProjectMarkPicker({
               }}
             />
           </TabsContent>
-        </Tabs>
+        </MarkTabs>
       </PopoverContent>
     </Popover>
+  );
+}
+
+type MarkTab = "emoji" | "icon";
+
+/**
+ * The Icon and Emoji tabs, each panel's search taking the caret as it
+ * comes up. A press on a tab switches it without focusing it: the browser
+ * focuses a pressed button after the press, which would take the caret
+ * back from the search that just took it.
+ */
+function MarkTabs({
+  children,
+  initial,
+}: {
+  children: ReactNode;
+  initial: MarkTab;
+}) {
+  const [tab, setTab] = useState(initial);
+  const trigger = (value: MarkTab, label: string) => (
+    <TabsTrigger
+      onMouseDown={(event) => {
+        if (event.button === 0 && !event.ctrlKey) {
+          event.preventDefault();
+          setTab(value);
+        }
+      }}
+      value={value}
+    >
+      {label}
+    </TabsTrigger>
+  );
+  return (
+    <Tabs
+      className="gap-0"
+      onValueChange={(value) => {
+        setTab(value === "emoji" ? "emoji" : "icon");
+      }}
+      value={tab}
+    >
+      <div className="px-2 pt-2">
+        <TabsList className="w-full">
+          {trigger("icon", "Icon")}
+          {trigger("emoji", "Emoji")}
+        </TabsList>
+      </div>
+      {children}
+    </Tabs>
   );
 }
 

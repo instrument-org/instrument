@@ -322,6 +322,9 @@ describe("an email card in a chat's own reply", () => {
       "Marcy <marcy@example.com>, office@example.com",
     );
     await userEvent.click(screen.getByRole("button", { name: "Cc" }));
+    await expect
+      .element(screen.getByRole("textbox", { name: "Cc" }))
+      .toHaveFocus();
     await userEvent.fill(
       screen.getByRole("textbox", { name: "Cc" }),
       " jo@example.com ",

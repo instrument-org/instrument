@@ -36,6 +36,8 @@ export function FrontMatterCard({
   const [rows, setRows] = useState(() => parseRows(inner));
   const [yaml, setYaml] = useState(inner);
   const [asYaml, setAsYaml] = useState(rows === null);
+  // The row Add property made, whose name takes the caret as it comes up.
+  const [added, setAdded] = useState<number | null>(null);
 
   const emitRows = (next: Row[]) => {
     setRows(next);
@@ -71,6 +73,7 @@ export function FrontMatterCard({
                 setYaml(splitFences(fmFromRows(rows, open, close, nl)).inner);
               }
               setAsYaml(!asYaml);
+              setAdded(null);
             }}
             type="button"
           >
@@ -81,6 +84,9 @@ export function FrontMatterCard({
       <div className="border-t border-border px-3 py-2">
         {asYaml || rows === null ? (
           <textarea
+            // Only when Edit as YAML was pressed: front matter that can't be
+            // shown as properties opens as YAML without taking the caret.
+            autoFocus={rows !== null}
             className="field-sizing-content min-h-16 w-full resize-none bg-transparent font-mono text-xs/relaxed text-foreground outline-none"
             onChange={(event) => {
               setYaml(event.target.value);
@@ -93,6 +99,7 @@ export function FrontMatterCard({
           <div className="grid grid-cols-[minmax(6rem,auto)_1fr_auto] items-center gap-x-2 gap-y-0.5">
             {rows.map((row, index) => (
               <Fields
+                autoFocus={index === added}
                 index={index}
                 key={index}
                 onDelete={() => {
@@ -105,6 +112,7 @@ export function FrontMatterCard({
             <button
               className="col-span-3 mt-1 justify-self-start rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => {
+                setAdded(rows.length);
                 setRows([...rows, { key: "", line: null, value: "" }]);
               }}
               type="button"
@@ -150,11 +158,14 @@ const inputClassName =
   "min-w-0 rounded-sm bg-transparent px-1.5 py-1 text-foreground outline-none hover:bg-muted focus:bg-muted";
 
 function Fields({
+  autoFocus,
   index,
   onDelete,
   onEdit,
   row,
 }: {
+  /** Whether the name field takes the caret as the row comes up. */
+  autoFocus: boolean;
   index: number;
   onDelete: () => void;
   onEdit: (index: number, patch: Partial<Row>) => void;
@@ -164,6 +175,7 @@ function Fields({
     <>
       <input
         aria-label="Property name"
+        autoFocus={autoFocus}
         className={cn(inputClassName, "text-muted-foreground")}
         onChange={(event) => {
           onEdit(index, { key: event.target.value.trim() });

@@ -60,6 +60,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
@@ -758,6 +759,8 @@ function MessageForm({
   const [showsCc, setShowsCc] = useState(draft.cc !== undefined);
   const [showsBcc, setShowsBcc] = useState(draft.bcc !== undefined);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const ccRef = useRef<HTMLTextAreaElement>(null);
+  const bccRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const body = bodyRef.current;
     body?.focus();
@@ -796,7 +799,10 @@ function MessageForm({
                 {!showsCc && (
                   <Button
                     onClick={() => {
-                      setShowsCc(true);
+                      flushSync(() => {
+                        setShowsCc(true);
+                      });
+                      ccRef.current?.focus();
                     }}
                     className="text-muted-foreground"
                     size="xs"
@@ -808,7 +814,10 @@ function MessageForm({
                 {!showsBcc && (
                   <Button
                     onClick={() => {
-                      setShowsBcc(true);
+                      flushSync(() => {
+                        setShowsBcc(true);
+                      });
+                      bccRef.current?.focus();
                     }}
                     className="text-muted-foreground"
                     size="xs"
@@ -826,10 +835,20 @@ function MessageForm({
         />
       )}
       {isEmail && showsCc && (
-        <FormField label="Cc" onChange={set("cc")} value={draft.cc ?? ""} />
+        <FormField
+          label="Cc"
+          onChange={set("cc")}
+          ref={ccRef}
+          value={draft.cc ?? ""}
+        />
       )}
       {isEmail && showsBcc && (
-        <FormField label="Bcc" onChange={set("bcc")} value={draft.bcc ?? ""} />
+        <FormField
+          label="Bcc"
+          onChange={set("bcc")}
+          ref={bccRef}
+          value={draft.bcc ?? ""}
+        />
       )}
       {(isEmail || draft.subject !== undefined) && (
         <FormField

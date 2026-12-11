@@ -966,9 +966,16 @@ export function listCarriedGroup(
   }
 }
 
-/** The chat whose agent opened a tab, by the tab's id; undefined for one the person opened. */
+/**
+ * The chat whose agent opened a tab, by the tab's id or, for a file's tab,
+ * its page's (`hostedPageOwner`); undefined for one the person opened.
+ */
 export function keptOpenerOfTab(tabId: string): string | undefined {
-  return keptGroupedTabs().find((tab) => tab.id === tabId)?.openedBy;
+  const tabs = keptGroupedTabs();
+  const kept =
+    tabs.find((tab) => tab.id === tabId) ??
+    tabs.find((tab) => tab.id === hostedPageOwner(tabId));
+  return kept?.openedBy;
 }
 
 /** The chats kept for the next window to list in its sidebar (`createPhoneChatGroups`). */

@@ -296,6 +296,44 @@ afterEach(() => {
   vi.doUnmock("electron");
 });
 
+it("finds the chat that opened a file's tab by its page's id", async () => {
+  fs.mkdirSync(path.join(dir, "windows"));
+  fs.writeFileSync(
+    path.join(dir, "windows/open.json"),
+    JSON.stringify({
+      "tab-group-list.v2": ["group:a"],
+      "tab-groups.v3/page:file-tab": {
+        focused: 0,
+        sides: [{ tabs: [{ id: "file-page", kind: "page" }] }],
+      },
+    }),
+  );
+  fs.writeFileSync(
+    path.join(dir, "groups.json"),
+    JSON.stringify({
+      "tab-groups.v3/group:a": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              {
+                agentId: "file-page",
+                id: "file-tab",
+                kind: "screen",
+                openedBy: "chat-a",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  const { keptOpenerOfTab } = await launch();
+  expect(keptOpenerOfTab("file-tab")).toBe("chat-a");
+  expect(keptOpenerOfTab("file-page")).toBe("chat-a");
+  expect(keptOpenerOfTab("someone-elses")).toBeUndefined();
+});
+
 describe("whether a window's sidebar is out", () => {
   const writeWindow = (id: string, keys: object) => {
     fs.mkdirSync(path.join(dir, "windows"), { recursive: true });

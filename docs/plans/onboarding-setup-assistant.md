@@ -2,7 +2,7 @@
 
 Status: open. Building. The four streams under [Building it](#building-it) are in (the facts and record in `setup-facts.ts`, the window held by `setup-state.ts`, the shared sign-in with `checkAccount` and `ConnectOutcome`, the offline pill), every step in `SETUP_STEPS` has a page under `components/setup/steps/`, and `studio-drive.mjs boot --scenario` boots the setup states; the pages are still being brought to the designs, and the manual pass against real accounts is open. The designs are in Figma (Instrument 2.0 file, page R6, node 4238-2276), the source of truth for every screen and its copy. Where Figma has no frame (Grok, out of usage during setup, the beta folder move, Welcome back's place, card and intro trials, the beta offer, the test notification's click, a step added by an update), the wireframes fill in until the design does. Tracked in Linear FP-1356 (design) and FP-1368 (testing against real accounts).
 
-Onboarding is what a person goes through from first launch to an app that works: a way to get AI (an Instrument plan, a ChatGPT, Claude or Grok plan, or their own API key), the main model, the workspace folder, notifications, and the look.
+Onboarding is what a person goes through from first launch to an app that works: a way to get AI (an Instrument plan, a ChatGPT, Claude or Grok plan, or their own API key), the main model, the workspace folder, the apps they use, notifications, and the look.
 
 ## Where setup opens: facts, plus the steps answered
 
@@ -31,6 +31,7 @@ The steps, in order (`SETUP_STEPS`):
 | `choose-ai` | no usable AI, or an Instrument account with no subscription, no running trial and no AI of its own | the fact, or answering it once a way in is ready |
 | `free-account` | usable AI and no Instrument account | answering it (Google or Not now) |
 | `model` | always | answering it |
+| `apps` | setup never finished | answering it (Continue with the apps picked, or Skip) |
 | `notifications` | status is `not-asked` or `provisional` | the fact, or answering it (Not now) |
 | `look` | always | answering it |
 
@@ -38,7 +39,7 @@ With no workspace, the folder step is the only one, whatever the record says: no
 
 Two rules keep this from trapping or nagging anyone:
 
-- **Before finishing, facts and answers both count. After finishing, only a missing answer brings setup back.** Signing out of every AI later, or a folder moved back into app data, never reopens setup; the app's own notes handle those. A step added by an update has no answer for anyone, so people who finished see only that step, under "One new thing to set up".
+- **Before finishing, facts and answers both count. After finishing, only a missing answer brings setup back.** Signing out of every AI later, or a folder moved back into app data, never reopens setup; the app's own notes handle those. A step added by an update has no answer for anyone, so people who finished see only that step, under "One new thing to set up", unless it is one asked only before finishing (Welcome back, apps).
 - **Steps a person can't do here are skipped, not shown.** Notifications need macOS.
 
 `SKIP_ONBOARDING=true` hides setup without writing anything, for fixtures and smoke tests. It skips the step where the workspace is chosen, so it needs `INSTRUMENT_WORKSPACE` naming one, and the launch refuses to start without it.

@@ -790,7 +790,7 @@ const NO_APPS: App[] = [];
  * the page's rows across its renders. Worked out in the page, among the
  * hooks that follow, the compiler keeps none of it.
  */
-function useDirectory() {
+export function useDirectory() {
   // The data alone: a query's own result is a new object on every render.
   const list = useQuery(
     rpcClient.apps.live.list.experimental_liveOptions(),
@@ -883,7 +883,7 @@ function useFromBrowser(
  * are not set up, most used first, each with that app's icon where it has
  * one; undefined until Launch Services has answered, empty off macOS.
  */
-function useOnThisMac(
+export function useOnThisMac(
   listed: CatalogEntry[],
   mineOf: (entry: CatalogEntry) => App[],
 ): { entry: CatalogEntry; icon: string | undefined }[] | undefined {

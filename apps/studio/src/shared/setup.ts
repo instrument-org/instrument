@@ -4,7 +4,8 @@ import { z } from "zod";
  * Setup's steps, in the order they come. The current step is the first one
  * that is needed and not done; see `docs/plans/onboarding-setup-assistant.md`.
  * A step added here is unanswered for everyone, so people who finished setup
- * see only that one.
+ * see only that one, unless it is asked only before finishing
+ * (`ASKED_BEFORE_FINISHING` in `setup-step.ts`).
  */
 export const SETUP_STEPS = [
   "welcome-back",
@@ -12,6 +13,7 @@ export const SETUP_STEPS = [
   "choose-ai",
   "free-account",
   "model",
+  "apps",
   "notifications",
   "look",
 ] as const;

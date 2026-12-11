@@ -39,6 +39,12 @@ function isAnswered(
 }
 
 /**
+ * The steps asked only before setup finishes: someone already in the app
+ * has no use for them, so a later build adding one never brings setup back.
+ */
+const ASKED_BEFORE_FINISHING = new Set<SetupStep>(["apps", "welcome-back"]);
+
+/**
  * When each step has something to ask, by the facts and the record. A step
  * a person can't do here (notifications off macOS) is never needed, so it
  * is skipped rather than shown. Choosing AI also asks an Instrument account
@@ -48,6 +54,7 @@ const NEEDED: Record<
   SetupStep,
   (facts: SetupFacts, record: SetupRecord) => boolean
 > = {
+  apps: (_facts, record) => record.finishedAt === undefined,
   "free-account": (facts) => facts.hasUsableAI && !facts.hasInstrumentAccount,
   folder: (facts) => !facts.folderSettled,
   look: () => true,
@@ -100,17 +107,21 @@ export function isNewStepOnly(facts: SetupFacts, record: SetupRecord): boolean {
 }
 
 /**
- * Whether every step this build knows is answered, so no fact can bring
- * setup up. On a Mac, a notifications answer from before the bundle ID
- * changed leaves it to the notification status.
+ * Whether every step this build knows is answered, or once finished not
+ * asked any more, so no fact can bring setup up. On a Mac, a notifications
+ * answer from before the bundle ID changed leaves it to the notification
+ * status.
  */
 export function isEveryStepAnswered(
   record: SetupRecord,
   platform: NodeJS.Platform,
 ): boolean {
   return (
-    SETUP_STEPS.every((step) => record.answered[step] !== undefined) &&
-    !(platform === "darwin" && isAnsweredBeforeBundleIdChange(record))
+    SETUP_STEPS.every(
+      (step) =>
+        record.answered[step] !== undefined ||
+        (record.finishedAt !== undefined && ASKED_BEFORE_FINISHING.has(step)),
+    ) && !(platform === "darwin" && isAnsweredBeforeBundleIdChange(record))
   );
 }
 

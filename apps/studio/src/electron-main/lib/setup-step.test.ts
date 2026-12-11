@@ -87,6 +87,7 @@ describe("currentSetupStep", () => {
         "folder",
         "choose-ai",
         "model",
+        "apps",
         "notifications",
         "look",
       ]
@@ -105,6 +106,7 @@ describe("currentSetupStep", () => {
         "choose-ai",
         "free-account",
         "model",
+        "apps",
         "notifications",
         "look",
       ]
@@ -129,6 +131,7 @@ describe("currentSetupStep", () => {
         "folder",
         "free-account",
         "model",
+        "apps",
         "notifications",
         "look",
       ]
@@ -177,21 +180,34 @@ describe("currentSetupStep", () => {
       "model",
     ],
     [
-      "quit on notifications",
+      "quit on the apps",
       { ...PLACED, hasUsableAI: true },
       answered("folder", "free-account", "model"),
+      "apps",
+    ],
+    [
+      "quit on notifications",
+      { ...PLACED, hasUsableAI: true },
+      answered("folder", "free-account", "model", "apps"),
       "notifications",
     ],
     [
       "quit on the look",
       { ...PLACED, hasUsableAI: true },
-      answered("folder", "free-account", "model", "notifications"),
+      answered("folder", "free-account", "model", "apps", "notifications"),
       "look",
     ],
     [
       "answered everything but never finished",
       { ...PLACED, hasUsableAI: true },
-      answered("folder", "free-account", "model", "notifications", "look"),
+      answered(
+        "folder",
+        "free-account",
+        "model",
+        "apps",
+        "notifications",
+        "look",
+      ),
       null,
     ],
     [
@@ -248,13 +264,13 @@ describe("currentSetupStep", () => {
     [
       "notifications off macOS",
       { ...PLACED, hasUsableAI: true, notificationsAskable: false },
-      answered("folder", "free-account", "model"),
+      answered("folder", "free-account", "model", "apps"),
       "look",
     ],
     [
       "folder kept in app data for now",
       { hasUsableAI: true, hasWorkspace: true },
-      answered("folder", "free-account", "model"),
+      answered("folder", "free-account", "model", "apps"),
       "notifications",
     ],
   ])("%s", (_name, facts, record, expected) => {
@@ -405,6 +421,17 @@ describe("after finishing", () => {
     expect(isEveryStepAnswered(skipped, "darwin")).toBe(true);
   });
 
+  it("never brings the apps step back to someone who finished before it", () => {
+    const { apps: _added, ...older } = finished.answered;
+    const record = { ...finished, answered: older };
+    const facts = { ...PLACED, hasUsableAI: true };
+    expect(currentSetupStep(facts, record)).toBeNull();
+    expect(isNewStepOnly(facts, record)).toBe(false);
+    // So boot doesn't wait on the slow facts for it either.
+    expect(isEveryStepAnswered(record, "darwin")).toBe(true);
+    expect(isEveryStepAnswered({ answered: older }, "darwin")).toBe(false);
+  });
+
   it("never brings Welcome back once finished", () => {
     const { "welcome-back": _added, ...older } = finished.answered;
     expect(
@@ -432,6 +459,7 @@ describe("the record", () => {
       {
         "answered": {
           "a-step-from-a-newer-build": "2026-01-01T00:00:00.000Z",
+          "apps": "2026-12-05T12:00:00.000Z",
           "choose-ai": "2026-12-05T12:00:00.000Z",
           "folder": "2026-12-05T12:00:00.000Z",
           "free-account": "2026-12-05T12:00:00.000Z",

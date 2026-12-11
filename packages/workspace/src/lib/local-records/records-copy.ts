@@ -2758,7 +2758,15 @@ function tempBeside(file: string): string {
  * took. Opened for writing, which Windows needs to flush.
  */
 async function syncFile(file: string): Promise<void> {
-  const handle = await fs.promises.open(file, "r+");
+  // The copy keeps its source's mode, which can be read-only (a git
+  // object, a locked file). Elsewhere a read-only descriptor flushes.
+  if (process.platform === "win32") {
+    await fs.promises.chmod(file, 0o666);
+  }
+  const handle = await fs.promises.open(
+    file,
+    process.platform === "win32" ? "r+" : "r",
+  );
   try {
     await handle.sync();
   } finally {

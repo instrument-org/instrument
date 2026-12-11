@@ -1604,89 +1604,75 @@
 
       /* ---------- 5. Apps ---------- */
 
-      .hub {
-        position: relative;
-        height: 300px;
-        display: grid;
-        place-items: center;
-      }
-
-      .hub svg.wires {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        overflow: visible;
-      }
-
-      .hub .wire {
-        stroke: var(--line-2);
-        stroke-width: 1.5;
-        fill: none;
-        stroke-dasharray: 3 5;
-      }
-
-      .hub .spark {
-        fill: var(--brand);
-      }
-
-      .core {
-        width: 76px;
-        height: 76px;
-        border-radius: 22px;
-        background: var(--brand);
-        color: #fff;
-        display: grid;
-        place-items: center;
-        box-shadow:
-          0 0 0 8px var(--brand-soft),
-          var(--shadow-lg);
-        z-index: 1;
-        animation: breathe 3s ease-in-out infinite;
-      }
-
-      @keyframes breathe {
-        50% {
-          box-shadow:
-            0 0 0 14px var(--brand-soft),
-            var(--shadow-lg);
-        }
-      }
-
-      .tile {
-        position: absolute;
+      .asks {
+        min-height: 300px;
         display: flex;
         flex-direction: column;
-        align-items: center;
-        gap: 6px;
-        font-size: 11px;
-        color: var(--ink-2);
-        font-weight: 500;
-        z-index: 1;
-        translate: -50% -22px;
-        animation: bob 6s ease-in-out infinite;
+        justify-content: center;
+        gap: 10px;
       }
 
-      .tile i {
-        width: 44px;
-        height: 44px;
-        border-radius: 13px;
+      .ask-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 14px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        box-shadow: var(--shadow);
+        animation: ask-in 0.5s both;
+        max-width: 88%;
+      }
+
+      .ask-card:nth-child(even) {
+        align-self: flex-end;
+      }
+      .ask-card:nth-child(2) {
+        animation-delay: 0.25s;
+      }
+      .ask-card:nth-child(3) {
+        animation-delay: 0.5s;
+      }
+      .ask-card:nth-child(4) {
+        animation-delay: 0.75s;
+      }
+      .ask-card:nth-child(5) {
+        animation-delay: 1s;
+      }
+
+      .ask-card i {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
         display: grid;
         place-items: center;
         color: #fff;
-        box-shadow: var(--shadow);
+        flex: none;
       }
 
-      .tile:nth-child(2n) {
-        animation-delay: -1.5s;
+      .ask-card b {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
       }
-      .tile:nth-child(3n) {
-        animation-delay: -3s;
+      .ask-card span {
+        font-size: 13px;
+        color: var(--ink);
       }
 
-      @keyframes bob {
-        50% {
-          transform: translateY(-5px);
+      .asks .more {
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+        animation: ask-in 0.5s 1.3s both;
+      }
+
+      @keyframes ask-in {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
         }
       }
 
@@ -2826,8 +2812,7 @@
         >
         <h1>A tour of Instrument</h1>
         <p class="lead">
-          Instrument is a browser with chats in it. Ask for something, and it
-          works in web pages, your apps and your files, right beside you.
+          Ten things worth knowing, with something to try for most of them.
         </p>
 
         <div class="hero-stage">
@@ -3024,16 +3009,14 @@
         <section class="stop" id="chats" data-step="chats">
           <div class="text">
             <div class="num">1</div>
-            <h2>Ask, and keep working</h2>
+            <h2>Big jobs run in the background</h2>
             <p>
-              Say what you need in a chat. Instrument answers small things right
-              away and starts tasks for longer work, each running on its own and
-              reporting back to the chat.
+              Longer work runs as tasks in the background, and each one reports
+              back to the chat. You can keep sending messages while it works.
             </p>
             <p>
-              You can send more while it works: your message waits as Queued and
-              is read at the next step. When a task finishes while you’re in
-              another app, a notification says so.
+              If you’re in another app when a task finishes, you get a
+              notification.
             </p>
             <div class="try">
               <span class="label">Try</span
@@ -3115,14 +3098,13 @@
             <div class="num">2</div>
             <h2>Tab groups and projects</h2>
             <p>
-              Each row in the sidebar is a tab group: a chat with the pages and
-              files it opened, side by side. A green dot means something new,
-              and a question bubble means a chat is waiting for you.
+              Each row in the sidebar is a tab group: a chat, with the pages it
+              opened beside it. A green dot means something new. A question
+              bubble means a chat needs you.
             </p>
             <p>
-              Projects keep chats about one thing together, with a folder and
-              instructions every chat in them follows. This guide lives in one:
-              Getting started.
+              A project keeps chats about one thing together, with its own
+              folder and instructions. You’re in one now.
             </p>
             <div class="keys-line">
               <span><kbd data-keys="⌘ N|Ctrl N">⌘ N</kbd> New tab group</span>
@@ -3248,15 +3230,11 @@
         <section class="stop" id="pages" data-step="pages">
           <div class="text">
             <div class="num">3</div>
-            <h2>Pages it makes</h2>
+            <h2>Ask for a page</h2>
             <p>
-              Ask for a page and you get a real one: a trip plan, a comparison,
-              a guide like this one. It opens beside the chat, and when
-              Instrument changes it, “Updated” shows at the top.
-            </p>
-            <p>
-              Each page is a file in your Instrument folder, so it’s yours to
-              keep, open again or send to someone.
+              Instrument can make you a real web page, like this one. It opens
+              beside the chat, and it’s saved as a file in your Instrument
+              folder.
             </p>
             <div class="try">
               <span class="label">Try</span
@@ -3415,24 +3393,16 @@
         <section class="stop flip" id="browser" data-step="browser">
           <div class="text">
             <div class="num">4</div>
-            <h2>A browser it can use</h2>
+            <h2>A browser that works for you</h2>
             <p>
-              Websites open in Instrument’s own browser, and Instrument can use
-              them for you: search, fill in a form, compare what it finds. While
-              it works, the page glows. Press ✕ on “Instrument is using this
-              page” to take it back.
+              Instrument has its own browser, and it can work through websites
+              for you. The page glows while it does. Press ✕ on “Instrument is
+              using this page” to take over.
             </p>
-            <p>
-              When a page needs you, like a sign-in, a bar over it says what to
-              do, with Done and Skip. Ads and trackers are blocked, and Chrome
-              extensions work too.
-            </p>
+            <p>Your Chrome extensions work here too.</p>
             <div class="try">
               <span class="label">Try</span
-              ><span
-                >“Find me a table for two tonight somewhere cozy, and show me
-                the options.”</span
-              >
+              ><span>“Find a table for two tonight somewhere cozy.”</span>
             </div>
           </div>
           <div class="stage" aria-hidden="true">
@@ -3488,15 +3458,10 @@
         <section class="stop" id="apps" data-step="apps">
           <div class="text">
             <div class="num">5</div>
-            <h2>Your apps, connected</h2>
+            <h2>Works in your apps</h2>
             <p>
-              Connect Gmail, Slack, Notion, Linear, your calendar and many more
-              in Apps, and Instrument can read and work in them for you: answer
-              an email, plan your week, find what’s assigned to you.
-            </p>
-            <p>
-              When you visit the site of a service that isn’t one of your apps
-              yet, a bar offers to add it.
+              If you can sign in to it, Instrument can work in it. Connect your
+              apps in Apps, or add one when you visit its site.
             </p>
             <div class="try">
               <span class="label">Try</span
@@ -3507,116 +3472,54 @@
             </div>
           </div>
           <div class="stage" aria-hidden="true">
-            <div class="hub">
-              <svg
-                class="wires"
-                viewBox="0 0 400 300"
-                preserveAspectRatio="none"
-              >
-                <path id="w1" class="wire" d="M200 150 L 70 60" />
-                <path id="w2" class="wire" d="M200 150 L 200 40" />
-                <path id="w3" class="wire" d="M200 150 L 330 60" />
-                <path id="w4" class="wire" d="M200 150 L 350 170" />
-                <path id="w5" class="wire" d="M200 150 L 290 260" />
-                <path id="w6" class="wire" d="M200 150 L 110 260" />
-                <path id="w7" class="wire" d="M200 150 L 50 170" />
-                <circle class="spark" r="3.5">
-                  <animateMotion
-                    dur="2.4s"
-                    repeatCount="indefinite"
-                    keyPoints="1;0"
-                    keyTimes="0;1"
-                    calcMode="linear"
-                  >
-                    <mpath href="#w1" />
-                  </animateMotion>
-                </circle>
-                <circle class="spark" r="3.5">
-                  <animateMotion
-                    dur="2.8s"
-                    begin="-1s"
-                    repeatCount="indefinite"
-                  >
-                    <mpath href="#w3" />
-                  </animateMotion>
-                </circle>
-                <circle class="spark" r="3.5">
-                  <animateMotion
-                    dur="2.2s"
-                    begin="-.4s"
-                    repeatCount="indefinite"
-                    keyPoints="1;0"
-                    keyTimes="0;1"
-                    calcMode="linear"
-                  >
-                    <mpath href="#w4" />
-                  </animateMotion>
-                </circle>
-                <circle class="spark" r="3.5">
-                  <animateMotion dur="3s" begin="-2s" repeatCount="indefinite">
-                    <mpath href="#w5" />
-                  </animateMotion>
-                </circle>
-                <circle class="spark" r="3.5">
-                  <animateMotion
-                    dur="2.6s"
-                    begin="-1.3s"
-                    repeatCount="indefinite"
-                    keyPoints="1;0"
-                    keyTimes="0;1"
-                    calcMode="linear"
-                  >
-                    <mpath href="#w7" />
-                  </animateMotion>
-                </circle>
-              </svg>
-              <div class="core">
-                <svg style="width: 34px; height: 34px">
-                  <use href="#i-sparkle" />
-                </svg>
-              </div>
-              <div class="tile" style="left: 17.5%; top: 20%">
+            <div class="asks">
+              <div class="ask-card">
                 <i style="background: var(--c-coral)"
-                  ><svg class="ico" style="width: 20px; height: 20px">
-                    <use href="#i-mail" /></svg></i
-                >Email
+                  ><svg class="ico"><use href="#i-mail" /></svg
+                ></i>
+                <div>
+                  <b>Gmail</b
+                  ><span>“Which emails am I keeping people waiting on?”</span>
+                </div>
               </div>
-              <div class="tile" style="left: 50%; top: 13%">
-                <i style="background: var(--c-sky)"
-                  ><svg class="ico" style="width: 20px; height: 20px">
-                    <use href="#i-cal" /></svg></i
-                >Calendar
-              </div>
-              <div class="tile" style="left: 82.5%; top: 20%">
-                <i style="background: var(--c-lilac)"
-                  ><svg class="ico" style="width: 20px; height: 20px">
-                    <use href="#i-hash" /></svg></i
-                >Team chat
-              </div>
-              <div class="tile" style="left: 87.5%; top: 57%">
-                <i style="background: var(--c-amber)"
-                  ><svg class="ico" style="width: 20px; height: 20px">
-                    <use href="#i-note" /></svg></i
-                >Notes
-              </div>
-              <div class="tile" style="left: 72.5%; top: 87%">
+              <div class="ask-card">
                 <i style="background: var(--c-leaf)"
-                  ><svg class="ico" style="width: 20px; height: 20px">
-                    <use href="#i-check-list" /></svg></i
-                >To-dos
+                  ><svg class="ico"><use href="#i-cart" /></svg
+                ></i>
+                <div>
+                  <b>Shopify</b
+                  ><span>“Find every order that hasn’t shipped yet.”</span>
+                </div>
               </div>
-              <div class="tile" style="left: 27.5%; top: 87%">
-                <i style="background: var(--c-rose)"
-                  ><svg class="ico" style="width: 20px; height: 20px">
-                    <use href="#i-music" /></svg></i
-                >Music
+              <div class="ask-card">
+                <i style="background: var(--c-sky)"
+                  ><svg class="ico"><use href="#i-cal" /></svg
+                ></i>
+                <div>
+                  <b>Google Calendar</b
+                  ><span>“Move my Friday meetings to next week.”</span>
+                </div>
               </div>
-              <div class="tile" style="left: 12.5%; top: 57%">
-                <i style="background: var(--brand-ink)"
-                  ><svg class="ico" style="width: 20px; height: 20px">
-                    <use href="#i-cart" /></svg></i
-                >Shopping
+              <div class="ask-card">
+                <i style="background: var(--c-lilac)"
+                  ><svg class="ico"><use href="#i-hash" /></svg
+                ></i>
+                <div>
+                  <b>Slack</b><span>“What did I miss in #design today?”</span>
+                </div>
               </div>
+              <div class="ask-card">
+                <i style="background: var(--c-amber)"
+                  ><svg class="ico"><use href="#i-note" /></svg
+                ></i>
+                <div>
+                  <b>QuickBooks</b
+                  ><span
+                    >“Match last month’s receipts to their transactions.”</span
+                  >
+                </div>
+              </div>
+              <p class="more">and over a thousand more</p>
             </div>
           </div>
         </section>
@@ -3624,16 +3527,14 @@
         <section class="stop flip" id="files" data-step="files">
           <div class="text">
             <div class="num">6</div>
-            <h2>Files and folders</h2>
+            <h2>Your files, with a preview</h2>
             <p>
-              Files shows the folders on your computer, with a preview of the
-              file you pick beside the list. Ask Instrument to sort, rename,
-              read or tidy them.
+              Files shows the folders on your computer, with a preview beside
+              the list. Ask Instrument about any file in them.
             </p>
             <p>
-              When a chat changes a file, it keeps each version. Open one to
-              look, and Restore puts it back. Undo changes, under a reply, puts
-              back everything that reply changed.
+              When a chat changes a file, the earlier versions are kept. Restore
+              brings one back.
             </p>
             <div class="try">
               <span class="label">Try</span
@@ -3798,9 +3699,8 @@
             <div class="num">7</div>
             <h2>The side panel</h2>
             <p>
-              Your apps, the chats you talked to last, recent files and your
-              bookmarks, all one shortcut away at the right of the window. Every
-              chat you’ve had is there too, with a search.
+              Your apps, chats, files and bookmarks are a click away in the side
+              panel.
             </p>
             <div class="keys-line">
               <span
@@ -3895,14 +3795,14 @@
         <section class="stop flip" id="drafts" data-step="drafts">
           <div class="text">
             <div class="num">8</div>
-            <h2>Drafts wait for you</h2>
+            <h2>Finish it later</h2>
             <p>
-              Start a message and finish it later. Closing the tab keeps what
-              you typed, and every unsent message is under Drafts in Chats.
+              Close a tab halfway through a message, and the message is kept.
+              Find it under Drafts in Chats.
             </p>
             <p>
-              The tab groups in Getting started are drafts too: read one, change
-              any of it, and send it when you like.
+              The tab groups in Getting started are drafts too. Change any of
+              them before you send.
             </p>
           </div>
           <div class="stage" aria-hidden="true">
@@ -3980,15 +3880,14 @@
             <div class="num">9</div>
             <h2>Memory and skills</h2>
             <p>
-              Instrument remembers what you tell it about yourself, and each
-              memory is a file you can read, change or delete in Settings ›
-              Memory. Coming from another AI? Import what it knows about you
-              there.
+              Tell Instrument something about yourself and it remembers. Each
+              memory is a file you can read or delete in Settings › Memory. You
+              can import memories from another AI there too.
             </p>
             <p>
-              Skills teach Instrument a way of working, like how you write your
-              weekly update. Ask for a new one whenever you find yourself
-              explaining the same thing twice.
+              A skill is how you like something done, such as your weekly
+              update. Ask for a new one when you catch yourself explaining
+              something twice.
             </p>
             <div class="try">
               <span class="label">Try</span
@@ -4045,14 +3944,13 @@
             <div class="num">10</div>
             <h2>Shortcuts worth learning</h2>
             <p>
-              A handful of keys gets you almost everywhere.
-              <kbd data-keys="⌘ /|Ctrl /">⌘ /</kbd> lists the rest.
+              Start with these. <kbd data-keys="⌘ /|Ctrl /">⌘ /</kbd> lists the
+              rest.
             </p>
           </div>
           <div class="keys">
             <div class="key">
-              <kbd data-keys="⌘ K|Ctrl K">⌘ K</kbd
-              ><span>Find a tab group, chat, file, app or command</span>
+              <kbd data-keys="⌘ K|Ctrl K">⌘ K</kbd><span>Search</span>
             </div>
             <div class="key">
               <kbd data-keys="⌘ N|Ctrl N">⌘ N</kbd><span>New tab group</span>
@@ -4062,11 +3960,11 @@
             </div>
             <div class="key">
               <kbd data-keys="⇧ ⌘ T|Ctrl Shift T">⇧ ⌘ T</kbd
-              ><span>Reopen what you just closed</span>
+              ><span>Reopen a closed tab</span>
             </div>
             <div class="key">
               <kbd data-keys="⌘ L|Ctrl L">⌘ L</kbd
-              ><span>Open a website or a folder</span>
+              ><span>Go to a website or folder</span>
             </div>
             <div class="key">
               <kbd data-keys="⌘ B|Ctrl B">⌘ B</kbd
@@ -4082,11 +3980,11 @@
             </div>
             <div class="key">
               <kbd data-keys="⌃ ⇧ D|Ctrl Shift Space">⌃ ⇧ D</kbd
-              ><span>Dictate instead of typing</span>
+              ><span>Dictate</span>
             </div>
             <div class="key">
               <kbd data-keys="⌘ ↩|Ctrl Enter">⌘ ↩</kbd
-              ><span>Send now, while a chat is working</span>
+              ><span>Send now while a chat works</span>
             </div>
             <div class="key">
               <kbd data-keys="Esc|Esc">Esc</kbd><span>Stop a chat</span>
@@ -4110,18 +4008,17 @@
               <h3>Use the plan you have</h3>
               <p>
                 Sign in with your ChatGPT, Claude or Grok plan in Settings › AI
-                providers, and pick a model at the bottom right of the reply
-                box.
+                providers.
               </p>
             </div>
             <div class="fact">
               <span class="fi"
                 ><svg class="ico"><use href="#i-folder" /></svg
               ></span>
-              <h3>Everything is a file</h3>
+              <h3>Plain files</h3>
               <p>
-                Pages, projects, memories and skills are plain files in your
-                Instrument folder, which you can open in any app.
+                Your pages, memories and skills are plain files in your
+                Instrument folder.
               </p>
             </div>
             <div class="fact">
@@ -4130,8 +4027,8 @@
               ></span>
               <h3>Ask about Instrument</h3>
               <p>
-                The ? at the bottom of the sidebar opens Help, where you can ask
-                anything about Instrument or send feedback.
+                The ? at the bottom of the sidebar opens Help. Ask anything
+                about Instrument there.
               </p>
             </div>
           </div>
@@ -4140,7 +4037,7 @@
 
       <footer class="wrap">
         <div class="sign">That’s the tour. Enjoy!</div>
-        <p>Pick any tab group in Getting started to try one.</p>
+        <p>Pick a tab group in Getting started to try something.</p>
       </footer>
     </main>
 

@@ -11,7 +11,7 @@ Every person gets, once per workspace, a project called Getting started holding 
 - **Every word** is in one file, [`content.ts`](../../apps/studio/src/electron-main/getting-started/content.ts): the name, mark, instructions and groups. [`groups-for-picks.ts`](../../apps/studio/src/electron-main/getting-started/groups-for-picks.ts) reads it.
 - **The demos**: five groups work through a demo in [`pages/`](../../apps/studio/src/electron-main/getting-started/pages), each with an `INSTRUCTIONS.md` for its agent. [`demos.ts`](../../apps/studio/src/electron-main/getting-started/demos.ts) says what each copies into the project's folder (the tour as `instrument-tour.html`, `Browser gym/`, `several-at-once/`, the shoebox's files as `Shoebox/` with its kit in `Shoebox/.shoebox/`, `set-me-up/`). A packaged build carries `pages/` under resources (`getting-started-pages`); development reads the source folder. The first time, a file or folder already at the top of the project's folder is left alone; Make again copies every shipped file over its copy, and neither takes away a file the demos do not ship.
 
-A named tab group whose one tab is a new chat on a draft is one sidebar row, its name alone (`leadsWithName` in `group-row-lines.tsx`).
+A named tab group whose one tab is a new chat on a draft is one sidebar row, its name alone (`leadsWithName` in `group-row-lines.tsx`). Getting started names each group for its draft (`GroupOwn.namedForDraft`): once the chat starts from it, the name goes and the row is the chat's, its title, last reply and work under way (`draft-names.ts`). A name the person or an agent gives the group is its own and stays.
 
 ## When
 

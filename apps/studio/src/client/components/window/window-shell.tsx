@@ -69,6 +69,7 @@ import { useSetChatProject } from "./use-set-chat-project";
 import { useWindowDropFallback } from "./use-window-drop-fallback";
 import { WindowFrame } from "./window-frame";
 import { UpgradeIntro } from "@/client/components/upgrade-intro/upgrade-intro";
+import { useDraftNameUpkeep } from "./draft-names";
 import { groupTitleOf, useGroupLeadUpkeep } from "./group-leads";
 import { GroupSidebar } from "./group-sidebar";
 import { KeepUnpinnedWells, SeedProjectWells } from "./project-wells";
@@ -146,6 +147,7 @@ export function WindowShell({
     groupUp,
     groupList.open.map((entry) => entry.group),
   );
+  useDraftNameUpkeep();
   useCloseStrandedHostedPages();
   // The window shows one group at a time, in one tab: tabs restored from
   // the strip a build before this one kept fold into the one up.

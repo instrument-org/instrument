@@ -1056,8 +1056,8 @@ export function useTabGroupActions() {
 
   /**
    * Lists Getting started's groups, one per draft, in its project's well,
-   * top to bottom in the order given, each named and holding one new chat
-   * on its draft. The groups this window lists showing a draft it replaces
+   * top to bottom in the order given, each holding one new chat on its
+   * draft and named for it until that chat starts (`namedForDraft`). The groups this window lists showing a draft it replaces
    * close first. With `show` the window comes up on the first; otherwise
    * the group up stays up.
    */
@@ -1090,7 +1090,7 @@ export function useTabGroupActions() {
         isShownHere: false,
         project,
       });
-      windowTabs.setGroupOwn(group, { name });
+      windowTabs.setGroupOwn(group, { name, namedForDraft: draft });
       listHere(group);
       return group;
     });

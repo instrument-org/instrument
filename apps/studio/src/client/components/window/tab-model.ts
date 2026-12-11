@@ -78,6 +78,12 @@ export interface GroupOwn {
    * join it, and its row shows it under its title.
    */
   name?: string;
+  /**
+   * The draft its name stands for, as Getting started names its groups:
+   * once its chat starts from the draft, the name goes and the row goes by
+   * the chat (`useDraftNameUpkeep`). Naming the group any other way takes it off.
+   */
+  namedForDraft?: string;
   pinned?: true;
   /** The project whose list in the sidebar it is in, by its id: where it was made, dropped or moved, which files no chat. */
   project?: string;
@@ -102,11 +108,21 @@ export function withGroupOwn(
   group: string,
   change: GroupOwn,
 ): WindowTabs {
-  const merged: GroupOwn = { ...state.groups?.[group], ...change };
+  const merged: GroupOwn = {
+    ...state.groups?.[group],
+    ...change,
+    // A name given any other way is the group's own, and stays.
+    ...("name" in change && !("namedForDraft" in change)
+      ? { namedForDraft: undefined }
+      : {}),
+  };
   const own: GroupOwn = {
     ...(merged.chatSide === undefined ? {} : { chatSide: merged.chatSide }),
     ...(merged.lead === undefined ? {} : { lead: merged.lead }),
     ...(merged.name === undefined ? {} : { name: merged.name }),
+    ...(merged.namedForDraft === undefined
+      ? {}
+      : { namedForDraft: merged.namedForDraft }),
     ...(merged.pinned ? { pinned: true } : {}),
     ...(merged.project === undefined ? {} : { project: merged.project }),
     ...(merged.share === undefined ? {} : { share: merged.share }),

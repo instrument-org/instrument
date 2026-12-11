@@ -110,6 +110,9 @@ export function joinTabGroups(members: Map<string, unknown>): WindowTabs {
       ...((member.name ?? member.linkGroup) === undefined
         ? {}
         : { name: member.name ?? member.linkGroup }),
+      ...(member.namedForDraft === undefined
+        ? {}
+        : { namedForDraft: member.namedForDraft }),
       ...(member.pinned === true ? { pinned: true } : {}),
       ...(member.project === undefined ? {} : { project: member.project }),
       ...(member.share === undefined || isEarlier

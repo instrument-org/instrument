@@ -99,6 +99,7 @@ export const WINDOW_CHANGE_ANSWERS = {
   "group.chatSide": FOLLOWING,
   "group.lead": FOLLOWING,
   "group.name": "nameGroup",
+  "group.namedForDraft": FOLLOWING,
   "group.pinned": "pinGroup",
   "group.project": "setGroupProject",
   "group.share": {

@@ -198,6 +198,7 @@ export const TabGroupMemberSchema = z.object({
   /** A group's name as a build that took names only from links kept it. */
   linkGroup: z.string().optional(),
   name: z.string().optional(),
+  namedForDraft: z.string().optional().catch(undefined),
   pinned: z.boolean().optional(),
   project: z.string().optional(),
   share: z.number().optional(),
